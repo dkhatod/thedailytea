@@ -9,6 +9,8 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import UTC, date, datetime
 
+import pytest
+
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import BatchRange, Entry
@@ -189,9 +191,7 @@ def test_the_numeral_and_its_art_come_from_the_same_band() -> None:
 
     plans = _compose()
     primitives = [
-        primitive
-        for page in plans.page_plans["a4"].pages[:1]
-        for primitive in page.primitives
+        primitive for page in plans.page_plans["a4"].pages[:1] for primitive in page.primitives
     ]
     numeral = next(primitive for primitive in primitives if primitive.role == "numeral")
     bands = [
@@ -213,6 +213,33 @@ def test_the_numeral_and_its_art_come_from_the_same_band() -> None:
     ]
     assert followers
     assert numeral.y_px + numeral.h_px <= min(primitive.y_px for primitive in followers)
+
+
+def test_the_watching_title_prints_on_the_dark_plane() -> None:
+    """A page-level Look must not make the accessibility check drop every word."""
+    from tests.test_curated_anime_look import _compose
+
+    plans = _compose()
+    for frame in plans.page_plans:
+        primitives = plans.page_plans[frame].pages[0].primitives
+        titles = [one for one in primitives if one.role == "title" and one.slot == "lead"]
+        assert titles, f"{frame}: no printed lead title"
+        assert any("Apothecary" in line.text for one in titles for line in one.lines or ())
+
+
+def test_the_phone_title_sits_below_the_cover_not_on_it() -> None:
+    from tests.test_curated_anime_look import _compose
+
+    plans = _compose()
+    primitives = plans.page_plans["phone"].pages[0].primitives
+    hero = next(one for one in primitives if one.type == "picture" and one.role == "picture")
+    numeral = next(one for one in primitives if one.role == "numeral" and one.slot == "lead")
+    titles = [one for one in primitives if one.role == "title" and one.slot == "lead"]
+    band = next(one for one in primitives if one.slot == "follower" and one.type == "picture")
+    assert titles
+    assert min(one.y_px for one in titles) >= hero.y_px + hero.h_px
+    assert min(one.y_px for one in titles) >= numeral.y_px + numeral.h_px
+    assert max(one.y_px + one.h_px for one in titles) <= band.y_px
 
 
 def test_the_watching_look_is_a_dark_page_palette() -> None:
@@ -367,3 +394,226 @@ def test_eligibility_does_not_refuse_an_aired_anime_lead() -> None:
     verdict = eligibility_of(item)
     assert verdict.eligible is True
     assert verdict.reason is None
+
+
+def _band_route() -> RouteSelection:
+    """One aired franchise band, as the route states it."""
+    return RouteSelection.model_validate(
+        {
+            "route_id": "anime.grid",
+            "desk_id": "watching",
+            "shape": "programme",
+            "form": "anime.poster",
+            "rung": 0,
+            "entries": 1,
+            "min_entries": 1,
+            "max_entries": 4,
+            "head_block": "watch-hero",
+            "slots": [],
+            "band_sort": [],
+            "floor_px": {"band": 150},
+            "franchise_bands": (("anilist:195604", ("anilist:195604",)),),
+            "reasons": [
+                {"kind": "editor", "code": "route.selected", "params": {}},
+                {"kind": "editor", "code": "route.rung", "params": {}},
+            ],
+        }
+    )
+
+
+def test_a_series_cover_reaches_the_band_whose_episode_states_none() -> None:
+    """The cover belongs to the show; an episode row without one must not empty the hero."""
+    from tests.curated_editor_fixtures import legacy_picture
+
+    series = "Black Clover Season 2"
+    cover = legacy_picture(
+        url="https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195604-tSZcfKbVqSEG.jpg",
+        credit="AniList",
+        px_w=460,
+        px_h=652,
+    )
+    banner = legacy_picture(
+        url="https://s4.anilist.co/file/anilistcdn/media/anime/banner/195604-lQpCzTziSA17.jpg",
+        credit="AniList",
+        px_w=1900,
+        px_h=400,
+    )
+    episode = facts(
+        "ep8",
+        kind="episode",
+        title=f"{series}: Episode 8",
+        series=series,
+        series_id="anilist:195604",
+        episode=8,
+        published=datetime(2026, 11, 21, 14, tzinfo=UTC),
+        picture=False,
+    )
+    episode = episode.model_copy(
+        update={
+            "shape": "programme",
+            "entries": (
+                Entry(
+                    entry_id="anilist:195604:8",
+                    series=series,
+                    series_id="anilist:195604",
+                    episode=8,
+                    airs_at=datetime(2026, 11, 21, 14, tzinfo=UTC),
+                    banner=banner,
+                ),
+            ),
+        }
+    )
+    card = facts(
+        "card",
+        source="src-card",
+        series=series,
+        series_id="anilist:195604",
+        published=datetime(2026, 11, 28, 5, tzinfo=UTC),
+        picture=False,
+    )
+    card = card.model_copy(update={"source_name": "AniList", "shape": "ranking", "picture": cover})
+    plan = edit(edition(episode, card, day=date(2026, 11, 28)))
+    rows = entries_for(plan, {episode.item_id: episode, card.item_id: card}, _band_route())
+    band = rows[0]
+    assert band.picture is not None and band.picture.url == cover.url
+    assert any(
+        reason.code == "picture.inherited" and reason.params.get("from") == "series"
+        for reason in band.limits
+    )
+
+
+def test_an_anilist_item_uses_the_largest_cover_url_it_states() -> None:
+    version = StoredVersion(
+        item_id="card",
+        version_id="card@1",
+        source_id="src-anilist",
+        plugin_id="anilist",
+        type="article",
+        payload={
+            "media_id": 195604,
+            "title": "Black Clover Season 2",
+            "url": "https://anilist.co/anime/195604",
+            "shape": "ranking",
+            "image": {
+                "url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx195604-tSZcfKbVqSEG.jpg"
+            },
+            "image_extra_large": {
+                "url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195604-tSZcfKbVqSEG.jpg"
+            },
+        },
+    )
+    picture = anilist.draft(version).picture
+    assert picture is not None and "/cover/large/" in picture.url
+
+
+@pytest.mark.asyncio()
+async def test_the_ingest_picture_desk_measures_the_extra_large_cover() -> None:
+    """The nightly must carry the hero's own pixels through facts_for."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app.services.picture_sizes import Decoded, record_quality
+
+    url = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195604-tSZcfKbVqSEG.jpg"
+    output = BytesIO()
+    Image.new("RGB", (460, 652), (90, 130, 170)).save(output, format="PNG")
+
+    async def fetch(address: str) -> Decoded:
+        assert address == url
+        return Decoded(body=output.getvalue())
+
+    updated, filled = await record_quality({"image_extra_large": {"url": url}}, fetch)
+    assert filled == 1
+    facts_payload = updated["image_extra_large"]["picture_facts"]
+    assert facts_payload["capacity"]["px_w"] == 460
+    assert facts_payload["capacity"]["px_h"] == 652
+
+
+def test_the_poster_layer_bleeds_as_style_data() -> None:
+    import json
+    from pathlib import Path
+
+    blocks = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/blocks.json"
+        ).read_text()
+    )
+    plate = next(
+        primitive
+        for primitive in blocks["blocks"]["watch.p1"]["primitives"][0]["children"]
+        if primitive.get("style") == "poster.plate"
+    )
+    assert "bleed" in plate["effects"]
+
+
+def test_two_aired_episodes_of_one_show_reach_the_drawer_as_one_band() -> None:
+    """A repeated franchise must not print twice or pair its numeral with an older band."""
+    series = "The Apothecary Diaries Season 3"
+    item = facts(
+        "ep7-8",
+        kind="episode",
+        title=series,
+        series=series,
+        series_id="anilist:195516",
+        episode=8,
+        published=datetime(2026, 11, 20, 14, tzinfo=UTC),
+        picture=False,
+    )
+    item = item.model_copy(
+        update={
+            "shape": "programme",
+            "entries": (
+                Entry(
+                    entry_id="anilist:195516:7",
+                    series=series,
+                    series_id="anilist:195516",
+                    episode=7,
+                    airs_at=datetime(2026, 11, 13, 14, tzinfo=UTC),
+                ),
+                Entry(
+                    entry_id="anilist:195516:8",
+                    series=series,
+                    series_id="anilist:195516",
+                    episode=8,
+                    airs_at=datetime(2026, 11, 20, 14, tzinfo=UTC),
+                ),
+            ),
+        }
+    )
+    plan = edit(edition(item, day=date(2026, 11, 21)))
+    route = _band_route().model_copy(
+        update={"franchise_bands": (("anilist:195516", ("anilist:195516:8", "anilist:195516:7")),)}
+    )
+    rows = entries_for(plan, {item.item_id: item}, route)
+    assert len(rows) == 1
+    assert rows[0].episode == 8
+    assert rows[0].batch is not None and (rows[0].batch.first, rows[0].batch.last) == (7, 8)
+    assert _meta([rows[0]], style=STYLE) == "Ep 07\u201308 \u00b7 Fri 20 Nov \u00b7 14:00"
+
+
+def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
+    """No cover anywhere means honest band art, not an empty half page or a stand-in."""
+    from app.curated.editor.plan import make_plan
+    from app.services.curated_compose import compose_plans
+    from tests.test_curated_anime_look import TITLE, _entries
+
+    rows = tuple(entry.model_copy(update={"picture": None}) for entry in _entries())
+    item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
+    item = item.model_copy(update={"shape": "programme", "entries": rows, "lead_colour": "#e4a128"})
+    editorial = make_plan(
+        edition(item, source_desks={"src1": "watching"}),
+        cut_rule=HOUSE_RULE,
+        style=STYLE,
+    )
+    plans = compose_plans(style=STYLE, editorial=editorial, facts={"i1": item}, frames=("a4",))
+    primitives = plans.page_plans["a4"].pages[0].primitives
+    hero = [
+        primitive
+        for primitive in primitives
+        if primitive.type == "picture" and primitive.role == "picture" and primitive.slot == "lead"
+    ]
+    assert hero, "the page printed no hero art"
+    assert hero[0].src is not None and "banner" in hero[0].src
+    native = hero[0].picture_scale.native_px if hero[0].picture_scale else None
+    assert native is not None and hero[0].w_px <= native[0]

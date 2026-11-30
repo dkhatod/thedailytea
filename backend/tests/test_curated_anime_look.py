@@ -163,11 +163,11 @@ def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
 
 
 def test_the_phone_title_does_not_wrap_one_word_per_line() -> None:
-    """A full-width overlay keeps the lead title at r7's 12+ characters per line."""
+    """Below the cover, the full measure holds the lead title in one readable line."""
     primitives = _primitives(_compose(), "phone")
     titles = [p for p in primitives if p.role == "title" and p.slot == "lead"]
     lines = [line.text for p in titles for line in p.lines]
-    assert len(lines) >= 2
+    assert len(lines) >= 1
     assert min(len(line.split()) for line in lines) >= 2, lines
     assert sum(len(line) for line in lines) / len(lines) >= 12, lines
 
@@ -185,8 +185,8 @@ def test_the_masthead_and_type_ladder_match_r7() -> None:
 
     phone = _primitives(_compose(), "phone", first_page=True)
     phone_titles = [p for p in phone if p.role == "title" and p.slot == "lead"]
-    assert phone_titles and all(p.x_px >= 190 for p in phone_titles)
-    assert phone_titles[0].y_px == 190
+    assert phone_titles and all(p.x_px == 16 for p in phone_titles)
+    assert phone_titles[0].y_px >= 500, "the phone title sits below the cover"
 
 
 def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:

@@ -227,7 +227,10 @@ def test_a_declared_programme_with_entries_keeps_its_shape() -> None:
 
 
 def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
-    """Negative control: the guard for band rows changes no episode item."""
+    """Negative control: only the show's own larger cover replaces the card URL.
+
+    The release hero binds that address; every other episode fact stays byte-equal.
+    """
     facts = build_facts(saved_version("Episode 9"))
     payload = facts.model_dump(mode="json")
     digest = hashlib.sha256(
@@ -235,4 +238,4 @@ def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
     ).hexdigest()
     # Rebased onto schema 11. Changing only `schema_version` back to 10 gives
     # the base hash 928b07ac…, so the adapter guard changed no episode fact.
-    assert digest == "5d1be7c7e2ca0eb372e39ff9f10ae98266d3d468a0aadf9ddf6de326d54696b3"
+    assert digest == "16fd97787a6b7fcb95c2b7c8ec8290a78aa38f56800826090812bd898a2d48bc"

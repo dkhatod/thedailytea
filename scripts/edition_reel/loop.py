@@ -32,6 +32,7 @@ sys.path.insert(0, str(REPO / "backend"))
 
 from compose_days import engine_key, style_sha256  # noqa: E402
 from reel import FRAMES, free_port, reuse_or_compose  # noqa: E402
+from release_checks import release_rows  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
 
 from app.curated.contracts.common import contrast_ratio, luminance  # noqa: E402
@@ -570,6 +571,8 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
             )
             if entry and entry.get("plan"):
                 for row in check_rows(entry["plan"], dark_plane):
+                    checks.append({"day": day, "frame": frame, **row})
+                for row in release_rows(entry["plan"], day):
                     checks.append({"day": day, "frame": frame, **row})
     shot = [one for one in manifest if one.get("pages")]
     checks.extend(empty_picture_rows(manifest))
