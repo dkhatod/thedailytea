@@ -7,6 +7,8 @@ never scored as zero.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import pytest
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
@@ -162,8 +164,30 @@ def test_a_programme_fixture_places_a_watching_peak_without_a_watching_branch() 
     assert score.predicted.loudness[at].value > 0
     assert score.predicted.peaks >= 1
     assert any(
-        one.page_sequence == ("watching_plate",) for one in candidates(plan, fact_map, style, cap=2)
+        one.page_sequence == ("watching_plate",)
+        for one in candidates(plan, fact_map, style, cap=style.score.candidate_cap)
     )
+
+
+def test_two_desk_turns_cover_every_adjacent_section_pair() -> None:
+    """Style data names both desks of each pair and keeps both rows reachable."""
+    spec = _score_style().score
+    assert spec is not None
+    pairs = list(pairwise(spec.order_hint))
+    ids = [one.id for one in spec.turns]
+    for source, destination in pairs:
+        row = next(
+            (one for one in spec.turns if one.id == f"{source}_to_{destination}"),
+            None,
+        )
+        assert row is not None, f"no style turn for {source} -> {destination}"
+        assert row.at_desk == destination
+        assert source in row.options and destination in row.options
+    # The pair rows go first: candidate_cap is a style value, not a Python rule.
+    assert ids[: len(pairs)] == [f"{a}_to_{b}" for a, b in pairs]
+    # Raise the style cap when rows are added: an old single-desk turn still wins
+    # where it is the honest choice (the programme fixture below is that case).
+    assert spec.candidate_cap >= len(spec.turns)
 
 
 def test_score_axis_uses_the_one_sequence_slot() -> None:

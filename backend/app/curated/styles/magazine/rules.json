@@ -301,7 +301,7 @@
       "watching",
       "more"
     ],
-    "candidate_cap": 2,
+    "candidate_cap": 5,
     "peak_budget": 2,
     "peak_threshold": 0.7,
     "minutes_per_peak": 30,
@@ -322,6 +322,28 @@
       ]
     },
     "turns": [
+      {
+        "id": "news_to_watching",
+        "at_desk": "watching",
+        "kind": "quiet_bridge",
+        "hue_use": "rule",
+        "delta": 0.12,
+        "options": {
+          "news": "brief_columns",
+          "watching": "hero_rows"
+        }
+      },
+      {
+        "id": "watching_to_more",
+        "at_desk": "more",
+        "kind": "quiet_coda",
+        "hue_use": "none",
+        "delta": -0.15,
+        "options": {
+          "watching": "hero_rows",
+          "more": "digest_columns"
+        }
+      },
       {
         "id": "news_front",
         "at_desk": "news",

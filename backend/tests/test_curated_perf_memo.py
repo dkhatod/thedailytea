@@ -1,16 +1,54 @@
-"""Focused guard for the form memo (PERF, slot 2).
+"""Focused guards for the form memo (PERF, slot 2).
 
-The reel proves byte identity on ten real days; this test pins the boundary the reel
+The reel proves byte identity on ten real days; these tests pin the boundary the reel
 cannot isolate: a form memo that reads exactly the fields the form rule reads.
 """
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 from app.curated.contracts import form as form_contract
+from app.curated.contracts.facts import ItemFacts, Length
 from app.curated.contracts.form import form_of, judge_form
 from tests.curated_fixture import load_facts
+
+#: The judge's parameter name -> the facts field the memo key must carry.
+_JUDGE_PARAM_TO_FACT = {
+    "title": "title",
+    "deck": "deck",
+    "body": "body",
+    "kind": "kind",
+    "platform": "source_id",
+    "length": "length",
+    "url": "url",
+}
+
+
+def _changed(item: ItemFacts, field: str) -> ItemFacts:
+    """One honest change to one judged field, with the item version held fixed."""
+    changes: dict[str, Any] = {
+        "title": item.title + "?",
+        "deck": (item.deck or "") + "?",
+        "body": (*item.body, item.body[0]),
+        "kind": "video" if item.kind != "video" else "article",
+        "source_id": item.source_id + "-probe",
+        "length": Length(value=99, unit="watch", source="counted"),
+        "url": (item.url or "https://example.test/") + "?probe",
+    }
+    return item.model_copy(update={field: changes[field]})
+
+
+def test_form_key_covers_every_judge_parameter() -> None:
+    """A new judge parameter must fail this guard until the memo key names it."""
+    assert set(inspect.signature(judge_form).parameters) == set(_JUDGE_PARAM_TO_FACT)
+    item = next(one for one in load_facts().values() if one.body)
+    base = form_contract._form_key(item)
+    for parameter, field in _JUDGE_PARAM_TO_FACT.items():
+        changed = _changed(item, field)
+        assert changed.version_id == item.version_id
+        assert form_contract._form_key(changed) != base, f"the key omits {parameter} ({field})"
 
 
 def test_a_form_memo_reads_the_fields_the_rule_reads(monkeypatch: Any) -> None:
