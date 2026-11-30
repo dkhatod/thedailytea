@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import Entry, ItemFacts
+from app.curated.contracts.facts import BatchRange, Entry, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, FormTokenValues, RouteSelection
 from app.curated.contracts.style import Style
@@ -76,6 +77,68 @@ def credit_words(route: RouteSelection, entries: Sequence[Entry], style: Style) 
     return _credit(entries) if entries else "Art: AniList covers and banners"
 
 
+def has_aired(entry: Entry, day: date) -> bool:
+    """An entry is aired only when its stated instant is at or before the day's open.
+
+    An unstated instant keeps its place: absence is not a future claim. A next-airing
+    row always states one, so a coming episode cannot enter the release page.
+    """
+    at = entry.batch.aired_to if entry.batch is not None else entry.airs_at
+    if at is None:
+        return True
+    morning = datetime.combine(day, time(6, 30), tzinfo=ZoneInfo("Europe/London"))
+    return at <= morning
+
+
+def _route_band_entries(
+    route: RouteSelection, facts: Mapping[str, ItemFacts], day: date
+) -> list[Entry]:
+    """Bands the editor grouped from aired episodes, in the route's own order."""
+    out = []
+    for key, _ in route.franchise_bands:
+        owners = [item for item in facts.values() if item.series_id == key]
+        rows = [entry for item in owners for entry in item.entries if has_aired(entry, day)]
+        if not rows:
+            rows = [
+                Entry(
+                    entry_id=item.item_id,
+                    series=item.series,
+                    series_id=key,
+                    episode=item.episode,
+                    airs_at=item.when.at if item.when else None,
+                    picture=item.picture,
+                )
+                for item in owners
+                if item.kind == "episode"
+                and item.episode is not None
+                and item.when is not None
+                and datetime.combine(day, time(6, 30), tzinfo=ZoneInfo("Europe/London"))
+                >= item.when.at
+            ]
+        if rows:
+            episodes = sorted(entry.episode for entry in rows if entry.episode is not None)
+            latest = max(rows, key=lambda entry: entry.episode or 0)
+            out.append(
+                latest.model_copy(
+                    update={
+                        "entry_id": key,
+                        "series_id": key,
+                        "series": latest.series
+                        or next(
+                            (item.series for item in facts.values() if item.series_id == key), None
+                        ),
+                        "batch": BatchRange(
+                            first=episodes[0],
+                            last=episodes[-1],
+                            count=len(rows),
+                            item_ids=tuple(entry.entry_id for entry in rows),
+                        ),
+                    }
+                )
+            )
+    return out
+
+
 def entries_for(
     editorial: EditorialPlan, facts: Mapping[str, ItemFacts], route: RouteSelection
 ) -> list[Entry]:
@@ -88,6 +151,13 @@ def entries_for(
         if item_id in ids and item.shape == route.shape
         for entry in item.entries
     ]
+    rows = [entry for entry in rows if has_aired(entry, editorial.date)]
+    stated_series = {entry.series_id for entry in rows}
+    rows.extend(
+        band
+        for band in _route_band_entries(route, facts, editorial.date)
+        if band.series_id not in stated_series
+    )
     for path in reversed(route.band_sort):
         rows.sort(key=lambda entry: sort_key(entry, path))
     return rows

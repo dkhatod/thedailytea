@@ -54,6 +54,7 @@ DESK_META: dict[
     for desk, row in json.loads(
         (Path(__file__).resolve().parents[1] / "styles/magazine/desks.json").read_text()
     ).items()
+    if "name" in row and "format" in row
 }
 READING_DESKS = ("news", "long_reads")
 
@@ -120,9 +121,7 @@ def _select_desks(
     # price BEFORE seating so the seat cannot consume words the page must print.
     # The auto and preview settings already cap a seat, so they keep their cast.
     if edition.preset.articles == "full":
-        row_words = sum(
-            printed_words(item, "notice") for item in edition.pool
-        )
+        row_words = sum(printed_words(item, "notice") for item in edition.pool)
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
     spent[lead_desk] = read_cost(lead.item, lead.mode)
     for desk in DESK_IDS:
@@ -142,10 +141,7 @@ def _select_desks(
             cut_rule=cut_rule,
         )
         chosen.extend(selected)
-        spent[desk] += sum(
-            read_cost(p.item, p.mode)
-            for p in selected
-        )
+        spent[desk] += sum(read_cost(p.item, p.mode) for p in selected)
     remaining = sitting - sum(spent.values())
     # Offer the pool to each desk's next best candidate, one at a time.
     while remaining > 0:
@@ -346,10 +342,7 @@ def make_desk_plan(
     owned = printed_ids - also_ids
     left_by_desk: dict[str, list[str]] = defaultdict(list)
     for item in edition.pool:
-        if (
-            (item.item_id not in owned and item.item_id not in also_ids)
-            or item.item_id in merged
-        ):
+        if (item.item_id not in owned and item.item_id not in also_ids) or item.item_id in merged:
             left_by_desk[membership[item.item_id]].append(item.item_id)
     printed_by_desk = {
         desk: sum(

@@ -188,6 +188,7 @@
     "inside.elsewhere": "Elsewhere in the paper",
     "watch.episode.one": "Ep {episode:02d}",
     "watch.episode.range": "Ep {first:02d}–{last:02d}",
+    "watch.when": "{weekday} {day:02d} {month} · {hour:02d}:{minute:02d}",
     "watch.meta.join": " · ",
     "watch.nested": "+ Shorts: Ep {episode:02d}"
   },
