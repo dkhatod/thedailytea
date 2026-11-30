@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from copy import deepcopy
-from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
