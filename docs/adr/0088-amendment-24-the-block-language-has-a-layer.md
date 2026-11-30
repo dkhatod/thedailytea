@@ -1,6 +1,6 @@
 # ADR-0088 amendment 24: the block language has a layer
 
-- **Status:** tracked draft. **Not merged:** gated tier; the owner merges it with the code.
+- **Status:** Accepted, 2026-11-30, by the project manager under the owner's written delegation ("You make the calls on the ADR's … while i'm out"); merged with its code in batch 3 (lane/integration). The owner may reopen it on return.
 - **Date:** 2026-11-30
 - **Deciders:** the owner accepted the owner line on 2026-11-29
   (`harness-local/agent-workflow/evidence/taste-ledger/owner-notes/2026-11-29.md`); manager

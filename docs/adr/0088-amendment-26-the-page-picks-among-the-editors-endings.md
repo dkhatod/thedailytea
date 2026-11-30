@@ -1,6 +1,6 @@
 # ADR-0088 amendment 26: the page picks among the editor's endings
 
-- **Status:** draft, 2026-11-30. A human merges this with the code. Accepted amendment 13 is unchanged.
+- **Status:** Accepted, 2026-11-30, by the project manager under the owner's written delegation ("You make the calls on the ADR's … while i'm out"); merged with its code in batch 3 (lane/integration). The owner may reopen it on return. Accepted amendment 13 is unchanged.
 - **Date:** 2026-11-30
 - **Deciders:** the owner (rulings 29 November and the cut-truth KICKOFF and delta rulings); the manager carries them
 - **Related:** ADR-0088 amendment 13 (one honest editorial cut), ADR-0102 (long reads), TASK-DK0494;

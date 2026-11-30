@@ -1,6 +1,6 @@
 # ADR-0088 amendment 25: aired episodes print as one release band
 
-- **Status:** tracked draft; gated tier. The owner merges this with the code.
+- **Status:** Accepted, 2026-11-30, by the project manager under the owner's written delegation ("You make the calls on the ADR's … while i'm out"); merged with its code in batch 3 (lane/integration). The owner may reopen it on return.
 - **Date:** 2026-11-30
 - **Deciders:** the owner through the real-days rulings (`evidence/real-days/RULING-DESIGN-BATCH.md`, `RULING-STYLE-HOME.md`); design `evidence/real-days/DESIGN-BATCH.md`.
 - **Related:** ADR-0088 amendments 15, 18, 23; ADR-0097 decisions 4, 22; `THE-PAINTING.md` §Watching.
