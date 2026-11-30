@@ -9,12 +9,13 @@ feature selector, the long-read record and the rundown reason the reader sees.
 from __future__ import annotations
 
 from app.curated.contracts.facts import BodyBlock, ItemFacts, can_dominate, refusal_of
+from app.curated.contracts.picture_facts import facts_for
 from app.curated.editor.eligibility import eligibility_of
 from app.curated.editor.longread import long_read_reason, long_reads
 from app.curated.editor.order import eligible_leads
 from app.curated.editor.types import Placement
 from app.curated.facts import StoredVersion, build_facts
-from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
 from tests.test_curated_editor_corpus import requires_corpus
 
 CHESS = (
@@ -48,6 +49,13 @@ def _stored(url: str) -> StoredVersion:
             "body": [{"kind": "paragraph", "text": "The council approved the budget."}],
         },
     )
+
+
+def _chrome_fact() -> ItemFacts:
+    """A hand-built item whose picture carries the refusal the classifier recorded."""
+    picture = legacy_picture(url=CHESS, px_w=1600, px_h=1000)
+    refused = picture.model_copy(update={"facts": facts_for(url=CHESS, refusal="source_chrome")})
+    return facts("chrome", minutes=1, picture=True).model_copy(update={"picture": refused})
 
 
 def _transcript(item_id: str = "pod", words: int = 1500) -> ItemFacts:
@@ -94,10 +102,11 @@ def _interview(item_id: str = "news") -> ItemFacts:
 
 
 def test_the_three_real_hero_pictures_are_refused_in_built_facts() -> None:
-    """The consuming boundary records source chrome, not just a classifier helper."""
+    """The consuming boundary drops chrome so ingest can promote the story's own art."""
     for url in (CHESS, ARS, APPLE):
         item = build_facts(_stored(url))
-        assert refusal_of(item) == "source_chrome", url
+        assert item.picture is None, url
+        assert any(edit.kind == "source_chrome" and edit.text == url for edit in item.body_edits)
 
 
 def test_a_real_photograph_stays_a_work_of_art() -> None:
@@ -107,9 +116,8 @@ def test_a_real_photograph_stays_a_work_of_art() -> None:
 
 def test_a_refused_picture_cannot_dominate_even_when_it_is_large() -> None:
     """The breather and the poster move ask `can_dominate` without `has_still`."""
-    built = build_facts(_stored(CHESS))
-    chrome = built.picture
-    assert chrome is not None and refusal_of(built) == "source_chrome"
+    chrome = _chrome_fact().picture
+    assert chrome is not None and refusal_of(_chrome_fact()) == "source_chrome"
     capacity = chrome.facts.capacity.model_copy(update={"px_w": 1600, "px_h": 1000})
     facts = chrome.facts.model_copy(update={"capacity": capacity})
     assert can_dominate(chrome.model_copy(update={"facts": facts})) is False
@@ -126,7 +134,7 @@ def test_a_transcript_is_refused_but_a_written_interview_is_not() -> None:
         "params": {"form": "transcript"},
     }
     assert eligibility_of(_interview()).eligible is True
-    chrome = eligibility_of(build_facts(_stored(CHESS)))
+    chrome = eligibility_of(_chrome_fact())
     assert chrome.picture_ok is False
     assert chrome.reason is not None
     assert chrome.reason.code == "hero_picture_refused"
@@ -136,7 +144,7 @@ def test_a_transcript_is_refused_but_a_written_interview_is_not() -> None:
 def test_a_refused_picture_cannot_make_a_notice_the_pictured_lead() -> None:
     """The lead cascade asks the predicate, not merely whether an address exists."""
     chrome = Placement(
-        item=build_facts(_stored(CHESS)), mode="notice", weight=10, net_weight=10, reasons=()
+        item=_chrome_fact(), mode="notice", weight=10, net_weight=10, reasons=()
     )
     photo = Placement(
         item=facts("photo", minutes=1, picture=True),
