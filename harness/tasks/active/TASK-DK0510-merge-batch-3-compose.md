@@ -110,7 +110,12 @@ No `make verify-fast` or `make verify-full`: the manager runs the batch gate.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The reel uses the product's style-bearing edit call | `review.py:597-605`; `APPEARANCE-PRODUCT-PATH.json`; reel bundles | one `load_style()` object supplies cut_rule and style; 19/22 step-2 routes stamped | The 05:30 job itself at this tip |
+| BL-1 layers print on real data | `POSITIVE-CONTROL-TIP-*.png`, `FINAL-TABLE.json` | 3/24 days draw 9 primitives; crops opened at 100% | ≥2 grab days at final tip (only 1 draws) |
+| The 24-day reel is complete and deterministic | `reel-run-tip.log`, `shoot-failures.json`, two-seed nightly JSONs | rc 0, 0 missing pictures, equal bytes under seeds 0/1 | Other days' seed independence at final tip |
+| Day-29 one-page blocker is gone | `reel-final-tip/day-2026-11-29.json`, PNGs | 10 A4 / 14 phone pages, 47 item ids, 10 pictures | Root cause line of the eligibility route change |
+| Generated drift is cleared | `export_tokens.py`, `dev.skeleton`, `gen_schema_doc --check` | rc 0; two previously red IDs pass | Browser CSS regression sweep |
+| Focused checks on final tip | `final-key-tests.log` | 7/7 key IDs pass, rc 0 | Broad 142-file sweep (timed out under contention); full gate; manager runs it |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -126,18 +131,35 @@ No `make verify-fast` or `make verify-full`: the manager runs the batch gate.
 -->
 
 ## Blockers
-- OPEN QUESTION 3: `evidence/merge-batch-3/EXIT-QUESTION-3.md` — the routed reel prints 0 real
-  BL-1 composition groups on all 22 days. The brief's ≥2/20 appearance condition fails; need
-  a ruling on honest reporting (A, recommended) versus adding rig days (B).
+- BL-1 parity golden/control are 0/18 on the merged tip with frozen 7894e177 fixtures; all
+  step-1 diffs are findings-only (batch 2 score params), step 2 adds accepted real-days labels.
+  Manager must decide whether to refresh the oracle.
+- Edition-1: nightly day-28 has no `next[]` rows; day-29 stores 2 FUTURE schedule entries
+  (4 and 5 Dec) that the real-days adapter keeps as `programme` at
+  `facts/adapters/anilist.py:71,77`; at step 2 they printed as aired on a one-page false
+  binge. Final tip routes `news.front`, so no false aired page prints, but the adapter line
+  remains a latent blocker (`NIGHTLY-ENTRIES-FINAL.json`, `EXIT-EVIDENCE.md`).
+- Only 1/10 grab days draws BL-1 layers at the final tip; the step-2 target of ≥2 grab days
+  is not met. Named gate: `editor/eligibility.py:37` via `editor/select.py:118`.
+- Out of scope: AniList items desk=news on 18/24 days; BBC/Vox videos under Watching;
+  `1 min` More rows; art-director rejects in `SELF-REVIEW.md`.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** READY_FOR_REVIEW (focused checks only; no verify-fast/full in this lane)
+- **Next action:** manager reviews `EXIT-EVIDENCE.md` and the positive-control crops, then
+  fast-forwards lane/integration and runs the single batch gate.
+- **PR:** none opened by this lane
+- **Merge commit:** `53a36e66` (final tip of four accepted merges + ruled fixes)
 
 ## Verification
 
 ``` bash
-make verify-fast
+# Focused, each call under 540 s; exact logs in harness-local/agent-workflow/evidence/merge-batch-3/
+sh evidence/merge-batch-3/select_focused.sh <worktree>   # 142 files / 50 modules
+python evidence/merge-batch-3/run_all_parallel.py        # six chunks, -n 4, heavy lock per chunk
+PYTHONHASHSEED=0/1 python evidence/merge-batch-3/two_seed_nightly.py --out ...
+uv run python scripts/edition_reel/reel.py warm/run --days $(cat evidence/merge-batch-3/reel-days-step2.txt)
+uv run ruff check <8 touched files>; uv run ruff format --check <8 touched files>
+uv run pyrefly check <8 touched files>; make check-sizes
+# gate: harness task update TASK-DK0510 --status READY_FOR_REVIEW --skip-verify
 ```
