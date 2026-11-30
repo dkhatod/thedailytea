@@ -188,6 +188,9 @@
 		style:font-size="{primitive.size_px ?? 0}px"
 		style:text-transform={primitive.caps ? 'uppercase' : undefined}
 		style:letter-spacing={primitive.tracking_px ? `${primitive.tracking_px}px` : undefined}
+		style:--curated-initial-size={primitive.initial_lines
+			? `${(primitive.size_px ?? 0) * primitive.initial_lines}px`
+			: undefined}
 		style:text-align={primitive.align ?? 'left'}
 	>
 		{#snippet lines()}
@@ -195,6 +198,7 @@
 				<span
 					class="curated-line"
 					class:curated-cut-edge={!!glyphFill && !!marks?.cross}
+					class:curated-initial={index === 0 && !!primitive.initial_lines}
 					data-hard-edge={!!glyphFill && marks?.cross ? 'true' : undefined}
 					data-line={index}
 					data-role={primitive.role}
@@ -439,6 +443,13 @@
 	.curated-line {
 		display: block;
 		white-space: pre;
+	}
+	/* A drop cap is a type role: the composer broke the lines around its measured width. */
+	.curated-line.curated-initial::first-letter {
+		float: left;
+		font-size: var(--curated-initial-size, 1em);
+		line-height: 0.78;
+		padding-right: 2px;
 	}
 	/* A row part is the same reset type as a text part: whole lines, one per row. */
 	.curated-rows {

@@ -79,6 +79,8 @@ export interface Primitive {
 	caps?: boolean;
 	/** The gap drawn after each character, in px, already counted in every line's `width_px`. */
 	tracking_px?: number | null;
+	/** A drop cap's measured line span: a type role, with no re-breaking in the reader. */
+	initial_lines?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
 	/** The canonical franchise id from stated media relations; one appearance per frame. */

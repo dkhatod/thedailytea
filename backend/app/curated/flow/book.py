@@ -28,7 +28,7 @@ from .errors import FlowError
 from .findings import layout_findings
 from .form_compose import RecipePass
 from .form_marks import apply_form_marks
-from .form_render import render_form, will_render_form
+from .composition import render_composition, will_render_composition
 from .furniture import contents_pages, cover_holds_pairing, cover_page
 from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
@@ -140,7 +140,7 @@ def compose(
                 variants=variants,
                 sequence_reason=sequence_reason,
             )
-            if will_render_form(candidate, facts, style, frame.frame_id):
+            if will_render_composition(candidate, facts, style, frame.frame_id):
                 return chosen  # the drawn form replaces the colophon, as it did before
             return _with_colophon(style, candidate, facts, tables, frame, chosen)
         from . import arrange
@@ -166,7 +166,7 @@ def compose(
                 best = (cost, step, composed)
         if best is None:  # pragma: no cover - `steps` is never empty
             raise FlowError("the style names no scale to compose the edition at")
-        if will_render_form(editorial, facts, style, frame.frame_id):
+        if will_render_composition(editorial, facts, style, frame.frame_id):
             return best[2]
         return _with_colophon(style, candidate, facts, tables, frame, best[2])
 
@@ -190,9 +190,7 @@ def _with_colophon(
     cost. Composing it once, on the winner, is what keeps the search's memory bounded.
     """
     last = composed.pages[-1].n
-    closing = route_closing_pages(
-        plan.art.route, facts, style, frame, first=last + 1
-    )
+    closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
     colophon, figures = colophon_pages(
         style,
         plan,
@@ -380,7 +378,7 @@ def _compose_at(
     drawn = recipe.stamp(composed, facts, style)
     if drawn is None and candidate is not None:
         drawn = apply_form_marks(
-            render_form(composed, plan, facts, style, drawer=drawer), plan.art, facts
+            render_composition(composed, plan, facts, style, drawer=drawer), plan.art, facts
         )
     composed = drawn or composed
     composed = composed.model_copy(

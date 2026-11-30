@@ -468,9 +468,7 @@ def test_no_phone_type_role_emits_below_the_style_floor() -> None:
         for role in style.types
         for size in _render_a_role(style, role, phone.type_scale, cuts)
         for floor in [
-            style.tokens.furniture_floor_px
-            if role in FURNITURE_ROLES
-            else style.tokens.floor_px
+            style.tokens.furniture_floor_px if role in FURNITURE_ROLES else style.tokens.floor_px
         ]
         if size < floor
     ]

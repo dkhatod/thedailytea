@@ -63,7 +63,10 @@ def recipe_admitted(
     )
     items = [facts[item_id] for item_id in ids if item_id in facts]
     return all(
-        any(passes_predicate(predicate, resolve_fact(predicate.path, [item], ())) for item in items)
+        any(
+            passes_predicate(predicate, resolve_fact(predicate.path, [item], tuple(item.entries)))
+            for item in items
+        )
         for predicate in recipe.requires
     )
 
@@ -219,6 +222,10 @@ class RecipePass:
         if chosen is None:
             return cls()
         route, direction, recipe = chosen
+        if recipe.composition is not None:
+            # A named composition draws the whole department after furniture;
+            # it does not pour a second body beneath the cover.
+            return cls()
         return cls(
             chosen,
             compose_recipe(

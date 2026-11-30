@@ -144,11 +144,7 @@ def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
         judge=_stub(form="anime.alt"),
         variants=variants.variants,
     )
-    routes = [
-        one.params.get("route_id")
-        for one in chosen.findings
-        if one.code == "route.selected"
-    ]
+    routes = [one.params.get("route_id") for one in chosen.findings if one.code == "route.selected"]
     assert "anime.alt" in routes, "the stub-preferred form did not win"
     comparison = next(one for one in chosen.findings if one.code == "layout.judge_comparison")
     assert comparison.params["key"] == "form"
@@ -174,9 +170,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
         variants=variants.variants,
     )
     names = [
-        one.params.get("name")
-        for one in chosen.findings
-        if one.code == "layout.cover_admissible"
+        one.params.get("name") for one in chosen.findings if one.code == "layout.cover_admissible"
     ]
     assert "sections" in names, "the stub-preferred cover did not win"
 
@@ -185,7 +179,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
 def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
     from app.curated.dev.review import one_day_edition
     from app.curated.flow.form_marks import apply_form_marks
-    from app.curated.flow.form_render import render_form
+    from app.curated.flow.composition import render_composition
     from app.services.curated_compose import compose_plans
 
     day = one_day_edition("watching-2026-11-28", desks=True)
@@ -197,6 +191,6 @@ def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
     )
     paper = plans.lead_frame
     again = apply_form_marks(
-        render_form(paper, day.plan, plans.facts, style), day.plan.art, plans.facts
+        render_composition(paper, day.plan, plans.facts, style), day.plan.art, plans.facts
     )
     assert again.model_dump(mode="json") == paper.model_dump(mode="json")

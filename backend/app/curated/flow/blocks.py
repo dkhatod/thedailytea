@@ -27,6 +27,7 @@ from app.curated.contracts.picture_scale import (
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
+from app.curated.typeset.lines import Line
 
 from .errors import FlowError
 from .keyed import Keyed
@@ -51,6 +52,7 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "meta": "credit",
     "deck": "deck",
     "body": "body",
+    "body-dropcap": "body",
     "long-read-body": "body",
     "quote": "body",
     "quote-by": "credit",
@@ -153,6 +155,10 @@ class Part:
     tracking_px: float | None = None
     """The gap this part is drawn with after each character; its lines are measured with it,
     so a tracked label fits its column (`TypeSpec.tracking_px`)."""
+    initial_lines: int | None = None
+    """The lines the first letter occupies: a type role's measured reservation."""
+    group_id: str | None = None
+    """The one mass this part belongs to, so an effect cannot rename its group."""
     glue_px: int = 0
     x_px: int = 0
     y_px: int = 0
@@ -329,14 +335,19 @@ def _text(
     # reader draws the plan's words as it gets them (plan §8.0, the owner's decision).
     if spec.caps:
         words = words.upper()
+    tracking = spec.tracking_px or 0.0
     lines = break_lines(
         words,
         cuts[cut_id],
         size_px,
         w_px,
-        tracking_px=spec.tracking_px or 0.0,
+        tracking_px=tracking,
         findings=limits,
     )
+    if spec.initial_lines is not None and lines:
+        lines = _reserve_initial(
+            lines, words, cuts[cut_id], size_px, tracking, w_px, spec.initial_lines
+        )
     role = ROLE_BY_TYPE.get(role_name, UNKNOWN_ROLE)
     return Part(
         type="text",
@@ -347,6 +358,8 @@ def _text(
         line_px=line_px,
         caps=spec.caps,
         tracking_px=spec.tracking_px,
+        initial_lines=spec.initial_lines,
+        group_id=primitive.group,
         w_px=w_px,
         height_px=len(lines) * line_px,
         glue_px=glue,
@@ -356,6 +369,32 @@ def _text(
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
         numbers=_distinct(numbers),
     )
+
+
+def _reserve_initial(
+    lines: list[Line],
+    words: str,
+    cut: Cut,
+    size_px: float,
+    tracking_px: float,
+    w_px: int,
+    initial_lines: int,
+) -> list[Line]:
+    """Reserve the initial's measured width on its first `initial_lines` lines.
+
+    The composer still breaks every line; the reader only draws `::first-letter`. A line
+    that would run under the cap is re-broken at the narrower measure, never re-broken by
+    the browser (plan §2.1).
+    """
+    initial = words[0]
+    cap_px = width_px(initial, cut, size_px * initial_lines) + tracking_px * len(initial)
+    room = max(1, w_px - math.ceil(cap_px) - math.ceil(size_px / 2))
+    narrowed = break_lines(words, cut, size_px, room, tracking_px=tracking_px, findings=[])
+    if len(narrowed) <= initial_lines:
+        return lines
+    head = narrowed[:initial_lines]
+    rest = " ".join(one.text for one in narrowed[initial_lines:])
+    return [*head, *break_lines(rest, cut, size_px, w_px, tracking_px=tracking_px, findings=[])]
 
 
 def _half_up(value: float) -> float:

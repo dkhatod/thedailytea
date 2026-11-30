@@ -115,6 +115,7 @@ class TypeRole(CuratedModel):
 
     cut: str = Field(min_length=1)
     caps: bool = False
+    initial_lines: int | None = Field(default=None, ge=1)
     a4: Cell
     phone: PhoneCell
 
@@ -286,9 +287,7 @@ class MotionEasing(CuratedModel):
     """One curve for the paper: the system sheet ease, quick to leave and slow to settle."""
 
     #: Four numbers and nothing else: a curve the browser cannot parse is a duration with no shape.
-    CURVE: ClassVar[str] = (
-        r"^cubic-bezier\(-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+\)$"
-    )
+    CURVE: ClassVar[str] = r"^cubic-bezier\(-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+\)$"
 
     standard: str = Field(pattern=CURVE)
 
@@ -395,6 +394,8 @@ class TokenSheet(CuratedModel):
             spec["tracking_px"] = cell.tracking_px
         if row.caps:
             spec["caps"] = True
+        if row.initial_lines is not None:
+            spec["initial_lines"] = row.initial_lines
         return spec
 
     def roles(self, device: str) -> dict[str, dict[str, Any]]:

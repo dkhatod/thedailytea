@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from .block_language import EffectCode
 from .common import CODE, CuratedModel, HexColour
 from .form_grammar import FillFallback, Plane
 from .form_route import FactPath, FormId
@@ -47,6 +48,8 @@ class FormMarks(CuratedModel):
     scrim_px: int = Field(default=0, ge=0)
     scrim_side: Literal["left", "right"] = "left"
     kicker: str | None = None
+    #: The closed effect codes this primitive was compiled from, for the judge's reader.
+    effects: tuple[EffectCode, ...] = ()
     art_area_pct: float | None = Field(default=None, ge=0, le=1)
     bleed: bool = False
     rhythm: tuple[str, ...] = ()
