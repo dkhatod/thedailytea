@@ -13,6 +13,17 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.editorial import RundownMore
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.facts import printed_source_name as fact_source_name
+from app.curated.contracts.style import Style
+
+
+def batch_words(style: Style, series: str, first: int, last: int) -> str:
+    """One episode run's words, from the style's own More sentence.
+
+    The Watching release page uses the same typed range through its own labels.
+    This helper owns the More form only; no Python states a number format here.
+    """
+    word = style.labels["more.batch"]
+    return word.format(series=series, first=first, last=last)
 
 
 def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> str | None:

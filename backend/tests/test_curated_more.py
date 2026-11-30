@@ -176,7 +176,9 @@ def test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_rea
     page = more_pages(STYLE, plan, by_id, entries, FRAMES["a4"], CUTS)[0]
     # The page's own count of rows is the set, and no page prints a count of the rest.
     head = next(
-        p for p in page.primitives if p.lines and "ITEMS" in " ".join(line.text for line in p.lines)
+        p
+        for p in page.primitives
+        if p.lines and "ITEMS" in " ".join(line.text for line in p.lines).upper()
     )
     assert str(len(entries.entries)) in " ".join(line.text for line in head.lines)
     assert not [item for item in _rows(page) if item not in entries.item_ids]
@@ -480,7 +482,7 @@ def test_a_row_with_no_printed_minutes_states_why() -> None:
         if primitive.item_id == "m1" and primitive.lines
         for line in primitive.lines
     ]
-    assert any(text == "—" for text in texts), "the empty right column says why it is empty"
+    assert not any(text == "—" for text in texts), "no dash stands in for a missing length"
     assert not any("min" in text for text in texts)
 
 
@@ -492,11 +494,9 @@ def test_an_anilist_run_prints_one_keyed_line() -> None:
     plan = edit(edition(*pool, source_desks={"src-anilist": "news"}))
     by_id = {item.item_id: item for item in pool}
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert len(entries.entries) == 1, [entry.item_id for entry in entries.entries]
-    row = entries.entries[0]
-    assert "titles" in row.title.lower()
-    assert row.reason.code == "more.grouped_source"
-    assert row.reason.params["count"] == 5
+    assert entries.entries == (), "a group with no story row is not printed"
+    assert any(reason.code == "more.grouped_source" for reason in entries.reasons)
+    assert any(reason.code == "more.curated_out" for reason in entries.reasons)
 
 
 def test_the_mark_is_a_glyph_not_a_second_page_number() -> None:

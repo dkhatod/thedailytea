@@ -1,16 +1,6 @@
-"""The last page of the edition: what the paper could not print earlier, and an ending.
+"""More: the last page, one honest sum, and the ending under it.
 
-More is an ending, not a second rundown. It has three levels, as the back of a magazine has:
-a desk and how many of its items stand here, a source and its count, then the titles a
-reader can choose from with their minutes at the right. Each level prints its own number
-from one set (the collector's), so the head's figure, the desk counts, the source counts and
-the fronts' closing lines cannot disagree.
-
-Nothing here is placed by hand: every block is measured at its column's width and stacked at
-its measured height, so no two text boxes can share a pixel. A4 fills its two columns; the
-phone fills its one column and continues onto another page rather than shrinking the type.
-The edition's one ending — the printer's mark and the goodbye — lands at the foot of the
-last of these pages (`move_close`), so the paper closes where it stops.
+Numbers come from the ledger; visible values from style data.
 """
 
 from __future__ import annotations
@@ -19,35 +9,23 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import FitCode
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, width_px
 
 from ..block_layout import height_of
 from ..blocks import Part
-from ..keyed import Keyed, joined, keyed
+from ..keyed import Keyed, keyed
 from ..more_entries import MoreEntries, MoreEntry
-from .end import END_FOOT_AIR_PX, END_MARK, END_MARK_GAP_PX
+from .end import END_FOOT_AIR_PX, END_MARK, END_MARK_GAP_PX, more_coming, more_cue, more_thin_note
 from .page import Owner, blank, render, written
 
-#: The page's own name in the head. Furniture, never an item's words.
+#: Furniture words; air and group sizes stay style data.
 TITLE = "More"
-
-#: What a continuation page's head says instead of a second figure: the back ran long, and
-#: the reader is told where they are rather than shown a number that would double the first.
 CONTINUED = "continued"
-
-#: The air between the last row and the way into the colophon. Furniture keeps its own gap;
-#: the closing mark and goodbye keep theirs (`end.py`), so the two feet cannot share a pixel.
-COLOPHON_GAP_PX = 12
-
-#: The air after a ruled row, before the next unit in the same column. The page kit asks for
-#: six pixels or more between a row's text and its rules; the mockup uses eleven below its
-#: border, but the written rule wins and six keeps more rows within the back page. A column
-#: drops the lead after its last row, so the foot and the colophon gap keep their distance.
-ROW_LEAD_PX = 6
 
 
 @dataclass(frozen=True)
@@ -58,6 +36,7 @@ class _Unit:
     owners: tuple[Owner, ...]
     starts: bool = False  # a desk or source head: never the last thing in a column
     source: str = ""  # the source a row belongs to, for the `continued` kicker
+    hold: int = 0  # how many following rows must stay with this head in one column
     lead: int = 0  # air after this unit's rule, before the next unit in the column
 
     def height(self) -> int:
@@ -67,6 +46,31 @@ class _Unit:
 def _column_height(units: Sequence[_Unit]) -> int:
     """A column's used height: the units' measured heights and the leads between them."""
     return sum(unit.height() for unit in units) + sum(unit.lead for unit in units[:-1])
+
+
+def _px_label(style: Style, key: str) -> int:
+    """A whole-pixel value the style states in words."""
+    return int(style.labels[key])
+
+
+def _lead(style: Style, *, thin: bool) -> int:
+    key = "more.thin.lead_px" if thin else "more.row.lead_px"
+    return _px_label(style, key)
+
+
+def _monument(entries: MoreEntries) -> Keyed:
+    """Distinct priced minute numbers on the lines that print."""
+    priced: dict[str, LedgerNumber] = {}
+    for entry in entries.entries:
+        if entry.reason.code == "more.grouped_source":
+            continue
+        for number in entry.length.numbers:
+            if number.unit == "minutes":
+                priced.setdefault(number.key, number)
+    if not priced:
+        return Keyed("")
+    words = format_minutes(sum(number.value for number in priced.values()))
+    return Keyed(words, tuple(priced.values())) if words else Keyed("")
 
 
 def more_pages(
@@ -80,93 +84,117 @@ def more_pages(
     first: int = 1,
     colophon_page: int = 0,
 ) -> list[Page]:
-    """The back page, and its continuation when the day will not fit one page.
-
-    A day that owes nothing prints nothing. Otherwise every entry prints: the page's own
-    measured room decides how many go on each page, never a count of rows.
-    """
+    """The back page and its continuation; a day that owes nothing prints nothing."""
     if entries.is_empty():
         return []
-    cue = _cue(style, frame, cuts, colophon_page)
-    room = (
-        frame.height_px
-        - frame.margin_top_px
-        - frame.margin_bottom_px
-        - _head(style, entries, frame, cuts).height()
-        - _closing_room(frame)
-        - cue.height()
-        - COLOPHON_GAP_PX
+    thin = len(entries.entries) <= _px_label(style, "more.thin.max_rows") and not _monument(entries)
+    work = (
+        frame.model_copy(update={"columns_px": [frame.content_px], "gutter_px": 0})
+        if thin
+        else frame
     )
-    # Columns stand side by side: each one may use the page's whole height. The head is
-    # already taken off, so a second column is a second full column, never half a page.
+    head = _head(style, entries, work, cuts)
+    cue_parts, cue_owners = more_cue(style, work, cuts, colophon_page, thin=thin)
+    cue = _Unit(tuple(cue_parts), tuple(cue_owners))
+    coming_parts, coming_owners = (
+        more_coming(style, plan, facts, work, cuts) if plan.coming_up else ((), ())
+    )
+    coming = _Unit(tuple(coming_parts), tuple(coming_owners)) if plan.coming_up else None
+    room = (
+        work.height_px
+        - work.margin_top_px
+        - work.margin_bottom_px
+        - head.height()
+        - _closing_room(work)
+        - cue.height()
+        - (coming.height() + _px_label(style, "more.coming.gap_px") if coming is not None else 0)
+        - _px_label(style, "more.colophon.gap_px")
+    )
+    why = next(
+        (
+            entry.reason.params.get("why")
+            for entry in entries.entries
+            if entry.reason.code == "more.to_more"
+            and f"more.note.{entry.reason.params.get('why')}" in style.labels
+        ),
+        "",
+    )
+    note_words = style.labels.get(f"more.note.{why}", "")
+    note_parts = more_thin_note(style, work, cuts, note_words) if thin and note_words else ()
+    note = (
+        _Unit(
+            note_parts,
+            ((None, "more:note"),) * len(note_parts),
+            lead=_px_label(style, "more.thin.note_gap_px"),
+        )
+        if thin and note_words
+        else None
+    )
+    if note is not None:
+        room -= note.height() + note.lead
     per_column = room
-    left = _units(style, plan, facts, entries, frame, cuts)
+    left = _units(style, plan, facts, entries, work, cuts, thin=thin)
+    if note is not None:
+        left.append(note)
     pages: list[Page] = []
     while left:
-        head = _head(style, entries, frame, cuts) if not pages else _continued(style, frame, cuts)
-        columns_parts, left = _pour(left, per_column, len(frame.columns_px))
+        page_head = head if not pages else _continued(style, work, cuts)
+        columns_parts, left = _pour(left, per_column, len(work.columns_px))
         pages.append(
             _page(
-                head,
-                _continued_columns(style, columns_parts, frame, cuts),
-                frame,
+                page_head,
+                _continued_columns(style, columns_parts, work, cuts),
+                work,
                 entries,
+                style,
                 n=first + len(pages),
                 cue=cue if not left else None,
+                coming=coming if not left else None,
             )
         )
     return pages
 
 
-def _cue(style: Style, frame: Frame, cuts: Mapping[str, Cut], page: int) -> _Unit:
-    """The one quiet page reference at the foot of the last More page (decision 33).
-
-    Print has no URL to open: the cue names the paper's own colophon page, which flow
-    composes after this one.
-    """
-    words = style.labels.get("more.colophon", "How this paper was made")
-    parts = render(
-        style,
-        "more-colophon",
-        {"more.colophon": f"{words} · p. {page}" if page else words},
-        frame.content_px,
-        cuts,
-        type_scale=frame.type_scale,
-    )
-    return _Unit(tuple(parts), tuple((None, "more:colophon") for _ in parts))
-
-
 def _head(style: Style, entries: MoreEntries, frame: Frame, cuts: Mapping[str, Cut]) -> _Unit:
-    """`More` at the left and what the back stands for at the right, in the paper's ink."""
-    figure = joined(
-        [
-            keyed(_count(entries, "more.items"), _tally(len(entries.entries), "item")),
-            keyed(_count(entries, "more.sources"), _tally(_sources(entries), "source")),
-            keyed(_count(entries, "more.desks"), _tally(_desk_count(entries), "desk")),
-        ],
-        "  ·  ",
+    """`More`, one monument and its words, and one sentence of counts."""
+    monument = _monument(entries)
+    by_key = {number.key: number for number in entries.counts}
+    words = style.labels["more.figure.words"]
+    for name, key in (
+        ("items", "more.items"),
+        ("sources", "more.sources"),
+        ("desks", "more.desks"),
+    ):
+        words = words.replace("{" + name + "}", _tally(int(by_key[key].value), name[:-1]))
+    figure = Keyed(
+        " ".join(words.split()),
+        tuple(by_key[key] for key in ("more.items", "more.sources", "more.desks")),
     )
     parts = render(
         style,
         "more-head",
-        {"more.figure": figure},
+        {
+            "more.figure": figure,
+            "more.monument": monument,
+            "more.monument.words": style.labels["more.monument.words"] if monument else "",
+        },
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
     )
-    return _Unit(tuple(parts), tuple(blank(parts)))
+    return _Unit(tuple(parts), tuple((None, "more:head") for _ in parts))
 
 
 def _continued(style: Style, frame: Frame, cuts: Mapping[str, Cut]) -> _Unit:
     parts = render(
         style,
         "more-head",
-        {"more.figure": CONTINUED},
+        {"more.figure": CONTINUED, "more.monument": "", "more.monument.words": ""},
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
     )
-    return _Unit(tuple(parts), tuple(blank(parts)))
+    return _Unit(tuple(parts), tuple((None, "more:head") for _ in parts))
 
 
 def _units(
@@ -176,37 +204,79 @@ def _units(
     entries: MoreEntries,
     frame: Frame,
     cuts: Mapping[str, Cut],
+    *,
+    thin: bool = False,
 ) -> list[_Unit]:
-    """Every unit the page can print, in reading order: desk head, source head, rows."""
+    """Every unit the page can print: desk head, source head, then numbered lines."""
     width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     scale = frame.type_scale
+    keep = _px_label(style, "more.groups.keep")
     out: list[_Unit] = []
+    number = 0
     for desk_id, rows in entries.by_desk().items():
+        count = _count(entries, f"more.desk.{desk_id}")
         parts = render(
             style,
             "more-desk",
             {
                 "desk.name": _desk_name(plan, desk_id),
-                "desk.count": keyed(_count(entries, f"more.desk.{desk_id}"), str(len(rows))),
+                "desk.count": keyed(count, str(int(count.value)) if count else str(len(rows))),
             },
             width,
             cuts,
             type_scale=scale,
         )
-        out.append(_Unit(tuple(parts), tuple(blank(parts)), starts=True))
+        out.append(
+            _Unit(
+                tuple(parts),
+                tuple(blank(parts)),
+                starts=True,
+                hold=1,
+                lead=_px_label(style, "more.head.lead_px"),
+            )
+        )
         for group in _by_source(rows):
             label = group[0].source
             if label:
                 kicker = render(
                     style,
                     "more-source",
-                    {"source.name": label, "source.count": str(len(group))},
+                    {
+                        "source.name": label,
+                        "source.count": "" if len(group) == len(rows) else str(len(group)),
+                    },
                     width,
                     cuts,
                     type_scale=scale,
                 )
-                out.append(_Unit(tuple(kicker), tuple(blank(kicker)), starts=True))
-            out.extend(_row(style, facts, entry, desk_id, frame, cuts, width) for entry in group)
+                out.append(
+                    _Unit(
+                        tuple(kicker),
+                        tuple(blank(kicker)),
+                        starts=True,
+                        source=label,
+                        hold=min(len(group), keep),
+                        lead=_px_label(style, "more.head.lead_px"),
+                    )
+                )
+            for entry in group:
+                numbered = entry.reason.code != "more.grouped_source"
+                if numbered:
+                    number += 1
+                out.append(
+                    _row(
+                        style,
+                        facts,
+                        entry,
+                        desk_id,
+                        frame,
+                        cuts,
+                        width,
+                        number=number if numbered else 0,
+                        thin=thin,
+                        numbered=numbered,
+                    )
+                )
     return out
 
 
@@ -218,20 +288,65 @@ def _row(
     frame: Frame,
     cuts: Mapping[str, Cut],
     width: int,
+    *,
+    number: int,
+    thin: bool,
+    numbered: bool,
 ) -> _Unit:
-    """One title and its minutes, ruled under, owned by the item so the critic can bind it."""
-    length = entry.length or Keyed(style.labels.get("more.no_length", "—"))
+    """One line, its minutes when stated, and its own ordinal when it is an item line."""
+    owner: Owner = (entry.item_id, f"more:desk:{desk_id}")
+    if not numbered:
+        parts = render(
+            style,
+            "more-group-note",
+            {"item.title": entry.title},
+            width,
+            cuts,
+            item=facts.get(entry.item_id),
+            type_scale=frame.type_scale,
+        )
+        return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source)
+    length = entry.length or Keyed(style.labels["more.no_length"])
+    minutes = [number.value for number in entry.length.numbers if number.unit == "minutes"]
+    block = "more-row-thin" if thin else "more-row"
+    if not thin and minutes:
+        large = _px_label(style, "more.tier.large")
+        mid = _px_label(style, "more.tier.mid")
+        if max(minutes) >= large:
+            block = "more-row-large"
+        elif max(minutes) >= mid:
+            block = "more-row-mid"
+    values = {
+        "item.title": entry.title,
+        "item.length": length,
+        "item.source": entry.source,
+        "source.name": entry.source,
+        "more.row_number": style.labels["more.row_number"].format(n=number),
+    }
     parts = render(
         style,
-        "more-row",
-        {"item.title": entry.title, "item.length": length},
+        block,
+        values,
         width,
         cuts,
         item=facts.get(entry.item_id),
         type_scale=frame.type_scale,
     )
-    owner: Owner = (entry.item_id, f"more:desk:{desk_id}")
-    return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source, lead=ROW_LEAD_PX)
+    # One minute in words; no second badge or play mark on the still.
+    parts = [
+        replace(part, badge=None, play=False) if part.type == "picture" else part for part in parts
+    ]
+    # The block's first part is the number, at its measured share.
+    number_parts, body_parts = parts[:1], parts[1:]
+    return _Unit(
+        (*tuple(number_parts), *tuple(body_parts)),
+        (
+            *[(entry.item_id, f"more:number:{desk_id}:{entry.item_id}")] * len(number_parts),
+            *([owner] * len(body_parts)),
+        ),
+        source=entry.source,
+        lead=_lead(style, thin=thin),
+    )
 
 
 def _pour(
@@ -295,7 +410,6 @@ def _balanced(
             height = candidate
             taken.append(left.pop(0))
         out.append(_with_its_row(taken, left))
-    # A unit the balance left behind is the caller's to pour greedily: nothing is dropped.
     return out, left
 
 
@@ -307,7 +421,7 @@ def _take(units: list[_Unit], per_column: int) -> list[_Unit]:
         if not units:
             break
         before = taken[-1].lead if taken else 0
-        held = units[0].lead + _first_row_height(units) if units[0].starts else 0
+        held = units[0].lead + _held_height(units[1:], units[0].hold) if units[0].starts else 0
         needed = before + units[0].height() + held
         if height + needed > per_column and taken:
             break
@@ -317,15 +431,20 @@ def _take(units: list[_Unit], per_column: int) -> list[_Unit]:
 
 
 def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """A column that ends on a head borrows its first row; with no row to borrow, it gives up."""
+    """Keep a head with its rows; never split a short group."""
     while taken and taken[-1].starts:
-        if left and not left[0].starts:
-            taken.append(left.pop(0))
-            break
-        if left:
-            left.insert(0, taken.pop())
-            continue
-        taken.pop()
+        heads: list[_Unit] = []
+        while taken and taken[-1].starts:
+            heads.insert(0, taken.pop())
+        needed = heads[-1].hold if heads else 0
+        rows: list[_Unit] = []
+        while left and (left[0].starts or len(rows) < needed):
+            unit = left.pop(0)
+            (rows if not unit.starts else heads).append(unit)
+            if rows and len(rows) >= needed:
+                break
+        taken.extend([*heads, *rows])
+        break
     return taken
 
 
@@ -350,7 +469,15 @@ def _continued_columns(
                 cuts,
                 type_scale=frame.type_scale,
             )
-            column = [_Unit(tuple(parts), tuple(blank(parts)), starts=True), *column]
+            column = [
+                _Unit(
+                    tuple(parts),
+                    tuple(blank(parts)),
+                    starts=True,
+                    lead=_px_label(style, "more.head.lead_px"),
+                ),
+                *column,
+            ]
         out.append(column)
     return out
 
@@ -371,12 +498,12 @@ def _written(units: list[_Unit]) -> tuple[list[Part], list[Owner]]:
     return parts, owners
 
 
-def _first_row_height(units: list[_Unit]) -> int:
-    """The height of the first row under a head, or 0 when no row follows it."""
-    for unit in units[1:3]:
-        if not unit.starts:
-            return unit.height()
-    return 0
+def _held_height(units: list[_Unit], count: int) -> int:
+    """The measured height of the rows a head must keep beside it."""
+    rows = [unit for unit in units if not unit.starts][:count]
+    return sum(unit.height() + unit.lead for unit in rows[:-1]) + sum(
+        unit.height() for unit in rows
+    )
 
 
 def _page(
@@ -384,17 +511,18 @@ def _page(
     columns: list[list[_Unit]],
     frame: Frame,
     entries: MoreEntries,
+    style: Style,
     *,
     n: int,
     cue: _Unit | None = None,
+    coming: _Unit | None = None,
 ) -> Page:
     """The page record: its rows, its ids, its fit code and the room it left at the foot."""
     width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     gutter = frame.gutter_px if len(frame.columns_px) > 1 else 0
     parts: list[Part] = list(head.parts)
     owners: list[Owner] = list(head.owners)
-    # The head stands above the columns: its measured height is the columns' datum, or the
-    # first desk head would print on top of the page's own name (the overlap falsifier).
+    # The head's measured height is the columns' datum: no overlap with the page name.
     top = height_of(list(head.parts))
     for side, units in enumerate(columns):
         column, column_owners = _written(units)
@@ -403,13 +531,20 @@ def _page(
             for part in column
         )
         owners.extend(column_owners)
+    base = top + max((_column_height(column) for column in columns), default=0)
+    if coming is not None:
+        come_y = base + _px_label(style, "more.coming.gap_px")
+        parts.extend(replace(part, y_px=part.y_px + come_y) for part in coming.parts)
+        owners.extend(coming.owners)
+        base = come_y + coming.height()
     if cue is not None:
-        base = top + max((_column_height(column) for column in columns), default=0)
-        parts.extend(replace(part, y_px=part.y_px + base + COLOPHON_GAP_PX) for part in cue.parts)
+        parts.extend(
+            replace(part, y_px=part.y_px + base + _px_label(style, "more.colophon.gap_px"))
+            for part in cue.parts
+        )
         owners.extend(cue.owners)
     primitives, deepest = written(parts, frame, owners=owners)
-    # One row prints several shapes of the same item (its title, its minutes); the page names
-    # the item once, in reading order.
+    # One row prints several parts; the page names the item once, in reading order.
     ids = list(dict.fromkeys(one for one in (p.item_id for p in primitives) if one))
     bottom = frame.height_px - frame.margin_bottom_px
     return Page(
@@ -455,14 +590,6 @@ def _count(entries: MoreEntries, key: str):
     return next((number for number in entries.counts if number.key == key), None)
 
 
-def _sources(entries: MoreEntries) -> int:
-    return len({entry.source_id for entry in entries.entries})
-
-
-def _desk_count(entries: MoreEntries) -> int:
-    return len({entry.desk_id for entry in entries.entries})
-
-
 def _tally(count: int, noun: str) -> str:
     """A number and its noun, agreeing: one item, two items (never `1 items`)."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
@@ -505,12 +632,7 @@ def point_cue(pages: Sequence[Page], page_n: int, cuts: Mapping[str, Cut]) -> li
 
 
 def move_close(pages: list[Page], more: Page, frame: Frame) -> tuple[list[Page], Page]:
-    """Move the edition's one ending to the foot of More.
-
-    The close's other content stays on the end panel; only the printer's mark and the
-    forward sentence move. Without them, More is still an ending but does not pretend to
-    be the colophon (the owner's Q4: one ending, at the true last page).
-    """
+    """Move mark and goodbye to More; leave the colophon's other content on the end panel."""
     mark: Primitive | None = None
     goodbye: list[Primitive] = []
     for page in pages:
@@ -534,8 +656,7 @@ def move_close(pages: list[Page], more: Page, frame: Frame) -> tuple[list[Page],
         )
         for page in pages
     ]
-    # The end panel measures its mark from the flow's foot, not the paper's edge: the folio
-    # lives below that line. Use the same datum or the moved mark lands in the margin.
+    # The mark's datum is the flow's foot, not the paper edge; the folio lives below it.
     foot = frame.height_px - frame.margin_bottom_px - END_FOOT_AIR_PX
     mark_y = foot - (mark.h_px if mark else 0)
     moved: list[Primitive] = []

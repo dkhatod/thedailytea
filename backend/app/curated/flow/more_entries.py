@@ -15,18 +15,18 @@ front's cap, the desk's spill, the fitter); an item the back did not take states
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Style
 
 from .keyed import Keyed
 from .pieces import printed_length
-from .source_lines import group_source_name
+from .source_lines import batch_words
 
 #: How many rows of one source the back may print. A back page is a choice, not one feed's
 #: archive: four rows say what a source has, and a fifth pushes another desk out of the page.
@@ -132,7 +132,7 @@ def collect_more(
         return MoreEntries(reasons=tuple(missing))
     by_source = _by_source(facts, present)
     label_of = {
-        source_id: group_source_name([facts[one.item_id] for one in rows])
+        source_id: source_display_name(facts[rows[0].item_id]) or ""
         for source_id, rows in by_source.items()
     }
     budgets = _budget(held=list(present), rows=rows)
@@ -151,6 +151,19 @@ def collect_more(
         selected.extend(chosen)
         left_out.extend(refused)
     selected.sort(key=lambda entry: _reading_order(plan, by_source, entry))
+    original_reasons = tuple(entry.reason for entry in selected)
+    selected, folds = _fold_lines(selected, facts, style)
+    selected = [
+        entry
+        for entry in selected
+        if entry.reason.code != "more.grouped_source"
+        or any(
+            other.source_id == entry.source_id
+            and other.desk_id == entry.desk_id
+            and other.reason.code != "more.grouped_source"
+            for other in selected
+        )
+    ]
     counts = _counts(selected, ledger)
     # F3: a row whose facts state no length prints no invented minutes. The reason names
     # the source and the item, so the colophon can say why the right column is a dash.
@@ -171,9 +184,14 @@ def collect_more(
         for entry in selected
         if not entry.length
     ]
+    carried = [
+        plan.rundown_reasons[item_id]
+        for item_id in dict.fromkeys(one for entry in selected for one in _line_ids(entry))
+        if item_id in plan.rundown_reasons
+    ]
     return MoreEntries(
         entries=tuple(selected),
-        reasons=(*missing, *(entry.reason for entry in selected), *unstated, *left_out),
+        reasons=(*missing, *original_reasons, *carried, *folds, *unstated, *left_out),
         counts=tuple(counts.values()),
     )
 
@@ -348,6 +366,98 @@ def _choose(
     return chosen, refused
 
 
+def _line_ids(entry: MoreEntry) -> tuple[str, ...]:
+    """Every item one printed line stands for, after a fold."""
+    stated = entry.reason.params.get("item_ids")
+    if isinstance(stated, str) and stated:
+        return tuple(stated.split(","))
+    return (entry.item_id,)
+
+
+def _fold_lines(
+    selected: list[MoreEntry], facts: Mapping[str, ItemFacts], style: Style | None
+) -> tuple[list[MoreEntry], list[Reason]]:
+    """One printed line for one episode run or one repeated title.
+
+    The collector owns this decision: counts downstream read the lines that really print.
+    Both folded ids stay in the reason params and in the ledger count, so nothing silently
+    disappears. A source group keeps its own name and is never folded across sources.
+    """
+    if style is None:
+        return selected, []
+    out: list[MoreEntry] = []
+    reasons: list[Reason] = []
+    for entry in selected:
+        item = facts.get(entry.item_id)
+        previous = out[-1] if out else None
+        previous_item = facts.get(previous.item_id) if previous else None
+        if (
+            previous is not None
+            and previous_item is not None
+            and item is not None
+            and previous.reason.code == entry.reason.code == "more.to_more"
+            and previous.source_id == entry.source_id
+            and item.series_id
+            and item.series_id == previous_item.series_id
+            and item.episode is not None
+            and previous_item.episode is not None
+        ):
+            first, last = sorted((item.episode, previous_item.episode))
+            ids = _line_ids(previous) + _line_ids(entry)
+            reason = Reason(
+                kind="editor",
+                code="more.batch_line",
+                params={
+                    "item": entry.item_id,
+                    "item_ids": ",".join(ids),
+                    "count": len(ids),
+                    "desk": entry.desk_id,
+                    "source": entry.source,
+                    "series": item.series or previous_item.series or "",
+                    "first": first,
+                    "last": last,
+                },
+            )
+            out[-1] = replace(
+                previous,
+                title=batch_words(style, item.series or previous_item.series or "", first, last),
+                length=Keyed("", previous.length.numbers + entry.length.numbers),
+                reason=reason,
+            )
+            reasons.append(reason)
+            continue
+        if (
+            previous is not None
+            and previous.title == entry.title
+            and previous.source_id == entry.source_id
+            and previous.reason.code == "more.to_more"
+            and entry.reason.code == "more.to_more"
+        ):
+            ids = _line_ids(previous) + _line_ids(entry)
+            word = style.labels["more.duplicate"]
+            reason = Reason(
+                kind="editor",
+                code="more.duplicate_title",
+                params={
+                    "item": entry.item_id,
+                    "item_ids": ",".join(ids),
+                    "count": len(ids),
+                    "desk": entry.desk_id,
+                    "source": entry.source,
+                },
+            )
+            out[-1] = replace(
+                previous,
+                title=word.format(title=previous.title, count=len(ids)),
+                length=Keyed("", previous.length.numbers + entry.length.numbers),
+                reason=reason,
+            )
+            reasons.append(reason)
+            continue
+        out.append(entry)
+    return out, reasons
+
+
 def _cause(source: str, sources: Sequence[str], per_source: Mapping[str, int]) -> str:
     """The rule that left an item out, in one word: the source, the desk's sources, the page."""
     if source not in sources:
@@ -505,7 +615,7 @@ def _desks(plan: EditorialPlan, held: Sequence[_Held]) -> list[str]:
 
 
 def _counts(selected: Sequence[MoreEntry], ledger: Ledger) -> dict[str, LedgerNumber]:
-    """The one place a count is made: the page head, the desk heads and the fronts read it."""
+    """Counts of printed numbered lines; grouped notes still carry every item id."""
     sitting = int(ledger.sitting.value)
 
     def number(key: str, value: int, item_ids: tuple[str, ...]) -> LedgerNumber:
@@ -518,20 +628,26 @@ def _counts(selected: Sequence[MoreEntry], ledger: Ledger) -> dict[str, LedgerNu
             destination="More",
         )
 
-    def by_desk() -> dict[str, list[str]]:
-        out: dict[str, list[str]] = {}
-        for entry in selected:
-            out.setdefault(entry.desk_id, []).append(entry.item_id)
-        return out
-
-    desks = by_desk()
+    numbered = [entry for entry in selected if entry.reason.code != "more.grouped_source"]
+    desks: dict[str, tuple[int, list[str]]] = {}
+    for entry in selected:
+        count, ids = desks.get(entry.desk_id, (0, []))
+        ids.extend(_line_ids(entry))
+        desks[entry.desk_id] = (
+            count + (1 if entry.reason.code != "more.grouped_source" else 0),
+            ids,
+        )
     out = {
-        f"more.desk.{desk_id}": number(f"more.desk.{desk_id}", len(ids), tuple(ids))
-        for desk_id, ids in desks.items()
+        f"more.desk.{desk_id}": number(f"more.desk.{desk_id}", count, tuple(ids))
+        for desk_id, (count, ids) in desks.items()
     }
-    out["more.items"] = number("more.items", len(selected), tuple(e.item_id for e in selected))
-    out["more.sources"] = number("more.sources", len({e.source_id for e in selected}), ())
-    out["more.desks"] = number("more.desks", len(desks), ())
+    out["more.items"] = number(
+        "more.items",
+        len(numbered),
+        tuple(one for entry in selected for one in _line_ids(entry)),
+    )
+    out["more.sources"] = number("more.sources", len({entry.source_id for entry in numbered}), ())
+    out["more.desks"] = number("more.desks", len({entry.desk_id for entry in numbered}), ())
     return out
 
 
@@ -572,7 +688,7 @@ def _pool(plan: EditorialPlan) -> list[str]:
         *plan.order,
         *(item for pairing in plan.pairings for item in pairing.item_ids),
         *(item for group in plan.rundown for item in group.item_ids),
-        *plan.coming_up,
+        # Coming-up items are announced at More's foot, not listed as leftovers twice.
         *(item for desk in plan.desks for item in desk.item_ids),
     ]
     return list(dict.fromkeys(order))
