@@ -44,7 +44,7 @@ from .common import (
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
-from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
+from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
 

@@ -22,13 +22,13 @@ from app.curated.typeset import Cut, load_cut
 from . import cut_trace
 from .choices import Candidate, Variant
 from .compose_settle import settle_winner
+from .composition import render_composition, will_render_composition
 from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
 from .findings import layout_findings
 from .form_compose import RecipePass
 from .form_marks import apply_form_marks
-from .composition import render_composition, will_render_composition
 from .furniture import contents_pages, cover_holds_pairing, cover_page
 from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
