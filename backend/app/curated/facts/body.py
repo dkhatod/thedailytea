@@ -608,13 +608,14 @@ def _readme_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
     pictures = sum(1 for entry in raw if _raw_kind(entry) == "image")
     runs: dict[int, tuple[int, WidgetRule]] = {}
     for position in range(len(raw) - 1):
+        following = raw[position + 1]
         if (
             _raw_kind(raw[position]) == "heading"
-            and _raw_kind(raw[position + 1]) == "list"
-            and isinstance(raw[position + 1], dict)
+            and _raw_kind(following) == "list"
+            and isinstance(following, dict)
             and readme_widget(
                 _entry_text(raw[position]),
-                tuple(raw[position + 1].get("items", ())),
+                tuple(following.get("items", ())),
                 pictures,
             )
         ):

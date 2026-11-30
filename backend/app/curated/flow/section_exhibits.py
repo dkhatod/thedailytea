@@ -8,9 +8,10 @@ from dataclasses import replace
 from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
-from .exhibit import Exhibit, suite_exhibit, suite_head
+from .exhibit import Exhibit, suite_exhibit
 from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
+from .suite_row import suite_head
 
 
 def stage_exhibits(state: Built) -> None:

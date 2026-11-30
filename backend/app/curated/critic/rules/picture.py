@@ -97,4 +97,4 @@ def binding(ctx: Context) -> list[RuleRow]:
     return rows
 
 
-__all__ = ["scale", "binding"]
+__all__ = ["binding", "scale"]

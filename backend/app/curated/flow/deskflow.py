@@ -19,6 +19,7 @@ from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
+from app.curated.contracts.picture_facts import of
 
 from . import program, templates
 from .columns import Item
@@ -266,6 +267,11 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
     for item_id in ids:
         item = state.facts.get(item_id)
         if item is None or not has_still(item):
+            continue
+        # A still with no measured pixels is a frame with nothing in it. The row
+        # keeps the story's words; the next pictured item may open the module.
+        capacity = of(item.picture).capacity if item.picture is not None else None
+        if capacity is None or capacity.px_w is None or capacity.px_h is None:
             continue
         if desk.format == "watch_grid":
             block = "watch-hero"

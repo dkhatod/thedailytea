@@ -16,9 +16,10 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
 from app.curated.flow import sections
 from app.curated.flow.book import compose
-from app.curated.flow.exhibit import Exhibit, suite_exhibit, suite_head
+from app.curated.flow.exhibit import Exhibit, suite_exhibit
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Section
+from app.curated.flow.suite_row import suite_head
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_editor_fixtures import legacy_picture
@@ -135,8 +136,9 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
     capacities = [(1800, 1200), (900, 600), (600, 400)]
     for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
         picture = _picture(number)
+        capacity = picture.facts.capacity.model_copy(update={"px_w": width, "px_h": height})
         picture = picture.model_copy(
-            update={"facts": picture.facts.model_copy(update={"capacity": picture.facts.capacity.model_copy(update={"px_w": width, "px_h": height})})}
+            update={"facts": picture.facts.model_copy(update={"capacity": capacity})}
         )
         facts[item_id] = facts[item_id].model_copy(
             update={
@@ -272,7 +274,10 @@ def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item
     facts[ids[2]] = facts[ids[2]].model_copy(
         update={"picture": None}
     )
-    exhibit = Exhibit("creator", tuple(ids[:2]), tuple(facts[one].picture for one in ids[:2]))
+    first_picture, second_picture = facts[ids[0]].picture, facts[ids[1]].picture
+    assert first_picture is not None and second_picture is not None
+    shown = (first_picture, second_picture)
+    exhibit = Exhibit("creator", tuple(ids[:2]), shown)
     phone = next(one for one in STYLE.frames if one.frame_id == "phone")
 
     head = suite_head(STYLE, cuts(), exhibit, facts, phone.content_px, desk_id="news")
@@ -286,18 +291,13 @@ def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item
     assert not [part for part in head if part.type == "picture" and not part.src]
 
     # A picture with no stated pixels prints no frame, even when the fact holds a URL.
-    facts[ids[1]] = facts[ids[1]].model_copy(
-        update={"picture": facts[ids[1]].picture.model_copy(
-            update={"facts": facts[ids[1]].picture.facts.model_copy(
-                update={"capacity": facts[ids[1]].picture.facts.capacity.model_copy(
-                    update={"px_w": None, "px_h": None}
-                )}
-            )}
-        )}
+    original = shown[1]
+    capacity = original.facts.capacity.model_copy(update={"px_w": None, "px_h": None})
+    changed = original.model_copy(
+        update={"facts": original.facts.model_copy(update={"capacity": capacity})}
     )
-    exhibit_no_pixels = Exhibit(
-        "creator", tuple(ids[:2]), tuple(facts[one].picture for one in ids[:2])
-    )
+    facts[ids[1]] = facts[ids[1]].model_copy(update={"picture": changed})
+    exhibit_no_pixels = Exhibit("creator", tuple(ids[:2]), (shown[0], changed))
     head = suite_head(
         STYLE, cuts(), exhibit_no_pixels, facts, phone.content_px, desk_id="news"
     )

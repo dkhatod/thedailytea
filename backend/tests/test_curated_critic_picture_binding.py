@@ -34,7 +34,7 @@ def test_an_orphan_picture_fails_with_a_structured_reason() -> None:
             plenty(2),
         ]
     )
-    rows = [row for row in critic.RULES["picture_binding"](world.context)]
+    rows = list(critic.RULES["picture_binding"](world.context))
     assert len(rows) == 1
     row = rows[0]
     assert row.code == "picture_binding.unbound"
