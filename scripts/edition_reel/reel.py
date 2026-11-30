@@ -60,7 +60,8 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
         raise FileNotFoundError(
             f"no real corpus at {corpus}; link harness-local/corpus into the tree"
         )
-    days = [path.stem for path in corpus.glob("*.json")]
+    # Only `day-*.json` are editions; `export-status.json` is a manifest of fetches.
+    days = [path.stem for path in corpus.glob("day-*.json")]
     if chosen is not None:
         missing = sorted(set(chosen) - set(days))
         if missing:

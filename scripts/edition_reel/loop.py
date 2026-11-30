@@ -1,0 +1,619 @@
+"""The art director's loop: edit a style file, see checked real spreads.
+
+One command watches `styles/magazine/*.json`. On save it recomposes the named days with
+the product's own station, shoots them offline with the reel's existing shooter, and writes
+one auto-refreshing page: cover, contents, first News spread, Watching and More per day at
+100%, a route table, and a check table. Style errors are typed for a designer.
+
+The page server is stdlib only. The shooter is the reel's `shoot.mjs`; the loop does not
+start a second browser or fetch a picture. It reads the shooter's grid from its manifest,
+so a crop is a view of the printed sheet, not a second layout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import struct
+import subprocess
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlparse
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(REPO / "backend"))
+
+from compose_days import style_sha256  # noqa: E402
+from reel import FRAMES, free_port, git_sha, reuse_or_compose  # noqa: E402
+from routes_fired import routes_report  # noqa: E402
+
+from app.curated.contracts.common import contrast_ratio, luminance  # noqa: E402
+from app.curated.contracts.page_plan import Palette  # noqa: E402
+from app.curated.critic.contrast import (  # noqa: E402
+    DISPLAY_FLOOR,
+    DISPLAY_PX,
+    TEXT_FLOOR,
+    _text_colour,
+)
+from app.curated.styles import _style_document, load_style  # noqa: E402
+
+STYLES = REPO / "backend/app/curated/styles/magazine"
+DEFAULT_OUT = REPO / "harness-local/evidence/house-frame/loop"
+DEFAULT_CACHE = REPO / "harness-local/cache/edition-reel-pictures"
+DEV_WORDS = re.compile(r"\b(study|round|rung|notan)\b|k__", re.IGNORECASE)
+#: A real headline may say "Final Round"; only furniture words are dev text.
+FURNITURE_ROLES = frozenset({"label", "folio", "credit", "marks", "note", "kicker", "meta"})
+
+
+def targets(plan: dict[str, Any]) -> dict[str, int | None]:
+    """Which printed page holds each frame the loop shows; absent means not printed."""
+    pages = plan.get("pages", [])
+
+    def find(predicate: Any) -> int | None:
+        return next((i for i, page in enumerate(pages) if predicate(page)), None)
+
+    return {
+        "cover": find(lambda p: p.get("section") == "cover" or p.get("role") == "cover"),
+        "contents": find(lambda p: p.get("section") == "contents" or p.get("role") == "contents"),
+        "news": find(lambda p: p.get("section") in ("lead", "news")),
+        "watching": find(lambda p: str(p.get("section", "")).startswith("watch")),
+        "more": find(lambda p: p.get("section") == "more"),
+    }
+
+
+def sheet_pad(
+    grid: dict[str, Any], *, sheet: tuple[int, int], pages: int, height_px: int
+) -> tuple[int, int]:
+    """The shooter's real pad: its manifest value, else measured from the PNG.
+
+    The CSS pad in shoot.mjs is 24 px, but the captured viewport adds 25 px of
+    horizontal chrome; the manifest's `pad` is the authority when it states one.
+    Measuring both axes from the sheet keeps an older manifest honest too.
+    """
+    stated = grid.get("pad")
+    if isinstance(stated, dict):
+        return int(stated["x"]), int(stated["y"])
+    if isinstance(stated, (int, float)):
+        return int(stated), int(stated)
+    columns = max(1, int(grid.get("columns", 1)))
+    width = int(grid["width"])
+    gap = int(grid.get("gap", 0))
+
+    def fitted(total: int, most: int, size: int) -> tuple[int, float]:
+        # A stale manifest can state one more strip than the sheet holds. Pick the
+        # strip count whose pad is a plausible viewport margin, never a negative one.
+        options = [
+            (count, (total - (count * size + (count - 1) * gap)) / 2)
+            for count in range(1, most + 1)
+        ]
+        viable = [(count, pad) for count, pad in options if 0 <= pad <= 80]
+        if not viable:
+            raise ValueError(f"sheet {total} does not fit the grid {grid}")
+        return viable[-1]
+
+    used_columns, x = fitted(sheet[0], columns, width)
+    rows = max(1, (pages + used_columns - 1) // used_columns)
+    _used_rows, y = fitted(sheet[1], rows, height_px)
+    return round(x), round(y)
+
+
+def page_crop(
+    grid: dict[str, Any], height_px: int, index: int, pad: tuple[int, int]
+) -> tuple[int, int, int, int]:
+    """Where a page sits in the shooter's sheet, in native pixels."""
+    columns = max(1, int(grid.get("columns", 1)))
+    width = int(grid["width"])
+    gap = int(grid.get("gap", 0))
+    return (
+        pad[0] + (index % columns) * (width + gap),
+        pad[1] + (index // columns) * (height_px + gap),
+        width,
+        height_px,
+    )
+
+
+def check_rows(
+    plan: dict[str, Any], dark_plane: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """The page checks, measured on the plan the reader draws.
+
+    `dark_plane` comes from style data: the one department allowed a dark ground and the
+    accent that belongs to it. A cover, contents, Reading or More page gets no exemption.
+    """
+    palette = Palette.model_validate(plan["palette"])
+    worst = 21.0
+    below: list[str] = []
+    dark_accent: list[int] = []
+    multi_accent: list[int] = []
+    dev: list[int] = []
+    preflight = [
+        str(finding.get("code", ""))
+        for finding in plan.get("findings", [])
+        if finding.get("kind") == "limit"
+    ]
+    for page in plan.get("pages", []):
+        stocked = bool(page.get("stock"))
+        number = page.get("n", 0)
+        ground = palette.stock if stocked else palette.paper
+        dark = luminance(ground) < 0.5
+        hues: set[str] = set()
+        for primitive in page.get("primitives", []):
+            if primitive.get("type") not in ("text", "rows"):
+                continue
+            tone = primitive.get("tone", "ink")
+            colour = _text_colour(palette, tone, ground, stocked=stocked)
+            if colour is None:
+                continue
+            size = float(primitive.get("size_px") or 0)
+            floor = DISPLAY_FLOOR if size >= DISPLAY_PX else TEXT_FLOOR
+            ratio = contrast_ratio(colour, ground)
+            worst = min(worst, ratio)
+            if ratio < floor:
+                below.append(f"p{number} {primitive.get('role', '')}: {ratio:.2f} < {floor}")
+            if tone == "accent":
+                hues.add(colour)
+                watching = str(page.get("section", "")).startswith("watch")
+                permitted = bool(
+                    dark_plane
+                    and watching
+                    and ground.lower() == dark_plane["stock"].lower()
+                    and colour.lower() == dark_plane["accent"].lower()
+                )
+                if dark and not permitted:
+                    dark_accent.append(number)
+            words = " ".join(line.get("text", "") for line in primitive.get("lines", []))
+            if primitive.get("role") in FURNITURE_ROLES and DEV_WORDS.search(words):
+                dev.append(number)
+        if len(hues) > 1:
+            multi_accent.append(number)
+    return [
+        {
+            "check": "text_contrast_aa",
+            "status": "FAIL" if below else "PASS",
+            "worst_ratio": round(worst, 2),
+            "detail": "; ".join(below) or f"worst {worst:.2f}:1",
+        },
+        {
+            "check": "one_accent",
+            "status": "FAIL" if multi_accent else "PASS",
+            "detail": f"more than one accent hue on pages {multi_accent}"
+            if multi_accent
+            else "one hue per page",
+        },
+        {
+            "check": "accent_only_on_paper",
+            "status": "FAIL" if dark_accent else "PASS",
+            "detail": f"accent on dark ground, pages {sorted(set(dark_accent))}"
+            if dark_accent
+            else "no accent on dark ground",
+        },
+        {
+            "check": "dev_words",
+            "status": "FAIL" if dev else "PASS",
+            "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "preflight_findings",
+            "status": "FAIL"
+            if any("refusal" in code or "below_floor" in code for code in preflight)
+            else "PASS",
+            "detail": ", ".join(preflight[:3]) or "no limit findings on this plan",
+        },
+    ]
+
+
+def empty_picture_rows(manifest: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A picture frame whose browser image failed to load is an error, any section."""
+    rows = []
+    for entry in manifest:
+        broken = int(entry.get("pictures", {}).get("broken", 0))
+        rows.append(
+            {
+                "day": entry.get("day", ""),
+                "frame": entry.get("frame", ""),
+                "check": "no_empty_picture_box",
+                "status": "FAIL" if broken else "PASS",
+                "detail": f"{broken} broken picture(s)" if broken else "all frames painted",
+            }
+        )
+    return rows
+
+
+def route_rows(reports: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """A day with no route is a harness defect, not a page to judge."""
+    rows = []
+    for day, report in sorted(reports.items()):
+        routes = report.get("routes") or []
+        ids = [route.get("route_id") for route in routes if route.get("route_id")]
+        codes = sorted({code for route in routes for code in route.get("reason_codes", [])})
+        rows.append(
+            {
+                "day": day,
+                "frame": report.get("frame", ""),
+                "route": ", ".join(str(one) for one in ids),
+                "reason_codes": codes,
+                "status": "PASS" if ids and report.get("refusal") is None else "FAIL",
+            }
+        )
+    return rows
+
+
+def error_file(error: BaseException) -> str:
+    """Which style fragment a load error came from, for the designer's first column."""
+    text = str(error).lower()
+    if "token" in text:
+        return "tokens.json"
+    for part in ("looks", "covers", "blocks", "rules", "forms", "words", "paper"):
+        if part in text:
+            return f"{part}.json"
+    return "style"
+
+
+def style_error(error: BaseException, file_name: str) -> dict[str, str]:
+    """One typed line for a designer: file, key, what is wrong, the fix."""
+    text = str(error)
+    key = "(document)"
+    message = text
+    errors = error.errors() if hasattr(error, "errors") else []
+    if errors:
+        first = errors[0]
+        key = " > ".join(str(part) for part in first.get("loc", ())) or key
+        message = str(first.get("msg", text))
+    else:
+        match = re.search(r"no token `([^`]+)`", text)
+        if match:
+            key = match.group(1)
+    if "no token" in message.lower() or "token" in key:
+        fix = "Add the token to tokens.json, or point the reference at a key that exists."
+    elif "err_module_not_found" in text.lower() and "playwright" in text.lower():
+        fix = "Run npm ci in frontend; a worktree never symlinks another lane's node_modules."
+    elif "extra" in message.lower() or "allowed" in message.lower():
+        fix = "Remove the unknown key or add it to the typed contract."
+    else:
+        fix = "Give this key a valid typed value, as the other style rows do."
+    return {"file": file_name, "key": key, "message": message, "fix": fix}
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    """Native pixel size from the PNG header, without a second image dependency."""
+    with path.open("rb") as source:
+        header = source.read(24)
+    if header[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"not a PNG: {path.name}")
+    return struct.unpack(">II", header[16:24])
+
+
+def _cell(text: Any) -> str:
+    return html.escape(str(text))
+
+
+def render_page(
+    out: Path,
+    bundles: dict[str, dict[str, Any]],
+    manifest: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    routes: list[dict[str, Any]],
+    errors: list[dict[str, str]],
+    timings: dict[str, Any],
+    frames: tuple[str, ...],
+) -> str:
+    checks = "\n".join(
+        f"<tr><td>{_cell(row.get('day', ''))} {_cell(row.get('frame', ''))}</td>"
+        f"<td>{_cell(row['check'])}</td><td class='{row['status'].lower()}'>{_cell(row['status'])}</td>"
+        f"<td>{_cell(row['detail'])}</td></tr>"
+        for row in rows
+    )
+    route_table = "\n".join(
+        f"<tr><td>{_cell(row['day'])}</td><td>{_cell(row['frame'])}</td><td>{_cell(row['route'])}</td>"
+        f"<td>{_cell(', '.join(row['reason_codes']))}</td><td class='{row['status'].lower()}'>{_cell(row['status'])}</td></tr>"
+        for row in routes
+    )
+    error_table = (
+        "\n".join(
+            f"<tr><td>{_cell(e['file'])}</td><td>{_cell(e['key'])}</td><td>{_cell(e['message'])}</td>"
+            f"<td>{_cell(e['fix'])}</td></tr>"
+            for e in errors
+        )
+        or "<tr><td colspan='4'>none</td></tr>"
+    )
+    sections = []
+    for day, bundle in sorted(bundles.items()):
+        day_cells = []
+        for frame in frames:
+            entry = next(
+                (one for one in manifest if one.get("day") == day and one.get("frame") == frame),
+                None,
+            )
+            frame_data = next(
+                (one for one in bundle["frames"] if one["frame"]["frame_id"] == frame), None
+            )
+            if not entry or not frame_data or not frame_data.get("plan"):
+                day_cells.append(f"<h3>{_cell(frame)}</h3><p>no printed plan</p>")
+                continue
+            sheet = out / f"{day}-{frame}.png"
+            grid = entry.get("grid", {})
+            found = targets(frame_data["plan"])
+            for name, index in found.items():
+                if index is None:
+                    day_cells.append(
+                        f"<figure><figcaption>{_cell(name)}</figcaption><p>not printed</p></figure>"
+                    )
+                    continue
+                sheet_w, sheet_h = png_size(sheet)
+                pad = sheet_pad(
+                    grid,
+                    sheet=(sheet_w, sheet_h),
+                    pages=int(entry.get("pages", 1)),
+                    height_px=frame_data["frame"]["height_px"],
+                )
+                x, y, width, height = page_crop(grid, frame_data["frame"]["height_px"], index, pad)
+                day_cells.append(
+                    "<figure>"
+                    f"<figcaption>{_cell(name)} · page {index + 1}</figcaption>"
+                    f"<div class='crop' style='width:{width}px;height:{height}px'>"
+                    f"<img src='{_cell(sheet.name)}' style='width:{sheet_w}px;height:{sheet_h}px;"
+                    f"left:-{x}px;top:-{y}px'></div></figure>"
+                )
+        sections.append(
+            f"<section><h2>{_cell(day)}</h2><div class='frames'>{''.join(day_cells)}</div></section>"
+        )
+    return f"""<!doctype html><html lang='en'><meta charset='utf-8'>
+<meta http-equiv='refresh' content='3'>
+<title>Art director's loop</title>
+<style>
+body{{background:#ddd8ce;color:#1b1a17;font:14px/1.4 system-ui;margin:20px}}
+h1{{font:44px Georgia,serif;margin:0 0 4px}} h2{{font:24px Georgia,serif}}
+table{{border-collapse:collapse;background:#fff;margin:8px 0 24px}}
+td,th{{border:1px solid #bbb;padding:4px 8px;vertical-align:top}}
+.pass{{color:#27632a}} .fail{{color:#9b1c1c;font-weight:bold}}
+.frames{{display:flex;flex-wrap:wrap;gap:18px}} figure{{margin:0}}
+figcaption{{font:12px system-ui;margin-bottom:4px}}
+.crop{{position:relative;overflow:hidden;background:#fff}} .crop img{{position:absolute;max-width:none}}
+</style>
+<h1>The art director's loop</h1>
+<p>Style {_cell(timings.get("style_sha", "")[:12])} · save to page {_cell(timings.get("save_to_page_s", "?"))} s ·
+compose {_cell(timings.get("compose_s", "?"))} s · {_cell(timings.get("built_at", "?"))}</p>
+<table><tr><th>file</th><th>key</th><th>what is wrong</th><th>the fix</th></tr>{error_table}</table>
+<h2>Checks</h2><table><tr><th>day · frame</th><th>check</th><th>status</th><th>detail</th></tr>{checks}</table>
+<h2>Routes fired</h2><table><tr><th>day</th><th>frame</th><th>route</th><th>reason codes</th><th>status</th></tr>{route_table}</table>
+{"".join(sections)}</html>"""
+
+
+def handler_for(out: Path) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            name = (
+                "index.html"
+                if urlparse(self.path).path in ("/", "")
+                else unquote(urlparse(self.path).path.lstrip("/"))
+            )
+            path = (out / name).resolve()
+            if not path.is_relative_to(out.resolve()) or not path.is_file():
+                self.send_error(404)
+                return
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html" if path.suffix == ".html" else "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    return Handler
+
+
+def resolve_days(days: list[str], corpora: list[Path]) -> dict[Path, list[str]]:
+    groups: dict[Path, list[str]] = {}
+    for day in days:
+        found = next((corpus for corpus in corpora if (corpus / f"{day}.json").is_file()), None)
+        if found is None:
+            raise FileNotFoundError(f"no day {day!r} in {', '.join(str(c) for c in corpora)}")
+        groups.setdefault(found, []).append(day)
+    return groups
+
+
+def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, Any]:
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    bundles: dict[str, dict[str, Any]] = {}
+    errors: list[dict[str, str]] = []
+    # The watcher is long-lived: the style loader's cache would hide a saved bad key.
+    _style_document.cache_clear()
+    try:
+        style_hash = style_sha256()
+    except (ValueError, OSError) as error:
+        errors.append(style_error(error, error_file(error)))
+        style_hash = "invalid"
+        # Keep the last good frames on the page; a bad key must not blank the wall.
+        for day in args.days:
+            previous = out / f"{day}.json"
+            if previous.is_file():
+                bundles[day] = json.loads(previous.read_text())
+    for corpus, days in resolve_days(args.days, [Path(c).resolve() for c in args.corpus]).items():
+        if style_hash == "invalid":
+            break
+        try:
+            results, _, _ = reuse_or_compose(
+                days,
+                out=out,
+                previous=out,
+                corpus=corpus,
+                measured=corpus.parent / "measured",
+                engine_sha=git_sha(),
+                style_hash=style_hash,
+                workers=args.workers,
+            )
+            bundles.update({day: result["bundle"] for day, result in results.items()})
+        except (ValueError, OSError) as error:
+            errors.append(style_error(error, f"corpus/{corpus.name}"))
+    manifest_path = out / "shoot-manifest.json"
+    manifest: list[dict[str, Any]] = (
+        json.loads(manifest_path.read_text()) if manifest_path.is_file() else []
+    )
+    if bundles and style_hash != "invalid":
+        command = [
+            "node",
+            str(HERE / "shoot.mjs"),
+            "--bundles",
+            str(out),
+            "--out",
+            str(out),
+            "--cache",
+            str(Path(args.cache).resolve()),
+            "--tree",
+            str(REPO),
+            "--days",
+            ",".join(sorted(bundles)),
+            "--frames",
+            ",".join(args.frames),
+            "--port",
+            str(free_port(int(args.port))),
+        ]
+        result = subprocess.run(command, cwd=REPO, capture_output=True, text=True)
+        if result.returncode:
+            errors.append(
+                style_error(
+                    RuntimeError((result.stderr.strip() or "shooter failed")[:600]), "picture-cache"
+                )
+            )
+        else:
+            manifest = json.loads((out / "shoot-manifest.json").read_text())
+    reports = {
+        day: {frame: routes_report(bundle, frame) for frame in args.frames}
+        for day, bundle in bundles.items()
+    }
+    flat = {
+        f"{day}·{frame}": report
+        for day, frames in reports.items()
+        for frame, report in frames.items()
+    }
+    try:
+        style = load_style()
+        watch_id = style.labels.get("plane.watch.look", "")
+        watch = style.look(watch_id) if watch_id else None
+        dark_plane = (
+            {"stock": watch.stock, "accent": watch.accent or watch.accent_paper or ""}
+            if watch is not None
+            else None
+        )
+    except (ValueError, OSError) as error:
+        # A bad key must reach the page as a typed line, never kill the watcher.
+        errors.append(style_error(error, error_file(error)))
+        dark_plane = None
+    checks: list[dict[str, Any]] = []
+    for day, bundle in bundles.items():
+        for frame in args.frames:
+            entry = next(
+                (one for one in bundle["frames"] if one["frame"]["frame_id"] == frame), None
+            )
+            if entry and entry.get("plan"):
+                for row in check_rows(entry["plan"], dark_plane):
+                    checks.append({"day": day, "frame": frame, **row})
+    shot = [one for one in manifest if one.get("pages")]
+    checks.extend(empty_picture_rows(manifest))
+    checks.append(
+        {
+            "day": "shooter",
+            "frame": "a4+phone",
+            "check": "fonts_loaded",
+            "status": "PASS"
+            if shot and all(one.get("shot") == one.get("pages") for one in shot)
+            else "FAIL",
+            "detail": "document.fonts.status == 'loaded' gate in shoot.mjs; "
+            f"{len(shot)} frames shot",
+        }
+    )
+    timings = {
+        "style_sha": style_hash,
+        "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "compose_s": round(time.perf_counter() - started, 1),
+        "save_to_page_s": round((time.time_ns() - saved_ns) / 1e9, 1) if saved_ns else None,
+    }
+    (out / "index.html").write_text(
+        render_page(
+            out, bundles, manifest, checks, route_rows(flat), errors, timings, tuple(args.frames)
+        )
+    )
+    (out / "loop-state.json").write_text(
+        json.dumps(
+            {"timings": timings, "checks": checks, "routes": route_rows(flat), "errors": errors},
+            indent=2,
+        )
+        + "\n"
+    )
+    print(
+        f"loop: {len(bundles)} days, compose {timings['compose_s']} s, "
+        f"save to page {timings['save_to_page_s']} s -> {out / 'index.html'}"
+    )
+    return timings
+
+
+def signature() -> tuple[tuple[str, int, int], ...]:
+    return tuple(
+        (path.name, path.stat().st_mtime_ns, path.stat().st_size)
+        for path in sorted(STYLES.glob("*.json"))
+    )
+
+
+def watch(args: argparse.Namespace) -> None:
+    from threading import Thread
+
+    port = free_port(int(args.port))
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(Path(args.out).resolve()))
+    Thread(target=server.serve_forever, daemon=True).start()
+    print(f"loop page on http://127.0.0.1:{port}/ — watching {STYLES}")
+    last = signature()
+    build(args, time.time_ns())
+    try:
+        while True:
+            time.sleep(0.25)
+            current = signature()
+            if current != last:
+                time.sleep(0.2)
+                changed = [
+                    now[1] for now, before in zip(current, last, strict=True) if now != before
+                ]
+                last = current
+                build(args, max(changed, default=time.time_ns()))
+    except KeyboardInterrupt:
+        server.shutdown()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--days", required=True, help="comma list of corpus day file stems")
+    parser.add_argument("--frames", default=",".join(FRAMES))
+    parser.add_argument(
+        "--corpus",
+        nargs="*",
+        default=[
+            str(REPO / "harness-local/corpus/nightly"),
+            str(REPO / "harness-local/corpus/real"),
+        ],
+    )
+    parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument("--cache", default=str(DEFAULT_CACHE))
+    parser.add_argument("--port", default="4283")
+    parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--once", action="store_true", help="build one page and exit")
+    args = parser.parse_args(argv)
+    args.days = [day for day in args.days.split(",") if day]
+    args.frames = tuple(frame for frame in args.frames.split(",") if frame)
+    if args.once:
+        build(args, time.time_ns())
+    else:
+        watch(args)
+
+
+if __name__ == "__main__":
+    main()

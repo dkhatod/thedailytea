@@ -1,0 +1,216 @@
+"""Falsifiers for the art-director loop.
+
+The loop is an instrument: it must select real printed pages, crop them from the shooter's
+own grid, name a bad style key without a traceback, and refuse a day whose route did not
+fire. These tests use small plan documents, not a live browser or the corpus.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+from loop import (  # noqa: E402
+    check_rows,
+    empty_picture_rows,
+    error_file,
+    page_crop,
+    route_rows,
+    sheet_pad,
+    style_error,
+    targets,
+)
+from reel import corpus_days  # noqa: E402
+
+GRID = {"columns": 3, "width": 794, "gap": 24, "pad": 24}
+
+
+def plan_document() -> dict:
+    palette = {
+        "stock": "#f3eee3",
+        "paper": "#f3eee3",
+        "ink": "#1b1a17",
+        "chalk": "#1b1a17",
+        "accent": "#e0b26a",
+        "accent_paper": "#876223",
+        "soft": "#6d706a",
+    }
+    pages = []
+    for number, section in enumerate(
+        ("cover", "contents", "lead", "lead", "watch_grid", "more"), 1
+    ):
+        pages.append(
+            {
+                "n": number,
+                "role": "body" if number > 2 else section,
+                "section": section,
+                "stock": number == 1,
+                "primitives": [
+                    {"type": "text", "role": "label", "tone": "accent", "size_px": 12.0}
+                ],
+            }
+        )
+    return {"palette": palette, "pages": pages}
+
+
+def test_target_indices_come_from_the_plan_pages() -> None:
+    """The five frames are selected by role/section, never by a fixed page number."""
+    found = targets(plan_document())
+    assert found == {"cover": 0, "contents": 1, "news": 2, "watching": 4, "more": 5}
+
+
+def test_a_page_the_edition_did_not_print_is_not_invented() -> None:
+    document = plan_document()
+    document["pages"] = document["pages"][:1]
+    found = targets(document)
+    assert found["watching"] is None and found["more"] is None
+
+
+def test_pad_is_read_from_the_manifest_when_state_is_present() -> None:
+    grid = {"columns": 3, "width": 794, "gap": 24, "pad": {"x": 49, "y": 24}}
+    assert sheet_pad(grid, sheet=(2528, 1171), pages=1, height_px=1123) == (49, 24)
+
+
+def test_pad_is_measured_from_the_sheet_when_the_manifest_has_none() -> None:
+    """The shooter's horizontal pad is 49 px, not the CSS value of 24."""
+    grid = {"columns": 3, "width": 794, "gap": 24}
+    assert sheet_pad(grid, sheet=(2528, 1171), pages=1, height_px=1123) == (49, 24)
+
+
+def test_a_stale_strip_count_does_not_make_the_pad_negative() -> None:
+    grid = {"columns": 18, "width": 390, "gap": 12}
+    assert sheet_pad(grid, sheet=(6838, 892), pages=18, height_px=844) == (8, 24)
+
+
+def test_crop_offsets_use_the_measured_pad() -> None:
+    """Page 4 of a three-column A4 sheet sits in column 0, row 1."""
+    x, y, width, height = page_crop(GRID, height_px=1123, index=3, pad=(49, 24))
+    assert (x, y, width, height) == (49, 24 + 1123 + 24, 794, 1123)
+
+
+def test_watch_plane_accent_is_allowed_on_its_own_dark_ground() -> None:
+    document = plan_document()
+    document["pages"][0]["stock"] = False
+    document["pages"][4]["stock"] = True
+    document["pages"][4]["primitives"][0]["tone"] = "accent"
+    document["palette"]["stock"] = "#1b211c"
+    plane = {"stock": "#1b211c", "accent": "#e0b26a"}
+    allowed = {row["check"]: row for row in check_rows(document, plane)}
+    refused = {row["check"]: row for row in check_rows(document)}
+    assert allowed["accent_only_on_paper"]["status"] == "PASS"
+    assert refused["accent_only_on_paper"]["status"] == "FAIL"
+
+
+def test_an_empty_picture_box_is_an_error() -> None:
+    rows = empty_picture_rows(
+        [
+            {"day": "d", "frame": "a4", "pictures": {"printed": 1, "broken": 0}},
+            {"day": "e", "frame": "phone", "pictures": {"printed": 0, "broken": 1}},
+        ]
+    )
+    assert [row["status"] for row in rows] == ["PASS", "FAIL"]
+
+
+def test_a_token_error_points_at_the_sheet() -> None:
+    assert error_file(ValueError("no token `colour.look.paper.stock`")) == "tokens.json"
+
+
+def test_a_missing_browser_dependency_has_a_real_fix() -> None:
+    error = RuntimeError("ERR_MODULE_NOT_FOUND playwright/index.mjs")
+    assert "npm ci" in style_error(error, "picture-cache")["fix"]
+
+
+def test_an_extra_style_key_names_the_key_and_the_fix() -> None:
+    from pydantic import ValidationError
+
+    from app.curated.contracts.style import Look
+
+    try:
+        Look.model_validate(
+            {
+                "look_id": "paper",
+                "group": "Page",
+                "name": "Paper",
+                "sentence": "House",
+                "stock": "#f3eee3",
+                "ink": "#1b1a17",
+                "accent": "#876223",
+                "second": "#5b6e57",
+                "lead": "cover",
+                "bogus": 1,
+            }
+        )
+    except ValidationError as error:
+        typed = style_error(error, "looks.json")
+        assert typed["key"].endswith("bogus")
+        assert "Remove the unknown key" in typed["fix"]
+    else:
+        raise AssertionError("an extra key was accepted")
+
+
+def test_a_bad_style_key_names_the_file_key_and_fix() -> None:
+    """A designer sees one line, not a traceback or a Python object repr."""
+    error = ValueError("no token `colour.day.unknown`: `colour.day` names nothing")
+    typed = style_error(error, "tokens.json")
+    assert typed["file"] == "tokens.json"
+    assert "colour.day.unknown" in typed["key"]
+    assert "token" in typed["message"].lower()
+    assert typed["fix"]
+    assert "Traceback" not in str(typed)
+
+
+def test_a_day_with_no_route_fails_the_route_table() -> None:
+    """A route-less day is a harness defect, not a page to judge."""
+    rows = route_rows({"day-a": {"frame": "a4", "routes": [], "refusal": None}})
+    assert rows[0]["status"] == "FAIL"
+    assert rows[0]["reason_codes"] == []
+
+
+def test_accent_on_a_dark_ground_fails_even_when_the_ratio_is_high() -> None:
+    """The house has one accent hue on cream; a dark slab with gold is the ugly case."""
+    document = plan_document()
+    document["pages"][0]["stock"] = True
+    document["palette"]["stock"] = "#1b1a17"
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["accent_only_on_paper"]["status"] == "FAIL"
+    assert rows["one_accent"]["status"] == "PASS"
+
+
+def test_text_contrast_uses_the_ground_it_prints_on() -> None:
+    """Accent ink is measured against its own page ground, not the scheme's paper."""
+    document = plan_document()
+    document["pages"][1]["primitives"][0]["tone"] = "accent"
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["text_contrast_aa"]["status"] == "PASS"
+    assert rows["text_contrast_aa"]["worst_ratio"] >= 4.5
+
+
+def test_a_real_headline_saying_round_is_not_dev_text() -> None:
+    document = plan_document()
+    document["pages"][2]["primitives"][0]["role"] = "body"
+    document["pages"][2]["primitives"][0]["lines"] = [{"text": "Wasserman Final Round"}]
+    row = next(r for r in check_rows(document) if r["check"] == "dev_words")
+    assert row["status"] == "PASS"
+    document["pages"][2]["primitives"][0]["role"] = "label"
+    row = next(r for r in check_rows(document) if r["check"] == "dev_words")
+    assert row["status"] == "FAIL"
+
+
+def test_preflight_findings_are_shown_not_swallowed() -> None:
+    document = plan_document()
+    document["findings"] = [
+        {"kind": "limit", "code": "text_contrast.below_floor", "params": {}},
+        {"kind": "layout", "code": "route.selected", "params": {}},
+    ]
+    row = next(r for r in check_rows(document) if r["check"] == "preflight_findings")
+    assert row["status"] == "FAIL" and "below_floor" in row["detail"]
+
+
+def test_only_day_files_are_days(tmp_path: Path) -> None:
+    """The export-status record is not an edition, even when it shares the folder."""
+    (tmp_path / "day-2026-11-28.json").write_text("{}")
+    (tmp_path / "export-status.json").write_text("{}")
+    assert corpus_days(tmp_path, None) == ["day-2026-11-28"]
