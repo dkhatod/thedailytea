@@ -660,6 +660,38 @@ make it so, and names the outside judge: the editor's read (mechanical truth che
 every corpus day, plus a rubric read by an independent reviewer and the owner).
 
 
+**The engine direction (29 November 2026). (owner)** These decisions set the scope until the
+finish line. They do not change the four parts above.
+
+- **The goal is an engine, not a study.** A look counts as done only when the engine renders
+  it from data on real days. A study is a target, never a result.
+- **The finish line.** Three consecutive real days that the owner would print and read,
+  with News, Watching (Anime) and More, rendered by the engine with no hand-tuning between days.
+- **Build on the current engine.** Weak parts are reworked in place. The legacy composers
+  may be deleted at any time; legacy papers are not supported.
+- **Adding a section is data.** A new section or subsection (for example Listening, or
+  YouTube inside Watching) is a desk record, its forms and its words. ADR-0100 states it;
+  the parts of it still in code are the build's first extensibility target.
+- **The material decides the gesture.** The editor routes each item on its strongest typed
+  asset: a picture, a numeral, a quote, a list, or the type alone. A day without strong
+  pictures is a typographic issue, not a failure.
+- **Watching shows what has come out.** Episodes that aired in the edition's window are
+  grouped per show into one band with its range ("Ep 7–9"). A coming-up schedule is not a
+  release band; it prints as a quiet strip at the foot of More.
+- **More** is a numbered catalogue on plain paper: grouped by section and source, one
+  figure for the minutes left, Watching rows with whole pictures in size tiers by minutes,
+  titles that wrap and are never cut. No ruled ground, and one way to show minutes.
+- **The cover** is the arrival: the day's strongest piece from any section, in one of the
+  existing cover families, chosen by the material. The day's loudest page may sit in any
+  section. A morning may change the paper's shape when that measurably improves its rhythm.
+- **One length for now.** The paper aims at one default reading time. The reader's length
+  setting (in minutes) ships after the finish line.
+- **The reader.** The current reader shows a two-page spread; the phone shows one page at a
+  time and scrolls.
+- **Accessible layers.** Type set over a picture stays positioned text in reading order,
+  headings stay headings, and text on a picture meets WCAG AA contrast on the region it sits
+  on, or the layer is refused with a reason (implementation plan §2.9).
+
 ## 14. Desks (proposed)
 
 **Status: proposed.** The owner chose the direction on 16 November 2026 (plan §8.0, "Desks").
