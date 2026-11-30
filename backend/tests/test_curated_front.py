@@ -67,6 +67,28 @@ def test_a_rundown_front_names_no_inventory_count() -> None:
     assert "A rundown edition" in text, text
 
 
+def test_a_deck_that_repeats_the_title_does_not_print() -> None:
+    """A source that sends the title as its deck is not a second sentence."""
+    ids = ("a1", "a2", "a3", "a4")
+    plan = editorial_of(features=dict.fromkeys(ids, "full"))
+    facts = _facts(*ids)
+    facts["a1"] = facts["a1"].model_copy(update={"deck": facts["a1"].title})
+    page = cover_page(STYLE, plan, facts, CUTS, A4)
+    shown = " ".join(_texts(page)).count(facts["a1"].title)
+    assert shown == 1, shown
+
+
+def test_contents_has_one_minutes_owner() -> None:
+    """A desk row states its minutes once; no second minutes band repeats them."""
+    plan = _plan_with_desks()
+    facts = _facts("a1", "a2", "a3", "a4")
+    pages = contents_pages(
+        STYLE, plan, facts, CUTS, A4, desk_pages={"news": 3, "local": 5, "watch": 6}
+    )
+    groups = {prim.group_id for page in pages for prim in page.primitives}
+    assert "contents:minutes" not in groups, groups
+
+
 def test_the_lead_kicker_names_its_desk_and_page() -> None:
     """The kicker is a fact-bound `Lead · desk · page`, never a generic section title."""
     plan = _plan_with_desks()

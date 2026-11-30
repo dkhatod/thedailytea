@@ -186,27 +186,8 @@ def desk_tail(
     folded = quiet_line(style, plan, width, cuts, scale)
     if folded is not None:
         out.append((QUIET, folded))
-    for desk in plan.desks:
-        if not prints_minutes(desk):
-            continue
-        printed = minutes(style, desk, plan.ledger)
-        if not str(printed):
-            continue
-        parts = render(
-            style,
-            "contents-desk-minutes",
-            {
-                "desk.name": desk.name,
-                "desk.minutes": printed,
-                # A room reason is a structured colophon fact, never contents prose.
-                "desk.why": Keyed(""),
-            },
-            width,
-            cuts,
-            type_scale=scale,
-        )
-        out.append((MINUTES, parts))
-    # No order note: the desk rows and minutes state the reading order themselves.
+    # Amendment 27: each desk row already states its minutes. A second minutes band
+    # repeated the same figures; the contents keeps one owner for each fact.
     return out
 
 

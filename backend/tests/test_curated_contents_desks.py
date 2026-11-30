@@ -243,10 +243,12 @@ def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> N
     plan = _plan()
     short = _frame("a4").model_copy(update={"height_px": 430})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, short, refs={})
-    assert len(pages) >= 2
+    # Amendment 27 removed the repeated minutes band, so this short frame now fits
+    # on one page with the column move; every desk still prints exactly once.
+    assert len(pages) == 1
     codes = {move.code for page in pages for move in page.fit}
-    assert "fit.contents_continued" in codes, codes
-    assert codes <= {"fit.contents_continued", "fit.contents_condensed"}, codes
+    assert "fit.contents_columns" in codes, codes
+    assert codes <= {"fit.contents_columns", "fit.contents_tight"}, codes
     text = " ".join(_texts(pages))
     for desk in plan.desks:
         assert desk.name in text

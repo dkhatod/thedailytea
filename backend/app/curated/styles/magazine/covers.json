@@ -1905,15 +1905,6 @@
           "style": "label",
           "text": "{cover.label}",
           "tone": "ink"
-        },
-        {
-          "type": "rule",
-          "tone": "chalk",
-          "glue": {
-            "min_px": 7,
-            "ideal_px": 7,
-            "max_px": 7
-          }
         }
       ]
     },
@@ -2310,30 +2301,30 @@
       ],
       "primitives": [
         {
-          "type": "stack",
+          "type": "row",
+          "shares": [
+            132,
+            0
+          ],
+          "gap_px": 12,
           "children": [
             {
               "type": "picture",
-              "min_px": 180,
-              "ideal_px": 271,
-              "max_px": 646,
-              "scale_step": 0
+              "min_px": 120,
+              "ideal_px": 132,
+              "max_px": 132,
+              "scale_step": 0,
+              "picture_role": "ground",
+              "picture_fit": "width"
             },
             {
-              "type": "row",
-              "shares": [
-                42,
-                0,
-                130
-              ],
-              "gap_px": 12,
+              "type": "stack",
               "children": [
                 {
                   "type": "text",
                   "style": "contents-number",
                   "text": "{cast.number}",
-                  "tone": "accent",
-                  "align": "right"
+                  "tone": "accent"
                 },
                 {
                   "type": "text",
@@ -2347,6 +2338,57 @@
                   "align": "right"
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-cast-row-picture-phone",
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 120,
+              "ideal_px": 180,
+              "max_px": 180,
+              "scale_step": 0,
+              "picture_role": "ground",
+              "picture_fit": "width"
+            },
+            {
+              "type": "row",
+              "shares": [
+                36,
+                0
+              ],
+              "gap_px": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "contents-number",
+                  "text": "{cast.number}",
+                  "tone": "accent",
+                  "align": "right"
+                },
+                {
+                  "type": "text",
+                  "style": "cover-line-title",
+                  "text": "{cast.title}"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "row-meta",
+              "text": "{cast.meta}",
+              "align": "right"
             }
           ]
         }

@@ -154,15 +154,21 @@ def cover_page(
         kicker_text = kicker.format(
             desk=desk, page=f"page {page}" if page is not None else ""
         ).strip(" ·")
+        values = {
+            **cover_words(style, plan),
+            **lead_words(style, plan, lead, pages),
+            "item.creator": credit,
+            "cover.kicker": kicker_text,
+        }
+        # A deck that repeats its own title is not a sentence: it is the same fact twice.
+        deck = str(values.get("item.deck", "")).strip().casefold()
+        title = str(values.get("item.title", "")).strip().casefold()
+        if deck and (deck in title or title in deck):
+            values["item.deck"] = ""
         return render(
             style,
             block_name or block,
-            {
-                **cover_words(style, plan),
-                **lead_words(style, plan, lead, pages),
-                "item.creator": credit,
-                "cover.kicker": kicker_text,
-            },
+            values,
             frame.content_px,
             cuts,
             item=lead,
@@ -220,7 +226,14 @@ def cover_page(
             "cast.title": row.title,
             "cast.meta": row.meta,
         }
-        row_block = "cover-cast-row-picture" if row.picture is not None else "cover-cast-row"
+        if row.picture is None:
+            row_block = "cover-cast-row"
+        else:
+            row_block = (
+                "cover-cast-row-picture-phone"
+                if frame.frame_id == "phone"
+                else "cover-cast-row-picture"
+            )
         trial = render(
             style,
             row_block,
