@@ -343,7 +343,6 @@ def _compose_at(
                 desk_pages=desk_pages(plan, pages),
             )
         )
-    body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     # More is the last page: it reads the counts the fronts returned after the pour and names
     # the strongest leftovers the paper did not print. Nothing here mutates the plan.
     spilled = spilled_from(built)
@@ -366,6 +365,10 @@ def _compose_at(
         # One ending: the mark and goodbye travel to the last page of More (owner Q4).
         body, closing = move_close(body, more[-1], frame)
         body.extend([*more[:-1], closing])
+    else:
+        # Only a paper without More needs a back-cover end panel; with More the
+        # closing belongs on the last Reading page, never on a page of its own.
+        body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
     # The back page is the owner of `more.desk.<id>`; only now can the front and the
     # desk heads state how many of that desk's rows it really prints (decision 9).
