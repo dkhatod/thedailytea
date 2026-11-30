@@ -1,0 +1,133 @@
+"""Compose one real day with the product's own station, and time each stage.
+
+No repository query is unscoped: the reel only reads the named day file. The corpus file
+and its measured overlay are hashed before composition, so a cached bundle cannot outlive
+its inputs or the engine that made it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "backend"))
+
+from app.curated.dev import review  # noqa: E402
+from app.curated.flow import cuts_for  # noqa: E402
+from app.curated.styles import load_style  # noqa: E402
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def style_sha256() -> str:
+    return hashlib.sha256(load_style().model_dump_json().encode()).hexdigest()
+
+
+def input_key(
+    *,
+    day: str,
+    engine_sha: str,
+    corpus_sha256: str,
+    overlay_sha256: str | None,
+    style_sha256_value: str,
+    desks: bool,
+) -> str:
+    """The only key that may reuse a bundle: inputs, engine, style and paper version."""
+    payload = [day, engine_sha, corpus_sha256, overlay_sha256, style_sha256_value, desks]
+    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+
+
+def compose_one(
+    day: str,
+    *,
+    corpus_dir: Path,
+    measured_dir: Path,
+    desks: bool = True,
+) -> dict[str, Any]:
+    """One day's bundle, its input hashes and its stage timings (seconds)."""
+    corpus = corpus_dir / f"{day}.json"
+    if not corpus.is_file():
+        raise FileNotFoundError(f"no corpus day {day!r} at {corpus}")
+    overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
+    if overlay is not None and not overlay.is_file():
+        overlay = None
+    corpus_sha = file_sha256(corpus)
+    overlay_sha = file_sha256(overlay) if overlay is not None else None
+
+    # The station keeps its measured dir in a module constant. Set it in this worker only,
+    # before its one read of the day; no product function is changed.
+    previous_measured = review.MEASURED
+    review.MEASURED = measured_dir
+    try:
+        t0 = time.perf_counter()
+        day_data = review.one_day_edition(day, directory=corpus_dir, desks=desks)
+        t_edit = time.perf_counter() - t0
+        style = load_style()
+        cuts = cuts_for(style)
+        composed: dict[str, float] = {}
+        original = review.compose
+
+        def timed_compose(*args: Any, **kwargs: Any) -> Any:
+            started = time.perf_counter()
+            try:
+                return original(*args, **kwargs)
+            finally:
+                composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started
+
+        review.compose = timed_compose
+        try:
+            t1 = time.perf_counter()
+            bundle = review.bundle_of(
+                kind="real",
+                style=style,
+                plan=day_data.plan,
+                facts={item.item_id: item for item in day_data.pool},
+                cuts=cuts,
+                answer=None,
+            )
+            t_frames = time.perf_counter() - t1
+        finally:
+            review.compose = original
+    finally:
+        review.MEASURED = previous_measured
+
+    timings = {
+        "edit": round(t_edit, 3),
+        **{f"compose_{name}": round(value, 3) for name, value in composed.items()},
+        "critic_and_bundle": round(max(0.0, t_frames - sum(composed.values())), 3),
+    }
+    timings["total"] = round(sum(timings.values()), 3)
+    return {
+        "day": day,
+        "bundle": bundle,
+        "corpus_sha256": corpus_sha,
+        "overlay_sha256": overlay_sha,
+        "timings": timings,
+        "pages": {
+            frame["frame"]["frame_id"]: len(frame["plan"]["pages"]) if frame["plan"] else 0
+            for frame in bundle["frames"]
+        },
+    }
+
+
+def write_bundle(out_dir: Path, result: dict[str, Any]) -> dict[str, str]:
+    """Write the station bundle plus one page-plan file per frame for the bare route."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    day = result["day"]
+    bundle = result["bundle"]
+    payload = json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n"
+    (out_dir / f"{day}.json").write_text(payload)
+    for frame in bundle["frames"]:
+        frame_id = frame["frame"]["frame_id"]
+        if frame["plan"] is None:
+            continue
+        plan = json.dumps(frame["plan"], ensure_ascii=False, separators=(",", ":")) + "\n"
+        (out_dir / f"{day}-{frame_id}.json").write_text(plan)
+    return {"bundle_sha256": hashlib.sha256(payload.encode()).hexdigest()}
