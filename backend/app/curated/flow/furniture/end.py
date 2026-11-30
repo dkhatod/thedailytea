@@ -18,19 +18,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Frame, Style, TypeScale
+from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part
 from ..pieces import item_words, part_words
 from ..source_lines import merged_more_entries, printed_source_name
 from .page import Owner, render, side_by_side, stack, written
-from .words import NUMBER_KEYS, edition_words, fact, number_words
+from .words import NUMBER_KEYS, edition_words, number_words
 
 #: The closing sentence's default words: the next edition's day, and the opening time when
 #: the schedule states one (owner's ruling, 18 November 2026: "See you Sunday. The desks open
@@ -75,6 +75,8 @@ def goodbye_words(schedule: object, now: datetime) -> str:
     try:
         parsed = parse_schedule(schedule)
         slot = next_slot(parsed, now).astimezone(parsed.timezone)
+        if slot.date() - now.date() != timedelta(days=1):
+            return ""
         said = GOODBYE_DAY.replace("{day}", slot.strftime("%A"))
         opening = _opening_words(parsed.time)
     except (ValueError, AssertionError):
@@ -90,10 +92,7 @@ def _opening_words(at: object) -> str:
 
     if not isinstance(at, time):
         return ""
-    # The clock form is the honest fallback, not a failure: `HOUR_WORDS` names the hours a
-    # reader speaks (midnight to noon), and an afternoon or evening opening states its own
-    # clock time rather than a word the paper would have to invent. The minute is the same
-    # rule - a half-hour opens as `06:30`, never as a rounded guess.
+    # `HOUR_WORDS` speaks midnight-to-noon; other hours and minutes state the clock.
     if at.minute or at.hour >= len(HOUR_WORDS):
         return at.strftime("%H:%M")
     return HOUR_WORDS[at.hour]
@@ -200,8 +199,7 @@ def end_panel(
     words = {**edition_words(style, plan), **number_words(plan, facts)}
     group_spans: tuple[tuple[int, int], ...] = ()
     form = _form(style, room_px)
-    # The printer's mark and the goodbye close the panel whatever the form, so the room they
-    # need is known before a form is filled: the back form fits its rows to it.
+    # Mark and goodbye reserve their room before any form is filled.
     mark = _mark(style, frame, width, cuts)
     goodbye_parts = _goodbye(style, frame, width, cuts, goodbye) if goodbye else []
     close_px = _used(mark) + (END_MARK_GAP_PX + _used(goodbye_parts) if goodbye_parts else 0)
@@ -218,12 +216,9 @@ def end_panel(
     numbers = _own(
         render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
     )
-    # The band's right column is half the content width: render it at the width it stands in,
-    # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out). The
-    # remainder lines stand in the left column, so they are rendered at that width too.
+    # Render each band column at its own width, not the whole content measure.
     column = (width - frame.gutter_px) // 2 if form == "band" else width
     more = _rundown_more(style, plan, column, cuts, frame, facts)
-    coming = _own(_coming(style, plan, facts, cuts, column, type_scale=frame.type_scale))
     if form == "band":
         half = (width - frame.gutter_px) // 2
         head = _own(
@@ -232,10 +227,10 @@ def end_panel(
         narrow = _own(
             render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
         )
-        right = coming or narrow
+        right = narrow
         # The remainder lines stand in the band too: they are every item's way back into the
         # reader, and a form that dropped them lost a whole source's count (DK0401, round 6).
-        left_groups = [head, _glue_owned(narrow, 18)] if coming else [head]
+        left_groups = [head, _glue_owned(narrow, 18)]
         if more:
             left_groups.append(_glue_owned(more, 12))
         left, left_owners = _stack_owned(left_groups)
@@ -261,14 +256,9 @@ def end_panel(
             blocks = [
                 [
                     *head,
-                    *(
-                        _glue_owned(rows, _used([part for part, _ in head]) + 24)
-                        if rows
-                        else []
-                    ),
+                    *(_glue_owned(rows, _used([part for part, _ in head]) + 24) if rows else []),
                 ],
                 _glue_owned(numbers, 48),
-                _glue_owned(coming, 48) if coming else [],
                 _glue_owned(name, 48),
             ]
             blocks = [block for block in blocks if block]
@@ -299,7 +289,6 @@ def end_panel(
                 head,
                 _glue_owned(more, 24) if more else [],
                 _glue_owned(numbers, 24),
-                _glue_owned(coming, 24) if coming else [],
             ]
         )
     # The mark closes the edition, whatever the form: every paper ends the way a finished
@@ -426,45 +415,78 @@ def _level_rows(groups: Sequence[Sequence[Owned]]) -> list[Owned]:
     return list(zip(parts, owners, strict=True))
 
 
-def _coming(
+def more_cue(
+    style: Style, frame: Frame, cuts: Mapping[str, Cut], page: int, thin: bool = False
+) -> tuple[list[Part], list[Owner]]:
+    """One colophon line at More's foot (decision 33)."""
+    words = style.labels["more.colophon"]
+    parts = render(
+        style,
+        "more-colophon",
+        {"more.colophon": f"{words} · p. {page}" if page else words},
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    return parts, [(None, "more:colophon") for _ in parts]
+
+
+def more_thin_note(
+    style: Style, frame: Frame, cuts: Mapping[str, Cut], words: str
+) -> tuple[Part, ...]:
+    """The one honest reason line that gives a thin More its designed foot."""
+    return tuple(
+        render(
+            style,
+            "more-thin-note",
+            {"more.thin.note": words},
+            frame.content_px,
+            cuts,
+            type_scale=frame.type_scale,
+        )
+    )
+
+
+def more_coming(
     style: Style,
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
+    frame: Frame,
     cuts: Mapping[str, Cut],
-    width: int,
-    *,
-    type_scale: TypeScale | None = None,
-) -> list:
-    """`Coming up` and one row an item still to come; nothing at all when there is none."""
-    if not plan.coming_up:
-        return []
+) -> tuple[list[Part], list[Owner]]:
+    """The quiet Coming up strip: one label and one row per real item, or nothing."""
     blocks = [
         render(
             style,
-            "end-panel-coming",
-            edition_words(style, plan),
-            width,
+            "more-coming",
+            {"more.coming": style.labels["more.coming"]},
+            frame.content_px,
             cuts,
-            type_scale=type_scale,
+            type_scale=frame.type_scale,
         )
     ]
+    owners: list[Owner] = [(None, "more:coming") for _ in blocks[0]]
     for item_id in plan.coming_up:
-        item = fact(facts, item_id)
+        if item_id not in facts:
+            continue
+        item = facts[item_id]
         blocks.append(
             render(
                 style,
-                "coming-up-row",
+                "more-coming-row",
                 item_words(style, item),
-                width,
+                frame.content_px,
                 cuts,
                 item=item,
-                type_scale=type_scale,
+                type_scale=frame.type_scale,
             )
         )
-    parts = stack(blocks)
-    # `Coming up` sits 6 px above its first row (edition.html `.ep .label{margin-bottom:6px}`).
-    rows = [replace(part, y_px=part.y_px + 6) for part in parts[1:]]
-    return [*parts[:1], *rows]
+        owners.extend((item_id, "rundown:ahead") for _ in blocks[-1])
+    parts = [part for block in blocks for part in block]
+    for index, part in enumerate(parts):
+        if index >= len(blocks[0]):
+            parts[index] = replace(part, y_px=part.y_px + int(style.labels["more.coming.gap_px"]))
+    return parts, owners
 
 
 def _form(style: Style, room_px: int) -> str:
@@ -483,30 +505,13 @@ def _form(style: Style, room_px: int) -> str:
 def _owners(
     style: Style, parts: Sequence, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> list[tuple[str | None, str | None]]:
-    """Name what each part prints, so a critic can read the panel as the browser draws it.
-
-    Two things are named: the three computed lines, `numbers:<key>`, and a Coming up row,
-    which is the item it announces in the `ahead` group the plan's words give that list
-    (page kit §5; `edition.html` carries the same id as `data-rundown-id`).
-    """
+    """Name the three computed lines so a critic reads the panel as the browser draws it."""
     labels = [style.labels.get(f"numbers.{key}", key) for key in NUMBER_KEYS]
-    rows = {
-        facts[item_id].title: (item_id, "rundown:ahead")
-        for item_id in plan.coming_up
-        if item_id in facts
-    }
     owners: list[tuple[str | None, str | None]] = [(None, None)] * len(parts)
     for index, part in enumerate(parts):
         if not part.lines:
             continue
         head = part_words(part)
-        if head in rows:
-            # A Coming up row is its title and the line under it; the rule between two
-            # rows prints no item, so it keeps no owner.
-            for offset in (0, 1):
-                if index + offset < len(parts):
-                    owners[index + offset] = rows[head]
-            continue
         for key, label in zip(NUMBER_KEYS, labels, strict=True):
             if head.startswith(label):
                 # The row is the label and the value that sits beside it: the critic reads

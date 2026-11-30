@@ -609,21 +609,28 @@ def test_the_coming_up_rows_are_named_rundown_rows() -> None:
     `rundown` field from it. A row with no owner is read as a body item instead, so the
     browser's rundown list can never match.
     """
+    from app.curated.flow.furniture.more import more_pages
+    from app.curated.flow.more_entries import collect_more
+
     for key in EDITIONS:
         plan = _plan(key)
-        page = _end_page(600, key)
+        facts = dict(load_facts())
+        entries = collect_more(
+            plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=STYLE
+        )
+        page = more_pages(STYLE, plan, facts, entries, FRAME, CUTS)[-1]
         named = {
             primitive.item_id
             for primitive in page.primitives
             if primitive.group_id == "rundown:ahead"
         }
         assert named == set(plan.coming_up), key
-        body = {
+        repeated = {
             primitive.item_id
             for primitive in page.primitives
-            if primitive.item_id and primitive.group_id != "rundown:ahead"
+            if primitive.item_id in plan.coming_up and primitive.group_id != "rundown:ahead"
         }
-        assert body == set(), (key, body)
+        assert repeated == set(), (key, repeated)
 
 
 def test_a_coming_up_row_prints_its_date() -> None:
@@ -640,8 +647,12 @@ def test_a_coming_up_row_prints_its_date() -> None:
     facts[item_id] = facts[item_id].model_copy(
         update={"when": When(at=datetime(2026, 11, 20, tzinfo=UTC), kind="starts")}
     )
-    panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
-    text = " ".join(line.text for part in panel.primitives for line in part.lines)
+    from app.curated.flow.furniture.more import more_pages
+    from app.curated.flow.more_entries import collect_more
+
+    entries = collect_more(plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=style)
+    page = more_pages(style, plan, facts, entries, FRAME, cuts_for(style))[-1]
+    text = " ".join(line.text for part in page.primitives for line in part.lines)
     assert "2026-11-20" in text, text
 
 

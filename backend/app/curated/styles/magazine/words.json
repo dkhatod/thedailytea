@@ -45,7 +45,7 @@
     "numbers.shortest": "Shortest",
     "numbers.in_all": "In all",
     "sample": "sample",
-    "favourite.mark": "\u2726",
+    "favourite.mark": "✦",
     "picture.label": "{label}",
     "picture.kind": "{kind}",
     "paper.name": "The Daily Tea",
@@ -60,32 +60,32 @@
     "rundown.group.listen": "To listen",
     "rundown.group.ahead": "Coming up",
     "contents.index": "The rundown, {count} more items, page {page}",
-    "desk.line": "Desk {n} \u00b7 {format}",
+    "desk.line": "Desk {n} · {format}",
     "desk.format.briefing": "Briefing",
     "desk.format.agenda": "Agenda",
     "desk.format.watch_grid": "Watch grid",
     "desk.format.feature": "Feature",
     "desk.format.digest": "Digest",
-    "desk.detail.briefs": "{n} stories \u00b7 {minutes} min{in_more}",
-    "desk.detail.briefs.one": "{n} story \u00b7 {minutes} min{in_more}",
+    "desk.detail.briefs": "{n} stories · {minutes} min{in_more}",
+    "desk.detail.briefs.one": "{n} story · {minutes} min{in_more}",
     "desk.detail.events": "{n} events",
     "desk.detail.watch": "{n} to watch",
     "desk.detail.items": "{n} items",
-    "desk.detail.features": "{n} stories \u00b7 {minutes} min{in_more}",
-    "desk.detail.features.one": "{n} story \u00b7 {minutes} min{in_more}",
+    "desk.detail.features": "{n} stories · {minutes} min{in_more}",
+    "desk.detail.features.one": "{n} story · {minutes} min{in_more}",
     "desk.count": "{n}",
     "desk.empty.no_new_items": "Nothing new today.",
     "desk.empty.no_room": "No room in the sitting today.",
     "agenda.day": "{weekday} {day} {month}",
     "agenda.no_date": "No date",
-    "air.rows": "Between {before} and {after} \u00b7 one page of air",
+    "air.rows": "Between {before} and {after} · one page of air",
     "air.run": "A rest in {section}",
     "air.section": "the long reads",
-    "desk.in_more": " \u00b7 {n} in More",
+    "desk.in_more": " · {n} in More",
     "length.short": "{n} min",
-    "more.no_length": "\u2014",
-    "more.colophon": "How this paper was made",
-    "more.grouped": "{source} \u00b7 {count} titles",
+    "more.no_length": "",
+    "more.colophon": "Kept when the desks ran out of room · How this paper was made",
+    "more.grouped": "{source} · {count} titles",
     "colophon.title": "How this paper was made",
     "colophon.continued": "How this paper was made, continued",
     "colophon.lead": "This paper was cut for the sitting you chose from the sources you keep. The editor chose what you can hold in your hand; the rest of the day was left out quietly, and the ledger says why.",
@@ -96,10 +96,10 @@
     "colophon.owners": "Who decided what",
     "colophon.reading_time": "Printed reading time",
     "colophon.reading.under_minute": "under a minute",
-    "colophon.pages_items": "Pages \u00b7 items printed",
-    "colophon.desks_sources": "Desks \u00b7 sources heard",
+    "colophon.pages_items": "Pages · items printed",
+    "colophon.desks_sources": "Desks · sources heard",
     "colophon.sitting": "Sitting",
-    "colophon.reading": "Reading \u00b7 articles",
+    "colophon.reading": "Reading · articles",
     "colophon.you_follow": "You follow",
     "colophon.follow.none": "none",
     "colophon.follow.one": "one series",
@@ -107,7 +107,7 @@
     "colophon.minutes_note": "Minutes are the words this paper prints, not the source's own estimate.",
     "colophon.memory_note": "Memory only takes away. No story is ranked by what you clicked.",
     "colophon.quiet": "Items neither on a front nor in More were left out quietly. The paper prints no count of them; their reasons are recorded here as rules.",
-    "colophon.back": "\u2190 Back to More \u00b7 p. {n}",
+    "colophon.back": "← Back to More · p. {n}",
     "colophon.owner.facts": "measured and quoted the sources; chose nothing",
     "colophon.owner.editor": "one ordered set, one reason for each choice",
     "colophon.owner.art direction": "one move for this day's shape",
@@ -125,26 +125,26 @@
     "colophon.reason_name.more.length_unstated": "LENGTH UNSTATED",
     "colophon.reason_name.more.length_unprintable": "LENGTH UNPRINTABLE",
     "colophon.reason_name.more.grouped_source": "GROUPED SOURCE",
-    "colophon.reason.favourite": "{n} stories \u00b7 the editor followed what you marked.",
-    "colophon.reason.favourite.one": "one story \u00b7 the editor followed what you marked.",
-    "colophon.reason.continuity": "{n} stories \u00b7 they continue a series you follow.",
-    "colophon.reason.continuity.one": "one story \u00b7 it continues a series you follow.",
-    "colophon.reason.rarity": "{n} stories \u00b7 their sources publish rarely.",
-    "colophon.reason.rarity.one": "one story \u00b7 its source publishes rarely.",
-    "colophon.reason.freshness": "{n} stories \u00b7 they were new when the paper was cut.",
-    "colophon.reason.freshness.one": "one story \u00b7 it was new when the paper was cut.",
-    "colophon.reason.fit": "{n} stories \u00b7 they fit the sitting.",
-    "colophon.reason.fit.one": "one story \u00b7 it fits the sitting.",
-    "colophon.reason.duplicate": "{n} stories \u00b7 each printed once.",
-    "colophon.reason.duplicate.one": "one story \u00b7 it printed once.",
-    "colophon.reason.more.to_more": "{n} stories \u00b7 the editor kept them for More.",
-    "colophon.reason.more.to_more.one": "one story \u00b7 the editor kept it for More.",
-    "colophon.reason.more.length_unstated": "{n} stories \u00b7 their sources stated no length.",
-    "colophon.reason.more.length_unstated.one": "one story \u00b7 its source stated no length.",
-    "colophon.reason.more.length_unprintable": "{n} stories \u00b7 their stated length was too short to print.",
-    "colophon.reason.more.length_unprintable.one": "one story \u00b7 its stated length was too short to print.",
-    "colophon.reason.more.grouped_source": "{n} stories \u00b7 one keyed line stands for their source.",
-    "colophon.reason.more.grouped_source.one": "one story \u00b7 one keyed line stands for its source.",
+    "colophon.reason.favourite": "{n} stories · the editor followed what you marked.",
+    "colophon.reason.favourite.one": "one story · the editor followed what you marked.",
+    "colophon.reason.continuity": "{n} stories · they continue a series you follow.",
+    "colophon.reason.continuity.one": "one story · it continues a series you follow.",
+    "colophon.reason.rarity": "{n} stories · their sources publish rarely.",
+    "colophon.reason.rarity.one": "one story · its source publishes rarely.",
+    "colophon.reason.freshness": "{n} stories · they were new when the paper was cut.",
+    "colophon.reason.freshness.one": "one story · it was new when the paper was cut.",
+    "colophon.reason.fit": "{n} stories · they fit the sitting.",
+    "colophon.reason.fit.one": "one story · it fits the sitting.",
+    "colophon.reason.duplicate": "{n} stories · each printed once.",
+    "colophon.reason.duplicate.one": "one story · it printed once.",
+    "colophon.reason.more.to_more": "{n} stories · the editor kept them for More.",
+    "colophon.reason.more.to_more.one": "one story · the editor kept it for More.",
+    "colophon.reason.more.length_unstated": "{n} stories · their sources stated no length.",
+    "colophon.reason.more.length_unstated.one": "one story · its source stated no length.",
+    "colophon.reason.more.length_unprintable": "{n} stories · their stated length was too short to print.",
+    "colophon.reason.more.length_unprintable.one": "one story · its stated length was too short to print.",
+    "colophon.reason.more.grouped_source": "{n} stories · one keyed line stands for their source.",
+    "colophon.reason.more.grouped_source.one": "one story · one keyed line stands for its source.",
     "contents.minutes": "{minutes} min to read",
     "contents.order": "In reading order.",
     "cover.lone_label": "Only story today",
@@ -190,29 +190,91 @@
     "watch.episode.range": "Ep {first:02d}–{last:02d}",
     "watch.when": "{weekday} {day:02d} {month} · {hour:02d}:{minute:02d}",
     "watch.meta.join": " · ",
-    "watch.nested": "+ Shorts: Ep {episode:02d}"
+    "watch.nested": "+ Shorts: Ep {episode:02d}",
+    "more.batch": "{series} · Ep {first}–{last}",
+    "more.duplicate": "{title} ×{count}",
+    "more.monument.unit": "min",
+    "more.figure.words": "{items} from {sources} and {desks}, kept for the last cup.",
+    "more.row_number": "{n:02d}",
+    "more.coming": "Coming up",
+    "more.colophon.reason": "Kept when the desks ran out of room",
+    "more.thin.max_rows": "8",
+    "more.thin.lead_px": "12",
+    "more.row.lead_px": "6",
+    "more.tier.mid": "10",
+    "more.tier.large": "30",
+    "more.coming.gap_px": "10",
+    "more.colophon.gap_px": "12",
+    "more.thin.note_gap_px": "80",
+    "more.monument.words": "minutes kept for later",
+    "more.note.spilled_by_desk": "Kept when a desk ran out of room.",
+    "more.note.capped_by_front": "Kept when the front ran out of room.",
+    "more.note.held_by_fitter": "Kept when the page ran out of room.",
+    "more.continuation.lead_max_px": "150",
+    "more.head.lead_px": "6",
+    "more.head.above_px": "24"
   },
   "reason_text": {
-    "cut.full": {"says": "{n} minutes of reading print in full.", "control": "Articles"},
-    "cut.at_break": {"says": "The article ends at a scored break after {printed} body minutes; the rest stays in Reader.", "control": "Articles"},
-    "cut.lead_reassigned": {"says": "The lead changed after the first cut, from {from} to {to}; the editor recut the affected articles once.", "control": "Articles"},
-    "room.medium_no_sitting": {"says": "A medium article cannot be seated, so it stays a row in this edition.", "control": "Articles"},
-    "limit.cut.no_break": {"says": "No scored break lies in this role's cut window, so no cut prints.", "control": "Articles"},
-    "limit.cut.length_untrusted": {"says": "The stated length is an extraction artefact, so no body is priced.", "control": "Articles"},
-    "limit.cut.no_full_text": {"says": "The source sent an excerpt, so the article stays a row.", "control": "Articles"},
-    "layout.cut.shortened": {"says": "Fit moved the cut from break {from_break} to the earlier break {to_break}, from {from_words} to {to_words} body words in frame {frame_id}.", "control": "Articles"},
-    "editor.cut_candidate": {"says": "The editor offers the ending after block {after_block} for {role} as one ordered choice; the page measures which one fits.", "control": "This ending is not one the editor chose."},
-    "cut.page_fit": {"says": "The measured page chose ending {ending}, rank {rank}, printing {body_words} body words in frame {frame_id}.", "control": "The page cannot fit this ending."},
-    "cut.at_non_good_end": {"says": "The frame printed block {end}, outside the editor's ordered endings {endings}.", "control": "The ending is one the editor chose."},
-    "cut.below_floor": {"says": "The cut prints {words} words in {paragraphs} paragraphs, below the reading floor.", "control": "The cut reaches the reading floor."},
-    "cut.too_many_pages": {"says": "The article runs across {pages} pages, more than the {allowed} the house allows.", "control": "The article stays continuous."},
-    "layout.cut.no_fit": {"says": "No earlier legal break fits in frame {frame_id}, so this article stays a row.", "control": "Articles"},
-    "cut.at_non_break": {"says": "The printed body ends at a block the facts did not score as a break.", "control": "Articles"},
-    "cut.two_authors": {"says": "The frame end disagrees with the editor cut, or a body block was lost, repeated or printed out of order.", "control": "Articles"},
-    "cut.label_mismatch": {"says": "The label minutes disagree with the body atoms this frame printed.", "control": "Articles"},
-    "cut.teaser": {"says": "This cut prints fewer words than the edited window allows, or ends after one paragraph.", "control": "Articles"},
-    "cut.no_record": {"says": "The frame printed a cut body without a PrintedBody record.", "control": "Articles"},
-    "limit.preset.preview": {"says": "A current edition cannot use the retired preview setting.", "control": "Articles"},
+    "cut.full": {
+      "says": "{n} minutes of reading print in full.",
+      "control": "Articles"
+    },
+    "cut.at_break": {
+      "says": "The article ends at a scored break after {printed} body minutes; the rest stays in Reader.",
+      "control": "Articles"
+    },
+    "cut.lead_reassigned": {
+      "says": "The lead changed after the first cut, from {from} to {to}; the editor recut the affected articles once.",
+      "control": "Articles"
+    },
+    "room.medium_no_sitting": {
+      "says": "A medium article cannot be seated, so it stays a row in this edition.",
+      "control": "Articles"
+    },
+    "limit.cut.no_break": {
+      "says": "No scored break lies in this role's cut window, so no cut prints.",
+      "control": "Articles"
+    },
+    "limit.cut.length_untrusted": {
+      "says": "The stated length is an extraction artefact, so no body is priced.",
+      "control": "Articles"
+    },
+    "limit.cut.no_full_text": {
+      "says": "The source sent an excerpt, so the article stays a row.",
+      "control": "Articles"
+    },
+    "layout.cut.shortened": {
+      "says": "Fit moved the cut from break {from_break} to the earlier break {to_break}, from {from_words} to {to_words} body words in frame {frame_id}.",
+      "control": "Articles"
+    },
+    "layout.cut.no_fit": {
+      "says": "No earlier legal break fits in frame {frame_id}, so this article stays a row.",
+      "control": "Articles"
+    },
+    "cut.at_non_break": {
+      "says": "The printed body ends at a block the facts did not score as a break.",
+      "control": "Articles"
+    },
+    "cut.two_authors": {
+      "says": "The frame end disagrees with the editor cut, or a body block was lost, repeated or printed out of order.",
+      "control": "Articles"
+    },
+    "cut.label_mismatch": {
+      "says": "The label minutes disagree with the body atoms this frame printed.",
+      "control": "Articles"
+    },
+    "cut.teaser": {
+      "says": "This cut prints fewer words than the edited window allows, or ends after one paragraph.",
+      "control": "Articles"
+    },
+    "cut.no_record": {
+      "says": "The frame printed a cut body without a PrintedBody record.",
+      "control": "Articles"
+    },
+    "limit.preset.preview": {
+      "says": "A current edition cannot use the retired preview setting.",
+      "control": "Articles"
+    },
     "duplicate": {
       "says": "{count} of these stories suited another desk too. The paper prints each once.",
       "control": "Desks"
@@ -469,14 +531,6 @@
       "says": "The day's hue was refused because {why}; the house accent stands.",
       "control": "A hue was solved."
     },
-    "editor.lead_refused": {
-      "says": "The editor kept this {form} item as a row instead of giving it the lead.",
-      "control": "The reader asks to feature this source."
-    },
-    "editor.hero_picture_refused": {
-      "says": "The story runs, but its art is {refusal}, so the paper keeps that picture off the cover and the hero slots.",
-      "control": "The editor accepts the picture."
-    },
     "editor.lead_eligible": {
       "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes; art affordance {art_capacity} makes its alcove score {score}.",
       "control": "The item fails the rule."
@@ -556,102 +610,6 @@
     "route.closing": {
       "says": "Closing page owned by {route_id}",
       "control": "style"
-    },
-    "air.void_at_foot": {
-      "says": "The page's foot had more empty space than the style allows, so the last row was held back.",
-      "control": "An even foot."
-    },
-    "arrangement.chosen": {
-      "says": "The pages took the arrangement that left the fewest holes and kept the lead in view.",
-      "control": "A different arrangement."
-    },
-    "cover.extent_numeral": {
-      "says": "The cover states the day's reading time in words, not as a bare number.",
-      "control": "A number on the cover."
-    },
-    "cover.opening_index": {
-      "says": "The cover opens the index because the day has no one lead big enough to stand alone.",
-      "control": "A single lead on the cover."
-    },
-    "exhibit.staged": {
-      "says": "One picture was set beside its own story and caption, so the art has a reason to be large.",
-      "control": "A picture without its story."
-    },
-    "frame.outside": {
-      "says": "A line of type fell outside the page frame and was pulled back inside.",
-      "control": "Type inside the frame."
-    },
-    "hole.too_large": {
-      "says": "A gap between blocks grew larger than the style allows, so the blocks were set closer.",
-      "control": "An even rhythm."
-    },
-    "layout.desk_crowned": {
-      "says": "This desk opens with its own head so you can find it at a glance.",
-      "control": "No desk head."
-    },
-    "layout.rundown_more_dropped": {
-      "says": "One line of the rundown was set aside; the rest of its desk still prints.",
-      "control": "Every line printed."
-    },
-    "leadrepeat.not_marked": {
-      "says": "The same story could have led twice, so the paper keeps it in one place.",
-      "control": "One lead only."
-    },
-    "number_unkeyed": {
-      "says": "A figure on this page has no label, so read it beside the line it follows.",
-      "control": "A labelled figure."
-    },
-    "number_zero": {
-      "says": "A count of zero was left out; an empty desk prints no number.",
-      "control": "A number for every desk."
-    },
-    "page.template": {
-      "says": "This page took the form that fit its material and its space.",
-      "control": "A different page form."
-    },
-    "picfill.narrow": {
-      "says": "A picture was given a narrow frame because its crop would not fill a wider one.",
-      "control": "A wider picture."
-    },
-    "picture.unmeasured": {
-      "says": "A picture's crop was checked against its own pixels; the difference was small enough to print.",
-      "control": "An unmeasured picture."
-    },
-    "refs.unknown_item": {
-      "says": "A reference on this page names no story in today's paper, so it prints nothing.",
-      "control": "Every reference resolved."
-    },
-    "rhythm.empty_cell": {
-      "says": "An empty cell in the grid was closed so the rows keep one rhythm.",
-      "control": "An even grid."
-    },
-    "rule.under_text": {
-      "says": "A rule crossed a line of text and was moved clear of it.",
-      "control": "No rule over type."
-    },
-    "slack.last_page": {
-      "says": "The final page keeps a little air so the edition ends quietly.",
-      "control": "A packed final page."
-    },
-    "slack.over_limit": {
-      "says": "Space above the limit was given back to the measure, not left as a gap.",
-      "control": "Space within the limit."
-    },
-    "slack.record": {
-      "says": "The page's spare space was measured and kept within the style's allowance.",
-      "control": "No recorded slack."
-    },
-    "type.below_floor": {
-      "says": "A line would have set smaller than the paper's readable floor, so it was raised to the floor.",
-      "control": "Type at or above the floor."
-    },
-    "spilled_by_desk": {
-      "says": "the desk was full",
-      "control": "More"
-    },
-    "capped_by_front": {
-      "says": "the front pages were full",
-      "control": "More"
     }
   },
   "options": [
