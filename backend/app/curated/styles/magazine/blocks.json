@@ -1960,15 +1960,6 @@
                 "ideal_px": 4,
                 "max_px": 4
               }
-            },
-            {
-              "type": "rule",
-              "glue": {
-                "min_px": 10,
-                "ideal_px": 10,
-                "max_px": 10
-              },
-              "tone": "hair"
             }
           ]
         }
