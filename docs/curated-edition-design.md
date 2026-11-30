@@ -776,6 +776,9 @@ list above after the first real mornings. Where they differ, they win.
   as records, page shapes as style rows, a second look as style files only) is built before the
   parts that would otherwise be written as code and reworked later. A part built now states its
   layouts as style rows and names any value it could not make data as a gap for that work.
+- **A showcase starts as a study.** Before the engine builds a new kind of page, an HTML study
+  draws it with no engine limits. The study is the target; the list of what the engine cannot
+  yet do is the engine's next work, stated as rows or building blocks, never as one-off code.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
