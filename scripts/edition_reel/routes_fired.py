@@ -58,7 +58,12 @@ def _plan_reasons(bundle: dict[str, Any], frame: dict[str, Any]) -> list[dict[st
 
 
 def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
-    """One frame's fired routes, recipes, refusal and the reason codes behind them."""
+    """One frame's fired routes, recipes, refusal and the reason codes behind them.
+
+    A fallback that replaces route selection is a decision too. When no route
+    fired, it is reported as one refused row with its structured reason codes,
+    so a composed page with `route=None` is visible in the route table.
+    """
     frame = next(
         (one for one in bundle.get("frames", []) if one["frame"]["frame_id"] == frame_id), None
     )
@@ -68,6 +73,7 @@ def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
     routes: dict[str, dict[str, Any]] = {}
     recipes: list[dict[str, Any]] = []
     refusal_reasons: list[str] = []
+    fallback: dict[str, Any] | None = None
 
     art = (bundle.get("editorial") or {}).get("art") or {}
     route = art.get("route")
@@ -109,10 +115,9 @@ def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
                     dict(reason.get("params", {})),
                 )
             )
-    if art.get("fallback"):
+    if isinstance(art.get("fallback"), dict):
         fallback = art["fallback"]
-        if isinstance(fallback, dict):
-            refusal_reasons.append(str(fallback.get("code", "route.fallback")))
+        refusal_reasons.append(str(fallback.get("code", "route.fallback")))
 
     for reason in reasons:
         code, params = reason["code"], reason["params"]
@@ -150,9 +155,20 @@ def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
             if isinstance(form, str) and form not in route["forms"]:
                 route["forms"].append(form)
 
+    refusal = frame.get("refusal")
+    if fallback is not None and not routes and refusal is None:
+        code = str(fallback.get("code") or "route.fallback")
+        routes[code] = {
+            "route_id": code,
+            "reason_codes": sorted(set(refusal_reasons)),
+            "forms": [],
+            "rungs": [],
+            "status": "refused",
+        }
+        refusal = {"kind": "editor", "code": code, "params": dict(fallback.get("params", {}))}
+
     for route in routes.values():
         route["reason_codes"] = sorted(set(route["reason_codes"]))
-    refusal = frame.get("refusal")
     return {
         "frame": frame_id,
         "refusal": refusal,

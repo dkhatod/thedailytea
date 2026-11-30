@@ -103,6 +103,28 @@ def test_the_editors_chosen_route_and_form_are_reported() -> None:
     assert route["forms"] == ["watch_grid"]
 
 
+def test_a_fallback_on_a_composed_page_is_an_explicit_refused_row() -> None:
+    """A page that composes after route selection fell back must still name the refusal."""
+    document = copy.deepcopy(bundle())
+    document["frames"][0]["plan"]["pages"][0]["primitives"][1].pop("form")
+    document["editorial"]["art"] = {
+        "route": None,
+        "forms": [],
+        "fallback": {
+            "kind": "limit",
+            "code": "route.fallback",
+            "params": {"shape": "story", "routes": 2},
+        },
+    }
+    report = routes_report(document, "a4")
+    assert len(report["routes"]) == 1
+    row = report["routes"][0]
+    assert row["route_id"] == "route.fallback"
+    assert row["status"] == "refused"
+    assert "route.fallback" in row["reason_codes"]
+    assert report["refusal"]["code"] == "route.fallback"
+
+
 def test_a_refusal_names_its_reason_without_routes() -> None:
     document = copy.deepcopy(bundle())
     document["frames"][0]["refusal"] = {"code": "compose.no_room"}
