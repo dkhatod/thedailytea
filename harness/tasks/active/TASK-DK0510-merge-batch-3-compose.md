@@ -4,7 +4,7 @@ title: "Merge batch 3: compose the reel on the product style path"
 owner: "Dhruv Khatod"
 branch: "lane/merge-batch-3"
 base: "34adefdf71764acb095baadb56c5a39b5aa3a34a"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-30"
