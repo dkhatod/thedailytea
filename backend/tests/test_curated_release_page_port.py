@@ -448,7 +448,7 @@ def test_an_anilist_item_uses_the_largest_cover_url_it_states() -> None:
         },
     )
     picture = anilist.draft(version).picture
-    assert picture is not None and "/cover/large/" in picture.url
+    assert picture is not None and picture.url is not None and "/cover/large/" in picture.url
 
 
 @pytest.mark.asyncio()
