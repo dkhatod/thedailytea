@@ -26,6 +26,7 @@ from app.curated.contracts.style import Style
 
 from .keyed import Keyed
 from .pieces import printed_length
+from .printed import PrintedIds
 from .source_lines import batch_words
 
 #: How many rows of one source the back may print. A back page is a choice, not one feed's
@@ -231,18 +232,7 @@ def printed_ids(*pages: object) -> frozenset[str]:
     feature, and the critic counts only those. The front's own `page:` rows do print an
     item, so they count here even though the critic reads them by their feature list.
     """
-    found: set[str] = set()
-    for page in pages:
-        found.update(getattr(page, "feats", ()))
-        found.update(getattr(page, "rids", ()))
-        for primitive in getattr(page, "primitives", ()):
-            group = getattr(primitive, "group_id", "") or ""
-            if group.startswith(("cover:", "contents:", "note:", "numbers:")):
-                continue
-            item_id = getattr(primitive, "item_id", None)
-            if item_id:
-                found.add(item_id)
-    return frozenset(found)
+    return PrintedIds.of_pages(pages).ids
 
 
 def spilled_from(sections: Sequence[object]) -> Mapping[str, LedgerNumber]:

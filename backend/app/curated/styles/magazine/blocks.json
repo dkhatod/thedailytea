@@ -3089,6 +3089,16 @@
             },
             {
               "type": "text",
+              "style": "band-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
+              }
+            },
+            {
+              "type": "text",
               "style": "meta",
               "text": "{item.outlet}",
               "tone": "soft",

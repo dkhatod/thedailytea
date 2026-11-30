@@ -9,6 +9,8 @@ from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
 from .exhibit import Exhibit, suite_exhibit
+from .more_entries import _pool
+from .printed import PrintedIds
 from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
 from .suite_row import suite_head
@@ -139,29 +141,18 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     ]
     if not indices:
         return
-    printed = {
-        part.item_id
-        for section in state.sections
-        for part in section.head
-        if part.item_id
-    }
-    printed.update(
-        item.item_id for section in state.sections for item in section.items if item.item_id
+    authority = PrintedIds.of_sections(
+        [section for section in state.sections if section.desk_id == desk.desk_id]
     )
-    printed.update(
-        item_id
-        for section in state.sections
-        if section.pages is not None and hasattr(section.pages, "ids")
-        for item_id in section.pages.ids
-    )
-    # Pairing lines and features are placed by the pour, after this pass; they are
-    # printed stories all the same and must not reappear in a desk's preview grid.
-    printed.update(item_id for pair in state.plan.pairings for item_id in pair.item_ids)
-    printed.update(feature.item_id for feature in state.plan.features)
+    # The paper's leftovers, not just this desk's rows: a short briefing takes the
+    # next stories the back page would otherwise print. More re-reads the authority
+    # from the composed pages and loses the ids this grid prints.
     candidates = [
         item_id
-        for item_id in _desk_order(state, desk)
-        if item_id in state.facts and item_id not in used and item_id not in printed
+        for item_id in _pool(state.plan)
+        if item_id in state.facts
+        and item_id not in used
+        and not authority.includes(item_id)
     ][: preview.columns * preview.rows]
     if not candidates:
         return

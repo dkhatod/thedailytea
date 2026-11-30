@@ -111,3 +111,41 @@ def test_a_brief_row_does_not_draw_a_short_rule() -> None:
     for name in ("brief-row", "close-row"):
         block = load_style().blocks[name]
         assert not any(has_rule(primitive) for primitive in block.primitives), name
+
+
+def test_a_breather_plate_carries_its_storys_headline() -> None:
+    """An interstitial picture never prints alone: its own story names it."""
+    block = load_style().blocks["breather-plate"]
+
+    def leaves(primitives):
+        out = []
+        for primitive in primitives:
+            if primitive.children:
+                out.extend(leaves(primitive.children))
+            else:
+                out.append(primitive)
+        return out
+
+    parts = leaves(block.primitives)
+    assert any(part.style == "band-title" and part.text == "{item.title}" for part in parts)
+
+
+def test_an_end_panel_does_not_land_before_more() -> None:
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root / "scripts/edition_reel"))
+    if not (root / "harness-local/corpus/nightly/day-2026-11-30.json").is_file():
+        return
+    from compose_days import compose_one
+
+    result = compose_one(
+        "day-2026-11-30",
+        corpus_dir=root / "harness-local/corpus/nightly",
+        measured_dir=root / "harness-local/corpus/measured",
+    )
+    plan = next(f for f in result["bundle"]["frames"] if f["frame"]["frame_id"] == "a4")["plan"]
+    more_at = next((p["n"] for p in plan["pages"] if p["section"] == "more"), 10_000)
+    orphan_end = [p["n"] for p in plan["pages"] if p["section"] == "end" and p["n"] < more_at]
+    assert orphan_end == []

@@ -473,10 +473,14 @@ def _picture(
     column picture that grew would be wider than the column it stands in.
     """
     picture = _context_picture(ctx)
+    capacity = of(picture).capacity if picture is not None else None
     if (
         picture is None
         or of(picture).affordance.refusal == "missing_file"
         or not (picture.url or "").strip()
+        or capacity is None
+        or capacity.px_w is None
+        or capacity.px_h is None
     ):
         # Ingest stated that the file could not be fetched or was refused (DK0402's
         # `Picture.missing`), or the picture is a label and a colour with no file at all (a
