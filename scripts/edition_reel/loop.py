@@ -572,7 +572,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
             if entry and entry.get("plan"):
                 for row in check_rows(entry["plan"], dark_plane):
                     checks.append({"day": day, "frame": frame, **row})
-                for row in release_rows(entry["plan"], day):
+                for row in release_rows(entry["plan"], day, 1123 if frame == "a4" else 844):
                     checks.append({"day": day, "frame": frame, **row})
     shot = [one for one in manifest if one.get("pages")]
     checks.extend(empty_picture_rows(manifest))

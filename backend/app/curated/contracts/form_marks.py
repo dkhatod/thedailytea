@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .block_language import EffectCode
-from .common import CODE, CuratedModel, HexColour
+from .common import CODE, CuratedModel, HexColour, Reason
 from .form_grammar import FillFallback, Plane
 from .form_route import FactPath, FormId
 from .picture_scale import PictureTreatment
@@ -34,6 +34,8 @@ class FormMarks(CuratedModel):
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
     fill_treatment: PictureTreatment | None = None
+    #: Why this art, and not the other picture of the same show, fills the numeral.
+    fill_reason: Reason | None = None
     focal: tuple[Share, Share] | None = None
     monumental: bool = False
     scale_role: Literal["display", "small"] | None = None

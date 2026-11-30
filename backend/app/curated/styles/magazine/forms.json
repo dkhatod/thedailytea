@@ -59,7 +59,8 @@
         "palette_rule": "palette.hero",
         "kicker_rule": "kicker.watch"
       },
-      "body_source": "none"
+      "body_source": "none",
+      "desk_label": "watch.desk"
     },
     {
       "route_id": "news.front",

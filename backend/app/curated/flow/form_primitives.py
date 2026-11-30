@@ -65,15 +65,26 @@ def _groups(route: RouteSelection, entries: Sequence[Entry]) -> list[tuple[str, 
     return out
 
 
-def band_height(rows: Sequence[Entry], floors: Mapping[str, int]) -> int:
-    """The band's height from the style's batch-size rows, never a Python threshold."""
+def band_height(rows: Sequence[Entry], floors: Mapping[str, int], *, narrow: bool = False) -> int:
+    """The band's height from the style's batch-size rows, never a Python threshold.
+
+    A one-episode band is one banner at its own aspect: 794 by 400 of 1900 on A4
+    and 390 by 400 of 1900 on phone, so the page ends with the credit, not a field.
+    """
     count = max((entry.batch.count if entry.batch else 1) for entry in rows)
     tiers = sorted(
-        (int(key[6:-3]), int(value))
+        (int(key[6:-3]), int(value), key)
         for key, value in floors.items()
-        if key.startswith("batch_") and key.endswith("_px")
+        if key.startswith("batch_") and key.endswith("_px") and key[6:-3].isdigit()
     )
-    return max((px for size, px in tiers if size <= count), default=int(floors.get("band", 160)))
+    _size, px, key = max(
+        ((size, value, name) for size, value, name in tiers if size <= count),
+        default=(0, int(floors.get("band", 160)), "band_px"),
+    )
+    base = key.removesuffix("_px")
+    if narrow and f"{base}_phone" in floors:
+        return int(floors[f"{base}_phone"])
+    return px
 
 
 def _floors(direction: FormDirection, route: RouteSelection) -> dict[str, int]:
@@ -160,11 +171,26 @@ def _desk(
     route: RouteSelection | None = None,
     style: Style | None = None,
 ) -> str:
-    """The dept line states the desk, the show count and the printed episode count."""
-    episodes = sum(1 for entry in rows if entry.episode is not None)
+    """The dept line counts shows and aired episodes from the typed batches."""
+    episodes = sum(
+        entry.batch.count if entry.batch is not None else 1
+        for entry in rows
+        if entry.episode is not None
+    )
     label = style.labels.get(route.desk_label) if route and route.desk_label and style else None
     if label:
-        return label.format(total=total, episodes=episodes)
+        words = style.labels if style is not None else {}
+        return label.format(
+            total=total,
+            shows=total,
+            episodes=episodes,
+            show_word=words.get(
+                "watch.desk.show.one" if total == 1 else "watch.desk.show.many", ""
+            ),
+            episode_word=words.get(
+                "watch.desk.episode.one" if episodes == 1 else "watch.desk.episode.many", ""
+            ),
+        )
     return f"Watching \u00b7 Anime \u00b7 {total} shows \u00b7 {episodes} eps"
 
 

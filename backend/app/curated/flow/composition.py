@@ -168,7 +168,9 @@ def render_composition(
         )
         for index, (franchise, band_rows) in enumerate(on_lead[1:]):
             follower_h = (
-                min(follower_room // count, band_height(band_rows, floors)) if follower_room else 0
+                min(follower_room // count, band_height(band_rows, floors, narrow=narrow))
+                if follower_room
+                else 0
             )
             first.extend(
                 compose_named(

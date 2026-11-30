@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from app.curated.contracts.block_language import EffectCode
 from app.curated.contracts.block_language import Primitive as StylePrimitive
-from app.curated.contracts.common import chord_for
+from app.curated.contracts.common import Reason, chord_for
 from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_marks import FormMarks
@@ -19,7 +19,8 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .blocks import Part
-from .form_method import chord_of
+from .form_method import art_contrast, chord_of
+from .plan import palette_for_look
 
 
 def compile_effects(
@@ -93,7 +94,34 @@ def compile_effects(
                 feather_px=int(direction.palette.feather_px or 0),
             )
         elif effect == "numeral.clip":
-            picture = (entry.banner or entry.picture) if entry is not None else None
+            # The fill stays inside this show's own art; measured contrast against
+            # the department's plane chooses its cover or its banner.
+            candidates = (
+                (
+                    (entry.picture, "entry.picture"),
+                    (entry.banner, "entry.banner"),
+                )
+                if entry is not None
+                else ()
+            )
+            usable = [
+                (picture, path)
+                for picture, path in candidates
+                if picture is not None and picture.url and of(picture).affordance.refusal is None
+            ]
+            look = style.look("watch") or (style.looks[0] if style.looks else None)
+            plane = palette_for_look(style, look).stock if look is not None else None
+            scored = [
+                (art_contrast(picture, plane), picture, path)
+                for picture, path in usable
+                if plane is not None
+            ] or [(0.0, picture, path) for picture, path in usable]
+            winner = max(
+                enumerate(scored),
+                key=lambda item: (item[1][0], -item[0]),
+                default=(0, (0.0, None, "")),
+            )[1]
+            ratio, picture, source = winner
             focus = of(picture).capacity.focus if picture is not None else None
             fields.update(
                 role="numeral",
@@ -106,7 +134,18 @@ def compile_effects(
                 fill_treatment="numeral_fill",
             )
             if picture is not None and picture.url:
-                marks.update(fill_src=direction.fill.source, fill_focal=focus)
+                marks.update(fill_src=source, fill_focal=focus)
+                marks["fill_reason"] = Reason(
+                    kind="art",
+                    code="numeral.art_contrast",
+                    params={
+                        "source": source,
+                        "ratio": round(ratio, 2),
+                        "other": round(
+                            max((score for score, _, _ in scored if score < ratio), default=0.0), 2
+                        ),
+                    },
+                )
         elif effect == "bleed":
             # The geometry bleeds by the edges style data names. A field claims the
             # frame's width; a poster keeps its own pixels and only touches the edges.

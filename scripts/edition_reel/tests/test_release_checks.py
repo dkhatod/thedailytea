@@ -65,6 +65,15 @@ def plan_document() -> dict:
                         "lines": [{"text": "Ep 08 · Sat 21 Nov · 14:00"}],
                     },
                     {
+                        "type": "rule",
+                        "role": "rule",
+                        "x_px": 24,
+                        "y_px": 1000,
+                        "w_px": 746,
+                        "h_px": 1,
+                        "lines": [],
+                    },
+                    {
                         "type": "text",
                         "role": "credit",
                         "x_px": 24,
@@ -80,7 +89,7 @@ def plan_document() -> dict:
 
 
 def rows_by_check(document: dict, day: str = "watching-2026-11-28-watching-grab") -> dict:
-    return {row["check"]: row for row in release_rows(document, day)}
+    return {row["check"]: row for row in release_rows(document, day, 1123)}
 
 
 def test_a_valid_release_page_passes_every_check() -> None:
@@ -141,6 +150,15 @@ def test_a_scenario_day_uses_the_edition_id_as_its_date_oracle() -> None:
     document["edition_id"] = "scenario:watch-wall-13 2026-11-28"
     row = rows_by_check(document, "scenario-watch-wall-13")["no_future_episode"]
     assert row["status"] == "PASS" and "2026-11-28" in row["detail"], row
+
+
+def test_a_large_empty_field_fails() -> None:
+    document = plan_document()
+    document["pages"][0]["primitives"] = [
+        part for part in document["pages"][0]["primitives"] if part.get("role") != "rule"
+    ]
+    row = rows_by_check(document)["release_foot_field"]
+    assert row["status"] == "FAIL" and "25%" in row["detail"]
 
 
 def test_a_future_episode_date_fails() -> None:

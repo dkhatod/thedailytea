@@ -146,7 +146,7 @@ def test_one_franchise_prints_one_band_with_the_parents_title() -> None:
 
 
 def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
-    """R7's cut numeral is monumental, not a thumbnail, on both devices."""
+    """The numeral cuts the same show's art chosen by measured plane contrast."""
     style = load_style()
     for frame in style.frames:
         primitives = _primitives(_compose(), frame.frame_id, first_page=True)
@@ -154,7 +154,9 @@ def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
         assert len(numerals) == 1, f"{frame.frame_id}: follower numerals compete with the lead"
         lead = numerals[0]
         assert lead.slot == "lead"
-        assert lead.src == "asset://anilist/195516-banner.jpg"
+        assert lead.src in {"asset://anilist/195516-cover.jpg", "asset://anilist/195516-banner.jpg"}
+        assert lead.form is not None and lead.form.fill_reason is not None
+        assert lead.form.fill_reason.code == "numeral.art_contrast"
         assert lead.form is not None and lead.form.cross and lead.form.monumental
         assert lead.form.fill_treatment == "numeral_fill"
         assert lead.x_px >= 0 and lead.x_px + lead.w_px <= frame.width_px

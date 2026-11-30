@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.blocks import PicturePalette
-from app.curated.contracts.common import Chord, Reason, chord_for
+from app.curated.contracts.common import Chord, Reason, chord_for, contrast_ratio
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.picture_facts import of
@@ -24,6 +24,26 @@ SKY_MIN_SHARPNESS = 0.32
 SKY_MIN_CONTRAST = 0.28
 
 HOUSE_NIGHT = "#101a36"
+
+
+def art_contrast(picture: Picture | None, plane: str | None) -> float:
+    """Weighted contrast of one picture's measured colours against its plane.
+
+    A picture that was never measured states no preference; the caller keeps its
+    stated order. A decoded palette states one cluster share per colour, so the
+    score is what the reader sees across the whole frame, not one sampled pixel.
+    """
+    if picture is None or not picture.url or plane is None:
+        return 0.0
+    facts = of(picture)
+    palette = facts.palette
+    if palette is None:
+        return 0.0
+    if palette.clusters:
+        return sum(
+            cluster.share * contrast_ratio(cluster.hex, plane) for cluster in palette.clusters
+        )
+    return contrast_ratio(palette.ink, plane)
 
 
 @dataclass(frozen=True)

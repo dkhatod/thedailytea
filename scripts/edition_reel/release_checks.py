@@ -69,8 +69,10 @@ def _row(check: str, failures: list[str], detail: str) -> dict[str, Any]:
     }
 
 
-def release_rows(plan: dict[str, Any], day: str) -> list[dict[str, Any]]:
-    """Four checks, skipped honestly when the day printed no Watching page."""
+def release_rows(
+    plan: dict[str, Any], day: str, frame_px: int | None = None
+) -> list[dict[str, Any]]:
+    """Five checks, skipped honestly when the day printed no Watching page."""
     pages = _watching(plan)
     if not pages:
         return [
@@ -80,6 +82,7 @@ def release_rows(plan: dict[str, Any], day: str) -> list[dict[str, Any]]:
                 "numeral_matches_band",
                 "release_text_no_overlap",
                 "no_future_episode",
+                "release_foot_field",
             )
         ]
     title_failures: list[str] = []
@@ -87,6 +90,7 @@ def release_rows(plan: dict[str, Any], day: str) -> list[dict[str, Any]]:
     art_owners: dict[str, set[str]] = {}
     overlap_failures: list[str] = []
     future_failures: list[str] = []
+    field_failures: list[str] = []
     edition = _edition_day(plan, day)
     shown = 0
     for page in pages:
@@ -157,6 +161,26 @@ def release_rows(plan: dict[str, Any], day: str) -> list[dict[str, Any]]:
                     overlap_failures.append(
                         f"p{page.get('n')} {first.get('role')} over {second.get('role')}"
                     )
+        foot_y = min(
+            (
+                one["y_px"]
+                for one in primitives
+                if one.get("role") in ("credit", "folio") and "y_px" in one
+            ),
+            default=frame_px or 0,
+        )
+        content_bottom = max(
+            (
+                one.get("y_px", 0) + one.get("h_px", 0)
+                for one in primitives
+                if one.get("role") not in ("credit", "folio")
+            ),
+            default=0,
+        )
+        if frame_px and foot_y - content_bottom > 0.25 * frame_px:
+            field_failures.append(
+                f"p{page.get('n')} {foot_y - content_bottom} px field > 25% of {frame_px}"
+            )
         if edition is not None:
             for primitive in texts:
                 for day_number, month in _DATE.findall(_words(primitive)):
@@ -177,4 +201,9 @@ def release_rows(plan: dict[str, Any], day: str) -> list[dict[str, Any]]:
         ),
         _row("release_text_no_overlap", overlap_failures, "no text collision or foot crossing"),
         _row("no_future_episode", future_failures, f"no printed date after {edition}"),
+        _row(
+            "release_foot_field",
+            field_failures,
+            f"no empty field over 25% of {frame_px} px",
+        ),
     ]
