@@ -319,6 +319,10 @@ def measured_refusal(
         return "no_address"
     if missing:
         return "missing_file"
+    if capacity.px_w is None or capacity.px_h is None:
+        # A picture nobody measured is absent to the editor, the rungs and the
+        # composer. The alternative is a page planned around a box that never fills.
+        return "missing_file"
     if too_flat(capacity.contrast):
         return "void"
     if is_beacon(url, width=capacity.px_w, height=capacity.px_h, min_px=min_px):

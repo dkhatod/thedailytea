@@ -473,23 +473,13 @@ def _picture(
     column picture that grew would be wider than the column it stands in.
     """
     picture = _context_picture(ctx)
-    capacity = of(picture).capacity if picture is not None else None
-    unmeasured = (
-        capacity is None or capacity.px_w is None or capacity.px_h is None
-    )
-    slot_px = primitive.max_px if primitive.max_px is not None else w_px
-    thumbnail_px = float(style.labels["picture.thumbnail_max_px"])
     if (
         picture is None
         or of(picture).affordance.refusal == "missing_file"
         or not (picture.url or "").strip()
-        or (unmeasured and slot_px > thumbnail_px)
     ):
-        # Ingest stated that the file could not be fetched or was refused (DK0402's
-        # `Picture.missing`), or the picture is a label and a colour with no file at all (a
-        # fixture cover's placeholder). A big frame that never fills is worse than the
-        # space: a box drawn empty is a defect (plan §8.0). A More thumbnail has its own
-        # small, stated slot and may print from a file whose pixels were never measured.
+        # One authority: `facts_for` already refused a file nobody measured. The
+        # emitter only draws what the facts say can be drawn (DK0402, plan §8.0).
         return None
     shrink = _shrink_for(style, primitive, picture)
     width = picture_width(style, primitive, ctx, w_px, shrink)

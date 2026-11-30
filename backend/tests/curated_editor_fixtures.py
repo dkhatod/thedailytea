@@ -97,7 +97,13 @@ def facts(
         body=blocks,
         length_issue=issue,  # type: ignore[arg-type]
         generic=generic,
-        picture={"url": "https://example.test/p.jpg", "kind": "photograph", "aspect": "3:2"}
+        picture={
+            "url": "https://example.test/p.jpg",
+            "kind": "photograph",
+            "aspect": "3:2",
+            "px_w": 1200,
+            "px_h": 800,
+        }
         if picture
         else None,  # type: ignore[arg-type]
     )

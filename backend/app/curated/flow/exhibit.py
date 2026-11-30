@@ -121,14 +121,7 @@ def stills(item: ItemFacts, drawn: Mapping[str, object] | set[str] | None = None
     seen: set[str] = set()
     for picture in found:
         key = src_key(picture.url)
-        capacity = of(picture).capacity
-        if (
-            not key
-            or key in seen
-            or key in known
-            or capacity.px_w is None
-            or capacity.px_h is None
-        ):
+        if not key or key in seen or key in known:
             continue
         seen.add(key)
         out.append(picture)
