@@ -99,6 +99,19 @@ SOURCES: tuple[dict[str, object], ...] = (
 
 RATE_LIMIT_PER_MINUTE = 90
 UPCOMING_DAYS = 7  # all four source configs state this; the window is provenance
+#: Pinned corpus days. corpus/real/ is read-only; never glob a live directory.
+PINNED_DAYS: tuple[str, ...] = (
+    "fullstory-2026-11-16",
+    "heavy-2026-11-14",
+    "live-2026-11-16",
+    "live-2026-11-28",
+    "live-2026-11-28-events",
+    "live-2026-11-28-repaired",
+    "nopictures-2026-11-13",
+    "quiet-2026-11-10",
+    "watching-2026-11-15",
+    "watching-2026-11-28",
+)
 NAMESPACE = uuid.UUID("8b1b7f8e-7e4a-5a1b-9d6c-6f2a4e6c9d11")
 
 
@@ -221,12 +234,12 @@ def day_of(stem: str) -> date:
 
 
 def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
-    days = sorted(path.stem for path in corpus.glob("*.json") if "-watching-grab" not in path.stem)
+    days = list(PINNED_DAYS) if chosen is None else [day for day in PINNED_DAYS if day in chosen]
+    missing = [day for day in days if not (corpus / f"{day}.json").is_file()]
     if chosen is not None:
-        missing = sorted(set(chosen) - set(days))
-        if missing:
-            raise FileNotFoundError(f"no corpus day(s): {', '.join(missing)}")
-        days = [day for day in days if day in chosen]
+        missing += [day for day in chosen if day not in PINNED_DAYS]
+    if missing:
+        raise FileNotFoundError(f"no pinned corpus day(s): {', '.join(missing)}")
     return days
 
 
@@ -357,7 +370,7 @@ def inventory_row(path: Path, document: dict[str, object]) -> str:
     )
     plugin_text = ", ".join(f"{name} {count}" for name, count in sorted(plugins.items()))
     shape_text = ", ".join(f"{name} {count}" for name, count in sorted(shapes.items())) or "-"
-    return f"| real/{path.name} | {len(items)} | {plugin_text} | {shape_text} |"
+    return f"| {path.parent.name}/{path.name} | {len(items)} | {plugin_text} | {shape_text} |"
 
 
 def update_inventory(path: Path, rows: list[str]) -> None:
@@ -365,27 +378,39 @@ def update_inventory(path: Path, rows: list[str]) -> None:
     lines = text.splitlines(keepends=True)
     if any(row.strip() in text for row in rows):
         raise RuntimeError("inventory already names one of the new bundles")
-    real_rows = [index for index, line in enumerate(lines) if line.startswith("| real/")]
-    if not real_rows:
-        raise RuntimeError("inventory has no real corpus table")
+    table_rows = [
+        index
+        for index, line in enumerate(lines)
+        if line.startswith("| ") and not line.startswith("| corpus") and "---" not in line
+    ]
+    if not table_rows:
+        raise RuntimeError("inventory has no corpus table")
     for row in sorted(rows):
         insert_at = next(
-            (index for index in real_rows if lines[index].strip() > row.strip()),
-            real_rows[-1] + 1,
+            (index for index in table_rows if lines[index].strip() > row.strip()),
+            table_rows[-1] + 1,
         )
         lines.insert(insert_at, row + "\n")
-        real_rows = [index for index, line in enumerate(lines) if line.startswith("| real/")]
+        table_rows = [
+            index
+            for index, line in enumerate(lines)
+            if line.startswith("| ") and not line.startswith("| corpus") and "---" not in line
+        ]
     path.write_text("".join(lines))
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default=str(REPO / "harness-local" / "corpus" / "real"))
-    parser.add_argument("--out", default=None, help="defaults to --corpus")
+    parser.add_argument(
+        "--out",
+        default=str(REPO / "harness-local" / "corpus" / "grab"),
+        help="generated grabs never go in corpus/real",
+    )
     parser.add_argument(
         "--inventory", default=str(REPO / "harness-local" / "corpus" / "INVENTORY.md")
     )
-    parser.add_argument("--days", default=None, help="comma list; default every corpus day")
+    parser.add_argument("--days", default=None, help="comma list; default every pinned day")
     parser.add_argument("--throttle", type=float, default=0.75)
     args = parser.parse_args(argv)
     corpus = Path(args.corpus).resolve()

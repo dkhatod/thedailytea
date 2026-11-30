@@ -35,6 +35,7 @@ from compose_days import (  # noqa: E402
 )
 from index import build_index, write_index  # noqa: E402
 from plan_diff import day_signature, diff_signatures, pixel_highlight  # noqa: E402
+from routes_fired import routes_report  # noqa: E402
 from verdict_server import serve  # noqa: E402
 
 DEFAULT_OUT = REPO / "harness-local" / "evidence" / "edition-reel" / "latest"
@@ -252,7 +253,12 @@ def run(args: argparse.Namespace) -> None:
     manifest_path = out / "shoot-manifest.json"
     manifest = json.loads(manifest_path.read_text())
     for entry in manifest:
-        image = Image.open(out / f"{entry['day']}-{entry['frame']}.png").convert("RGB")
+        # A frame that refused to compose has no sheet to hash. Its refusal is
+        # already in the manifest and the index; do not invent a pixel for it.
+        image_path = out / f"{entry['day']}-{entry['frame']}.png"
+        if not image_path.is_file():
+            continue
+        image = Image.open(image_path).convert("RGB")
         entry["pixel_sha256"] = hashlib.sha256(image.tobytes()).hexdigest()
         entry["pixel_size"] = list(image.size)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
@@ -270,6 +276,13 @@ def run(args: argparse.Namespace) -> None:
         )
     )
     signatures = signatures_of(results, engine)
+    route_reports = {
+        day: {frame: routes_report(results[day]["bundle"], frame) for frame in FRAMES}
+        for day in days
+    }
+    (out / "routes-fired.json").write_text(
+        json.dumps(route_reports, indent=2, ensure_ascii=False) + "\n"
+    )
     rows = diff_reels(days=days, signatures=signatures, previous=previous, out=out)
     (out / "signatures.json").write_text(
         json.dumps(signatures, indent=2, ensure_ascii=False) + "\n"
@@ -320,12 +333,24 @@ def run(args: argparse.Namespace) -> None:
                     "date": results[day]["bundle"]["date"],
                     "pages": results[day]["pages"],
                     "timings": results[day]["timings"],
+                    "scenario_label": (results[day]["bundle"].get("scenario") or {}).get("name"),
+                    "shot_frames": [
+                        entry["frame"]
+                        for entry in manifest
+                        if entry["day"] == day and entry.get("pages", 0) > 0
+                    ],
+                    "refusals": {
+                        frame["frame"]["frame_id"]: frame.get("refusal")
+                        for frame in results[day]["bundle"]["frames"]
+                        if frame.get("refusal")
+                    },
                 }
                 for day in days
             ],
             diff_rows=rows,
             provenance=provenance,
             codes=codes,
+            routes=route_reports,
         ),
     )
     state = {

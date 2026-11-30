@@ -26,8 +26,63 @@ def _code_label(code: str, params: dict[str, Any]) -> str:
     return f"{code}" + (f" ({names})" if names else "")
 
 
-def _card(day: dict[str, Any], rows: list[dict[str, Any]], codes: dict[str, Any]) -> str:
+def _routes_table(report: dict[str, Any] | None) -> str:
+    """One compact, generic table of what fired; no route name lives here."""
+    if report is None:
+        return "<div class=\"routes\">no route witness</div>"
+    lines: list[str] = []
+    routes = report.get("routes") or []
+    if routes:
+        for route in routes:
+            codes = ", ".join(route.get("reason_codes", [])) or "no reason code"
+            forms = ", ".join(route.get("forms", [])) or "-"
+            lines.append(
+                f"<tr><td>{_esc(route['route_id'])}</td><td>{_esc(forms)}</td>"
+                f"<td>{_esc(codes)}</td></tr>"
+            )
+        table = (
+            "<table class=\"routes\"><thead><tr><th>route</th><th>form</th>"
+            "<th>reason codes</th></tr></thead><tbody>"
+            + "".join(lines)
+            + "</tbody></table>"
+        )
+    else:
+        table = "<div class=\"routes\">no route fired</div>"
+    refusal = report.get("refusal")
+    if refusal:
+        if isinstance(refusal, dict):
+            text = _code_label(str(refusal.get("code", "refused")), dict(refusal.get("params", {})))
+        else:
+            text = str(refusal)
+        table += f"<div class=\"routes refusal\">refusal: {_esc(text)}</div>"
+    reasons = report.get("refusal_reasons") or []
+    if reasons:
+        table += f"<div class=\"routes refusal\">reason: {_esc(', '.join(reasons))}</div>"
+    return table
+
+
+def _sheet(day: dict[str, Any], name: str, frame: str, caption: str) -> str:
+    if frame in (day.get("shot_frames") or []):
+        return (
+            f'<figure class="sheet"><figcaption>{_esc(caption)}</figcaption>'
+            f'<img src="{_esc(name)}-{frame}.png" alt="{_esc(caption)} for {_esc(name)}" loading="lazy"></figure>'
+        )
+    reason = (day.get("refusals") or {}).get(frame) or "no sheet"
+    return (
+        f'<figure class="sheet refused"><figcaption>{_esc(caption)}</figcaption>'
+        f'<div class="refusal">no sheet: {_esc(reason)}</div></figure>'
+    )
+
+
+def _card(
+    day: dict[str, Any],
+    rows: list[dict[str, Any]],
+    codes: dict[str, Any],
+    routes: dict[str, Any],
+) -> str:
     name = day["day"]
+    scenario = day.get("scenario_label")
+    title = f"scenario: {scenario}" if scenario else name
     timings = day.get("timings", {})
     chips = (
         "".join(
@@ -50,15 +105,17 @@ def _card(day: dict[str, Any], rows: list[dict[str, Any]], codes: dict[str, Any]
         if k != "total"
     )
     return f"""<article class="day" id="day-{_esc(name)}" data-day="{_esc(name)}">
-  <header><h2>{_esc(day.get("date", ""))} · {_esc(name)}</h2>
+  <header><h2>{_esc(day.get("date", ""))} · {_esc(title)}</h2>
     <span class="pages">{_esc(day.get("pages", {}).get("a4", 0))} A4 pages · {_esc(day.get("pages", {}).get("phone", 0))} phone pages</span>
     <span class="total">{total:.1f}s</span></header>
   <div class="timings">{bars}</div>
-  <figure class="sheet"><figcaption>A4 — the paper you would print</figcaption>
-    <img src="{_esc(name)}-a4.png" alt="A4 contact sheet for {_esc(name)}" loading="lazy"></figure>
-  <figure class="strip"><figcaption>Phone — the same day reflowed</figcaption>
-    <img src="{_esc(name)}-phone.png" alt="Phone strip for {_esc(name)}" loading="lazy"></figure>
+  {_sheet(day, name, "a4", "A4 — the paper you would print")}
+  {_sheet(day, name, "phone", "Phone — the same day reflowed")}
   <div class="changes">{chips}</div>
+  <div class="fired"><h3>Routes fired</h3>
+    {_routes_table(routes.get("a4"))}
+    {_routes_table(routes.get("phone"))}
+  </div>
   <div class="crops" aria-label="Crop proposals (reserved)"><span>crop proposals: tap one — reserved</span></div>
   <form class="verdict">
     <button type="button" data-verdict="print">PRINT</button>
@@ -79,12 +136,16 @@ def build_index(
     diff_rows: list[dict[str, Any]],
     provenance: dict[str, Any],
     codes: dict[str, Any],
+    routes: dict[str, Any],
 ) -> str:
     """One HTML document, no network resources, no machine summary above the READ-ME."""
     by_day: dict[str, list[dict[str, Any]]] = {}
     for row in diff_rows:
         by_day.setdefault(str(row.get("day")), []).append(row)
-    cards = "\n".join(_card(day, by_day.get(day["day"], []), codes) for day in days)
+    cards = "\n".join(
+        _card(day, by_day.get(day["day"], []), codes, routes.get(day["day"], {}))
+        for day in days
+    )
     totals = [float(day.get("timings", {}).get("total", 0.0)) for day in days]
     peak = max(totals, default=1.0) or 1.0
     trend = "".join(
@@ -123,6 +184,14 @@ figure {{ margin:0 0 14px }} figcaption {{ font:700 12px/1.4 system-ui,sans-seri
 .sheet img {{ width:100%; max-width:2440px; height:auto; image-rendering:auto; border:1px solid var(--rule) }}
 .strip img {{ max-width:100%; height:auto; border:1px solid var(--rule) }}
 .changes {{ display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 }}
+.fired {{ border-top:1px solid var(--rule); margin-top:8px; padding-top:8px }}
+.fired h3 {{ font:700 12px/1.3 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.08em; margin:0 0 6px }}
+.routes {{ font:12px/1.4 system-ui,sans-serif; color:#33465e; margin:4px 0 }}
+.routes table {{ border-collapse:collapse; width:100%; text-align:left }}
+.routes th, .routes td {{ border-bottom:1px solid var(--rule); padding:3px 6px; vertical-align:top }}
+.routes.refusal {{ color:#8a2f22 }}
+.sheet.refused {{ background:#f7e9e4; border:1px solid var(--rule) }}
+.sheet.refused .refusal {{ font:14px/1.4 system-ui,sans-serif; color:#8a2f22; padding:16px }}
 .chip {{ font:12px/1.3 system-ui,sans-serif; padding:3px 8px; background:#f3e3ae;
   border-bottom:2px solid var(--mark) }} .chip.clean {{ background:#e7eee4; border-color:#6d8b67 }}
 .crops {{ font:12px/1.4 system-ui,sans-serif; color:#777; border:1px dashed var(--rule); padding:6px 8px }}
