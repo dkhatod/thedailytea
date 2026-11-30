@@ -7,7 +7,7 @@ cannot be drawn fails here before the reel does.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -76,8 +76,13 @@ def _direction() -> FormDirection:
     item = item.model_copy(
         update={"shape": "programme", "entries": (_entry(),), "lead_colour": "#e4a128"}
     )
+    # The entry aired on 27 Nov; on the fixture's default 15 Nov day it is a
+    # future band, and `printed_items` correctly withholds it. State the day
+    # the release facts belong to so the watching route can seat its band.
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=STYLE
+        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
+        cut_rule=HOUSE_RULE,
+        style=STYLE,
     )
     art = styled_direction(plan, {"i1": item}, STYLE)
     assert art.forms
