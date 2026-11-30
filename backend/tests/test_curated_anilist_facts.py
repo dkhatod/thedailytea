@@ -13,7 +13,10 @@ who is caught up, and a reader whose progress the record does not state.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -23,6 +26,31 @@ from app.curated.facts import StoredVersion, build_facts
 
 PUBLISHED = "2026-11-16T07:00:00+00:00"
 AT = datetime(2026, 11, 16, 7, 0, tzinfo=UTC)
+SAVED_DAY = (
+    Path(__file__).resolve().parents[2]
+    / "harness-local"
+    / "corpus"
+    / "real"
+    / "watching-2026-11-28.json"
+)
+
+
+def saved_version(title_fragment: str) -> StoredVersion:
+    """A real stored version from the 28 November watching capture."""
+    document = json.loads(SAVED_DAY.read_text())
+    item = next(i for i in document["items"] if title_fragment in i["title"])
+    return StoredVersion(
+        item_id=item["item_id"],
+        version_id=item["version_id"],
+        source_id="src-saved",
+        plugin_id="anilist",
+        type=item["kind"],
+        title=item["title"],
+        url=item["url"],
+        published_at=datetime.fromisoformat(item["published_at"]),
+        payload=item["payload"],
+        outlet="AniList",
+    )
 
 
 def version(payload: dict[str, object], **overrides: object) -> StoredVersion:
@@ -184,3 +212,27 @@ def test_a_series_total_is_an_upper_bound_for_progress() -> None:
         episode_facts(watched=13)
     with pytest.raises(ValidationError):
         episode_facts(watched=-1)
+
+
+# --- A stated programme band (ADR-0097 decisions 4 and 22) --------------------
+
+pytestmark = pytest.mark.skipif(not SAVED_DAY.is_file(), reason="saved watching day is not local")
+
+
+def test_a_declared_programme_with_entries_keeps_its_shape() -> None:
+    """The Coming-up box states its rows; no single episode number is needed."""
+    facts = build_facts(saved_version("Coming up on your list"))
+    assert str(facts.shape) == "programme"
+    assert len(facts.entries) == 2
+
+
+def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
+    """Negative control: the guard for band rows changes no episode item."""
+    facts = build_facts(saved_version("Episode 9"))
+    payload = facts.model_dump(mode="json")
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    ).hexdigest()
+    # Rebased onto schema 11. Changing only `schema_version` back to 10 gives
+    # the base hash 928b07ac…, so the adapter guard changed no episode fact.
+    assert digest == "5d1be7c7e2ca0eb372e39ff9f10ae98266d3d468a0aadf9ddf6de326d54696b3"

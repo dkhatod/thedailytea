@@ -68,9 +68,13 @@ def draft(version: StoredVersion) -> Draft:
     series_id, series, episode, of, watched = _episode(url, title, summary, payload)
     shape = declared(payload)
     ordinal, ranked_of, scaled = ranking(payload)
+    entries = build_entries(payload)
     if shape == "ranking" and ordinal is None:
         shape = None
-    if shape == "programme" and episode is None:
+    # A listings box states its rows instead of one episode number. The declared
+    # shape survives when those rows exist (ADR-0097 decisions 4 and 22); a band
+    # with no rows has no programme to print.
+    if shape == "programme" and episode is None and not entries:
         shape = None
     return Draft(
         kind="episode" if episode is not None else "article",
@@ -86,7 +90,7 @@ def draft(version: StoredVersion) -> Draft:
         series=series,
         series_id=series_id,
         episode=episode,
-        entries=build_entries(payload),
+        entries=entries,
         relations=relations_of(payload.get("relations")),
         of=ranked_of if shape == "ranking" else of,
         watched=watched,

@@ -375,5 +375,9 @@
         }
       }
     ]
+  },
+  "release_batches": {
+    "min_count": 6,
+    "max_hours": 48
   }
 }

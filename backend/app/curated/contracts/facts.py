@@ -186,6 +186,39 @@ class Measure(CuratedModel):
     unit: str | None = None
 
 
+class BatchSubline(CuratedModel):
+    """One stated franchise child, printed under its parent's band."""
+
+    series_id: str = Field(min_length=1)
+    title: str | None = None
+    episode: Annotated[int, Field(ge=1)]
+
+
+class BatchRange(CuratedModel):
+    """The aired episodes of one franchise, as one band.
+
+    `episode` on the owning `Entry` stays the newest number, so an existing renderer
+    needs no change. The range, its window and its source item ids are additive facts.
+    """
+
+    first: Annotated[int, Field(ge=1)]
+    last: Annotated[int, Field(ge=1)]
+    count: Annotated[int, Field(ge=1)]
+    aired_from: AwareDatetime | None = None
+    aired_to: AwareDatetime | None = None
+    item_ids: tuple[str, ...] = Field(min_length=1)
+    sublines: tuple[BatchSubline, ...] = ()
+    limits: tuple[Reason, ...] = ()
+
+    @model_validator(mode="after")
+    def _range_is_ordered(self) -> Self:
+        if self.last < self.first:
+            raise ValueError("a batch's last episode precedes its first")
+        if len(self.item_ids) != self.count:
+            raise ValueError("a batch's count states one id per aired episode")
+        return self
+
+
 class Entry(CuratedModel):
     """One row of a stated band: a fact, never a zone or a guessed number.
 
@@ -208,6 +241,8 @@ class Entry(CuratedModel):
     relations: tuple[EntryRelation, ...] = ()
     studios: tuple[EntryStudio, ...] = ()
     limits: tuple[Reason, ...] = ()
+    #: Aired episodes of this franchise, when the editor grouped them into one band.
+    batch: BatchRange | None = None
     #: Source-stated scalar facets (year, runtime, rating, views) in one typed family.
     measures: tuple[Measure, ...] = ()
 

@@ -17,7 +17,10 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 
+from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
+from app.curated.critic.sequence import reason as sequence_reason  # noqa: E402
 from app.curated.dev import review  # noqa: E402
+from app.curated.editor.plan import make_plan_set  # noqa: E402
 from app.curated.flow import cuts_for  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
 
@@ -71,12 +74,26 @@ def compose_one(
         t_edit = time.perf_counter() - t0
         style = load_style()
         cuts = cuts_for(style)
+        try:
+            plan_set = make_plan_set(
+                day_data.edition, cut_rule=style.body_cut, words_per_minute=238, style=style
+            )
+        except ValueError:
+            # A day with no feature has no lead to vary. The base plan is the
+            # engine's own answer; the witness will say that no route fired.
+            plan_set = None
         composed: dict[str, float] = {}
         original = review.compose
 
         def timed_compose(*args: Any, **kwargs: Any) -> Any:
             started = time.perf_counter()
             try:
+                # The station's dev wrapper composes the base plan. The reel gives
+                # flow the same variants and judge the production service gives it,
+                # so a route the judge chose is the page the paper actually prints.
+                kwargs["judge"] = RhythmJudge(style.judge_axes)
+                kwargs["variants"] = plan_set.variants if plan_set is not None else ()
+                kwargs.setdefault("sequence_reason", sequence_reason)
                 return original(*args, **kwargs)
             finally:
                 composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started
@@ -92,6 +109,21 @@ def compose_one(
                 cuts=cuts,
                 answer=None,
             )
+            winner = next(
+                (
+                    finding.get("params", {}).get("variant")
+                    for frame in bundle["frames"]
+                    for finding in (frame.get("plan") or {}).get("findings", [])
+                    if finding.get("code") == "arrangement.chosen"
+                ),
+                None,
+            )
+            if (
+                plan_set is not None
+                and isinstance(winner, int)
+                and 0 <= winner < len(plan_set.variants)
+            ):
+                bundle["editorial"] = plan_set.variants[winner].plan.model_dump(mode="json")
             t_frames = time.perf_counter() - t1
         finally:
             review.compose = original

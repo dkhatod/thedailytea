@@ -45,6 +45,7 @@ from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
+from .release_batches import ReleaseRules
 from .score import ScoreSpec
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
@@ -525,6 +526,7 @@ class Style(CuratedModel):
     judge_axes: tuple[AxisSpec, ...] = ()
     #: The edition's flatplan numbers and designed turns. Absent means no Score record.
     score: ScoreSpec | None = None
+    release_batches: ReleaseRules
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
