@@ -29,6 +29,7 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Length, When
 from app.curated.contracts.page_plan import Page, PagePlan, Palette, Primitive, Provenance
+from app.curated.contracts.release_batches import ReleaseRules
 from app.curated.contracts.style import (
     Block,
     ColumnItem,
@@ -259,6 +260,7 @@ def magazine_style() -> Style:
             PictureStretch(picture_kind="photograph", shrink=0.85, grow=1.15),
             PictureStretch(picture_kind="sleeve", shrink=0.6, grow=1.6, column_fixed=False),
         ],
+        release_batches=ReleaseRules(min_count=6, max_hours=48),
         fit=Fit(
             moves=[FitMove(step=1, code="fit.gaps")],
             slack_max_px=152,
