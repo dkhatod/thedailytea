@@ -148,9 +148,7 @@ def make_plan(
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
         return _with_direction(
-            _rundown_edition(
-                edition, grouped, words_per_minute, cadence=table, refused=refused
-            ),
+            _rundown_edition(edition, grouped, words_per_minute, cadence=table, refused=refused),
             edition,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
@@ -163,9 +161,7 @@ def make_plan(
             None,
         )
         if chosen is None:
-            raise EditError(
-                f"lead override {lead_override!r} is not eligible in this edition"
-            )
+            raise EditError(f"lead override {lead_override!r} is not eligible in this edition")
         lead = chosen.item_id
     if lead is None:
         raise EditError("an edition with features has no lead")
@@ -568,7 +564,15 @@ def _lead_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> Reason:
         return Reason(
             kind="editor",
             code="editor.lead_eligible",
-            params={"item": "", "rule": "rundown", "weight": 0, "minutes": 0},
+            params={
+                "item": "",
+                "rule": "rundown",
+                "weight": 0,
+                "minutes": 0,
+                "worth": 0,
+                "art_capacity": 1.0,
+                "score": 0,
+            },
         )
     choices = eligible_leads(_placements(plan, facts))
     return next(

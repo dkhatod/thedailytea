@@ -17,9 +17,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 #: The contract version. One string for all four contracts at step 0; a change
 #: to a model's shape raises it and touches the ADR.
-SCHEMA_VERSION = "9"
+SCHEMA_VERSION = "11"
 
-type SchemaVersion = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+type SchemaVersion = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
@@ -141,9 +141,7 @@ def _hex(red: float, green: float, blue: float) -> str:
     return "#" + "".join(f"{value:02x}" for value in channels)
 
 
-def chord_for(
-    colour: str, *, contrast_floor: float = 4.5, spread: float = 0.08
-) -> Chord:
+def chord_for(colour: str, *, contrast_floor: float = 4.5, spread: float = 0.08) -> Chord:
     """Mix one stated art colour into a night, an accent and a readable ink.
 
     The hue is the work's own; only its lightness and saturation move. A pastel, a neon, a

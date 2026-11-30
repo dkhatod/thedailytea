@@ -1,5 +1,5 @@
 {
-  "schema_version": "9",
+  "schema_version": "11",
   "name": "magazine",
   "version": "2",
   "body_cut": {
@@ -285,5 +285,73 @@
       "min_back_px": 480,
       "own_page_form": "back"
     }
+  },
+  "judge_axes": [
+    {
+      "name": "score",
+      "source": "treatment",
+      "domain": "score",
+      "reader": "checks",
+      "slot": 10
+    }
+  ],
+  "score": {
+    "order_hint": [
+      "news",
+      "watching",
+      "more"
+    ],
+    "candidate_cap": 2,
+    "peak_budget": 2,
+    "peak_threshold": 0.7,
+    "minutes_per_peak": 30,
+    "alpha": 0.5,
+    "mass_words": 1000,
+    "desk_options": {
+      "news": [
+        "brief_band",
+        "brief_columns"
+      ],
+      "watching": [
+        "grid_rows",
+        "hero_rows"
+      ],
+      "more": [
+        "digest_band",
+        "digest_columns"
+      ]
+    },
+    "turns": [
+      {
+        "id": "news_front",
+        "at_desk": "news",
+        "kind": "desk_front",
+        "hue_use": "kicker",
+        "delta": 0.08,
+        "options": {
+          "news": "brief_columns"
+        }
+      },
+      {
+        "id": "watching_plate",
+        "at_desk": "watching",
+        "kind": "plate_turn",
+        "hue_use": "rule",
+        "delta": 0.12,
+        "options": {
+          "watching": "hero_rows"
+        }
+      },
+      {
+        "id": "more_coda",
+        "at_desk": "more",
+        "kind": "quiet_coda",
+        "hue_use": "none",
+        "delta": -0.15,
+        "options": {
+          "more": "digest_columns"
+        }
+      }
+    ]
   }
 }

@@ -23,6 +23,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
+from app.curated.contracts.score import art_capacity
 
 from .constants import (
     COMING_UP_KINDS,
@@ -203,9 +204,7 @@ def capped_rows(
         for item_id in flat
     }
     order = {item_id: index for index, item_id in enumerate(flat)}
-    kept = set(
-        sorted(flat, key=lambda item_id: (-weights[item_id], order[item_id]))[: max(cap, 0)]
-    )
+    kept = set(sorted(flat, key=lambda item_id: (-weights[item_id], order[item_id]))[: max(cap, 0)])
     trimmed = [
         RundownGroup(
             group_id=group.group_id,
@@ -282,7 +281,7 @@ class LeadChoice:
 
 
 def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
-    """Every placement the lead cascade would consider, in weight order.
+    """Every placement the lead cascade would consider, in alcove-score order.
 
     Length does not decide the lead (owner decision 4, amendment 10). When a day
     has reading features or a notice the reader marked, all of them are eligible; a
@@ -299,8 +298,7 @@ def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
     noticed = [
         placement
         for placement in placements
-        if placement.mode == "notice"
-        and any(reason.code in marked for reason in placement.reasons)
+        if placement.mode == "notice" and any(reason.code in marked for reason in placement.reasons)
     ]
     if reading or noticed:
         pool, rule = reading + noticed, "reading_or_marked"
@@ -310,6 +308,10 @@ def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
     else:
         pool, rule = list(placements), "heaviest_notice"
     cap = FEATURES_PER_SITTING["long"]
+    # One authority owns the alcove item. The art director owns its treatment, but a
+    # story with an honest plate earns more affordance than the same words without one.
+    scored = [(placement, art_capacity(placement.item.picture)) for placement in pool]
+    scored.sort(key=lambda one: (-(one[0].weight * one[1]), one[0].item.item_id))
     return tuple(
         LeadChoice(
             item_id=placement.item.item_id,
@@ -321,10 +323,13 @@ def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
                     "rule": rule,
                     "weight": placement.weight,
                     "minutes": minutes(placement.item),
+                    "worth": placement.weight,
+                    "art_capacity": capacity,
+                    "score": placement.weight * capacity,
                 },
             ),
         )
-        for placement in by_weight(pool)[:cap]
+        for placement, capacity in scored[:cap]
     )
 
 
@@ -350,9 +355,7 @@ def totals(
         if length is None:
             continue
         if length.unit == "read":
-            sums["read"] += printed_cost(
-                placement.item, placement.mode, words_per_minute
-            )
+            sums["read"] += printed_cost(placement.item, placement.mode, words_per_minute)
         else:
             sums[length.unit] += length.value
     return sums
