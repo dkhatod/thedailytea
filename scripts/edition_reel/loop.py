@@ -239,9 +239,7 @@ def check_rows(
         },
         {
             "check": "story_once",
-            "status": "FAIL"
-            if any(len(marks) > 1 for marks in story_groups.values())
-            else "PASS",
+            "status": "FAIL" if any(len(marks) > 1 for marks in story_groups.values()) else "PASS",
             "detail": ", ".join(
                 sorted(item for item, marks in story_groups.items() if len(marks) > 1)[:3]
             )
