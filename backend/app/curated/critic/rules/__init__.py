@@ -58,6 +58,8 @@ RULES = {
     "stock_not_paper": contrast.stock_not_paper,
     # ADR-0088 amendment 17: the plan states a picture's scale; this reads it.
     "picture_scale": picture.scale,
+    # THE-PAINTING §Reading: a picture prints inside its story's block or not at all.
+    "picture_binding": picture.binding,
 }
 
 

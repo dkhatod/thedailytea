@@ -133,6 +133,8 @@ def check_rows(
     dark_accent: list[int] = []
     multi_accent: list[int] = []
     dev: list[int] = []
+    midword: list[str] = []
+    story_groups: dict[str, set[tuple[int, str]]] = {}
     preflight = [
         str(finding.get("code", ""))
         for finding in plan.get("findings", [])
@@ -144,7 +146,17 @@ def check_rows(
         ground = palette.stock if stocked else palette.paper
         dark = luminance(ground) < 0.5
         hues: set[str] = set()
+        printed_page = (
+            page.get("role") not in ("cover", "contents", "colophon")
+            and str(page.get("section", "")) != "more"
+        )
         for primitive in page.get("primitives", []):
+            group = str(primitive.get("group_id") or "")
+            placement = group.startswith(("rundown:desk:", "preview:", "pairing:", "exhibit:"))
+            if printed_page and placement and primitive.get("role") in ("title", "heading"):
+                item = primitive.get("item_id")
+                if item:
+                    story_groups.setdefault(item, set()).add((number, group))
             if primitive.get("type") not in ("text", "rows"):
                 continue
             tone = primitive.get("tone", "ink")
@@ -171,6 +183,20 @@ def check_rows(
             words = " ".join(line.get("text", "") for line in primitive.get("lines", []))
             if primitive.get("role") in FURNITURE_ROLES and DEV_WORDS.search(words):
                 dev.append(number)
+            # A News brief is copyfitted: its last line is a word plus the style's
+            # ellipsis, or a sentence end. Two trailing letters with no mark are a
+            # word cut in half, the fault the 100% review found on day 29.
+            lines = primitive.get("lines", [])
+            group = str(primitive.get("group_id", ""))
+            if (
+                primitive.get("role") in ("body", "deck")
+                and len(lines) > 1
+                and (group.startswith("rundown:desk:news:") or group.startswith("exhibit:"))
+            ):
+                last = str(lines[-1].get("text", "")).rstrip()
+                tail = last.split()[-1] if last.split() else ""
+                if tail and len(tail) <= 2 and not last.endswith("…"):
+                    midword.append(f"p{number} {last[-28:]}")
         if len(hues) > 1:
             multi_accent.append(number)
     return [
@@ -198,6 +224,21 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "story_once",
+            "status": "FAIL"
+            if any(len(marks) > 1 for marks in story_groups.values())
+            else "PASS",
+            "detail": ", ".join(
+                sorted(item for item, marks in story_groups.items() if len(marks) > 1)[:3]
+            )
+            or "each story prints once",
+        },
+        {
+            "check": "cut_ends_on_word",
+            "status": "FAIL" if midword else "PASS",
+            "detail": "; ".join(midword[:3]) if midword else "no half-word endings",
         },
         {
             "check": "preflight_findings",

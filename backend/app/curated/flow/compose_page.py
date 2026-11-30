@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -573,6 +574,12 @@ class PageFiller:
         """Whether the day's material lets this item fill this zone."""
         if zone.needs == "picture" and not has_still(item):
             return False
+        # A still whose own pixels were never measured would draw an empty frame;
+        # the page opens on the next story that has a picture a reader can see.
+        if zone.needs == "picture":
+            capacity = of(item.picture).capacity if item.picture is not None else None
+            if capacity is None or capacity.px_w is None or capacity.px_h is None:
+                return False
         if zone.needs == "picture" and _already_on_a_page(self.drawn, item):
             # The edition already draws this still: the owner's rule is that a picture appears
             # once, so the cell prints the item as a row instead (§15 rule 8).

@@ -18,7 +18,7 @@ from dataclasses import replace
 
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.editorial import format_minutes
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -171,7 +171,7 @@ def preview_grid(
                 style,
                 cuts,
                 grid.kicker_block,
-                {"item.kicker": cell.outlet or ""},
+                {"item.kicker": source_display_name(cell) or ""},
                 cell,
                 cell_width,
                 type_scale,

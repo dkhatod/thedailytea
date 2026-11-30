@@ -62,4 +62,39 @@ def scale(ctx: Context) -> list[RuleRow]:
     return rows
 
 
-__all__ = ["scale"]
+def binding(ctx: Context) -> list[RuleRow]:
+    """Refuse a desk picture that prints without its own headline in the same group.
+
+    A suite's old plate printed three pictures with `[n]` credit lines under them, so a
+    reader could not tell which story a still belonged to. The critic reads the plan the
+    reader gets: the title must be on the same page and in the same item group. Other
+    pictures (a cover's art, a body image under its own prose) are not desk cells.
+    """
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        titles = {
+            primitive.group_id
+            for primitive in page.primitives
+            if primitive.type == "text" and primitive.role == "title" and primitive.group_id
+        }
+        for primitive in page.primitives:
+            group = primitive.group_id or ""
+            if (
+                primitive.type != "picture"
+                or not primitive.item_id
+                or not group.startswith("rundown:desk:")
+                or group in titles
+            ):
+                continue
+            rows.append(
+                _row(
+                    "picture_binding.unbound",
+                    page.n,
+                    item=primitive.item_id,
+                    group=group,
+                )
+            )
+    return rows
+
+
+__all__ = ["binding", "scale"]

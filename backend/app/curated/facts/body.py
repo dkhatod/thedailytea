@@ -77,6 +77,7 @@ from .clean import (
     promotion_kind,
     prose,
     rail_tail,
+    readme_widget,
     widget_kind,
 )
 from .frame_signals import (
@@ -579,6 +580,8 @@ def _widget_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
     under them before any word goes.
     """
     runs = _feedback_runs(raw)
+    for position, (end, rule) in _readme_runs(raw).items():
+        runs[position] = (end, rule)
     for position, (end, rule) in _card_runs(raw).items():
         if position not in runs and not any(
             position < stop and start < end for start, (stop, _) in runs.items()
@@ -597,6 +600,26 @@ def _feedback_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
             and feedback_widget(_entry_text(raw[position]), _entry_text(raw[position + 1]))
         ):
             runs[position] = (position + 2, "feedback")
+    return runs
+
+
+def _readme_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
+    """A repo README's `About` heading + breadcrumb list, judged as one nav widget."""
+    pictures = sum(1 for entry in raw if _raw_kind(entry) == "image")
+    runs: dict[int, tuple[int, WidgetRule]] = {}
+    for position in range(len(raw) - 1):
+        following = raw[position + 1]
+        if (
+            _raw_kind(raw[position]) == "heading"
+            and _raw_kind(following) == "list"
+            and isinstance(following, dict)
+            and readme_widget(
+                _entry_text(raw[position]),
+                tuple(following.get("items", ())),
+                pictures,
+            )
+        ):
+            runs[position] = (position + 2, "nav")
     return runs
 
 

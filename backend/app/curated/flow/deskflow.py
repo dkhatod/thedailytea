@@ -19,6 +19,7 @@ from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
+from app.curated.contracts.picture_facts import of
 
 from . import program, templates
 from .columns import Item
@@ -105,7 +106,7 @@ def build_desks(state: Built) -> None:
                 # marquee, then the numbered program slate. It pours as one full-measure
                 # column, so no row ever stands beside a hole.
                 _watch_program(state, desk, ids, stage=_stages(state, desk))
-            else:
+            elif ids:
                 # A department prints in rows across the content width: the row is the unit
                 # the pour places, so its cells are level and the page cannot leave a hole
                 # (DK0404). §15 rules 3-4: a department page needs one dominant piece and a
@@ -114,6 +115,9 @@ def build_desks(state: Built) -> None:
                 # row was the measured cause of 23 failing spreads on the live day (DK0406).
                 filler, opening_px = _composer(state, desk, ids)
                 _append_pages(state, desk, filler, state.frame_width, opening_px)
+            # A desk with no rows after the lead and the pairings prints no header-only
+            # page: the contents gives it its one line (§8.0). Fullstory's News p5 was
+            # exactly that page.
         if tail:
             _drop_tail(state, desk, lines=len(tail), start=start)
         # A cover that could not hold the lead's pairing hands its items here, after the lead
@@ -266,6 +270,11 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
     for item_id in ids:
         item = state.facts.get(item_id)
         if item is None or not has_still(item):
+            continue
+        # A still with no measured pixels is a frame with nothing in it. The row
+        # keeps the story's words; the next pictured item may open the module.
+        capacity = of(item.picture).capacity if item.picture is not None else None
+        if capacity is None or capacity.px_w is None or capacity.px_h is None:
             continue
         if desk.format == "watch_grid":
             block = "watch-hero"

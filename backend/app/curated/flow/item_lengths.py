@@ -6,12 +6,14 @@ same keyed body figure, and that rule is about pricing, not about column geometr
 
 from __future__ import annotations
 
+import re
+
 from app.curated.contracts.editorial import (
     EditorialPlan,
     Ledger,
     format_minutes,
 )
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
@@ -71,13 +73,18 @@ def item_words(
     of the features, so the printed row must say what kind of thing it is.
     """
     creator = facts.creator.name
+    source = source_display_name(facts) or ""
+    # A handle is not a byline: the style names the shape, so a desk can change it.
+    handle = style.labels.get("credit.handle_shape")
+    if handle and creator and re.fullmatch(handle, creator):
+        creator = ""
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"
     return {
         "item.title": facts.title,
         "item.creator": creator,
-        "item.outlet": facts.outlet or "",
+        "item.outlet": source,
         "item.deck": facts.deck or "",
         "item.description": _description(facts),
         "item.series": facts.series or "",
@@ -88,7 +95,7 @@ def item_words(
         "item.of": str(facts.of) if facts.of is not None else "",
         "item.place": facts.place or "",
         "item.brief": facts.deck or _description(facts),
-        "item.source": facts.outlet or facts.creator.name,
+        "item.source": source or facts.creator.name,
     }
 
 

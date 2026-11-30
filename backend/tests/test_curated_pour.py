@@ -624,3 +624,42 @@ def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> No
     assert not [
         p for p in second.primitives if p.lines and p.lines[0].text == "head"
     ], "the head printed once, on the page it stands on"
+
+
+def test_a_section_with_only_a_header_never_prints_a_page() -> None:
+    """A desk head without a story is a contents line, not a page with a folio."""
+    head = (
+        Part(
+            type="text",
+            role="label",
+            tone="ink",
+            cut="",
+            size_px=12,
+            line_px=14,
+            w_px=646,
+            height_px=14,
+            lines=[TextLine(text="News", width_px=40)],
+        ),
+    )
+    assert at(section(name="briefing", head=head)).pages == []
+
+
+def test_a_page_does_not_end_with_a_short_rule_stub() -> None:
+    """The last thing a reader sees is a story, not a hairline at one column's width."""
+    text_part = Part(
+        type="text",
+        role="body",
+        tone="ink",
+        cut="",
+        size_px=13,
+        line_px=16,
+        w_px=306,
+        height_px=16,
+        lines=[TextLine(text="A sentence.", width_px=70)],
+    )
+    rule_part = Part(type="rule", role="rule", tone="ink", cut="", size_px=0, line_px=0,
+                     w_px=306, height_px=1, y_px=16)
+    item = box_of([text_part, rule_part])
+    pages = at(section(item))
+    assert pages.pages
+    assert pages.pages[-1].primitives[-1].type != "rule"

@@ -325,32 +325,6 @@ def plate(
     return _group(out, exhibit, plate_group), plate_h
 
 
-def index(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    exhibit: Exhibit,
-    facts: Mapping[str, ItemFacts],
-    width_px: int,
-    *,
-    top_px: int,
-    desk_id: str = "",
-    ledger: Ledger | None = None,
-) -> list[Part]:
-    """The keyed index under a suite's plate: each item's number, title and length.
-
-    The register is one rule and one entry under it, so the words sit in a piece of furniture
-    of their own and never between the pictures. The entry's words are the item's own facts,
-    and its length carries that item's ledger key: the register is a head, so its parts name
-    no item a later pass could key the number from (ADR amendment 10 §1).
-    """
-    entries: list[tuple[str | Keyed, str]] = []
-    for number, item_id in enumerate(exhibit.item_ids, start=1):
-        item = facts[item_id]
-        length = length_label(style, item, ledger)
-        entries.append((joined([f"[{number}] {item.title}", length]), item_id))
-    return _register(style, cuts, exhibit, entries, width_px, top_px=top_px, desk_id=desk_id)
-
-
 def story_index(
     style: Style,
     cuts: Mapping[str, Cut],
@@ -498,34 +472,6 @@ def story_head(
     key_top = top + height + INDEX_GAP_PX
     key = [replace(part, y_px=part.y_px + key_top) for part in key]
     return [*words, *frames, *key]
-
-
-def suite_head(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    exhibit: Exhibit,
-    facts: Mapping[str, ItemFacts],
-    width_px: int,
-    *,
-    top_px: int = 0,
-    desk_id: str = "",
-    ledger: Ledger | None = None,
-) -> list[Part]:
-    """A suite's head: the plate and its keyed index, with no text between the pictures.
-
-    The register's height is paid from the page room left after the desk's opener (`top_px`)
-    before the frames are drawn.
-    """
-    room = _page_room_px(style, width_px)
-    key = index(style, cuts, exhibit, facts, width_px, top_px=0, desk_id=desk_id, ledger=ledger)
-    key_gap = height_of(key) + INDEX_GAP_PX
-    budget = room - top_px - key_gap if room is not None else None
-    frames, height = plate(
-        style, cuts, exhibit, width_px, top_px=top_px, desk_id=desk_id, max_px=budget
-    )
-    key_top = top_px + height + INDEX_GAP_PX
-    key = [replace(part, y_px=part.y_px + key_top) for part in key]
-    return [*frames, *key]
 
 
 def _frame_of(style: Style, width_px: int) -> Frame | None:

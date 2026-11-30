@@ -113,8 +113,36 @@ class _Pour:
         self.page.closed = True
         if not self.page.primitives:
             return
+        # A head with no story is a contents line, not a page with a folio. Skipping
+        # here keeps the following pages' numbers continuous (fullstory's News p5).
+        section = str(self.page.section)
+        content = {
+            "body", "deck", "title", "credit", "picture", "heading", "numeral", "quote"
+        }
+        if section not in ("cover", "contents", "more", "colophon") and not any(
+            primitive.role in content for primitive in self.page.primitives
+        ):
+            return
         self._grow()
         self._filler()
+        # A band's foot rule closes two cells, but at the page's own foot it is a
+        # short bar with no story under it (heavy-14 News p4). The last ink on a
+        # page is a story, never that stub.
+        if self.page.primitives:
+            bottom = max(part.y_px + part.h_px for part in self.page.primitives)
+            trailing = {
+                id(part)
+                for part in self.page.primitives
+                if part.type == "rule"
+                and part.y_px + part.h_px >= bottom - 1
+                and part.w_px < self.frame.content_px
+            }
+            if trailing:
+                self.page.primitives = [
+                    part for part in self.page.primitives if id(part) not in trailing
+                ]
+        if not self.page.primitives:
+            return
         if len(self.pages) >= self.max_pages:
             raise FlowError(f"the pour passed its bound of {self.max_pages} pages; a rule loops")
         self.page.n = self.offset + len(self.pages) + 1

@@ -66,6 +66,7 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from collections.abc import Sequence
 from typing import Literal
 
 from .body_chrome import SENTENCE_END
@@ -110,6 +111,8 @@ PROMO_OPENERS: tuple[str, ...] = (
 #: A plug the description carries mid-sentence. Matched only in a line, never in prose.
 PROMO_PHRASES: tuple[str, ...] = (
     "wherever you get your podcasts",
+    "anywhere you get podcasts",
+    "listen on apple podcasts",
     "subscribe to",
     "our channel",
     "our newsletter",
@@ -330,6 +333,7 @@ NAV_ANCHORS: tuple[str, ...] = (
     "see all",
     "paid content",
     "ad feedback",
+    "about",
 )
 
 #: How a page marks a link that opens a second window; two of them in one list are a
@@ -501,6 +505,18 @@ def rail_tail(text: str) -> tuple[str, str] | None:
         ):
             return " ".join(words[:start]), " ".join(tail)
     return None
+
+
+def readme_widget(heading: str, breadcrumbs: Sequence[str], pictures: int) -> bool:
+    """Whether a repo's `About` heading and breadcrumb list are page furniture.
+
+    Two independent facts are required: the heading is a nav label, and what follows is
+    a list of short link names beside pictures. An editorial heading that says `About`
+    alone is the writer's word and stays.
+    """
+    if widget_kind(heading) != "nav" or pictures < 2:
+        return False
+    return sum(1 for one in breadcrumbs if one and len(one.split()) == 1) >= 2
 
 
 def card_label(text: str) -> bool:

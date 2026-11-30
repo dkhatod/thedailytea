@@ -148,6 +148,11 @@ try {
           printed: [...document.images].filter((image) => image.complete && image.naturalWidth > 0).length,
           broken: [...document.images].filter((image) => image.complete && image.naturalWidth === 0).length,
         }));
+        // `complete` can be true before a lazy image has decoded or painted; a
+        // screenshot taken on that race prints a framed white box (day-28 p4).
+        // Wait for decode on every image, including the ones outside the viewport.
+        await page.evaluate(() => Promise.all([...document.images].map((image) =>
+          image.decode ? image.decode().catch(() => {}) : Promise.resolve())));
         const expected = entry.plan.pages.length;
         if (state.pages !== expected) throw new Error(`${day} ${frame}: ${state.pages}/${expected} pages in the DOM`);
         const target = resolve(out, `${day}-${frame}.png`);

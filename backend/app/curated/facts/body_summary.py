@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from app.curated.contracts.facts import BodyBlock, BodyEditKind
@@ -16,6 +17,25 @@ _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 
 
 DeckEdits = tuple[tuple[BodyEditKind, str], ...]
+
+
+def _breadcrumb_deck(text: str, blocks: Sequence[BodyBlock]) -> bool:
+    """A two-part repo breadcrumb repeated by the body is page furniture.
+
+    The summary alone is a shape; the matching list in the source's own body is the
+    independent fact. A two-word editorial deck has no such list and stays.
+    """
+    parts = text.split()
+    if len(parts) != 2:
+        return False
+    wanted = [part.casefold() for part in parts]
+    for block in blocks:
+        if block.kind == "image":
+            continue
+        if block.kind == "list":
+            return [one.casefold() for one in block.items[:2]] == wanted
+        return False
+    return False
 
 
 def deck_with_edits(
@@ -38,6 +58,7 @@ def deck_with_edits(
         or named_logo_line(text, names=names)
         or chrome_kind(text) is not None
         or promotion_kind(text) is not None
+        or _breadcrumb_deck(text, blocks)
     ):
         # The same structural furniture tests `brief` uses on a row: a summary that is
         # only a channel plug or a control cannot become a short entry's one sentence.
