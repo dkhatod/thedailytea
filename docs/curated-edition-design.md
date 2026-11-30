@@ -761,6 +761,12 @@ list above after the first real mornings. Where they differ, they win.
 - **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
   as anime. A show card that is not an aired episode cannot lead the paper or print outside
   More.
+- **Choices are data; procedures are code.** A value, a threshold, an arrangement, a name or
+  a rule a designer would change is a style row. An algorithm (measuring, pouring, fitting,
+  clipping art into a glyph) is Python: a small set of general building blocks with typed
+  inputs, which style rows place and configure. Style data never encodes logic: no expression
+  strings, no branches written as rows, no row that nobody would change. When a row would be
+  hard to read or write, the value stays in code with a name, until a real need moves it.
 - **No legacy is preserved.** The development database may be reset and earlier compositions
   are not kept or replayed. A legacy concept, path, setting, shim or test that the engine
   direction does not need is deleted, not maintained. A byte guard proves that a move did not
