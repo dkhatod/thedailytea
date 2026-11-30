@@ -64,11 +64,16 @@ def _template_of(
     for key, template in style.labels.items():
         if not key.startswith("desk.detail.") or "{n}" not in template:
             continue
-        probe = (
-            template.replace("{n}", held).replace("{minutes}", minutes).replace("{in_more}", "")
+        probes = (
+            template.replace("{n}", held).replace("{minutes}", minutes).replace("{in_more}", ""),
+            template.replace(" · {minutes} min", "")
+            .replace("{n}", held)
+            .replace("{minutes}", minutes)
+            .replace("{in_more}", ""),
         )
-        if probe and probe in current:
-            return template, probe
+        for probe in probes:
+            if probe and probe in current:
+                return template, probe
     raise FlowError(f"no desk detail template prints `{current}`")
 
 
@@ -154,9 +159,12 @@ def restated_details(
                     item_ids=ids,
                 )
                 numbers.extend([ledger.numbers[shown_key], ledger.numbers[minutes_key]])
+                printed_minutes = format_minutes(minutes)
+                if not printed_minutes:
+                    template = template.replace(" · {minutes} min", "")
                 new_words = (
                     template.replace("{n}", str(int(shown)))
-                    .replace("{minutes}", format_minutes(minutes))
+                    .replace("{minutes}", printed_minutes)
                     .replace("{in_more}", "")
                 )
                 text = text.replace(old_words, new_words)
