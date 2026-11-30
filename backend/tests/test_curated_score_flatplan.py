@@ -163,6 +163,7 @@ def test_a_programme_fixture_places_a_watching_peak_without_a_watching_branch() 
     at = score.desk_order.index("watching")
     assert score.predicted.loudness[at].value > 0
     assert score.predicted.peaks >= 1
+    assert style.score is not None
     assert any(
         one.page_sequence == ("watching_plate",)
         for one in candidates(plan, fact_map, style, cap=style.score.candidate_cap)

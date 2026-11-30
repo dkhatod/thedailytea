@@ -10,6 +10,7 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, cast
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -27,7 +28,9 @@ ITEM = {
 
 
 def test_item_id_is_stable_and_payload_is_unchanged() -> None:
-    first = bundle_item(ITEM, source_id="src-1", source_name="AniList itsac3d")
+    first = cast(
+        dict[str, Any], bundle_item(ITEM, source_id="src-1", source_name="AniList itsac3d")
+    )
     again = bundle_item(ITEM, source_id="src-1", source_name="AniList itsac3d")
     assert first == again
     assert first["payload"] == ITEM["payload"]
@@ -37,19 +40,22 @@ def test_item_id_is_stable_and_payload_is_unchanged() -> None:
 
 def test_a_different_source_cannot_claim_the_same_item() -> None:
     first = bundle_item(ITEM, source_id="src-1", source_name="A")
-    other = bundle_item(ITEM, source_id="src-2", source_name="B")
+    other = cast(dict[str, Any], bundle_item(ITEM, source_id="src-2", source_name="B"))
     assert first["item_id"] != other["item_id"]
 
 
 def test_provenance_states_window_capture_and_requests() -> None:
-    report = provenance_of(
-        day="day",
-        captured_at="2026-11-30T00:00:00+00:00",
-        now_local="2026-11-28T08:00:00-05:00",
-        window={"start": "2026-11-21", "end": "2026-11-28"},
-        queries={"list": "query"},
-        http={"requests": 3},
-        counts={"items_added": 1},
+    report = cast(
+        dict[str, Any],
+        provenance_of(
+            day="day",
+            captured_at="2026-11-30T00:00:00+00:00",
+            now_local="2026-11-28T08:00:00-05:00",
+            window={"start": "2026-11-21", "end": "2026-11-28"},
+            queries={"list": "query"},
+            http={"requests": 3},
+            counts={"items_added": 1},
+        ),
     )
     assert report["captured_at"] == "2026-11-30T00:00:00+00:00"
     assert report["window"]["end"] == "2026-11-28"

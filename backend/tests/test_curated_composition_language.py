@@ -216,6 +216,7 @@ def test_text_on_art_refuses_without_a_declared_quiet_region() -> None:
     assert refused == {1} and findings[0].code == "art.form_palette"
     assert findings[0].params["why"] == "text_on_art_no_quiet_region"
 
+    assert ground.form is not None
     scrimmed = ground.model_copy(update={"form": ground.form.model_copy(update={"scrim_px": 260})})
     accepted: list = []
     assert not check_accessible_layer([scrimmed, text], STYLE, _direction(), plan, accepted, ())
