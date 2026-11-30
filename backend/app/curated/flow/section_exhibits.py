@@ -9,6 +9,7 @@ from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
 from .exhibit import Exhibit, suite_exhibit, suite_head
+from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
 
 
@@ -68,8 +69,31 @@ def stage_exhibits(state: Built) -> None:
                 ledger=state.plan.ledger,
             ),
         ]
+        # A suite's stories leave early; the next few stories print once in one clean
+        # preview grid instead of a hole at the foot (the owner's cut-truth ruling).
+        preview = state.style.body_cut.preview
+        preview_ids: list[str] = []
+        if state.frame_id == "a4" and state.frame_id in preview.frames:
+            preview_ids = [
+                item_id
+                for item_id in _desk_order(state, desk)
+                if item_id not in exhibit.item_ids and item_id in state.facts
+            ][: preview.columns * preview.rows]
+        if preview_ids:
+            grid = preview_grid(
+                state.style,
+                state.cuts,
+                state.facts,
+                preview_ids,
+                [state.frame_width],
+                grid=preview,
+                principal=exhibit.item_ids[0],
+                type_scale=state.type_scale,
+            )
+            top = height_of(head) + state.style.tokens.spacing_px[3]
+            head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
         record_drawn(state, head)
-        spare = set(exhibit.item_ids)
+        spare = set(exhibit.item_ids) | set(preview_ids)
         saved = state.desk_id
         state.desk_id = desk.desk_id
         built: list[Section] = []

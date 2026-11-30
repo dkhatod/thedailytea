@@ -2936,6 +2936,55 @@
         }
       ]
     },
+    "suite-story-sub-phone": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "cell-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "picture",
+              "min_px": 60,
+              "ideal_px": 120,
+              "max_px": 120,
+              "scale_step": 0,
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "row-summary",
+              "text": "{item.brief}",
+              "glue": {
+                "min_px": 4,
+                "ideal_px": 4,
+                "max_px": 4
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.length}",
+              "glue": {
+                "min_px": 4,
+                "ideal_px": 4,
+                "max_px": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
     "body-divider": {
       "needs": [],
       "primitives": [

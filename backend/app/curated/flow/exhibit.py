@@ -36,7 +36,9 @@ from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part
+from .columns import Item
 from .errors import ExhibitPlateTooTall
+from .fits import fit_words
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
 from .picture_frame import box, frame_height, matted
@@ -498,7 +500,9 @@ def suite_head(
     lead_share = float(style.labels[f"suite.lead.share{suffix}"])
     sub_share = float(style.labels[f"suite.sub.share{suffix}"])
     lead_block = style.labels["suite.lead.block"]
-    sub_block = style.labels["suite.sub.block"]
+    sub_block = style.labels["suite.sub.block.phone" if narrow else "suite.sub.block"]
+    brief_key = "suite.sub.brief_lines.phone" if narrow else "suite.sub.brief_lines"
+    lead_brief_key = "suite.lead.brief_lines.phone" if narrow else ""
     gutter = style.tokens.spacing_px[1]
     frame = _frame_of(style, width_px)
     scale = frame.type_scale if frame is not None else None
@@ -551,17 +555,46 @@ def suite_head(
         group = (
             f"rundown:desk:{desk_id}:{item_id}" if desk_id else _item_group(exhibit, item_id, "")
         )
-        unit = block_item(
-            style,
-            lead_block if index == lead_index else sub_block,
-            values,
-            width,
-            cuts,
-            item=printable,
-            item_id=item_id,
-            group_id=group,
-            type_scale=scale,
-        )
+
+        def render(written: str, block: str = lead_block if position == 0 else sub_block) -> Item:
+            return block_item(
+                style,
+                block,
+                {**values, "item.brief": written},
+                width,
+                cuts,
+                item=printable,
+                item_id=item_id,
+                group_id=group,
+                type_scale=scale,
+            )
+
+        if not str(values["item.brief"]):
+            unit = render("")
+        else:
+            # A cell is a fixed shape: its brief closes with an ellipsis instead of
+            # running into the folio. The line counts are style data, by frame.
+            if position == 0:
+                lines = (
+                    int(style.labels[lead_brief_key])
+                    if lead_brief_key
+                    else len(str(values["item.brief"]).split())
+                )
+            else:
+                lines = int(style.labels[brief_key])
+            unit = fit_words(
+                lambda written: render(written),
+                str(values["item.brief"]),
+                lambda candidate: max(
+                    (
+                        len(part.lines)
+                        for part in candidate.parts
+                        if part.type == "text" and part.role == "body"
+                    ),
+                    default=0,
+                )
+                <= lines,
+            )
         out.extend(
             replace(
                 part,
