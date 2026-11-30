@@ -736,7 +736,10 @@ list above after the first real mornings. Where they differ, they win.
   a drop cap, and a two-column body of whole paragraphs that ends on a good ending, then the
   link to the full article in the reader view. A row of previews never opens a section. The
   reference is the owner-approved reading-depth board (Board A, 28 November 2026).
-- **A main runs 0.75 to 2 pages.** The editor's weight chooses the length within that range.
+- **A main runs 0.75 to 2 pages.** The editor's weight chooses the length within that range;
+  a main earns the full two pages, it is not the default. A main prints the same cut on every
+  frame, so its minutes are one number; the phone shows it on more screens. A main without a
+  picture opens on type: a larger headline and the deck set large.
   The main's last page uses at least 80% of the working area: the composer picks the editor's
   ending that lands there. When no ending reaches it, the next main starts on the same page,
   so two mains share a page or spread. Previews may use only what is left (under 20%) and are
