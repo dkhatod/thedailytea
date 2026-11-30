@@ -707,6 +707,8 @@ finish line. They do not change the four parts above.
   A video in a reading section prints as a still with a play mark and its minutes; in the
   online reader a tap plays the video inside the paper, distraction free (no source page,
   no recommendations), and closing it returns to the same spread; print shows only the still.
+  Any other tap on a printed item, a show's band included, opens the existing reader view,
+  which links to the source.
 - **Story threads (future, kept on purpose).** Later the editor may cluster items about one
   story across sources and media and show it from several perspectives as one curated
   form. To keep that open, grouping stays a fact the editor states (members and reasons),
