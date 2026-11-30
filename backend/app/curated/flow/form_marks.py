@@ -69,6 +69,11 @@ def compile_form_marks(
     # A follower's band takes its own chord from its own show's art; an unattributed
     # primitive belongs to the lead, the hero of this routed form.
     by_entry = {entry.entry_id: entry for item in facts.values() for entry in item.entries}
+    for item in facts.values():
+        for entry in item.entries:
+            if entry.series_id:
+                # A composed band is keyed by franchise, not by one episode id.
+                by_entry.setdefault(entry.series_id, entry)
     lead_entry = next(iter(by_entry.values()), None)
 
     used: set[int] = set()

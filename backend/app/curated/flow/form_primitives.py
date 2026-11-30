@@ -45,6 +45,11 @@ def _label(style: Style, code: str) -> str | None:
 def _groups(route: RouteSelection, entries: Sequence[Entry]) -> list[tuple[str, list[Entry]]]:
     """One band per canonical franchise, in the editor's stated order."""
     by_id = {entry.entry_id: entry for entry in entries}
+    for entry in entries:
+        if entry.series_id:
+            # A band is keyed by its franchise; the editor's stated ids may name
+            # its episodes instead. Both must resolve to the same one band.
+            by_id.setdefault(entry.series_id, entry)
     out: list[tuple[str, list[Entry]]] = []
     known: set[str] = set()
     for key, ids in route.franchise_bands:

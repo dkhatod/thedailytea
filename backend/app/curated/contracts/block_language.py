@@ -125,6 +125,9 @@ class Primitive(CuratedModel):
     group: str | None = None
     #: The closed effect set, compiled onto existing plan fields by flow.
     effects: tuple[EffectCode, ...] = ()
+    #: Which edges a `bleed` claims. A field claims the left edge and the frame's
+    #: width; a poster claims the top and left edges at its own honest size.
+    bleed_to: tuple[Literal["top", "left", "width"], ...] = ("left", "width")
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")

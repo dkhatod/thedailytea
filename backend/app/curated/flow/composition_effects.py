@@ -108,9 +108,16 @@ def compile_effects(
             if picture is not None and picture.url:
                 marks.update(fill_src=direction.fill.source, fill_focal=focus)
         elif effect == "bleed":
-            # The geometry bleeds; the one bleed MARK is stamped later by the
-            # form compiler, so a follower's field cannot claim a second one.
-            fields.update(x_px=0, w_px=frame.width_px)
+            # The geometry bleeds by the edges style data names. A field claims the
+            # frame's width; a poster keeps its own pixels and only touches the edges.
+            # The one bleed MARK is stamped later by the form compiler.
+            edges = primitive.bleed_to
+            if "top" in edges:
+                fields["y_px"] = 0
+            if "left" in edges:
+                fields["x_px"] = 0
+            if "width" in edges:
+                fields["w_px"] = frame.width_px
     if effects:
         mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
         marks["effects"] = tuple(dict.fromkeys(effects))

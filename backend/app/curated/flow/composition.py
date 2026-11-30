@@ -230,10 +230,19 @@ def render_composition(
     pages: list[Page] = []
     watch_look = style.look("watch")
     watch_palette = palette_for_look(style, watch_look) if watch_look else None
+    # The accessibility check must read the ink the reader draws. Watching states
+    # its own Look; the base plan's chalk belongs to the paper departments.
+    painted_plan = (
+        plan.model_copy(update={"palette": watch_palette})
+        if watch_palette is not None and route.desk_id == "watching"
+        else plan
+    )
     for number, (_kind, primitives) in enumerate(sheets or [("lead", [])], start=1):
         primitives = with_furniture(primitives, style, route, frame, number, total, entries, floors)
         findings: list[Reason] = []
-        refused = check_accessible_layer(primitives, style, direction, plan, findings, entries)
+        refused = check_accessible_layer(
+            primitives, style, direction, painted_plan, findings, entries
+        )
         if refused:
             primitives = [one for index, one in enumerate(primitives) if index not in refused]
         pages.append(

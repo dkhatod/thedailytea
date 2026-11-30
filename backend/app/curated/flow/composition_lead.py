@@ -77,29 +77,34 @@ def plan_form(scene: Scene):
 
 
 def poster(primitive: object, scene: Scene) -> list[Primitive]:
-    """The native poster rises into the masthead; no crop and no upscale."""
+    """The native poster rises into the masthead; no crop and no upscale.
+
+    When the franchise states no cover anywhere, the band art is the hero at its
+    own size. An address nobody measured cannot claim pixels, so it prints no
+    stand-in; the ingest picture desk measures it before the next edition.
+    """
 
     if not isinstance(primitive, StylePrimitive):
         raise FlowError("a composition holds only typed primitives")
     entry = scene.rows[0]
     cover = entry.picture
-    capacity = of(cover).capacity if cover is not None else None
-    native_w = capacity.px_w if capacity is not None else None
-    native_h = capacity.px_h if capacity is not None else None
-    if (
-        cover is None
-        or not cover.url
-        or native_w is None
-        or (cover.facts.affordance.refusal == "missing_file")
-    ):
+    if cover is not None and of(cover).affordance.refusal is not None:
+        cover = None
+    picture = cover if cover is not None else entry.banner
+    if picture is None or not picture.url:
+        return []
+    capacity = of(picture).capacity
+    native_w = capacity.px_w
+    native_h = capacity.px_h
+    if native_w is None or native_h is None:
         return []
     narrow = scene.frame.width_px < 500
     limit = floor_of(scene.floors, "poster", narrow, 366 if narrow else 460)
-    width = min(native_w, limit)
-    height = round(width * (native_h or width) / native_w)
+    width = min(native_w, limit if cover is not None else scene.frame.width_px)
+    height = round(width * native_h / native_w)
     part = _picture(
         entry,
-        cover,
+        picture,
         x=floor_of(scene.floors, "poster_x", narrow, 12 if narrow else 20),
         y=0,
         w=width,
@@ -134,6 +139,8 @@ def lead_lockup(primitive: object, scene: Scene) -> list[Primitive]:
     desk_w = floor_of(floors, "desk_w", narrow, 178 if narrow else 260)
     desk_size = floor_of(floors, "desk_size", narrow, 8 if narrow else 9)
     title_x = floor_of(floors, "title_x", narrow, 196 if narrow else 496)
+    # On a phone the cover owns the full width, so its title sits below the art,
+    # never over it. A4 keeps the quiet side beside the plate.
     title_y = floor_of(floors, "title_y", narrow, 190)
     title_w = frame.width_px - title_x - (12 if not narrow else 16)
     cut = display_cut

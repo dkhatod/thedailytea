@@ -274,6 +274,15 @@ async def record_quality(
         if done:
             filled += 1
 
+    # The release page prints the show's extraLarge cover, not its card thumbnail. It
+    # must be measured by the same desk or the hero cannot claim an honest size.
+    extra = updated.get("image_extra_large")
+    if isinstance(extra, Mapping) and filled < limit:
+        measured_extra, done = await _measured(dict(extra), fetch, allowed=limit - filled)
+        updated["image_extra_large"] = measured_extra
+        if done:
+            filled += 1
+
     body = updated.get("body")
     if isinstance(body, Sequence) and not isinstance(body, str):
         blocks: list[Any] = []
@@ -479,6 +488,13 @@ async def record_sizes(
         sized, done = await _sized(dict(image), fetch, allowed=limit - filled)
         if done:
             updated["image"] = sized
+            filled += 1
+
+    extra = updated.get("image_extra_large")
+    if isinstance(extra, Mapping) and filled < limit:
+        sized_extra, done = await _sized(dict(extra), fetch, allowed=limit - filled)
+        if done:
+            updated["image_extra_large"] = sized_extra
             filled += 1
 
     body = updated.get("body")

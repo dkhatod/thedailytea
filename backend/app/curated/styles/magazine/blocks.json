@@ -3645,6 +3645,13 @@
               "anchor": "picture.frame",
               "align_anchor": "start",
               "group": "plate:",
+              "effects": [
+                "bleed"
+              ],
+              "bleed_to": [
+                "top",
+                "left"
+              ],
               "children": [
                 {
                   "type": "picture",

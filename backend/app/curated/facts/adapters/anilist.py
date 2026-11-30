@@ -27,11 +27,15 @@ length and no picture size (0 of 205).
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from typing import Any
 
+from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.entries import MEDIA_PREFIX, build_entries, relations_of
-from app.curated.facts.pictures import lead_picture
+from app.curated.facts.pictures import lead_picture, sized
 from app.curated.facts.shapes import declared, ranking
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import positive, text
@@ -60,7 +64,7 @@ SERIES_PREFIX = MEDIA_PREFIX
 def draft(version: StoredVersion) -> Draft:
     """An AniList entry, with its episode facts read from the payload first."""
     payload = version.payload
-    picture = lead_picture(payload)
+    picture = _series_cover(payload)
     body = cleaned(payload.get("body"), lead=picture.url if picture is not None else None)
     summary = summary_of(payload)
     title = text(payload.get("title")) or version.title or ""
@@ -70,12 +74,21 @@ def draft(version: StoredVersion) -> Draft:
     ordinal, ranked_of, scaled = ranking(payload)
     entries = build_entries(payload)
     if episode is not None and series_id:
-        aired = build_entries({"next": [{
-            "media_id": series_id.removeprefix(SERIES_PREFIX), "episode": episode,
-            "airs_at": payload.get("aired_at") or payload.get("airs_at"),
-            "series": series, "image": payload.get("image"),
-            "banner_image": payload.get("banner_image"), "color": payload.get("color"),
-        }]})
+        aired = build_entries(
+            {
+                "next": [
+                    {
+                        "media_id": series_id.removeprefix(SERIES_PREFIX),
+                        "episode": episode,
+                        "airs_at": payload.get("aired_at") or payload.get("airs_at"),
+                        "series": series,
+                        "image": payload.get("image"),
+                        "banner_image": payload.get("banner_image"),
+                        "color": payload.get("color"),
+                    }
+                ]
+            }
+        )
         entries = (*aired, *entries)
     if shape == "ranking" and ordinal is None:
         shape = None
@@ -104,6 +117,46 @@ def draft(version: StoredVersion) -> Draft:
         watched=watched,
         picture=picture,
     )
+
+
+def _series_cover(payload: Mapping[str, Any]) -> Picture | None:
+    """The largest cover the source states: its extraLarge wins over its large.
+
+    AniList writes both addresses. The extraLarge is the same show's own art at
+    print size, so a band inherits it instead of stretching the small card.
+    """
+    picture = lead_picture(payload)
+    extra = payload.get("image_extra_large")
+    if not isinstance(extra, dict):
+        return picture
+    candidate = sized(
+        url=extra.get("url"),
+        label=extra.get("alt"),
+        width=extra.get("width"),
+        height=extra.get("height"),
+        picture_facts=extra.get("picture_facts"),
+        colour=extra.get("colour"),
+        palette=extra.get("palette"),
+        ink=extra.get("ink"),
+        flat=extra.get("flat"),
+        edge=extra.get("edge"),
+        missing=extra.get("missing"),
+        credit=extra.get("credit"),
+    )
+    if candidate is None or of(candidate).affordance.refusal is not None:
+        return picture
+    if picture is None or _cover_rank(candidate) > _cover_rank(picture):
+        return candidate
+    return picture
+
+
+def _cover_rank(picture: Picture) -> tuple[int, int, int]:
+    """Stated pixels first, then the address's own size word; never a guess."""
+    capacity = of(picture).capacity
+    width = capacity.px_w or 0
+    address = picture.url or ""
+    size_word = int("/cover/large/" in address)
+    return (1 if width else 0, width, size_word)
 
 
 def _group(match: re.Match[str] | None) -> int | None:
