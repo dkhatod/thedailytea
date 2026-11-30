@@ -101,7 +101,10 @@ def cached_bundle(
     helper = _compose_days()
     corpus, refetched, measured = paths
     day = name.removesuffix("-refetched-desks").removesuffix("-desks")
-    source = corpus if (corpus / f"{day}.json").is_file() else refetched
+    source = next((root for root in (corpus, refetched) if (root / f"{day}.json").is_file()), None)
+    if source is None:
+        # A plan with no corpus file (a test's synthetic day) has no input to key on.
+        return compose_bundle()
     answer_hash = hashlib.sha256(
         json.dumps(answers, sort_keys=True, default=str, ensure_ascii=False).encode()
     ).hexdigest()

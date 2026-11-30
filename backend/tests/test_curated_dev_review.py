@@ -123,6 +123,9 @@ def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -
         loads.append(tag)
         return [("day", None, [object()])]
 
+    # The disk cache would return plans from an earlier run and call nothing; this reads
+    # the process-lifetime memoisation, which is what the test is about.
+    monkeypatch.setattr(review, "cached_plans", lambda compute, **_kwargs: compute())
     monkeypatch.setattr(review, "_corpus_plans", one_load)
     review.real_day_plans.cache_clear()
     try:
