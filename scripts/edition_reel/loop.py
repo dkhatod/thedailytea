@@ -151,12 +151,12 @@ def check_rows(
             and str(page.get("section", "")) != "more"
         )
         for primitive in page.get("primitives", []):
-            if printed_page and primitive.get("role") in ("title", "heading"):
+            group = str(primitive.get("group_id") or "")
+            placement = group.startswith(("rundown:desk:", "preview:", "pairing:", "exhibit:"))
+            if printed_page and placement and primitive.get("role") in ("title", "heading"):
                 item = primitive.get("item_id")
                 if item:
-                    story_groups.setdefault(item, set()).add(
-                        (number, str(primitive.get("group_id") or ""))
-                    )
+                    story_groups.setdefault(item, set()).add((number, group))
             if primitive.get("type") not in ("text", "rows"):
                 continue
             tone = primitive.get("tone", "ink")
