@@ -402,15 +402,32 @@ UNTOUCHED_FRONT = {
     # picture desk refuses three chrome addresses; live, fullstory and heavy state another
     # lead or figure on the two fronts. Watching keeps its two digests. Re-measured on this
     # branch with PYTHONHASHSEED=0; the six values below are this tree's own.
-    "fullstory-2026-11-16-desks/a4": "7df8c1b8c9e71f82",  # hero eligibility
-    "fullstory-2026-11-16-desks/phone": "1af5d2940a47e8ea",  # hero eligibility
-    "heavy-2026-11-14-desks/a4": "dff4112bce5c1244",  # hero eligibility
-    "heavy-2026-11-14-desks/phone": "f24e05b74e2bc199",  # hero eligibility
-    "live-2026-11-16-desks/a4": "9ebd562c9f3af4d0",  # hero eligibility + More row
-    "live-2026-11-16-desks/phone": "d51d1a09b9eaeb88",  # hero eligibility + More row
-    "watching-2026-11-15-desks/a4": "ecc5f24ad02dc0ae",  # amendments 20/21
-    "watching-2026-11-15-desks/phone": "161af602cbb8642c",  # amendments 20/21
+    # Ninth cause (accepted house palette, 4df1a05b, then More/head reflow):
+    # two seeds at 51cab564 produced the same eight digests, so the guard is
+    # deterministic. Tenth cause (ADR-0088 amendment 27, one front one lead):
+    # the cover lane re-measured all eight values on the merged tree; those
+    # values are the pins below.
+    "fullstory-2026-11-16-desks/a4": "7df8c1b8c9e71f82",  # amendment 27
+    "fullstory-2026-11-16-desks/phone": "1af5d2940a47e8ea",  # amendment 27
+    "heavy-2026-11-14-desks/a4": "dff4112bce5c1244",  # amendment 27
+    "heavy-2026-11-14-desks/phone": "f24e05b74e2bc199",  # amendment 27
+    "live-2026-11-16-desks/a4": "9ebd562c9f3af4d0",  # amendment 27
+    "live-2026-11-16-desks/phone": "d51d1a09b9eaeb88",  # amendment 27
+    "watching-2026-11-15-desks/a4": "ecc5f24ad02dc0ae",  # amendment 27
+    "watching-2026-11-15-desks/phone": "161af602cbb8642c",  # amendment 27
 }
+
+
+def _front_digest(front: object) -> str:
+    """The guard's fingerprint, extracted so a negative control can test it."""
+    return hashlib.sha256(json.dumps(front, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def test_a_changed_printed_line_changes_the_front_pin() -> None:
+    """The byte guard must fail when one word on a printed front changes."""
+    before = [{"n": 1, "role": "cover", "prims": [("text", "label", 0, 0, 10, 10, ("News",))]}]
+    after = [{"n": 1, "role": "cover", "prims": [("text", "label", 0, 0, 10, 10, ("News!",))]}]
+    assert _front_digest(before) != _front_digest(after)
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
@@ -453,7 +470,7 @@ def test_the_fold_leaves_every_multi_desk_front_byte_identical() -> None:
                     }
                 )
             seen[f"{name}/{frame.frame_id}"] = (
-                hashlib.sha256(json.dumps(front, sort_keys=True).encode()).hexdigest()[:16],
+                _front_digest(front),
                 [one["role"] for one in front],
             )
     assert seen == {key: (value, ["cover", "contents"]) for key, value in UNTOUCHED_FRONT.items()}
