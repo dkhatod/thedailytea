@@ -197,10 +197,9 @@ def test_below_the_list_each_desk_prints_its_minutes_and_why() -> None:
         number = plan.ledger.numbers.get(f"desk.{desk.desk_id}.read")
         if number is not None and format_minutes(number.value):
             assert f"{format_minutes(number.value)} min" in text, desk.desk_id
-    reading = next(desk for desk in plan.desks if desk.format in ("feature", "briefing"))
-    lead = next((r for r in reading.reasons if r.code == "lead"), None)
-    if lead is not None:
-        assert "opens the paper" in text
+    # Amendment 27: the desk's room reason is a colophon fact, not contents prose.
+    assert "opens the paper" not in text
+    assert "runs long today" not in text
 
 
 @pytest.mark.parametrize("frame_id", ("a4", "phone"))
@@ -231,15 +230,12 @@ def test_a_desk_with_zero_printed_minutes_has_no_bare_min_unit(frame_id: str) ->
     assert not [text for text in texts if " · min" in text], texts
 
 
-def test_the_reader_s_order_is_noted_once() -> None:
-    """§14.7: one note on why the order is the reader's, below the list."""
+def test_the_contents_prints_no_order_note() -> None:
+    """The desk rows state the order; the sentence about it is not printed."""
     pages = _pages(desk_pages=_desk_pages())
-    note = STYLE.labels.get(
-        "contents.order",
-        "Desks print in the order you set, every day. "
-        "Room changes the pages a desk takes, never its place.",
-    )
-    assert " ".join(_texts(pages)).count(note) == 1
+    text = " ".join(_texts(pages))
+    assert "In reading order" not in text
+    assert "order you set" not in text
 
 
 def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> None:
@@ -274,7 +270,7 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
     text = " ".join(_texts(pages))
     assert "runs long today" not in text and "opens the paper" not in text, "why lines cut"
     assert "min to read" in text, "the printed minutes stay"
-    assert "In reading order." in text, "the order note stays"
+    assert "In reading order" not in text, "no order note on a short frame either"
     assert "order you set" not in text, "the settings sentence never reaches the reader"
     for desk in plan.desks:
         if desk.empty is None:

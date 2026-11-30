@@ -16,7 +16,7 @@ from app.curated.typeset import Cut
 from ..desks import reading_minutes
 from .cover_cast import cast as cover_cast_rows
 from .desk_contents import Tail
-from .page import render
+from .page import render, stack
 
 
 def extras(
@@ -95,25 +95,29 @@ def extras(
         )
         top = max(value for _name, value in weights)
         for name, value in weights:
+            shown = format_minutes(value)
+            shown = shown if "min" in shown else f"{shown} min"
             parts = render(
                 style,
                 "contents-weight-row",
-                {"weight.name": name, "weight.value": format_minutes(value)},
+                {"weight.name": name, "weight.value": shown},
                 frame.content_px,
                 cuts,
                 type_scale=frame.type_scale,
             )
             bar_px = max(12, round(frame.content_px * 0.62 * value / top))
-            parts = [
-                *parts,
-                *render(
-                    style,
-                    "contents-weight-bar",
-                    {},
-                    bar_px,
-                    cuts,
-                    type_scale=frame.type_scale,
-                ),
-            ]
+            parts = stack(
+                [
+                    parts,
+                    render(
+                        style,
+                        "contents-weight-bar",
+                        {},
+                        bar_px,
+                        cuts,
+                        type_scale=frame.type_scale,
+                    ),
+                ]
+            )
             out.append(("contents:weight", parts))
     return tuple(out)

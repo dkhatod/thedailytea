@@ -38,7 +38,7 @@ from .covers import (
 )
 from .head import PageBox, cover_box
 from .page import Owner, blank, own, render, stack, written
-from .words import cover_words, fact, lead_words
+from .words import cover_words, fact, lead_words, section_of
 
 #: The display steps a type-led cover tries, largest first. Style data names the blocks;
 #: a cover shape absent here is already set at display weight (the quiet fold) or carries a
@@ -148,6 +148,12 @@ def cover_page(
             "source_name": lead.source_name or lead.creator.name,
             "outlet": lead.outlet or lead.creator.name,
         }[style.cover.credit_from]
+        kicker = style.labels.get("cover.kicker", "Lead · {desk} · {page}")
+        desk = section_of(style, plan, cast.lead or "")
+        page = pages.get(cast.lead or "")
+        kicker_text = kicker.format(
+            desk=desk, page=f"page {page}" if page is not None else ""
+        ).strip(" ·")
         return render(
             style,
             block_name or block,
@@ -155,6 +161,7 @@ def cover_page(
                 **cover_words(style, plan),
                 **lead_words(style, plan, lead, pages),
                 "item.creator": credit,
+                "cover.kicker": kicker_text,
             },
             frame.content_px,
             cuts,
@@ -213,12 +220,14 @@ def cover_page(
             "cast.title": row.title,
             "cast.meta": row.meta,
         }
+        row_block = "cover-cast-row-picture" if row.picture is not None else "cover-cast-row"
         trial = render(
             style,
-            "cover-cast-row",
+            row_block,
             values,
             frame.content_px,
             cuts,
+            item=row.picture,
             type_scale=frame.type_scale,
         )
         limit = (
@@ -234,20 +243,6 @@ def cover_page(
                 params={"dropped": 1, "rows": len(cast.rows), "lines": limit},
             )
             continue
-        if row.picture is not None:
-            cast_px = round(frame.content_px * style.cover.cast_picture_ratio)
-            picture_band = render(
-                style,
-                "cover-cast-picture",
-                values,
-                cast_px,
-                cuts,
-                item=row.picture,
-                type_scale=frame.type_scale,
-            )
-            lines.append(picture_band)
-            line_owners.append(own(picture_band, row.item_id, "cover:cast"))
-            line_ids.append(row.item_id)
         lines.append(trial)
         line_owners.append(own(trial, row.item_id, "cover:cast"))
         line_ids.append(row.item_id)

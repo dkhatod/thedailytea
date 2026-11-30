@@ -198,22 +198,15 @@ def desk_tail(
             {
                 "desk.name": desk.name,
                 "desk.minutes": printed,
-                "desk.why": Keyed("") if condensed else why(style, desk, plan.ledger),
+                # A room reason is a structured colophon fact, never contents prose.
+                "desk.why": Keyed(""),
             },
             width,
             cuts,
             type_scale=scale,
         )
         out.append((MINUTES, parts))
-    note = render(
-        style,
-        "contents-order-note",
-        {"contents.order": style.labels.get("contents.order", DEFAULT_ORDER)},
-        width,
-        cuts,
-        type_scale=scale,
-    )
-    out.append((ORDER_NOTE, note))
+    # No order note: the desk rows and minutes state the reading order themselves.
     return out
 
 

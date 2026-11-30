@@ -67,6 +67,46 @@ def test_a_rundown_front_names_no_inventory_count() -> None:
     assert "A rundown edition" in text, text
 
 
+def test_the_lead_kicker_names_its_desk_and_page() -> None:
+    """The kicker is a fact-bound `Lead · desk · page`, never a generic section title."""
+    plan = _plan_with_desks()
+    facts = _facts("a1", "a2", "a3", "a4")
+    page = _cover(plan, facts)
+    text = " ".join(_texts(page))
+    assert "lead · news · page 3" in text.lower(), text[:200]
+    assert "In this edition" not in text, text[:200]
+
+
+def test_the_cast_picture_sits_inside_its_own_row() -> None:
+    """One unit carries the still and its headline; no separate framed band."""
+    ids = ("a1", "a2", "a3", "a4")
+    plan = editorial_of(features=dict.fromkeys(ids, "full"))
+    facts = _facts(*ids, pictured="a2")
+    page = cover_page(STYLE, plan, facts, CUTS, A4, refs=dict.fromkeys(ids, 3))
+    pictures = [prim for prim in page.primitives if prim.type == "picture"]
+    assert pictures and all(prim.group_id == "cover:cast" for prim in pictures)
+    rules = [
+        prim
+        for prim in page.primitives
+        if prim.type == "rule" and prim.group_id == "cover:cast" and prim.item_id == "a2"
+    ]
+    assert rules == []
+
+
+def test_contents_bars_have_units_and_no_reason_prose() -> None:
+    """Weights carry minutes; room reasons and the order note stay in the colophon."""
+    plan = _plan_with_desks()
+    facts = _facts("a1", "a2", "a3", "a4")
+    pages = contents_pages(
+        STYLE, plan, facts, CUTS, A4, desk_pages={"news": 3, "local": 5, "watch": 6}
+    )
+    texts = " ".join(line.text for page in pages for prim in page.primitives for line in prim.lines)
+    assert "min" in texts, texts[:200]
+    assert "opens the paper" not in texts, texts[:200]
+    assert "runs long today" not in texts, texts[:200]
+    assert "In reading order" not in texts, texts[:200]
+
+
 def test_the_front_has_no_desk_index_or_why_sentence() -> None:
     """A reason belongs in the record; the cover prints neither index nor prose."""
     plan = _plan_with_art(

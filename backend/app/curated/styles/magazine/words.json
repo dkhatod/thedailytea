@@ -218,11 +218,18 @@
     "more.note.held_by_fitter": "Kept when the page ran out of room.",
     "more.continuation.lead_max_px": "150",
     "more.head.lead_px": "6",
-    "more.head.above_px": "24"
+    "more.head.above_px": "24",
+    "cover.kicker": "Lead · {desk} · {page}"
   },
   "reason_text": {
-    "cover.lead_refused": {"says": "The style's cover row does not admit desk {desk}, so story {item} does not lead the front.", "control": "The desk is named in cover.lead_desks."},
-    "cover.picture_absent_on_lead": {"says": "The editor's lead {item} has no picture of its own, so the front is set in type.", "control": "The lead carries an honest picture."},
+    "cover.lead_refused": {
+      "says": "The style's cover row does not admit desk {desk}, so story {item} does not lead the front.",
+      "control": "The desk is named in cover.lead_desks."
+    },
+    "cover.picture_absent_on_lead": {
+      "says": "The editor's lead {item} has no picture of its own, so the front is set in type.",
+      "control": "The lead carries an honest picture."
+    },
     "cut.full": {
       "says": "{n} minutes of reading print in full.",
       "control": "Articles"
