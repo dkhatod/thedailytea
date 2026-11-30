@@ -405,12 +405,16 @@ UNTOUCHED_FRONT = {
     # Seventh cause (ADR-0088 amendment 18 / ADR-0089 amendment 21): the anime ground
     # retypes the watching fronts. All eight digests were re-measured on this merged
     # tree with PYTHONHASHSEED=0, one composition per frame.
-    "fullstory-2026-11-16-desks/a4": "0dec52918bb45d6e",  # amendment 20
-    "fullstory-2026-11-16-desks/phone": "041813009ae6d16c",  # amendment 20
-    "heavy-2026-11-14-desks/a4": "cec5458d417e5f67",  # amendment 20
-    "heavy-2026-11-14-desks/phone": "7719f724e2f8ad22",  # amendment 20
-    "live-2026-11-16-desks/a4": "fd3794ada1f18104",  # amendment 20
-    "live-2026-11-16-desks/phone": "4126743bdc3c696c",  # amendment 20
+    # Eighth cause (hero eligibility): the editor refuses a transcript as a lead and the
+    # picture desk refuses three chrome addresses; live, fullstory and heavy state another
+    # lead or figure on the two fronts. Watching keeps its two digests. Re-measured on this
+    # branch with PYTHONHASHSEED=0; the six values below are this tree's own.
+    "fullstory-2026-11-16-desks/a4": "63ab1087d5cbc7dd",  # hero eligibility
+    "fullstory-2026-11-16-desks/phone": "3a213644f137e0cb",  # hero eligibility
+    "heavy-2026-11-14-desks/a4": "afc257a70a489231",  # hero eligibility
+    "heavy-2026-11-14-desks/phone": "9cda3e681d4a6c21",  # hero eligibility
+    "live-2026-11-16-desks/a4": "9a59db728f584ad9",  # hero eligibility + More row
+    "live-2026-11-16-desks/phone": "76d33042b33053f7",  # hero eligibility + More row
     "watching-2026-11-15-desks/a4": "b4a7231153c83605",  # amendments 20/21
     "watching-2026-11-15-desks/phone": "b5216f53a6c53e36",  # amendments 20/21
 }

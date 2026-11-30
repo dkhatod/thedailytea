@@ -304,6 +304,9 @@ def _kept_picture(
         return None, None
     refusal = classify(picture, alt=alt, maker=maker, rules=load_rules()).refusal
     if refusal in ("author_image", "source_chrome", "beacon"):
+        # Drop the refused card so the story's own photograph in the body can be promoted
+        # (`build_facts` does that next). The refusal is recorded as a body edit; flow's
+        # `fit.still_refused` states the same code when a zone asks for a refused still.
         kind = "source_chrome" if refusal in ("author_image", "source_chrome") else "beacon"
         return None, BodyEdit(kind=kind, text=picture.url or "")
     if refusal is not picture.facts.affordance.refusal:

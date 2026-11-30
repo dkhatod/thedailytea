@@ -482,6 +482,22 @@ def refusal_of(item: ItemFacts) -> Refusal | None:
     return of(picture).affordance.refusal
 
 
+def recorded_refusal(item: ItemFacts) -> Refusal | None:
+    """The refusal the facts recorded for this item's own picture, before promotion.
+
+    A refused card is dropped so ingest can promote the story's own photograph from its
+    body (`facts.build`). The classifier writes that cause as a `source_chrome` body edit;
+    this accessor reads the record instead of re-running a regex, so a page's `fit` line
+    and the editor's reason name the same cause as the picture desk.
+    """
+    refusal = refusal_of(item)
+    if item.picture is not None or refusal != "no_picture":
+        return refusal
+    if any(edit.kind == "source_chrome" for edit in item.body_edits):
+        return "source_chrome"
+    return refusal
+
+
 def can_dominate(picture: Picture) -> bool:
     """Whether this picture can hold half a page as a spread's dominant photograph.
 
@@ -489,9 +505,15 @@ def can_dominate(picture: Picture) -> bool:
     items predate ingest's measurement, and demoting a real story photograph for a missing
     measurement is worse than cropping one.
     """
-    capacity = of(picture).capacity
+    facts = of(picture)
+    if facts.affordance.refusal is not None:
+        # A picture the picture desk refused cannot dominate, whatever its size. The
+        # cover and the breather ask `has_still` beside this; the editor's poster move
+        # asks this alone, so the same refusal must answer both.
+        return False
+    capacity = facts.capacity
     if capacity.px_w is None or capacity.px_h is None:
-        return picture.kind == "photograph" and of(picture).affordance.refusal != "missing_file"
+        return picture.kind == "photograph"
     if capacity.px_w < DOMINANT_MIN_WIDTH_PX:
         return False
     ratio = capacity.px_w / capacity.px_h if capacity.px_h else 0.0

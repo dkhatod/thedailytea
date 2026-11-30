@@ -462,6 +462,14 @@
       "says": "The day's hue was refused because {why}; the house accent stands.",
       "control": "A hue was solved."
     },
+    "editor.lead_refused": {
+      "says": "The editor kept this {form} item as a row instead of giving it the lead.",
+      "control": "The reader asks to feature this source."
+    },
+    "editor.hero_picture_refused": {
+      "says": "The story runs, but its art is {refusal}, so the paper keeps that picture off the cover and the hero slots.",
+      "control": "The editor accepts the picture."
+    },
     "editor.lead_eligible": {
       "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes; art affordance {art_capacity} makes its alcove score {score}.",
       "control": "The item fails the rule."

@@ -72,6 +72,33 @@
       "refusal": "source_chrome"
     },
     {
+      "id": "ui_capture_file",
+      "field": "file_name",
+      "match": "regex",
+      "values": [
+        "(?i)(?:screenshot|screen[-_]?shot|home[-_]?page|homepage)"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
+      "id": "stock_art_key",
+      "field": "file_name",
+      "match": "regex",
+      "values": [
+        "^STK\\d+_[A-Z0-9]+(?:_[A-Z0-9]+)*\\.(?:jpe?g|png|webp)$"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
+      "id": "brand_promo_art",
+      "field": "file_name",
+      "match": "regex",
+      "values": [
+        "^ars[-_]petri[-_]dish(?:[-_.]|$)"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
       "id": "beacon_host",
       "field": "url_host",
       "match": "contains",
