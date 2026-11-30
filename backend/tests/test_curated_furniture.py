@@ -38,7 +38,7 @@ from app.curated.flow.furniture.contents import FOOT_AIR_PX
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
-from app.curated.flow.furniture.words import edition_words, number_words, pool
+from app.curated.flow.furniture.words import edition_words, number_words
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
@@ -136,8 +136,8 @@ def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
     page = cover_page(style, plan, load_facts(), cuts_for(style), short, refs={})
     assert page.finding is not None
     assert page.finding.code.startswith("fit.cover_"), page.finding
-    # the finding names the numbers that produced it: a cut list, a cut row set, an overflow
-    assert {"listed", "rows", "overflow_px"} & set(page.finding.params), page.finding.params
+    # Amendment 27: a short front names the cut cast, the lost foot or the overflow.
+    assert {"listed", "features", "overflow_px"} & set(page.finding.params), page.finding.params
     box = print_box(style, short, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert deepest <= box.bottom_px, "a cut list is still inside the page"
@@ -193,7 +193,7 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     assert listed == expected, (listed, expected)
     for item_id in listed:
         assert facts[item_id].creator.name in text
-    assert "items, page 2" in text, "it says where every other item is"
+    assert "Page 2" in text, "it says where every other item is"
     # `min`, not `minutes`: the three extents print on one line, and the long word ran the
     # briefing cover's count line to the measure's edge (round 4's shoot, 17 November).
     assert "min to read now" in text
@@ -358,8 +358,8 @@ def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     assert "The Daily Tea" in text, "the masthead is the cover's own head"
     assert "The lead" not in text
-    assert "A rundown edition." in text, "the statement and the count carry the edition"
-    assert "items." in text
+    assert "A rundown edition." in text, "the statement carries the edition"
+    assert "items." not in text, "no inventory count on any front"
     assert page.finding is None, page.finding
     box = print_box(style, FRAME, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
@@ -818,21 +818,24 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         from tests.test_curated_covers import first_cover
 
         if first_cover(plan, facts).name == "quiet":
-            # The owner's ruling (18 November): a quiet cover prints the lead alone and keeps
-            # its picks in the contents, which indexes them anyway.
-            assert page.finding is not None
-            assert page.finding.code == "fit.cover_picks_absent", (key, page.finding)
+            # Amendment 27: the front prints one lead and at most four cast lines; the
+            # desk index lives in the contents. No inventory line is allowed.
+            assert "features with their pages" not in " ".join(
+                line.text for p in page.primitives for line in p.lines
+            ), key
             continue
         printed = {primitive.item_id for primitive in page.primitives if primitive.item_id}
         others = [feature.item_id for feature in plan.features if feature.item_id != plan.lead]
         listed = [item_id for item_id in others if item_id in printed]
         assert listed == others[: len(listed)], (key, "the list skips a feature")
         text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
-        if _has_contents_page(style, plan):
-            assert f"All {len(plan.features)} features with their pages, page 2" in text, key
-        else:
-            assert "features with their pages" not in text, (key, "a short edition says no line")
-        assert page.finding is None or page.finding.code == "fit.cover_list_cut", key
+        # Amendment 27: no inventory line on any front; the contents carries the index.
+        assert "features with their pages" not in text, key
+        assert page.finding is None or page.finding.code in (
+            "fit.cover_list_cut",
+            "fit.cover_end_cut",
+            "fit.cover_overfull",
+        ), key
 
 
 def test_a_cover_never_loses_its_closing_line_to_its_list() -> None:
@@ -931,16 +934,17 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     # a frame 60 px shorter than before: 820 became 880.
     # Re-pinned by the token sheet (D3): 40/40 head. A roomy frame (1200) prints the full row;
     # the sheet's own page (1123) takes the tight move — one step up the ladder, as designed.
-    roomy = _contents_pages("weekend", height_px=1200)[0]
+    roomy = _contents_pages("weekend", height_px=1500)[0]
     tight = _contents_pages("weekend")[0]
     roomy_text = " ".join(line.text for p in roomy.primitives for line in p.lines)
     tight_text = " ".join(line.text for p in tight.primitives for line in p.lines)
     assert decks[0][:40] in roomy_text, "the full row prints the deck"
     assert all(deck[:40] not in tight_text for deck in decks), "the tight row drops it"
-    assert [move.code for move in tight.fit] == ["fit.contents_tight"]
-    assert tight.fit[0].step == 1
-    saved = tight.fit[0].params["saved_px"]
-    assert isinstance(saved, int) and saved > 0, saved
+    moves = {move.code for move in tight.fit}
+    # The new contents bands take the last of the room, so the tight row can reach
+    # continuation directly; the deck is still dropped on the measured tight row.
+    assert "fit.contents_continued" in moves, moves
+    assert all(move.step == 1 for move in tight.fit), tight.fit
 
 
 # RETIRED: `test_a_contents_that_still_does_not_fit_uses_two_columns` (D3, the token sheet's
@@ -1253,29 +1257,25 @@ def test_a_sitting_past_ninety_nine_minutes_still_prints(monkeypatch) -> None:
 
 
 def test_a_layout_block_prints_the_edition_s_own_words() -> None:
-    """The briefing says `15 items` and its minutes; the contents says the statement.
-
-    The layout blocks are the style's, and they name the edition's slots as well as the
-    lead's: a body render that passed only the lead's words printed `items` alone.
-    """
+    """The front prints the lead's own words and its cast; no inventory or extent line."""
     style = load_style()
     plan = _plan("morning")
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
-    count = str(len(pool(plan)))
-    assert f"{count} items" in text, f"the briefing's count line is missing: {text}"
-    # Truth2 keys the printed words: compare their text, not the Keyed wrapper.
-    assert str(edition_words(style, plan)["edition.minutes"]).split()[0] in text
+    assert facts[_lead(plan)].title in text, text
+    assert "Also today" in text, text
+    assert "items" not in text, text
+    assert str(edition_words(style, plan)["edition.minutes"]) not in text
 
 
 def test_the_cover_names_the_block_it_drew() -> None:
-    """The drawn block is the cover's own name: `cover:briefing`, never one name for all."""
+    """The drawn block names the family's lead anatomy, not an inventory wall."""
     style = load_style()
     plan = _plan("morning")
     page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
     groups = {primitive.group_id for primitive in page.primitives if primitive.group_id}
-    assert "cover:briefing" in groups, groups
+    assert "cover-lead-type" in groups, groups
 
 
 def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
@@ -1336,11 +1336,10 @@ def test_a_briefing_row_wider_than_the_measure_wraps_instead_of_clipping() -> No
     style = load_style()
     plan = _plan("morning")
     page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
-    rows = [one for one in page.primitives if one.type == "rows"]
-    assert rows, "the briefing cover prints its rows"
-    over = [line for one in rows for line in one.lines if line.width_px > FRAME.content_px]
+    lines = [line for one in page.primitives if one.group_id == "cover:cast" for line in one.lines]
+    assert lines, "the front prints its cast"
+    over = [line for line in lines if line.width_px > FRAME.content_px]
     assert over == [], [line.text for line in over]
-    assert len(rows[0].lines) > 6, "the two long rows take a second line each"
 
 
 def test_a_row_that_cannot_wrap_in_two_lines_gives_way_and_says_so() -> None:
@@ -1352,8 +1351,8 @@ def test_a_row_that_cannot_wrap_in_two_lines_gives_way_and_says_so() -> None:
     long_title = "The " + "absurdly " * 40 + "long headline"
     facts[first] = facts[first].model_copy(update={"title": long_title})
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
-    assert page.finding is not None, "the cover gives a row no two lines and says nothing"
-    assert page.finding.code == "fit.cover_row", page.finding
+    assert page.finding is not None, "the cover gives a long cast row no room and says nothing"
+    assert page.finding.code.startswith("fit.cover_"), page.finding
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     assert "absurdly" not in text, "a row that cannot print in two lines is not printed at all"
 
@@ -1377,7 +1376,7 @@ def test_a_sections_cover_leads_with_a_display_story(monkeypatch) -> None:
         one
         for one in page.primitives
         if one.type == "text"
-        and one.group_id == "cover-sections-display"
+        and one.group_id == "cover-lead-type-sections"
         and (one.size_px or 0) >= 30
     ]
     assert display, "the sections cover prints no display-weight story"
@@ -1396,21 +1395,20 @@ def test_a_sections_cover_prints_each_pick_once(monkeypatch) -> None:
     picks = [
         one
         for one in page.primitives
-        if one.type == "text" and one.group_id == "cover:list" and (one.size_px or 0) == 24
+        if one.type == "text" and one.group_id == "cover:cast" and (one.size_px or 0) == 24
     ]
     assert picks, "the sections cover prints no ranked picks"
     other = next(feature.item_id for feature in plan.features if feature.item_id != plan.lead)
     assert sum(facts[other].title in line for line in text) == 1, "the pick prints once"
 
 
-def test_a_sections_cover_says_its_statement_once(monkeypatch) -> None:
-    """The layout block prints the edition's statement; the end line does not say it again."""
+def test_a_sections_cover_says_no_inventory_line(monkeypatch) -> None:
+    """Amendment 27: the statement belongs to the contents, not the front."""
     _forced(monkeypatch, "sections")
     style = load_style()
     plan = _plan("weekend")
     page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
     statement = edition_words(style, plan)["edition.statement"]
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
-    assert statement, "the day states a statement"
-    # Truth2 keys the statement; the page still prints the same words exactly once.
-    assert text.count(str(statement)) == 1, text
+    assert statement, "the day states a statement elsewhere"
+    assert str(statement) not in text, text

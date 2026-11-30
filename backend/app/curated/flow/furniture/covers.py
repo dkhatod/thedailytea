@@ -101,7 +101,7 @@ LAYOUTS: dict[CoverName, CoverLayout] = {
     "briefing": CoverLayout(
         name="briefing",
         rule=f"{NEWS_HEAVY} or more briefs, so the day is a briefing",
-        lead_block="cover:briefing",
+        lead_block="cover-lead-type",
         picture=False,
         list_rows=None,
         contents=True,
@@ -109,7 +109,7 @@ LAYOUTS: dict[CoverName, CoverLayout] = {
     "sections": CoverLayout(
         name="sections",
         rule="a paper of desks leads with its ranked picks",
-        lead_block="cover-sections",
+        lead_block="cover-lead-type-sections",
         picture=False,
         list_rows=None,
         contents=True,

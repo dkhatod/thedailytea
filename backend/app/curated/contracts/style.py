@@ -401,6 +401,28 @@ class Contents(CuratedModel):
     min_features: int = Field(ge=1, description="A shorter edition has no contents page.")
 
 
+class CoverRules(CuratedModel):
+    """The front's cast, as style data (ADR-0088 amendment 27).
+
+    `lead_desks` names the desks whose items may occupy the cover's printed cast. The
+    editor still authors `plan.lead`; a refused desk produces a structured reason, never a
+    second lead. `cast_rows` caps the other lines. `cast_picture_ratio` and
+    `cast_picture_min_px` say when one cast story may carry its own picture and how small it
+    must be drawn beside its headline.
+    """
+
+    lead_desks: tuple[str, ...] = ("news", "long_reads", "watching")
+    cast_rows: int = Field(default=4, ge=1, le=4)
+    cast_picture: bool = True
+    cast_picture_ratio: float = Field(default=0.42, gt=0.0, lt=1.0)
+    cast_picture_min_px: int = Field(default=900, ge=1)
+    headline_scale_min: int = Field(default=8, ge=2)
+    credit_from: Literal["creator", "source_name", "outlet"] = "creator"
+    cast_max_lines: int = Field(default=2, ge=1)
+    cast_max_lines_phone: int = Field(default=4, ge=1)
+    headline_max_lines: int = Field(default=3, ge=1)
+
+
 class EndPanel(CuratedModel):
     """The forms the end panel may take, and the room each needs (page kit §7.6)."""
 
@@ -500,6 +522,9 @@ class Style(CuratedModel):
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",
     )
+    #: The front's cast and picture permissions. A style without this row keeps the
+    #: defaults, so an earlier style document still loads.
+    cover: CoverRules = Field(default_factory=CoverRules)
     reason_text: dict[str, ReasonText] = Field(default_factory=dict)
     pages: Pages
     options: list[StyleOption] = Field(default_factory=list)

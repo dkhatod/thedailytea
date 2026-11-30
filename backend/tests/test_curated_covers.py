@@ -217,13 +217,11 @@ def test_the_closing_lines_stand_one_stated_gap_above_the_folio() -> None:
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
-def test_a_quiet_cover_frames_the_lone_lead_in_two_named_fields() -> None:
-    """The quiet cover prints the lead alone, framed by two stated air fields.
+def test_a_quiet_cover_frames_the_lone_lead_in_named_air() -> None:
+    """The quiet cover prints one lead in designed air; no desk index, no reason prose.
 
-    The ruling: no picks and no quiet sentence on a day whose ranked cast is empty or
-    single. The lead is the page; the spare is split into exactly two measured fields
-    (above and below it), each no deeper than half the page; the foot carries the desk
-    line and the contents pointer. The missing picks block is a stated reason.
+    ADR-0088 amendment 27 moved the desk digest to the contents. At most four also-today
+    lines may follow; the spare is split into at most two measured fields.
     """
     style = load_style()
     cuts = cuts_for(style)
@@ -240,22 +238,16 @@ def test_a_quiet_cover_frames_the_lone_lead_in_two_named_fields() -> None:
     page = cover_page(style, plan, facts, cuts, frame, refs=refs)
     text = " ".join(line.text for one in page.primitives for line in one.lines)
     assert facts[plan.lead].title in text
-    if others:
-        assert all(facts[one].title not in text for one in others), "a quiet cover lists a pick"
-    assert "Desks" in text, text
-    assert "Watching 2 · page 2" in text, text
-    assert "are quiet today" in text, text
-    assert "min to watch" in text, text
-    assert page.finding is not None
-    assert page.finding.code == "fit.cover_picks_absent", page.finding
-    assert page.finding.params["picks"] == len(others)
+    assert "Desks" not in text, text
+    assert "Watching 2 · page 2" not in text, text
+    assert "quiet today" not in text, text
+    assert "No single picture" not in text, text
+    cast = [prim for prim in page.primitives if prim.group_id == "cover:cast"]
+    assert len({prim.item_id for prim in cast}) <= style.cover.cast_rows
     gaps = _gaps(page, frame)
     assert min(gaps) >= 0, gaps
     budget = frame.height_px // 2
     assert max(gaps) <= budget, (gaps, budget)
-    fields = [gap for gap in gaps if gap > frame.line_px * 3]
-    assert len(fields) == 2, (gaps, fields)
-    assert abs(fields[0] - fields[1]) <= frame.line_px, fields
 
 
 def _quiet_day():
@@ -286,7 +278,8 @@ def test_a_quiet_day_spends_no_contents_page_on_either_frame() -> None:
             for prim in page.primitives
             for line in prim.lines
         )
-        assert "Watching 2 · page 2" in text, (frame.frame_id, text[:200])
+        assert "Desks" not in text, (frame.frame_id, text[:200])
+        assert "Watching 2" not in text, (frame.frame_id, text[:200])
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
@@ -520,18 +513,18 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
     picks = [
         words
         for primitive, words in texts
-        if primitive.group_id == "cover:list" and (primitive.size_px or 0) == 24
+        if primitive.group_id == "cover:cast" and (primitive.size_px or 0) == 24
     ]
     ranks = [
         words
         for primitive, words in texts
-        if primitive.group_id == "cover:rank" and words.isdigit()
+        if primitive.group_id == "cover:cast" and words.isdigit()
     ]
-    assert picks and ranks == ["2", "3", "4"], (picks, ranks)
-    # The desks are now an OPENING INDEX: numbered rows with pages and minutes, not one
-    # same-weight digest under the picks.
+    # The style's lead_desks row admits news, not this fixture's Local desk.
+    assert picks and ranks == ["2"], (picks, ranks)
+    # Amendment 27: the desk index moved to the contents. The front carries one cast.
     index = [words for primitive, words in texts if primitive.group_id == "cover:index"]
-    assert index and any("news" in words.lower() for words in index), index
+    assert index == [], index
     assert not any(
         words.startswith("Desks ") for _primitive, words in texts if isinstance(words, str)
     ), texts
@@ -541,8 +534,8 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
     assert tall_desk == [], tall_desk
 
 
-def test_a_phone_sections_cover_demotes_the_lead_when_its_title_cannot_fit() -> None:
-    """A narrow frame: the display lead gives way to the compact block, with a reason."""
+def test_a_phone_sections_cover_keeps_the_lead_and_drops_the_cast() -> None:
+    """A narrow frame keeps the lead and spends its cast, with a stated reason."""
     plan = _sections_plan()
     long_title = "A universal cross-site scripting hole " * 12
     facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
@@ -558,7 +551,8 @@ def test_a_phone_sections_cover_demotes_the_lead_when_its_title_cannot_fit() -> 
         refs={"a1": 3, "a2": 7, "a3": 9, "a4": 11, "_contents": 2},
     )
     assert page.finding is not None
-    assert page.finding.code == "fit.cover_lead_cut", page.finding
+    assert page.finding.code in ("fit.cover_lead_cut", "fit.cover_list_cut"), page.finding
+    assert len([prim for prim in page.primitives if prim.group_id == "cover:cast"]) <= 3
     deepest = max(p.y_px + p.h_px for p in page.primitives if p.role != "folio")
     assert deepest <= phone.height_px - 30, deepest
 

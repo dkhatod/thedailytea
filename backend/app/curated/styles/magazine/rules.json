@@ -399,5 +399,17 @@
   "release_batches": {
     "min_count": 6,
     "max_hours": 48
+  },
+  "cover": {
+    "lead_desks": ["news", "long_reads", "watching"],
+    "cast_rows": 4,
+    "cast_picture": true,
+    "cast_picture_ratio": 0.42,
+    "cast_picture_min_px": 900,
+    "headline_scale_min": 8,
+    "credit_from": "source_name",
+    "cast_max_lines": 2,
+    "cast_max_lines_phone": 4,
+    "headline_max_lines": 3
   }
 }

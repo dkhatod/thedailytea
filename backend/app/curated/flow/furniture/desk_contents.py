@@ -132,11 +132,12 @@ def desk_rows(
         # reader who sees 1, 3, 5 asks where 2 went (§8: the contents number only the desks
         # that print).
         number += 1
-        page = pages.get(f"_desk:{desk.desk_id}", 0)
+        resolved = pages.get(f"_desk:{desk.desk_id}")
         values = {
             "desk.number": str(number),
             "desk.name": desk.name,
-            "desk.page": str(page),
+            # A desk with no printed page has no page, never the literal `0`.
+            "desk.page": "" if resolved is None else str(resolved),
             # §14.7's row: the format, then one line of what the desk holds. Both come from
             # the plan; the format's name is the style's word for it.
             "desk.detail": joined(
