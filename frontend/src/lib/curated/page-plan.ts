@@ -309,11 +309,11 @@ export function textLines(plan: PagePlan): Array<{
  * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
  */
 export function textTone(primitive: Primitive): Tone {
-	// The plan states a palette slot; the reader must not replace it with the
-	// page's default ink (a light title on a dark form field would disappear).
-	if (primitive.tone === 'chalk' || primitive.tone === 'paper' || primitive.tone === 'stock') {
-		return primitive.tone;
-	}
+	// The house token `chalk` is the paper's own dark ink (#1b221f, the same slot
+	// as `ink` in tokens.json); it is not a light-on-dark escape. A plan that
+	// states chalk has already resolved the ground, so both print as readable ink.
+	// Paper and stock are real palette slots and must stay as stated.
+	if (primitive.tone === 'paper' || primitive.tone === 'stock') return primitive.tone;
 	if (primitive.tone === 'soft') return 'soft';
 	if (primitive.tone === 'accent') return 'accent';
 	if (primitive.role === 'label' || primitive.role === 'note') return 'accent';
