@@ -642,3 +642,24 @@ def test_a_section_with_only_a_header_never_prints_a_page() -> None:
         ),
     )
     assert at(section(name="briefing", head=head)).pages == []
+
+
+def test_a_page_does_not_end_with_a_short_rule_stub() -> None:
+    """The last thing a reader sees is a story, not a hairline at one column's width."""
+    text_part = Part(
+        type="text",
+        role="body",
+        tone="ink",
+        cut="",
+        size_px=13,
+        line_px=16,
+        w_px=306,
+        height_px=16,
+        lines=[TextLine(text="A sentence.", width_px=70)],
+    )
+    rule_part = Part(type="rule", role="rule", tone="ink", cut="", size_px=0, line_px=0,
+                     w_px=306, height_px=1, y_px=16)
+    item = box_of([text_part, rule_part])
+    pages = at(section(item))
+    assert pages.pages
+    assert pages.pages[-1].primitives[-1].type != "rule"
