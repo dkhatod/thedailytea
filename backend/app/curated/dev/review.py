@@ -50,6 +50,7 @@ from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_snapshot
 from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
 from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
+from app.curated.dev.real_cache import cached_plans, station_bundles, style_hash
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
@@ -147,21 +148,15 @@ def build_fixture_bundles(
 
 @cache
 def _house_bundles() -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle at the house style, as the cache keeps them."""
+    """Every captured day's bundle at the house style, as the shared cache keeps them."""
     house = load_style()
-    tables = cuts_for(house)
-    answers = answer_key()
-    return {
-        name: bundle_of(
-            kind="real",
-            style=house,
-            plan=plan,
-            facts={item.item_id: item for item in pool},
-            cuts=tables,
-            answer=answers.get(name),
-        )
-        for name, plan, pool in real_day_plans()
-    }
+    return station_bundles(
+        real_day_plans(),
+        paths=(CORPUS, REFETCHED, MEASURED),
+        answers=answer_key(),
+        style=house,
+        cuts=cuts_for(house),
+    )
 
 
 #: Compatibility alias: other readers import it by name from this module.
@@ -182,19 +177,13 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
     if style is not None:
-        tables = cuts_for(style)
-        answers = answer_key()
-        return {
-            name: bundle_of(
-                kind="real",
-                style=style,
-                plan=plan,
-                facts={item.item_id: item for item in pool},
-                cuts=tables,
-                answer=answers.get(name),
-            )
-            for name, plan, pool in real_day_plans()
-        }
+        return station_bundles(
+            real_day_plans(),
+            paths=(CORPUS, REFETCHED, MEASURED),
+            answers=answer_key(),
+            style=style,
+            cuts=cuts_for(style),
+        )
     return deepcopy(_house_bundles())
 
 
@@ -556,13 +545,17 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
 @cache
 def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]]]:
     """Every captured day and version, read once; each pool is an immutable tuple."""
-    return tuple(
-        (name, plan, tuple(pool))
-        for name, plan, pool in (
-            *_real_days(),
-            *_corpus_plans(CORPUS, tag="-desks", desks=True),
-            *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
-        )
+    return cached_plans(
+        lambda: tuple(
+            (name, plan, tuple(pool))
+            for name, plan, pool in (
+                *_real_days(),
+                *_corpus_plans(CORPUS, tag="-desks", desks=True),
+                *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
+            )
+        ),
+        paths=(CORPUS, REFETCHED, MEASURED),
+        house_style_hash=style_hash(load_style()),
     )
 
 

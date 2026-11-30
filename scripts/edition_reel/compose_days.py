@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -65,19 +66,23 @@ def engine_key() -> str:
     return digest.hexdigest()
 
 
-def _atomic_write_text(path: Path, text: str) -> None:
+def atomic_write_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+            mode="wb", dir=path.parent, prefix=f".{path.name}.", delete=False
         ) as handle:
             temporary = Path(handle.name)
-            handle.write(text)
+            handle.write(data)
         os.replace(temporary, path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    atomic_write_bytes(path, text.encode("utf-8"))
 
 
 def cached_compose(
@@ -89,18 +94,22 @@ def cached_compose(
     style_hash: str,
     cache_dir: Path = DEFAULT_COMPOSE_CACHE,
     desks: bool = True,
+    variant: str = "",
+    compose_bundle: Callable[[], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """One day's bundle from the shared cache, composed on a miss.
 
     The key binds the day, its inputs, the engine contents and the style. Two worktrees
     with the same engine read the same entry; a changed engine cannot read a stale one.
+    `variant` namespaces a second composer (the station's fixtures) without moving the
+    reel's entries. `compose_bundle` keeps that composer's own semantics.
     """
     corpus_sha = file_sha256(corpus_dir / f"{day}.json")
     overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
     overlay_sha = file_sha256(overlay) if overlay is not None and overlay.is_file() else None
     key = input_key(
         day=day,
-        engine_sha=engine_sha,
+        engine_sha=f"{engine_sha}:{variant}" if variant else engine_sha,
         corpus_sha256=corpus_sha,
         overlay_sha256=overlay_sha,
         style_sha256_value=style_hash,
@@ -129,7 +138,22 @@ def cached_compose(
                 "bundle_sha256": file_sha256(bundle_path),
                 "cache_hit": True,
             }
-    result = compose_one(day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks)
+    result: dict[str, Any]
+    if compose_bundle is None:
+        result = compose_one(day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks)
+    else:
+        bundle = compose_bundle()
+        result = {
+            "day": day,
+            "bundle": bundle,
+            "corpus_sha256": corpus_sha,
+            "overlay_sha256": overlay_sha,
+            "timings": {},
+            "pages": {
+                frame["frame"]["frame_id"]: len(frame["plan"]["pages"]) if frame["plan"] else 0
+                for frame in bundle["frames"]
+            },
+        }
     result.update(
         {
             "input_key": key,
