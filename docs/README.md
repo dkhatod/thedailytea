@@ -25,7 +25,11 @@ product is being rebuilt on a new engine. These files define it.
 Part two of the design, the look and the layout, is drafted in the design's §12, §14 and
 §15 and in the page kit.
 
-**Where the build stands (30 November 2026).** The scope until the finish line is the
+**Where the build stands (30 November 2026).** Landed: the house palette, the More catalogue,
+release facts, News v1, the cover with one lead (ADR-0088 amendment 27) and a shared compose cache.
+In progress: the main article, the Watching release page recomposed by show count, and sections
+as records (the first extensibility step). Next: page shapes as data and a second look as style
+files only. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
