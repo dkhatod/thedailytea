@@ -39,6 +39,10 @@ verify-docs:
 	uv run harness/bin/harness.py scrub
 	uv run pytest harness/tests -q
 
+# The edition reel owns its falsifiers; they run with the other fast tests so a
+# future lane cannot change the diff or verdict boundary unnoticed.
+export REEL_TESTS := scripts/edition_reel/tests
+
 verify-fast:
 	uv run ruff check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
@@ -48,8 +52,21 @@ verify-fast:
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
-	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
+	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
+
+.PHONY: reel reel-warm reel-serve reel-tests
+reel:
+	uv run python scripts/edition_reel/reel.py run $(ARGS)
+
+reel-warm:
+	uv run python scripts/edition_reel/reel.py warm $(ARGS)
+
+reel-serve:
+	uv run python scripts/edition_reel/reel.py serve $(ARGS)
+
+reel-tests:
+	uv run pytest -q scripts/edition_reel/tests
 
 verify-full: verify-fast
 	uv run pytest backend/tests harness/tests -q -m slow
