@@ -62,7 +62,7 @@ const cacheFile = (id) => {
 };
 const contentType = (path) => ({
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
-  gif: 'image/gif', avif: 'image/avif',
+  gif: 'image/gif', avif: 'image/avif', svg: 'image/svg+xml',
 }[path.split('.').pop()?.toLowerCase()] ?? 'application/octet-stream');
 
 try {

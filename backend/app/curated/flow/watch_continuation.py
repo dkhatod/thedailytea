@@ -138,7 +138,7 @@ def _rows(
                     "label",
                     channel,
                     x=title_x,
-                    y=y + title_size * len(lines) + 2,
+                    y=y + title_size * len(lines) + floor_of(floors, "list_channel_gap", narrow, 2),
                     w=title_w - minutes_w,
                     h=11,
                     size=meta_size,
@@ -220,18 +220,19 @@ def with_watch_list(
         page = pages[index]
         primitives = list(page.primitives)
         remaining = [one for one in primitives if one.role not in FURNITURE]
-        bands = [
-            one for one in remaining if one.type == "picture" and one.slot in ("lead", "follower")
-        ]
+        has_head = any(one.role == "masthead" for one in remaining)
         foot_y = min(
             (one.y_px for one in primitives if one.role in FURNITURE),
             default=frame.height_px - 60,
         )
         gap = floor_of(floors, "list_gap", narrow, 52)
-        if bands:
-            start = max(one.y_px + one.h_px for one in bands) + floor_of(
-                floors, "band_label_y", narrow, 14
-            )
+        if remaining and has_head:
+            # The anime already own this plane; the list follows their last pixel.
+            start = max(
+                one.y_px + one.h_px
+                for one in remaining
+                if one.role != "ground" and one.type != "rule"
+            ) + floor_of(floors, "band_label_y", narrow, 14)
         else:
             # A desk page that never fired a band has no cream list to keep.
             remaining = []
@@ -246,7 +247,7 @@ def with_watch_list(
             *remaining,
             *(
                 _head(floors, style, frame, narrow, len(page_items))
-                if not bands and page_items
+                if not has_head and page_items
                 else []
             ),
             *_rows(

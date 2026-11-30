@@ -560,3 +560,54 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     assert hero[0].src is not None and "banner" in hero[0].src
     native = hero[0].picture_scale.native_px if hero[0].picture_scale else None
     assert native is not None and hero[0].w_px <= native[0]
+
+
+def test_the_two_show_rung_names_a_diptych_block() -> None:
+    """Aired show count selects the block; Python does not branch on the number."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "app/curated/styles/magazine"
+    forms = json.loads((root / "forms.json").read_text())
+    route = next(one for one in forms["form_routes"] if one["route_id"] == "anime.grid")
+    two = next(one for one in route["rungs"] if one["min_entries"] == 2)
+    assert two["composition"] == "watch.diptych"
+    blocks = json.loads((root / "blocks.json").read_text())
+    layers = blocks["blocks"]["watch.diptych"]["primitives"][0]["children"]
+    posters = [one for one in layers if one.get("style") == "diptych.poster"]
+    assert {one["slot"] for one in posters} == {"left", "right"}
+
+
+def test_a_bad_rung_block_name_fails_as_a_typed_style_error() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.curated.contracts.style import Style
+    from app.curated.styles import style_document
+
+    document = style_document()
+    route = next(one for one in document["form_routes"] if one["route_id"] == "anime.grid")
+    route["rungs"][1]["composition"] = "watch.missing_block"
+    with pytest.raises(ValidationError, match=r"blocks\.json"):
+        Style.model_validate(document)
+
+
+def test_recompose_by_count_is_a_forms_row_not_a_python_branch() -> None:
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "app/curated/styles/magazine"
+    forms = json.loads((root / "forms.json").read_text())
+    route = next(one for one in forms["form_routes"] if one["route_id"] == "anime.grid")
+    assert route["count_from"] == "franchises"
+    assert [
+        (rung["min_entries"], rung["max_entries"], rung["composition"])
+        for rung in route["rungs"][:3]
+    ] == [
+        (1, 1, "watch.p1"),
+        (2, 2, "watch.diptych"),
+        (3, 5, "watch.p1"),
+    ]
+    tokens = json.loads((root / "tokens.json").read_text())
+    floors = tokens["form"]["plane.watch"]["floor_px"]
+    assert floors["diptych_numeral_y"] and floors["diptych_title_y"]

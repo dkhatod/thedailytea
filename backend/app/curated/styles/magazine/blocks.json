@@ -3725,6 +3725,170 @@
         }
       ]
     },
+    "watch.diptych": {
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "layer",
+              "style": "diptych.ground",
+              "group": "sky",
+              "tone": "stock",
+              "effects": [
+                "field.from_palette",
+                "bleed"
+              ],
+              "bleed_to": [
+                "left",
+                "width"
+              ],
+              "children": [
+                {
+                  "type": "rule"
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.poster",
+              "source": "entry.picture",
+              "slot": "left",
+              "group": "plate:",
+              "effects": [
+                "bleed"
+              ],
+              "bleed_to": [
+                "top",
+                "left"
+              ],
+              "children": [
+                {
+                  "type": "picture",
+                  "picture_role": "ground",
+                  "scale_step": 0,
+                  "crop": 0
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.poster",
+              "source": "entry.picture",
+              "slot": "right",
+              "group": "plate:",
+              "effects": [
+                "bleed"
+              ],
+              "bleed_to": [
+                "top",
+                "right"
+              ],
+              "children": [
+                {
+                  "type": "picture",
+                  "picture_role": "ground",
+                  "scale_step": 0,
+                  "crop": 0
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.numeral",
+              "source": "entry.banner",
+              "slot": "left",
+              "effects": [
+                "numeral.clip"
+              ],
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numeral.display",
+                  "text": "{entry.episode}"
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.numeral",
+              "source": "entry.banner",
+              "slot": "right",
+              "effects": [
+                "numeral.clip"
+              ],
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numeral.display",
+                  "text": "{entry.episode}"
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.lockup",
+              "source": "entry.banner",
+              "slot": "left",
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "masthead",
+                  "text": "{label.paper.name}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{entry.series}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{entry.batch}",
+                  "tone": "paper"
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "diptych.lockup",
+              "source": "entry.banner",
+              "slot": "right",
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "masthead",
+                  "text": "{label.paper.name}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{entry.series}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{entry.batch}",
+                  "tone": "paper"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "watch.follower": {
       "needs": [
         "title",

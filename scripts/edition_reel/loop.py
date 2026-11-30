@@ -456,7 +456,14 @@ def handler_for(out: Path) -> type[BaseHTTPRequestHandler]:
                 return
             data = path.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", "text/html" if path.suffix == ".html" else "image/png")
+            mime = (
+                "text/html"
+                if path.suffix == ".html"
+                else "image/svg+xml"
+                if path.suffix == ".svg"
+                else "image/png"
+            )
+            self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

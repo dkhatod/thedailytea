@@ -157,6 +157,10 @@ def compile_effects(
                 fields["x_px"] = 0
             if "width" in edges:
                 fields["w_px"] = frame.width_px
+            if "right" in edges:
+                claimed = fields.get("w_px", plan.w_px)
+                width = int(claimed) if isinstance(claimed, (int, float)) else plan.w_px
+                fields["x_px"] = frame.width_px - width
     if effects:
         mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
         marks["effects"] = tuple(dict.fromkeys(effects))

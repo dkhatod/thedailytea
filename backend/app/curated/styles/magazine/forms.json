@@ -12,19 +12,31 @@
       "predicates": [
         {"path": "entries", "op": "present"}
       ],
+      "count_from": "franchises",
       "rungs": [
         {
           "min_entries": 1,
-          "max_entries": 4,
+          "max_entries": 1,
           "form": "anime.poster",
+          "composition": "watch.p1",
           "floor_px": {"band": 210, "title": 19},
           "band_sort": ["entry.airs_at"]
         },
         {
-          "min_entries": 5,
+          "min_entries": 2,
+          "max_entries": 2,
+          "form": "anime.poster",
+          "composition": "watch.diptych",
+          "followers": false,
+          "floor_px": {"band": 210, "title": 19},
+          "band_sort": ["entry.episode"]
+        },
+        {
+          "min_entries": 3,
           "max_entries": 5,
-          "form": "anime.grid",
-          "floor_px": {"band": 160, "title": 17},
+          "form": "anime.poster",
+          "composition": "watch.p1",
+          "floor_px": {"band": 210, "title": 19},
           "band_sort": ["entry.airs_at"]
         },
         {

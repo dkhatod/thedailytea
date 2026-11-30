@@ -22,7 +22,18 @@ from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import check_accessible_layer, with_furniture
 from .composition_facts import entries_for, token_for
-from .composition_lead import band_field, band_lockup, lead_lockup, numeral, poster, sky_field
+from .composition_lead import (
+    band_field,
+    band_lockup,
+    diptych_ground,
+    diptych_lockup,
+    diptych_numeral,
+    diptych_poster,
+    lead_lockup,
+    numeral,
+    poster,
+    sky_field,
+)
 from .composition_text import furniture_text
 from .composition_types import Scene, scene_for
 from .composition_wall import wall_cover, wall_field, wall_sheet
@@ -79,6 +90,14 @@ def layer_of(primitive: object, scene: Scene) -> list[Primitive]:
         return lead_lockup(primitive, scene)
     if kind == "numeral.cut":
         return numeral(primitive, scene)
+    if kind == "diptych.ground":
+        return diptych_ground(primitive, scene)
+    if kind == "diptych.poster":
+        return diptych_poster(primitive, scene)
+    if kind == "diptych.numeral":
+        return diptych_numeral(primitive, scene)
+    if kind == "diptych.lockup":
+        return diptych_lockup(primitive, scene)
     if kind == "band.field":
         return band_field(primitive, scene)
     if kind == "band.lockup":
@@ -161,12 +180,28 @@ def render_composition(
     if on_lead:
         follower_room = max(0, room - lead_h)
         count = max(1, len(on_lead) - 1)
-        key, rows = on_lead[0]
+        key, _rows = on_lead[0]
         first = compose_named(
-            recipe.composition or "",
-            scene_for(style, direction, route, frame, rows, key, floors, len(groups), lead_h),
+            route.composition or recipe.composition or "",
+            scene_for(
+                style,
+                direction,
+                route,
+                frame,
+                [
+                    row
+                    for _, band_rows in (groups if not route.followers else on_lead)
+                    for row in band_rows
+                ],
+                key,
+                floors,
+                len(groups),
+                lead_h,
+            ),
         )
-        for index, (franchise, band_rows) in enumerate(on_lead[1:]):
+        if not route.followers:
+            rest = []
+        for index, (franchise, band_rows) in enumerate(on_lead[1:] if route.followers else ()):
             follower_h = (
                 min(follower_room // count, band_height(band_rows, floors, narrow=narrow))
                 if follower_room

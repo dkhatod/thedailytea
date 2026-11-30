@@ -127,7 +127,9 @@ class Primitive(CuratedModel):
     effects: tuple[EffectCode, ...] = ()
     #: Which edges a `bleed` claims. A field claims the left edge and the frame's
     #: width; a poster claims the top and left edges at its own honest size.
-    bleed_to: tuple[Literal["top", "left", "width"], ...] = ("left", "width")
+    bleed_to: tuple[Literal["top", "left", "right", "width"], ...] = ("left", "width")
+    #: Which half of a diptych this layer owns. A single-page block states none.
+    slot: Literal["left", "right"] | None = None
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")

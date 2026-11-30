@@ -119,6 +119,10 @@ class RungSpec(CuratedModel):
     form: FormId = Field(min_length=1, pattern=CODE)
     floor_px: dict[str, Px] = Field(default_factory=dict)
     band_sort: tuple[FactPath, ...] = ()
+    #: The named block this rung composes, when it differs from the recipe lead.
+    composition: str | None = None
+    #: Whether this rung draws follower bands after its lead block.
+    followers: bool = True
 
     @model_validator(mode="after")
     def _range_is_possible(self) -> Self:
@@ -257,7 +261,7 @@ class FormRoute(CuratedModel):
     body_source: Literal["feature_cut", "frame_body", "none"] = "none"
     #: What the rungs count. An Anime band counts its entries; a Reading front
     #: counts the printed article facts, because articles state no entries.
-    count_from: Literal["entries", "facts"] = "entries"
+    count_from: Literal["entries", "facts", "franchises"] = "entries"
     #: A recipe id from the style's `form_recipes`. Empty keeps the legacy drawer.
     drawer: str | None = Field(default=None, pattern=CODE)
     cut_role: Literal["lead", "featured", "none"] = "none"
@@ -295,7 +299,10 @@ class RouteSelection(CuratedModel):
     slots: tuple[SlotBinding, ...]
     band_sort: tuple[FactPath, ...]
     floor_px: dict[str, Px]
-    count_from: Literal["entries", "facts"] = "entries"
+    count_from: Literal["entries", "facts", "franchises"] = "entries"
+    #: The named block the selected rung composes, when it states one.
+    composition: str | None = None
+    followers: bool = True
     drawer: str | None = Field(default=None, pattern=CODE)
     cut_role: Literal["lead", "featured", "none"] = "none"
     page_owner: Literal["one_feature", "shared", "none"] = "shared"

@@ -556,6 +556,19 @@ class Style(CuratedModel):
     #: Source-specific lead and hero refusals, stated as style data.
     eligibility: EligibilityRules = Field(default_factory=EligibilityRules)
 
+    @model_validator(mode="after")
+    def _rung_blocks_exist(self) -> Self:
+        """A rung may name only a block the style states (forms.json to blocks.json)."""
+        for route in self.form_routes:
+            for index, rung in enumerate(route.rungs):
+                name = rung.composition
+                if name is not None and name not in self.blocks:
+                    raise ValueError(
+                        f"forms.json route {route.route_id} rung {index} names no block "
+                        f"`{name}` in blocks.json"
+                    )
+        return self
+
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
         key = look_id.strip().lower()

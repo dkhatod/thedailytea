@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from app.curated.contracts.block_language import Primitive as StylePrimitive
+from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 
-from .composition_facts import floor_of, token_for
+from .composition_facts import floor_of, token_for, values_for
 from .composition_text import cut_and_lines, emit, text_part
 from .composition_types import Scene
 from .errors import FlowError
@@ -474,4 +475,179 @@ def band_lockup(primitive: object, scene: Scene) -> list[Primitive]:
                 group=f"{group}:native",
             )
         )
+    return out
+
+
+def _half(scene: Scene, primitive: StylePrimitive) -> tuple[int, int, int]:
+    """Which half a layer owns, from the style row's slot."""
+    half = scene.frame.width_px // 2
+    index = 1 if primitive.slot == "right" else 0
+    return index, half, index * half
+
+
+def _franchise_of(entry: Entry) -> str:
+    return entry.series_id or entry.entry_id
+
+
+def diptych_ground(primitive: object, scene: Scene) -> list[Primitive]:
+    """One navy plane behind both posters, never a second ground authority."""
+    if not isinstance(primitive, StylePrimitive):
+        raise FlowError("a composition holds only typed primitives")
+    part = Primitive(
+        type="rule",
+        x_px=0,
+        y_px=0,
+        w_px=scene.frame.width_px,
+        h_px=scene.frame.height_px,
+        role="ground",
+        tone=primitive.tone or "stock",
+        group_id="sky:colour_field",
+    )
+    return emit(primitive, scene, part, entry=scene.rows[0])
+
+
+def diptych_poster(primitive: object, scene: Scene) -> list[Primitive]:
+    """One show's cover owns one half at its own honest pixels."""
+    if not isinstance(primitive, StylePrimitive):
+        raise FlowError("a composition holds only typed primitives")
+    index, half, x0 = _half(scene, primitive)
+    entry = scene.rows[index] if len(scene.rows) > index else scene.rows[0]
+    cover = entry.picture
+    capacity = of(cover).capacity if cover is not None else None
+    native_w = capacity.px_w if capacity is not None else None
+    native_h = capacity.px_h if capacity is not None else None
+    if cover is None or not cover.url or native_w is None or native_h is None:
+        return []
+    width = min(native_w, half)
+    height = round(width * native_h / native_w)
+    part = _picture(
+        entry,
+        cover,
+        x=x0,
+        y=0,
+        w=width,
+        h=height,
+        role="picture",
+        slot="lead",
+        franchise="",
+        group=f"franchise:{_franchise_of(entry)}",
+    )
+    return emit(primitive, scene, part, entry=entry)
+
+
+def diptych_numeral(primitive: object, scene: Scene) -> list[Primitive]:
+    """The newest aired episode of this half's show, cut from its own art."""
+    if not isinstance(primitive, StylePrimitive):
+        raise FlowError("a composition holds only typed primitives")
+    index, half, x0 = _half(scene, primitive)
+    entry = scene.rows[index] if len(scene.rows) > index else scene.rows[0]
+    narrow = scene.frame.width_px < 500
+    floors = scene.floors
+    token = token_for(scene.style, scene.route)
+    numeral = f"{entry.episode:02d}" if entry.episode is not None else ""
+    x = x0 + floor_of(floors, "diptych_numeral_x", narrow, 12)
+    y = floor_of(floors, "diptych_numeral_y", narrow, 300)
+    w = floor_of(floors, "diptych_numeral_w", narrow, 170)
+    h = floor_of(floors, "diptych_numeral_h", narrow, 120)
+    size = floor_of(floors, "diptych_numeral_size", narrow, 110)
+    picture = entry.banner or entry.picture
+    part = _text(
+        "numeral",
+        numeral,
+        x=x,
+        y=y,
+        w=min(w, half - x + x0),
+        h=h,
+        size=size,
+        cut=token.cuts["numeral"],
+        slot="lead",
+        franchise="",
+        group=f"franchise:{_franchise_of(entry)}:numeral",
+        lines=[TextLine(text=numeral, width_px=w)] if numeral else [],
+        src=picture.url if picture is not None else None,
+        tracking=-size * (token.numeral_tracking_ratio or 0.0),
+    )
+    out = emit(primitive, scene, part, entry=entry)
+    # The one crossing and one monumental mark belong to the left half; the
+    # right numeral is the same cut at half scale, not a second spectacle.
+    return [
+        primitive_part.model_copy(
+            update={
+                "form": primitive_part.form.model_copy(
+                    update={"cross": index == 0, "monumental": index == 0}
+                )
+                if primitive_part.form is not None
+                else None
+            }
+        )
+        for primitive_part in out
+    ]
+
+
+def diptych_lockup(primitive: object, scene: Scene) -> list[Primitive]:
+    """Title and meta under each half's poster, on the quiet navy field."""
+    if not isinstance(primitive, StylePrimitive):
+        raise FlowError("a composition holds only typed primitives")
+    index, half, x0 = _half(scene, primitive)
+    entry = scene.rows[index] if len(scene.rows) > index else scene.rows[0]
+    narrow = scene.frame.width_px < 500
+    floors = scene.floors
+    token = token_for(scene.style, scene.route)
+    words = values_for([entry], scene.style, scene.direction, scene.route, len(scene.rows))
+    x = x0 + floor_of(floors, "diptych_title_x", narrow, 16)
+    y = floor_of(floors, "diptych_title_y", narrow, 440)
+    size = floor_of(floors, "diptych_title_size", narrow, 16)
+    width = half - 2 * (x - x0) - 8
+    lines = _lines(str(words["entry.series"]), width, size, token.cuts["display"], 0.0, limit=2)
+    out: list[Primitive] = []
+    if index == 0:
+        out.extend(
+            text_part(
+                scene,
+                role="masthead",
+                text=str(words["label.paper.name"]),
+                x=x,
+                y=18,
+                w=width,
+                h=28,
+                size=23,
+                cut=token.cuts["display"],
+                slot="lead",
+                primitive=None,
+            )
+        )
+    out.extend(
+        text_part(
+            scene,
+            role="title",
+            text=" ".join(line.text for line in lines),
+            x=x,
+            y=y,
+            w=width,
+            h=size * len(lines) + 4,
+            size=size,
+            cut=token.cuts["display"],
+            lines=[TextLine(text=line.text, width_px=line.width_px) for line in lines],
+            franchise=_franchise_of(entry),
+            group=f"franchise:{_franchise_of(entry)}:title",
+            slot="lead",
+            primitive=None,
+        )
+    )
+    out.extend(
+        text_part(
+            scene,
+            role="label",
+            text=str(words["entry.batch"]),
+            x=x,
+            y=y + size * len(lines) + 8,
+            w=width,
+            h=12,
+            size=floors.get("lead_meta_size", 12),
+            cut=token.cuts["text"],
+            group=f"franchise:{_franchise_of(entry)}:meta",
+            slot="lead",
+            primitive=None,
+        )
+    )
     return out

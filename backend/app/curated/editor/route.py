@@ -174,6 +174,10 @@ def _count(route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry
     """The band count from the authority the route names, never from both."""
     if route.count_from == "entries":
         return len(entries)
+    if route.count_from == "franchises":
+        return len(
+            {canonical_id(entry.series_id, entry.relations) or entry.entry_id for entry in entries}
+        )
     return sum(1 for item in items if item.shape == route.shape)
 
 
@@ -273,6 +277,8 @@ def _selection(
         band_sort=rung.band_sort,
         floor_px=rung.floor_px,
         count_from=route.count_from,
+        composition=rung.composition,
+        followers=rung.followers,
         drawer=route.drawer,
         cut_role=route.cut_role,
         page_owner=route.page_owner,

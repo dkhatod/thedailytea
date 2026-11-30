@@ -173,7 +173,7 @@ def release_rows(
             (
                 one.get("y_px", 0) + one.get("h_px", 0)
                 for one in primitives
-                if one.get("role") not in ("credit", "folio")
+                if one.get("role") not in ("credit", "folio", "ground")
             ),
             default=0,
         )
