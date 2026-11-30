@@ -18,6 +18,7 @@ import json
 import pickle
 import sys
 from collections.abc import Callable, Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -153,3 +154,55 @@ def station_bundles(
         )
         for name, plan, pool in plans
     }
+
+
+def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
+    """The stated desks of one captured day, from the day's own file."""
+    from app.curated.dev.desk_provenance import named_source_desks
+    from app.curated.dev.review import CORPUS, REFETCHED
+
+    return named_source_desks(name, (REFETCHED, CORPUS))
+
+
+@cache
+def build_real_bundles(*, style: Any = None) -> dict[str, dict[str, Any]]:
+    """Every captured day as a bundle; the shared cache serves a later reader.
+
+    A call that states its own style composes under that style, since its answer
+    differs. Desk provenance lives in `desk_provenance`; this module keeps the
+    composition, not the decision about which desk a source belongs to.
+    """
+    from copy import deepcopy
+
+    from app.curated.dev.review import (
+        CORPUS,
+        MEASURED,
+        REFETCHED,
+        answer_key,
+        real_day_plans,
+    )
+    from app.curated.flow.book import cuts_for
+    from app.curated.styles import load_style
+
+    global _house
+
+    if not CORPUS.is_dir() and not REFETCHED.is_dir():
+        return {}
+    if style is None and _house is not None:
+        return deepcopy(_house)
+    house = style if style is not None else load_style()
+    bundles = station_bundles(
+        real_day_plans(),
+        paths=(CORPUS, REFETCHED, MEASURED),
+        answers=answer_key(),
+        style=house,
+        cuts=cuts_for(house),
+        desks_of=_named_source_desks,
+    )
+    if style is None:
+        _house = bundles
+    return deepcopy(bundles) if style is None else bundles
+
+
+#: The house-style bundles, composed once per process (the compose cache holds the road).
+_house: dict[str, dict[str, Any]] | None = None

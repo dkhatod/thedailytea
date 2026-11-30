@@ -33,7 +33,6 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import cache
@@ -50,12 +49,11 @@ from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_snapshot
 from app.curated.dev.desk_provenance import (
     day_source_desks,
-    named_source_desks,
     unstated_reason,
 )
 from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
 from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
-from app.curated.dev.real_cache import cached_plans, station_bundles, style_hash
+from app.curated.dev.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
@@ -151,47 +149,8 @@ def build_fixture_bundles(
     }
 
 
-def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
-    """The stated desks of one captured day, from the day's own file."""
-    return named_source_desks(name, (REFETCHED, CORPUS))
-
-
-@cache
-def _house_bundles() -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle at the house style, as the shared cache keeps them."""
-    house = load_style()
-    return station_bundles(
-        real_day_plans(),
-        paths=(CORPUS, REFETCHED, MEASURED),
-        answers=answer_key(),
-        style=house,
-        cuts=cuts_for(house),
-        desks_of=_named_source_desks,
-    )
-
-
 #: Compatibility alias: other readers import it by name from this module.
-read_house_bundles = bundle_snapshot.reader(lambda: _house_bundles())
-
-
-def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
-    """Every captured day as a bundle; the house cache serves calls without a style.
-
-    Desk provenance, including the note on an older day without a stated map, lives
-    in `desk_provenance`; the shared compose cache keeps the road once composed.
-    """
-    if not CORPUS.is_dir() and not REFETCHED.is_dir():
-        return {}
-    if style is None:
-        return deepcopy(_house_bundles())
-    return station_bundles(
-        real_day_plans(),
-        paths=(CORPUS, REFETCHED, MEASURED),
-        answers=answer_key(),
-        style=style,
-        cuts=cuts_for(style),
-        desks_of=_named_source_desks,
-    )
+read_house_bundles = bundle_snapshot.reader(build_real_bundles)
 
 
 def bundle_of(

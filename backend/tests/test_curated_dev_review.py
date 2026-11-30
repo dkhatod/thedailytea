@@ -19,7 +19,7 @@ from typing import Any, cast
 import pytest
 
 from app.curated.contracts.style import Style
-from app.curated.dev import review
+from app.curated.dev import real_cache, review
 from app.curated.dev.review import (
     BUNDLES,
     CORPUS,
@@ -91,14 +91,8 @@ def test_house_corpus_readers_get_independent_copies(
         composes.append(1)
         return deepcopy(source["a-day"])
 
-    uncached_house = review._house_bundles.__wrapped__
-
-    @cache
-    def house() -> dict[str, dict[str, Any]]:
-        # A fresh cache per test: no derived corpus survives into another reader.
-        return uncached_house()
-
-    monkeypatch.setattr(review, "_house_bundles", house)
+    # A fresh cache per test: no derived corpus survives into another reader.
+    monkeypatch.setattr(real_cache, "_house", None)
     monkeypatch.setattr(review, "build_fixture_bundles", lambda **_kwargs: {})
     monkeypatch.setattr(review, "real_day_plans", lambda: [("a-day", None, [])])
     monkeypatch.setattr(review, "bundle_of", one_compose)
