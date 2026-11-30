@@ -85,6 +85,19 @@ def test_a_stale_strip_count_does_not_make_the_pad_negative() -> None:
     assert sheet_pad(grid, sheet=(6838, 892), pages=18, height_px=844) == (8, 24)
 
 
+def test_a_phone_sheet_at_the_shooter_viewport_floor_still_crops() -> None:
+    """A short or many-page phone day must not defeat the crop at 2560x1400.
+
+    `shoot.mjs:105` states phone columns from the day's page count and `:108-112`
+    floors every viewport at 2560x1400. The pad may be wider than the CSS margin
+    on a short day; the sheet is the authority, not a plausible-margin cap.
+    """
+    one_page = {"columns": 1, "width": 390, "gap": 12}
+    seven_pages = {"columns": 7, "width": 390, "gap": 12}
+    assert sheet_pad(one_page, sheet=(2560, 1400), pages=1, height_px=844) == (1085, 278)
+    assert sheet_pad(seven_pages, sheet=(2560, 1400), pages=7, height_px=844) == (80, 278)
+
+
 def test_crop_offsets_use_the_measured_pad() -> None:
     """Page 4 of a three-column A4 sheet sits in column 0, row 1."""
     x, y, width, height = page_crop(GRID, height_px=1123, index=3, pad=(49, 24))
