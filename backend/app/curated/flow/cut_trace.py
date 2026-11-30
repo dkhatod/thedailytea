@@ -66,9 +66,7 @@ def prefix_words(cut: BodyCut, end_block: int) -> int:
             block_kind=block.kind,
             group_id=f"body:{index}",
         )
-        for block, index in zip(
-            cut.blocks[:stop], cut.block_indices[:stop], strict=True
-        )
+        for block, index in zip(cut.blocks[:stop], cut.block_indices[:stop], strict=True)
     ]
     return printed_atom_words(atoms, body_only=True)
 
@@ -148,7 +146,9 @@ def record(
         legal = [
             break_
             for break_ in state_breaks(
-                facts[feature_id].body, words_per_minute=style.words_per_minute
+                facts[feature_id].body,
+                words_per_minute=style.words_per_minute,
+                topic_shift_min=style.body_cut.topic_shift_min,
             )
             if break_.after_block == end_block
         ]
@@ -169,6 +169,19 @@ def record(
         )
     else:
         break_at = cut.break_at
+    if cut.endings and end_block in cut.endings:
+        # The page chose one of the editor's ordered endings; name its rank, never prose.
+        reason = Reason(
+            kind="layout",
+            code="cut.page_fit",
+            params={
+                "item": feature_id,
+                "ending": end_block,
+                "rank": cut.endings.index(end_block),
+                "body_words": body_words,
+                "frame_id": frame_id,
+            },
+        )
     return PrintedBody(
         edition_id=plan.edition_id,
         frame_id=frame_id,
@@ -218,7 +231,7 @@ class Ratchet:
         return Ratchet(self.breaks, end, (*self.passes, end))
 
     def legal_ends(self, upto: int | None = None) -> tuple[int, ...]:
-        """Every legal break at or before the current cap, in body order."""
+        """Every admissible end at or before the cap, in the editor's order."""
         ceiling = self.cap if upto is None else min(upto, self.cap)
         return tuple(break_ for break_ in self.breaks if break_ <= ceiling)
 
@@ -229,20 +242,56 @@ def legal_ends(
     style: Style,
     feature_id: str,
 ) -> tuple[int, ...]:
-    """The legal breaks an edited cut may end at, in body order."""
+    """The editor's good endings first; older plans fall back to every legal break."""
     cut = next(item.cut for item in plan.features if item.item_id == feature_id)
     if cut is None or cut.kind != "at_break" or cut.end_block is None:
         return ()
+    if cut.endings:
+        legal = {
+            break_.after_block
+            for break_ in state_breaks(
+                facts[feature_id].body,
+                words_per_minute=style.words_per_minute,
+                topic_shift_min=style.body_cut.topic_shift_min,
+            )
+        }
+        return tuple(end for end in cut.endings if end in legal and end <= cut.end_block)
     return tuple(
         break_.after_block
-        for break_ in state_breaks(facts[feature_id].body, words_per_minute=style.words_per_minute)
+        for break_ in state_breaks(
+            facts[feature_id].body,
+            words_per_minute=style.words_per_minute,
+            topic_shift_min=style.body_cut.topic_shift_min,
+        )
         if break_.after_block <= cut.end_block
     )
 
 
-def pass_bound(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style
-) -> int:
+def too_many_pages(plan: EditorialPlan, style: Style, pages: object) -> tuple[str, ...]:
+    """Articles whose printed body crosses more pages than the house allows."""
+    out: list[str] = []
+    for feature in plan.features:
+        if feature.cut is None or feature.cut.kind != "at_break":
+            continue
+        leader = feature.item_id == plan.lead
+        allowed = (
+            style.body_cut.lead_max_continuations if leader else style.body_cut.max_continuations
+        ) + 1
+        used = len(
+            {
+                page.n
+                for page in pages  # type: ignore[union-attr]
+                for primitive in page.primitives
+                if primitive.item_id == feature.item_id
+                and (primitive.group_id or "").startswith("body:")
+            }
+        )
+        if used > allowed:
+            out.append(feature.item_id)
+    return tuple(out)
+
+
+def pass_bound(plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style) -> int:
     """Re-composes a ratchet may need: one per legal end, plus the first paper."""
     ends = [
         len(legal_ends(plan, facts, style, feature.item_id))
@@ -258,6 +307,8 @@ def lower_caps(
     style: Style,
     caps: Mapping[str, int],
     bodies: Mapping[str, PrintedBody],
+    *,
+    allow_exhausted: bool = False,
 ) -> dict[str, int]:
     """Move each conflicting cut to the next earlier legal break; never later.
 
@@ -270,19 +321,26 @@ def lower_caps(
         if not breaks:
             continue
         feature = next(item for item in plan.features if item.item_id == item_id)
-        editor_end = (
-            feature.cut.end_block if feature.cut is not None else None
-        ) or bodies[item_id].end_block
+        editor_end = (feature.cut.end_block if feature.cut is not None else None) or bodies[
+            item_id
+        ].end_block
         cap = out.get(item_id, editor_end)
         ratchet = Ratchet(breaks, cap)
         earlier = [end for end in ratchet.legal_ends() if end < cap]
         if not earlier:
+            if allow_exhausted:
+                continue
             raise FlowError(
                 f"layout.cut.no_fit: cap {cap}, attempted end {bodies[item_id].end_block}"
             )
-        lowered = ratchet.try_end(max(earlier))
+        # An ordered list runs latest first: its next earlier entry is the first one.
+        # Old single-cut plans use the ascending body order and take the nearest break.
+        next_end = (
+            earlier[0] if tuple(breaks) == tuple(sorted(breaks, reverse=True)) else max(earlier)
+        )
+        lowered = ratchet.try_end(next_end)
         out[item_id] = lowered.cap
-    if out == dict(caps):
+    if out == dict(caps) and not allow_exhausted:
         raise FlowError("layout.cut.no_fit: no earlier legal break remains")
     return out
 
@@ -307,8 +365,7 @@ def records(
                 prim.block_index or 0
                 for page in pages  # type: ignore[union-attr]
                 for prim in page.primitives
-                if prim.item_id == feature.item_id
-                and (prim.group_id or "").startswith("body:")
+                if prim.item_id == feature.item_id and (prim.group_id or "").startswith("body:")
             ),
             default=cut.end_block or 0,
         )
@@ -321,9 +378,7 @@ def records(
             end_block=end,
             printed_words=all_words.get(feature.item_id, 0),
             body_words=body_words[feature.item_id],
-            reason=Reason(
-                kind="editor", code="cut.at_break", params={"after_block": end}
-            ),
+            reason=Reason(kind="editor", code="cut.at_break", params={"after_block": end}),
         )
     return out
 

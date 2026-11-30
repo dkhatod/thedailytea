@@ -50,6 +50,7 @@ from .pieces import (
 from .printed_body import feature_body
 from .printed_body import label as cut_label
 from .returned import with_returned
+from .row import preview_grid
 from .section_exhibits import stage_exhibits
 from .section_types import (
     SECTION_ARTICLE,
@@ -399,6 +400,7 @@ def _stream_of(
         tail is not None
         and cut is not None
         and cut.kind == "at_break"
+        and bool(cut.label_key)
         and printed_number is not None
         and total_number is not None
         and total_number.value - printed_number.value >= 1
@@ -464,9 +466,51 @@ def _stream_of(
     # Members print below the principal's whole stream (body, tail and notes), measured by
     # the furniture, never by this file: they never interrupt a piece's own parts.
     items.extend(also_items(state, feature))
+    items.extend(_preview_items(state, feature))
     items.extend(_pairing_items(state, feature))
     return items
 
+
+def _preview_items(state: Built, feature: Feature) -> list[Item]:
+    """One uniform grid after the edition's first early end, from style data."""
+    cut = feature.cut
+    if cut is None or cut.kind != "at_break":
+        return []
+    first = next(
+        (
+            one.item_id
+            for one in state.plan.features
+            if one.cut is not None and one.cut.kind == "at_break"
+        ),
+        None,
+    )
+    if first != feature.item_id:
+        return []
+    grid = state.style.body_cut.preview
+    if state.frame_id not in grid.frames:
+        return []
+    order = list(state.plan.order)
+    position = order.index(feature.item_id) if feature.item_id in order else -1
+    ids = [
+        identifier
+        for identifier in order[position + 1 :]
+        if identifier in state.facts and identifier != feature.item_id
+    ][: grid.columns * grid.rows]
+    if not ids:
+        return []
+    return [
+        gap(12),
+        preview_grid(
+            state.style,
+            state.cuts,
+            state.facts,
+            ids,
+            [state.column_width],
+            grid=grid,
+            principal=feature.item_id,
+            type_scale=state.type_scale,
+        ),
+    ]
 
 
 def _cut_numbers(
@@ -489,6 +533,7 @@ def _cut_numbers(
         plan.ledger.numbers.get(prefix + "printed"),
         plan.ledger.numbers.get(prefix + "total"),
     )
+
 
 def _card_of(state: Built, item: ItemFacts, block_name: str, *, length: bool = True) -> list[Item]:
     """The block that opens a feature's stream, and the 12 px under it (flow.js `card`).

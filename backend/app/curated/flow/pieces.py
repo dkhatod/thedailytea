@@ -12,7 +12,10 @@ The numbers — the line, the keep, whether an item may end a column — are the
 from __future__ import annotations
 
 __all__ = [
-    "item_words", "length_label", "printed_length", "reader_view_words",
+    "item_words",
+    "length_label",
+    "printed_length",
+    "reader_view_words",
 ]
 
 
@@ -102,7 +105,9 @@ def body_items(
     headline = title_key(facts.title)
     items: list[Item] = []
     before_words = 0
-    pending = pull
+    # A shorter printed body may end before the editor's pull-quote block. A quote
+    # whose source block does not print is not a quote the reader can verify.
+    pending = pull if pull is not None and pull.block < len(facts.body) else None
     for index, block in enumerate(facts.body):
         if pending is not None and before_words >= pending.at_words:
             items.extend(_pull_quote_items(style, pending, facts, cuts, measure_px, type_scale))
@@ -120,7 +125,13 @@ def body_items(
                 items.append(gap(before))
             items.extend(
                 _lines(
-                    style, index, facts, cuts, measure_px, block.text, type_scale=type_scale,
+                    style,
+                    index,
+                    facts,
+                    cuts,
+                    measure_px,
+                    block.text,
+                    type_scale=type_scale,
                     block_kind=block.kind,
                 )
             )
@@ -227,7 +238,13 @@ def _pull_quote_items(
     text = (source.text or "")[pull.begin : pull.end]
     block = BodyBlock(kind="quote", text=text, by=source.by or "", words=len(text.split()))
     item = _block_item(
-        style, block, pull.block, facts, cuts, measure_px, type_scale,
+        style,
+        block,
+        pull.block,
+        facts,
+        cuts,
+        measure_px,
+        type_scale,
         group=f"pull:{pull.block}",
     )
     return [gap(twenty_four), item, gap(twelve)]

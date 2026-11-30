@@ -26,15 +26,57 @@ class CutWindow(CuratedModel):
     max_minutes: int = Field(ge=1)
 
 
+class PreviewGrid(CuratedModel):
+    """One uniform preview block: kicker, headline, first lines, minutes."""
+
+    columns: int = Field(ge=1, le=4, description="The cells the page grid gives the block.")
+    rows: int = Field(ge=1, le=4, description="How many preview rows may follow one cut.")
+    kicker_block: str = Field(min_length=1, description="The style block for the outlet.")
+    title_block: str = Field(min_length=1, description="The style block for the headline.")
+    brief_block: str = Field(min_length=1, description="The style block for the first lines.")
+    meta_block: str = Field(min_length=1, description="The style block for the minutes.")
+    brief_lines: int = Field(ge=1, le=4, description="The brief's shared line count.")
+    gutter_px: int = Field(ge=0, description="The page grid's gutter between cells.")
+    frames: tuple[str, ...] = Field(
+        default_factory=lambda: ("a4",), description="Frames that can draw this grid."
+    )
+
+
 class CutRule(CuratedModel):
-    """The style's cut thresholds, in minutes. `medium_max_minutes` is inclusive."""
+    """The style's cut values. Every threshold here is data, never a Python literal."""
 
     short_max_minutes: int = Field(ge=1, description="The floor for a reading feature.")
-    medium_max_minutes: int = Field(ge=1, description="The largest length that prints full.")
+    medium_max_minutes: int = Field(ge=1, description="The desk's long-article boundary.")
+    full_print_max_minutes: int = Field(
+        ge=1, description="An article at or under this depth prints whole."
+    )
+    page_fit_words: int = Field(ge=1, description="A featured body's measured one-page cap.")
+    lead_page_fit_words: int = Field(ge=1, description="A lead body's measured two-page cap.")
     min_printed_minutes: int = Field(ge=1, description="The featured cut's floor.")
     max_printed_minutes: int = Field(ge=1, description="The featured cut's ceiling.")
     lead_min_printed_minutes: int = Field(ge=1, description="The lead cut's floor.")
     lead_max_printed_minutes: int = Field(ge=1, description="The lead cut's ceiling.")
+    min_printed_paragraphs: int = Field(ge=1, description="The floor: paragraphs left to read.")
+    min_printed_words: int = Field(ge=1, description="The floor: words left to read.")
+    max_continuations: int = Field(ge=0, description="Continuations allowed after the first page.")
+    lead_max_continuations: int = Field(ge=0, description="The lead's continuation allowance.")
+    candidate_cap: int = Field(ge=1, description="The editor's ordered endings this editor emits.")
+    topic_shift_min: float = Field(
+        ge=0.0, le=1.0, description="The shared-word change that counts as a new subject."
+    )
+    preview: PreviewGrid = Field(
+        default_factory=lambda: PreviewGrid(
+            columns=3,
+            rows=1,
+            kicker_block="preview-cell-kicker",
+            title_block="row-cell-title",
+            brief_block="row-cell-brief",
+            meta_block="row-cell-meta",
+            brief_lines=2,
+            gutter_px=16,
+        ),
+        description="The one preview grid that follows an early end.",
+    )
 
     @model_validator(mode="after")
     def _windows_order(self) -> Self:
@@ -49,7 +91,19 @@ class CutRule(CuratedModel):
             raise ValueError("a cut must be shorter than a medium")
         if self.lead_max_printed_minutes >= self.medium_max_minutes:
             raise ValueError("a lead cut must be shorter than a medium")
+        if self.full_print_max_minutes >= self.medium_max_minutes:
+            raise ValueError("page fit must be shorter than the desk's long boundary")
         return self
+
+    def for_role(self, role: Literal["featured", "lead"]) -> CutRule:
+        """This style's window for one role, read from the one typed window map."""
+        window = self.windows[role]
+        return self.model_copy(
+            update={
+                "min_printed_minutes": window.min_minutes,
+                "max_printed_minutes": window.max_minutes,
+            }
+        )
 
     @property
     def windows(self) -> dict[str, CutWindow]:
@@ -75,10 +129,19 @@ class CutRule(CuratedModel):
 HOUSE_RULE = CutRule(
     short_max_minutes=3,
     medium_max_minutes=15,
+    full_print_max_minutes=1,
+    page_fit_words=700,
+    lead_page_fit_words=700,
     min_printed_minutes=1,
     max_printed_minutes=2,
     lead_min_printed_minutes=2,
     lead_max_printed_minutes=3,
+    min_printed_paragraphs=3,
+    min_printed_words=250,
+    max_continuations=0,
+    lead_max_continuations=1,
+    candidate_cap=64,
+    topic_shift_min=0.02,
 )
 
 
@@ -99,10 +162,22 @@ class BodyCut(CuratedModel):
     break_at: Break | None = None
     reason: Reason
     label_key: str = ""
+    endings: tuple[Index, ...] = Field(
+        default_factory=tuple,
+        description="The editor's good endings, latest first; rank 0 is end_block.",
+    )
 
     @model_validator(mode="after")
     def _the_cut_is_whole(self) -> Self:
-        """A cut is a prefix, and an edited end is always a scored legal break."""
+        """A cut is a prefix, and its ordered endings are legal, unique and descending."""
+        if self.endings:
+            if self.kind != "at_break" or self.end_block != self.endings[0]:
+                raise ValueError("the first ending is this cut's end")
+            if len(set(self.endings)) != len(self.endings):
+                raise ValueError("an ending is stated twice")
+            if tuple(self.endings) != tuple(sorted(self.endings, reverse=True)):
+                raise ValueError("endings must run latest first")
+
         if len(self.block_indices) != len(self.blocks):
             raise ValueError("a cut's blocks and indices disagree")
         if self.kind == "full":
@@ -130,7 +205,11 @@ def cut_id(
 ) -> str:
     """The identity of a cut in one frame, from facts and style, never from prose."""
     bound = (
-        edition_id, frame_id, item_id, item_version_id, kind,
+        edition_id,
+        frame_id,
+        item_id,
+        item_version_id,
+        kind,
         "" if end_block is None else str(end_block),
         "" if break_after is None else str(break_after),
         *(str(value) for value in rule.model_dump().values()),

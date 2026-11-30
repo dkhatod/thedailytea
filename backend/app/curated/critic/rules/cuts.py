@@ -25,8 +25,7 @@ def cut(ctx: Context) -> list[RuleRow]:
             continue
         record = bodies.get(feature.item_id)
         printed_here = any(
-            primitive.item_id == feature.item_id
-            and (primitive.group_id or "").startswith("body:")
+            primitive.item_id == feature.item_id and (primitive.group_id or "").startswith("body:")
             for page in ctx.plan.pages
             for primitive in page.primitives
         )
@@ -36,6 +35,54 @@ def cut(ctx: Context) -> list[RuleRow]:
             continue
         if record.break_at is None:
             rows.append(_row("cut.at_non_break", item=feature.item_id))
+        rule = getattr(style, "body_cut", None)
+        good_endings = getattr(feature.cut, "endings", ())
+        if good_endings and record.end_block not in good_endings:
+            rows.append(
+                _row(
+                    "cut.at_non_good_end",
+                    item=feature.item_id,
+                    end=record.end_block,
+                    endings=",".join(str(end) for end in good_endings),
+                )
+            )
+        floor_words = getattr(rule, "min_printed_words", 250)
+        floor_paragraphs = getattr(rule, "min_printed_paragraphs", 3)
+        paragraphs = sum(
+            block.kind == "paragraph" and (block.words or 0) > 0
+            for block in ctx.facts[feature.item_id].body[: record.end_block + 1]
+        )
+        if record.body_words < floor_words or paragraphs < floor_paragraphs:
+            rows.append(
+                _row(
+                    "cut.below_floor",
+                    item=feature.item_id,
+                    words=record.body_words,
+                    paragraphs=paragraphs,
+                )
+            )
+        leader = feature.item_id == getattr(ctx.editorial, "lead", None)
+        allowed = (
+            getattr(rule, "lead_max_continuations", 1)
+            if leader
+            else getattr(rule, "max_continuations", 0)
+        )
+        pages = {
+            page.n
+            for page in ctx.plan.pages
+            for primitive in page.primitives
+            if primitive.item_id == feature.item_id
+            and (primitive.group_id or "").startswith("body:")
+        }
+        if len(pages) > allowed + 1:
+            rows.append(
+                _row(
+                    "cut.too_many_pages",
+                    item=feature.item_id,
+                    pages=len(pages),
+                    allowed=allowed + 1,
+                )
+            )
         if record.end_block != feature.cut.end_block and record.reason.code != (
             "layout.cut.shortened"
         ):
@@ -47,7 +94,6 @@ def cut(ctx: Context) -> list[RuleRow]:
                     frame_end=record.end_block,
                 )
             )
-        rule = getattr(style, "body_cut", None)
         leader = feature.item_id == getattr(ctx.editorial, "lead", None)
         floor = getattr(
             rule,
@@ -60,7 +106,5 @@ def cut(ctx: Context) -> list[RuleRow]:
         if record.printed_minutes != floor_quarter(record.body_words / wpm):
             rows.append(_row("cut.label_mismatch", item=feature.item_id))
         if record.body_words < floor * wpm:
-            rows.append(
-                _row("cut.teaser", item=feature.item_id, words=record.body_words)
-            )
+            rows.append(_row("cut.teaser", item=feature.item_id, words=record.body_words))
     return rows

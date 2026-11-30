@@ -20,8 +20,7 @@ from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import (
     MIN_WORDS_BEFORE,
-    PREFERRED_ORDINAL_FIRST,
-    PREFERRED_ORDINAL_LAST,
+    SCORE_TOPIC_SHIFT,
     Break,
     state_breaks,
 )
@@ -175,26 +174,30 @@ def test_a_non_positive_reading_speed_is_refused() -> None:
         state_breaks(body(para(80), para(80)), words_per_minute=0)
 
 
-# --- preference: after the second to fourth paragraph ------------------------------
+# --- preference: a change of subject, never a fixed ordinal -------------------------
 
 
-def test_the_second_to_fourth_paragraph_is_preferred() -> None:
+def test_no_fixed_ordinal_bonus_remains() -> None:
+    """The old 2-4 paragraph bonus opposed the owner's endings; no break states it."""
     blocks = body(*(para(80) for _ in range(6)))
     found = scores(factual(*blocks))
-    inside = range(PREFERRED_ORDINAL_FIRST, PREFERRED_ORDINAL_LAST + 1)
-    for ordinal in inside:
-        assert found[ordinal] > found[1], f"ordinal {ordinal} must beat the first"
-        assert found[ordinal] > found[5], f"ordinal {ordinal} must beat the fifth"
-    assert found[2] == found[3] == found[4]
-    outside = [break_ for break_ in factual(*blocks) if break_.after_block in (0, 4)]
-    assert not any("paragraph_ordinal" in codes(b) for b in outside)
+    assert found[1] == found[2] == found[3] == found[4] == found[5]
+    assert not any("paragraph_ordinal" in codes(b) for b in factual(*blocks))
 
 
-def test_an_ordinal_reason_states_the_ordinal() -> None:
-    blocks = body(*(para(80) for _ in range(3)))
-    third = next(break_ for break_ in factual(*blocks) if break_.after_block == 1)
-    ordinal = [r for r in third.reasons if r.code == "paragraph_ordinal"]
-    assert [dict(r.params) for r in ordinal] == [{"ordinal": 2}]
+def test_a_topic_shift_is_a_scored_reason() -> None:
+    """A paragraph that turns away from the next one earns the scored shift reason."""
+    blocks = body(
+        BodyBlock(kind="paragraph", text="alpha beta gamma delta. " * 20, words=80),
+        BodyBlock(kind="paragraph", text="alpha beta gamma quiet. " * 20, words=80),
+        BodyBlock(kind="paragraph", text="harbour lantern marble quiet. " * 20, words=80),
+    )
+    found = next(
+        break_ for break_ in state_breaks(blocks, words_per_minute=WPM) if break_.after_block == 1
+    )
+    shift = [reason for reason in found.reasons if reason.code == "topic_shift"]
+    assert shift and float(shift[0].params["before"]) > 0.05
+    assert found.score >= 2 * SCORE_TOPIC_SHIFT
 
 
 # --- preference: before a subhead --------------------------------------------------
