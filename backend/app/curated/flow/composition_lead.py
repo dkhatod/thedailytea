@@ -273,6 +273,61 @@ def lead_lockup(primitive: object, scene: Scene) -> list[Primitive]:
     return out
 
 
+def _numeral(
+    primitive: StylePrimitive,
+    scene: Scene,
+    *,
+    entry: Entry,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    size: int,
+    text: str,
+    line_px: int,
+    group: str,
+    cross: bool | None = None,
+) -> list[Primitive]:
+    """One number as an image: cut from its show's art, at the one place both pages draw it.
+
+    A numeral is a type role and an effect, not a primitive: the text stands on plan
+    fields the reader already draws, and `cross`/`monumental` are the page's one spectacle
+    (one per sheet, judged by `validate_form_marks`). `cross=None` leaves the mark as the
+    form stamped it; a diptych states which half may cross.
+    """
+    token = token_for(scene.style, scene.route)
+    picture = entry.banner or entry.picture
+    part = _text(
+        "numeral",
+        text,
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+        size=size,
+        cut=token.cuts["numeral"],
+        slot="lead",
+        franchise="",
+        group=group,
+        lines=[TextLine(text=text, width_px=line_px)] if text else [],
+        src=picture.url if picture is not None else None,
+        tracking=-size * (token.numeral_tracking_ratio or 0.0),
+    )
+    out = emit(primitive, scene, part, entry=entry)
+    if cross is None:
+        return out
+    return [
+        part_out.model_copy(
+            update={
+                "form": part_out.form.model_copy(update={"cross": cross, "monumental": cross})
+                if part_out.form is not None
+                else None
+            }
+        )
+        for part_out in out
+    ]
+
+
 def numeral(primitive: object, scene: Scene) -> list[Primitive]:
     """One numeral, cut from the art, crossing the lead band's edge."""
 
@@ -282,7 +337,7 @@ def numeral(primitive: object, scene: Scene) -> list[Primitive]:
     narrow = scene.frame.width_px < 500
     floors = scene.floors
     token = token_for(scene.style, scene.route)
-    numeral = str(scene.values["entry.episode"])
+    text = str(scene.values["entry.episode"])
     x = floor_of(floors, "numeral_x", narrow, 100 if narrow else 350)
     y = floor_of(floors, "numeral_y", narrow, 330 if narrow else 360)
     w = floor_of(floors, "numeral_w", narrow, 280 if narrow else 400)
@@ -290,28 +345,19 @@ def numeral(primitive: object, scene: Scene) -> list[Primitive]:
     size = int(
         floors.get("phone_numeral_size" if narrow else "numeral_size", 250 if narrow else 300)
     )
-    picture = entry.banner or entry.picture
-    part = _text(
-        "numeral",
-        numeral,
+    return _numeral(
+        primitive,
+        scene,
+        entry=entry,
         x=x,
         y=y,
         w=w,
         h=h,
         size=size,
-        cut=token.cuts["numeral"],
-        slot="lead",
-        franchise="",
+        text=text,
+        line_px=int(w * (token.numeral_width_share or 1.0)),
         group=f"franchise:{scene.franchise}:numeral",
-        lines=(
-            [TextLine(text=numeral, width_px=int(w * (token.numeral_width_share or 1.0)))]
-            if numeral
-            else []
-        ),
-        src=picture.url if picture is not None else None,
-        tracking=-size * (token.numeral_tracking_ratio or 0.0),
     )
-    return emit(primitive, scene, part, entry=entry)
 
 
 def band_field(primitive: object, scene: Scene) -> list[Primitive]:
@@ -543,45 +589,25 @@ def diptych_numeral(primitive: object, scene: Scene) -> list[Primitive]:
     entry = scene.rows[index] if len(scene.rows) > index else scene.rows[0]
     narrow = scene.frame.width_px < 500
     floors = scene.floors
-    token = token_for(scene.style, scene.route)
-    numeral = f"{entry.episode:02d}" if entry.episode is not None else ""
+    text = f"{entry.episode:02d}" if entry.episode is not None else ""
     x = x0 + required_floor(floors, "diptych_numeral_x", narrow)
-    y = required_floor(floors, "diptych_numeral_y", narrow)
     w = required_floor(floors, "diptych_numeral_w", narrow)
-    h = required_floor(floors, "diptych_numeral_h", narrow)
-    size = required_floor(floors, "diptych_numeral_size", narrow)
-    picture = entry.banner or entry.picture
-    part = _text(
-        "numeral",
-        numeral,
-        x=x,
-        y=y,
-        w=min(w, half - x + x0),
-        h=h,
-        size=size,
-        cut=token.cuts["numeral"],
-        slot="lead",
-        franchise="",
-        group=f"franchise:{_franchise_of(entry)}:numeral",
-        lines=[TextLine(text=numeral, width_px=w)] if numeral else [],
-        src=picture.url if picture is not None else None,
-        tracking=-size * (token.numeral_tracking_ratio or 0.0),
-    )
-    out = emit(primitive, scene, part, entry=entry)
     # The one crossing and one monumental mark belong to the left half; the
     # right numeral is the same cut at half scale, not a second spectacle.
-    return [
-        primitive_part.model_copy(
-            update={
-                "form": primitive_part.form.model_copy(
-                    update={"cross": index == 0, "monumental": index == 0}
-                )
-                if primitive_part.form is not None
-                else None
-            }
-        )
-        for primitive_part in out
-    ]
+    return _numeral(
+        primitive,
+        scene,
+        entry=entry,
+        x=x,
+        y=required_floor(floors, "diptych_numeral_y", narrow),
+        w=min(w, half - x + x0),
+        h=required_floor(floors, "diptych_numeral_h", narrow),
+        size=required_floor(floors, "diptych_numeral_size", narrow),
+        text=text,
+        line_px=w,
+        group=f"franchise:{_franchise_of(entry)}:numeral",
+        cross=index == 0,
+    )
 
 
 def diptych_lockup(primitive: object, scene: Scene) -> list[Primitive]:
