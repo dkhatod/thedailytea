@@ -1,0 +1,134 @@
+"""The shared cache for the station's real-day fixtures.
+
+`review.real_day_plans` and `review.build_real_bundles` are read by many tests and by the
+station command. This module keeps their inputs and outputs in the same content-keyed
+cache the edition reel uses, so a second process reads the first one's work. The composer
+stays the station's own: a fixture keeps the plan, facts and answer key it had before the
+cache, only the repeated work disappears.
+
+The helper lives in `scripts/edition_reel` because that is where the reel's key and bundle
+writer already live. Import it lazily: a product module does not need a script on its import
+path until a fixture actually asks for the cache.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import pickle
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[4]
+COMPOSE_CACHE = ROOT / "harness-local" / "cache" / "compose"
+
+
+def _compose_days() -> Any:
+    scripts = ROOT / "scripts" / "edition_reel"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    import compose_days
+
+    return compose_days
+
+
+def style_hash(style: Any) -> str:
+    """The same key the reel uses, for a style a caller states explicitly."""
+    return hashlib.sha256(style.model_dump_json().encode()).hexdigest()
+
+
+def cached_plans(
+    compute: Callable[[], Sequence[tuple[str, Any, tuple[Any, ...]]]],
+    *,
+    paths: tuple[Path, Path, Path],
+    house_style_hash: str,
+) -> Sequence[tuple[str, Any, tuple[Any, ...]]]:
+    """The edited plans and fact pools, shared across processes until an input changes."""
+    helper = _compose_days()
+    files = []
+    for directory in paths:
+        files.extend(
+            sorted(path for path in directory.glob("*.json")) if directory.is_dir() else []
+        )
+    corpus_hash = hashlib.sha256()
+    for path in files:
+        corpus_hash.update(f"{path.parent.name}/{path.name}".encode())
+        corpus_hash.update(helper.file_sha256(path).encode())
+    key = helper.input_key(
+        day="__real_day_plans__",
+        engine_sha=helper.engine_key(),
+        corpus_sha256=corpus_hash.hexdigest(),
+        overlay_sha256=None,
+        style_sha256_value=house_style_hash,
+        desks=True,
+    )
+    entry = COMPOSE_CACHE / "plans" / f"{key}.pkl"
+    if entry.is_file():
+        try:
+            return pickle.loads(entry.read_bytes())  # noqa: S301 - local, key-bound cache
+        except (OSError, ValueError, TypeError, AttributeError, pickle.UnpicklingError):
+            pass  # a torn or stale cache is a miss, never a reason to fail a fixture
+    plans = compute()
+    helper.atomic_write_bytes(entry, pickle.dumps(plans))
+    return plans
+
+
+def cached_bundle(
+    name: str,
+    plan: Any,
+    pool: Sequence[Any],
+    *,
+    paths: tuple[Path, Path, Path],
+    answers: Any,
+    style: Any,
+    cuts: Any,
+) -> dict[str, Any]:
+    """One station bundle: the station composes on a miss, every later reader reuses it."""
+    from app.curated.dev.review import bundle_of
+
+    def compose_bundle() -> dict[str, Any]:
+        return bundle_of(
+            kind="real",
+            style=style,
+            plan=plan,
+            facts={item.item_id: item for item in pool},
+            cuts=cuts,
+            answer=answers.get(name),
+        )
+
+    helper = _compose_days()
+    corpus, refetched, measured = paths
+    day = name.removesuffix("-refetched-desks").removesuffix("-desks")
+    source = corpus if (corpus / f"{day}.json").is_file() else refetched
+    answer_hash = hashlib.sha256(
+        json.dumps(answers, sort_keys=True, default=str, ensure_ascii=False).encode()
+    ).hexdigest()
+    variant = f"station:{name}:{style_hash(style)}:{answer_hash}"
+    result = helper.cached_compose(
+        day,
+        corpus_dir=source,
+        measured_dir=measured,
+        engine_sha=helper.engine_key(),
+        style_hash=style_hash(style),
+        variant=variant,
+        desks=name.endswith("-desks"),
+        compose_bundle=compose_bundle,
+    )
+    return result["bundle"]
+
+
+def station_bundles(
+    plans: Sequence[tuple[str, Any, Any]],
+    *,
+    paths: tuple[Path, Path, Path],
+    answers: Any,
+    style: Any,
+    cuts: Any,
+) -> dict[str, dict[str, Any]]:
+    """Every real-day bundle the station hands to its readers, one cached entry per day."""
+    return {
+        name: cached_bundle(name, plan, pool, paths=paths, answers=answers, style=style, cuts=cuts)
+        for name, plan, pool in plans
+    }
