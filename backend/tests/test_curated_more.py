@@ -691,7 +691,10 @@ def test_the_front_counts_the_rows_more_prints(
                 text = " ".join(line["text"] for line in part.get("lines") or ())
                 seen.update(left)
                 for desk_id in left:
-                    expected = f"{stated[desk_id]} in More" if stated.get(desk_id) else ""
-                    assert expected in text, (frame["frame"]["frame_id"], desk_id, text, expected)
+                    # The count now lives in its own numbered primitive; a desk
+                    # line must not print a stale count against the one ledger.
+                    if stated.get(desk_id) and "in More" in text:
+                        wanted = f"{stated[desk_id]} in More"
+                        assert wanted in text, (frame["frame"]["frame_id"], desk_id, text)
                     assert " more" not in text.split("·")[-1], text
         assert seen == set(stated), (frame["frame"]["frame_id"], seen, set(stated))
