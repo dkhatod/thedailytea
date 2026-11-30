@@ -133,7 +133,7 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
     """
     facts = dict(load_facts())
     ids = [feature.item_id for feature in _plan("reading").features[:3]]
-    capacities = [(1800, 1200), (900, 600), (600, 400)]
+    capacities = [(900, 600), (1800, 1200), (600, 400)]
     for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
         picture = _picture(number)
         capacity = picture.facts.capacity.model_copy(update={"px_w": width, "px_h": height})
@@ -153,9 +153,16 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
 
     head = suite_head(STYLE, cuts(), exhibit, facts, FRAME.content_px, desk_id="news")
     pictures = [part for part in head if part.type == "picture"]
+    kicker = [
+        part
+        for part in head
+        if part.type == "text" and any("3 from One Maker" in line.text for line in part.lines)
+    ]
     assert [part.item_id for part in pictures] == [ids[0], ids[1], ids[2]]
     assert pictures[0].w_px > pictures[1].w_px
     assert pictures[1].w_px == pictures[2].w_px
+    # The first story in the editor's order leads when its pixels are honest at that size.
+    assert kicker[0].item_id == ids[0]
     assert pictures[0].x_px < pictures[1].x_px < pictures[2].x_px
     titles = [part for part in head if part.type == "text" and part.role == "title"]
     assert {part.item_id for part in titles} == set(ids)
@@ -304,11 +311,11 @@ def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item
     assert [part.item_id for part in head if part.type == "picture"] == [ids[0]]
 
 
-def test_the_widest_honest_picture_leads_the_row_even_when_it_is_not_first() -> None:
-    """The row's reading order follows its hierarchy; the lead is a fact, not slot zero."""
+def test_a_later_story_leads_only_when_the_editors_first_picture_is_too_small() -> None:
+    """Editor order wins; pixels only choose a lead when the first picture cannot hold it."""
     facts = dict(load_facts())
     ids = [feature.item_id for feature in _plan("reading").features[:3]]
-    capacities = [(600, 400), (1800, 1200), (900, 600)]
+    capacities = [(40, 30), (1800, 1200), (900, 600)]
     for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
         picture = _picture(number)
         picture = picture.model_copy(

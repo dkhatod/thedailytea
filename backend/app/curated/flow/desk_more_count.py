@@ -1,21 +1,75 @@
-"""Restate one desk line after More is cut: how many of its rows the back page prints.
+"""Restate one desk line after More is cut: what the section really prints.
 
 The front and the desk heads are composed before More exists, so their detail line states
-no such count at first. This pass reads the back page's own ledger key and re-measures the
-same words in the same face. One owner, one phrase; the unprinted rest is never named.
+the desk's held count and its sitting. This pass reads the pages the reader gets, counts
+the distinct items printed on that desk's pages, prices them from their own ledger keys,
+and re-measures the same words in the same face. One owner, one phrase; the unprinted rest
+is named once from More's own key.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from math import ceil
 
-from app.curated.contracts.editorial import Ledger
+from app.curated.contracts.editorial import Ledger, LedgerNumber
+from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut, break_lines
 
 from .errors import FlowError
+
+SKIPPED_ROLES = frozenset({"cover", "contents", "colophon"})
+
+
+def _pages_by_desk(pages: Sequence[Page]) -> dict[str, set[int]]:
+    """Which page numbers belong to which desk, from the groups the pages print."""
+    by_desk: dict[str, set[int]] = defaultdict(set)
+    for page in pages:
+        if page.role in SKIPPED_ROLES or str(page.section) == "more":
+            continue
+        for primitive in page.primitives:
+            group = primitive.group_id or ""
+            if group.startswith("desk:"):
+                by_desk[group.split(":", 2)[1]].add(page.n)
+            elif group.startswith("rundown:desk:"):
+                by_desk[group.split(":", 3)[2]].add(page.n)
+    return by_desk
+
+
+def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int]]) -> set[str]:
+    """Distinct items on one desk's pages, including a clean preview grid's cells."""
+    if page.n not in pages_by_desk.get(desk_id, set()):
+        return set()
+    return {
+        primitive.item_id
+        for primitive in page.primitives
+        if primitive.item_id
+        and primitive.type != "picture"
+        and not (primitive.group_id or "").startswith(("more:", "note:", "desk:"))
+    }
+
+
+def _template_of(
+    part: Primitive, style: Style, held: str, minutes: str
+) -> tuple[str, str]:
+    """The style's own desk-detail template and the words it first printed.
+
+    A desk opener can carry a format name before the detail, so the rendered
+    template is a substring of the line rather than the whole line.
+    """
+    current = " ".join(line.text for line in part.lines)
+    for key, template in style.labels.items():
+        if not key.startswith("desk.detail.") or "{n}" not in template:
+            continue
+        probe = (
+            template.replace("{n}", held).replace("{minutes}", minutes).replace("{in_more}", "")
+        )
+        if probe and probe in current:
+            return template, probe
+    raise FlowError(f"no desk detail template prints `{current}`")
 
 
 def restated_details(
@@ -24,36 +78,89 @@ def restated_details(
     ledger: Ledger,
     cuts: Mapping[str, Cut],
 ) -> list[Page]:
-    """Add More's count to the desk lines that carry a `desk.<id>.left` ledger number.
+    """Restate a desk's count and minutes from what its pages print, then add More's count.
 
     A desk with no rows in More keeps its line without a trailing phrase; a line with no
-    such marker (the cover's own desk line) is left alone.
+    `desk.<id>.left` marker (the cover's own desk line) is left alone.
     """
     words = style.labels.get("desk.in_more", " · {n} in More")
+    by_desk = _pages_by_desk(pages)
+    printed: dict[str, set[str]] = defaultdict(set)
+    for page in pages:
+        for desk_id in by_desk:
+            printed[desk_id].update(_printed_items(page, desk_id, by_desk))
+
     out: list[Page] = []
     for page in pages:
         parts: list[Primitive] = []
         for part in page.primitives:
-            ids = [
+            desks = [
                 number.key[len("desk.") : -len(".left")]
                 for number in part.numbers
                 if number.key.startswith("desk.") and number.key.endswith(".left")
             ]
+            if not desks or part.type != "text" or not part.size_px or not part.line_px:
+                parts.append(part)
+                continue
             counts = [
                 number
-                for desk_id in ids
+                for desk_id in desks
                 if (number := ledger.numbers.get(f"more.desk.{desk_id}")) is not None
                 and number.value
             ]
-            if not counts or part.type != "text" or not part.size_px or not part.line_px:
-                parts.append(part)
-                continue
             cut = cuts.get(part.cut or "")
             if cut is None:
                 raise FlowError(f"the desk line states an unknown cut `{part.cut}`")
-            text = " ".join(line.text for line in part.lines) + "".join(
-                words.replace("{n}", str(int(number.value))) for number in counts
-            )
+            numbers = [number for number in part.numbers if number.key.endswith(".left")]
+            text = " ".join(line.text for line in part.lines)
+            for desk_id in desks:
+                ids = tuple(sorted(printed[desk_id]))
+                shown = float(len(ids))
+                minutes = sum(
+                    ledger.numbers[f"item.{item_id}.printed"].value
+                    for item_id in ids
+                    if f"item.{item_id}.printed" in ledger.numbers
+                )
+                held = next(
+                    (number for number in part.numbers if number.key == f"desk.{desk_id}.held"),
+                    None,
+                )
+                before = next(
+                    (
+                        number
+                        for number in part.numbers
+                        if number.key == f"desk.{desk_id}.printed"
+                    ),
+                    None,
+                )
+                if held is None or before is None:
+                    continue
+                template, old_words = _template_of(
+                    part,
+                    style,
+                    str(int(held.value)),
+                    format_minutes(before.value),
+                )
+                shown_key = f"desk.{desk_id}.shown"
+                minutes_key = f"desk.{desk_id}.shown_minutes"
+                ledger.numbers[shown_key] = LedgerNumber(
+                    key=shown_key, value=shown, unit="items", sitting_minutes=60, item_ids=ids
+                )
+                ledger.numbers[minutes_key] = LedgerNumber(
+                    key=minutes_key,
+                    value=minutes,
+                    unit="minutes",
+                    sitting_minutes=60,
+                    item_ids=ids,
+                )
+                numbers.extend([ledger.numbers[shown_key], ledger.numbers[minutes_key]])
+                new_words = (
+                    template.replace("{n}", str(int(shown)))
+                    .replace("{minutes}", format_minutes(minutes))
+                    .replace("{in_more}", "")
+                )
+                text = text.replace(old_words, new_words)
+            text += "".join(words.replace("{n}", str(int(number.value))) for number in counts)
             lines = break_lines(
                 text,
                 cut,
@@ -68,7 +175,7 @@ def restated_details(
                             TextLine(text=line.text, width_px=ceil(line.width_px)) for line in lines
                         ],
                         "height_px": len(lines) * part.line_px,
-                        "numbers": [*part.numbers, *counts],
+                        "numbers": [*numbers, *counts],
                     }
                 )
             )

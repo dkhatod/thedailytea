@@ -42,10 +42,11 @@ def suite_head(
 ) -> list[Part]:
     """One row of stories: each picture bound to its own headline, with a real lead.
 
-    The story whose own pixels are widest takes the large frame and display title; the
-    others are smaller units with their own headline, deck and minutes. The shares and the
-    two blocks come from the style, so a designer can flip the hierarchy to equal cells.
-    A picture with no stated pixels draws no frame: its story still prints as words.
+    The editor's highest-ranked story takes the large frame when its own pixels hold that
+    size; pixel area only chooses a different lead when that picture cannot. The others
+    are smaller units with their own headline, deck and minutes. Shares and blocks come
+    from style, so a designer can flip the hierarchy to equal cells. A picture with no
+    stated pixels draws no frame: its story still prints as words.
     """
     ids = exhibit.item_ids
     narrow = width_px < WIDE_MIN_PX
@@ -64,10 +65,23 @@ def suite_head(
         size = of(picture).capacity
         return size.px_w * size.px_h if size.px_w and size.px_h else 0
 
-    # The lead is a fact, never index zero: the widest honest picture owns the row.
+    # `suite_exhibit` walks the desk's plan order, so item_ids[0] is the editor's
+    # highest-ranked story. A picture honest at the lead's width keeps that rank.
     sizes = [capacity(picture) for picture in exhibit.pictures]
-    lead_index = max(range(len(ids)), key=lambda index: sizes[index])
-    if not any(sizes):
+    lead_width = round(width_px * lead_share)
+    honest = [
+        index
+        for index, picture in enumerate(exhibit.pictures)
+        if (of(picture).capacity.px_w or 0) >= lead_width
+        and (of(picture).capacity.px_h or 0) > 0
+    ]
+    if honest:
+        lead_index = honest[0]
+    elif any(sizes):
+        # No picture can hold the lead cell honestly: the largest one loses least by
+        # being drawn smaller, and pixels break the tie the editor's order cannot.
+        lead_index = max(range(len(ids)), key=lambda index: sizes[index])
+    else:
         lead_index = 0
 
     first = facts[ids[0]]
