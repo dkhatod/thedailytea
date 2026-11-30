@@ -27,7 +27,9 @@
       "meta_block": "row-cell-meta",
       "brief_lines": 2,
       "gutter_px": 16,
-      "frames": ["a4"]
+      "frames": [
+        "a4"
+      ]
     }
   },
   "sections": {
@@ -236,8 +238,18 @@
     }
   ],
   "picture_tolerances": {
-    "detail": {"max_factor": 1.0, "treatments": []},
-    "ground": {"max_factor": 1.6, "treatments": ["plane_art", "scrim", "numeral_fill"]}
+    "detail": {
+      "max_factor": 1.0,
+      "treatments": []
+    },
+    "ground": {
+      "max_factor": 1.6,
+      "treatments": [
+        "plane_art",
+        "scrim",
+        "numeral_fill"
+      ]
+    }
   },
   "fit": {
     "moves": [
@@ -257,8 +269,7 @@
       {
         "step": 3,
         "code": "fit.edition_scale",
-        "params": {
-        }
+        "params": {}
       },
       {
         "step": 4,
@@ -399,5 +410,109 @@
   "release_batches": {
     "min_count": 6,
     "max_hours": 48
-  }
+  },
+  "main_openers": [
+    {
+      "opener_id": "wide",
+      "predicates": [
+        {
+          "path": "picture.present",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "picture.aspect",
+          "op": "gte",
+          "value": 1.5
+        }
+      ],
+      "picture_columns": [
+        0,
+        1
+      ],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
+    {
+      "opener_id": "tall",
+      "predicates": [
+        {
+          "path": "picture.present",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "picture.aspect",
+          "op": "lt",
+          "value": 1.5
+        }
+      ],
+      "picture_columns": [
+        0
+      ],
+      "body_columns": [
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "column",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
+    {
+      "opener_id": "type",
+      "predicates": [
+        {
+          "path": "picture.present",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "picture_columns": [],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "display",
+      "deck_scale": "large",
+      "measure": "generous",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
+    {
+      "opener_id": "shared",
+      "predicates": [
+        {
+          "path": "earned_pages",
+          "op": "gte",
+          "value": 2
+        }
+      ],
+      "picture_columns": [],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.8,
+      "max_pages": 2
+    }
+  ]
 }

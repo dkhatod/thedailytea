@@ -43,6 +43,7 @@ from .common import (
 )
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
+from .form_route import FormPredicate
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
@@ -411,6 +412,44 @@ class EndPanel(CuratedModel):
     own_page_form: Annotated[str, Field(pattern=r"^(band|stack|back)$")] = "back"
 
 
+
+
+class MainPredicate(CuratedModel):
+    """One typed test on the measured subject a main opener may claim."""
+
+    path: Literal["picture.present", "picture.aspect", "earned_pages"]
+    op: Literal["eq", "gte", "lt", "present", "absent"]
+    value: float | bool | None = None
+
+    @model_validator(mode="after")
+    def _value_agrees(self) -> Self:
+        if self.op in ("present", "absent") and self.value is not None:
+            raise ValueError("a presence predicate carries no value")
+        if self.op in ("eq", "gte", "lt") and self.value is None:
+            raise ValueError("a comparison predicate needs a value")
+        return self
+
+
+class MainOpener(CuratedModel):
+    """One opener row: when it applies, and the geometry it prints.
+
+    Python reads ordered rows and facts. It never branches on `opener_id`. A fifth row is
+    style data; a bad row names this file, its key and the fix in the loader's error.
+    """
+
+    opener_id: str = Field(min_length=1)
+    predicates: tuple[MainPredicate, ...] = Field(min_length=1)
+    picture_columns: tuple[int, ...] = ()
+    body_columns: tuple[int, ...] = (0, 1)
+    head_scale: str = "normal"
+    deck_scale: str = "normal"
+    measure: str = "columns"
+    drop_cap: bool = True
+    gutter_px: int = Field(default=16, ge=0)
+    target_fill: float = Field(default=0.9, ge=0, le=1)
+    max_pages: int = Field(default=2, ge=1, le=2)
+
+
 class Pages(CuratedModel):
     """The page order, and the rules for the pages that are not sections."""
 
@@ -496,6 +535,8 @@ class Style(CuratedModel):
     #: print; the fit search cannot change either number.
     words_per_minute: int = Field(default=238, ge=1)
     body_cut: CutRule = Field(description="The one style key that prices a cut.")
+    #: Ordered opener rows. The first row whose predicates hold opens a main.
+    main_openers: tuple[MainOpener, ...] = Field(default_factory=tuple)
     labels: dict[str, str] = Field(
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",

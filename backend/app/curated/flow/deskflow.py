@@ -40,7 +40,8 @@ from .errors import FlowError
 from .pieces import block_item, item_words
 from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, make_section
-from .sections import _article, _flush_notices, _lead, _mixed, _notices, _ordered, _place
+from .feature_sections import _article, _lead, _ordered
+from .sections import _flush_notices, _mixed, _notices, _place
 
 
 def build_desks(state: Built) -> None:

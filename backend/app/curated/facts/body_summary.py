@@ -15,6 +15,9 @@ from .words import block_words
 
 _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 
+#: A leading label is the feed's furniture, never the publisher's sentence.
+DECK_LABEL = re.compile(r"^\s*(?:TL;DR|Summary|Abstract)\s*[:—\-]\s*", re.IGNORECASE)
+
 
 DeckEdits = tuple[tuple[BodyEditKind, str], ...]
 
@@ -52,6 +55,11 @@ def deck_with_edits(
     text = " ".join(prose(summary).split())
     if not text:
         return None, ()
+    label = DECK_LABEL.match(text)
+    label_edit: DeckEdits = ()
+    if label:
+        label_edit = (("chrome", text[: label.end()]),)
+        text = text[label.end() :]
     if (
         page_chrome(text)
         or polluted(text)
@@ -62,14 +70,14 @@ def deck_with_edits(
     ):
         # The same structural furniture tests `brief` uses on a row: a summary that is
         # only a channel plug or a control cannot become a short entry's one sentence.
-        return None, (("chrome", text),)
+        return None, label_edit or (("chrome", text),)
     tail = crumb_suffix(text)
     if tail:
         trimmed = text[: text.rfind(tail)].rstrip(" \t\u2014\u2013-|")
         if not trimmed:
-            return None, (("chrome", text),)
-        return trimmed, (("chrome", tail),)
-    return text, ()
+            return None, label_edit or (("chrome", text),)
+        return trimmed, (*label_edit, ("chrome", tail))
+    return text, label_edit
 
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:

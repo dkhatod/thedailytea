@@ -111,7 +111,7 @@ def make_plan(
             route_override=route_override,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
-    features = select(edition, cadence=table, cut_rule=cut_rule)
+    features = select(edition, cadence=table, cut_rule=cut_rule, words_per_minute=words_per_minute)
     # The lead is chosen from pre-cut features: a cut can never elect the item it lengths.
     pre_lead = eligible_leads(features)[0].item_id if features else None
     cuts, refused, kept = _cut_features(

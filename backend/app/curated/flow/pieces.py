@@ -80,6 +80,7 @@ def body_items(
     type_scale: TypeScale | None = None,
     drawn: set[str] | None = None,
     pull: PullQuote | None = None,
+    drop_cap: bool = False,
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3).
 
@@ -97,6 +98,10 @@ def body_items(
     pull-quote). An `in_place` pull-quote prints where it already stands, and nothing repeats.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
+    cap_index = next(
+        (index for index, block in enumerate(facts.body) if block.kind == "paragraph" and block.text),
+        None,
+    ) if drop_cap else None
     # A story prints its title once on a spread. A source's article repeats its own H1 as the
     # body's first heading — with the publication year dropped and the case folded — so the
     # page would set the title a second time under the card that already printed it (the
@@ -134,6 +139,7 @@ def body_items(
                     block.text,
                     type_scale=type_scale,
                     block_kind=block.kind,
+                    block_name="body-dropcap" if index == cap_index else None,
                 )
             )
         elif block.kind in ("heading", "quote"):
@@ -427,6 +433,7 @@ def _lines(
     type_scale: TypeScale | None = None,
     *,
     block_kind: BlockKind | None = None,
+    block_name: str | None = None,
 ) -> list[Item]:
     """A block's words as one item per line, so a column can break between any two lines.
 
@@ -436,7 +443,7 @@ def _lines(
     """
     parts = render(
         style,
-        style.body_blocks[kind],
+        block_name or style.body_blocks[kind],
         BlockContext(
             values={"block.text": text, "block.by": ""},
             item=facts,

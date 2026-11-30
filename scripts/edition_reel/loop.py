@@ -230,7 +230,88 @@ def check_rows(
                     midword.append(f"p{number} {last[-28:]}")
         if len(hues) > 1:
             multi_accent.append(number)
+    bodies = plan.get("printed_bodies", {})
+    short_bodies = [
+        item_id[:8]
+        for item_id, body in bodies.items()
+        if body.get("body_words", 0) < (body.get("cut") or {}).get("body_words", 0)
+    ]
+    reading_pages = [
+        page
+        for page in plan.get("pages", [])
+        if page.get("section") in ("lead", "article", "exhibit", "briefing")
+    ]
+    first_reading = reading_pages[0] if reading_pages else None
+    has_main = bool(
+        first_reading
+        and any(
+            str(primitive.get("group_id") or "").startswith("body:")
+            and primitive.get("role") == "body"
+            for primitive in first_reading.get("primitives", [])
+        )
+    )
+    no_cut = any(
+        finding.get("code") == "main.no_legal_cut" for finding in plan.get("findings", [])
+    )
+    fill_fail: list[str] = []
+    frame = next(
+        (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
+    )
+    if frame is not None:
+        top = frame.margin_top_px
+        foot = frame.height_px - frame.margin_bottom_px
+        for page in plan.get("pages", []):
+            body_parts = [
+                primitive
+                for primitive in page.get("primitives", [])
+                if str(primitive.get("group_id") or "").startswith("body:")
+                and primitive.get("role") == "body"
+            ]
+            if not body_parts:
+                continue
+            bottom = max(
+                primitive.get("y_px", 0) + primitive.get("h_px", 0) for primitive in body_parts
+            )
+            if (bottom - top) / max(1, foot - top) < 0.8:
+                fill_fail.append(f"p{page.get('n', 0)}")
+    printed_minutes = sum(
+        float(body.get("printed_minutes", {}).get("value", 0) or 0) for body in bodies.values()
+    )
+    read_minutes = float(
+        plan.get("ledger", {}).get("numbers", {}).get("edition.read", {}).get("value", 0) or 0
+    )
+    binding = [
+        str(finding.get("code", ""))
+        for finding in plan.get("findings", [])
+        if str(finding.get("code", "")).startswith("picture_binding.")
+    ]
     return [
+        {
+            "check": "main_depth",
+            "status": "FAIL" if short_bodies else "PASS",
+            "detail": ", ".join(short_bodies[:5]) or "every printed body reaches its chosen cut",
+        },
+        {
+            "check": "main_opens",
+            "status": "FAIL" if first_reading and not (has_main or no_cut) else "PASS",
+            "detail": f"first reading page p{first_reading.get('n', 0) if first_reading else '-'}"
+            + ("" if has_main or no_cut else " has no main"),
+        },
+        {
+            "check": "main_fill",
+            "status": "FAIL" if fill_fail else "PASS",
+            "detail": ", ".join(fill_fail[:5]) or "every main's last page fills 80% or shares",
+        },
+        {
+            "check": "minutes_truth",
+            "status": "FAIL" if abs(printed_minutes - read_minutes) > 1 else "PASS",
+            "detail": f"printed {printed_minutes:.2f} vs edition.read {read_minutes:.2f}",
+        },
+        {
+            "check": "picture_binding",
+            "status": "FAIL" if binding else "PASS",
+            "detail": ", ".join(binding[:3]) or binding and "unbound picture" or "critic found no unbound picture",
+        },
         {
             "check": "text_contrast_aa",
             "status": "FAIL" if below else "PASS",

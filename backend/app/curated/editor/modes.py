@@ -132,14 +132,20 @@ def mode_of(
     return "full"
 
 
-def read_cost(item: ItemFacts, mode: Mode) -> int:
-    """Whole minutes the selector reserves for an item, not what the ledger prints.
+def read_cost(
+    item: ItemFacts, mode: Mode, *, cut: Any = None, words_per_minute: int = 238
+) -> int:
+    """Whole minutes the selector reserves for what the paper will show.
 
-    The source's stated length is the estimate's reservation. Pricing a 200-word brief at
-    `ceil(words / 238)` would reserve one minute for it, so 49 briefs would each become a
-    feature and break the cast of equals (DK0405). The exact printed cost lives in the
-    ledger; this budget never prints.
+    A feature with a chosen cut costs its cut, never the source's full length (owner, 30 Nov).
+    Without a cut — a notice, or a pre-cut candidate — the source's stated length remains the
+    estimate, so a 200-word brief does not become a one-minute feature (DK0405).
     """
-    if mode == "notice" or item.length is None or item.length.unit != "read":
+    if mode == "notice":
+        return 0
+    if cut is not None:
+        body_words = getattr(cut, "body_words", 0)
+        return max(1, int(round(body_words / max(1, words_per_minute)))) if body_words else 0
+    if item.length is None or item.length.unit != "read":
         return 0
     return item.length.value

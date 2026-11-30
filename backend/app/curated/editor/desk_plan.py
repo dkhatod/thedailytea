@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
@@ -20,6 +20,8 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words
+
+from .cut import choose_cut
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
@@ -81,7 +83,7 @@ def _select_desks(
     sitting = SITTING_MINUTES[edition.preset.time]
     # §14.4: room weights, the clamped day factor and the 60% cap decide the shares.
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
-    all_features = select(edition, coverage=coverage, cut_rule=cut_rule)
+    all_features = select(edition, coverage=coverage, cut_rule=cut_rule, words_per_minute=words_per_minute)
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
@@ -99,6 +101,7 @@ def _select_desks(
                     replace(edition, pool=[item]),
                     coverage=coverage,
                     cut_rule=cut_rule,
+                    words_per_minute=words_per_minute,
                 )
                 if item is not None
                 else []
@@ -123,7 +126,7 @@ def _select_desks(
     if edition.preset.articles == "full":
         row_words = sum(printed_words(item, "notice") for item in edition.pool)
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
-    spent[lead_desk] = read_cost(lead.item, lead.mode)
+    spent[lead_desk] = read_cost(lead.item, lead.mode, cut=_printed_cut(lead, cut_rule, words_per_minute), words_per_minute=words_per_minute)
     for desk in DESK_IDS:
         budget = min(
             max(0, sitting - sum(spent.values())),
@@ -139,9 +142,10 @@ def _select_desks(
             penalties=variety_penalties(chosen, candidates),
             coverage=coverage,
             cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
         )
         chosen.extend(selected)
-        spent[desk] += sum(read_cost(p.item, p.mode) for p in selected)
+        spent[desk] += sum(read_cost(p.item, p.mode, cut=_printed_cut(p, cut_rule, words_per_minute), words_per_minute=words_per_minute) for p in selected)
     remaining = sitting - sum(spent.values())
     # Offer the pool to each desk's next best candidate, one at a time.
     while remaining > 0:
@@ -164,6 +168,7 @@ def _select_desks(
                 penalties=variety_penalties(chosen, pool),
                 coverage=coverage,
                 cut_rule=cut_rule,
+                words_per_minute=words_per_minute,
             )
             if options and (
                 options[0].mode != "notice"
@@ -173,7 +178,7 @@ def _select_desks(
         if not offers:
             break
         desk, placement = _best_offer(offers)
-        cost = read_cost(placement.item, placement.mode)
+        cost = read_cost(placement.item, placement.mode, cut=_printed_cut(placement, cut_rule, words_per_minute), words_per_minute=words_per_minute)
         chosen.append(placement)
         spent[desk] += cost
         remaining -= cost
@@ -242,6 +247,13 @@ def capped_briefs(
         for group in groups
     ]
     return [group for group in kept if group.item_ids], dict(dropped), caps
+
+
+def _printed_cut(placement: Any, cut_rule: CutRule, words_per_minute: int) -> Any:
+    """One cut per placement, priced from the words the paper will show."""
+    if placement.mode != "full":
+        return None
+    return choose_cut(placement.item, cut_rule.for_role("featured"), words_per_minute)
 
 
 def make_desk_plan(

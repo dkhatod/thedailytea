@@ -230,7 +230,8 @@
     "more.note.held_by_fitter": "Kept when the page ran out of room.",
     "more.continuation.lead_max_px": "150",
     "more.head.lead_px": "6",
-    "more.head.above_px": "24"
+    "more.head.above_px": "24",
+    "credit.aggregator_sources": "hnrss,reddit"
   },
   "reason_text": {
     "cut.full": {
