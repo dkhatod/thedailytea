@@ -125,9 +125,7 @@ async def main() -> int:
     now = datetime.now(UTC)
     described: list[tuple[str, set[str], str | None, bool]] = []
     for card in scanner.cards:
-        items = plugin.module.extract_events(
-            "<ul>" + card + "</ul>", now, FALLBACK_ZONE
-        )
+        items = plugin.module.extract_events("<ul>" + card + "</ul>", now, FALLBACK_ZONE)
         started = items[0]["payload"].get("starts_at") if items else None
         past = bool(started and datetime.fromisoformat(str(started)) < now - ITEM_TIME_GRACE)
         location = _location_text(card)

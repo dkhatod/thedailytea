@@ -221,8 +221,19 @@ def test_a_full_column_shares_its_leftover_room_between_its_gaps() -> None:
     the edition-wide search read the wrong slack (nopix, reading and morning's page counts).
     """
     poured = at(
-        section(box(350), gap(12), box(350), gap(12), box(350), gap(12), box(350),
-                gap(12), box(350), gap(12), box(350)),
+        section(
+            box(350),
+            gap(12),
+            box(350),
+            gap(12),
+            box(350),
+            gap(12),
+            box(350),
+            gap(12),
+            box(350),
+            gap(12),
+            box(350),
+        ),
         section(box(24)),
     )
     page = poured.pages[0]
@@ -337,19 +348,22 @@ def test_a_rundown_group_name_keeps_two_rows() -> None:
     """
     from app.curated.flow.columns import need
 
-    poured = at(section(), Section(
-        name="rundown",
-        section_id="rundown",
-        items=(),
-        groups=(
-            SectionGroup(
-                label="To read",
-                rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(6)),
-                head=lambda n: box(36, group_id="rundown:read"),
+    poured = at(
+        section(),
+        Section(
+            name="rundown",
+            section_id="rundown",
+            items=(),
+            groups=(
+                SectionGroup(
+                    label="To read",
+                    rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(6)),
+                    head=lambda n: box(36, group_id="rundown:read"),
+                ),
             ),
+            head_of=lambda n: (),
         ),
-        head_of=lambda n: (),
-    ))
+    )
     assert poured.pages, "the rundown pours"
     run = next(one for one in _sections_of("heavy") if one.name == "rundown")
     head = run.groups[0].head(3)
@@ -618,12 +632,12 @@ def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> No
         "the item fits a page of its own, so no page records a limit"
     )
     second = poured.pages[1]
-    assert min(p.y_px for p in second.primitives if p.role != "folio") == (
-        frame().margin_top_px
-    ), "the stream opens the new page at the flow's top"
-    assert not [
-        p for p in second.primitives if p.lines and p.lines[0].text == "head"
-    ], "the head printed once, on the page it stands on"
+    assert min(p.y_px for p in second.primitives if p.role != "folio") == (frame().margin_top_px), (
+        "the stream opens the new page at the flow's top"
+    )
+    assert not [p for p in second.primitives if p.lines and p.lines[0].text == "head"], (
+        "the head printed once, on the page it stands on"
+    )
 
 
 def test_a_section_with_only_a_header_never_prints_a_page() -> None:
@@ -657,8 +671,17 @@ def test_a_page_does_not_end_with_a_short_rule_stub() -> None:
         height_px=16,
         lines=(TextLine(text="A sentence.", width_px=70),),
     )
-    rule_part = Part(type="rule", role="rule", tone="ink", cut="", size_px=0, line_px=0,
-                     w_px=306, height_px=1, y_px=16)
+    rule_part = Part(
+        type="rule",
+        role="rule",
+        tone="ink",
+        cut="",
+        size_px=0,
+        line_px=0,
+        w_px=306,
+        height_px=1,
+        y_px=16,
+    )
     item = box_of([text_part, rule_part])
     pages = at(section(item))
     assert pages.pages

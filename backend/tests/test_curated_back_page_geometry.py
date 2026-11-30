@@ -64,9 +64,7 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
                     assert any(part.alt == END_MARK for part in page.primitives), page.n
                 continue
             content = [
-                part
-                for part in page.primitives
-                if part.role != "folio" and part.alt != END_MARK
+                part for part in page.primitives if part.role != "folio" and part.alt != END_MARK
             ]
             if content:
                 empty = min(folio.y_px for folio in folios) - max(

@@ -1,4 +1,5 @@
 """Build the fictional experimental reader into an isolated local directory."""
+
 from __future__ import annotations
 
 import argparse

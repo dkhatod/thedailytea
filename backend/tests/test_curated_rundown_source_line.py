@@ -123,9 +123,7 @@ def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_ro
     ]
     first_y = min(row.y_px for row in rows)
     head = [
-        part
-        for part in page.primitives
-        if part.role in ("title", "deck") and part.y_px < first_y
+        part for part in page.primitives if part.role in ("title", "deck") and part.y_px < first_y
     ]
     assert head
     gap = first_y - max(part.y_px + part.h_px for part in head)

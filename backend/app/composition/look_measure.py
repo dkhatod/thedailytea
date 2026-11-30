@@ -99,9 +99,7 @@ def contents_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
     return lines * LINE_LEADING_PX + ENTRY_GAP_PX
 
 
-def pointer_entries(
-    facets: Sequence[Facets], width_px: int, spec: TypeSpec
-) -> tuple[Facets, ...]:
+def pointer_entries(facets: Sequence[Facets], width_px: int, spec: TypeSpec) -> tuple[Facets, ...]:
     """The pointers a reader is handed: each headline clipped to `POINTER_MAX_LINES`.
 
     A pointer headline is bounded at two lines (`docs/page-contract.md` §3), the rows it prints in

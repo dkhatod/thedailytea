@@ -82,9 +82,7 @@ def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
         if isinstance(route_id, str) and route_id:
             routes.setdefault(
                 route_id, {"route_id": route_id, "reason_codes": [], "forms": [], "rungs": []}
-            )["reason_codes"].extend(
-                str(reason.get("code")) for reason in route.get("reasons", [])
-            )
+            )["reason_codes"].extend(str(reason.get("code")) for reason in route.get("reasons", []))
         for reason in route.get("reasons", []):
             reasons.append(
                 _reason(
@@ -104,9 +102,7 @@ def routes_report(bundle: dict[str, Any], frame_id: str) -> dict[str, Any]:
         )
         if form.get("form") and form["form"] not in chosen["forms"]:
             chosen["forms"].append(form["form"])
-        chosen["reason_codes"].extend(
-            str(reason.get("code")) for reason in form.get("reasons", [])
-        )
+        chosen["reason_codes"].extend(str(reason.get("code")) for reason in form.get("reasons", []))
         for reason in form.get("reasons", []):
             reasons.append(
                 _reason(

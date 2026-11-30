@@ -35,7 +35,9 @@ PLACEHOLDERS = [
     "https://cdn.arstechnica.net/wp-content/themes/ars-v9/public/images/firework-loading.gif",
     "https://example.test/wp-content/uploads/comment-placeholder.png",
 ]
-PHOTOGRAPH = "https://cdn.arstechnica.net/wp-content/uploads/2024/06/huang_computex_2024-1152x648.jpg"
+PHOTOGRAPH = (
+    "https://cdn.arstechnica.net/wp-content/uploads/2024/06/huang_computex_2024-1152x648.jpg"
+)
 
 
 def body_of(*urls: str) -> list[dict[str, object]]:

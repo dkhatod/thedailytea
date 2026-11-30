@@ -96,9 +96,7 @@ def printed_atom_words(atoms: Iterable[WordAtom], *, body_only: bool = False) ->
     )
 
 
-def printed_words(
-    item: ItemFacts, mode: Mode, cut: BodyCut | int | None = None
-) -> int:
+def printed_words(item: ItemFacts, mode: Mode, cut: BodyCut | int | None = None) -> int:
     """The words this item puts on the page: its line plus its printed body.
 
     A feature's body is exactly the editor's cut; a row or a notice prints no body.
@@ -113,7 +111,6 @@ def printed_words(
             else sum(block.words or 0 for block in item.body)
         )
     return line + body
-
 
 
 def largest_remainder(total: int, weights: Mapping[str, float]) -> dict[str, int]:
@@ -156,9 +153,7 @@ FRONT_INDEX_GROUPS = (
 )
 
 
-def printed_words_by_item(
-    pages: Iterable[Page], *, body_only: bool = False
-) -> dict[str, int]:
+def printed_words_by_item(pages: Iterable[Page], *, body_only: bool = False) -> dict[str, int]:
     """The one definition of the words an item printed on the paper.
 
     The ledger prices these atoms, the critic sums them, and the truth probe counts

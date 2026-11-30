@@ -28,8 +28,16 @@ async def test_editor_receives_source_membership(monkeypatch: pytest.MonkeyPatch
     profile = curated_compose.Profile(
         id=profile_id, user_id=user_id, name="Paper", layout={}, schedule={}
     )
-    source = curated_compose.Source(source_id=source_id, name="News", alias="news", priority=3,
-                                    tags=(), desk="local")
-    await service.editorial(profile=profile, now=now, day=now.date(), edition_id=uuid4(),
-                            facts={}, sources=[source], cut_rule=HOUSE_RULE)
+    source = curated_compose.Source(
+        source_id=source_id, name="News", alias="news", priority=3, tags=(), desk="local"
+    )
+    await service.editorial(
+        profile=profile,
+        now=now,
+        day=now.date(),
+        edition_id=uuid4(),
+        facts={},
+        sources=[source],
+        cut_rule=HOUSE_RULE,
+    )
     assert captured[0].source_desks == {str(source_id): "local"}

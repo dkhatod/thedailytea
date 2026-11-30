@@ -302,9 +302,7 @@ def test_the_cover_offers_the_top_weighted_piece_from_any_section() -> None:
     items = [facts(f"a{i}", minutes=size, ways=2) for i, size in enumerate((1, 2, 5, 9))]
     plan = edit(edition(*items, preset=PRESETS["Weekend"]))
     features = {feature.item_id: feature for feature in plan.features}
-    assert features[plan.lead or ""].weight == max(
-        feature.weight for feature in plan.features
-    )
+    assert features[plan.lead or ""].weight == max(feature.weight for feature in plan.features)
 
 
 def test_a_pictured_notice_opens_a_thin_day_before_a_short_read() -> None:
@@ -356,7 +354,6 @@ def test_an_item_below_the_feature_floor_is_a_rundown_line() -> None:
     short = facts("short", minutes=2, source="src2", creator="Bo Lee")
     plan = edit(edition(piece, short))
     assert [feature.item_id for feature in plan.features] == ["piece"]
-
 
 
 def test_the_feature_floor_measures_reading_not_watching() -> None:

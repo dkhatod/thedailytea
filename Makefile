@@ -45,6 +45,7 @@ export REEL_TESTS := scripts/edition_reel/tests
 
 verify-fast:
 	uv run ruff check .
+	uv run ruff format --check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font

@@ -84,7 +84,6 @@ from app.services.sources import (
 router = APIRouter(prefix="/v1", tags=["sources"], dependencies=[Depends(require_same_origin)])
 
 
-
 def _channels(tags: list[str]) -> list[str]:
     """The reader's channels: every tag the paper did not set itself."""
     return [tag for tag in tags if tag.casefold() not in RESERVED_TAGS]

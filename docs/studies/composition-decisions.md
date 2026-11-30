@@ -233,6 +233,7 @@ Plan:
 ```python
 # scripts/check_decision_consumers.py  (the seed; ~40 lines, no dependency)
 import ast, pathlib, re, sys
+
 SURFACES = {  # surface -> (module, symbol)
     "sequence": ("backend/app/composition/intent/pages.py", "plan_sequence"),
     "reserve published": ("backend/app/composition/intent/furniture.py", "table"),
@@ -241,7 +242,7 @@ SURFACES = {  # surface -> (module, symbol)
 sources = [p for d in ("backend/app", "scripts") for p in pathlib.Path(d).rglob("*.py")]
 for surface, (module, symbol) in SURFACES.items():
     hits = [p for p in sources if re.search(rf"\b{symbol}\b", p.read_text())]
-    if [str(p) for p in hits] in ([], [module]):          # the definition is not a consumer
+    if [str(p) for p in hits] in ([], [module]):  # the definition is not a consumer
         print(f"NO CONSUMER  {surface}: {symbol} ({module})")
 ```
 

@@ -29,10 +29,7 @@ class SourcePluginRepo(BaseRepository):
         if not source_ids:
             return {}
         rows = await self.session.execute(
-            text(
-                "SELECT id, plugin_id FROM sources"
-                " WHERE user_id = :user_id AND id = ANY(:ids)"
-            ),
+            text("SELECT id, plugin_id FROM sources WHERE user_id = :user_id AND id = ANY(:ids)"),
             {"user_id": self.user_id, "ids": list(source_ids)},
         )
         return {row["id"]: row["plugin_id"] for row in rows.mappings()}

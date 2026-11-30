@@ -94,9 +94,9 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
         update={
             "primitives": [
                 *composed.pages[0].primitives,
-                composed.pages[0].primitives[0].model_copy(
-                    update={"item_id": "member", "group_id": "rundown:news:member"}
-                ),
+                composed.pages[0]
+                .primitives[0]
+                .model_copy(update={"item_id": "member", "group_id": "rundown:news:member"}),
             ]
         }
     )

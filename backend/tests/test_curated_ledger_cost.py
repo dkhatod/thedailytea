@@ -106,7 +106,9 @@ def test_every_items_estimate_prices_the_editor_cut() -> None:
         estimate = plan.ledger.numbers[key].value
         actual = settled.number(key).value
         assert abs(estimate - actual) <= printed_minutes(10, wpm), (
-            feature.item_id, estimate, actual
+            feature.item_id,
+            estimate,
+            actual,
         )
 
 
@@ -114,8 +116,6 @@ def test_a_desks_estimated_printed_minutes_are_its_items_not_its_room() -> None:
     """The printed key names the sum of the item estimates, not the 30-minute room."""
     plan, _ = _sitting()
     desk = next(d for d in plan.desks if d.desk_id == "news")
-    items = sum(
-        plan.ledger.numbers[f"item.{item_id}.printed"].value for item_id in desk.item_ids
-    )
+    items = sum(plan.ledger.numbers[f"item.{item_id}.printed"].value for item_id in desk.item_ids)
     assert plan.ledger.numbers["desk.news.printed"].value == pytest.approx(items)
     assert plan.ledger.numbers["desk.news.room"].value == pytest.approx(30)

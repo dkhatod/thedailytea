@@ -252,9 +252,7 @@ def test_an_alias_read_in_another_module_is_a_consumer(sweep: Any, project: Path
     assert "target" not in report, report
 
 
-def test_a_name_reached_through_getattr_is_uncertain_not_dead(
-    sweep: Any, project: Path
-) -> None:
+def test_a_name_reached_through_getattr_is_uncertain_not_dead(sweep: Any, project: Path) -> None:
     """Q101 §3: resolution cannot see through a string, so it says so instead of guessing."""
     report = _report(
         sweep,

@@ -222,9 +222,7 @@ async def test_a_picture_url_that_names_another_item_is_refused(
     await session.commit()
     await auth(client, session, user)
     cached(OTHER, 480, b"resized-480")
-    response = await client.get(
-        f"/v1/items/{item_id}/picture", params={"url": OTHER, "width": 480}
-    )
+    response = await client.get(f"/v1/items/{item_id}/picture", params={"url": OTHER, "width": 480})
     assert response.status_code == 404, "the neighbour holds it, this item does not"
     assert neighbour is not None
 
@@ -238,9 +236,7 @@ async def test_another_readers_item_has_no_picture(
     item_id = await item_with_picture(session, owner)
     await auth(client, session, stranger)
     cached(HELD, 480, b"resized-480")
-    response = await client.get(
-        f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480}
-    )
+    response = await client.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 480})
     assert response.status_code == 404
 
 
@@ -251,9 +247,7 @@ async def test_a_url_the_item_does_not_hold_is_a_404(
     user = await make_user(session)
     item_id = await item_with_picture(session, user)
     await auth(client, session, user)
-    response = await client.get(
-        f"/v1/items/{item_id}/picture", params={"url": OTHER, "width": 960}
-    )
+    response = await client.get(f"/v1/items/{item_id}/picture", params={"url": OTHER, "width": 960})
     assert response.status_code == 404
 
 

@@ -67,9 +67,7 @@ async def client(database: Database, session: AsyncSession) -> AsyncIterator[htt
     await session.commit()
 
 
-async def auth_cookie(
-    client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID
-) -> None:
+async def auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = tokens.new_session_token()
     await session.execute(
         text(
@@ -103,5 +101,3 @@ async def paper(
         )
     await session.commit()
     return profile
-
-

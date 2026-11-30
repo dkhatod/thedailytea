@@ -157,9 +157,7 @@ def test_the_style_states_its_version_and_the_reader_chooses_the_look() -> None:
     option = next(one for one in STYLE.options if one.option_id == "look")
     assert option.default == "paper"
     # Watch is a department plane named by `labels['plane.watch.look']`, not a reader choice.
-    assert option.values == [
-        look.look_id for look in STYLE.looks if look.look_id != "watch"
-    ]
+    assert option.values == [look.look_id for look in STYLE.looks if look.look_id != "watch"]
 
 
 def test_gold_furniture_reads_on_both_stocks() -> None:

@@ -29,7 +29,7 @@ def _code_label(code: str, params: dict[str, Any]) -> str:
 def _routes_table(report: dict[str, Any] | None) -> str:
     """One compact, generic table of what fired; no route name lives here."""
     if report is None:
-        return "<div class=\"routes\">no route witness</div>"
+        return '<div class="routes">no route witness</div>'
     lines: list[str] = []
     routes = report.get("routes") or []
     if routes:
@@ -41,23 +41,21 @@ def _routes_table(report: dict[str, Any] | None) -> str:
                 f"<td>{_esc(codes)}</td></tr>"
             )
         table = (
-            "<table class=\"routes\"><thead><tr><th>route</th><th>form</th>"
-            "<th>reason codes</th></tr></thead><tbody>"
-            + "".join(lines)
-            + "</tbody></table>"
+            '<table class="routes"><thead><tr><th>route</th><th>form</th>'
+            "<th>reason codes</th></tr></thead><tbody>" + "".join(lines) + "</tbody></table>"
         )
     else:
-        table = "<div class=\"routes\">no route fired</div>"
+        table = '<div class="routes">no route fired</div>'
     refusal = report.get("refusal")
     if refusal:
         if isinstance(refusal, dict):
             text = _code_label(str(refusal.get("code", "refused")), dict(refusal.get("params", {})))
         else:
             text = str(refusal)
-        table += f"<div class=\"routes refusal\">refusal: {_esc(text)}</div>"
+        table += f'<div class="routes refusal">refusal: {_esc(text)}</div>'
     reasons = report.get("refusal_reasons") or []
     if reasons:
-        table += f"<div class=\"routes refusal\">reason: {_esc(', '.join(reasons))}</div>"
+        table += f'<div class="routes refusal">reason: {_esc(", ".join(reasons))}</div>'
     return table
 
 
@@ -143,8 +141,7 @@ def build_index(
     for row in diff_rows:
         by_day.setdefault(str(row.get("day")), []).append(row)
     cards = "\n".join(
-        _card(day, by_day.get(day["day"], []), codes, routes.get(day["day"], {}))
-        for day in days
+        _card(day, by_day.get(day["day"], []), codes, routes.get(day["day"], {})) for day in days
     )
     totals = [float(day.get("timings", {}).get("total", 0.0)) for day in days]
     peak = max(totals, default=1.0) or 1.0

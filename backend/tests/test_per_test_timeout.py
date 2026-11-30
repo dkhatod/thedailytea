@@ -43,9 +43,7 @@ def test_a_stuck_test_fails_and_names_itself() -> None:
 def test_a_slow_marked_test_is_allowed_to_run() -> None:
     """The slow marker is the explicit allowance: live-network work is not a fast gate."""
     result = _run(
-        "import time\nimport pytest\n\n"
-        "@pytest.mark.slow\n"
-        "def test_slow():\n    time.sleep(1.2)\n"
+        "import time\nimport pytest\n\n@pytest.mark.slow\ndef test_slow():\n    time.sleep(1.2)\n"
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

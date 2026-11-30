@@ -1,4 +1,5 @@
 """Choose the section and head for an editorial feature."""
+
 from __future__ import annotations
 
 from app.curated.contracts.editorial import Feature

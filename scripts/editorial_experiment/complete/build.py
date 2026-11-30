@@ -1,4 +1,5 @@
 """Build the image-aware fictional edition into a caller-selected directory."""
+
 from __future__ import annotations
 
 import argparse

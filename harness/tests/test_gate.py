@@ -137,8 +137,15 @@ def test_task_new_can_pin_a_base_other_than_head(harness_repo: Path) -> None:
     assert _git(harness_repo, "rev-parse", "HEAD") != pinned
 
     result = _run(
-        harness_repo, "task", "new", "--id", "TASK-0002", "--title", "pinned",
-        "--base", pinned[:12],
+        harness_repo,
+        "task",
+        "new",
+        "--id",
+        "TASK-0002",
+        "--title",
+        "pinned",
+        "--base",
+        pinned[:12],
     )
     assert result.returncode == 0, result.stderr
     task_file = next(harness_repo.glob("harness/tasks/active/TASK-0002-*.md"))
@@ -146,9 +153,7 @@ def test_task_new_can_pin_a_base_other_than_head(harness_repo: Path) -> None:
 
 
 def test_task_new_refuses_an_unknown_base(harness_repo: Path) -> None:
-    result = _run(
-        harness_repo, "task", "new", "--id", "TASK-0002", "--base", "deadbeefdeadbeef"
-    )
+    result = _run(harness_repo, "task", "new", "--id", "TASK-0002", "--base", "deadbeefdeadbeef")
     assert result.returncode == 2
     assert "--base" in result.stderr
     assert list(harness_repo.glob("harness/tasks/active/TASK-0002-*.md")) == []

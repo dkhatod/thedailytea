@@ -45,6 +45,8 @@ def _exporter():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.export
+
+
 MOCKUPS = ROOT / "docs" / "mockups" / "curated-edition"
 FRAGMENTS = ROOT / "backend" / "app" / "curated" / "styles" / "magazine"
 GENERATED = MOCKUPS / "tokens.generated.css"

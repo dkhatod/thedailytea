@@ -67,9 +67,7 @@ def probe(tmp_path: Path, script: str, *, runner_args: tuple[str, ...] = ()) -> 
         timeout=60,
         check=False,
     )
-    lines = [
-        line for line in result.stdout.splitlines() if line.startswith("PROBE_JSON=")
-    ]
+    lines = [line for line in result.stdout.splitlines() if line.startswith("PROBE_JSON=")]
     assert lines, result.stdout + result.stderr
     return {
         **json.loads(lines[-1].removeprefix("PROBE_JSON=")),
@@ -128,9 +126,7 @@ def test_importing_cli_loads_no_adapter_module(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("runner_args", [(), ("--runner", "pytest")])
-def test_pytest_run_loads_no_adapter_module(
-    tmp_path: Path, runner_args: tuple[str, ...]
-) -> None:
+def test_pytest_run_loads_no_adapter_module(tmp_path: Path, runner_args: tuple[str, ...]) -> None:
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT, runner_args=runner_args)
     assert result["rc"] == 0, result["stderr"] + result["stdout"]
@@ -266,9 +262,7 @@ def test_default_run_root_is_inside_repo_and_ignored(tmp_path: Path) -> None:
     root = Path(result["root"])
     assert root == ROOT / ".cache" / "tdt-visibility" / "runs"
     assert root.is_relative_to(ROOT)
-    assert result["before"] == result["after"], (
-        "probing run_root must not create the run root"
-    )
+    assert result["before"] == result["after"], "probing run_root must not create the run root"
     ignored = subprocess.run(
         ["git", "-C", str(ROOT), "check-ignore", "-q", ".cache/tdt-visibility/runs"],
         capture_output=True,
@@ -462,9 +456,7 @@ def test_vitest_renderer_from_vendored_modules_is_self_contained(
     tmp_path: Path,
 ) -> None:
     make_repo(tmp_path)
-    result = probe(
-        tmp_path, LIBRARY_SCRIPT, runner_args=(str(tmp_path / "library-run"),)
-    )
+    result = probe(tmp_path, LIBRARY_SCRIPT, runner_args=(str(tmp_path / "library-run"),))
     assert "renderer=v3" in result["text"]
     assert result["loaded"] == [
         "tdt_test_visibility.vitest",

@@ -64,9 +64,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
     discovery_path = ctx.run_path / "native" / "vitest-list.json"
     outcome_path = ctx.run_path / "native" / "vitest.json"
     junit_path = ctx.run_path / "native" / "vitest.junit.xml"
-    discovery = _read(
-        discovery_path, issues, lambda: parse_list(discovery_path, ctx.cwd)
-    )
+    discovery = _read(discovery_path, issues, lambda: parse_list(discovery_path, ctx.cwd))
     outcome = (
         _read(outcome_path, issues, lambda: parse_json(outcome_path, ctx.cwd))
         if mode == "execute"
@@ -97,12 +95,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
     if ctx.open_phases and not killed:
         issues.append("open_phase")
     reconciled = None
-    if (
-        discovery is not None
-        and outcome is not None
-        and junit is not None
-        and mode == "execute"
-    ):
+    if discovery is not None and outcome is not None and junit is not None and mode == "execute":
         reconciled = reconcile(
             discovery,
             outcome,
@@ -154,9 +147,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
             "file": unit["file"],
             "line": unit["line"],
             "reason_code": unit["reason_code"],
-            "fingerprint": vt_fingerprint(
-                unit["unit_key"], "unit", unit["reason_code"]
-            ),
+            "fingerprint": vt_fingerprint(unit["unit_key"], "unit", unit["reason_code"]),
         }
         for unit in units
         if unit["status"] == "not_run"
@@ -166,9 +157,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
     first_failure = _first_failure(units, unhandled)
     attempts = {"observable": False, "retry_bound": bound, "values": None}
     timing_unknown = (
-        ["attempts"]
-        if bound > 0 or any(unit["status"] == "flaky" for unit in units)
-        else []
+        ["attempts"] if bound > 0 or any(unit["status"] == "flaky" for unit in units) else []
     )
     return {
         "schema": 1,
@@ -212,9 +201,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
         },
         "diagnostics": {
             "unhandled_errors": unhandled,
-            "native_roles": [
-                entry["role"] for entry in manifest.get("native_files", [])
-            ],
+            "native_roles": [entry["role"] for entry in manifest.get("native_files", [])],
         },
         "renderer": {"version": "3"},
         "binding_id": manifest.get("binding_id"),
@@ -279,9 +266,7 @@ def _verdict(
     return "green"
 
 
-def _first_failure(
-    units: list[dict[str, Any]], unhandled: int
-) -> dict[str, Any] | None:
+def _first_failure(units: list[dict[str, Any]], unhandled: int) -> dict[str, Any] | None:
     if unhandled:
         return {
             "file": "",
@@ -300,9 +285,7 @@ def _first_failure(
                 "code": unit["reason_code"],
                 "params": {"unit_key": unit["unit_key"]},
             },
-            "fingerprint": vt_fingerprint(
-                unit["unit_key"], "test", unit["reason_code"]
-            ),
+            "fingerprint": vt_fingerprint(unit["unit_key"], "test", unit["reason_code"]),
         }
     return None
 
@@ -323,9 +306,7 @@ def _last_open(ctx: VitestContext) -> dict[str, Any] | None:
         "file": "",
         "line": None,
         "reason": {"kind": "phase", "code": code, "params": {}},
-        "fingerprint": vt_fingerprint(
-            str(event.get("phase_id") or ""), "phase", "open"
-        ),
+        "fingerprint": vt_fingerprint(str(event.get("phase_id") or ""), "phase", "open"),
     }
 
 
@@ -351,8 +332,7 @@ def _binding(
         "input_hashes": ctx.manifest.get("input_hashes", {}),
         "vitest": {
             "discovery_digest": vitest.get("discovery_digest"),
-            "key_digest": vitest.get("key_digest")
-            or (discovery.key_digest if discovery else None),
+            "key_digest": vitest.get("key_digest") or (discovery.key_digest if discovery else None),
             "test_file_digests": vitest.get("test_file_digests", {}),
             "versions_digest": vitest.get("versions_digest")
             or versions_digest(vitest.get("versions", {})),
@@ -362,9 +342,7 @@ def _binding(
     }
 
 
-def _timing(
-    units: list[dict[str, Any]], discovery: Any, unknown: list[str]
-) -> dict[str, Any]:
+def _timing(units: list[dict[str, Any]], discovery: Any, unknown: list[str]) -> dict[str, Any]:
     ranked = sorted(units, key=lambda unit: unit["duration_ms"], reverse=True)[:10]
     return {
         "setup_ms": 0,

@@ -96,9 +96,7 @@ async def test_another_readers_edition_has_no_plan(session: AsyncSession) -> Non
     _, edition_id = await edition(session, user_id=owner)
     await EditionPagePlanRepo(session, user_id=owner).add(edition_id=edition_id, plans={"a4": PLAN})
     assert (
-        await EditionPagePlanRepo(session, user_id=other).read(
-            edition_id=edition_id, frame_id="a4"
-        )
+        await EditionPagePlanRepo(session, user_id=other).read(edition_id=edition_id, frame_id="a4")
         is None
     )
 

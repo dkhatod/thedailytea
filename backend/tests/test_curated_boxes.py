@@ -139,9 +139,8 @@ def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
             for page in plan["pages"]
             for primitive in page["primitives"]
             if primitive["x_px"] < (0 if page.get("section") == "cover" else left)
-            or primitive["x_px"] + primitive["w_px"] > (
-                width if page.get("section") == "cover" else right
-            )
+            or primitive["x_px"] + primitive["w_px"]
+            > (width if page.get("section") == "cover" else right)
             if not (primitive["y_px"] + primitive["h_px"] <= frame["frame"]["margin_top_px"])
             if primitive["role"] != "folio"
         ]

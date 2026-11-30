@@ -168,8 +168,7 @@ def test_an_equal_reading_tie_prefers_the_substantial_piece() -> None:
         facts("piece", minutes=8, source="src2", creator="Bea"),
     ]
     assert [
-        placement.item.item_id
-        for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+        placement.item.item_id for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
     ] == [
         "piece",
         "crumb",
@@ -183,8 +182,7 @@ def test_notices_keep_their_own_tie_break() -> None:
         facts("short", kind="video", minutes=3, source="src2", creator="Bea"),
     ]
     assert [
-        placement.item.item_id
-        for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+        placement.item.item_id for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
     ] == [
         "short",
         "long",

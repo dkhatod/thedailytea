@@ -23,7 +23,7 @@ from app.curated.facts.types import StoredVersion
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
-TITLE = "Jensen Huang allies build a \"war room\" to get him back at Nvidia"
+TITLE = 'Jensen Huang allies build a "war room" to get him back at Nvidia'
 OPENING = (
     "Jensen Huang is considering a comeback as Nvidia\u2019s chief executive, as allies in "
     "Silicon Valley pressure the company\u2019s board to reinstate him days after the tech "
@@ -91,7 +91,7 @@ def test_the_line_is_sanitised() -> None:
 
 
 def test_a_line_needs_five_words() -> None:
-    """"Qwen4-Max", "Application" and "Where to Download" are labels, not a line."""
+    """ "Qwen4-Max", "Application" and "Where to Download" are labels, not a line."""
     assert brief("Qwen", "Qwen4-Max", []) is None
     assert brief("Where to Download", "A title", []) is None
     assert brief("How do we keep the feeling of powerlessness at bay?", "A title", []) is not None

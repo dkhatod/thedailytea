@@ -139,9 +139,7 @@ def place_story(
         # The lead is one item: the one that opens the paper. Its siblings in
         # the same block print as ordinary stories.
         item_role = role if not (role.name == ROLES["lead"].name and index > 0) else ROLES["story"]
-        deferred, drained = drain_block_tail(
-            walk, deferred, block_key=block.key, section=section
-        )
+        deferred, drained = drain_block_tail(walk, deferred, block_key=block.key, section=section)
         if drained:
             opened, why = open_page(walk)
             if opened is None:

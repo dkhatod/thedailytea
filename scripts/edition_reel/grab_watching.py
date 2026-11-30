@@ -281,9 +281,7 @@ async def grab(
                 if isinstance(result, anilist.TypedFailure):
                     # A private or removed account is the source's own answer.
                     # Record it; never turn a refusal into invented programme rows.
-                    refusals.append(
-                        {"source": str(source["name"]), "code": str(result.kind)}
-                    )
+                    refusals.append({"source": str(source["name"]), "code": str(result.kind)})
                     continue
                 for item in result:
                     source_items.append(

@@ -216,9 +216,7 @@ async def test_search_text_latest_and_literal_terms(
         ("hiddenneedle", set()),
         ("100XYmatch", set()),
     ]:
-        response = await api.post(
-            "/v1/items/search", json={"query": query, "seen_only": False}
-        )
+        response = await api.post("/v1/items/search", json={"query": query, "seen_only": False})
         assert response.status_code == 200
         assert {row["item_id"] for row in response.json()["items"]} == expected
 

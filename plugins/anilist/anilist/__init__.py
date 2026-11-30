@@ -674,6 +674,8 @@ def _next_row(a: Airing) -> dict[str, object]:
     # a later episode, so it never replaces this entry's instant.
     row["airs_at"] = a.airs.isoformat()
     return row
+
+
 def titles_of(media: dict) -> dict[str, str]:
     """The title variants the source gave, in english/romaji/native order."""
     titles = media.get("title")

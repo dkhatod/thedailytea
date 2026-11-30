@@ -18,9 +18,7 @@ from tests.curated_fixture import load_editions, load_facts
 def version(model, value):
     # Dump by alias: `cross.from`/`cross.to` are the wire names the contract validates,
     # while `model_dump()` would write the private field names `from_plane`/`to_plane`.
-    return type(model).model_validate(
-        {**model.model_dump(by_alias=True), "schema_version": value}
-    )
+    return type(model).model_validate({**model.model_dump(by_alias=True), "schema_version": value})
 
 
 def test_v1_facts_cannot_claim_source_chrome():

@@ -35,7 +35,8 @@ EXPECTED_LAYERS = {
     "plugins",
     "rankers",
     "repositories",
-    "schemas", "services",
+    "schemas",
+    "services",
 }
 
 # Contracts that must exist, by name. Losing one is a silent regression.

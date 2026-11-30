@@ -114,9 +114,9 @@ def test_image_with_alt(rss) -> None:
 
 
 def test_lists_ordered_and_nested_flatten(rss) -> None:
-    assert rss.html_to_blocks(
-        "<ol><li>one<ul><li>sub</li></ul></li><li>two</li></ol>"
-    ) == [{"kind": "list", "ordered": True, "items": ["one", "sub", "two"]}]
+    assert rss.html_to_blocks("<ol><li>one<ul><li>sub</li></ul></li><li>two</li></ol>") == [
+        {"kind": "list", "ordered": True, "items": ["one", "sub", "two"]}
+    ]
 
 
 def test_quote_and_code(rss) -> None:
@@ -129,9 +129,9 @@ def test_quote_and_code(rss) -> None:
 
 
 def test_link_text_kept_url_dropped(rss) -> None:
-    assert rss.html_to_blocks(
-        '<p>see <a href="https://t.co/x">this tweet</a></p>'
-    ) == [{"kind": "paragraph", "text": "see this tweet"}]
+    assert rss.html_to_blocks('<p>see <a href="https://t.co/x">this tweet</a></p>') == [
+        {"kind": "paragraph", "text": "see this tweet"}
+    ]
 
 
 def test_entities_decoded(rss) -> None:
@@ -152,7 +152,7 @@ def test_empty_and_wrapper_only(rss) -> None:
 
 
 def test_transparent_wrappers(rss) -> None:
-    assert rss.html_to_blocks('<div><section><p>text</p></section></div>') == [
+    assert rss.html_to_blocks("<div><section><p>text</p></section></div>") == [
         {"kind": "paragraph", "text": "text"}
     ]
 ```
@@ -215,9 +215,7 @@ class _BlockBuilder(HTMLParser):
             self.blocks.append({"kind": "quote", "text": text})
             return
         if heading is not None:
-            self.blocks.append(
-                {"kind": "heading", "level": heading, "text": text}
-            )
+            self.blocks.append({"kind": "heading", "level": heading, "text": text})
             return
         self.blocks.append({"kind": "paragraph", "text": text})
 
@@ -358,30 +356,28 @@ git commit -m "rss: html_to_blocks converter for structured body blocks"
   Update `test_substack_rss_maps_to_article_items`:
 
 ```python
-    assert [i["external_id"] for i in items] == [
-        "https://example.substack.com/p/second-post",
-        "post-1",
-    ]
-    first = items[0]
-    assert first["payload"]["summary"] == "A short summary."
-    assert first["payload"]["body"] == [
-        {"kind": "paragraph", "text": "The full post body."},
-        {"kind": "heading", "level": 2, "text": "More"},
-        {
-            "kind": "image",
-            "url": "https://img.test/1.png",
-            "alt": "a pic",
-        },
-        {"kind": "paragraph", "text": "and more & more."},
-    ]
-    assert first["payload"]["image"] == {
+assert [i["external_id"] for i in items] == [
+    "https://example.substack.com/p/second-post",
+    "post-1",
+]
+first = items[0]
+assert first["payload"]["summary"] == "A short summary."
+assert first["payload"]["body"] == [
+    {"kind": "paragraph", "text": "The full post body."},
+    {"kind": "heading", "level": 2, "text": "More"},
+    {
+        "kind": "image",
         "url": "https://img.test/1.png",
         "alt": "a pic",
-    }
-    assert items[1]["payload"]["body"] == [
-        {"kind": "paragraph", "text": "Simple body."}
-    ]
-    assert "image" not in items[1]["payload"]
+    },
+    {"kind": "paragraph", "text": "and more & more."},
+]
+assert first["payload"]["image"] == {
+    "url": "https://img.test/1.png",
+    "alt": "a pic",
+}
+assert items[1]["payload"]["body"] == [{"kind": "paragraph", "text": "Simple body."}]
+assert "image" not in items[1]["payload"]
 ```
 
   Update `test_atom_maps_to_article_items`: assert exactly one entry survives
@@ -450,9 +446,7 @@ def _rss_item(node: ET.Element) -> Item | None:
         return None
     link = _text(node.find("link"))
     guid = _text(node.find("guid"))
-    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(
-        _text(node.find(f"{DC}date"))
-    )
+    published = _rfc822(_text(node.find("pubDate"))) or _iso8601(_text(node.find(f"{DC}date")))
     return _item(
         external_id=guid or link,
         title=_text(node.find("title")),
@@ -582,9 +576,7 @@ class EditionItemEntry(BaseModel):
   helper, and build entries through it:
 
 ```python
-def _source_name(
-    reasons: list[dict[str, object]], frozen_sources: dict[str, object]
-) -> str | None:
+def _source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
     """The source's display name via the matched_feed reason (ADR-0010)."""
     for reason in reasons:
         if reason.get("code") != "matched_feed":

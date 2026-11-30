@@ -82,7 +82,10 @@ def dirty_paths(root: Path) -> list[str]:
     # Fixed argv, no shell, nothing from the caller: see the module docstring.
     out = subprocess.run(
         ["git", "status", "--porcelain"],
-        cwd=root, capture_output=True, text=True, check=True,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [line[3:].strip() for line in out.splitlines() if line.strip()]
 
@@ -101,13 +104,19 @@ def run_tests(root: Path, tests: tuple[str, ...]) -> bool:
     if python_tests:
         done = subprocess.run(
             ["uv", "run", "pytest", "-q", "-x", *python_tests],
-            cwd=backend, capture_output=True, text=True, check=False,
+            cwd=backend,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         outcomes.append(done.returncode == 0)
     if scripts:
         done = subprocess.run(
             ["node", "--test", *scripts],
-            cwd=root, capture_output=True, text=True, check=False,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         outcomes.append(done.returncode == 0)
     # A mutant that lists no test is a survivor, not a kill: nothing could notice it.
@@ -129,7 +138,8 @@ def restore(root: Path, mutant: Mutant, before: str) -> None:
     """Put the file back and prove it, byte for byte."""
     subprocess.run(
         ["git", "checkout", "--", mutant.file],
-        cwd=root, check=True,
+        cwd=root,
+        check=True,
     )
     after = sha256(root / mutant.file)
     if after != before:
@@ -186,7 +196,9 @@ def main(argv: list[str] | None = None) -> int:
         target = Path(tempfile.mkdtemp(prefix="mutation-checkout-"))
         subprocess.run(
             ["git", "worktree", "add", "--detach", str(target), "HEAD"],
-            cwd=ROOT, check=True, capture_output=True,
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
         )
         root = target
         print(f"# a throwaway checkout at HEAD: {root} (nothing in the shared tree is touched)")
@@ -210,14 +222,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.worktree:
             subprocess.run(
                 ["git", "worktree", "remove", "--force", str(root)],
-                cwd=ROOT, check=False, capture_output=True,
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
             )
 
     survivors = [one for one, verdict in results if verdict == "SURVIVED"]
     errors = [one for one, verdict in results if verdict == "ERROR"]
     killed = len([one for one, verdict in results if verdict == "KILLED"])
-    print(f"\n{killed} killed, {len(survivors)} survived, {len(errors)} error, "
-          f"{len(results) - killed - len(survivors) - len(errors)} skipped")
+    print(
+        f"\n{killed} killed, {len(survivors)} survived, {len(errors)} error, "
+        f"{len(results) - killed - len(survivors) - len(errors)} skipped"
+    )
     for one in survivors:
         print(f"SURVIVOR: {one.id} — the suite would not catch: {one.defect}")
     for one in errors:

@@ -116,9 +116,7 @@ class _Pour:
         # A head with no story is a contents line, not a page with a folio. Skipping
         # here keeps the following pages' numbers continuous (fullstory's News p5).
         section = str(self.page.section)
-        content = {
-            "body", "deck", "title", "credit", "picture", "heading", "numeral", "quote"
-        }
+        content = {"body", "deck", "title", "credit", "picture", "heading", "numeral", "quote"}
         if section not in ("cover", "contents", "more", "colophon") and not any(
             primitive.role in content for primitive in self.page.primitives
         ):
@@ -528,9 +526,9 @@ class _Pour:
 
     def _continued_head(self, section: Section) -> None:
         """Write the exceptional oversized lead, without interleaving rundown filler."""
-        for index, (parts, height) in enumerate(head_pages(
-            section.head, self.bottom - self.page.y, self.bottom - self.top
-        )):
+        for index, (parts, height) in enumerate(
+            head_pages(section.head, self.bottom - self.page.y, self.bottom - self.top)
+        ):
             if index:
                 run, self.run = self.run, None
                 try:
@@ -672,10 +670,12 @@ def pour(
     bound = (
         max_pages
         if max_pages is not None
-        else page_bound(items=sum(
-            section.item_count() + sum(len(part.lines) for part in section.head)
-            for section in sections
-        ))
+        else page_bound(
+            items=sum(
+                section.item_count() + sum(len(part.lines) for part in section.head)
+                for section in sections
+            )
+        )
     )
     run = sections[-1] if sections and sections[-1].groups else None
     state = _Pour(

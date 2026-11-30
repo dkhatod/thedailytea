@@ -35,8 +35,6 @@ public face:
 
 """
 
-
-
 from app.composition.page_bounds import (
     BODY_PX,
     BRIEF_BODY_LINES,

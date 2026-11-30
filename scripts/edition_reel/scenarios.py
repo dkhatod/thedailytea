@@ -66,14 +66,25 @@ def _scenario(
             "items": len(items),
             "by_plugin": dict(Counter(str(item.get("plugin")) for item in items)),
         },
-        "scenario": {"name": name, "item_ids": [item["item_id"] for item in items], "source_ids": source_ids},
+        "scenario": {
+            "name": name,
+            "item_ids": [item["item_id"] for item in items],
+            "source_ids": source_ids,
+        },
         "items": items,
     }
 
 
 def _study_path(corpus: Path) -> Path:
     main = corpus.resolve().parent.parent.parent
-    return main / "harness-local" / "agent-workflow" / "evidence" / "anilist-art" / "round5-source.json"
+    return (
+        main
+        / "harness-local"
+        / "agent-workflow"
+        / "evidence"
+        / "anilist-art"
+        / "round5-source.json"
+    )
 
 
 def _binge_items(corpus: Path) -> list[dict[str, Any]]:
@@ -181,7 +192,12 @@ def build(corpus: Path, out: Path, inventory: Path) -> list[str]:
         ("one-story", "2026-11-16", one_story, "One real story, nothing else."),
         ("watch-wall-13", "2026-11-28", wall, "Thirteen distinct real AniList rows."),
         ("anime-only", "2026-11-28", anime_only, "Only grabbed AniList items."),
-        ("title-120", "2026-11-28", [_title_120(long_item)], "A 120-character title from real strings."),
+        (
+            "title-120",
+            "2026-11-28",
+            [_title_120(long_item)],
+            "A 120-character title from real strings.",
+        ),
         (
             "cjk-titles",
             "2026-11-28",
@@ -214,7 +230,9 @@ def main(argv: list[str] | None = None) -> None:
         default=str(REPO / "harness-local" / "corpus" / "scenarios"),
         help="generated scenarios never go in corpus/real",
     )
-    parser.add_argument("--inventory", default=str(REPO / "harness-local" / "corpus" / "INVENTORY.md"))
+    parser.add_argument(
+        "--inventory", default=str(REPO / "harness-local" / "corpus" / "INVENTORY.md")
+    )
     args = parser.parse_args(argv)
     corpus = Path(args.corpus).resolve()
     out = Path(args.out or args.corpus).resolve()

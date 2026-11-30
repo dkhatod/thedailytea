@@ -1,4 +1,5 @@
 """Build the fictional, manually art-directed page studies locally."""
+
 from __future__ import annotations
 
 import argparse

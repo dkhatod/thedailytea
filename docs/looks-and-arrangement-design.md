@@ -144,19 +144,20 @@ design never uses that word for an item's appearance.
 @dataclass(frozen=True, slots=True)
 class Art:
     url: str
-    aspect: tuple[int, int]      # from width/height, else the type's default aspect
+    aspect: tuple[int, int]  # from width/height, else the type's default aspect
+
 
 @dataclass(frozen=True, slots=True)
 class Facets:
-    title: str                   # always present (envelope title)
+    title: str  # always present (envelope title)
     subtitle: str | None = None  # artist, channel, author, venue, studio
     art: Art | None = None
-    when: datetime | None = None # starts_at / airs_at / published_at, tz-aware
+    when: datetime | None = None  # starts_at / airs_at / published_at, tz-aware
     when_kind: Literal["published", "starts", "airs"] = "published"
     duration_s: int | None = None
-    place: str | None = None     # venue, city, platform
-    badge: str | None = None     # "Ep 7", "#3", "Live", a rating
-    summary: str | None = None   # source summary only; never generated
+    place: str | None = None  # venue, city, platform
+    badge: str | None = None  # "Ep 7", "#3", "Live", a rating
+    summary: str | None = None  # source summary only; never generated
 ```
 
 Rules:
@@ -208,10 +209,10 @@ class Look:
     name: str
     min_span: int
     max_span: int
-    needs: frozenset[str]               # facet names the look uses as its anchor
+    needs: frozenset[str]  # facet names the look uses as its anchor
     flow: Literal["columns", "stack", "grid", "grouped"]
-    unit: str                           # the page-contract reading unit (§5.8)
-    narrower: str | None                # the look to use when the span is too narrow
+    unit: str  # the page-contract reading unit (§5.8)
+    narrower: str | None  # the look to use when the span is too narrow
     measure: Callable[..., tuple[int, ...]]  # rows per entry, or per body block
 ```
 
@@ -386,9 +387,9 @@ The solver returns **choices**, never placements:
 ```python
 @dataclass(frozen=True, slots=True)
 class Arrangement:
-    name: str                    # a recipe name, or a stable encoding "8,4|6,6;tile,row"
-    spans: tuple[int, ...]       # one per block
-    looks: tuple[str, ...]       # one per block, after resolve()
+    name: str  # a recipe name, or a stable encoding "8,4|6,6;tile,row"
+    spans: tuple[int, ...]  # one per block
+    looks: tuple[str, ...]  # one per block, after resolve()
     engine: Literal["recipe", "solver"]
 ```
 

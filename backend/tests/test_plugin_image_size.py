@@ -14,7 +14,9 @@ from __future__ import annotations
 from app.curated.facts.body import cleaned
 from app.plugins.blocks import html_to_blocks
 
-ICON = '<img width="16" height="16" src="https://www.google.com/s2/favicons?domain_url=http://a.cab">'
+ICON = (
+    '<img width="16" height="16" src="https://www.google.com/s2/favicons?domain_url=http://a.cab">'
+)
 ARROW = '<img width="9" height="11" src="https://majestic.com/static/images/icons/arrow_up.png">'
 
 

@@ -77,8 +77,7 @@ def _plan_digest(plan: EditorialPlan) -> str:
                 "mode": feature.mode,
                 "weight": feature.weight,
                 "reasons": [
-                    [reason.kind, reason.code, _params(reason.params)]
-                    for reason in feature.reasons
+                    [reason.kind, reason.code, _params(reason.params)] for reason in feature.reasons
                 ],
             }
             for feature in plan.features

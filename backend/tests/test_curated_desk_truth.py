@@ -36,10 +36,22 @@ def test_a_desk_line_restates_the_printed_count_and_minutes() -> None:
         3,
         [
             detail,
-            text(LEFT, TOP + 30, role="title", words="A story", item_id="a",
-                 group_id="rundown:desk:news:a"),
-            text(LEFT, TOP + 60, role="title", words="B story", item_id="b",
-                 group_id="preview:news-story"),
+            text(
+                LEFT,
+                TOP + 30,
+                role="title",
+                words="A story",
+                item_id="a",
+                group_id="rundown:desk:news:a",
+            ),
+            text(
+                LEFT,
+                TOP + 60,
+                role="title",
+                words="B story",
+                item_id="b",
+                group_id="preview:news-story",
+            ),
         ],
         section="exhibit",
     )
@@ -105,6 +117,7 @@ def test_a_display_page_deck_uses_the_deck_role() -> None:
 
 def test_a_brief_row_does_not_draw_a_short_rule() -> None:
     """A rule at a desk cell's own width is a stub at the foot of a short page."""
+
     def has_rule(primitive) -> bool:
         return primitive.type == "rule" or any(has_rule(child) for child in primitive.children)
 

@@ -302,9 +302,7 @@ def test_a_short_column_closes_on_a_closing_row_instead_of_air() -> None:
     # The page prints the closing row's own faces nowhere else, so the cut the plan states
     # is the witness that a column reached for it.
     faces = {
-        (part.cut, part.size_px, part.line_px)
-        for part in page_item.parts
-        if part.type == "text"
+        (part.cut, part.size_px, part.line_px) for part in page_item.parts if part.type == "text"
     }
     assert ("newsreader-400-opsz16", 13, 16) in faces, "no closing row on the page"
     # And what the reader is left with is no hole: read as the critic reads a cell, every

@@ -180,11 +180,7 @@ def parse_list(path: Path, cwd: Path) -> Discovery:
     seen: set[str] = set()
     for row in data:
         keys = set(row) if isinstance(row, dict) else set()
-        if (
-            not keys
-            or not keys <= LIST_KEYS
-            or not {"name", "file", "location"} <= keys
-        ):
+        if not keys or not keys <= LIST_KEYS or not {"name", "file", "location"} <= keys:
             raise ValueError("native_report_unreadable:bad_list_row")
         location = row["location"]
         if not isinstance(row["name"], str) or not isinstance(location, dict):
@@ -201,12 +197,8 @@ def parse_list(path: Path, cwd: Path) -> Discovery:
             raise ValueError("duplicate_discovery")
         seen.add(key)
         absolute = str((cwd / file).resolve())
-        digests[file] = (
-            digest_file(Path(absolute)) if Path(absolute).is_file() else "missing"
-        )
-        units.append(
-            DiscoveryUnit(key, project, file, absolute, line, column, row["name"])
-        )
+        digests[file] = digest_file(Path(absolute)) if Path(absolute).is_file() else "missing"
+        units.append(DiscoveryUnit(key, project, file, absolute, line, column, row["name"]))
     return Discovery(
         units=tuple(units),
         file_digests=digests,
@@ -270,9 +262,7 @@ def parse_json(path: Path, cwd: Path) -> JsonOutcome:
                     duration_ms=int(raw.get("duration", 0))
                     if isinstance(raw.get("duration", 0), (int, float))
                     else 0,
-                    failure_message=bool(failures)
-                    if isinstance(failures, list)
-                    else False,
+                    failure_message=bool(failures) if isinstance(failures, list) else False,
                 )
             )
     # Zero assertion rows are legal when a setup hook failed; discovery and
@@ -356,9 +346,7 @@ def parse_junit(path: Path, cwd: Path) -> JunitOutcome:
         and failures + errors == failed + unhandled
         and skipped == counted_skipped
     )
-    return JunitOutcome(
-        tuple(cases), tests, failures, errors, skipped, unhandled, valid
-    )
+    return JunitOutcome(tuple(cases), tests, failures, errors, skipped, unhandled, valid)
 
 
 def command_option(command: list[str], name: str) -> str | None:
@@ -449,8 +437,7 @@ def _json_candidates(cases: list[JsonCase], unit: DiscoveryUnit) -> list[JsonCas
     return [
         case
         for case in cases
-        if case.file == unit.file
-        and name_fingerprint(case.canonical_name) == unit.fingerprint
+        if case.file == unit.file and name_fingerprint(case.canonical_name) == unit.fingerprint
     ]
 
 
@@ -491,14 +478,10 @@ def reconcile(
     )
     for label, count in json_actual.items():
         if expected.get(label, 0) and count > expected[label]:
-            issues.append(
-                f"duplicate_outcome:{vt_fingerprint(label[1], 'json', 'duplicate')}"
-            )
+            issues.append(f"duplicate_outcome:{vt_fingerprint(label[1], 'json', 'duplicate')}")
     for label, count in actual.items():
         if expected.get(label, 0) and count > expected[label]:
-            issues.append(
-                f"duplicate_outcome:{vt_fingerprint(label[1], 'junit', 'duplicate')}"
-            )
+            issues.append(f"duplicate_outcome:{vt_fingerprint(label[1], 'junit', 'duplicate')}")
     if bound < 0:
         issues.append("binding_malformed")
         bound = 0

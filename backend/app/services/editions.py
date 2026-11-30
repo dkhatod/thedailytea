@@ -21,9 +21,7 @@ from app.repositories.editions import EditionReadRepo
 DEFAULT_QUIET = "Nothing new today."
 
 
-def quiet_sections(
-    layout: Mapping[str, object], printed: Collection[str]
-) -> list[dict[str, str]]:
+def quiet_sections(layout: Mapping[str, object], printed: Collection[str]) -> list[dict[str, str]]:
     """The sections that printed nothing, with the sentence that says so.
 
     A quiet section prints no band and no page: the renderer draws sections from

@@ -5,6 +5,7 @@ notes number 1..N in page order, a reference points at a real page, and an
 edition prints each item once. Each test names the failure it stops, because a
 rule that cannot fail is not a rule.
 """
+
 from __future__ import annotations
 
 import pytest

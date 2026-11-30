@@ -3,6 +3,7 @@
 A recipe is source configuration, not content. Every read and write takes the
 repository's `user_id`, so another user's recipe is a 404, not a 403.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -27,10 +28,7 @@ class RecipeRow:
     updated_at: dt.datetime
 
 
-_SELECT = (
-    "SELECT id, name, recipe, created_at, updated_at FROM recipes"
-    " WHERE user_id = :user_id"
-)
+_SELECT = "SELECT id, name, recipe, created_at, updated_at FROM recipes WHERE user_id = :user_id"
 
 
 def _row(record: RowMapping) -> RecipeRow:
@@ -85,9 +83,7 @@ class RecipeRepository(BaseRepository):
         )
         return row.first() is not None
 
-    async def update(
-        self, recipe_id: uuid.UUID, *, name: str, recipe: dict[str, Any]
-    ) -> RecipeRow:
+    async def update(self, recipe_id: uuid.UUID, *, name: str, recipe: dict[str, Any]) -> RecipeRow:
         row = await self._session.execute(
             text(
                 "UPDATE recipes SET name = :name, recipe = CAST(:recipe AS jsonb),"

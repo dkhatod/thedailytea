@@ -103,11 +103,7 @@ def whole(ctx: Context) -> list[RuleRow]:
         here = min(page_n for page_n, _, _, _ in marks)
         printed = list(dict.fromkeys(index for _, _, _, index in sorted(marks)))
         if feature.cut is not None and record is not None:
-            expected = [
-                index
-                for index in record.cut.block_indices
-                if index <= record.end_block
-            ]
+            expected = [index for index in record.cut.block_indices if index <= record.end_block]
         else:
             expected = list(range(len(facts.body)))
         # A pull-quote may wait for the next column, and the source's own H1 heading

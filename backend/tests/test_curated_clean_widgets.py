@@ -31,11 +31,7 @@ CARD_TITLE = "Iran\u2019s pursuit of nuclear knowledge and America\u2019s quest 
 def printed(body: object) -> list[str]:
     """The words a cleaned body would print, block by block."""
     result = cleaned(body)
-    return [
-        block.text or " ".join(block.items)
-        for block in result.blocks
-        if block.kind != "image"
-    ]
+    return [block.text or " ".join(block.items) for block in result.blocks if block.kind != "image"]
 
 
 def version(body: list[dict]) -> StoredVersion:

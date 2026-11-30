@@ -127,9 +127,7 @@ async def test_missed_slots_give_one_catchup_and_the_next_future_slot(
     assert await _next(session, paper) == SLOT
 
 
-async def test_a_slot_only_just_passed_is_still_on_time(
-    park: None, session: AsyncSession
-) -> None:
+async def test_a_slot_only_just_passed_is_still_on_time(park: None, session: AsyncSession) -> None:
     # A tick a few seconds after the slot is the scheduler's own latency, not
     # downtime. Within the grace, the edition is `schedule`, run now.
     paper = await _paper(session, SLOT)
@@ -141,9 +139,7 @@ async def test_a_slot_only_just_passed_is_still_on_time(
     assert compose["run_at"] == now
 
 
-async def test_scheduling_twice_does_not_duplicate_jobs(
-    park: None, session: AsyncSession
-) -> None:
+async def test_scheduling_twice_does_not_duplicate_jobs(park: None, session: AsyncSession) -> None:
     paper = await _paper(session, SLOT)
     await schedule_due(session, now=NOW, lead=LEAD)
     await schedule_due(session, now=NOW + timedelta(minutes=1), lead=LEAD)
@@ -202,9 +198,7 @@ async def test_a_malformed_schedule_is_skipped_not_fatal(
     # One bad paper is skipped and logged; every other paper still gets its
     # edition (principle 4: fail small).
     user = await make_user(session)
-    broken = await seed_profile(
-        session, user_id=user, schedule=bad, next_compose_at=SLOT
-    )
+    broken = await seed_profile(session, user_id=user, schedule=bad, next_compose_at=SLOT)
     good = await _paper(session, SLOT)
     await schedule_due(session, now=NOW, lead=LEAD)
 
@@ -232,18 +226,14 @@ async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetim
     async with database.session_factory() as session:
         rows = (
             await session.execute(
-                text(
-                    "SELECT id, next_compose_at FROM profiles"
-                    " WHERE next_compose_at < :parked"
-                ),
+                text("SELECT id, next_compose_at FROM profiles WHERE next_compose_at < :parked"),
                 {"parked": PARKED},
             )
         ).all()
         if rows:
             await session.execute(
                 text(
-                    "UPDATE profiles SET next_compose_at = :parked"
-                    " WHERE next_compose_at < :parked"
+                    "UPDATE profiles SET next_compose_at = :parked WHERE next_compose_at < :parked"
                 ),
                 {"parked": PARKED},
             )
@@ -251,9 +241,7 @@ async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetim
     return [(row[0], row[1]) for row in rows]
 
 
-async def unpark_profiles(
-    database: Database, parked: list[tuple[uuid.UUID, datetime]]
-) -> None:
+async def unpark_profiles(database: Database, parked: list[tuple[uuid.UUID, datetime]]) -> None:
     """Put the parked slots back exactly as they were."""
     if not parked:
         return
@@ -281,9 +269,7 @@ async def only_our_paper_is_due(database: Database) -> AsyncIterator[None]:
 
 
 @pytest.fixture()
-async def foreign_paper(
-    database: Database, cleanup: list[uuid.UUID]
-) -> AsyncIterator[uuid.UUID]:
+async def foreign_paper(database: Database, cleanup: list[uuid.UUID]) -> AsyncIterator[uuid.UUID]:
     """Commit a due paper before parking; `cleanup` removes it afterwards."""
     async with database.session_factory() as session:
         user_id = await make_user(session)
@@ -293,9 +279,7 @@ async def foreign_paper(
     yield paper
 
 
-async def _setup(
-    api: httpx.AsyncClient, database: Database, users: list[str], web: FakeWeb
-) -> str:
+async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], web: FakeWeb) -> str:
     """A signed-in user who follows `demo`, with a weekday 07:00 NY schedule."""
     await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
@@ -326,9 +310,7 @@ async def _editions(api: httpx.AsyncClient, paper: str) -> list[dict]:
 
 async def _trigger(database: Database, edition_id: str) -> str:
     async with database.session_factory() as s:
-        return await s.scalar(
-            text("SELECT trigger FROM editions WHERE id = :e"), {"e": edition_id}
-        )
+        return await s.scalar(text("SELECT trigger FROM editions WHERE id = :e"), {"e": edition_id})
 
 
 async def _tick(
@@ -336,9 +318,7 @@ async def _tick(
 ) -> None:
     factory = database.session_factory
     async with web.client() as http:
-        await work_tick(
-            factory, "test-worker", now, plugins=plugins, http=http, lead=LEAD
-        )
+        await work_tick(factory, "test-worker", now, plugins=plugins, http=http, lead=LEAD)
 
 
 async def test_on_time_paper_ingests_early_and_composes_at_the_slot(

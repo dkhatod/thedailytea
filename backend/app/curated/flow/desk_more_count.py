@@ -52,9 +52,7 @@ def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int
     }
 
 
-def _template_of(
-    part: Primitive, style: Style, held: str, minutes: str
-) -> tuple[str, str]:
+def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tuple[str, str]:
     """The style's own desk-detail template and the words it first printed.
 
     A desk opener can carry a format name before the detail, so the rendered
@@ -131,11 +129,7 @@ def restated_details(
                     None,
                 )
                 before = next(
-                    (
-                        number
-                        for number in part.numbers
-                        if number.key == f"desk.{desk_id}.printed"
-                    ),
+                    (number for number in part.numbers if number.key == f"desk.{desk_id}.printed"),
                     None,
                 )
                 if held is None or before is None:

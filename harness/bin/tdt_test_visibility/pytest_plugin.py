@@ -51,9 +51,7 @@ class VisibilityPlugin:
 
     def pytest_runtest_logstart(self, nodeid: str, location: Any) -> None:
         file_name, line, _ = location
-        self.writer.emit(
-            "test.begin", payload={"nodeid": nodeid, "file": file_name, "line": line}
-        )
+        self.writer.emit("test.begin", payload={"nodeid": nodeid, "file": file_name, "line": line})
         self._begin(nodeid, "setup", file_name, line)
 
     def _reason_code(self, report: Any) -> str:
@@ -99,9 +97,7 @@ class VisibilityPlugin:
 
     def pytest_runtest_logfinish(self, nodeid: str, location: Any) -> None:
         file_name, line, _ = location
-        self.writer.emit(
-            "test.end", payload={"nodeid": nodeid, "file": file_name, "line": line}
-        )
+        self.writer.emit("test.end", payload={"nodeid": nodeid, "file": file_name, "line": line})
 
     def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
         self.writer.emit("stage.exit", payload={"pytest_exit": int(exitstatus)})

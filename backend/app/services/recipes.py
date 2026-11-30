@@ -4,6 +4,7 @@ A recipe is data a reader can save and reuse. Installing one creates a normal
 `web_recipe` source through the same `add_configured` path every configured
 plugin uses, so there is no second source-install implementation.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -91,9 +92,7 @@ async def update_recipe(
     return await repository.update(recipe_id, name=clean_name, recipe=stored)
 
 
-async def delete_recipe(
-    session: AsyncSession, *, user_id: uuid.UUID, recipe_id: uuid.UUID
-) -> None:
+async def delete_recipe(session: AsyncSession, *, user_id: uuid.UUID, recipe_id: uuid.UUID) -> None:
     await RecipeRepository(session, user_id=user_id).delete(recipe_id)
 
 

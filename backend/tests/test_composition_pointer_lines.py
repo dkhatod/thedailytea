@@ -86,9 +86,7 @@ def test_a_pointer_headline_that_wraps_past_two_lines_is_clipped(authored: int) 
         "this case does not wrap past the bound, so it proves nothing"
     )
 
-    assert lines <= BOUND, (
-        f"the row is charged {BOUND} lines and this prints {lines}: {printed!r}"
-    )
+    assert lines <= BOUND, f"the row is charged {BOUND} lines and this prints {lines}: {printed!r}"
     assert LONG.startswith(printed.removesuffix("…")), (
         "a clip cuts the tail of the headline, and never rewrites the words it keeps"
     )

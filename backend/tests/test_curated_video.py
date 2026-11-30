@@ -168,9 +168,9 @@ def test_a_video_preview_prints_no_reader_tail() -> None:
     key = f"item.{ARTICLE}.more"
     more = ledger.numbers[key].value if ledger is not None and key in ledger.numbers else 0
     if more >= 0.5:
-        assert any(
-            f"{int(more + 0.5)} {READER_TAIL}" in line for line in lines
-        ), "an article keeps its tail"
+        assert any(f"{int(more + 0.5)} {READER_TAIL}" in line for line in lines), (
+            "an article keeps its tail"
+        )
     else:
         assert not [line for line in lines if READER_TAIL in line]
     watch = str(length_label(STYLE, facts[VIDEO]))

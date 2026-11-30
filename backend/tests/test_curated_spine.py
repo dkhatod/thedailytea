@@ -181,8 +181,8 @@ def _column_bottoms(page) -> dict[int, int]:
     for part in page.parts:
         if part.item_id is None or part.type == "rule":
             continue
-        columns = (0, 1) if part.w_px >= A4.content_px else (
-            0 if part.x_px < A4.columns_px[0] else 1,
+        columns = (
+            (0, 1) if part.w_px >= A4.content_px else (0 if part.x_px < A4.columns_px[0] else 1,)
         )
         for column in columns:
             bottoms[column] = max(bottoms.get(column, 0), part.y_px + part.height_px)

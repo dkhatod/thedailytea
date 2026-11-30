@@ -303,9 +303,7 @@ class Ledger(CuratedModel):
                 sitting_minutes=self.sitting.value,
                 destination="reader view",
             )
-        values["edition.more"] = edition_more.model_copy(
-            update={"value": more_total}
-        )
+        values["edition.more"] = edition_more.model_copy(update={"value": more_total})
         desks = {
             key.removeprefix("desk.").removesuffix(".printed"): number
             for key, number in values.items()
@@ -321,9 +319,7 @@ class Ledger(CuratedModel):
         # Craft1c's token reflow shifted the remainders enough for this unprinted atom
         # to take 0.25 min on live-desks and the index to sum a quarter short.
         shares = (
-            largest_remainder(
-                round(stated * 4), {desk_id: weights[desk_id] for desk_id in desks}
-            )
+            largest_remainder(round(stated * 4), {desk_id: weights[desk_id] for desk_id in desks})
             if total > 0
             else {}
         )

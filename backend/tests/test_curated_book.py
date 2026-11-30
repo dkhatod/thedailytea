@@ -322,9 +322,7 @@ def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
 
     item = make_facts("back", minutes=15, words=4000)
     plan = make_plan(edition(item), cut_rule=HOUSE_RULE)
-    composed = compose(
-        style=style(), plan=plan, facts={item.item_id: item}, frame_id="a4"
-    )
+    composed = compose(style=style(), plan=plan, facts={item.item_id: item}, frame_id="a4")
     back = next((p for p in composed.pages if p.section == "end"), None)
     assert back is not None, "a day ends with the panel on a page of its own"
     assert back.role == "back-cover"

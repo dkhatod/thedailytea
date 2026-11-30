@@ -8,6 +8,7 @@ the source installer.
 No foreign key to `item_versions`: a recipe is source configuration, not
 content, so the retention registry does not list it.
 """
+
 from __future__ import annotations
 
 import sqlalchemy as sa

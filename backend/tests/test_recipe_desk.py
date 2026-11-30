@@ -173,9 +173,7 @@ async def test_asking_for_an_outline_costs_a_walk_and_is_opt_in(
 async def test_a_page_too_big_to_hold_still_previews(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(recipe_desk, "TABS", PageTabs(max_bytes=32))
     _serving(monkeypatch)
-    page = await inspect_page(
-        url="https://arstechnica.example/", mode="http", user_id=uuid.uuid4()
-    )
+    page = await inspect_page(url="https://arstechnica.example/", mode="http", user_id=uuid.uuid4())
     assert page["live"] is False
     assert page["token"] is None
     assert page["items"]

@@ -120,7 +120,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         13,
         "none",
         False,
-        ('cover:briefing', 'cover:rank', 'cover:list'),
+        ("cover:briefing", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -141,7 +141,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         7,
         "none",
         False,
-        ('cover-lead-type-opening-big', 'cover:opening', 'cover:rank', 'cover:list'),
+        ("cover-lead-type-opening-big", "cover:opening", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -156,7 +156,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         4,
         "title",
         False,
-        ('cover:quiet',),
+        ("cover:quiet",),
         (
             "cover:cover",
             "body:lead",
@@ -168,7 +168,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         3,
         "heading",
         False,
-        ('cover:rundown',),
+        ("cover:rundown",),
         (
             "cover:cover",
             "body:rundown",
@@ -179,7 +179,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         10,
         "none",
         True,
-        ('cover-lead', 'cover:rank', 'cover:list'),
+        ("cover-lead", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -197,7 +197,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         8,
         "none",
         True,
-        ('cover-lead-video', 'cover:rank', 'cover:list'),
+        ("cover-lead-video", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -213,7 +213,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         6,
         "none",
         False,
-        ('cover:briefing', 'cover:rank', 'cover:list'),
+        ("cover:briefing", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "body:lead",
@@ -227,7 +227,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         10,
         "none",
         True,
-        ('cover-lead', 'cover:rank', 'cover:list'),
+        ("cover-lead", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",

@@ -201,9 +201,7 @@ def compact_failure(summary: dict[str, Any], summary_path: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def print_failure(
-    summary: dict[str, Any], run_path: Path, message: str | None = None
-) -> None:
+def print_failure(summary: dict[str, Any], run_path: Path, message: str | None = None) -> None:
     if message is not None:
         print(f"observer error: {message}", file=sys.stderr)
     sys.stderr.write(compact_failure(summary, run_path / "summary.json"))
@@ -310,9 +308,7 @@ def run_command(args: list[str]) -> int:
             "git_sha": binding["git_sha"],
             "candidate_hash": binding["candidate_hash"],
             "input_hashes": input_hashes,
-            "input_paths": {
-                pair.partition("=")[0]: pair.partition("=")[2] for pair in input_pairs
-            },
+            "input_paths": {pair.partition("=")[0]: pair.partition("=")[2] for pair in input_pairs},
             "command": command,
             "command_digest": binding["command_digest"],
             "selection_inputs": info.selection_inputs,
@@ -333,9 +329,7 @@ def run_command(args: list[str]) -> int:
             "vitest": {},
             "process_checks": [],
             "native_files": (
-                [{"path": "native/pytest.xml", "role": "pytest-junit"}]
-                if info.is_pytest
-                else []
+                [{"path": "native/pytest.xml", "role": "pytest-junit"}] if info.is_pytest else []
             ),
         }
         if options.runner == "playwright":
@@ -360,9 +354,7 @@ def run_command(args: list[str]) -> int:
         writer.emit("stage.begin")
 
         if options.runner == "playwright" and options.playwright_ports:
-            process_checks, before_checks = runner_mod.preflight(
-                options.playwright_ports, owned
-            )
+            process_checks, before_checks = runner_mod.preflight(options.playwright_ports, owned)
             manifest["process_checks"] = process_checks
             write_json(run_path / "manifest.json", manifest)
             if any(check.status != "clean" for check in before_checks):
@@ -382,9 +374,7 @@ def run_command(args: list[str]) -> int:
         )
         if info.is_pytest:
             existing = env.get("PYTHONPATH")
-            env["PYTHONPATH"] = (
-                str(TOOL_DIR) + os.pathsep + existing if existing else str(TOOL_DIR)
-            )
+            env["PYTHONPATH"] = str(TOOL_DIR) + os.pathsep + existing if existing else str(TOOL_DIR)
         if options.runner == "playwright":
             runner_mod.configure_env(env, run_path, options)
         elif options.runner == "vitest":
@@ -393,8 +383,7 @@ def run_command(args: list[str]) -> int:
         stdout_handle = (run_path / "logs" / "stdout.log").open("wb")
         stderr_handle = (run_path / "logs" / "stderr.log").open("wb")
         previous = {
-            signum: signal.signal(signum, on_signal)
-            for signum in (signal.SIGTERM, signal.SIGINT)
+            signum: signal.signal(signum, on_signal) for signum in (signal.SIGTERM, signal.SIGINT)
         }
         try:
             child = subprocess.Popen(
@@ -413,9 +402,7 @@ def run_command(args: list[str]) -> int:
                 except OSError:
                     child_pgid = None
                 owned = runner_mod.capture_owned(child.pid, child_pgid)
-            heartbeat = threading.Thread(
-                target=_heartbeat, args=(writer, stop), daemon=True
-            )
+            heartbeat = threading.Thread(target=_heartbeat, args=(writer, stop), daemon=True)
             heartbeat.start()
             while child.poll() is None:
                 if options.runner == "playwright" and options.playwright_ports:
@@ -438,9 +425,7 @@ def run_command(args: list[str]) -> int:
             snapshot = runner_mod.capture_owned(child.pid, child_pgid)
             if snapshot is not None and owned is not None:
                 owned |= snapshot
-            process_checks = runner_mod.postcheck(
-                options.playwright_ports, before_checks, owned
-            )
+            process_checks = runner_mod.postcheck(options.playwright_ports, before_checks, owned)
             manifest["process_checks"] = process_checks
 
         stop.set()
@@ -551,8 +536,7 @@ def run_command(args: list[str]) -> int:
             "observer_error": str(type(error).__name__),
             "issues": [
                 "external_condition"
-                if options.runner == "playwright"
-                and type(error).__name__ == "ExternalCondition"
+                if options.runner == "playwright" and type(error).__name__ == "ExternalCondition"
                 else "setup_error"
             ],
             "counts": counts,
@@ -563,9 +547,7 @@ def run_command(args: list[str]) -> int:
             summary["reason"] = reason
         try:
             write_json(run_path / "summary.json", summary)
-            atomic_write_text(
-                run_path / "summary.md", render_for_run(summary, run_path)
-            )
+            atomic_write_text(run_path / "summary.md", render_for_run(summary, run_path))
         except OSError:
             pass
         with suppress(OSError):

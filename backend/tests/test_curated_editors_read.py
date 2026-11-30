@@ -435,9 +435,7 @@ def _source_read(
         )
     }
     return [
-        f
-        for f in editors_read(plan, editorial, facts)
-        if f["check"] == "furniture.source_slug"
+        f for f in editors_read(plan, editorial, facts) if f["check"] == "furniture.source_slug"
     ]
 
 

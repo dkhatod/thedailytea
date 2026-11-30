@@ -94,7 +94,12 @@ they are not source kinds, desks or CSS classes. One item has one shape.
 version changes. Example shape declarations:
 
 ```python
-payload = {"shape": "ranking", "ordinal": 3, "of": 25, "score": {"value": 81, "label": "user score"}}
+payload = {
+    "shape": "ranking",
+    "ordinal": 3,
+    "of": 25,
+    "score": {"value": 81, "label": "user score"},
+}
 ```
 
 A declaration absent from the closed set is not an error the reader sees. The facts adapter

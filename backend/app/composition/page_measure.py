@@ -10,8 +10,6 @@ what fits; the check uses it to say what a page may not print past
 
 """
 
-
-
 from __future__ import annotations
 
 from dataclasses import dataclass

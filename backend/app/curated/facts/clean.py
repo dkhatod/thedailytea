@@ -366,7 +366,7 @@ CARD_LABEL_MAX_WORDS = 3
 #: exclamation in the share bar ("Copied!") is not one: it is part of the furniture.
 _RAIL_END = (".", "?", "\u2026")
 
-_TRAIL_PUNCT = ".,:;!?()[]\"\u201c\u201d"
+_TRAIL_PUNCT = '.,:;!?()[]"\u201c\u201d'
 
 
 def _shape(text: str) -> tuple[str, int, float, float, int, bool]:
@@ -380,13 +380,16 @@ def _shape(text: str) -> tuple[str, int, float, float, int, bool]:
     if not words:
         return "", 0, 0.0, 0.0, 0, False
     bare = [word.strip(_TRAIL_PUNCT).casefold() for word in words]
-    title = sum(
-        1 for word in words if word[:1].isalpha() and word[:1].isupper()
-    ) / len(words)
+    title = sum(1 for word in words if word[:1].isalpha() and word[:1].isupper()) / len(words)
     function = sum(1 for word in bare if word in FUNCTION_WORDS) / len(words)
     digits = sum(1 for word in words if any(char.isdigit() for char in word))
-    return flat.casefold(), len(words), title, function, digits, flat.rstrip().endswith(
-        SENTENCE_END
+    return (
+        flat.casefold(),
+        len(words),
+        title,
+        function,
+        digits,
+        flat.rstrip().endswith(SENTENCE_END),
     )
 
 
@@ -440,11 +443,7 @@ def widget_kind(text: str, *, items: bool = False) -> WidgetRule | None:
         return None
     if count > WIDGET_MAX_WORDS:
         return None
-    if (
-        _phrases(low, FOOTER_LABELS) >= FOOTER_MIN_LABELS
-        and title >= 0.6
-        and function <= 0.3
-    ):
+    if _phrases(low, FOOTER_LABELS) >= FOOTER_MIN_LABELS and title >= 0.6 and function <= 0.3:
         return "footer"
     if (
         _phrases(low, SHARE_LABELS) >= SHARE_MIN_LABELS
@@ -492,17 +491,10 @@ def rail_tail(text: str) -> tuple[str, str] | None:
             continue
         low = " ".join(tail).casefold()
         bare = [word.strip(_TRAIL_PUNCT).casefold() for word in tail]
-        title = sum(
-            1 for word in tail if word[:1].isalpha() and word[:1].isupper()
-        ) / len(tail)
+        title = sum(1 for word in tail if word[:1].isalpha() and word[:1].isupper()) / len(tail)
         function = sum(1 for word in bare if word in FUNCTION_WORDS) / len(tail)
         digits = sum(1 for word in tail if any(char.isdigit() for char in word))
-        if (
-            title >= 0.75
-            and function <= 0.2
-            and digits <= 1
-            and _phrases(low, anchors) >= 2
-        ):
+        if title >= 0.75 and function <= 0.2 and digits <= 1 and _phrases(low, anchors) >= 2:
             return " ".join(words[:start]), " ".join(tail)
     return None
 

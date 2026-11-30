@@ -57,8 +57,18 @@ _DATE_RE = re.compile(
     r"(?:,\s*(?P<year>\d{4}))?\s*[•-]\s*(?P<h>\d{1,2}):(?P<m>\d{2})\s*(?P<am>AM|PM)"
 )
 _MONTHS = {
-    "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
-    "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
+    "Jan": 1,
+    "Feb": 2,
+    "Mar": 3,
+    "Apr": 4,
+    "May": 5,
+    "Jun": 6,
+    "Jul": 7,
+    "Aug": 8,
+    "Sep": 9,
+    "Oct": 10,
+    "Nov": 11,
+    "Dec": 12,
 }
 _HOURS = {"AM": 0, "PM": 12}
 _CSS_URL = re.compile(r"url\(([^)]*)\)", re.IGNORECASE)
@@ -122,10 +132,7 @@ def _parse_start(text: str | None, now: datetime, zone: ZoneInfo) -> datetime | 
 
 def _has_class(attrs: dict[str, str], prefix: str) -> bool:
     """A class *token* equals or starts with the prefix; exact strings drift."""
-    return any(
-        name == prefix or name.startswith(prefix)
-        for name in attrs.get("class", "").split()
-    )
+    return any(name == prefix or name.startswith(prefix) for name in attrs.get("class", "").split())
 
 
 def _positive_int(value: object, minimum: int = 1) -> int | None:
@@ -239,9 +246,7 @@ class _CardParser(HTMLParser):
             return True
         wide = _positive_int(a.get("width"))
         tall = _positive_int(a.get("height"))
-        return bool(
-            wide and tall and (wide < _MIN_BANNER_PX or tall < _MIN_BANNER_PX)
-        )
+        return bool(wide and tall and (wide < _MIN_BANNER_PX or tall < _MIN_BANNER_PX))
 
     def _capture_image(self, a: dict[str, str]) -> None:
         if self._card is None or self._card.get("image_url"):
@@ -298,9 +303,7 @@ def extract_events(html: str, now: datetime, timezone: str = DEFAULT_TIMEZONE) -
         if not eid or not url or not title or eid in seen:
             continue
         seen.add(eid)
-        starts = _parse_start(
-            str(card["date"]) if card["date"] else None, now, zone
-        )
+        starts = _parse_start(str(card["date"]) if card["date"] else None, now, zone)
         payload: dict[str, object] = {
             "starts_at": starts.isoformat() if starts else None,
             "date_text": card["date"],
@@ -358,6 +361,7 @@ def select(
     is never emitted (ADR-0037). A start that cannot be parsed is not called
     past; the composer still ages what reaches it by the same 12 h rule.
     """
+
     def start_of(item: Item) -> str | None:
         value = item["payload"].get("starts_at")
         return value if isinstance(value, str) else None

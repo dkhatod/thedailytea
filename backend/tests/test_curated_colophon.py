@@ -175,9 +175,7 @@ def test_a_source_row_prints_no_name_when_the_facts_state_none() -> None:
     from app.curated.flow.colophon_facts import colophon_facts
 
     plan, by_id = _plan()
-    omitted = by_id["a1"].model_copy(
-        update={"source_name": None, "source_name_kind": "omitted"}
-    )
+    omitted = by_id["a1"].model_copy(update={"source_name": None, "source_name_kind": "omitted"})
     record = colophon_facts(
         STYLE,
         plan,
@@ -415,9 +413,7 @@ def test_every_figure_the_last_page_prints_reads_the_ledger() -> None:
     ]
     assert reasons, "the page states its reason counts, and each must carry its key"
     for primitive in reasons:
-        assert all(
-            ledger.numbers[number.key].value == number.value for number in primitive.numbers
-        )
+        assert all(ledger.numbers[number.key].value == number.value for number in primitive.numbers)
 
 
 def test_a_reason_one_story_carries_prints_no_plural_count() -> None:

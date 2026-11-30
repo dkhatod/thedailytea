@@ -211,9 +211,7 @@ def _bindings(scope: ast.AST) -> set[str]:
                 names.add(argument.arg)
     if isinstance(scope, _COMPREHENSIONS):
         for generator in scope.generators:
-            names |= {
-                node.id for node in ast.walk(generator.target) if isinstance(node, ast.Name)
-            }
+            names |= {node.id for node in ast.walk(generator.target) if isinstance(node, ast.Name)}
     todo = list(ast.iter_child_nodes(scope))
     declared_global: set[str] = set()
     while todo:
@@ -299,7 +297,7 @@ def _module_of(text: str, importer: str) -> str | None:
         return text
     depth = len(text) - len(text.lstrip("."))
     rest = text[depth:]
-    parts = importer.split(".")[: -depth] if depth <= len(importer.split(".")) else []
+    parts = importer.split(".")[:-depth] if depth <= len(importer.split(".")) else []
     if not parts:
         return None
     return ".".join([*parts, *([rest] if rest else [])])

@@ -22,8 +22,10 @@ from app.curated.styles import load_style, style_document
 
 ROOT = Path(__file__).resolve().parents[2]
 _CORPUS = ROOT / "harness-local/corpus/real/watching-2026-11-28.json"
-REAL_CORPUS = _CORPUS if _CORPUS.exists() else (
-    ROOT.parent.parent / "thedailytea/harness-local/corpus/real/watching-2026-11-28.json"
+REAL_CORPUS = (
+    _CORPUS
+    if _CORPUS.exists()
+    else (ROOT.parent.parent / "thedailytea/harness-local/corpus/real/watching-2026-11-28.json")
 )
 
 
@@ -190,8 +192,7 @@ def test_zero_and_one_thousand_entries_are_both_finite() -> None:
     """The ladder's ends: absence is an empty tuple; a crowd keeps unique ids."""
     assert build_facts(_version({"title": "Coming up on your list"})).entries == ()
     rows: list[object] = [
-        _next_row(media_id=195516, episode=number, image=None)
-        for number in range(1, 1001)
+        _next_row(media_id=195516, episode=number, image=None) for number in range(1, 1001)
     ]
     payload: dict[str, object] = {"title": "Coming up on your list", "next": rows}
     entries = build_facts(_version(payload)).entries

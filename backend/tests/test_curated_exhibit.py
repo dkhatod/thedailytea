@@ -171,9 +171,7 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
         assert any(part.type == "picture" for part in own)
         assert any(part.type == "text" and part.role == "title" for part in own)
         assert {part.group_id for part in own} == {f"rundown:desk:news:{item_id}"}
-    words = " ".join(
-        line.text for part in head if part.type == "text" for line in part.lines
-    )
+    words = " ".join(line.text for part in head if part.type == "text" for line in part.lines)
     assert "[1]" not in words and "1" not in words.split()
     assert "3 from One Maker" in words
     assert any("min read" in line.text for part in head for line in part.lines)
@@ -278,9 +276,7 @@ def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item
             }
         )
     # The third item's measured pixels are absent, the real heavy-14 case.
-    facts[ids[2]] = facts[ids[2]].model_copy(
-        update={"picture": None}
-    )
+    facts[ids[2]] = facts[ids[2]].model_copy(update={"picture": None})
     first_picture, second_picture = facts[ids[0]].picture, facts[ids[1]].picture
     assert first_picture is not None and second_picture is not None
     shown = (first_picture, second_picture)
@@ -305,9 +301,7 @@ def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item
     )
     facts[ids[1]] = facts[ids[1]].model_copy(update={"picture": changed})
     exhibit_no_pixels = Exhibit("creator", tuple(ids[:2]), (shown[0], changed))
-    head = suite_head(
-        STYLE, cuts(), exhibit_no_pixels, facts, phone.content_px, desk_id="news"
-    )
+    head = suite_head(STYLE, cuts(), exhibit_no_pixels, facts, phone.content_px, desk_id="news")
     assert [part.item_id for part in head if part.type == "picture"] == [ids[0]]
 
 
@@ -341,8 +335,10 @@ def test_a_later_story_leads_only_when_the_editors_first_picture_is_too_small() 
     pictures = [part for part in head if part.type == "picture"]
     assert [part.item_id for part in pictures] == [ids[1], ids[0], ids[2]]
     assert pictures[0].w_px > pictures[1].w_px
-    kicker = [part for part in head if part.type == "text" and "3 from One Maker" in " ".join(
-        line.text for line in part.lines
-    )]
+    kicker = [
+        part
+        for part in head
+        if part.type == "text" and "3 from One Maker" in " ".join(line.text for line in part.lines)
+    ]
     assert len(kicker) == 1
     assert kicker[0].item_id == ids[1]

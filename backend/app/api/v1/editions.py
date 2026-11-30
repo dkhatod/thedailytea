@@ -401,8 +401,7 @@ async def get_edition(
         " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
         " ei.block_start, ei.block_end, ei.lines"
         if curated
-        else
-        "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+        else "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
         " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
         " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
         " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
@@ -410,8 +409,7 @@ async def get_edition(
     )
     items = await session.execute(
         text(
-            columns
-            + " FROM edition_items ei"
+            columns + " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
@@ -474,9 +472,7 @@ async def get_edition_plan(
     plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
     plan was frozen with its edition.
     """
-    plan = await stored_page_plan(
-        session, user_id=user.id, edition_id=edition_id, frame_id=frame
-    )
+    plan = await stored_page_plan(session, user_id=user.id, edition_id=edition_id, frame_id=frame)
     if plan is None:
         raise NotFoundError("page plan")
     body = EditionPagePlanResponse(

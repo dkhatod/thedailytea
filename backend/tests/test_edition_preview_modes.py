@@ -310,9 +310,7 @@ async def test_the_sketch_never_writes(session: AsyncSession) -> None:
         url="https://books.example/one",
         published_at=NOW - timedelta(hours=1),
     )
-    before = (
-        await session.execute(text("SELECT count(*) FROM item_versions"))
-    ).scalar_one()
+    before = (await session.execute(text("SELECT count(*) FROM item_versions"))).scalar_one()
 
     await _sketch(profile, session)
 
@@ -350,9 +348,7 @@ async def test_the_fill_names_the_letter_each_section_starts_on(
     assert books["quiet"] is True
     assert books["starts_on"] is None
     # And the letter the reading gives is the letter the drawing uses.
-    pages = {
-        row["page"] for row in composed.item_rows if row["section_key"] == "front"
-    }
+    pages = {row["page"] for row in composed.item_rows if row["section_key"] == "front"}
     assert front["starts_on"] in pages
 
 
@@ -478,7 +474,7 @@ async def test_only_the_named_section_is_drawn_from_samples(session: AsyncSessio
 
 
 async def test_a_section_with_no_length_is_probed_at_one_page(session: AsyncSession) -> None:
-    """"How full could it be" needs an allowance to fill.
+    """ "How full could it be" needs an allowance to fill.
 
     A section set to "as many pages as it needs" has none, and answering with
     everything the sources ever published is how a sketch reached the ceiling.

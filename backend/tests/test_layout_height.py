@@ -63,9 +63,7 @@ def test_an_unknown_height_is_refused_naming_its_field(
 
 
 def test_a_height_that_is_not_a_name_is_refused() -> None:
-    assert _errors(_layout(height=2)) == [
-        {"field": "sections[0].blocks[0].height", "code": "type"}
-    ]
+    assert _errors(_layout(height=2)) == [{"field": "sections[0].blocks[0].height", "code": "type"}]
 
 
 def test_a_legacy_block_without_a_height_still_saves() -> None:
@@ -126,9 +124,7 @@ def _solve(*blocks: Block, pages: int | None = 1):  # type: ignore[no-untyped-de
 
 def _height_cuts(plan) -> list[str]:  # type: ignore[no-untyped-def]
     return [
-        str(cut.params.get("reason"))
-        for cut in plan.cuts
-        if cut.params.get("reason") == "height"
+        str(cut.params.get("reason")) for cut in plan.cuts if cut.params.get("reason") == "height"
     ]
 
 

@@ -121,9 +121,7 @@ def printed_length(
     if facts.unrecoverable is not None:
         return length_label(style, facts, plan.ledger)  # the one short-entry rule
     ledger = plan.ledger
-    if ledger is not None and (
-        cut is not None or facts.item_id is not None
-    ):
+    if ledger is not None and (cut is not None or facts.item_id is not None):
         # An edited cut's head states the same body figure as its tail. The key is
         # unique per item in this frame; a full cut leaves no cut key at all.
         cut_keys = [
@@ -159,8 +157,6 @@ def _short_length(style: Style, facts: ItemFacts, ledger: Ledger | None) -> Keye
     return keyed(number, words.replace("{n}", value))
 
 
-
-
 def _description(facts: ItemFacts) -> str:
     """The source's own first sentence, for a video that states no deck.
 
@@ -178,5 +174,3 @@ def _description(facts: ItemFacts) -> str:
         if at >= 0:
             return text[: at + 1]
     return text
-
-

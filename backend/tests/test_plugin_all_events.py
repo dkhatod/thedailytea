@@ -269,6 +269,4 @@ def test_today_is_the_citys_day_not_utcs(all_events) -> None:
 
     # Read as UTC (no zone), the same listing picks the other event: the bug the setting removes.
     unzoned = all_events.module.extract_events(html, now)
-    assert [i["external_id"] for i in all_events.module.select(unzoned, "today", 50, now)] == [
-        "2"
-    ]
+    assert [i["external_id"] for i in all_events.module.select(unzoned, "today", 50, now)] == ["2"]

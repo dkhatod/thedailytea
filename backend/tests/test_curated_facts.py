@@ -872,4 +872,3 @@ def test_the_built_facts_are_a_contract_model() -> None:
     facts = build_facts(version("substack", substack()))
     assert isinstance(facts, ItemFacts)
     assert isinstance(facts.picture, Picture)
-

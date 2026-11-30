@@ -118,9 +118,7 @@ def _addresses(facts) -> dict[str, set[str]]:
     return out
 
 
-def test_every_picture_names_the_item_whose_picture_it_is(
-    bundles: dict, real_days: list
-) -> None:
+def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_days: list) -> None:
     """§2.10: a picture primitive says whose picture it prints, and it is that item's.
 
     A picture without the field borrows the page's item (the inspector showed a Verge image

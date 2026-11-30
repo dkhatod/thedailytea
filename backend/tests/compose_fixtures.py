@@ -178,4 +178,3 @@ async def seed_item(
 
 def _json(value: object) -> str:
     return json.dumps(value)
-

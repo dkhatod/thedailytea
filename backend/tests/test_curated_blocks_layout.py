@@ -206,9 +206,7 @@ def test_a_fit_share_gives_a_child_its_natural_width() -> None:
     from tests.curated_fixture import load_facts
 
     episode = next(
-        item
-        for item in load_facts().values()
-        if item.episode is not None and item.of is not None
+        item for item in load_facts().values() if item.episode is not None and item.of is not None
     )
     row = StylePrimitive(
         type="row",

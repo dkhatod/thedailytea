@@ -46,6 +46,7 @@ def _uncov(text: str, spec: TypeSpec) -> set[str]:
     table = _widths(spec.family, spec.weight, spec.italic)
     return {ch for ch in text if ord(ch) not in table}
 
+
 NEWS = (
     "The council approved the plan on Tuesday, after four hours of argument "
     "that turned on a single question: who pays for the repairs to the "

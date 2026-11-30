@@ -7,6 +7,7 @@ from .base import Context, RuleRow, _row
 # Brysbaert (2019), the same reading rate used by the facts builder.
 READING_WORDS_PER_MINUTE = 238
 
+
 def length(ctx: Context) -> list[RuleRow]:
     """Report the ledger's item words beyond 115% of the edition's stated extent.
 
@@ -26,4 +27,4 @@ def length(ctx: Context) -> list[RuleRow]:
     minutes = extent.read + extent.watch + extent.listen
     if words * 100 <= minutes * READING_WORDS_PER_MINUTE * 115:
         return []
-    return [_row('length.over_sitting', words=words, extent_minutes=minutes)]
+    return [_row("length.over_sitting", words=words, extent_minutes=minutes)]

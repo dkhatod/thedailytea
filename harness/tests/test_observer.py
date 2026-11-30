@@ -287,8 +287,7 @@ def test_stale_summary_after_sha_selection_or_worker_change_is_refused(
     # A new run on the changed revision binds a new SHA; the old one is stale.
     fresh_id = current_run(tmp_path)
     (repo / "test_sample.py").write_text(
-        (repo / "test_sample.py").read_text()
-        + "\ndef test_added():\n    assert True\n",
+        (repo / "test_sample.py").read_text() + "\ndef test_added():\n    assert True\n",
         encoding="utf-8",
     )
     run(["git", "add", "-A"], cwd=repo)
@@ -414,9 +413,7 @@ def test_current_points_to_new_incomplete_run_before_child_executes(
         assert path.is_dir()
         assert not (path / "summary.json").exists()
         event_deadline = time.monotonic() + 3
-        while (
-            time.monotonic() < event_deadline and not (path / "events.jsonl").exists()
-        ):
+        while time.monotonic() < event_deadline and not (path / "events.jsonl").exists():
             time.sleep(0.02)
         assert any(event["kind"] == "stage.begin" for event in events(path))
     finally:
@@ -519,9 +516,7 @@ def test_stale_summary_md_is_refused_without_a_self_heal(tmp_path: Path) -> None
         result = show(tmp_path, "current")
         assert result["verdict"] == "unknown"
         assert "summary_md_mismatch" in result["issues"]
-        assert markdown.read_text(encoding="utf-8") == tampered, (
-            "reader rewrote the claim"
-        )
+        assert markdown.read_text(encoding="utf-8") == tampered, "reader rewrote the claim"
         assert result["summary_md"]["observed_sha256"]
         assert result["summary_md"]["expected_sha256"]
 
@@ -530,9 +525,7 @@ def test_relative_parent_path_is_reduced_to_basename(tmp_path: Path) -> None:
     repo = make_repo(tmp_path, PASS_SUITE)
     assert do_run(repo, tmp_path, "paths", pytest_cmd()).returncode == 0
     path = run_dir(tmp_path, current_run(tmp_path))
-    template = json.loads(
-        (path / "events.jsonl").read_text(encoding="utf-8").splitlines()[0]
-    )
+    template = json.loads((path / "events.jsonl").read_text(encoding="utf-8").splitlines()[0])
     template["kind"] = "collection.finish"
     template["pid"] = 432198
     template["local_sequence"] = 9999

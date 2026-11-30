@@ -54,8 +54,6 @@ class PoolRead:
     refused_counts: dict[str, dict[str, int]]
 
 
-
-
 _PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 

@@ -117,9 +117,7 @@ def can_feature(item: ItemFacts, cut_rule: CutRule) -> bool:
     return enough_to_read(item, cut_rule)
 
 
-def mode_of(
-    item: ItemFacts, preset: Preset | None = None, *, remaining_minutes: int = 0
-) -> Mode:
+def mode_of(item: ItemFacts, preset: Preset | None = None, *, remaining_minutes: int = 0) -> Mode:
     """The form gate only: a printable article prints as a body, never a preview.
 
     How much of that body prints is the editor's `BodyCut`; a sitting's room can

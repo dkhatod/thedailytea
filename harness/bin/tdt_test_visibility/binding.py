@@ -164,9 +164,7 @@ def _selection_inputs(tokens: list[str], pytest_index: int) -> list[str]:
     return result
 
 
-def inspect_command(
-    command: list[str], native_path: Path, *, runner: str = "auto"
-) -> CommandInfo:
+def inspect_command(command: list[str], native_path: Path, *, runner: str = "auto") -> CommandInfo:
     """Detect a pytest token; never rewrite the caller's selection or flags."""
     tokens = [str(token) for token in command]
     if not tokens:
@@ -196,11 +194,7 @@ def inspect_command(
         is_pytest = False
     else:
         is_pytest = bool(pytest_positions)
-    resolved = (
-        "pytest"
-        if is_pytest
-        else ("playwright" if runner == "playwright" else "generic")
-    )
+    resolved = "pytest" if is_pytest else ("playwright" if runner == "playwright" else "generic")
     junit_values = _option_values(tokens, {"--junitxml"})
     if junit_values and any(
         os.path.abspath(value) != os.path.abspath(native_path) for value in junit_values
@@ -214,9 +208,7 @@ def inspect_command(
 
     reporter_options: dict[str, Any] = {
         "existing_junitxml": junit_values,
-        "existing_durations": _option_values(
-            tokens, {"--durations", "--durations-min"}
-        ),
+        "existing_durations": _option_values(tokens, {"--durations", "--durations-min"}),
         "existing_plugin": "tdt_test_visibility.pytest_plugin" in plugin_flags,
     }
     injected = list(tokens)
@@ -234,17 +226,11 @@ def inspect_command(
         reporter_options=reporter_options,
         worker_class=_classify_workers(tokens),
         retry_class=_classify_retries(tokens),
-        db_class="present"
-        if any(name in os.environ for name in DB_NAMES)
-        else "absent",
+        db_class="present" if any(name in os.environ for name in DB_NAMES) else "absent",
         cache_class=(
-            "off"
-            if any("no:cacheprovider" in value for value in plugin_flags)
-            else "default"
+            "off" if any("no:cacheprovider" in value for value in plugin_flags) else "default"
         ),
-        selection_inputs=_selection_inputs(tokens, pytest_positions[0])
-        if is_pytest
-        else [],
+        selection_inputs=_selection_inputs(tokens, pytest_positions[0]) if is_pytest else [],
     )
 
 

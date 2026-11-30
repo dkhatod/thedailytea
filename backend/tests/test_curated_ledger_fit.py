@@ -73,9 +73,7 @@ def test_the_estimate_and_the_settlement_are_distinct_stages() -> None:
     estimated = plan.ledger.number("item.fit-i1.printed").value
     # The estimate owns the line and the whole cut; the settled frame prices the
     # body atoms the page printed (ADR-0088 amendment 13 §4).
-    assert estimated == pytest.approx(
-        (4 + 6 * 119) / plan.ledger.words_per_minute
-    )
+    assert estimated == pytest.approx((4 + 6 * 119) / plan.ledger.words_per_minute)
     style = load_style()
     forced = style.model_copy(update={"fit": style.fit.model_copy(update={"scale_steps": [-1.0]})})
     page_plan = compose_plans(

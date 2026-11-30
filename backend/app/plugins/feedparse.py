@@ -641,7 +641,8 @@ def _item(
 
 
 def _rss_item(
-    node: ET.Element, *,
+    node: ET.Element,
+    *,
     full_text: bool = True,
     include_images: bool = True,
     stories: bool = False,
@@ -680,7 +681,8 @@ def _atom_content(node: ET.Element) -> str:
 
 
 def _atom_entry(
-    node: ET.Element, *,
+    node: ET.Element,
+    *,
     full_text: bool = True,
     include_images: bool = True,
     stories: bool = False,

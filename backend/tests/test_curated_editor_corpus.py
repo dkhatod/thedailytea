@@ -271,9 +271,7 @@ def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
     return days
 
 
-def cut_or_refuse(
-    name: str, when: date, pool: list[ItemFacts]
-) -> tuple[EditorialPlan | None, str]:
+def cut_or_refuse(name: str, when: date, pool: list[ItemFacts]) -> tuple[EditorialPlan | None, str]:
     """One real day's cut, or the reason this pool cannot make an edition at all.
 
     A day whose every item withheld its text and carries no picture still cuts: it
@@ -321,22 +319,17 @@ def test_every_real_lead_earns_the_cover() -> None:
         assert plan.lead is not None
         lead = next(feature for feature in plan.features if feature.item_id == plan.lead)
         reading = [
-            minutes(by_id[feature.item_id])
-            for feature in plan.features
-            if feature.mode != "notice"
+            minutes(by_id[feature.item_id]) for feature in plan.features if feature.mode != "notice"
         ]
         if lead.mode == "notice":
-            marked = any(
-                reason.code in {"favourite", "continuity"} for reason in lead.reasons
-            )
+            marked = any(reason.code in {"favourite", "continuity"} for reason in lead.reasons)
             assert marked or not reading, f"{name}: a notice leads with no reason given"
             continue
         marked = {"favourite", "continuity"}
         eligible = [
             feature
             for feature in plan.features
-            if feature.mode != "notice"
-            or marked & {reason.code for reason in feature.reasons}
+            if feature.mode != "notice" or marked & {reason.code for reason in feature.reasons}
         ]
         assert lead.weight == max(feature.weight for feature in eligible), name
 
@@ -395,7 +388,8 @@ def test_a_real_day_with_nothing_to_feature_is_a_rundown_edition() -> None:
         # printed row words = 3.0 min; the 15 stated minutes are not in the paper.
         row_words = sum(
             printed_words(by_id[item], "notice", 3)
-            for group in plan.rundown if group.group_id == "read"
+            for group in plan.rundown
+            if group.group_id == "read"
             for item in group.item_ids
         )
         assert plan.extent.read == printed_minutes(row_words, plan.ledger.words_per_minute), (

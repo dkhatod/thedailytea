@@ -668,9 +668,9 @@ class ComposeService:
             from app.repositories.pins import PinStore
             from app.services.pin_refusals import PinSpent
 
-            spent = await PinStore(
-                self._writes._session, user_id=composed.user_id
-            ).spend(composed.profile_id)
+            spent = await PinStore(self._writes._session, user_id=composed.user_id).spend(
+                composed.profile_id
+            )
             if not spent:
                 raise PinSpent(attempt=str(composed.pin.get("at") or ""))
         return await write_edition(

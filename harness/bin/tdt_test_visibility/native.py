@@ -68,9 +68,7 @@ def parse_junit(path: Path) -> NativeReport:
         if "failure" in child_tags or "error" in child_tags:
             outcome = "failed"
         elif "skipped" in child_tags:
-            kind = next(
-                child.attrib.get("type", "") for child in case if child.tag == "skipped"
-            )
+            kind = next(child.attrib.get("type", "") for child in case if child.tag == "skipped")
             outcome = "xfail" if "xfail" in kind else "skipped"
             xfail += outcome == "xfail"
         else:

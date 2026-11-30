@@ -64,4 +64,3 @@ async def write_edition(
         type_spec=composed.type_spec,
     )
     return composed.edition_id
-

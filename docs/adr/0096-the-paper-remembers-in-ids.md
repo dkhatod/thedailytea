@@ -126,29 +126,33 @@ a rename buys nothing while touching every test that constructs one.
 ```python
 # backend/app/curated/editor/types.py — a plain frozen dataclass: no database, no clock
 
+
 @dataclass(frozen=True)
 class Placed:
     """Where and when the paper printed an item. Ids and small numbers only."""
+
     day: date
     edition_number: int
     desk: str
-    page: int | None            # None: an edition with no page plan (pre-curated)
+    page: int | None  # None: an edition with no page plan (pre-curated)
+
 
 @dataclass(frozen=True)
-class Printed:                  # widened from `episode` + `date`
+class Printed:  # widened from `episode` + `date`
     episode: int
     date: date
     page: int | None = None
     edition_number: int | None = None
 
+
 @dataclass(frozen=True)
 class History:
-    featured: Mapping[str, date] = field(default_factory=dict)          # unchanged
-    opened: frozenset[str] = frozenset()                                # unchanged
-    placed: Mapping[str, Placed] = field(default_factory=dict)          # new
-    series_printed: Mapping[str, Printed] = field(default_factory=dict) # filled at last
+    featured: Mapping[str, date] = field(default_factory=dict)  # unchanged
+    opened: frozenset[str] = frozenset()  # unchanged
+    placed: Mapping[str, Placed] = field(default_factory=dict)  # new
+    series_printed: Mapping[str, Printed] = field(default_factory=dict)  # filled at last
     desk_weights: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # new, newest first
-    source_cadence: Mapping[str, int] = field(default_factory=dict)     # unchanged, still unfilled
+    source_cadence: Mapping[str, int] = field(default_factory=dict)  # unchanged, still unfilled
 ```
 
 `desk_weights[desk]` is at most `DESK_EDITIONS = 14` integers, newest first. `W_usual` is their
@@ -215,7 +219,9 @@ signature: a pool, the reader's choices, and a history in; one `EditorialPlan` o
 `editor/ledger.py`, beside the clamp it already has:
 
 ```python
-def day_factors(*, today: Mapping[str, int], usual: Mapping[str, tuple[int, ...]]) -> dict[str, float]:
+def day_factors(
+    *, today: Mapping[str, int], usual: Mapping[str, tuple[int, ...]]
+) -> dict[str, float]:
     """§14.4 step 3: clamp(W_today / W_usual, 0.5, 2). 1.0 for a desk with no history."""
 ```
 

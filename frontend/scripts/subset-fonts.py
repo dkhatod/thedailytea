@@ -42,6 +42,7 @@ Rendering notes preserved on purpose:
   U+2010 would change the hyphen glyph, so we keep U+002D.
 - CJK is left to system fonts (the sources ship no CJK; fallback stacks cover it).
 """
+
 from __future__ import annotations
 
 import os
@@ -64,8 +65,12 @@ FONTS = {
     "playfair-display": (
         "Playfair Display",
         [
-            (400, "normal"), (600, "normal"), (700, "normal"),
-            (800, "normal"), (900, "normal"), (400, "italic"),
+            (400, "normal"),
+            (600, "normal"),
+            (700, "normal"),
+            (800, "normal"),
+            (900, "normal"),
+            (400, "italic"),
         ],
     ),
     "inter": ("Inter", [(400, "normal"), (500, "normal"), (600, "normal"), (700, "normal")]),
@@ -150,7 +155,7 @@ def main():
     total = 0
     for slug, (family, weights) in FONTS.items():
         rename = RFN_RENAME.get(slug)
-        for (weight, style) in weights:
+        for weight, style in weights:
             latin, latx = _src(slug, weight, style)
             if latin is None:
                 print(f"  ! {slug} {weight}/{style}: no latin source, skipped")
@@ -190,7 +195,7 @@ def main():
     with open(css_path, "w") as f:
         f.write("\n\n".join(rules) + "\n")
     print(f"\nWrote {css_path}")
-    print(f"total subset bytes: {total} ({total//1024}KB)")
+    print(f"total subset bytes: {total} ({total // 1024}KB)")
 
 
 if __name__ == "__main__":

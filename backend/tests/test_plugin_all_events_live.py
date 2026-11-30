@@ -29,9 +29,7 @@ LIVE_NOW = dt.datetime(2026, 11, 28, 22, 49, 4, tzinfo=dt.UTC)
 
 
 def _live_items(all_events):
-    return all_events.module.extract_events(
-        LIVE_FIXTURE.read_text(), LIVE_NOW, "Europe/London"
-    )
+    return all_events.module.extract_events(LIVE_FIXTURE.read_text(), LIVE_NOW, "Europe/London")
 
 
 def test_live_extract_keeps_image_venue_price_and_address(all_events) -> None:
@@ -84,8 +82,7 @@ def test_avatar_pictures_are_not_the_banner(all_events) -> None:
 def test_a_banner_without_a_stated_size_has_no_dimensions(all_events) -> None:
     html = _card(1, "Fri, 13 Nov, 2026 - 07:00 PM").replace(
         '<div class="date">',
-        '<div class="banner-cont" data-src="https://cdn.test/no-size.jpg"></div>'
-        '<div class="date">',
+        '<div class="banner-cont" data-src="https://cdn.test/no-size.jpg"></div><div class="date">',
     )
     image = all_events.module.extract_events(html, NOW)[0]["payload"]["image"]
     assert image["url"] == "https://cdn.test/no-size.jpg"
@@ -93,9 +90,7 @@ def test_a_banner_without_a_stated_size_has_no_dimensions(all_events) -> None:
 
 
 def test_events_past_the_grace_are_not_emitted(all_events) -> None:
-    kept = all_events.module.select(
-        _live_items(all_events), "all", 50, LIVE_NOW, "Europe/London"
-    )
+    kept = all_events.module.select(_live_items(all_events), "all", 50, LIVE_NOW, "Europe/London")
     ids = [item["external_id"] for item in kept]
     assert "2600031129322152" not in ids, "an event over 12 h past must not be emitted"
     assert "2400027759178439" in ids, "an event inside the grace is still live"
@@ -116,9 +111,7 @@ async def test_fetch_drops_past_events_too(all_events) -> None:
         render=render,
         now=lambda: LIVE_NOW,
     )
-    result = await all_events.module.fetch(
-        ctx, {"city": "london", "timezone": "Europe/London"}
-    )
+    result = await all_events.module.fetch(ctx, {"city": "london", "timezone": "Europe/London"})
     assert "2600031129322152" not in [item["external_id"] for item in result]
 
 

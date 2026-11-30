@@ -41,9 +41,7 @@ def _check_markdown(summary: dict[str, Any], run_path: Path) -> dict[str, Any]:
         )
     binding: dict[str, Any] = {
         "status": "ok",
-        "observed_sha256": digest_bytes(observed.encode("utf-8"))
-        if observed is not None
-        else None,
+        "observed_sha256": digest_bytes(observed.encode("utf-8")) if observed is not None else None,
         "expected_sha256": None,
         "renderer_version": version,
     }

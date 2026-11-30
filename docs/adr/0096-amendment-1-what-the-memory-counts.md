@@ -268,7 +268,8 @@ fact):
 ```python
 class ReadPart(CuratedModel):
     """The last part of a series the reader finished, and the day the paper printed it."""
-    part: int = Field(ge=0)                  # Feature.part, from ItemFacts.episode
+
+    part: int = Field(ge=0)  # Feature.part, from ItemFacts.episode
     day: date
 
 
@@ -280,9 +281,9 @@ class Memory(CuratedModel):
     have is absent; it never guesses one (design §3).
     """
 
-    opened: frozenset[str] = frozenset()             # opened, not finished
-    finished: frozenset[str] = frozenset()           # depth_bp >= FINISH_BP, not passed
-    passed: dict[str, int] = Field(default_factory=dict)       # item id -> unopened passes
+    opened: frozenset[str] = frozenset()  # opened, not finished
+    finished: frozenset[str] = frozenset()  # depth_bp >= FINISH_BP, not passed
+    passed: dict[str, int] = Field(default_factory=dict)  # item id -> unopened passes
     dismissed: frozenset[str] = frozenset()
     series_read: dict[str, ReadPart] = Field(default_factory=dict)  # series id -> last part
 ```
@@ -307,7 +308,7 @@ the carry-over rule in the memory's terms. It gains three clauses and loses one:
 ```python
 if item.item_id in memory.finished or item.item_id in memory.dismissed:
     return False
-if memory.passed.get(item.item_id, 0) >= PASS_LIMIT:      # PASS_LIMIT = 2
+if memory.passed.get(item.item_id, 0) >= PASS_LIMIT:  # PASS_LIMIT = 2
     return False
 ```
 
@@ -320,7 +321,7 @@ and scores nothing for two reasons: it needs the reader to have **marked** the s
 filled. Widen the gate to the reader's own reading:
 
 ```python
-followed = item.series_id in edition.favourites.series_ids       # marked
+followed = item.series_id in edition.favourites.series_ids  # marked
 read = edition.memory.series_read.get(item.series_id) is not None  # read
 if not followed and not read:
     return 0, None
@@ -422,13 +423,14 @@ pool holds no later part — a paper does not guess that part 10 exists.
 class Colophon(CuratedModel):
     tomorrow: Tomorrow | None = None
 
+
 class Tomorrow(CuratedModel):
-    series: str                              # the series' own name, as the source prints it
+    series: str  # the series' own name, as the source prints it
     series_id: str
-    item_id: str                             # the item the line points at, for the ledger's ids
-    part: int = Field(ge=0)                  # the part that is due (ItemFacts.episode)
-    day: date                                # the day the pool states, from the item's time axis
-    prev_part: int = Field(ge=0)             # the part the reader read
+    item_id: str  # the item the line points at, for the ledger's ids
+    part: int = Field(ge=0)  # the part that is due (ItemFacts.episode)
+    day: date  # the day the pool states, from the item's time axis
+    prev_part: int = Field(ge=0)  # the part the reader read
 ```
 
 **The ledger key.** The line prints the part ordinal, and §1 admits no printed number that is not

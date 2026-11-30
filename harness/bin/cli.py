@@ -97,9 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     tn.add_argument("--id", help="override the derived TASK-<initials><NNNN> id")
     tn.add_argument("--title")
     tn.add_argument("--subproject")
-    tn.add_argument(
-        "--base", help="pin the task base to this commit instead of the checkout HEAD"
-    )
+    tn.add_argument("--base", help="pin the task base to this commit instead of the checkout HEAD")
     tu = tsp.add_parser("update")
     tu.add_argument("id")
     tu.add_argument(

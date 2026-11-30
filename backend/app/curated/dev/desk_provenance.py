@@ -25,9 +25,7 @@ def day_source_desks(document: Mapping[str, Any]) -> tuple[dict[str, str], bool]
     if not isinstance(stated, dict):
         return {}, False
     mapping = {
-        str(source_id): str(desk)
-        for source_id, desk in stated.items()
-        if str(desk or "").strip()
+        str(source_id): str(desk) for source_id, desk in stated.items() if str(desk or "").strip()
     }
     return mapping, True
 

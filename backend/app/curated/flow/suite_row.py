@@ -72,8 +72,7 @@ def suite_head(
     honest = [
         index
         for index, picture in enumerate(exhibit.pictures)
-        if (of(picture).capacity.px_w or 0) >= lead_width
-        and (of(picture).capacity.px_h or 0) > 0
+        if (of(picture).capacity.px_w or 0) >= lead_width and (of(picture).capacity.px_h or 0) > 0
     ]
     if honest:
         lead_index = honest[0]
@@ -93,8 +92,10 @@ def suite_head(
     kicker_key = "suite.kicker.creator" if exhibit.trigger == "creator" else "suite.kicker.series"
     kicker = ""
     if voice:
-        kicker = style.labels.get(kicker_key, "").replace("{n}", str(len(ids))).replace(
-            "{" + ("creator" if exhibit.trigger == "creator" else "series") + "}", voice
+        kicker = (
+            style.labels.get(kicker_key, "")
+            .replace("{n}", str(len(ids)))
+            .replace("{" + ("creator" if exhibit.trigger == "creator" else "series") + "}", voice)
         )
 
     # The lead prints first: the row's reading order follows its visual hierarchy.
@@ -119,9 +120,7 @@ def suite_head(
             **item_words(style, printable, ledger),
             "suite.voice": kicker if index == lead_index else "",
         }
-        group = (
-            f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
-        )
+        group = f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
 
         def render(
             written: str,
@@ -161,15 +160,17 @@ def suite_head(
             unit = fit_words(
                 lambda written: render(written),
                 str(values["item.brief"]),
-                lambda candidate, lines=lines: max(
-                    (
-                        len(part.lines)
-                        for part in candidate.parts
-                        if part.type == "text" and part.role == "body"
-                    ),
-                    default=0,
-                )
-                <= lines,
+                lambda candidate, lines=lines: (
+                    max(
+                        (
+                            len(part.lines)
+                            for part in candidate.parts
+                            if part.type == "text" and part.role == "body"
+                        ),
+                        default=0,
+                    )
+                    <= lines
+                ),
             )
         out.extend(
             replace(
@@ -188,4 +189,3 @@ def suite_head(
         else:
             x += width + gutter
     return out
-

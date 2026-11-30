@@ -102,9 +102,7 @@ def test_the_hash_schema_did_not_change_so_the_version_does_not_move() -> None:
 # Moved out of `backend/tests/test_rss_body.py`, which sits exactly at its recorded size
 # budget: the same assertions, in the file that owns this task's acceptance.
 
-_ALL_LINK = (
-    '<p><a href="https://longreads.example/the-vanishing-river">The Vanishing River</a></p>'
-)
+_ALL_LINK = '<p><a href="https://longreads.example/the-vanishing-river">The Vanishing River</a></p>'
 _INLINE_CITATION = (
     '<p>The filing (<a href="https://court.example/docket-41">docket 41</a>) '
     "names three officials.</p>"
@@ -314,9 +312,7 @@ def test_a_rotated_tracking_target_appends_a_version_by_itself() -> None:
     first = _version_row(_link_item("https://shop.example/x?utm_source=rss"))
     second = _version_row(_link_item("https://shop.example/x?utm_source=email"))
     assert second["content_hash"] != first["content_hash"]
-    assert should_insert_version(
-        new_hash=second["content_hash"], latest_hash=first["content_hash"]
-    )
+    assert should_insert_version(new_hash=second["content_hash"], latest_hash=first["content_hash"])
 
 
 def test_an_unchanged_link_record_does_not_append_a_version() -> None:
@@ -330,7 +326,6 @@ def test_an_unchanged_link_record_does_not_append_a_version() -> None:
 
 
 # --- Falsifiers 1-3: the rows -----------------------------------------------
-
 
 
 async def _source(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:

@@ -5,6 +5,7 @@ The host resolves the selectors through `ctx.scrape`; this module only turns the
 source config into the typed contract and refuses a recipe the adapter cannot
 honour.
 """
+
 from __future__ import annotations
 
 from typing import Literal

@@ -76,11 +76,7 @@ def parse_run_options(args: list[str]) -> tuple[list[str], RunOptions]:
     if mode is not None and runner == "vitest":
         raise ValueError("playwright mode requires --runner playwright")
     if runner == "playwright" and mode is None:
-        raise ValueError(
-            "--runner playwright requires --playwright-mode discovery|execute"
-        )
+        raise ValueError("--runner playwright requires --playwright-mode discovery|execute")
     if runner == "vitest" and vitest_mode is None:
         raise ValueError("--runner vitest requires --vitest-mode discovery|execute")
-    return [*remaining, *args[index:]], RunOptions(
-        runner, mode, tuple(ports), vitest_mode
-    )
+    return [*remaining, *args[index:]], RunOptions(runner, mode, tuple(ports), vitest_mode)

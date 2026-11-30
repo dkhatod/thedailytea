@@ -503,16 +503,9 @@ def _preview_items(state: Built, feature: Feature) -> list[Item]:
     position = order.index(feature.item_id) if feature.item_id in order else -1
     # A story a desk will print is not filler for a cut: only the items left to More
     # may stand in this grid. Otherwise the same story appears twice (fullstory p4/p5).
-    more_ids = {
-        item_id
-        for entry in state.plan.rundown_more
-        for item_id in entry.item_ids
-    }
+    more_ids = {item_id for entry in state.plan.rundown_more for item_id in entry.item_ids}
     desk_printed = {
-        item_id
-        for desk in state.plan.desks
-        for item_id in desk.item_ids
-        if item_id not in more_ids
+        item_id for desk in state.plan.desks for item_id in desk.item_ids if item_id not in more_ids
     }
     ids = [
         identifier

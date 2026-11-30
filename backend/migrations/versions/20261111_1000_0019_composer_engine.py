@@ -52,9 +52,7 @@ def upgrade() -> None:
     if not column_exists(conn, "editions", "composer_plan"):
         op.add_column("editions", sa.Column("composer_plan", postgresql.JSONB(), nullable=True))
     if not column_exists(conn, "editions", "composer_reasons"):
-        op.add_column(
-            "editions", sa.Column("composer_reasons", postgresql.JSONB(), nullable=True)
-        )
+        op.add_column("editions", sa.Column("composer_reasons", postgresql.JSONB(), nullable=True))
 
 
 def downgrade() -> None:

@@ -190,9 +190,7 @@ def test_colliding_junit_keys_with_clean_early_exit_cannot_account_both(
 
     shown = show_json(repo, tmp_path, "current")
     assert shown["coverage"]["discovered"] == 2, json.dumps(shown["coverage"])
-    cases = json.loads(
-        (tmp_path / "runs" / current_run(tmp_path) / "manifest.json").read_text()
-    )
+    cases = json.loads((tmp_path / "runs" / current_run(tmp_path) / "manifest.json").read_text())
     assert len(cases["selection_ids"]) == 2, cases["selection_ids"]
     assert shown["verdict"] != "green", json.dumps(shown, indent=2, sort_keys=True)
     assert shown["counts"]["not_run"] >= 1, json.dumps(shown["counts"])
@@ -217,9 +215,7 @@ def test_tree_edit_during_sleeping_test_keeps_run_and_show_in_agreement(
         while time.monotonic() < deadline and not (repo / "child-started").exists():
             time.sleep(0.02)
         assert (repo / "child-started").exists(), "sleeping test never started"
-        (repo / "untracked-during-run.txt").write_text(
-            "tree changed\n", encoding="utf-8"
-        )
+        (repo / "untracked-during-run.txt").write_text("tree changed\n", encoding="utf-8")
         stdout, stderr = child.communicate(timeout=40)
     finally:
         if child.poll() is None:

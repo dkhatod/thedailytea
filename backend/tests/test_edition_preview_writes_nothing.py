@@ -91,5 +91,3 @@ async def test_a_preview_writes_nothing(client: httpx.AsyncClient, session: Asyn
         text("SELECT number FROM editions WHERE id = :id"), {"id": edition_id}
     )
     assert number == 1
-
-

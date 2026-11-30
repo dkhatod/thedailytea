@@ -1,4 +1,5 @@
 """Compose block primitives into measured layouts."""
+
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
@@ -16,6 +17,7 @@ from .marks import marks_width
 
 #: A width no line reaches, so a flow child is measured at the width of its own words.
 _NATURAL_PX = 10_000
+
 
 @fit_lead_head
 def render(

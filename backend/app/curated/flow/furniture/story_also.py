@@ -52,6 +52,7 @@ def more_line_request(feature: Feature) -> MoreLineRequest | None:
         ledger_key=f"story.{feature.item_id}.more",
     )
 
+
 #: A member's headline sets on two lines before any of its source's words are cut.
 MAX_LINES = 2
 

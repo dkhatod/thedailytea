@@ -90,9 +90,7 @@ def test_a_numeric_metric_without_a_unit_is_refused() -> None:
 
 def test_a_stated_metric_value_needs_its_date() -> None:
     with pytest.raises(ValidationError):
-        Metric.model_validate(
-            {"metric": "views", "value": 4205, "unit": "views"}
-        )
+        Metric.model_validate({"metric": "views", "value": 4205, "unit": "views"})
 
 
 def test_a_score_needs_its_scale_label() -> None:

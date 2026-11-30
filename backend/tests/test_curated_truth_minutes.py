@@ -53,8 +53,7 @@ def _quarter_minutes(glyph: str) -> int:
     """The quarter count of a printed glyph, e.g. `6¼` -> 25."""
     whole = "".join(char for char in glyph if char.isdigit())
     fraction = next(
-        value for mark, value in (("¼", 1), ("½", 2), ("¾", 3), ("", 0))
-        if glyph.endswith(mark)
+        value for mark, value in (("¼", 1), ("½", 2), ("¾", 3), ("", 0)) if glyph.endswith(mark)
     )
     return (int(whole) if whole else 0) * 4 + fraction
 

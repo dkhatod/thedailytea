@@ -144,6 +144,7 @@ class NightlyExportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             export.NIGHTLY = Path(directory)
             try:
+
                 def write_day(_argv: list[str]) -> None:
                     export.NIGHTLY.mkdir(parents=True, exist_ok=True)
                     (export.NIGHTLY / "day-2026-11-30.json").write_text(

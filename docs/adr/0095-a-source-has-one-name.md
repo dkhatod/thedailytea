@@ -58,10 +58,12 @@ function, and print that resolver's answer everywhere.
 # backend/app/core/sources/names.py  — pure: no database, no network, no imports from app.*
 NameKind = Literal["alias", "stated", "domain", "omitted"]
 
+
 @dataclass(frozen=True)
 class SourceName:
-    text: str | None      # what a surface prints; None means print no source line
-    kind: NameKind        # which rule supplied it
+    text: str | None  # what a surface prints; None means print no source line
+    kind: NameKind  # which rule supplied it
+
 
 def resolve_source_name(
     *, alias: str | None, stated_name: str | None, address: str | None

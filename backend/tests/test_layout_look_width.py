@@ -92,9 +92,7 @@ def test_an_unknown_value_is_refused_on_save_naming_its_field(
 
 
 def test_a_look_that_is_not_a_name_is_refused() -> None:
-    assert _errors(_layout(look=3)) == [
-        {"field": "sections[0].blocks[0].look", "code": "type"}
-    ]
+    assert _errors(_layout(look=3)) == [{"field": "sections[0].blocks[0].look", "code": "type"}]
 
 
 def test_a_width_that_is_not_a_name_is_refused() -> None:

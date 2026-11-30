@@ -324,9 +324,7 @@ def test_colour_passes_a_house_palette_the_reader_chose() -> None:
 def _none_colour_style() -> Style:
     """The magazine style with the reader's look option set to None."""
     options = [
-        option.model_copy(update={"default": "None"})
-        if option.option_id == "look"
-        else option
+        option.model_copy(update={"default": "None"}) if option.option_id == "look" else option
         for option in STYLE.options
     ]
     return STYLE.model_copy(update={"options": options})

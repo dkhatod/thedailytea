@@ -228,7 +228,7 @@ def _ui_phrase_line(flat: str, low: str) -> bool:
         return False
     if any(mark in flat for mark in SENTENCE_END):
         return False
-    bare = [word.strip(".,:;!?()[]\"").casefold() for word in words]
+    bare = [word.strip('.,:;!?()[]"').casefold() for word in words]
     if sum(1 for word in bare if word in _CONNECTORS) > len(words) * UI_PHRASE_FUNCTION_CAP:
         return False
     # "Read more" is also the source's own wording. Only a label made from the

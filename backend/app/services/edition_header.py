@@ -59,8 +59,7 @@ async def edition_header(
             "name": source.name,
             "priority": source.priority,
             "fresh": any(
-                ref.clock >= now - FRESH_WINDOW
-                for ref in pool_by_source.get(source.alias, [])
+                ref.clock >= now - FRESH_WINDOW for ref in pool_by_source.get(source.alias, [])
             ),
             **({"paywall": refused[source.alias]} if source.alias in refused else {}),
         }

@@ -162,9 +162,7 @@ def test_an_article_form_counts_printed_facts() -> None:
 def _corpus_day(name: str) -> tuple[Any, dict[str, Any]]:
     from app.curated.dev.review import real_day_plans
 
-    plan, pool = next(
-        (plan, pool) for found, plan, pool in real_day_plans() if found == name
-    )
+    plan, pool = next((plan, pool) for found, plan, pool in real_day_plans() if found == name)
     return plan, {item.item_id: item for item in pool}
 
 
@@ -226,8 +224,7 @@ def test_one_news_story_owns_its_page_and_states_its_kicker() -> None:
             sum(
                 1
                 for primitive in page.primitives
-                if primitive.form is not None
-                and primitive.form.kicker == "reading_featured"
+                if primitive.form is not None and primitive.form.kicker == "reading_featured"
             )
             <= 1
         ), f"page {page.n} printed the kicker twice"

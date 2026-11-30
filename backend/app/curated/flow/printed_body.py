@@ -50,9 +50,7 @@ def tail_keyed(text: str, printed: LedgerNumber, total: LedgerNumber) -> Keyed:
     return Keyed(text, (printed, total))
 
 
-def label(
-    style: Style, key: str, printed: LedgerNumber, total: LedgerNumber
-) -> Keyed:
+def label(style: Style, key: str, printed: LedgerNumber, total: LedgerNumber) -> Keyed:
     """The style's label, with figures formatted from this frame's keyed values."""
     template = style.labels.get(key, "")
     text = template.replace("{printed}", format_minutes(printed.value)).replace(

@@ -8,6 +8,7 @@ the checks that span two of them. The decision record is
 Import one from its own module (`from app.curated.contracts.facts import
 ItemFacts`) so a reader can see which contract a name belongs to.
 """
+
 from __future__ import annotations
 
 from .common import SCHEMA_VERSION, CuratedModel, FitCode, Reason

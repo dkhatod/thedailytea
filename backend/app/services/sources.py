@@ -150,12 +150,8 @@ async def assign_channels(
     dropping = {name.casefold() for name in normalize_channels(remove)}
     updates: dict[uuid.UUID, list[str]] = {}
     for source_id in wanted:
-        reserved = [
-            tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS
-        ]
-        channels = [
-            tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS
-        ]
+        reserved = [tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS]
+        channels = [tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS]
         kept = [tag for tag in channels if tag.casefold() not in dropping]
         merged = [*reserved, *normalize_channels([*kept, *adding])]
         if merged != current[source_id]:

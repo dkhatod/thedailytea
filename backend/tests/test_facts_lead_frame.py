@@ -198,6 +198,7 @@ def test_the_whole_lead_prints_only_its_story() -> None:
     assert all(isinstance(kind, str) for kind, _ in (*body.edits, *more))
     assert isinstance(body, Body)
 
+
 # --- promoting the story's own photograph to the card ----------------------------------
 
 CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "real"
@@ -295,6 +296,7 @@ def test_no_qualifying_photograph_leaves_the_card_empty() -> None:
 
 
 # --- picture quality: a spread needs one photograph that can hold half a page -----------
+
 
 def test_a_wide_landscape_photograph_can_dominate_a_page() -> None:
     from app.curated.facts.pictures import can_dominate, sized

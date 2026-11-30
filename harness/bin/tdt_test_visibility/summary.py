@@ -73,11 +73,7 @@ REASON_CODES = {
 def sanitize(value: Any, allowed: set[str]) -> str:
     """Return an allowlisted code or an opaque, body-free classification."""
     text = str(value)
-    return (
-        text
-        if text in allowed
-        else f"unclassified:{digest_bytes(text.encode('utf-8'))[:12]}"
-    )
+    return text if text in allowed else f"unclassified:{digest_bytes(text.encode('utf-8'))[:12]}"
 
 
 def load_events(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
@@ -86,9 +82,7 @@ def load_events(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     if not path.is_file():
         return events, ["events_missing"]
     seen: dict[tuple[Any, Any], dict[str, Any]] = {}
-    for line_number, line in enumerate(
-        path.read_text(encoding="utf-8").splitlines(), start=1
-    ):
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             issues.append(f"blank_event:{line_number}")
             continue
@@ -199,9 +193,7 @@ def _reason_for(nodeid: str, outcome: str, events: list[dict[str, Any]]) -> str:
             and event.get("payload", {}).get("nodeid") == nodeid
             and event["payload"].get("outcome") == "failed"
         ):
-            return sanitize(
-                event["payload"].get("reason_code", "failure"), REASON_CODES
-            )
+            return sanitize(event["payload"].get("reason_code", "failure"), REASON_CODES)
     return "assertion" if outcome == "failed" else "ok"
 
 
@@ -294,9 +286,7 @@ def build_summary(
         issues.append("bad_exit")
         exit_code = None
     for event in events:
-        if event.get("kind") == "stage.end" and event.get("stage") == manifest.get(
-            "stage"
-        ):
+        if event.get("kind") == "stage.end" and event.get("stage") == manifest.get("stage"):
             wall_ms = int(event.get("payload", {}).get("wall_ms", wall_ms))
 
     if manifest.get("runner") == "vitest":
@@ -345,9 +335,7 @@ def build_summary(
         )
     heartbeat_live = _fresh_heartbeat(events)
     terminated = exit_code in KILL_CODES or termination is not None
-    killed = terminated or (
-        bool(open_phases) and exit_code is None and not heartbeat_live
-    )
+    killed = terminated or (bool(open_phases) and exit_code is None and not heartbeat_live)
     killed_nodes = {event.get("payload", {}).get("nodeid") for event in open_phases}
     # A killed phase owns its unit; it is not also an unexecuted not_run unit.
     # Before stage exit, other discovered IDs are pending, not not_run.
@@ -402,8 +390,7 @@ def build_summary(
     failed_reports = [
         event
         for event in events
-        if event.get("kind") == "phase.end"
-        and event.get("payload", {}).get("outcome") == "failed"
+        if event.get("kind") == "phase.end" and event.get("payload", {}).get("outcome") == "failed"
     ]
     first_failure: dict[str, Any] | None = None
     if report is not None:
@@ -456,9 +443,7 @@ def build_summary(
         "call_ms": _phase_total(events, "call"),
         "teardown_ms": _phase_total(events, "teardown"),
         "phase_sums_are_overlapping_worker_cost": True,
-        "worker_sum_ms": sum(case.duration_ms for case in report.cases)
-        if report
-        else 0,
+        "worker_sum_ms": sum(case.duration_ms for case in report.cases) if report else 0,
         "worker_sum_is_overlapping": True,
         "worker_sum_is_observed_cost_not_elapsed_wall": True,
         "top_cases": _top_cases(report, discovered, node_by_key, cwd),
@@ -489,9 +474,7 @@ def build_summary(
             "git_sha": manifest.get("git_sha"),
             "candidate_hash": manifest.get("candidate_hash"),
             "command_digest": manifest.get("command_digest"),
-            "selection_digest": digest_bytes(
-                canonical(sorted(discovered)).encode("utf-8")
-            ),
+            "selection_digest": digest_bytes(canonical(sorted(discovered)).encode("utf-8")),
             "selection_count": len(discovered),
             "workers": manifest.get("worker_class"),
             "retries": manifest.get("retry_class"),
@@ -586,8 +569,7 @@ def _phase_total(events: list[dict[str, Any]], phase: str) -> int:
     return sum(
         int(event.get("payload", {}).get("duration_ms", 0))
         for event in events
-        if event.get("kind") == "phase.end"
-        and sanitize(event.get("phase"), PHASES) == phase
+        if event.get("kind") == "phase.end" and sanitize(event.get("phase"), PHASES) == phase
     )
 
 
@@ -609,9 +591,7 @@ def with_staleness(
         path = Path(path_text)
         if not path.is_absolute():
             path = cwd / path
-        if not path.is_file() or digest_file(path) != manifest.get(
-            "input_hashes", {}
-        ).get(name):
+        if not path.is_file() or digest_file(path) != manifest.get("input_hashes", {}).get(name):
             reasons.append(f"input:{name}")
 
     # Old runs stay readable by their own id: a newer run never rewrites them.

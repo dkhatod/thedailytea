@@ -318,9 +318,9 @@ def test_palette_from_real_art_covers_four_extremes() -> None:
 
     assets = Path(__file__).resolve().parents[2] / "harness-local/corpus/anilist/assets"
     cases = {
-        "207191": "pastel",    # pale sky and hair
-        "206949": "neon",      # pink and cyan
-        "199068": "mono",      # red, white and near-black
+        "207191": "pastel",  # pale sky and hair
+        "206949": "neon",  # pink and cyan
+        "199068": "mono",  # red, white and near-black
         "213457": "near_black",  # a red-lit night
     }
     nights: set[str] = set()

@@ -139,12 +139,7 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     ]
     if not indices:
         return
-    printed = {
-        part.item_id
-        for section in state.sections
-        for part in section.head
-        if part.item_id
-    }
+    printed = {part.item_id for section in state.sections for part in section.head if part.item_id}
     printed.update(
         item.item_id for section in state.sections for item in section.items if item.item_id
     )
@@ -175,9 +170,7 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
         principal=desk.desk_id,
         type_scale=state.type_scale,
     )
-    frame = next(
-        (one for one in state.style.frames if one.content_px == state.frame_width), None
-    )
+    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
     room = (
         frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame is not None else 0
     )
@@ -190,9 +183,7 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     # The grid's stories now belong to this page: every other section, including a
     # composed desk's filler, must let them go or the paper prints them twice.
     state.sections[:] = [_without(section, set(candidates)) for section in state.sections]
-    state.sections[indices[-1]] = replace(
-        state.sections[indices[-1]], head=tuple(head)
-    )
+    state.sections[indices[-1]] = replace(state.sections[indices[-1]], head=tuple(head))
 
 
 def _desk_order(state: Built, desk: DeskPlan) -> list[str]:

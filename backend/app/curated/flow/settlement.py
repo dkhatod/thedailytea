@@ -43,11 +43,7 @@ def settled_plan(
     """
     if not plan.ledger.numbers:
         return plan
-    desks = {
-        item_id: desk.format
-        for desk in plan.desks
-        for item_id in desk.item_ids
-    }
+    desks = {item_id: desk.format for desk in plan.desks for item_id in desk.item_ids}
     modes: dict[str, Mode] = {
         feature.item_id: _frame_mode(plan, feature, desks) for feature in plan.features
     }

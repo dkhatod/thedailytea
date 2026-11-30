@@ -51,9 +51,7 @@ def run_root() -> Path:
 
 # 20 keeps enough local history for current and last-stage comparison without
 # unbounded growth; older runs are removed oldest-first by directory name.
-def prune_runs(
-    root: Path, keep: int = 20, protected: Iterable[Path] = ()
-) -> list[Path]:
+def prune_runs(root: Path, keep: int = 20, protected: Iterable[Path] = ()) -> list[Path]:
     """Remove the oldest observer runs; keep pointer targets and protected paths."""
     if not root.is_dir():
         return []

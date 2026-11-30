@@ -621,9 +621,7 @@ def _names_an_item(page: Page) -> bool:
     )
 
 
-def score(
-    plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()
-) -> tuple[float, ...]:
+def score(plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()) -> tuple[float, ...]:
     """The judge `flow.compose` is handed: seven numbers about the whole edition, then the
     form and cover shares and minus the sequence cost (design §4.1).
 
