@@ -10,6 +10,7 @@ caller hands in a judge, a cost and (for the whole-paper contour) its reason bui
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -19,6 +20,7 @@ from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
 from . import axes, search
+from . import score as score_flow
 from .axes import variant_reasons
 from .choices import Candidate, Variant
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
@@ -27,9 +29,6 @@ Score = search.Score
 Rank = search.Rank
 Judge = search.Judge
 ComposeAt = search.ComposeAt
-DEFAULTS = search.DEFAULTS
-OPTIONS = search.OPTIONS
-ORDER = search.ORDER
 CHOSEN = "arrangement.chosen"
 
 #: The old callback shape, kept for tests and callers that pass arrangements explicitly.
@@ -50,8 +49,8 @@ OldComposeAt = Callable[
 SequenceReason = Callable[[PagePlan], Reason]
 
 
-def candidates(plan: EditorialPlan) -> list[dict[str, str]]:
-    return search.candidates(plan)
+def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
+    return search.candidates(plan, style)
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
@@ -63,8 +62,15 @@ def _candidate_compose(compose_at: OldComposeAt) -> ComposeAt:
 
     def composed(style: Style, candidate: Candidate, facts, cuts, frame, step) -> PagePlan:
         return compose_at(
-            style, candidate.plan, facts, cuts, frame, step,
-            candidate.arrangements, candidate.templates, candidate.crowns,
+            style,
+            candidate.plan,
+            facts,
+            cuts,
+            frame,
+            step,
+            candidate.arrangements,
+            candidate.templates,
+            candidate.crowns,
         )
 
     return composed
@@ -114,21 +120,51 @@ def choose(
         return charged
 
     best, tried = search.arrangements(
-        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
+        style,
+        seed,
+        facts,
+        cuts,
+        frame,
+        steps,
+        counted_compose,
+        counted_cost,
+        judge,
         reasons=reasons,
     )
     candidate, composed, rank = best
     candidate, composed, rank = search.templates(
-        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
+        style,
+        seed,
+        facts,
+        cuts,
+        frame,
+        steps,
+        counted_compose,
+        counted_cost,
+        judge,
         incumbent=(candidate, composed, rank),
     )
     candidate, composed, rank = search.crowns(
-        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
+        style,
+        seed,
+        facts,
+        cuts,
+        frame,
+        steps,
+        counted_compose,
+        counted_cost,
+        judge,
         incumbent=(candidate, composed, rank),
         template_desks=tuple(templates_for(seed)),
     )
 
     costs = step_costs.get(candidate.identity(), {})
+    if style.score is not None and candidate.score is None:
+        incumbent_record = score_flow.predict(seed, facts, style)
+        candidate = replace(
+            candidate,
+            score=incumbent_record.model_copy(update={"binding": candidate.identity()}),
+        )
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
     budget = int(composed_calls * 0.10)
     budgeted, notes = axes.trials(
@@ -139,7 +175,16 @@ def choose(
     comparisons: list[Reason] = []
     for trial, axis in budgeted:
         paper, trial_rank = search.rank(
-            style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge, trial,
+            style,
+            seed,
+            facts,
+            cuts,
+            frame,
+            steps,
+            counted_compose,
+            counted_cost,
+            judge,
+            trial,
             pinned_step=pinned,
         )
         tried.append(trial.name())
@@ -173,7 +218,7 @@ def choose(
             },
         )
     )
-    return composed.model_copy(update={"findings": findings})
+    return composed.model_copy(update={"findings": findings, "score": candidate.score})
 
 
 def _comparison(
@@ -193,57 +238,6 @@ def _comparison(
             **search.diagnostics(before, after),
         },
     )
-
-
-def _search_arrangements(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    steps: Sequence[float],
-    compose_at: OldComposeAt,
-    cost: Callable[[PagePlan, float, Style, Frame], float],
-    judge: Judge | None,
-    *,
-    reasons: tuple[Reason, ...] = (),
-) -> tuple[tuple[Mapping[str, str], PagePlan, Rank], list[str]]:
-    """Compatibility wrapper: the old callback shape, the new candidate walk."""
-    callback = _candidate_compose(compose_at)
-    (candidate, paper, rank), tried = search.arrangements(
-        style, plan, facts, cuts, frame, steps, callback, cost, judge, reasons=reasons
-    )
-    return (candidate.arrangements, paper, rank), tried
-
-
-def _search_templates(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    steps: Sequence[float],
-    compose_at: OldComposeAt,
-    cost: Callable[[PagePlan, float, Style, Frame], float],
-    judge: Judge | None,
-    *,
-    arrangements: Mapping[str, str],
-    incumbent: tuple[Candidate | PagePlan, PagePlan, Rank] | tuple[PagePlan, Rank],
-) -> tuple[dict[str, str], PagePlan, Rank]:
-    """Compatibility wrapper: old callers keep their two- or three-part incumbent."""
-    if len(incumbent) == 2:
-        paper, rank = incumbent
-        candidate = Candidate(dict(arrangements), {}, {}, plan)
-    else:
-        first, paper, rank = incumbent
-        candidate = (
-            first if isinstance(first, Candidate) else Candidate(dict(arrangements), {}, {}, plan)
-        )
-    chosen, paper, rank = search.templates(
-        style, plan, facts, cuts, frame, steps, _candidate_compose(compose_at), cost, judge,
-        incumbent=(candidate, paper, rank),
-    )
-    return dict(chosen.templates), paper, rank
 
 
 def _search_crowned(
@@ -266,12 +260,18 @@ def _search_crowned(
     """Compatibility wrapper: crowns keep the old incumbent shape for old callers."""
     first, paper, rank = incumbent
     candidate = (
-        first
-        if isinstance(first, Candidate)
-        else Candidate(dict(arrangements), {}, {}, plan)
+        first if isinstance(first, Candidate) else Candidate(dict(arrangements), {}, {}, plan)
     )
     chosen, paper, rank = search.crowns(
-        style, plan, facts, cuts, frame, steps, _candidate_compose(compose_at), cost, judge,
+        style,
+        plan,
+        facts,
+        cuts,
+        frame,
+        steps,
+        _candidate_compose(compose_at),
+        cost,
+        judge,
         incumbent=(candidate, paper, rank),
         template_desks=tuple(templates_for(plan)),
     )
@@ -305,8 +305,17 @@ def _rank(
     """Compatibility wrapper: one candidate, old explicit-axis signature."""
     candidate = Candidate(dict(arrangements), dict(templates), dict(crowns or {}), plan)
     return search.rank(
-        style, plan, facts, cuts, frame, steps, _candidate_compose(compose_at), cost, judge,
-        candidate, pinned_step=pinned_step,
+        style,
+        plan,
+        facts,
+        cuts,
+        frame,
+        steps,
+        _candidate_compose(compose_at),
+        cost,
+        judge,
+        candidate,
+        pinned_step=pinned_step,
     )
 
 

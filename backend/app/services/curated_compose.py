@@ -40,6 +40,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.critic import as_dict, critique
 from app.curated.critic.checks import Judge as RhythmJudge
+from app.curated.critic.sequence import bind as bind_score
 from app.curated.critic.sequence import reason as sequence_reason
 from app.curated.editor import (
     GROUP_ORDER,
@@ -260,6 +261,28 @@ def compose_plans(
                 sequence_reason=sequence_reason,
             )
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
+        if page_plan.score is not None:
+            bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
+            bound_ok = bound.measured is not None
+            # On a match, the bound record's `critic.sequence` replaces the pre-binding
+            # reading by the same writer. On a refusal, keep that reading and add only
+            # the mismatch reason: one contour, one decision, no duplicate prose.
+            previous = (
+                [one for one in page_plan.findings if one.code != "critic.sequence"]
+                if bound_ok
+                else list(page_plan.findings)
+            )
+            added = (
+                bound.reasons[len(page_plan.score.reasons) :]
+                if bound_ok
+                else [one for one in bound.reasons if one.code == "critic.score_binding_mismatch"]
+            )
+            page_plan = page_plan.model_copy(
+                update={
+                    "score": bound if bound_ok else None,
+                    "findings": [*previous, *added],
+                }
+            )
         page_plans[frame_id] = page_plan
     winner = next(
         (
@@ -602,8 +625,13 @@ class CuratedComposeService:
     ) -> EditorialPlan:
         """This cut's editorial plan, for callers that need only one answer."""
         day_edition = await self._edition(
-            profile=profile, now=now, day=day, edition_id=edition_id,
-            facts=facts, sources=sources, capped=capped,
+            profile=profile,
+            now=now,
+            day=day,
+            edition_id=edition_id,
+            facts=facts,
+            sources=sources,
+            capped=capped,
         )
         with _refused_at("edit"):
             return edit(
@@ -629,8 +657,13 @@ class CuratedComposeService:
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
-            profile=profile, now=now, day=day, edition_id=edition_id,
-            facts=facts, sources=sources, capped=capped,
+            profile=profile,
+            now=now,
+            day=day,
+            edition_id=edition_id,
+            facts=facts,
+            sources=sources,
+            capped=capped,
         )
         with _refused_at("edit"):
             return make_plan_set(

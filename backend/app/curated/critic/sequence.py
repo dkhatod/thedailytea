@@ -9,8 +9,11 @@ with no measured spreads is neutral. The structured reason names every number it
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.score import ContourReading, EditionScore, Loudness
 
 from .piece import FURNITURE
 from .rhythm import pacing_of, rhythm
@@ -60,6 +63,71 @@ def measure(plan: PagePlan) -> tuple[float, int, int, float, tuple[float, ...], 
 def cost(plan: PagePlan) -> float:
     """The share of measured spreads that carry a flat or repeated contour."""
     return measure(plan)[0]
+
+
+def bind(score: EditionScore, plan: PagePlan, binding: str) -> EditionScore:
+    """Write the measured contour into one ledger, or refuse a stale or false record.
+
+    The predicted reading is a desk-block proxy at a different resolution, so the two are
+    never compared as numbers. The owner's hard contour rule is adjacency: two peaks that
+    touch are never a paper. A stale identity is refused too. Extra peaks and repeated
+    spreads are contour costs in `measure`, not refusals, because peaks are earned.
+    """
+    cost, peaks, repeats, flatness, loudness, _ = measure(plan)
+    defects: list[str] = []
+    if score.binding != binding:
+        defects.append("binding")
+    measured = ContourReading(
+        source="measured",
+        loudness=tuple(
+            Loudness(source="measured", at=index, value=value)
+            for index, value in enumerate(loudness)
+        ),
+        peaks=peaks,
+        repeats=repeats,
+        flatness=flatness,
+        cost=cost,
+    )
+    loud = [index for index, value in enumerate(loudness) if value >= score.peak_threshold]
+    if any(b - a == 1 for a, b in pairwise(loud)):
+        defects.append("adjacent_peaks")
+    if defects:
+        return score.model_copy(
+            update={
+                "reasons": (
+                    *score.reasons,
+                    Reason(
+                        kind="critic",
+                        code="critic.score_binding_mismatch",
+                        params={"defects": ",".join(defects), "peaks": peaks},
+                    ),
+                )
+            }
+        )
+    return score.model_copy(
+        update={
+            "measured": measured,
+            "reasons": (
+                *score.reasons,
+                Reason(
+                    kind="critic",
+                    code="critic.sequence",
+                    params={
+                        "pages": len(loudness),
+                        "peaks": peaks,
+                        "repeats": repeats,
+                        "flatness": flatness,
+                        "loudness": ",".join(str(one) for one in loudness),
+                    },
+                ),
+                Reason(
+                    kind="critic",
+                    code="critic.score_binding",
+                    params={"binding": binding[:12], "peaks": peaks, "repeats": repeats},
+                ),
+            ),
+        }
+    )
 
 
 def reason(plan: PagePlan) -> Reason:

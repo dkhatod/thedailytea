@@ -19,7 +19,6 @@ from app.curated.typeset import Cut
 
 from .choices import Candidate
 from .deskflow import TEMPLATE_ORDER
-from .desks import NEWS_BAND, NEWS_COLUMNS, WATCH_GRID, WATCH_HERO
 from .templates import CROWNED_CAST
 
 Score = float | tuple[float, ...]
@@ -28,18 +27,6 @@ Judge = Callable[[PagePlan, Frame], Score]
 ComposeAt = Callable[
     [Style, Candidate, Mapping[str, ItemFacts], Mapping[str, Cut], Frame, float], PagePlan
 ]
-
-DEFAULTS: dict[str, str] = {
-    "news": NEWS_BAND,
-    "watching": WATCH_GRID,
-    "more": "digest_band",
-}
-OPTIONS: dict[str, tuple[str, ...]] = {
-    "news": (NEWS_BAND, NEWS_COLUMNS),
-    "watching": (WATCH_GRID, WATCH_HERO),
-    "more": ("digest_band", "digest_columns"),
-}
-ORDER = ("news", "watching", "more")
 
 #: Rank positions protected by D3: pass share, entry, clarity, minus cast penalty.
 FIRST_TIER = (0, 2, 3, 4)
@@ -82,16 +69,22 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
     }
 
 
-def candidates(plan: EditorialPlan) -> list[dict[str, str]]:
-    """The arrangement maps to try: the default, then one change per printed desk."""
+def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
+    """The arrangement maps to try, in the reader's desk order, from style data.
+
+    No desk name is known here. A new section adds one `score.desk_options` row and joins
+    with no Python branch; a style without a Score keeps its old empty arrangement.
+    """
+    options = style.score.desk_options if style.score is not None else {}
+    defaults = {desk: names[0] for desk, names in options.items() if names}
+    maps: list[dict[str, str]] = [dict(defaults)]
     printed = {desk.desk_id for desk in plan.desks if desk.item_ids}
-    maps = [dict(DEFAULTS)]
-    for desk in ORDER:
-        if desk not in printed:
+    for desk in plan.desks:
+        if desk.desk_id not in printed:
             continue
-        for option in OPTIONS.get(desk, ()):
-            if option != DEFAULTS.get(desk):
-                maps.append({**DEFAULTS, desk: option})
+        for option in options.get(desk.desk_id, ())[1:]:
+            if option != defaults.get(desk.desk_id):
+                maps.append({**defaults, desk.desk_id: option})
     return maps
 
 
@@ -120,7 +113,7 @@ def arrangements(
     """The arrangement map that ranks best, its paper, and every name tried."""
     best: tuple[Candidate, PagePlan, Rank] | None = None
     tried: list[str] = []
-    for arrangement in candidates(plan):
+    for arrangement in candidates(plan, style):
         candidate = Candidate(dict(arrangement), {}, {}, plan, reasons=reasons)
         tried.append(candidate.name())
         composed, candidate_rank = rank(
@@ -154,15 +147,22 @@ def templates(
             if name == chosen.get(desk):
                 continue
             trial = Candidate(
-                candidate.arrangements, {**chosen, desk: name}, {}, candidate.plan,
-                candidate.cover, candidate.reasons,
+                candidate.arrangements,
+                {**chosen, desk: name},
+                {},
+                candidate.plan,
+                candidate.cover,
+                candidate.reasons,
             )
             paper, trial_rank = rank(
                 style, plan, facts, cuts, frame, steps, compose_at, cost, judge, trial
             )
             if trial_rank > candidate_rank:
                 chosen, composed, candidate_rank, candidate = (
-                    trial.templates, paper, trial_rank, trial
+                    trial.templates,
+                    paper,
+                    trial_rank,
+                    trial,
                 )
     return candidate, composed, candidate_rank
 
@@ -198,8 +198,22 @@ def crowns(
         if not pins or not desks:
             return candidate, composed, candidate_rank
         step_paper = crown_one_page(
-            style, plan, facts, cuts, frame, steps, compose_at, cost, judge,
-            candidate, accepted, pins, desks, measure, len(named), step,
+            style,
+            plan,
+            facts,
+            cuts,
+            frame,
+            steps,
+            compose_at,
+            cost,
+            judge,
+            candidate,
+            accepted,
+            pins,
+            desks,
+            measure,
+            len(named),
+            step,
         )
         if step_paper is None:
             return candidate, composed, candidate_rank
@@ -238,7 +252,16 @@ def crown_one_page(
                 candidate.reasons,
             )
             paper, trial_rank = rank(
-                style, plan, facts, cuts, frame, steps, compose_at, cost, judge, trial,
+                style,
+                plan,
+                facts,
+                cuts,
+                frame,
+                steps,
+                compose_at,
+                cost,
+                judge,
+                trial,
                 pinned_step=step,
             )
             cleared = tuple(measure(paper, frame))
@@ -305,7 +328,15 @@ def rank(
 ) -> tuple[PagePlan, Rank]:
     """One candidate: its paper and `(passing, -cost, *judge's finer numbers)`."""
     composed, at = best_at(
-        style, plan, facts, cuts, frame, steps, candidate, compose_at, cost,
+        style,
+        plan,
+        facts,
+        cuts,
+        frame,
+        steps,
+        candidate,
+        compose_at,
+        cost,
         pinned_step=pinned_step,
     )
     numbers = _numbers(judge(composed, frame)) if judge is not None else (0.0,)

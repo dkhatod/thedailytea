@@ -1,5 +1,5 @@
 {
-  "schema_version": "10",
+  "schema_version": "11",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -414,8 +414,44 @@
       "says": "Across {pages} spreads the judge counts {peaks} peaks, {repeats} repeats and flatness {flatness} in {loudness}.",
       "control": "The series has at most two peaks and no flat repeat."
     },
+    "critic.score_binding": {
+      "says": "The paper's ledger binds identity {binding} with {peaks} peaks and {repeats} repeats.",
+      "control": "The record names another paper."
+    },
+    "critic.score_binding_mismatch": {
+      "says": "The flatplan was refused: {defects} disagreed with the printed paper at {peaks} peaks.",
+      "control": "The record agreed with the paper."
+    },
+    "layout.score_inactive": {
+      "says": "This style declares no flatplan, so {desks} desks print with no score.",
+      "control": "The style declared a score."
+    },
+    "layout.score_order": {
+      "says": "The reader's {order} stand in that order; the score prints them once each.",
+      "control": "A section was moved or printed twice."
+    },
+    "layout.score_turn": {
+      "says": "Turn {turn} opens {desk} as a {kind} gesture.",
+      "control": "The desk printed with no turn."
+    },
+    "layout.score_loudness": {
+      "says": "The predicted contour reads {desks} desk blocks, {peaks} peaks against a {budget}-peak budget from the day's minutes, and cost {cost}.",
+      "control": "No predicted contour was stated."
+    },
+    "layout.score_loudness_unmeasured": {
+      "says": "Some pictures in {desks} blocks state no visual weight, so type alone supplies their loudness.",
+      "control": "Every picture was measured."
+    },
+    "art.score_hue": {
+      "says": "The art director's day hue is {hue}; the score only says where it may print.",
+      "control": "No hue was solved."
+    },
+    "art.score_hue_refused": {
+      "says": "The day's hue was refused because {why}; the house accent stands.",
+      "control": "A hue was solved."
+    },
     "editor.lead_eligible": {
-      "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes.",
+      "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes; art affordance {art_capacity} makes its alcove score {score}.",
       "control": "The item fails the rule."
     },
     "editor.lead_shortlist": {
