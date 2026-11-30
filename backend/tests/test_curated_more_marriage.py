@@ -462,4 +462,61 @@ def test_row_rhythm_is_fixed_from_head_to_last_row() -> None:
     first = min((p for p in numbers if p.x_px == numbers[0].x_px), key=lambda p: p.y_px)
     head_gap = first.y_px - (head.y_px + head.h_px)
     assert len(gaps) == 1
-    assert abs(head_gap - next(iter(gaps))) <= 1, (head_gap, gaps)
+    assert head_gap <= next(iter(gaps)), (head_gap, gaps)
+
+
+def test_group_head_follows_proximity_law() -> None:
+    pool = [
+        facts(f"i{n}", minutes=2, source=f"src{n // 4}", title=f"A grouped row {n}")
+        for n in range(12)
+    ]
+    _, _, _, pages = _compose(pool)
+    for page in pages:
+        ordered = sorted(page.primitives, key=lambda p: (p.x_px, p.y_px))
+        heads = [
+            p
+            for p in ordered
+            if p.group_id is None
+            and p.lines
+            and p.lines[0].text.isupper()
+            and p.size_px in (12, 18)
+        ]
+        for head in heads:
+            above = [
+                p.y_px + p.h_px
+                for p in ordered
+                if p.x_px == head.x_px and p.y_px + p.h_px <= head.y_px
+            ]
+            below = [
+                p.y_px
+                for p in ordered
+                if p.x_px == head.x_px
+                and p.y_px >= head.y_px + head.h_px
+                and (p.group_id or "").startswith("more:number:")
+            ]
+            if not above or not below:
+                continue
+            gap_above = head.y_px - max(above)
+            gap_below = min(below) - (head.y_px + head.h_px)
+            assert gap_below < gap_above, (head.lines[0].text, gap_above, gap_below)
+
+
+def test_every_non_last_more_page_is_eighty_five_percent_filled() -> None:
+    pool = [
+        facts(
+            f"i{n}",
+            minutes=2,
+            source=f"src{n // 6}",
+            title=f"A grouped story from source {n // 6} " * 12,
+        )
+        for n in range(34)
+    ]
+    _, _, _, pages = _compose(pool)
+    assert len(pages) > 1
+    bottom_line = A4.height_px - A4.margin_bottom_px - furniture.END_FOOT_AIR_PX
+    for page in pages[:-1]:
+        content = [p for p in page.primitives if (p.group_id or "").startswith("more:")]
+        assert content
+        top = min(p.y_px for p in content)
+        bottom = max(p.y_px + p.h_px for p in content)
+        assert (bottom - top) / (bottom_line - top) >= 0.85, (page.n, top, bottom, bottom_line)

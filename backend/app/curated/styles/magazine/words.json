@@ -200,7 +200,6 @@
     "more.thin.max_rows": "8",
     "more.thin.lead_px": "12",
     "more.row.lead_px": "6",
-    "more.groups.keep": "2",
     "more.tier.mid": "10",
     "more.tier.large": "30",
     "more.coming.gap_px": "10",
@@ -211,7 +210,8 @@
     "more.note.capped_by_front": "Kept when the front ran out of room.",
     "more.note.held_by_fitter": "Kept when the page ran out of room.",
     "more.continuation.lead_max_px": "150",
-    "more.head.lead_px": "29"
+    "more.head.lead_px": "6",
+    "more.head.above_px": "24"
   },
   "reason_text": {
     "cut.full": {

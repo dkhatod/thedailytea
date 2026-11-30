@@ -132,14 +132,19 @@ def more_pages(
     )
     if note is not None:
         room -= note.height() + note.lead
-    per_column = room
     left = _units(style, plan, facts, entries, work, cuts, thin=thin)
     if note is not None:
         left.append(note)
+    full_room = room + _closing_room(work)
     pages: list[Page] = []
     while left:
         page_head = head if not pages else _continued(style, work, cuts)
-        columns_parts, left = _pour(left, per_column, len(work.columns_px))
+        columns_parts, carried = _pour(left, room, len(work.columns_px))
+        if carried:
+            full_parts, full_carry = _pour(left, full_room, len(work.columns_px))
+            if full_carry:
+                columns_parts, carried = full_parts, full_carry
+        left = carried
         pages.append(
             _page(
                 page_head,
@@ -210,7 +215,6 @@ def _units(
     """Every unit the page can print: desk head, source head, then numbered lines."""
     width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     scale = frame.type_scale
-    keep = _px_label(style, "more.groups.keep")
     out: list[_Unit] = []
     number = 0
     for desk_id, rows in entries.by_desk().items():
@@ -255,7 +259,7 @@ def _units(
                         tuple(blank(kicker)),
                         starts=True,
                         source=label,
-                        hold=min(len(group), keep),
+                        hold=1,
                         lead=_px_label(style, "more.head.lead_px"),
                     )
                 )
@@ -277,6 +281,9 @@ def _units(
                         numbered=numbered,
                     )
                 )
+    for index, unit in enumerate(out[1:], 1):
+        if unit.starts:
+            out[index - 1] = replace(out[index - 1], lead=_px_label(style, "more.head.above_px"))
     return out
 
 
@@ -332,11 +339,9 @@ def _row(
         item=facts.get(entry.item_id),
         type_scale=frame.type_scale,
     )
-    # One minute in words; no second badge or play mark on the still.
     parts = [
         replace(part, badge=None, play=False) if part.type == "picture" else part for part in parts
     ]
-    # The block's first part is the number, at its measured share.
     number_parts, body_parts = parts[:1], parts[1:]
     return _Unit(
         (*tuple(number_parts), *tuple(body_parts)),

@@ -92,10 +92,7 @@ def _opening_words(at: object) -> str:
 
     if not isinstance(at, time):
         return ""
-    # The clock form is the honest fallback, not a failure: `HOUR_WORDS` names the hours a
-    # reader speaks (midnight to noon), and an afternoon or evening opening states its own
-    # clock time rather than a word the paper would have to invent. The minute is the same
-    # rule - a half-hour opens as `06:30`, never as a rounded guess.
+    # `HOUR_WORDS` speaks midnight-to-noon; other hours and minutes state the clock.
     if at.minute or at.hour >= len(HOUR_WORDS):
         return at.strftime("%H:%M")
     return HOUR_WORDS[at.hour]
@@ -202,8 +199,7 @@ def end_panel(
     words = {**edition_words(style, plan), **number_words(plan, facts)}
     group_spans: tuple[tuple[int, int], ...] = ()
     form = _form(style, room_px)
-    # The printer's mark and the goodbye close the panel whatever the form, so the room they
-    # need is known before a form is filled: the back form fits its rows to it.
+    # Mark and goodbye reserve their room before any form is filled.
     mark = _mark(style, frame, width, cuts)
     goodbye_parts = _goodbye(style, frame, width, cuts, goodbye) if goodbye else []
     close_px = _used(mark) + (END_MARK_GAP_PX + _used(goodbye_parts) if goodbye_parts else 0)
@@ -220,9 +216,7 @@ def end_panel(
     numbers = _own(
         render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
     )
-    # The band's right column is half the content width: render it at the width it stands in,
-    # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out). The
-    # remainder lines stand in the left column, so they are rendered at that width too.
+    # Render each band column at its own width, not the whole content measure.
     column = (width - frame.gutter_px) // 2 if form == "band" else width
     more = _rundown_more(style, plan, column, cuts, frame, facts)
     if form == "band":

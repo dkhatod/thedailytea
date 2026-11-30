@@ -105,6 +105,7 @@ and fixing Watching-page desk details that only appear outside More.
 | No empty box, badge or play mark on More art | `test_no_picture_box_prints_without_a_picture_file`; `test_more_picture_carries_no_video_length_badge` | 0 empty boxes on 5 proof days; 6 pictures with `badge=None`, `play=False` | A future refused picture pixel |
 | Thin day is one designed page | `test_thin_more_is_one_page_with_a_typographic_index_to_the_foot`; `loop-nopictures-...-a4-p4.png` | 1 A4 page; note + colophon; ≥75% text area | Goodbye field below colophon |
 | Focused tests and static checks pass | `reference/focused-landing-final.log`, `reference/green-typesetting-all.log`, `reference/loop-landing.log` | 119 passed, 2 deselected; 23 new tests pass; ruff clean; pyrefly 0 errors; check_sizes 0 problems; net 259 product Python | Not the whole fast/full gate; two corpus-heavy tests hang at base |
+| Final ruling fixes | `reference/loop-crops/loop-day-2026-11-28-a4-p10.png`, `loop-day-2026-11-29-a4-p9.png`, `loop-day-2026-11-29-a4-p10.png`, `loop-nopictures-2026-11-13-a4-p4.png`, `reference/focused-final-ruling.log` | proximity law and 85% fill checks pass; 121 focused tests pass | No owner visual ruling yet |
 | Two landing fixes | `reference/loop-crops/loop-day-2026-11-29-a4-p9.png`, `loop-day-2026-11-28-a4-p10.png`, `reference/green-typesetting-all.log` | no widowed head; fixed row rhythm; 23 new tests pass | No owner visual ruling yet |
 | Seven EVIDENCE-2 fixes | `reference/EXIT-EVIDENCE-2.md`, `reference/REVIEW-FULLSIZE.html`, `reference/green-round2-all-2.log` | numeral sentence, no stub, one title size, 8% p10 text gap, schedule-aware goodbye, no duplicates, reason note; 21 tests pass | No owner visual ruling; 7-day loop still in backlog |
 | Coming-up strip is ready but not pixel-proved on real data | `test_coming_up_prints_only_with_real_items_and_once_at_mores_foot`; `all-days.log` | one fixture row with date; every pinned day has `coming_up=[]` | No real day binds `coming_up` |
@@ -128,7 +129,7 @@ and fixing Watching-page desk details that only appear outside More.
 - `loop.py` with 7 mixed days fails a grid-reuse assertion; 4-day loop and focused shoot pass.
 
 ## Terminal Status
-- **Current state:** landing commit on lane/more-marriage; two final typesetting fixes verified; helper already committed first as db61e52c.
+- **Current state:** final ruling fixes committed; helper db61e52c landed; status READY_FOR_REVIEW.
 - **Next action:** manager includes this lane in batch 4 and runs the canonical gate.
 - **PR:** none
 - **Merge commit:** none
@@ -151,7 +152,17 @@ memguard.sh 2000 240 uv run pyrefly check <4 changed curated modules>  # 0 error
 python3 scripts/check_sizes.py                                     # 0 problems
 
 memguard.sh 2000 420 uv run python scripts/edition_reel/loop.py --days day-2026-11-28,day-2026-11-29,nopictures-2026-11-13,scenario-no-art --frames a4,phone --once
-# 4 days, rc 0, 39.8 s, peak 786 MB (reference/loop-landing.log)
+# 4 days, rc 0, 35.1 s, peak 810 MB (reference/loop-last-fix.log)
+
+Final ruling commands:
+
+``` bash
+memguard.sh 2000 180 uv run pytest -q -p no:randomly backend/tests/test_curated_facts_source_display_name.py backend/tests/test_curated_more_marriage.py backend/tests/test_curated_more.py backend/tests/test_curated_furniture.py backend/tests/test_curated_ledger_source_lines.py -k 'not immutable and not front_counts'
+# 121 passed, 2 deselected in 21.92 s, rc 0 (reference/focused-final-ruling.log)
+
+memguard.sh 1000 120 uv run pytest -q -p no:randomly backend/tests/test_curated_more_marriage.py
+# 25 passed in 0.13 s, rc 0 (reference/green-final-round.log)
+```
 ```
 
 No `make verify-fast`/`verify-full` in the lane; manager runs the canonical gate.
