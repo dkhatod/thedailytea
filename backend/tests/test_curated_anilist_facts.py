@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import Creator, ItemFacts
 from app.curated.facts import StoredVersion, build_facts
 
@@ -233,6 +234,12 @@ def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
     digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()
-    # Rebased onto schema 11. Changing only `schema_version` back to 10 gives
-    # the base hash 928b07ac…, so the adapter guard changed no episode fact.
-    assert digest == "5d1be7c7e2ca0eb372e39ff9f10ae98266d3d468a0aadf9ddf6de326d54696b3"
+    # The pin moved with two accepted facts, not with an adapter change:
+    # BL-1 raised the facts schema 11 -> 12, and the release-batch adapter now
+    # states this episode as one typed Entry (the pin at 0cf6fc43 had `entries=[]`).
+    # The two assertions below are the negative control: if either accepted fact
+    # is removed, the digest pin must be re-measured instead of kept.
+    assert facts.schema_version == SCHEMA_VERSION == "12"
+    assert [entry.entry_id for entry in facts.entries] == ["anilist:195604:9"]
+    assert facts.entries[0].episode == 9
+    assert digest == "aaa509d1987f577fbcfe24de55233c22f26bacbe8bc02b7cc2c6e5a04f4916eb"
