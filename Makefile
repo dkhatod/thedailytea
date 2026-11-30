@@ -69,6 +69,13 @@ reel-serve:
 reel-tests:
 	uv run pytest -q scripts/edition_reel/tests
 
+# The same pytest as verify-fast, without -x, in file chunks: a red tree still reports
+# every failure. One line per test file, and a nonzero exit when anything failed.
+CHUNKS ?= 4
+.PHONY: verify-tally
+verify-tally:
+	uv run python scripts/verify_tally.py --chunks $(CHUNKS)
+
 verify-full: verify-fast
 	uv run pytest backend/tests harness/tests -q -m slow
 	cd frontend && npm run test
