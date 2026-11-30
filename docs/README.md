@@ -25,6 +25,13 @@ product is being rebuilt on a new engine. These files define it.
 Part two of the design, the look and the layout, is drafted in the design's §12, §14 and
 §15 and in the page kit.
 
+**Where the build stands (29 November 2026).** The scope until the finish line is the
+design's §13 section "The engine direction (29 November 2026)". The engine's decisions are
+ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
+a human merges them with their code), ADR-0100 (sections are records), ADR-0107 (one token
+sheet is the house style) and `extension-seams.md` (the reserved seams). When one of these
+and an older document disagree, these win.
+
 ## Read in this order
 
 The first four explain the system. The rest are reference.
