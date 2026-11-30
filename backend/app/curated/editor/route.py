@@ -56,6 +56,16 @@ def validate_route(
         raise FormRouteError("route.unknown_desk", {"desk_id": route.desk_id})
     if route.head_block not in style.blocks:
         raise FormRouteError("route.unknown_head_block", {"head_block": route.head_block})
+    words = (
+        ("folio", route.folio_label),
+        ("credit", route.credit_label),
+        ("desk", route.desk_label),
+    )
+    for field, label in words:
+        if label is not None and label not in style.labels:
+            raise FormRouteError("route.unknown_word", {"field": field, "label": label})
+    if route.count_from == "facts" and route.drawer is None and route.page_slot != "closing":
+        raise FormRouteError("route.recipe_needs_facts", {"drawer": route.route_id})
     if route.drawer is not None:
         recipe = style.form_recipes.get(route.drawer)
         if recipe is None:
@@ -92,7 +102,8 @@ def validate_route(
         previous_max = rung.max_entries
         if previous_max is None and rung is not route.rungs[-1]:
             raise FormRouteError("route.bad_rung_order", {"route_id": route.route_id})
-    for code in sorted(FORM_REASON_CODES):
+    # A new transparency code is declared by style data; no engine constant is needed.
+    for code in sorted(set(FORM_REASON_CODES) | set(style.reason_text)):
         if code not in style.reason_text:
             raise FormRouteError("route.unknown_reason_code", {"code": code})
 
@@ -158,6 +169,20 @@ def select_routes(
     return tuple(found)
 
 
+def _route_reason(route: FormRoute, code: str, **params: JsonScalar) -> Reason:
+    """One structured route reason; the route id is always in scope."""
+    return Reason(kind="editor", code=code, params={"route_id": route.route_id, **params})
+
+
+def seed_decision(decisions: Sequence[RouteDecision]) -> RouteDecision | None:
+    """The style-order incumbent: a seed for one whole plan, not a winner.
+
+    Every matching route stays a candidate for the one judge; this only names the
+    paper the composer starts from when no caller has stated a route.
+    """
+    return decisions[0] if decisions else None
+
+
 def _count(
     route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]
 ) -> int:
@@ -200,6 +225,23 @@ def _selection(
         key = canonical_id(entry.series_id, entry.relations) or entry.entry_id
         groups.setdefault(key, []).append(entry.entry_id)
     bands = tuple((key, tuple(ids)) for key, ids in groups.items())
+    # A style that states no preference and no extra slot adds no reason: the
+    # shipped day keeps its two-decision record byte for byte.
+    extra: list[Reason] = []
+    if route.preference or route.page_slot != "body":
+        extra.append(
+            _route_reason(
+                route,
+                "route.candidate",
+                desk_id=route.desk_id,
+                shape=str(route.shape),
+                preference=route.preference,
+            )
+        )
+    if route.preference:
+        extra.append(_route_reason(route, "route.preference", preference=route.preference))
+    if route.page_slot == "closing":
+        extra.append(_route_reason(route, "route.closing", slot=route.page_slot))
     reasons = (
         Reason(
             kind="editor",
@@ -229,6 +271,7 @@ def _selection(
                 "franchises": len(bands),
             },
         ),
+        *extra,
     )
     return RouteSelection(
         route_id=route.route_id,
@@ -247,6 +290,11 @@ def _selection(
         drawer=route.drawer,
         cut_role=route.cut_role,
         page_owner=route.page_owner,
+        page_slot=route.page_slot,
+        folio_label=route.folio_label,
+        credit_label=route.credit_label,
+        desk_label=route.desk_label,
+        preference=route.preference,
         franchise_bands=bands,
         reasons=reasons,
     )

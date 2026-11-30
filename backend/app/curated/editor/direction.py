@@ -33,10 +33,9 @@ from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 
-from .desks import DESK_IDS
 from .form_direction import build_forms, printed_items
 from .longread import body_words, is_commerce
-from .route import RouteDecision, fallback_reason, select_routes, shape_has_route
+from .route import RouteDecision, fallback_reason, shape_has_route
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -86,8 +85,9 @@ def build_direction(
     every move is off with its `_print` reason: one value, four moves, no per-move flag. The
     screen's record is never edited; the caller asks for the composition it wants. A style,
     when the caller has one, adds the form records in the same one build (amendment 15). A
-    `route_override` is one of the style's admissible routes, rebuilt as a whole plan by the
-    editor's set maker; it never invents a route the style did not validate.
+    `route_override` is the style-order seed the plan maker supplies; this record stamps the
+    route it is given and never chooses between matching routes. The one judge chooses a
+    candidate from the whole plan set (amendment 23).
     """
     run = run or text_run(plan, facts)
     form, form_item = printable_form(run, facts)
@@ -116,21 +116,11 @@ def build_direction(
     fallback: Reason | None = None
     if style is not None:
         items, entries = printed_items(plan, facts)
-        routed = shape_has_route(items, style)
-        decisions = select_routes(
-            items,
-            entries,
-            style=style,
-            desk_ids=DESK_IDS,
-            desks={desk.desk_id for desk in plan.desks if desk.item_ids},
-        )
-        decision = (
-            route_override
-            if route_override is not None
-            else (decisions[0] if decisions else None)
-        )
+        decision = route_override
         forms = build_forms(decision, items, entries, style)
-        fallback = fallback_reason(items, style=style, routed=routed and decision is None)
+        fallback = fallback_reason(
+            items, style=style, routed=shape_has_route(items, style) and decision is None
+        )
     return ArtDirection(
         moves=moves,
         print_safe=print_safe,

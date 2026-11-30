@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.editor.plan import make_plan
 from app.curated.editor.route import require_form_reasons
 from app.curated.styles import load_style, style_document
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, styled_direction
 
 CAPABILITIES = (
     "art.form_plane",
@@ -69,12 +69,9 @@ def _watching(
 
 
 def _direction(plan: Any, by_id: dict[str, ItemFacts], style: Any = None) -> Any:
-    """Call the one editor entry point with a style and name a missing parameter."""
-    from app.curated.editor.direction import build_direction
-
-    style = style or load_style()
+    """One editor record with the style-order seed the plan maker would supply."""
     try:
-        return build_direction(plan, by_id, style=style)
+        return styled_direction(plan, by_id, style)
     except TypeError as error:
         pytest.fail(f"build_direction does not emit form records from style: {error}")
 

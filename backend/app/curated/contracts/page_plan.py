@@ -28,6 +28,7 @@ from .common import (
 )
 from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
+from .page_roles import PageRole  # generated from page_roles.json
 from .picture_scale import PictureScale
 
 #: What a primitive is for, so the reader can pick the element and a test can find it.
@@ -54,7 +55,7 @@ PrimitiveRole = Literal[
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
 #: `back-cover` is the end panel's own page when it cannot close the last body page (§7.6).
-PageRole = Literal["cover", "contents", "body", "back-cover", "colophon"]
+#: The aliases themselves come from the generated single authority above.
 
 
 class Provenance(CuratedModel):

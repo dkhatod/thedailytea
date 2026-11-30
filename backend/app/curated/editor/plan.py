@@ -44,7 +44,7 @@ from .order import (
     rundown,
     totals,
 )
-from .route import RouteDecision, select_routes
+from .route import RouteDecision, seed_decision, select_routes
 from .select import select
 from .signals import pool_cadence
 from .types import EditError, Edition, Placement, PreviewPresetRefused
@@ -333,6 +333,19 @@ def _with_direction(
         else feature
         for feature in plan.features
     ]
+    # Style order seeds the incumbent; every matching route remains a candidate for
+    # the one judge. Direction stamps the seed it is given and never chooses (ADR 23).
+    if style is not None and route_override is None:
+        items, entries = printed_items(plan, facts)
+        route_override = seed_decision(
+            select_routes(
+                items,
+                entries,
+                style=style,
+                desk_ids=DESK_IDS,
+                desks={desk.desk_id for desk in plan.desks if desk.item_ids},
+            )
+        )
     return plan.model_copy(
         update={
             "art": build_direction(

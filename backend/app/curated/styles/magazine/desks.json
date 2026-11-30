@@ -1,0 +1,26 @@
+{
+  "news": {
+    "name": "News",
+    "format": "briefing"
+  },
+  "local": {
+    "name": "Local",
+    "format": "agenda"
+  },
+  "watching": {
+    "name": "Watching",
+    "format": "watch_grid"
+  },
+  "listening": {
+    "name": "Listening",
+    "format": "digest"
+  },
+  "long_reads": {
+    "name": "Long reads",
+    "format": "feature"
+  },
+  "more": {
+    "name": "More",
+    "format": "digest"
+  }
+}

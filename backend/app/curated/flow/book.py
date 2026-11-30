@@ -41,6 +41,7 @@ from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
+from .route_pages import closing_pages as route_closing_pages
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
 from .versions import require_current_inputs
@@ -183,6 +184,9 @@ def _with_colophon(
     cost. Composing it once, on the winner, is what keeps the search's memory bounded.
     """
     last = composed.pages[-1].n
+    closing = route_closing_pages(
+        plan.art.route, facts, style, frame, first=last + 1
+    )
     colophon, figures = colophon_pages(
         style,
         plan,
@@ -192,15 +196,15 @@ def _with_colophon(
         findings=composed.findings,
         printed=printed_ids(*composed.pages),
         more_page=last,
-        first=last + 1,
+        first=last + 1 + len(closing),
     )
     colophon = [_furnished(style, plan, facts, cuts, frame, page) for page in colophon]
-    pages = [*composed.pages, *colophon]
+    pages = [*composed.pages, *closing, *colophon]
     order = [
         *composed.reading_order,
         *(
             PrimitiveRef(page_n=page.n, index=index)
-            for page in colophon
+            for page in [*closing, *colophon]
             for index in range(len(page.primitives))
         ),
     ]

@@ -14,6 +14,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
+from .blocks import BodyBlock
 from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
 from .facts import Entry, ItemFacts
 from .picture_scale import PictureFit, PictureTreatment
@@ -22,34 +23,18 @@ from .shapes import Shape
 type FactPath = str
 type FormId = str
 
-#: The only paths a route may name. A dotted path resolves against this set; a
-#: payload key is never a path, however convenient it would be.
-FACT_PATHS = frozenset(
-    {
-        "shape",
-        "entries",
-        "entry.entry_id",
-        "entry.series",
-        "entry.series_id",
-        "entry.episode",
-        "entry.of",
-        "entry.airs_at",
-        "entry.picture",
-        "entry.banner",
-        "entry.colour",
-        "entry.studio",
-        "entry.titles",
-        "entry.relations",
-        "entry.studios",
-        "body.kind",
-        "body.text",
-        "body.statement",
-        "facts.title",
-        "facts.lead_colour",
-        "facts.kind",
-        "facts.picture",
-    }
-)
+def _derived_fact_paths() -> frozenset[str]:
+    """The typed fact models are the only path vocabulary a route may name."""
+    return frozenset(
+        {"shape", "entries"}
+        | {f"entry.{name}" for name in Entry.model_fields}
+        | {f"facts.{name}" for name in ItemFacts.model_fields}
+        | {f"body.{name}" for name in BodyBlock.model_fields}
+    )
+
+
+#: Derived, never hand-kept: a newly typed facet is routable on the next load.
+FACT_PATHS = _derived_fact_paths()
 
 #: Every code a form decision may emit. The style owns each sentence; the
 #: editor owns when the code is emitted. No new kind is added.
@@ -113,6 +98,8 @@ class SlotBinding(CuratedModel):
     format: Literal[
         "plain", "ordinal", "date", "zone_hour", "duration", "colour", "credit", "numeral"
     ]
+    #: Which typed measure fills the slot, when the fact is a measure family.
+    facet: str | None = None
 
 
 class RungSpec(CuratedModel):
@@ -252,6 +239,13 @@ class FormRoute(CuratedModel):
     drawer: str | None = Field(default=None, pattern=CODE)
     cut_role: Literal["lead", "featured", "none"] = "none"
     page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    #: Which part of the book this route owns; a closing page is data, not a branch.
+    page_slot: Literal["body", "closing"] = "body"
+    folio_label: str | None = None
+    credit_label: str | None = None
+    desk_label: str | None = None
+    #: A style-stated preference the judge reads. It seeds no second chooser.
+    preference: int = 0
     #: The kicker decision the editor evaluates; a token names the reader word.
     kicker_code: str | None = Field(default=None, pattern=CODE)
     kicker_predicate: FormPredicate | None = None
@@ -280,6 +274,11 @@ class RouteSelection(CuratedModel):
     drawer: str | None = Field(default=None, pattern=CODE)
     cut_role: Literal["lead", "featured", "none"] = "none"
     page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    page_slot: Literal["body", "closing"] = "body"
+    folio_label: str | None = None
+    credit_label: str | None = None
+    desk_label: str | None = None
+    preference: int = 0
     #: One band per canonical franchise, with the entry ids it owns, in source order.
     franchise_bands: tuple[tuple[str, tuple[str, ...]], ...] = ()
     reasons: tuple[Reason, ...] = Field(min_length=1)
@@ -301,6 +300,10 @@ def resolve_fact(
         raise FormRouteError("route.unknown_fact_path", {"path": path})
     if path == "entries":
         return list(entries)
+    if path == "entry.measures":
+        return [m for entry in entries for m in entry.measures]
+    if path == "facts.measures":
+        return list(items[0].measures) if items else []
     if path == "shape":
         return items[0].shape if items else None
     root, _, field = path.partition(".")
