@@ -84,11 +84,17 @@ def cached_bundle(
     answers: Any,
     style: Any,
     cuts: Any,
+    desks_of: Callable[[str], tuple[dict[str, str], bool]] | None = None,
 ) -> dict[str, Any]:
-    """One station bundle: the station composes on a miss, every later reader reuses it."""
+    """One station bundle: the station composes on a miss, every later reader reuses it.
+
+    `desks_of` states the source desks the day file carries, so a cached bundle keeps the
+    reader's own choice instead of the editor's guess.
+    """
     from app.curated.dev.review import bundle_of
 
     def compose_bundle() -> dict[str, Any]:
+        desks, stated = desks_of(name) if desks_of is not None else (None, True)
         return bundle_of(
             kind="real",
             style=style,
@@ -96,6 +102,8 @@ def cached_bundle(
             facts={item.item_id: item for item in pool},
             cuts=cuts,
             answer=answers.get(name),
+            source_desks=desks,
+            desks_stated=stated,
         )
 
     helper = _compose_days()
@@ -129,9 +137,19 @@ def station_bundles(
     answers: Any,
     style: Any,
     cuts: Any,
+    desks_of: Callable[[str], tuple[dict[str, str], bool]] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Every real-day bundle the station hands to its readers, one cached entry per day."""
     return {
-        name: cached_bundle(name, plan, pool, paths=paths, answers=answers, style=style, cuts=cuts)
+        name: cached_bundle(
+            name,
+            plan,
+            pool,
+            paths=paths,
+            answers=answers,
+            style=style,
+            cuts=cuts,
+            desks_of=desks_of,
+        )
         for name, plan, pool in plans
     }

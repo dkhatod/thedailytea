@@ -36,9 +36,10 @@ from app.curated.dev.review import (
 )
 from app.curated.editor import Edition
 from app.curated.errors import Refusal
-from app.curated.flow import FlowError
+from app.curated.flow import FlowError, cuts_for
 from app.curated.styles import load_style
 from app.curated.typeset import MetricsError, OversetError
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_curated_editor_corpus import requires_corpus
 
 #: The seven mockup editions, and the rundown edition the fixture states beside them (§8.0).
@@ -137,6 +138,59 @@ def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -
         assert first is second
     finally:
         review.real_day_plans.cache_clear()
+
+
+def test_a_stated_day_supplies_its_source_desks_to_the_editor(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The station reads the desk map from the day file, not from the editor's guess."""
+    item = facts("a")
+    monkeypatch.setattr(review, "_real_pool", lambda _items: [item])
+    path = tmp_path / "day-2026-11-30.json"
+    path.write_text(
+        json.dumps(
+            {
+                "name": "day-2026-11-30",
+                "items": [],
+                "source_desks": {"src1": "news", "src2": "watching"},
+            }
+        )
+    )
+    chosen = review.PRESETS[review.DEFAULT_PRESET]
+    stated = review._edition_from_path(path, desks=True, preset=chosen, label=review.DEFAULT_PRESET)
+    assert stated.source_desks == {"src1": "news", "src2": "watching"}
+
+    path.write_text(json.dumps({"name": "day-2026-11-30", "items": []}))
+    unstated = review._edition_from_path(
+        path, desks=True, preset=chosen, label=review.DEFAULT_PRESET
+    )
+    assert unstated.source_desks == {}
+
+
+def test_an_unstated_real_day_says_so_on_its_pages() -> None:
+    """An older day uses an empty map, and its loop-state check names the absence."""
+    item = facts("a")
+    day = edition(item, source_desks={})
+    plan = edit(day)
+    style = load_style()
+    bundle = review.bundle_of(
+        kind="real",
+        style=style,
+        plan=plan,
+        facts={item.item_id: item},
+        cuts=cuts_for(style),
+        source_desks={},
+        desks_stated=False,
+    )
+    assert bundle["source_desks"] == {}
+    assert bundle["source_desks_stated"] is False
+    codes = [
+        finding["code"]
+        for frame in bundle["frames"]
+        if frame["plan"]
+        for finding in frame["plan"]["findings"]
+    ]
+    assert "source_desks.unstated" in codes
 
 
 def test_a_fresh_run_builds_every_fixture_edition() -> None:
