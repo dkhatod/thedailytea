@@ -29,6 +29,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -566,7 +567,7 @@ def _picture_part(
     desk_id: str,
 ) -> Part:
     """One frame's picture, at the shape its fact states, with the reason the frame chose."""
-    scale = stated((picture.px_w, picture.px_h), (w_px, h_px))
+    scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
     return Part(
         type="picture",
         role="picture",

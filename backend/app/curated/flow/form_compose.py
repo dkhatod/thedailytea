@@ -25,6 +25,7 @@ from app.curated.contracts.form_route import (
     resolve_fact,
 )
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -69,16 +70,11 @@ def selected_recipe(
     )
     items = [facts[item_id] for item_id in ids if item_id in facts]
     if not all(
-        any(
-            passes_predicate(predicate, resolve_fact(predicate.path, [item], ()))
-            for item in items
-        )
+        any(passes_predicate(predicate, resolve_fact(predicate.path, [item], ())) for item in items)
         for predicate in recipe.requires
     ):
         return None
-    direction = next(
-        (form for form in art.forms if form.route_id == route.route_id), None
-    )
+    direction = next((form for form in art.forms if form.route_id == route.route_id), None)
     if direction is None:
         return None
     return route, direction, recipe
@@ -117,9 +113,7 @@ def compose_recipe(
         item_id
         for item_id in feature_ids
         if any(
-            feature.item_id == item_id
-            and feature.cut is not None
-            and feature.mode == "full"
+            feature.item_id == item_id and feature.cut is not None and feature.mode == "full"
             for feature in editorial.features
         )
     }
@@ -141,13 +135,16 @@ def compose_recipe(
             rest.append(section)
             continue
         limit = (
-            recipe.lead_max_pages
-            if section_ids[0] == editorial.lead
-            else recipe.feature_max_pages
+            recipe.lead_max_pages if section_ids[0] == editorial.lead else recipe.feature_max_pages
         )
         poured = _pour_section(
-            (section,), limit=limit, style=style, cuts=cuts, frame=frame,
-            edition=edition, offset=cursor - 1
+            (section,),
+            limit=limit,
+            style=style,
+            cuts=cuts,
+            frame=frame,
+            edition=edition,
+            offset=cursor - 1,
         )
         if poured.too_tall:
             findings.append(
@@ -329,9 +326,13 @@ def _give_back_crops(
                 continue
             item = facts.get(primitive.picture_item_id or primitive.item_id or "")
             picture: Picture | None = item.picture if item is not None else None
-            if picture is None or picture.px_w is None or picture.px_h is None:
+            capacity = of(picture).capacity if picture is not None else None
+            width_px, height_px = (
+                (capacity.px_w, capacity.px_h) if capacity is not None else (None, None)
+            )
+            if picture is None or width_px is None or height_px is None:
                 continue
-            native = picture.px_w / picture.px_h
+            native = width_px / height_px
             if abs(native - target) < 0.01:
                 continue
             width = min(primitive.w_px, int(primitive.h_px * native))
@@ -427,6 +428,8 @@ def stamp_recipe(
         ground = {"stock": recipe.lead_stock} if page.n == lead else {}
         stamped.append(page.model_copy(update={"primitives": primitives, **ground}))
     return plan.model_copy(update={"pages": stamped})
+
+
 def _mark(
     primitive: Primitive, route: RouteSelection, direction: FormDirection, **values: object
 ) -> Primitive:

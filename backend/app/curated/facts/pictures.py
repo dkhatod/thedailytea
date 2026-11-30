@@ -24,38 +24,42 @@ thumbnail is kept exactly as stated — a derivation never overwrites a fact.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable
 from fractions import Fraction
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-# The beacon predicates live with the contract that states the picture
-# (`contracts/facts.py`, beside `can_dominate`): flow reads them from there, and this
-# module re-imports them so its own builders refuse what cannot paint (`build`, `body`).
-from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the facts layer)  # noqa: F401 - re-exported for the facts' callers
-    AUTHOR_IMAGE,
-    BEACON_HOSTS,
-    BEACON_LABELS,
-    BEACON_QUERIES,
-    DOMINANT_MAX_ASPECT,
-    DOMINANT_MIN_ASPECT,
-    DOMINANT_MIN_CONTRAST,
-    DOMINANT_MIN_SHARPNESS,
-    DOMINANT_MIN_WIDTH_PX,
-    FURNITURE_LABELS,
-    MIN_PICTURE_PX,
+# The measured predicates and the shape vocabulary live with the contract that states them.
+# This module keeps URL-size parsing, crops, lead/card builders and photograph identity.
+from app.curated.contracts.facts import (
     BodyBlock,
     Picture,
-    PictureBand,
-    PictureShape,
-    band_of,
-    can_dominate,
-    data_uri_px,
-    is_beacon,
 )
+from app.curated.contracts.facts import (
+    can_dominate as can_dominate,
+)
+from app.curated.contracts.picture_facts import (
+    PictureCapacity,
+    PictureFacts,
+    PicturePalette,
+    facts_for,
+    of,
+    shape_of,
+)
+from app.curated.contracts.picture_facts import (
+    is_beacon as is_beacon,
+)
+from app.curated.contracts.picture_shape import PictureBand as PictureBand
+from app.curated.contracts.picture_shape import PictureShape
 
 from .band import is_band_shape
+from .chrome_pictures import (
+    classify,
+    load_rules,
+)
+from .chrome_pictures import (
+    is_author_portrait as is_author_portrait,
+)
 from .clean import readable
 
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
@@ -69,148 +73,16 @@ _STILL_PX = (320, 180)
 #: The ratio a still is drawn at, and the one the API's own default states.
 SIXTEEN_BY_NINE = Fraction(16, 9)
 
-#: What an alt says when the picture is the person who wrote the piece: a headshot, not a
-#: photograph of the story. Measured on live 2026-11-16: an Ars lead printed "Photo of Beth
-#: Mole", a 400x400 studio portrait, as the story's own picture (DK0402).
-AUTHOR_PORTRAIT = re.compile(
-    r"^\s*(?:photo|portrait|headshot|picture|avatar|byline\s+photo)\s+(?:of|by)\b",
-    re.IGNORECASE,
-)
-
 #: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
 _SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
-
-#: The `whole` rule's three thresholds (DK0471), measured once at ingest on a 200 px copy:
-#: lettering, a chart, a screenshot and cover art are ink on still ground; a photograph is
-#: neither. A picture missing any of the three is unmeasured, and a frame then treats it as
-#: whole: never crop what the engine cannot see.
-WHOLE_INK = 0.20
-WHOLE_EDGE = 0.12
-WHOLE_FLAT = 0.35
-
-#: Fronts8's text-on-colour card: sparse ink on a flat ground, measured once like `whole`.
-CARD_FLAT = 0.55
-CARD_INK_MIN = 0.03
-CARD_INK_MAX = 0.25
-
-
-def _shape(width: int | None, height: int | None, ink: Any, flat: Any, edge: Any) -> PictureShape:
-    """The one shape fact, from a pixel size and the three measured numbers.
-
-    Pure, so the facts layer can compute it once while it builds, and a `Picture` built
-    elsewhere (a test, an older record) can still be read without a second convention.
-    """
-    stated = bool(width and height and width > 0 and height > 0)
-    aspect = width / height if stated and width and height else None
-    numbers = (_unit(ink), _unit(flat), _unit(edge))
-    if any(value is None for value in numbers):
-        return PictureShape(
-            band=band_of(width, height),
-            whole=False,
-            stated=stated,
-            aspect=aspect,
-            unmeasured=True,
-        )
-    ink_value, flat_value, edge_value = numbers
-    whole = bool(
-        ink_value is not None
-        and flat_value is not None
-        and edge_value is not None
-        and (ink_value >= WHOLE_INK or (edge_value >= WHOLE_EDGE and flat_value >= WHOLE_FLAT))
-    )
-    card = bool(
-        ink_value is not None
-        and flat_value is not None
-        and flat_value >= CARD_FLAT
-        and CARD_INK_MIN <= ink_value <= CARD_INK_MAX
-    )
-    return PictureShape(
-        band=band_of(width, height),
-        whole=whole,
-        card=card,
-        stated=stated,
-        aspect=aspect,
-        unmeasured=False,
-    )
 
 
 def shape(picture: Picture) -> PictureShape:
     """A picture's shape as its fact states it, else as its numbers give it.
 
-    The facts builder stores `Picture.shape` once (`sized`, `video_still`); this reads it,
-    and only computes when a caller hands a `Picture` built before the field existed. No
-    layout module calls this with pixels of its own: it asks the fact.
+    One classifier lives in the contracts; no layout module measures pixels of its own.
     """
-    if picture.shape is not None:
-        return picture.shape
-    return _shape(picture.px_w, picture.px_h, picture.ink, picture.flat, picture.edge)
-
-
-#: What an alt says when the picture belongs to the page rather than the story: a rail's
-#: listing image, a site logo, an icon, a badge. Measured on live 2026-11-16: the "Most
-#: read" rail's picture ("Listing image for first story in Most Read: Vulcan…") survived
-#: after its list was dropped, and printed as an unexplained photograph (DK0402).
-FURNITURE_ALT = re.compile(
-    r"^\s*(?:listing\s+image|image\s+for|logo|icon|avatar|badge)\b",
-    re.IGNORECASE,
-)
-
-
-def is_author_portrait(label: str | None) -> bool:
-    """Whether a picture's own alt says it is the writer's face."""
-    return bool(label and AUTHOR_PORTRAIT.match(label))
-
-
-def is_furniture_alt(label: str | None) -> bool:
-    """Whether a picture's own alt says it is the page's furniture, not the story's picture.
-
-    A writer's headshot is the case the live day measured; a rail's listing image is the
-    second, and both say what they are in the alt text the source wrote.
-    """
-    if not isinstance(label, str) or not label.strip():
-        return False
-    return is_author_portrait(label) or FURNITURE_ALT.match(label) is not None
-
-
-#: An account picture named as one by the source (`…-avatar.png`).
-AVATAR_FILE = re.compile(r"[-_]avatar\.(?:png|jpe?g|webp|gif)$", re.IGNORECASE)
-
-#: A staff portrait named as one by the publisher (`STEVIE_BONIFIELD_BLURPLE.jpg`).
-STAFF_PORTRAIT_FILE = re.compile(r"/[A-Z][A-Z0-9_]*BLURPLE\.(?:jpe?g|png|webp)$")
-
-
-def _square(picture: Picture) -> bool:
-    return picture.px_w is not None and picture.px_h is not None and picture.px_w == picture.px_h
-
-
-def _name_key(value: str) -> str:
-    """A byline as a reader sees it, whatever apostrophe the publisher typed."""
-    apostrophes = str.maketrans("\u2018\u2019\u02bc", "'''")
-    folded = unicodedata.normalize("NFKC", value).translate(apostrophes)
-    return " ".join(folded.casefold().split())
-
-
-def is_source_chrome_picture(
-    picture: Picture | None, *, alt: str | None = None, maker: str | None = None
-) -> bool:
-    """Whether a source's own frame or mark is being offered as the story's picture.
-
-    A destructive refusal needs evidence that the image is furniture. A portrait matches
-    its owner's name in its alt and a known author-image path or staff-portrait filename.
-    An avatar says "avatar" in its file name and is square. A video host and thumbnail path
-    do not describe the image's content, so a video still keeps its place. A photograph also
-    keeps its place when the source gave it no alt at all.
-    """
-    if picture is None or not picture.url:
-        return False
-    parts = urlsplit(picture.url.strip())
-    path = unquote(parts.path)
-    named_person = bool(alt and maker and _name_key(alt) == _name_key(maker))
-    if named_person and (
-        AUTHOR_IMAGE.search(picture.url) is not None or STAFF_PORTRAIT_FILE.search(path) is not None
-    ):
-        return True
-    return AVATAR_FILE.search(path) is not None and _square(picture)
+    return shape_of(of(picture).capacity)
 
 
 def same_photograph(one: str | None, other: str | None) -> bool:
@@ -238,7 +110,8 @@ def is_divider_band(picture: Picture | None) -> bool:
     """
     if picture is None:
         return False
-    return is_band_shape(picture.px_w, picture.px_h)
+    capacity = of(picture).capacity
+    return is_band_shape(capacity.px_w, capacity.px_h)
 
 
 def _photograph_key(address: str | None) -> str:
@@ -289,11 +162,13 @@ def sized(
     flat: Any = None,
     edge: Any = None,
     missing: Any = False,
+    picture_facts: Any = None,
 ) -> Picture | None:
-    """A picture from a URL, sized by its stated pixels or else by its own filename.
+    """One picture from its payload, stated at the size the source or its URL gives.
 
-    `label` is the placeholder's own words (a picture the paper could not draw), so it
-    goes through the same character sanitiser as every other text (`clean.readable`).
+    A decoded payload carries `picture_facts`; an older one carries the flat measurements
+    and is lifted into the same record here. The shape is computed once, by the contract's
+    one shape rule, and stored with the rest of the capacity.
     """
     if not url:
         return None
@@ -303,43 +178,47 @@ def sized(
     pixels = stated or size_in_url(url)
     words = readable(label) if label else None
     attribution = readable(credit) if isinstance(credit, str) and credit.strip() else None
-    measured: dict[str, Any] = {
-        "sharpness": _unit(sharpness),
-        "contrast": _unit(contrast),
-        "focus_x": _unit(focus_x),
-        "focus_y": _unit(focus_y),
-        "ink": _unit(ink),
-        "flat": _unit(flat),
-        "edge": _unit(edge),
-    }
-    kept: dict[str, Any] = {name: value for name, value in measured.items() if value is not None}
-    if attribution:
-        kept["credit"] = attribution
-    if missing is True:
-        kept["missing"] = True
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
-    if tint is not None:
-        kept["colour"] = tint
+
+    if isinstance(picture_facts, dict):
+        facts = PictureFacts.model_validate(picture_facts)
+        capacity = facts.capacity
+        if capacity.shape is None:
+            capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
+            facts = facts.model_copy(update={"capacity": capacity})
+        return Picture(kind=kind, url=url, label=words, credit=attribution, facts=facts)
+
+    focus_x_value, focus_y_value = _unit(focus_x), _unit(focus_y)
+    focus = (
+        (focus_x_value, focus_y_value)
+        if focus_x_value is not None and focus_y_value is not None
+        else None
+    )
+    capacity = PictureCapacity(
+        px_w=pixels[0] if pixels else None,
+        px_h=pixels[1] if pixels else None,
+        aspect_label=aspect_of(*pixels) if pixels else None,
+        focus=focus,
+        sharpness=_unit(sharpness),
+        contrast=_unit(contrast),
+        ink=_unit(ink),
+        flat=_unit(flat),
+        edge=_unit(edge),
+    )
+    capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
+    tones = None
     if isinstance(palette, dict) and all(
         key in palette for key in ("night", "accent", "ink", "chroma")
     ):
-        kept["palette"] = palette
-    width_px, height_px = pixels if pixels is not None else (None, None)
-    measured_shape = _shape(
-        width_px, height_px, kept.get("ink"), kept.get("flat"), kept.get("edge")
-    )
-    if pixels is None:
-        return Picture(kind=kind, url=url, label=words, shape=measured_shape, **kept)
-    return Picture(
-        kind=kind,
+        tones = PicturePalette.model_validate(palette)
+    facts = facts_for(
         url=url,
-        px_w=pixels[0],
-        px_h=pixels[1],
-        aspect=aspect_of(*pixels),
-        label=words,
-        shape=measured_shape,
-        **kept,
+        capacity=capacity,
+        palette=tones,
+        colour=tint,
+        missing=missing is True,
     )
+    return Picture(kind=kind, url=url, label=words, credit=attribution, facts=facts)
 
 
 #: An edition colour as the contract states it: six hex digits behind a hash.
@@ -362,12 +241,10 @@ def safe_crop(picture: Picture, aspect: float) -> tuple[float, float, float, flo
     picture that states no focus is cropped about its centre: nothing here invents a
     subject, and a centred crop is the honest default.
     """
-    focus = (
-        picture.focus_x if picture.focus_x is not None else 0.5,
-        picture.focus_y if picture.focus_y is not None else 0.5,
-    )
-    wide = picture.px_w if picture.px_w else 1
-    tall = picture.px_h if picture.px_h else 1
+    capacity = of(picture).capacity
+    focus = capacity.focus or (0.5, 0.5)
+    wide = capacity.px_w or 1
+    tall = capacity.px_h or 1
     frame_aspect = wide / tall if tall else 1.0
     if aspect <= 0 or frame_aspect <= 0:
         return (0.0, 0.0, 1.0, 1.0)
@@ -408,6 +285,7 @@ def lead_picture(payload: Any) -> Picture | None:
         flat=image.get("flat"),
         edge=image.get("edge"),
         missing=image.get("missing"),
+        picture_facts=image.get("picture_facts"),
     )
 
 
@@ -424,23 +302,22 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     if video_id is None:
         return image.model_copy(update={"kind": "video still"}) if image is not None else None
     width, height = _STILL_PX
-    return Picture(
+    # The derived form has no payload of its own, so its shape carries no measurement: it is
+    # framed as whole, which a 16:9 still drawn at its own aspect satisfies.
+    return sized(
         kind="video still",
         url=f"{_SITE}/{video_id}/{_STILL}",
-        px_w=width,
-        px_h=height,
-        aspect=aspect_of(width, height),
-        # The derived form has no payload of its own, so its shape carries no numbers: it is
-        # framed as whole, which a 16:9 still drawn at its own aspect satisfies.
-        shape=_shape(width, height, None, None, None),
+        width=width,
+        height=height,
     )
 
 
 def _is_sixteen_by_nine(picture: Picture) -> bool:
     """Whether the picture the payload stated is already the paper's shape."""
-    if picture.px_w is None or picture.px_h is None or picture.px_h == 0:
+    capacity = of(picture).capacity
+    if capacity.px_w is None or capacity.px_h is None or capacity.px_h == 0:
         return False
-    return abs(Fraction(picture.px_w, picture.px_h) - SIXTEEN_BY_NINE) < Fraction(1, 100)
+    return abs(Fraction(capacity.px_w, capacity.px_h) - SIXTEEN_BY_NINE) < Fraction(1, 100)
 
 
 def _text(value: object) -> str | None:
@@ -472,15 +349,15 @@ def card_picture(
         picture = block.picture if block.kind == "image" else None
         if picture is None or not picture.url:
             continue
-        if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+        capacity = of(picture).capacity
+        refusal = classify(
+            picture, alt=alt_of(picture.url), maker=maker, rules=load_rules()
+        ).refusal
+        if refusal in ("author_image", "source_chrome", "beacon"):
             continue
-        if is_furniture_alt(alt_of(picture.url)):
+        if capacity.px_w is None or capacity.px_w < CARD_MIN_WIDTH_PX:
             continue
-        if is_source_chrome_picture(picture, alt=alt_of(picture.url), maker=maker):
-            continue
-        if picture.px_w is None or picture.px_w < CARD_MIN_WIDTH_PX:
-            continue
-        if picture.px_h is not None and picture.px_h > picture.px_w:
+        if capacity.px_h is not None and capacity.px_h > capacity.px_w:
             continue
         return index, picture
     return -1, None

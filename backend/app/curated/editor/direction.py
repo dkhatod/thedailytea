@@ -29,6 +29,7 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
 from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
@@ -125,9 +126,7 @@ def build_direction(
             desks={desk.desk_id for desk in plan.desks if desk.item_ids},
         )
         decision = (
-            route_override
-            if route_override is not None
-            else (decisions[0] if decisions else None)
+            route_override if route_override is not None else (decisions[0] if decisions else None)
         )
         forms = build_forms(decision, items, entries, style)
         fallback = fallback_reason(items, style=style, routed=routed and decision is None)
@@ -235,10 +234,11 @@ def picture_aspect(picture: Picture) -> float | None:
     A picture that states neither has no shape the paper may reason about, and answers None:
     the record then refuses the poster instead of inventing a proportion for it.
     """
-    if picture.px_w and picture.px_h:
-        return picture.px_w / picture.px_h
-    if picture.aspect:
-        wide, _, tall = picture.aspect.partition(":")
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
+        return capacity.px_w / capacity.px_h
+    if capacity.aspect_label:
+        wide, _, tall = capacity.aspect_label.partition(":")
         if wide.isdigit() and tall.isdigit() and int(tall):
             return int(wide) / int(tall)
     return None
@@ -251,7 +251,8 @@ def crop_share(picture: Picture, plate: float = PLATE_ASPECT) -> float | None:
     depends on the picture's shape alone: the smaller side over the larger. A measured
     picture is read through `safe_crop` itself, so the record and the crop cannot disagree.
     """
-    if picture.px_w and picture.px_h:
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
         x0, y0, x1, y1 = safe_crop(picture, plate)
         return (x1 - x0) * (y1 - y0)
     aspect = picture_aspect(picture)

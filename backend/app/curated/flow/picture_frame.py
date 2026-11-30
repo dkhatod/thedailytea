@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture, PictureBand
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
 from .blocks import aspect_of
@@ -50,7 +51,8 @@ def frame_height(style: Style, picture: Picture, width_px: int) -> int:
 
 def matted(picture: Picture) -> bool:
     """Whether this picture stands on a mat: only art whose marks are its meaning."""
-    return picture.shape is not None and picture.shape.whole
+    shape = of(picture).capacity.shape
+    return shape is not None and shape.whole
 
 
 def box(style: Style, picture: Picture, width_px: int) -> tuple[int, int, int]:
@@ -72,11 +74,12 @@ def aspect_and_source(style: Style | None, picture: Picture) -> tuple[float | No
     because that is the shape the page actually draws. Naming the source keeps a probe from
     calling a style guess a measurement.
     """
-    shape = picture.shape
+    shape = of(picture).capacity.shape
     if shape is not None and shape.aspect:
         return shape.aspect, "shape"
-    if picture.px_w and picture.px_h:
-        return picture.px_w / picture.px_h, "pixels"
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
+        return capacity.px_w / capacity.px_h, "pixels"
     if style is not None:
         across, down = (int(side) for side in aspect_of(style, picture).split(":"))
         if across > 0 and down > 0:
@@ -105,7 +108,7 @@ def crop_spent(
 
 def reason(picture: Picture, frame_width: int, frame_height_px: int) -> Reason:
     """Why this frame: the shape it read and the crop it spent, as one structured reason."""
-    shape = picture.shape
+    shape = of(picture).capacity.shape
     band = shape.band if shape is not None else None
     if band is None:
         return Reason(kind="signal", code="picture.unmeasured", params={"band": "none"})
@@ -123,4 +126,5 @@ def reason(picture: Picture, frame_width: int, frame_height_px: int) -> Reason:
 
 def band_of_picture(picture: Picture) -> PictureBand | None:
     """The shape's band, or `None`: a reader's convenience, never a second classifier."""
-    return picture.shape.band if picture.shape is not None else None
+    shape = of(picture).capacity.shape
+    return shape.band if shape is not None else None

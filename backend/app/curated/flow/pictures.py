@@ -12,6 +12,7 @@ only in the query (`?w=640`), and a paper that printed both printed one picture 
 from __future__ import annotations
 
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.picture_facts import of
 
 
 def src_key(src: str | None) -> str:
@@ -63,12 +64,13 @@ def picture_aspect(item: ItemFacts) -> float:
     picture = item.picture
     if picture is None:
         return 0.0
-    shape = picture.shape
+    shape = of(picture).capacity.shape
     if shape is not None and shape.aspect is not None:
         return shape.aspect
-    if picture.px_w and picture.px_h:
-        return picture.px_w / picture.px_h
-    label = (picture.aspect or "").replace(" ", "")
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
+        return capacity.px_w / capacity.px_h
+    label = (capacity.aspect_label or "").replace(" ", "")
     if ":" in label:
         width, _, height = label.partition(":")
         try:

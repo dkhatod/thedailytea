@@ -22,6 +22,7 @@ from app.curated.flow.program import MARQUEE_ASPECT, TYPE_BLOCK, marquee_block
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
+from tests.curated_editor_fixtures import legacy_picture
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 STYLE = load_style()
@@ -35,7 +36,7 @@ def _cuts() -> dict[str, Cut]:
 
 def _still(px_w: int = 1920, px_h: int = 1080, **update: object) -> Picture:
     """A landscape still, or the shape a test names (a portrait, a refused file)."""
-    return Picture(
+    return legacy_picture(
         url=f"https://example.com/still-{px_w}x{px_h}.jpg",
         aspect=f"{px_w}:{px_h}",
         px_w=px_w,

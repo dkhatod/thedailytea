@@ -20,6 +20,7 @@ from app.curated.flow.blocks import BlockContext
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
+from tests.curated_editor_fixtures import legacy_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 
@@ -81,7 +82,7 @@ def test_the_composed_lead_head_prints_its_picture_at_the_edition_scale() -> Non
     lead's own, §8.0), so this composes the lead with a second picture in its body and asks
     the scale of that one.
     """
-    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.contracts.facts import BodyBlock
     from app.curated.flow import book
 
     plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS["morning"])
@@ -92,7 +93,7 @@ def test_the_composed_lead_head_prints_its_picture_at_the_edition_scale() -> Non
                 *lead.body,
                 BodyBlock(
                     kind="image",
-                    picture=Picture(url="https://example.test/second.jpg", aspect="3:2"),
+                    picture=legacy_picture(url="https://example.test/second.jpg", aspect="3:2"),
                 ),
             ]
         }

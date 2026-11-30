@@ -14,11 +14,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import Entry, Picture
+from app.curated.contracts.facts import Entry
 from app.curated.editor.plan import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, legacy_picture
 
 MEDIA = 195516
 TITLE = "The Apothecary Diaries Season 3"
@@ -35,7 +35,7 @@ def _entries(count: int, *, art: bool = True) -> tuple[Entry, ...]:
             of=12,
             airs_at=datetime(2026, 12, 4 + index, 14, 0, tzinfo=UTC),
             picture=(
-                Picture(
+                legacy_picture(
                     url=f"asset://anilist/{MEDIA}-cover.jpg",
                     credit="AniList",
                     focus_x=0.5,
@@ -70,11 +70,7 @@ def _compose(count: int, *, art: bool = True) -> Any:
 
 
 def _primitives(plans: Any, frame: str) -> list[Any]:
-    return [
-        primitive
-        for page in plans.page_plans[frame].pages
-        for primitive in page.primitives
-    ]
+    return [primitive for page in plans.page_plans[frame].pages for primitive in page.primitives]
 
 
 def test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box() -> None:
@@ -151,9 +147,7 @@ def test_a_shape_with_routes_but_no_match_states_the_fallback() -> None:
     item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
     item = item.model_copy(update={"shape": "programme", "entries": _entries(2)})
     document = style_document()
-    document["form_routes"][0]["predicates"] = [
-        {"path": "entry.episode", "op": "eq", "value": 999}
-    ]
+    document["form_routes"][0]["predicates"] = [{"path": "entry.episode", "op": "eq", "value": 999}]
     plan = make_plan(
         edition(item, source_desks={"src1": "watching"}),
         cut_rule=HOUSE_RULE,
@@ -171,8 +165,6 @@ def test_no_native_title_node_is_emitted() -> None:
     plans = _compose(2)
     cjk = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
     for frame in ("a4", "phone"):
-        lines = [
-            line.text for primitive in _primitives(plans, frame) for line in primitive.lines
-        ]
+        lines = [line.text for primitive in _primitives(plans, frame) for line in primitive.lines]
         assert not any(cjk.search(line) for line in lines), lines
         assert not any(p.alt and cjk.search(p.alt) for p in _primitives(plans, frame))

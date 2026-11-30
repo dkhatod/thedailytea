@@ -73,6 +73,27 @@ PALETTE_BUCKETS = 12
 PALETTE_MIN_SHARE = 0.015
 PALETTE_FLOOR = 4.5
 
+#: OKLCH facts from the same quantised copy. A colour has to carry some chroma and a real
+#: share before it may name the frame's hue; these state what a hue *is*, not how a page
+#: looks, so they are measurement constants rather than style data.
+KEY_HUE_MIN_C = 0.02
+KEY_HUE_MIN_SHARE = 0.10
+DARK_SATURATED_MIN_C = 0.035
+MAX_CLUSTERS = 8
+
+#: The loudness contour a later flatplan reads: the share of the frame whose OKLCH lightness
+#: is under this floor. It is not `ink`, which counts near-extreme *grey* tones.
+VALUE_L_BELOW = 0.35
+
+#: The quiet map: a 6x6 grid over the 64 px copy. A cell is quiet when little of it is an
+#: edge and it is light enough for ink. Calibrated on the round-3 stills: the Mercedes band
+#: has a quiet two-cell column where the study put type; the FAA board has none.
+QUIET_GRID = 6
+QUIET_EDGE_MAX = 0.20
+QUIET_L_MIN = 0.35
+#: One cell alone is noise, not a place to set type: a region holds at least two cells.
+QUIET_MIN_CELLS = 2
+
 #: How many quantised colours the dominant-colour search considers.
 COLOUR_LEVELS = 16
 
@@ -127,6 +148,12 @@ class Quality:
     flat: float
     edge: float
     palette: dict[str, str | float]
+    clusters: tuple[dict[str, str | float], ...]
+    key_hue: float | None
+    darkest_saturated: dict[str, str | float] | None
+    quiet_cells: tuple[dict[str, float], ...]
+    quiet_region: dict[str, object] | None
+    value_weight: float
 
 
 def measure(body: bytes) -> Quality | None:
@@ -145,6 +172,10 @@ def measure(body: bytes) -> Quality | None:
     grey = _grey(image)
     sharpness, focus = _sharpness_and_focus(grey)
     ink, flat_fields, edge = _whole(image)
+    quantised = _quantised(image)
+    palette = _palette_of(quantised)
+    clusters, key_hue, darkest = _clusters(quantised)
+    quiet_cells, quiet_region, value_weight = _quiet(quantised)
     return Quality(
         px_w=width,
         px_h=height,
@@ -156,7 +187,13 @@ def measure(body: bytes) -> Quality | None:
         ink=ink,
         flat=flat_fields,
         edge=edge,
-        palette=_palette(image),
+        palette=palette,
+        clusters=clusters,
+        key_hue=key_hue,
+        darkest_saturated=darkest,
+        quiet_cells=quiet_cells,
+        quiet_region=quiet_region,
+        value_weight=value_weight,
     )
 
 
@@ -270,17 +307,26 @@ def _contrast(grey: object) -> float:
     return min(1.0, spread / CONTRAST_FULL_AT)
 
 
+def _quantised(image: object) -> object:
+    """One small, quantised copy of the whole frame, shared by every colour fact."""
+    from PIL import Image
+
+    small = image.resize((PALETTE_PX, PALETTE_PX), Image.Resampling.BILINEAR)  # type: ignore[attr-defined]
+    return small.quantize(colors=PALETTE_BUCKETS).convert("RGB")
+
+
 def _palette(image: object) -> dict[str, str | float]:
-    """The picture's own night, accent and ink, from one quantised copy of the whole frame.
+    """The round-3 four tones, unchanged: the look must not move when facts are added."""
+    return _palette_of(_quantised(image))
+
+
+def _palette_of(quantised: object) -> dict[str, str | float]:
+    """The picture's own night, accent and ink, from the quantised copy.
 
     This is the palette capability the form reads as a fact. It makes no layout decision:
     a pastel keeps its hue, a neon keeps its saturation, a monochrome frame stays neutral,
     and a near-black frame lifts its accent until the printed ink clears the contrast floor.
     """
-    from PIL import Image
-
-    small = image.resize((PALETTE_PX, PALETTE_PX), Image.Resampling.BILINEAR)  # type: ignore[attr-defined]
-    quantised = small.quantize(colors=PALETTE_BUCKETS).convert("RGB")  # type: ignore[attr-defined]
     counts = Counter(quantised.getdata())  # type: ignore[attr-defined]
     total = sum(counts.values()) or 1
     buckets = []
@@ -320,6 +366,154 @@ def _palette(image: object) -> dict[str, str | float]:
     if _contrast_hex(ink, night) < PALETTE_FLOOR:
         ink = "#ffffff"
     return {"night": night, "accent": accent, "ink": ink, "chroma": round(chroma, 3)}
+
+
+#: The sRGB -> Oklab matrices. Three lines of arithmetic, no colour dependency. A hue in
+#: this wheel is not an HLS hue (blue is about 253°, not 209°), so a comparison with the
+#: study's sampled hue must convert the study angle first.
+_OKLAB_FROM_LINEAR = (
+    (0.4122214708, 0.5363325363, 0.0514459929),
+    (0.2119034982, 0.6806995451, 0.1073969566),
+    (0.0883024619, 0.2817188376, 0.6299787005),
+)
+_OKLAB_FROM_LMS = (
+    (0.2104542553, 0.7936177850, -0.0040720468),
+    (1.9779984951, -2.4285922050, 0.4505937099),
+    (0.0259040371, 0.7827717662, -0.8086757660),
+)
+
+
+def _oklch(rgb: tuple[int, int, int]) -> tuple[float, float, float]:
+    """OKLCH `(L, C, H)` of one sRGB colour, with L and H in 0..1 and 0..360."""
+    linear = [
+        value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+        for value in (channel / 255 for channel in rgb)
+    ]
+    lms = [
+        math.pow(
+            max(0.0, sum(weight * value for weight, value in zip(row, linear, strict=True))), 1 / 3
+        )
+        for row in _OKLAB_FROM_LINEAR
+    ]
+    lightness, a, b = (
+        sum(weight * value for weight, value in zip(row, lms, strict=True))
+        for row in _OKLAB_FROM_LMS
+    )
+    return (
+        min(1.0, max(0.0, lightness)),
+        math.hypot(a, b),
+        math.degrees(math.atan2(b, a)) % 360.0,
+    )
+
+
+def _quantised_counts(quantised: object) -> list[tuple[tuple[int, int, int], int]]:
+    """The colour buckets of one copy, with the smallest dropped as noise."""
+    counts = Counter(quantised.getdata())  # type: ignore[attr-defined]
+    total = sum(counts.values()) or 1
+    return [
+        (colour, count) for colour, count in counts.items() if count / total >= PALETTE_MIN_SHARE
+    ]
+
+
+def _clusters(
+    quantised: object,
+) -> tuple[tuple[dict[str, str | float], ...], float | None, dict[str, str | float] | None]:
+    """Up to eight colour clusters, the frame's usable hue and its darkest saturated tone."""
+    total = quantised.width * quantised.height  # type: ignore[attr-defined]
+    buckets: list[tuple[float, float, float, float, tuple[int, int, int]]] = []
+    for colour, count in _quantised_counts(quantised):
+        lightness, chroma, hue = _oklch(colour)
+        buckets.append((count / total, chroma, hue, lightness, colour))
+    clusters = [
+        {
+            "hex": "#" + "".join(f"{channel:02x}" for channel in colour),
+            "share": round(share, 3),
+            "L": round(lightness, 3),
+            "C": round(chroma, 3),
+            "H": round(hue, 3) % 360.0,
+        }
+        for share, chroma, hue, lightness, colour in buckets
+    ]
+    ordered = tuple(sorted(clusters, key=lambda cluster: -float(cluster["share"]))[:MAX_CLUSTERS])
+    usable = [b for b in buckets if b[1] >= KEY_HUE_MIN_C and b[0] >= KEY_HUE_MIN_SHARE]
+    key = max(usable, key=lambda bucket: (bucket[1], bucket[0]))[2] if usable else None
+    saturated = [b for b in buckets if b[1] >= DARK_SATURATED_MIN_C]
+    darkest = min(saturated, key=lambda bucket: (bucket[3], -bucket[0])) if saturated else None
+    dark_cluster: dict[str, str | float] | None = None
+    if darkest is not None:
+        share, chroma, hue, lightness, colour = darkest
+        dark_cluster = {
+            "hex": "#" + "".join(f"{channel:02x}" for channel in colour),
+            "share": round(share, 3),
+            "L": round(lightness, 3),
+            "C": round(chroma, 3),
+            "H": round(hue, 3) % 360.0,
+        }
+    return ordered, key, dark_cluster
+
+
+def _quiet(
+    quantised: object,
+) -> tuple[tuple[dict[str, float], ...], dict[str, object] | None, float]:
+    """The 6x6 `(edge, L)` map, its largest quiet rectangle and the frame's value weight.
+
+    All three come from the quantised copy the palette already made: a second decode of the
+    bytes would let the map and the palette disagree about the same photograph.
+    """
+    from PIL import ImageFilter
+
+    edges = quantised.convert("L").filter(ImageFilter.FIND_EDGES)  # type: ignore[attr-defined]
+    edge_values = list(edges.getdata())  # type: ignore[attr-defined]
+    colours = list(quantised.getdata())  # type: ignore[attr-defined]
+    lightness = {colour: _oklch(colour)[0] for colour in set(colours)}
+    values = [lightness[colour] for colour in colours]
+    value_weight = sum(value < VALUE_L_BELOW for value in values) / max(len(values), 1)
+
+    cells: list[dict[str, float]] = []
+    quiet: list[bool] = []
+    for row in range(QUIET_GRID):
+        top = row * PALETTE_PX // QUIET_GRID
+        bottom = (row + 1) * PALETTE_PX // QUIET_GRID
+        for column in range(QUIET_GRID):
+            left = column * PALETTE_PX // QUIET_GRID
+            right = (column + 1) * PALETTE_PX // QUIET_GRID
+            indexes = [y * PALETTE_PX + x for y in range(top, bottom) for x in range(left, right)]
+            density = sum(edge_values[index] > EDGE_TONE for index in indexes) / max(
+                len(indexes), 1
+            )
+            mean = sum(values[index] for index in indexes) / max(len(indexes), 1)
+            cells.append({"edge": round(density, 3), "L": round(mean, 3)})
+            quiet.append(density < QUIET_EDGE_MAX and mean >= QUIET_L_MIN)
+
+    best: tuple[int, int, int, int] | None = None
+    for top in range(QUIET_GRID):
+        for left in range(QUIET_GRID):
+            for bottom in range(top, QUIET_GRID):
+                for right in range(left, QUIET_GRID):
+                    if not all(
+                        quiet[y * QUIET_GRID + x]
+                        for y in range(top, bottom + 1)
+                        for x in range(left, right + 1)
+                    ):
+                        continue
+                    area = (bottom - top + 1) * (right - left + 1)
+                    if area < QUIET_MIN_CELLS:
+                        continue
+                    if best is None or area > (best[2] - best[0] + 1) * (best[3] - best[1] + 1):
+                        best = (top, left, bottom, right)
+    region: dict[str, object] | None = None
+    if best is not None:
+        top, left, bottom, right = best
+        region = {
+            "share": round((bottom - top + 1) * (right - left + 1) / QUIET_GRID**2, 3),
+            "box": (
+                left / QUIET_GRID,
+                top / QUIET_GRID,
+                (right + 1) / QUIET_GRID,
+                (bottom + 1) / QUIET_GRID,
+            ),
+        }
+    return tuple(cells), region, round(value_weight, 3)
 
 
 def _hex_palette(hue: float, lightness: float, saturation: float) -> str:

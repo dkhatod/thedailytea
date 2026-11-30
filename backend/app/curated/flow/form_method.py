@@ -15,6 +15,7 @@ from app.curated.contracts.blocks import PicturePalette
 from app.curated.contracts.common import Chord, Reason, chord_for
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame
 
 #: A picture wider than this, and sharp enough, can be a sky instead of a card.
@@ -44,14 +45,12 @@ class Arrangement:
     wall_size: int
 
 
-def chord_of(
-    entry: Entry, direction: FormDirection, *, fallback: str = HOUSE_NIGHT
-) -> Chord:
+def chord_of(entry: Entry, direction: FormDirection, *, fallback: str = HOUSE_NIGHT) -> Chord:
     """The entry's own art chord; an unmeasured show falls back to its stated hue."""
     palette: PicturePalette | None = None
     for picture in (entry.banner, entry.picture):
-        if picture is not None and picture.palette is not None:
-            palette = picture.palette
+        if picture is not None and of(picture).palette is not None:
+            palette = of(picture).palette
             break
     floor = direction.palette.contrast_floor
     spread = direction.palette.spread
@@ -69,12 +68,13 @@ def ground_of(entry: Entry) -> Ground:
     the renderer draws from this entry's chord; no flat filler is invented (method §3).
     """
     for picture, code in ((entry.banner, "banner"), (entry.picture, "cover")):
-        if picture is None or not picture.url or picture.missing:
+        if picture is None or not picture.url or picture.facts.affordance.refusal == "missing_file":
             continue
-        width, height = picture.px_w or 0, picture.px_h or 0
+        capacity = of(picture).capacity
+        width, height = capacity.px_w or 0, capacity.px_h or 0
         aspect = width / height if width and height else 0.0
-        sharp = picture.sharpness if picture.sharpness is not None else 1.0
-        contrast = picture.contrast if picture.contrast is not None else 1.0
+        sharp = capacity.sharpness if capacity.sharpness is not None else 1.0
+        contrast = capacity.contrast if capacity.contrast is not None else 1.0
         wide = aspect >= SKY_MIN_ASPECT or (code == "banner" and aspect >= 1.5)
         if wide and sharp >= SKY_MIN_SHARPNESS and contrast >= SKY_MIN_CONTRAST:
             return Ground(

@@ -19,9 +19,9 @@ from app.curated.contracts.facts import (
     Creator,
     ItemFacts,
     Length,
-    Picture,
     When,
 )
+from tests.curated_editor_fixtures import legacy_picture
 
 WHEN = When(at=datetime(2026, 11, 13, 7, 0, tzinfo=UTC), kind="published")
 
@@ -47,7 +47,7 @@ def facts(**overrides: object) -> ItemFacts:
 
 def test_a_picture_without_a_colour_or_a_label_is_a_fact() -> None:
     """The colour and the label are placeholder fields; a real URL is not."""
-    picture = Picture(kind="photograph", aspect="3:2", url="https://example.test/p.jpg")
+    picture = legacy_picture(kind="photograph", aspect="3:2", url="https://example.test/p.jpg")
     assert picture.colour is None
     assert picture.label is None
     assert picture.url == "https://example.test/p.jpg"
@@ -99,22 +99,22 @@ def test_an_episode_needs_its_series_id_as_well_as_its_name() -> None:
 
 def test_a_real_crop_is_a_fact() -> None:
     """1200x628 reduces to 300:157, which the part A pattern refused."""
-    picture = Picture(kind="photograph", aspect="300:157")
+    picture = legacy_picture(kind="photograph", aspect="300:157")
     assert picture.aspect == "300:157"
-    assert Picture(kind="photograph", aspect="1:1").aspect == "1:1"
+    assert legacy_picture(kind="photograph", aspect="1:1").aspect == "1:1"
 
 
 def test_a_crop_more_precise_than_five_digits_is_not_a_shape() -> None:
     """Five digits a side is generous already: a shape is a ratio, not a measurement."""
     with pytest.raises(ValidationError):
-        Picture(kind="photograph", aspect="123456:157")
+        legacy_picture(kind="photograph", aspect="123456:157")
     with pytest.raises(ValidationError):
-        Picture(kind="photograph", aspect="3:2 landscape")
+        legacy_picture(kind="photograph", aspect="3:2 landscape")
 
 
 def test_a_body_image_may_state_no_kind_and_no_size() -> None:
     """A source's own inline image states a URL; 28 of 120 real ones stated no size."""
-    picture = Picture(url="https://example.test/inline.jpg")
+    picture = legacy_picture(url="https://example.test/inline.jpg")
     assert picture.kind is None
     assert picture.aspect is None
     block = BodyBlock(kind="image", picture=picture)

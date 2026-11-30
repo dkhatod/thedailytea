@@ -11,13 +11,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import Entry, EntryRelation, Picture
+from app.curated.contracts.facts import Entry, EntryRelation
 from app.curated.editor.dedup import catalog_key
 from app.curated.editor.plan import make_plan
 from app.curated.facts.franchise import canonical_id
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, legacy_picture
 
 PARENT = 195516
 CHILD = 218532
@@ -28,8 +28,11 @@ TITLE = "The Apothecary Diaries Season 3"
 def _entries() -> tuple[Entry, ...]:
     def row(media: int, episode: int, series: str, relations: tuple[EntryRelation, ...]) -> Entry:
         hues = {
-            PARENT: "#e4a128", CHILD: "#e4c9ae", 179876: "#286ba1",
-            206949: "#f15dbb", 213457: "#93281a",
+            PARENT: "#e4a128",
+            CHILD: "#e4c9ae",
+            179876: "#286ba1",
+            206949: "#f15dbb",
+            213457: "#93281a",
         }
         return Entry(
             entry_id=f"anilist:{media}:{episode:02d}",
@@ -38,7 +41,7 @@ def _entries() -> tuple[Entry, ...]:
             episode=episode,
             of=None,
             airs_at=datetime(2026, 11, 1, 9, 0, tzinfo=UTC) + timedelta(days=episode),
-            picture=Picture(
+            picture=legacy_picture(
                 url=f"asset://anilist/{media}-cover.jpg",
                 credit="AniList",
                 px_w=460,
@@ -46,7 +49,7 @@ def _entries() -> tuple[Entry, ...]:
                 focus_x=0.38,
                 focus_y=0.28,
             ),
-            banner=Picture(
+            banner=legacy_picture(
                 url=f"asset://anilist/{media}-banner.jpg",
                 credit="AniList",
                 px_w=1900,
@@ -121,7 +124,8 @@ def test_the_banner_builds_the_lead_and_every_follower_row() -> None:
         assert banner.picture_scale.treatment == "scrim"
         assert banner.picture_scale.fit == "cover"
         rows = [
-            p for p in primitives
+            p
+            for p in primitives
             if p.type == "picture" and p.role == "ground" and p.slot == "follower"
         ]
         assert len(rows) == (1 if frame.frame_id == "phone" else 2), (
@@ -191,9 +195,7 @@ def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:
     for frame in ("a4", "phone"):
         primitives = _primitives(plans, frame, first_page=True)
         nights = {
-            p.form.night
-            for p in primitives
-            if p.form is not None and p.form.night is not None
+            p.form.night for p in primitives if p.form is not None and p.form.night is not None
         }
         assert len(nights) >= 2, f"{frame}: every band shares one flat colour"
         ground = next(p for p in primitives if p.type == "picture" and p.role == "ground")

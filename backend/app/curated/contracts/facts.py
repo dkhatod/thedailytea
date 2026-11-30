@@ -15,11 +15,7 @@ facts document only ever states those values.
 
 from __future__ import annotations
 
-import base64
-import binascii
-import re
 from typing import Annotated, Literal, Self
-from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -32,9 +28,44 @@ from .common import (
     Reason,
     SchemaVersion,
 )
+from .picture_facts import (
+    AUTHOR_IMAGE as AUTHOR_IMAGE,
+)
+from .picture_facts import (
+    BEACON_HOSTS as BEACON_HOSTS,
+)
+from .picture_facts import (
+    BEACON_LABELS as BEACON_LABELS,
+)
+from .picture_facts import (
+    BEACON_QUERIES as BEACON_QUERIES,
+)
+from .picture_facts import (
+    FURNITURE_LABELS as FURNITURE_LABELS,
+)
+from .picture_facts import (
+    MIN_PICTURE_PX as MIN_PICTURE_PX,
+)
+from .picture_facts import (
+    UNMEASURABLE_MAX_PX as UNMEASURABLE_MAX_PX,
+)
+from .picture_facts import (
+    VOID_CONTRAST_AT as VOID_CONTRAST_AT,
+)
+from .picture_facts import (
+    PictureRefusal,
+    of,
+)
+from .picture_facts import (
+    data_uri_px as data_uri_px,
+)
+from .picture_facts import (
+    is_beacon as is_beacon,
+)
 from .picture_shape import BAND_RATIO as BAND_RATIO
-from .picture_shape import PictureBand, band_of
+from .picture_shape import PictureBand as PictureBand
 from .picture_shape import PictureShape as PictureShape
+from .picture_shape import band_of as band_of
 from .shapes import ShapeFacts
 
 #: How a length is spent. The edition states reading, watching and listening
@@ -356,54 +387,14 @@ class ItemFacts(ShapeFacts):
         return self
 
 
-#: What a picture needs to hold half a page as a spread's dominant photograph: wide enough to
-#: be drawn across two columns without upscaling, landscape or square, and no softer or flatter
-#: than this when the file has actually been measured (measured against the corpus, DK0402).
-#: These are thresholds, not a shape, so they live with the contract that states the picture.
+#: The picture vocabulary owns its types and measured predicates now. These names stay
+#: importable here so a caller migrating to `picture_facts.of` can move in one step, not two.
+Refusal = PictureRefusal
 DOMINANT_MIN_WIDTH_PX = 900
 DOMINANT_MIN_ASPECT = 0.95
 DOMINANT_MAX_ASPECT = 2.4
 DOMINANT_MIN_SHARPNESS = 0.35
 DOMINANT_MIN_CONTRAST = 0.15
-
-#: A contrast under this is a plate with no range: the frame loads and paints nothing.
-#: The contract states it because the refusal is the contract's law, and `contracts` may not
-#: reach into `app.core` ("The curated contracts stand alone"). It is the same number ingest
-#: measures against (`core.picture_quality.VOID_CONTRAST_AT`); a change there changes this.
-VOID_CONTRAST_AT = 0.28
-
-
-def _too_flat(contrast: float | None) -> bool:
-    """Whether a measured contrast says the picture is a void: the frame would paint nothing."""
-    return contrast is not None and contrast < VOID_CONTRAST_AT
-
-
-#: The widest source a page can ever take, in pixels: a picture past this states a size no
-#: plate draws (6.3x the a4 content measure of 646 px, 5.2x its 794 px page at 96 dpi), and it
-#: is the class ingest's 3 MB decode ceiling leaves unmeasured, because a file that big is
-#: always over the ceiling (DK0415).
-UNMEASURABLE_MAX_PX = 4096
-
-#: What a source's address says about a picture no cell may print: the writer's face. The alt
-#: text is the usual signal and the facts builder drops those (`facts.pictures`); the live day's
-#: headshot states no alt at all and says `…/chorus/author_profile_images/…` in its own path,
-#: and the cell printed a portrait of a man under a story about a robot dog.
-AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
-
-
-#: Why an item is not a still: the one fact that failed, as the code the page's `fit` record
-#: states (`fit.still_refused`'s `why`). A page that swapped a photograph for type says which
-#: refusal it took, because "the cell printed briefs" has several different causes.
-Refusal = Literal[
-    "source_chrome",
-    "no_picture",
-    "no_address",
-    "missing_file",
-    "author_image",
-    "void",
-    "beacon",
-    "unmeasured_past_ceiling",
-]
 
 
 def printed_source_name(item: ItemFacts) -> str:
@@ -421,214 +412,43 @@ def printed_source_name(item: ItemFacts) -> str:
 
 
 def has_still(item: ItemFacts) -> bool:
-    """Whether an item states a still a page may draw: one that will paint something.
-
-    Five facts, and the rule is one sentence: an address that a page can print, a file the
-    run did not refuse (`Picture.missing`), a picture the desk measured as having range
-    (`picture_quality.too_flat`), one big enough to earn a frame (`is_beacon`, which also
-    refuses a letterbox band and a chrome address), and one the pipeline can vouch for
-    (`_drawable`). A headshot is not the story's picture (the owner's taste rule, 16 November).
+    """Whether an item states a still a page may draw: the same answer as `refusal_of`.
 
     Every selection path asks this one question, so the cover, a page zone and a desk cell
-    cannot disagree about whether a picture paints: Terra's r5 shoot found the frames empty
-    on the committed tree because three of these facts were never read, and the owner's
-    review found the last one on page 6 (a 12 MB, 7300 px file that painted blank).
-
-    `refusal_of` answers the record's question and this one is its `None`, so the two cannot
-    disagree about which fact refused a picture.
+    cannot disagree about whether a picture paints. The answer is stated once, on the
+    picture's own facts, by the ingest decode and the one chrome classifier.
     """
     return refusal_of(item) is None
 
 
 def refusal_of(item: ItemFacts) -> Refusal | None:
-    """Why this item's picture is not a still, or None when it is one.
+    """Why this item's picture is not a still, or `None` when it is one.
 
-    The same five facts `has_still` reads, in the same order, each answered by name: the first
-    that fails is the refusal, so a headshot is never reported as a file the pipeline could not
-    measure. Nothing here decides whether to draw; it only names the decision `has_still` took.
+    A thin reader of the recorded affordance: it never re-runs a regex, so the headshot
+    cannot be reclassified as a broken file by a second authority.
     """
     picture = item.picture
     if picture is None:
         # Body edits do not identify the lead; they cannot explain its absence.
         return "no_picture"
-    if not picture.url:
-        return "no_address"
-    if picture.missing:
-        return "missing_file"
-    if AUTHOR_IMAGE.search(picture.url):
-        return "author_image"
-    if _too_flat(picture.contrast):
-        return "void"
-    if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
-        return "beacon"
-    return None if _drawable(picture) else "unmeasured_past_ceiling"
-
-
-def _drawable(picture: Picture) -> bool:
-    """Whether the pipeline can vouch for the picture, or its size is one a plate takes.
-
-    A measured picture is one ingest decoded: it stated a sharpness or a contrast, so the
-    paper knows it paints. A picture with no stored measurement states only the size its
-    page carried, and the paper draws it **unless** that size is past what any page takes:
-    those are the files the 3 MB decode ceiling leaves unmeasured, and they paint blank
-    (the live day's `GettyImages-2298538124.jpg`, 7300x4867, 12 MB, page 6).
-    """
-    if picture.sharpness is not None or picture.contrast is not None:
-        return True
-    return max(picture.px_w or 0, picture.px_h or 0) <= UNMEASURABLE_MAX_PX
+    return of(picture).affordance.refusal
 
 
 def can_dominate(picture: Picture) -> bool:
     """Whether this picture can hold half a page as a spread's dominant photograph.
 
-    A stated width and shape decide it. **An unstated size is not a small picture**: the
-    corpus's stored items predate ingest's measurement, and demoting a real story photograph
-    to "no cover" for a missing measurement is worse than a picture that has to be cropped. So
-    a photograph with no stated size is accepted as dominant, and the caller can say so in its
-    reason (`measured: false`).
+    A stated width and shape decide it. An unstated size is not a small picture: corpus
+    items predate ingest's measurement, and demoting a real story photograph for a missing
+    measurement is worse than cropping one.
     """
-    if picture.px_w is None or picture.px_h is None:
-        return picture.kind == "photograph" and not picture.missing
-    if picture.px_w < DOMINANT_MIN_WIDTH_PX:
+    capacity = of(picture).capacity
+    if capacity.px_w is None or capacity.px_h is None:
+        return picture.kind == "photograph" and of(picture).affordance.refusal != "missing_file"
+    if capacity.px_w < DOMINANT_MIN_WIDTH_PX:
         return False
-    ratio = picture.px_w / picture.px_h if picture.px_h else 0.0
+    ratio = capacity.px_w / capacity.px_h if capacity.px_h else 0.0
     if not DOMINANT_MIN_ASPECT <= ratio <= DOMINANT_MAX_ASPECT:
         return False
-    if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
+    if capacity.contrast is not None and capacity.contrast < DOMINANT_MIN_CONTRAST:
         return False
-    return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
-
-
-#: The smallest picture the paper draws. At or below this on either side it is not a
-#: picture: a beacon, an avatar, an icon, a widget's frame, or a divider banner that stands
-#: for nothing on a sheet of newsprint. Measured against the corpus: every stated size in
-#: the 32 to 64 band on the six private days is one of those (19 cases: 40x40 comment and
-#: identicon frames, 50x50 face thumbs, 60x60 GitHub avatars, 1456x63 or 1503x65 dividers),
-#: and no real photograph states one (`facts/pictures.is_beacon`, DK0402).
-MIN_PICTURE_PX = 64
-
-#: The addresses a web page carries to count a reader, not to show them anything. One
-#: closed list, matched on the whole address: a path label (`/pixel`, `noscript.gif`,
-#: `p.gif`), a well-known analytics host, or a tracking query (`?tr=`).
-BEACON_HOSTS = (
-    "google-analytics.com",
-    "googletagmanager.com",
-    "simpleanalyticscdn.com",
-    "scorecardresearch.com",
-    "quantserve.com",
-    "chartbeat.com",
-    "doubleclick.net",
-    "facebook.com/tr",
-)
-BEACON_LABELS = (
-    "pixel",
-    "noscript.gif",
-    "hit.png",
-    "transparent.gif",
-    "spacer.gif",
-    "/tr",
-    "/collect",
-    "/beacon",
-    "/hit",
-)
-BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
-
-#: What a page draws as a mark for something else: an avatar, a logo, an icon, a badge, a
-#: placeholder frame for a widget that never loaded (DK0402 measured all of these on the
-#: stored bodies: gravatar and GitHub avatars, a site's `.svg` logotype, app-store badges,
-#: the comment form's 40x40 "firework-loading" frame with red dots).
-FURNITURE_LABELS = (
-    "avatar/",
-    "/avatar",
-    "avatars.",
-    "identicon",
-    "gravatar",
-    "favicon",
-    "s2/favicons",
-    "logo",
-    "logotype",
-    "wordmark",
-    "badge.svg",
-    "/badges/",
-    "icons/",
-    "/icon-",
-    "loading",
-    "loader",
-    "placeholder",
-    "spinner",
-    "1x1",
-    "blank.gif",
-    "b.gif",
-    "spacer",
-)
-
-
-def is_beacon(
-    url: str | None,
-    *,
-    width: int | None = None,
-    height: int | None = None,
-    min_px: int = MIN_PICTURE_PX,
-) -> bool:
-    """Whether this picture is not a picture: a counter, an icon, an avatar, a placeholder.
-
-    Four facts, and any one of them is enough (DK0377 measured the first on a real day:
-    a 1x1 analytics GIF inside a story body, which the proxy refused and the plan still
-    drew as an empty box; DK0402 measured the rest on the stored bodies):
-
-    - **A stated size under the minimum.** `min_px` (32 for a card picture, 64 for one
-      inside a stored body) on either side is not a picture on a sheet of newsprint. A
-      picture that states no size is *not* furniture: the builder never guesses a
-      measurement it does not have (`ingest` states one).
-    - **An address on the list.** One closed list in this module, matched against the
-      whole address, so a path label, an analytics host or a tracking query all count,
-      and so does a favicon service, an avatar endpoint, a logotype or a badge.
-    - **A 1x1 data URI.** An inline address is never a story's picture, and a 1x1 one is
-      the oldest beacon there is.
-    """
-    if width and height and min(width, height) <= min_px:
-        return True
-    if band_of(width, height) is PictureBand.STRIP:
-        return True
-    if not isinstance(url, str) or not url.strip():
-        return False
-    address = url.strip().casefold()
-    if address.startswith("data:"):
-        # An inline address is measured from its own header: a header we cannot read is a
-        # picture the paper cannot cache, resize or route, so it is not a picture here.
-        pixels = data_uri_px(address)
-        return pixels is None or min(pixels) <= min_px
-    if any(host in address for host in BEACON_HOSTS):
-        return True
-    # A path word is a whole segment ("/tr" is tracking; a video id starting `tr` is not).
-    # A file-style label is a substring ("pixel" and "noscript.gif" name a file anywhere).
-    segments = {part for part in urlsplit(address).path.casefold().split("/") if part}
-    for label in BEACON_LABELS:
-        if label.startswith("/") and "." not in label:
-            if label.strip("/") in segments:
-                return True
-        elif label in address:
-            return True
-    if any(label in address for label in FURNITURE_LABELS):
-        return True
-    return any(query in address for query in BEACON_QUERIES)
-
-
-def data_uri_px(uri: str) -> tuple[int, int] | None:
-    """The size a `data:` image states in its own header, for PNG and GIF.
-
-    Two formats only, and both read from the first bytes: a PNG's `IHDR` and a GIF's
-    logical screen. Anything else, an unreadable body, or a non-base64 payload is `None`.
-    """
-    header, _, payload = uri.partition(",")
-    if not payload or "base64" not in header:
-        return None
-    try:
-        raw = base64.b64decode(payload[:64] + "=" * (-len(payload[:64]) % 4), validate=False)
-    except (ValueError, binascii.Error):
-        return None
-    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
-        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
-    if raw[:6] in (b"GIF87a", b"GIF89a") and len(raw) >= 10:
-        return int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
-    return None
+    return capacity.sharpness is None or capacity.sharpness >= DOMINANT_MIN_SHARPNESS

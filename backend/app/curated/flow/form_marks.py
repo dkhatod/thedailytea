@@ -17,6 +17,7 @@ from app.curated.contracts.form_grammar import FormDirection, Plane
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormRouteError
 from app.curated.contracts.page_plan import PagePlan, Primitive
+from app.curated.contracts.picture_facts import of
 
 from .form_method import chord_of
 from .plan import _mix as mix
@@ -114,9 +115,10 @@ def compile_form_marks(
     }
     if isinstance(picture, Picture):
         fill_values["fill_src"] = direction.fill.source
-        if picture.focus_x is not None and picture.focus_y is not None:
-            fill_values["fill_focal"] = (picture.focus_x, picture.focus_y)
-            fill_values["focal"] = (picture.focus_x, picture.focus_y)
+        focus = of(picture).capacity.focus
+        if focus is not None:
+            fill_values["fill_focal"] = focus
+            fill_values["focal"] = focus
     if isinstance(colour, str):
         fill_values["fill_colour"] = colour
 

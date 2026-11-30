@@ -13,13 +13,13 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import Entry, ItemFacts, Picture
+from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_route import FORM_REASON_CODES
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.editor.plan import make_plan
 from app.curated.editor.route import require_form_reasons
 from app.curated.styles import load_style, style_document
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, legacy_picture
 
 CAPABILITIES = (
     "art.form_plane",
@@ -39,7 +39,7 @@ def _entry(index: int, *, art: bool = True) -> Entry:
         of=12,
         airs_at=datetime(2026, 12, 1 + index % 27, 14, 0, tzinfo=UTC),
         picture=(
-            Picture(
+            legacy_picture(
                 url=f"https://example.test/{index}.jpg",
                 credit="AniList",
                 focus_x=0.5,
@@ -360,8 +360,7 @@ def test_composed_plan_carries_the_marked_form() -> None:
     page_plan = compose(style=style, plan=made, facts=by_id, frame_id="a4", judge=score)
     marked = apply_form_marks(page_plan, made.art, by_id)
     marks_by_page = [
-        [primitive.form for primitive in page.primitives if primitive.form]
-        for page in marked.pages
+        [primitive.form for primitive in page.primitives if primitive.form] for page in marked.pages
     ]
     assert any(marks_by_page)
     assert all(sum(1 for mark in marks if mark.cross) <= 1 for marks in marks_by_page)
@@ -387,8 +386,14 @@ def test_emitted_form_reasons_bind_to_style_sentences() -> None:
 def test_all_capability_codes_have_style_sentences() -> None:
     """The guard's new codes are in the style vocabulary, not just in Python."""
     style = load_style()
-    for code in (*CAPABILITIES, "art.no_art", "art.fill_fallback", "art.one_authority",
-                 "art.second_monumental", "art.second_crossing"):
+    for code in (
+        *CAPABILITIES,
+        "art.no_art",
+        "art.fill_fallback",
+        "art.one_authority",
+        "art.second_monumental",
+        "art.second_crossing",
+    ):
         assert code in FORM_REASON_CODES
         assert code in style.reason_text
         assert style.reason_text[code].says

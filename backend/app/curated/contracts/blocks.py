@@ -10,12 +10,25 @@ body itself (`docs/curated-edition-implementation-plan.md` §2.10, page kit §5a
 
 from __future__ import annotations
 
-from typing import Literal, Self
+from collections.abc import Mapping
+from typing import Any, Literal, Self
 
 from pydantic import Field, model_validator
 
 from .breaks import divider_block_problem
-from .common import BlockKind, CuratedModel, HexColour, Px
+from .common import BlockKind, CuratedModel, HexColour
+from .picture_facts import (
+    ASPECT as ASPECT,
+)
+from .picture_facts import (
+    MIN_PICTURE_PX,
+    PictureCapacity,
+    PictureFacts,
+    PicturePalette,
+    facts_for,
+    shape_of,
+    unmeasured,
+)
 from .picture_shape import PictureShape
 
 #: What a picture is, which decides how far it may stretch (page kit §5a)
@@ -28,131 +41,207 @@ PictureKind = Literal[
     "illustration",
 ]
 
-#: A shape as the source presents it: width to height, either side up to five
-#: digits. A real crop reduces to `300:157`, so two digits was too few.
-ASPECT = r"^\d{1,5}:\d{1,5}$"
+#: The flat keys a payload or a hand-built fixture may still state. They are lifted into
+#: `Picture.facts` once, at construction; the stored model has no second authority.
+LEGACY_FACT_KEYS = (
+    "aspect",
+    "px_w",
+    "px_h",
+    "colour",
+    "palette",
+    "missing",
+    "sharpness",
+    "focus_x",
+    "focus_y",
+    "contrast",
+    "ink",
+    "flat",
+    "edge",
+    "shape",
+)
 
 
-class PicturePalette(CuratedModel):
-    """Three tones measured from one picture's own pixels, not chosen by a form.
-
-    `night` is the darkest saturated hue, `accent` the loudest usable hue and `ink` the
-    lightest tone that clears the contrast floor against `night`. `chroma` is the frame's
-    strongest saturation, so a near-monochrome source can be named as such.
-    """
-
-    night: HexColour
-    accent: HexColour
-    ink: HexColour
-    chroma: float = Field(ge=0.0, le=1.0)
+def _legacy_capacity(values: dict[str, Any]) -> PictureCapacity:
+    focus = (
+        (values["focus_x"], values["focus_y"])
+        if values.get("focus_x") is not None and values.get("focus_y") is not None
+        else None
+    )
+    return PictureCapacity(
+        px_w=values.get("px_w"),
+        px_h=values.get("px_h"),
+        aspect_label=values.get("aspect"),
+        shape=values.get("shape"),
+        focus=focus,
+        sharpness=values.get("sharpness"),
+        contrast=values.get("contrast"),
+        ink=values.get("ink"),
+        flat=values.get("flat"),
+        edge=values.get("edge"),
+    )
 
 
 class Picture(CuratedModel):
-    """A picture and the facts the engine needs to place it (page kit §5a).
+    """A picture's identity and the one fact record measured from its own pixels.
 
-    An item's lead picture states what it is and its shape. A body's inline image
-    often states only a URL: 28 of 120 real ones had no size at all. The pixel size
-    is optional too, because ingest fills it at step 3. The engine draws no picture
-    beyond a size it cannot check.
+    An item's lead picture states what it is and where it came from. Everything a layout
+    needs to place it — pixels, shape, focus, tones, palette and the first refusal — lives in
+    `facts`. The flat keys are accepted at the boundary so a stored payload or an older test
+    fixture states the same fact once; they are not stored on the model.
     """
 
     kind: PictureKind | None = None
-    aspect: str | None = Field(default=None, pattern=ASPECT)
-    url: str | None = Field(default=None, min_length=1)
-    px_w: Px | None = None
-    px_h: Px | None = None
-    colour: HexColour | None = Field(
-        default=None, description="Computed from the picture at ingest, when a library exists."
-    )
-    palette: PicturePalette | None = Field(
-        default=None,
-        description="The picture's own measured night, accent and ink; absent until decoded.",
-    )
+    url: str | None = None
     label: str | None = Field(default=None, description="The placeholder's own words.")
     credit: str | None = Field(
         default=None,
         description="The picture's stated credit. An alt or a caption never supplies one.",
     )
-    missing: bool = Field(
-        default=False,
-        description=(
-            "Whether ingest stated that the file could not be fetched or was refused. The "
-            "page then prints no box at all: a frame that will never fill is worse than the "
-            "space a photograph would have taken."
-        ),
-    )
-    sharpness: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "How much fine detail the file holds, from 0 to 1, measured from its pixels at "
-            "ingest. Absent until something decodes the file: the facts builder reads blocks, "
-            "never bytes, and it never guesses a measurement."
-        ),
-    )
-    focus_x: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "Where the picture's subject is across the frame, 0 to 1 from the left: the "
-            "centroid of edge energy, measured at ingest. A crop that keeps this point keeps "
-            "the subject."
-        ),
-    )
-    focus_y: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description="Where the subject is down the frame, 0 to 1 from the top.",
-    )
-    contrast: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "How far the picture's tones spread, from 0 to 1, measured from its pixels at "
-            "ingest. Absent on the same rule as `sharpness`."
-        ),
-    )
-    ink: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "The share of the frame that is a near-extreme tone, from 0 to 1, measured at "
-            "ingest. One of the three numbers the `whole` rule reads: lettering, a chart and "
-            "cover art are ink on ground, a photograph is neither."
-        ),
-    )
-    flat: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "The share of the frame's 8x8 blocks that do not spread, from 0 to 1, measured at "
-            "ingest: ground a photograph does not have."
-        ),
-    )
-    edge: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "The share of the frame that is a strong boundary, from 0 to 1, measured at "
-            "ingest: the marks a drawing makes."
-        ),
-    )
+    facts: PictureFacts = Field(default_factory=unmeasured)
 
-    shape: PictureShape | None = Field(
-        default=None,
-        description=(
-            "The picture's own shape, computed once in the facts layer from `px_w`/`px_h` and "
-            "`ink`/`flat`/`edge` (`facts.pictures.shape`). A layout module reads it to choose "
-            "a frame and never re-measures a pixel."
-        ),
-    )
+    @model_validator(mode="before")
+    @classmethod
+    def _lift_facts(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        if "facts" in data:
+            return data
+        legacy = {key: data[key] for key in LEGACY_FACT_KEYS if key in data}
+        if not legacy:
+            return {**data, "facts": facts_for(url=data.get("url")).model_dump()}
+        palette = legacy.get("palette")
+        if isinstance(palette, dict):
+            palette = PicturePalette.model_validate(palette)
+        kept = {key: value for key, value in data.items() if key not in legacy}
+        return {
+            **kept,
+            "facts": facts_for(
+                url=data.get("url"),
+                capacity=_legacy_capacity(legacy),
+                palette=palette,
+                colour=legacy.get("colour"),
+                missing=bool(legacy.get("missing")),
+            ).model_dump(),
+        }
+
+    def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Picture:
+        """Keep a copied picture's facts authoritative when a flat key is updated.
+
+        A frozen model cannot recompute its facts on a plain field update. Test fixtures and
+        stored payload copies use this boundary; product code writes a whole `PictureFacts`.
+        """
+        if not update:
+            return super().model_copy(update=update, deep=deep)
+        changed = set(update) & (set(LEGACY_FACT_KEYS) | {"url", "facts"})
+        if not changed or "facts" in update:
+            return super().model_copy(update=update, deep=deep)
+        data: dict[str, Any] = {
+            "kind": self.kind,
+            "url": self.url,
+            "label": self.label,
+            "credit": self.credit,
+            "facts": self.facts.model_dump(),
+        }
+        capacity = dict(data["facts"]["capacity"])
+        for key, value in update.items():
+            if key in LEGACY_FACT_KEYS:
+                if key in ("px_w", "px_h", "sharpness", "contrast", "ink", "flat", "edge", "shape"):
+                    capacity[key] = value
+                elif key == "aspect":
+                    capacity["aspect_label"] = value
+                elif key in ("focus_x", "focus_y"):
+                    focus = list(capacity.get("focus") or (None, None))
+                    focus[0 if key == "focus_x" else 1] = value
+                    capacity["focus"] = tuple(focus) if all(v is not None for v in focus) else None
+                elif key == "missing":
+                    data["missing"] = value
+                elif key in ("palette", "colour"):
+                    data["facts"][key] = value
+            elif key in ("kind", "url", "label", "credit", "facts"):
+                data[key] = value
+        data["facts"]["capacity"] = capacity
+        facts = PictureFacts.model_validate(data["facts"])
+        prior = facts.affordance.refusal
+        # A chrome refusal is stated by the JSON rules; every measured one is recomputed.
+        chrome = prior if prior in ("author_image", "source_chrome") else None
+        palette = facts.palette
+        if isinstance(palette, dict):
+            palette = PicturePalette.model_validate(palette)
+        stated = facts_for(
+            url=data.get("url"),
+            capacity=PictureCapacity.model_validate(capacity),
+            palette=palette,
+            colour=facts.colour,
+            missing=bool(update.get("missing", prior == "missing_file")),
+            refusal=chrome,
+        )
+        return Picture.model_validate(
+            {
+                **{key: data[key] for key in ("kind", "url", "label", "credit")},
+                "facts": stated.model_dump(),
+            }
+        )
+
+    @property
+    def aspect(self) -> str | None:
+        return self.facts.capacity.aspect_label
+
+    @property
+    def px_w(self) -> int | None:
+        return self.facts.capacity.px_w
+
+    @property
+    def px_h(self) -> int | None:
+        return self.facts.capacity.px_h
+
+    @property
+    def colour(self) -> HexColour | None:
+        return self.facts.colour
+
+    @property
+    def palette(self) -> PicturePalette | None:
+        return self.facts.palette
+
+    @property
+    def missing(self) -> bool:
+        return self.facts.affordance.refusal == "missing_file"
+
+    @property
+    def sharpness(self) -> float | None:
+        return self.facts.capacity.sharpness
+
+    @property
+    def focus_x(self) -> float | None:
+        return self.facts.capacity.focus[0] if self.facts.capacity.focus else None
+
+    @property
+    def focus_y(self) -> float | None:
+        return self.facts.capacity.focus[1] if self.facts.capacity.focus else None
+
+    @property
+    def contrast(self) -> float | None:
+        return self.facts.capacity.contrast
+
+    @property
+    def ink(self) -> float | None:
+        return self.facts.capacity.ink
+
+    @property
+    def flat(self) -> float | None:
+        return self.facts.capacity.flat
+
+    @property
+    def edge(self) -> float | None:
+        return self.facts.capacity.edge
+
+    @property
+    def shape(self) -> PictureShape:
+        return shape_of(self.facts.capacity)
+
+    @property
+    def min_px(self) -> int:
+        """The body floor is the one a stored picture states; a card uses its own rule."""
+        return MIN_PICTURE_PX
 
 
 class BodyBlock(CuratedModel):

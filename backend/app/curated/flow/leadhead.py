@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import ItemFacts, Picture, PictureBand
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -144,7 +145,8 @@ def lead_block(style: Style, item: ItemFacts, block_name: str | None) -> str:
     # The one shape fact decides the block (DK0471): a portrait takes the tall block, a
     # square the square one, everything else the wide one. A picture built before the fact
     # existed falls back to the style's row for its kind, as an unsized picture must (§5a).
-    band = picture.shape.band if picture.shape is not None else None
+    stated_shape = of(picture).capacity.shape
+    band = stated_shape.band if stated_shape is not None else None
     if band is None:
         shape = aspect_of(style, picture)
         across, down = (int(side) for side in shape.split(":"))

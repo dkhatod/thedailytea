@@ -17,6 +17,7 @@ from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber, format_minutes
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import (
     PictureScale,
     allowed_limit,
@@ -433,7 +434,11 @@ def _picture(
     column picture that grew would be wider than the column it stands in.
     """
     picture = _context_picture(ctx)
-    if picture is None or picture.missing or not (picture.url or "").strip():
+    if (
+        picture is None
+        or of(picture).affordance.refusal == "missing_file"
+        or not (picture.url or "").strip()
+    ):
         # Ingest stated that the file could not be fetched or was refused (DK0402's
         # `Picture.missing`), or the picture is a label and a colour with no file at all (a
         # fixture cover's placeholder). A frame that never fills is worse than the space: a
@@ -500,7 +505,7 @@ def _context_picture(ctx: BlockContext) -> Picture | None:
 def _scale_template(style: Style, primitive: StylePrimitive, picture: Picture) -> PictureScale:
     """The scale fact's vocabulary before its drawn width is known."""
     return stated(
-        (picture.px_w, picture.px_h),
+        (of(picture).capacity.px_w, of(picture).capacity.px_h),
         fit=primitive.picture_fit,
         role=primitive.picture_role,
         treatment=primitive.picture_treatment,
@@ -516,7 +521,7 @@ def _picture_scale(
 ) -> PictureScale:
     """The drawn px ÷ native px fact, with the basis and the fit mode it used."""
     return stated(
-        (picture.px_w, picture.px_h),
+        (of(picture).capacity.px_w, of(picture).capacity.px_h),
         (width, height),
         fit=primitive.picture_fit,
         role=primitive.picture_role,
@@ -626,9 +631,9 @@ def aspect_of(style: Style, picture: Picture) -> str:
     the style does not describe takes the row for an unstated picture. The engine never
     refuses a real day for an unsized picture (28 of 120 in the corpus have no size).
     """
-    stated = picture.aspect
-    if stated is None and picture.px_w and picture.px_h:
-        stated = f"{picture.px_w}:{picture.px_h}"
+    stated = of(picture).capacity.aspect_label
+    if stated is None and of(picture).capacity.px_w and of(picture).capacity.px_h:
+        stated = f"{of(picture).capacity.px_w}:{of(picture).capacity.px_h}"
     return style.aspect_for(picture.kind, stated)
 
 
