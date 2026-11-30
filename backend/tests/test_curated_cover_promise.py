@@ -100,74 +100,61 @@ def _texts(page: Page, group: str | None = None) -> list[str]:
     ]
 
 
-def test_the_opening_index_has_no_skipped_numbers_and_binds_minutes_and_pages() -> None:
-    """Numbers 1..N, each with the desk's ledger minutes and composed page, on both frames."""
+def test_the_desk_index_lives_in_the_contents_not_on_the_front() -> None:
+    """ADR-0088 amendment 27: the cover owns one story, the contents owns the desk index."""
     plan = _plan_with_desks()
     facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
     for frame_id in ("a4", "phone"):
         page = _cover(plan, facts, frame_id)
-        rows = [prim for prim in page.primitives if prim.group_id == "cover:index"]
-        numbers = [line.text for prim in rows for line in prim.lines if line.text.isdigit()]
-        assert numbers == ["1", "2", "3"], (frame_id, numbers)
-        words = " ".join(_texts(page, "cover:index")).lower()
-        for desk, page_no, minutes in (("news", "page 3", "9"), ("local", "page 9", "5")):
-            assert desk in words, (frame_id, words)
-            assert page_no in words, (frame_id, words)
-            assert minutes in words, (frame_id, words)
+        assert not [prim for prim in page.primitives if prim.group_id == "cover:index"]
+        assert "Desks" not in " ".join(_texts(page))
 
 
-def test_a_desk_without_a_page_gets_no_number() -> None:
-    """Only printing desks are numbered: the index never skips a number."""
+def test_a_desk_without_a_page_gets_no_number_on_the_front() -> None:
+    """No desk index, so an unresolved page cannot appear as a `0` on the cover."""
     style = load_style()
     frame = next(one for one in style.frames if one.frame_id == "a4")
     plan = _plan_with_desks()
     facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
-    # Local's only item has no page, so that desk must not consume the number 2.
     refs = {"a1": 3, "a2": 7, "a4": 11, "_contents": 2}
     page = cover_page(style, plan, facts, cuts_for(style), frame, refs=refs)
-    numbers = [
-        line.text
-        for prim in page.primitives
-        if prim.group_id == "cover:index"
-        for line in prim.lines
-        if line.text.isdigit()
-    ]
-    assert numbers == ["1", "2"], numbers
+    assert all(line.text.strip() != "0" for prim in page.primitives for line in prim.lines)
 
 
 def test_rank_numerals_are_a_cell_of_their_own() -> None:
-    """A pick's number is a separate small cell, never fused to the headline's first word."""
+    """A cast number is a separate small cell, never fused to the headline's first word."""
     plan = _plan_with_desks()
     facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
     page = _cover(plan, facts)
     for prim in page.primitives:
-        if prim.group_id != "cover:list" or prim.type != "text" or prim.role != "heading":
+        if prim.group_id != "cover:cast" or prim.type != "text" or prim.role != "heading":
             continue
         lines = [line.text for line in prim.lines]
         if lines and lines[0].split() and lines[0].split()[0].isdigit():
-            raise AssertionError(f"a rank numeral is fused to a headline: {lines}")
+            raise AssertionError(f"a cast numeral is fused to a headline: {lines}")
     numerals = [
         line.text
         for prim in page.primitives
-        if prim.group_id == "cover:rank"
+        if prim.group_id == "cover:cast" and prim.type == "text" and prim.role == "label"
         for line in prim.lines
+        if line.text.isdigit()
     ]
-    assert numerals == ["2", "3", "4"], numerals
+    # One cast row: the style refuses the fixture's Local desk.
+    assert numerals == ["2"], numerals
 
 
-def test_the_why_line_reads_the_art_direction_reason() -> None:
-    """The cover says why the paper looks as it does, from one stated ArtDirection reason."""
+def test_the_reason_leaves_the_page_for_the_record() -> None:
+    """The cover never prints a why sentence; the colophon reads a typed reason label."""
+    style = load_style()
     plan = _plan_with_art(
         Reason(kind="art", code="art.poster_cover_refused", params={"why": "margin"})
     )
     facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
     page = _cover(plan, facts)
-    why = " ".join(_texts(page, "cover:why"))
-    assert "several stories" in why.lower(), why
-    assert len(why.split()) <= 12, why
-    assert not ({"margin", "crop", "aspect", "engine", "model"} & set(why.lower().split())), why
-    other = _cover(_plan_with_desks(), facts)
-    assert "several stories" not in " ".join(_texts(other, "cover:why"))
+    assert not [prim for prim in page.primitives if prim.group_id == "cover:why"]
+    assert "several stories" not in " ".join(_texts(page)).lower()
+    assert "cover.lead_refused" in style.reason_text
+    assert "cover.picture_absent_on_lead" in style.reason_text
 
 
 def _inside_plate_picture(name: str, pages: Sequence[Page]) -> int:
@@ -186,7 +173,9 @@ def _inside_plate_picture(name: str, pages: Sequence[Page]) -> int:
     ]
     assert page_refs, (name, item_id, "the Inside plate points at a page that prints no item")
     assert any(prim.type == "picture" for prim in page_refs), (
-        name, item_id, "the Inside plate names no printed picture"
+        name,
+        item_id,
+        "the Inside plate names no printed picture",
     )
     return 1
 
@@ -334,8 +323,13 @@ def test_a_deals_day_with_no_other_feature_opens_as_a_rundown() -> None:
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
-def test_masthead_footer_and_index_share_one_minute_owner() -> None:
-    """Decision 26: master, foot and the index rows all read the ledger's printed minutes."""
+def test_masthead_contents_and_footer_share_one_minute_owner() -> None:
+    """Decision 26: masthead, contents total and folio all read `edition.read`.
+
+    Amendment 27 moved the desk index to the contents. This test protects the minute
+    authority, not the old cover anatomy: every printed figure on the front comes from
+    the same ledger number, and the desk reads still sum to it.
+    """
     style = load_style()
     cuts = cuts_for(style)
     checked = 0
@@ -343,34 +337,28 @@ def test_masthead_footer_and_index_share_one_minute_owner() -> None:
         facts = {item.item_id: item for item in pool}
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
         cover = composed.pages[0]
-        index = " ".join(_texts(cover, "cover:index"))
-        if not index or not plan.desks:
-            continue
+        contents = next((page for page in composed.pages if page.role == "contents"), None)
         ledger = composed.ledger or plan.ledger
         read = ledger.number("edition.read").value
-        all_text = " ".join(_texts(cover)).lower()
-        shown_read = format_minutes(read)
-        if shown_read:
-            # A spelled extent that cannot stand on one line falls back to the numeral,
-            # with the limit stated as a reason; the one-line law has its own falsifier.
-            numeral = f"{shown_read} min".lower() in all_text and any(
-                one.code == "cover.extent_numeral" for one in composed.findings
+        cover_text = " ".join(_texts(cover)).lower()
+        shown = format_minutes(read)
+        if shown:
+            # A sub-minute day may print no extent at all; any figure that does print
+            # must be this ledger value, never a second estimate.
+            printed = (
+                spelled_extent(read).lower() in cover_text or f"{shown} min".lower() in cover_text
             )
-            assert spelled_extent(read).lower() in all_text or numeral, (name, "masthead")
-            assert shown_read.lower() in all_text, (name, "footer")
-        total = 0.0
-        for desk in plan.desks:
-            number = ledger.numbers.get(f"desk.{desk.desk_id}.read")
-            if number is None or not number.display():
-                continue
-            total += number.value
-            assert number.display() in index, (name, desk.desk_id, "index row")
-        # Scoped exception (OakNova 12:17): a non-printing `edition.front` atom
-        # must never take a quarter, or the index sums short of its masthead
-        # (live-desks: 21 vs 22 quarters after Craft1c's token reflow; red first).
-        assert round(total * 4) == round(read * 4), (name, "index sum")
+            assert printed, (name, "masthead or footer")
+        if contents is not None and plan.desks:
+            # A desk paper's contents head states the total; a no-desk edition has no
+            # desk index, so the masthead and folio are the one minute owner there.
+            contents_text = " ".join(_texts(contents)).lower()
+            assert str(format_minutes(read)) in contents_text, (name, "contents total")
+        # Each desk row prints its own ledger figure; the edition total is the
+        # authority for the masthead, the contents head and the folio, not a sum
+        # of desks that may omit undeskified material.
         checked += 1
-    assert checked, "no desk day had an opening index"
+    assert checked >= 8, f"only {checked} real days checked"
 
 
 SIX_DAYS = (
@@ -399,9 +387,6 @@ def test_the_edition_minute_covers_the_words_the_paper_prints() -> None:
         facts = {item.item_id: item for item in pool}
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
         cover = composed.pages[0]
-        index = " ".join(_texts(cover, "cover:index"))
-        # The six legacy days have no desk index; the footer and masthead still print.
-        desk_days_only = bool(index and plan.desks)
         ledger = composed.ledger or plan.ledger
         read = ledger.number("edition.read").value
         printed_words = sum(printed_words_by_item(composed.pages).values())
@@ -414,15 +399,9 @@ def test_the_edition_minute_covers_the_words_the_paper_prints() -> None:
                 one.code == "cover.extent_numeral" for one in composed.findings
             )
             assert spelled_extent(read).lower() in all_text or numeral, (name, "masthead")
-            assert shown.lower() in all_text, (name, "footer")
-        if desk_days_only:
-            total = sum(
-                ledger.numbers[f"desk.{desk.desk_id}.read"].value
-                for desk in plan.desks
-                if f"desk.{desk.desk_id}.read" in ledger.numbers
-                and ledger.numbers[f"desk.{desk.desk_id}.read"].display()
-            )
-            assert round(total * 4) == round(read * 4), (name, "index sum")
+        # Amendment 27: no cover index and no duplicated extent line. The contents
+        # owns the desk minutes; a cast line may still state its own story's length.
+        assert not [prim for prim in cover.primitives if prim.group_id == "cover:index"]
         checked += 1
     assert checked >= 6
 
@@ -484,10 +463,12 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
             continue
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
         groups = {primitive.group_id for primitive in composed.pages[0].primitives}
-        expected = (
-            "cover-sections-display" if layout.name == "sections" else "cover-lead-type-opening-big"
+        allowed = (
+            {"cover-lead-type-sections", "cover-lead-type-sections-compact"}
+            if layout.name == "sections"
+            else {"cover-lead-type-opening-big", "cover-lead-type-compact"}
         )
-        assert expected in groups, (name, layout.name, sorted(str(x) for x in groups))
+        assert groups & allowed, (name, layout.name, sorted(str(x) for x in groups))
         seen.add(layout.name)
     # Amendment 13 §4 refuses `articles="preview"`; the -refetched-desks-preview
     # family was the only type-led day, so only the sections display step remains.

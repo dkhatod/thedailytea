@@ -132,11 +132,12 @@ def desk_rows(
         # reader who sees 1, 3, 5 asks where 2 went (§8: the contents number only the desks
         # that print).
         number += 1
-        page = pages.get(f"_desk:{desk.desk_id}", 0)
+        resolved = pages.get(f"_desk:{desk.desk_id}")
         values = {
             "desk.number": str(number),
             "desk.name": desk.name,
-            "desk.page": str(page),
+            # A desk with no printed page has no page, never the literal `0`.
+            "desk.page": "" if resolved is None else str(resolved),
             # §14.7's row: the format, then one line of what the desk holds. Both come from
             # the plan; the format's name is the style's word for it.
             "desk.detail": joined(
@@ -185,34 +186,8 @@ def desk_tail(
     folded = quiet_line(style, plan, width, cuts, scale)
     if folded is not None:
         out.append((QUIET, folded))
-    for desk in plan.desks:
-        if not prints_minutes(desk):
-            continue
-        printed = minutes(style, desk, plan.ledger)
-        if not str(printed):
-            continue
-        parts = render(
-            style,
-            "contents-desk-minutes",
-            {
-                "desk.name": desk.name,
-                "desk.minutes": printed,
-                "desk.why": Keyed("") if condensed else why(style, desk, plan.ledger),
-            },
-            width,
-            cuts,
-            type_scale=scale,
-        )
-        out.append((MINUTES, parts))
-    note = render(
-        style,
-        "contents-order-note",
-        {"contents.order": style.labels.get("contents.order", DEFAULT_ORDER)},
-        width,
-        cuts,
-        type_scale=scale,
-    )
-    out.append((ORDER_NOTE, note))
+    # Amendment 27: each desk row already states its minutes. A second minutes band
+    # repeated the same figures; the contents keeps one owner for each fact.
     return out
 
 

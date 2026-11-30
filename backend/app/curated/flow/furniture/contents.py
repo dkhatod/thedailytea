@@ -55,6 +55,7 @@ from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed
 from ..pieces import item_words
+from .contents_extras import extras
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset
 from .page import Owner, own, render, side_by_side, written
@@ -107,8 +108,16 @@ def contents_pages(
         pages.update({f"_desk:{desk}": page for desk, page in desk_pages.items()})
     room = _room(style, frame)
     index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
-    tail = desk_tail(style, plan, frame, cuts)
-    condensed = desk_tail(style, plan, frame, cuts, condensed=True) if plan.desks else tail
+    extra = extras(style, plan, facts, cuts, frame, pages)
+    tail = [*desk_tail(style, plan, frame, cuts), *extra]
+    condensed = (
+        [
+            *desk_tail(style, plan, frame, cuts, condensed=True),
+            *extras(style, plan, facts, cuts, frame, pages, compact=True),
+        ]
+        if plan.desks
+        else extras(style, plan, facts, cuts, frame, pages, compact=True)
+    )
 
     full = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row", frame.type_scale
@@ -164,7 +173,7 @@ def contents_pages(
     # A continuation page still keeps the foot margin: the tail rides the last page only. The
     # last page's tail is decided here, once: the room the split gives back and the tail it
     # prints must be the same tail, or the last page prints why lines into the margin.
-    keeps_full_tail = not plan.desks or _fits([], index, room, tail)
+    keeps_full_tail = _fits([], index, room, tail)
     chosen = tail if keeps_full_tail else condensed
     extra = [_move(CONDENSED, cuts=why_lines(plan))] if plan.desks and not keeps_full_tail else []
     tail_px = _tail_height(chosen) + height_of(index) + (INDEX_GAP_PX if chosen or index else 0)

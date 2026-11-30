@@ -22,12 +22,12 @@ from app.curated.typeset import Cut
 from ..block_layout import height_of
 from ..blocks import Part
 from ..desks import has_still
-from ..keyed import Keyed
 from ..pairing import pairing_items
-from ..pieces import item_words, printed_length, src_key
-from . import cover_air, cover_head, cover_inside, cover_opening, cover_promise, cover_rundown
-from .cover_air import above_folio, quiet_air, stack_tail, tail_gap, to_the_foot
-from .cover_quiet import NARROW_FRAME_PX, quiet_block, quiet_index
+from ..pieces import item_words, src_key
+from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown
+from .cover_air import above_folio, quiet_air, to_the_foot
+from .cover_cast import Cast
+from .cover_quiet import quiet_block
 from .cover_rundown import rundown_page
 from .covers import (
     LAYOUTS,
@@ -36,18 +36,16 @@ from .covers import (
     lead_family,
     picture_block,
 )
-from .desk_contents import quiet_sentence
-from .head import cover_box
-from .page import Owner, blank, other_features, own, render, stack, unsaid, written
-from .rows import Row, layout_rows, row_groups
-from .words import cover_words, fact, keyed_words, lead_words
+from .head import PageBox, cover_box
+from .page import Owner, blank, own, render, stack, written
+from .words import cover_words, fact, lead_words, section_of
 
 #: The display steps a type-led cover tries, largest first. Style data names the blocks;
 #: a cover shape absent here is already set at display weight (the quiet fold) or carries a
 #: still. The fit keeps the first step whose lead, opening, plate and foot all stand.
 TYPE_LED_STEPS: Mapping[str, tuple[str, ...]] = {
     "type-only": ("cover-lead-type-opening-big", "cover-lead-type-opening"),
-    "sections": ("cover-sections-display",),
+    "sections": ("cover-lead-type-sections", "cover-sections-compact"),
 }
 
 #: Re-exported for the consumer tests that learned these names from `cover`.
@@ -99,12 +97,12 @@ def cover_page(
     """
     pages = dict(refs or {})
     choices = covers_for(plan, facts, lead_family(style))
-    layout = next(
-        (one.layout for one in choices if one.layout.name == layout_name), choices[0].layout
-    ) if choices else LAYOUTS["type-only"]
+    layout = (
+        next((one.layout for one in choices if one.layout.name == layout_name), choices[0].layout)
+        if choices
+        else LAYOUTS["type-only"]
+    )
     head = cover_head.compose(style, plan, frame, cuts, findings)
-    why = cover_promise.why_line(style, plan, cuts, frame)
-    why_band: list[list[Part]] = [why] if why else []
     if plan.lead is None:
         box = cover_box(style, plan, frame, cuts)
         return rundown_page(
@@ -117,209 +115,158 @@ def cover_page(
             pages,
             n=n,
             head=head,
-            why=why_band,
+            why=[],
         )
     box = cover_box(style, plan, frame, cuts)
-    lead = fact(facts, plan.lead)
-    if not layout.picture or not has_still(lead):
-        # A cover whose layout prints no picture, or whose lead's picture the facts refuse (a
-        # void, a spacer, a headshot): the fitter reads the facts, so the copy without a
-        # picture is how a layout says "type only" without a second code path. A frame that
-        # would paint nothing prints type instead (the owner's rule, 17 November).
+    cast = cover_cast.cast(style, plan, facts, pages)
+    if findings is not None:
+        findings.extend(cast.reasons)
+    if cast.lead is None:
+        return _desk_front(style, plan, facts, cuts, frame, box, head, cast, n=n)
+    lead = fact(facts, cast.lead)
+    honest_picture = layout.picture and has_still(lead)
+    if not honest_picture:
+        # A refused still is not a smaller still: the front is a designed typographic event.
         lead = lead.model_copy(update={"picture": None})
     room = above_folio(box, style).height_px
-    # The opening promise: every active desk, numbered without a gap, its page and minutes,
-    # then one line from the edition's own art direction saying why today looks so. The quiet
-    # cover has its own fold, so it is not given a second index here.
-    promise = (
-        cover_promise.compose(style, plan, cuts, frame, pages, why)
-        if plan.desks and layout.name != "quiet"
-        else None
+    # A type-only front opens on the lead's own paragraphs; the sections and briefing
+    # families keep their room for the lead's deck and the cast.
+    opening: list[Part] = (
+        cover_opening.compose(style, lead, cuts, frame)
+        if not honest_picture and layout.name == "type-only"
+        else []
     )
-    if promise is not None and findings is not None:
-        findings.append(promise.reason)
-    opening: list[Part] = []
     plate: list[Part] = []
-    inside: cover_inside.Inside | None = None
-    if layout.name == "type-only":
-        opening = cover_opening.compose(style, lead, cuts, frame)
-        inside = cover_inside.choose(plan, facts, pages)
-        if inside is not None:
-            plate = cover_inside.plate(style, inside, plan, cuts, frame)
-            if findings is not None:
-                findings.append(inside.reason)
-    front: list[list[Part]] = [head, *why_band]
-    if promise is not None:
-        front.extend(promise.index)
-    # A layout block prints the edition's own words (`{edition.items}   {edition.minutes}`
-    # for the briefing, `{edition.statement}` for the contents) as well as the lead's, and
-    # an unfilled slot prints nothing at all.
-    # The sections cover's lead and picks are its own primitives, not a rows band; the
-    # briefing and the rundown still print the rows their layout blocks ask for.
-    day_rows = [] if layout.name == "sections" else layout_rows(layout, plan, facts)
+    front: list[list[Part]] = [head]
+    # One lead owns the front. The block comes from the chosen family's style row; the
+    # typographic families try their larger display step when the page can still hold it.
+    block = quiet_block(style, layout, frame) or _lead_block(style, layout, lead)
 
-    # An opening cover sets its headline at the reader's reading step, not the poster step:
-    # the page is the story's first page, so its own words need the room (mockup C).
-    type_block = (
-        "cover-lead-type-opening"
-        if layout.name == "type-only" and opening and "cover-lead-type-opening" in style.blocks
-        else _lead_block(style, layout, lead)
-    )
-    block = quiet_block(style, layout, frame) or type_block
-
-    def body_of(rows: list[Row] | list[Keyed], block_name: str | None = None) -> list[Part]:
-        """The layout block, with the edition's words and the day's rows.
-
-        Each row becomes a `Keyed` row, so the number a row states and its ledger key
-        travel together into the measured part instead of being matched later.
-        """
-        keyed_rows = [
-            row if isinstance(row, Keyed) else Keyed(str(row), row.numbers) for row in rows
-        ]
+    def body_of(block_name: str | None = None) -> list[Part]:
+        credit = {
+            "creator": lead.creator.name,
+            "source_name": lead.source_name or lead.creator.name,
+            "outlet": lead.outlet or lead.creator.name,
+        }[style.cover.credit_from]
+        kicker = style.labels.get("cover.kicker", "Lead · {desk} · {page}")
+        desk = section_of(style, plan, cast.lead or "")
+        page = pages.get(cast.lead or "")
+        kicker_text = kicker.format(
+            desk=desk, page=f"page {page}" if page is not None else ""
+        ).strip(" ·")
+        values = {
+            **cover_words(style, plan),
+            **lead_words(style, plan, lead, pages),
+            "item.creator": credit,
+            "cover.kicker": kicker_text,
+        }
+        # A deck that repeats its own title is not a sentence: it is the same fact twice.
+        deck = str(values.get("item.deck", "")).strip().casefold()
+        title = str(values.get("item.title", "")).strip().casefold()
+        if deck and (deck in title or title in deck):
+            values["item.deck"] = ""
         return render(
             style,
             block_name or block,
-            {**cover_words(style, plan), **lead_words(style, plan, lead, pages)},
+            values,
             frame.content_px,
             cuts,
             item=lead,
-            rows=keyed_rows,
             type_scale=frame.type_scale,
         )
 
-    body = body_of(list(day_rows))
-    # A type-led cover has no picture, so its headline is the picture. `type-cover.html`
-    # sets the statement headline at 50-58 px and the opening at 44 px; the Look's own
-    # 56 px and 40 px display tokens are those two steps. Try the larger one first and
-    # keep it when the opening, plate and end line still stand inside the cover's box.
-    if layout.name in TYPE_LED_STEPS:
-        # One rule for every type-led cover: try this shape's display step first and keep
-        # it when the page still holds its own furniture. The step blocks are style data,
-        # keyed by the cover shape, so a new Look adds a token instead of a branch here.
+    body = body_of()
+    if not honest_picture and layout.name in TYPE_LED_STEPS:
         steps = [name for name in TYPE_LED_STEPS[layout.name] if name in style.blocks]
         extras = [band for band in (opening, plate) if band]
         for candidate in steps:
-            trial = body_of(list(day_rows), candidate)
-            trial_tail = render(
-                style,
-                "cover-end",
-                unsaid(trial, cover_words(style, plan)),
-                frame.content_px,
-                cuts,
-                type_scale=frame.type_scale,
-            )
-            if height_of(stack([*front, trial, *extras, trial_tail])) <= room:
+            trial = body_of(candidate)
+            if height_of(stack([*front, trial, *extras])) <= room:
                 block, body = candidate, trial
                 break
         else:
             if steps:
                 block = steps[-1]
-                body = body_of(list(day_rows), block)
-    # A row wider than the measure wraps to a second line (§15 rule 9: a headline is never
-    # cut), and a row that cannot print in two gives way. Both are the day's own material,
-    # so the body is rendered again with the lines the rows actually print.
-    groups, row_finding = row_groups(day_rows, body, frame.content_px, cuts)
-    flat = [line for group in groups for line in group]
-    if [str(row) for row in flat] != [str(row) for row in day_rows]:
-        body = body_of(flat)
-    tail = render(
-        style,
-        "cover-end",
-        unsaid(body, cover_words(style, plan)),
-        frame.content_px,
-        cuts,
-        type_scale=frame.type_scale,
-    )
+                body = body_of(block)
+    # A title that needs more display lines than the style allows gives the room back
+    # to its cast: the smaller step is still display type, not a demotion to a list.
+    if not honest_picture:
+        printed_lines = max((len(part.lines) for part in body if part.role == "title"), default=0)
+        compact = (
+            "cover-lead-type-sections-compact"
+            if layout.name == "sections"
+            else "cover-lead-type-compact"
+        )
+        if printed_lines > style.cover.headline_max_lines and compact in style.blocks:
+            block, body = compact, body_of(compact)
+    # No count, no extent line, no reason prose: the cover ends with its cast.
+    tail: list[Part] = []
+    row_finding: Reason | None = None
     pairing = _pairing(style, plan, facts, cuts, frame) if pairing_on_cover else []
     lines: list[list[Part]] = []
-    listed: list[str] = []
-    # The quiet cover has no ranked cast to open: a day with no other story (or one) prints
-    # the lone lead and keeps its picks in the contents, which indexes them anyway. That
-    # absence is the cover's own rule, stated as a reason (`fit.cover_picks_absent`).
-    picks_absent: Reason | None = None
-    if layout.name == "quiet":
-        others = other_features(style, plan)
-        picks_absent = Reason(
-            kind="layout", code="fit.cover_picks_absent", params={"picks": len(others)}
+    line_owners: list[list[Owner]] = []
+    line_ids: list[str | None] = []
+    cast_row_finding: Reason | None = None
+    if cast.rows:
+        head_band = render(
+            style,
+            "cover-cast-head",
+            {"cover.label": style.labels.get("cover.also_today", "Also today")},
+            frame.content_px,
+            cuts,
+            type_scale=frame.type_scale,
         )
-        others = []
-    else:
-        # The sections cover's ranked picks: the lead leads at display weight, these follow
-        # at row weight (the lead is never in the list).
-        others = other_features(style, plan)
-    rank_block = (
-        "cover-rank-row-phone"
-        if frame.width_px < NARROW_FRAME_PX and "cover-rank-row-phone" in style.blocks
-        else "cover-rank-row"
-    )
-    for number, item_id in enumerate(others[: layout.list_rows] if layout.list_rows else others, 2):
-        item = fact(facts, item_id)
-        lines.append(
-            render(
-                style,
-                rank_block,
-                {
-                    **item_words(style, item, plan.ledger),
-                    "rank.number": str(number),
-                    "item.length": printed_length(style, plan, item),
-                    "item.page": f"page {pages[item_id]}" if item_id in pages else "",
-                },
-                frame.content_px,
-                cuts,
-                item=item,
-                type_scale=frame.type_scale,
+        lines.append(head_band)
+        line_owners.append(blank(head_band))
+        line_ids.append(None)
+    for row in cast.rows:
+        values = {
+            **item_words(style, facts[row.item_id], plan.ledger),
+            "cast.number": str(row.number),
+            "cast.title": row.title,
+            "cast.meta": row.meta,
+        }
+        if row.picture is None:
+            row_block = "cover-cast-row"
+        else:
+            row_block = (
+                "cover-cast-row-picture-phone"
+                if frame.frame_id == "phone"
+                else "cover-cast-row-picture"
             )
-        )
-        listed.append(item_id)
-    more = (
-        render(
+        trial = render(
             style,
-            "cover-more",
-            {
-                **cover_words(style, plan),
-                "edition.features": keyed_words(
-                    plan, str(len(plan.features)), ("edition.features",)
-                ),
-                "contents.page": str(pages.get("_contents", 2)),
-            },
+            row_block,
+            values,
             frame.content_px,
             cuts,
+            item=row.picture,
             type_scale=frame.type_scale,
         )
-        # The owner's decision (15 November): an edition with a contents page says where the
-        # rest of the features are, whether or not the cover had to drop a row for the room
-        # (`edition.html`'s rule; page kit §5). A short edition has no page 2 to point at.
-        if plan.features and len(plan.features) > style.pages.contents.min_features
-        else []
+        limit = (
+            style.cover.cast_max_lines_phone
+            if frame.frame_id == "phone"
+            else style.cover.cast_max_lines
+        )
+        tallest_line = max((len(part.lines) for part in trial if part.type == "text"), default=0)
+        if tallest_line > limit:
+            cast_row_finding = Reason(
+                kind="limit",
+                code="fit.cover_row",
+                params={"dropped": 1, "rows": len(cast.rows), "lines": limit},
+            )
+            continue
+        lines.append(trial)
+        line_owners.append(own(trial, row.item_id, "cover:cast"))
+        line_ids.append(row.item_id)
+    # The closing hairline is the foot margin the fitter reserves before the folio.
+    tail = render(style, "cover-cast-foot", {}, frame.content_px, cuts, type_scale=frame.type_scale)
+    more: list[Part] = []
+    picks_absent: Reason | None = (
+        Reason(kind="layout", code="fit.cover_picks_absent", params={"picks": 0})
+        if not cast.rows
+        else None
     )
-    # The pointer is the quiet cover's only other foot line, so it prints there even when the
-    # edition is too short for a contents page: `→ page 2` is where the picks went.
-    if layout.name == "quiet":
-        # The fold: the day's honest tenants under the lead. One index row names its single
-        # active desk and page; the shared quiet sentence and the minutes close the foot. The
-        # quiet cover spends no contents page, so the body begins on page 2 (`book`).
-        more = render(
-            style,
-            "cover-quiet-fold",
-            {
-                **cover_words(style, plan),
-                "edition.index": quiet_index(plan, pages),
-                "edition.quiet_sentence": quiet_sentence(style, plan),
-            },
-            frame.content_px,
-            cuts,
-            type_scale=frame.type_scale,
-        )
-    if layout.name == "sections":
-        # The opening index states every active desk, its page and its minutes above the
-        # lead. A second digest under the picks would say the same thing twice, so the
-        # contents pointer rides alone in the foot. It rides in `more`, which the fitter
-        # never drops, so a ranked pick gives way before it.
-        more = stack_tail([more], tail_gap(style))
-    elif layout.name == "quiet":
-        # The quiet fold is the whole foot: it already states the desks, the index row and
-        # the minutes, so no second desk line and no extent line are printed under the lead.
-        tail = []
     # A narrow frame may not hold the display lead *and* the paper's own furniture. The display
     # headline is the largest thing on a sections cover, so it is what the page spends to set
     # one: when the display block and the desk line cannot both stand, the cover keeps the same
@@ -327,7 +274,7 @@ def cover_page(
     # buying display type with the end line (§15 rule 9).
     lead_cut: Reason | None = None
     if layout.name == "sections" and height_of(stack([*front, body])) > room - height_of(tail):
-        body = body_of([], "cover-sections-compact")
+        body = body_of("cover-sections-compact")
         lead_cut = Reason(
             kind="limit",
             code="fit.cover_lead_cut",
@@ -360,22 +307,7 @@ def cover_page(
     # row, give way until the ink stands inside the box. A pixel of rounding is enough to trip
     # this (the phone's reading cover did, at 763 px in a 754 px box).
     kept, keep_end, finding = _guard(kept, keep_end, finding, tail, more, fixed, picture, room)
-    finding = finding or cut or picks_absent or row_finding or lead_cut
-    # The layout's own rows give way last, one row (with its wrapped line) at a time: a cover
-    # that cannot hold the day's briefs still prints as many as it holds, and says so, rather
-    # than printing past its box.
-    while (
-        groups
-        and height_of(stack([*fixed, picture, *kept, more, *([tail] if keep_end else [])])) > room
-    ):
-        groups.pop()
-        body = body_of([line for group in groups for line in group])
-        fixed: list[list[Part]] = [*front, body, *extra, pairing]
-        finding = Reason(
-            kind="limit",
-            code="fit.cover_rows_cut",
-            params={"rows": len(groups), "overflow_px": height_of(stack([*front, body]))},
-        )
+    finding = finding or cut or picks_absent or row_finding or lead_cut or cast_row_finding
     parts = stack([*fixed, picture, *kept, more, *([tail] if keep_end else [])])
     if layout.name == "quiet":
         # A quiet cover's air is NAMED air: at most two stated fields (after the masthead
@@ -387,37 +319,19 @@ def cover_page(
             finding = Reason(kind="limit", code="fit.cover_short", params={"spare_px": short})
     else:
         parts = to_the_foot(parts, room)
-    # The index, why-line and opening carry their own groups; the Inside plate names the
-    # item whose still it prints so a reader can check the pointer.
-    signature_owners = [(None, "cover:why")] * len(why) + [
-        (None, "cover:index")
-        for band in (promise.index if promise is not None else [])
-        for _part in band
-    ]
-    rank_and_list: list[Owner] = []
-    for line, item_id in zip(kept, listed, strict=False):
-        for part in line:
-            is_number = (
-                part.type == "text"
-                and bool(part.lines)
-                and all(text.text.strip().isdigit() for text in part.lines)
-            )
-            rank_and_list.extend(own([part], item_id, "cover:rank" if is_number else "cover:list"))
+    # A cast picture and its headline carry the same item id and group, so the critic can
+    # prove the still belongs to the story it sits beside. No dev index or why-line survives.
+    kept_owners: list[Owner] = [owner for band in line_owners[: len(kept)] for owner in band]
     owners = [
         *blank(head),
-        *signature_owners,
-        # the block the cover actually drew, so the variety measure and the report read the
-        # shape rather than one name for every layout
-        *own(body, plan.lead, block),
+        *own(body, cast.lead, block),
         *[(None, "cover:opening")] * len(opening),
-        *([(inside.item_id, "cover:inside")] * len(plate) if inside is not None else []),
         *blank(picture),
-        # a pairing row names the paired item it prints, so a reader can open it
         *(
-            (part.line_ids[0] if part.line_ids else None, f"pairing:{plan.lead}")
+            (part.line_ids[0] if part.line_ids else None, f"pairing:{cast.lead}")
             for part in pairing
         ),
-        *rank_and_list,
+        *kept_owners,
         *blank(more),
         *(blank(tail) if keep_end else []),
     ]
@@ -439,7 +353,9 @@ def cover_page(
         # The cover's `refs` are the page numbers it *prints*, one a listed feature: the lead's
         # own head names no page, so it is not a reference (page kit §5; the critic's leadrepeat).
         refs={
-            **{item_id: pages[item_id] for item_id in listed[: len(kept)] if item_id in pages},
+            item_id: pages[item_id]
+            for item_id in line_ids[: len(kept)]
+            if item_id is not None and item_id in pages
         },
         finding=finding,
     )
@@ -450,6 +366,52 @@ def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
     if layout.lead_block in style.blocks:
         return layout.lead_block
     return _for_kind(style, "cover-lead", lead)
+
+
+def _desk_front(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    box: PageBox,
+    head: list[Part],
+    cast: Cast,
+    *,
+    n: int,
+) -> Page:
+    """A refused lead leaves a desk-led typographic front, never a second story lead."""
+    names = [
+        desk.name
+        for desk in plan.desks
+        if not desk.empty and desk.desk_id in style.cover.lead_desks
+    ]
+    band = render(
+        style,
+        "cover-desk-front",
+        {
+            "cover.label": style.labels.get("contents.head", "In this edition"),
+            "cover.desks": "\n".join(names),
+        },
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    room = above_folio(box, style).height_px
+    parts = to_the_foot(stack([head, band]), room)
+    primitives, _ = written(parts, frame, owners=[*blank(head), *blank(band)], top_px=box.top_px)
+    return Page(
+        n=n,
+        role="cover",
+        section="cover",
+        stock=True,
+        air=True,
+        slack_px=0,
+        primitives=primitives,
+        feats=[],
+        refs={},
+        finding=None,
+    )
 
 
 def _pairing(
