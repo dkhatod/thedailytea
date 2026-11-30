@@ -9,10 +9,7 @@ from app.curated.contracts.breaks import (
     MIN_WORDS_BEFORE as MIN_WORDS_BEFORE,
 )
 from app.curated.contracts.breaks import (
-    PREFERRED_ORDINAL_FIRST as PREFERRED_ORDINAL_FIRST,
-)
-from app.curated.contracts.breaks import (
-    PREFERRED_ORDINAL_LAST as PREFERRED_ORDINAL_LAST,
+    SCORE_TOPIC_SHIFT as SCORE_TOPIC_SHIFT,
 )
 from app.curated.contracts.breaks import (
     Break as Break,

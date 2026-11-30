@@ -26,7 +26,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
-from .cut import choose_cut, rule_for_role
+from .cut import choose_cut
 from .cut import refusal as cut_refusal
 from .desks import DESK_IDS
 from .direction import build_direction, printed_items, text_run
@@ -225,7 +225,7 @@ def _cut_features(
             kept.append(placement)
             continue
         role = "lead" if item.item_id == lead_id else "featured"
-        cut = choose_cut(item, rule_for_role(cut_rule, role), words_per_minute)
+        cut = choose_cut(item, cut_rule.for_role(role), words_per_minute, role=role)
         if cut is None or item.item_id in no_fit_ids:
             refused[item.item_id] = (
                 Reason(kind="room", code="room.cut_no_fit", params={"item_id": item.item_id})
@@ -258,7 +258,7 @@ def _recut_roles(
         if placement is None or placement.item.kind != "article":
             continue
         role = "lead" if item_id == to_lead else "featured"
-        cut = choose_cut(placement.item, rule_for_role(cut_rule, role), words_per_minute)
+        cut = choose_cut(placement.item, cut_rule.for_role(role), words_per_minute, role=role)
         if cut is None:
             cuts.pop(item_id, None)
             refused[item_id] = cut_refusal(
@@ -296,10 +296,9 @@ def _with_direction(
                 or (
                     choose_cut(
                         facts[feature.item_id],
-                        rule_for_role(
-                            cut_rule, "lead" if feature.item_id == plan.lead else "featured"
-                        ),
+                        cut_rule.for_role("lead" if feature.item_id == plan.lead else "featured"),
                         words_per_minute,
+                        role="lead" if feature.item_id == plan.lead else "featured",
                     )
                     if feature.item_id in facts
                     else None

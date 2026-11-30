@@ -7,29 +7,25 @@ fixture records its source hash and item ids; no private corpus is needed to run
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from app.curated.contracts import minutes as contract_minutes
 from app.curated.contracts import style as contract_style
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.common import SCHEMA_VERSION
-from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber, Preset
+from app.curated.contracts.common import SCHEMA_VERSION, Reason
+from app.curated.contracts.editorial import Ledger, LedgerNumber, Preset
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page, Primitive
+from app.curated.contracts.page_plan import Primitive
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import state_breaks
-from app.curated.flow import book as flow_book
 from app.curated.flow import cut_trace
-from app.curated.flow.plan import page_plan
 from app.services.curated_compose import CuratedFailure
-from tests.curated_editor_fixtures import edit, make_plan
+from tests.curated_editor_fixtures import edit, edition, make_plan
 
 #: The retired 4-6 minute window, kept only for tests of the historical boundary.
 LEGACY_WINDOW_RULE = HOUSE_RULE.model_copy(
@@ -38,15 +34,27 @@ LEGACY_WINDOW_RULE = HOUSE_RULE.model_copy(
         "max_printed_minutes": 6,
         "lead_min_printed_minutes": 4,
         "lead_max_printed_minutes": 6,
+        "min_printed_words": 100,
+        "min_printed_paragraphs": 2,
     }
 )
 FIXTURE = Path(__file__).parent / "fixtures" / "body_cut" / "corpus.json"
 CUT_CODES = (
-    "cut.full", "cut.at_break", "cut.lead_reassigned",
-    "room.medium_no_sitting", "limit.cut.no_break",
-    "limit.cut.length_untrusted", "limit.cut.no_full_text", "layout.cut.shortened",
-    "layout.cut.no_fit", "cut.at_non_break", "cut.two_authors", "cut.label_mismatch",
-    "cut.teaser", "cut.no_record", "limit.preset.preview",
+    "cut.full",
+    "cut.at_break",
+    "cut.lead_reassigned",
+    "room.medium_no_sitting",
+    "limit.cut.no_break",
+    "limit.cut.length_untrusted",
+    "limit.cut.no_full_text",
+    "layout.cut.shortened",
+    "layout.cut.no_fit",
+    "cut.at_non_break",
+    "cut.two_authors",
+    "cut.label_mismatch",
+    "cut.teaser",
+    "cut.no_record",
+    "limit.preset.preview",
 )
 
 
@@ -110,12 +118,15 @@ def test_cut_numbers_survive_settle() -> None:
 
 
 def _primitive(text: str, *, role: str, kind: str, group: str):
-    from app.curated.contracts.page_plan import Primitive
 
     return Primitive(
         type="text",
-        x_px=0, y_px=0, w_px=100, h_px=20,
-        cut="body", lines=[{"text": text, "width_px": 100}],
+        x_px=0,
+        y_px=0,
+        w_px=100,
+        h_px=20,
+        cut="body",
+        lines=[{"text": text, "width_px": 100}],
         role="body",
         kind=kind,  # type: ignore[arg-type]
         group_id=group,
@@ -130,12 +141,8 @@ def test_one_counter_counts_in_place_headings_and_quotes() -> None:
     assert counter is not None, "the one body-only counter is missing"
     atoms = [
         body_only("one two three four"),
-        contract_minutes.WordAtom(
-            words=2, role="body", block_kind="heading", group_id="body:1"
-        ),
-        contract_minutes.WordAtom(
-            words=5, role="body", block_kind="quote", group_id="body:2"
-        ),
+        contract_minutes.WordAtom(words=2, role="body", block_kind="heading", group_id="body:1"),
+        contract_minutes.WordAtom(words=5, role="body", block_kind="quote", group_id="body:2"),
     ]
     assert counter(atoms) == 11
     assert counter(atoms, body_only=True) == 11
@@ -182,88 +189,32 @@ def test_no_fit_demotes_a_long_feature_to_a_row(twins: dict[str, ItemFacts]) -> 
 # --- Acceptance conditions 4 and the R5 falsifier -------------------------------
 
 
-def test_book_lowers_the_cap_on_a_fit_conflict(
-    twins: dict[str, ItemFacts], monkeypatch: pytest.MonkeyPatch
+def test_the_cap_moves_to_the_next_earlier_editor_ending(
+    twins: dict[str, ItemFacts],
 ) -> None:
-    """A fingerprint conflict moves the frame end to the next earlier legal break.
-
-    The renderer is the only stub: the cut, facts, legal breaks, ledger, records and
-    settle loop are the product's. The stub alternates ends the way R5's fit does, so a
-    book that only re-runs at the same end must refuse instead of lowering its cap.
-    """
+    """A fit conflict lowers a cap to the next ending the editor stated, never off-list."""
     from app.curated.styles import load_style
-    from tests.curated_editor_fixtures import edition
 
     item = twins["16"]
     plan = make_plan(edition(item), cut_rule=LEGACY_WINDOW_RULE)  # type: ignore[arg-type]
-    assert plan.lead == item.item_id
     cut = next(feature.cut for feature in plan.features if feature.item_id == item.item_id)
-    assert cut is not None and cut.kind == "at_break" and cut.end_block is not None
-    earlier = max(
-        break_.after_block
-        for break_ in state_breaks(item.body, words_per_minute=238)
-        if break_.after_block < cut.end_block
-    )
-
+    assert cut is not None and len(cut.endings) >= 2
     style = load_style()
-    seen: list[int] = []
-    seen_caps: list[int] = []
-
-    def fake_compose_at(
-        style: contract_style.Style,
-        editorial: EditorialPlan,
-        facts: Mapping[str, ItemFacts],
-        tables: Mapping[str, Any],
-        frame_: contract_style.Frame,
-        step: float,
-        *args: Any,
-        **kwargs: Any,
-    ) -> Any:
-        # The first pass prints the editor's end, the second an earlier break. A ratchet
-        # must hold that earlier end on every later pass, even when room comes back.
-        alternate = cut.end_block if len(seen) % 2 == 0 else earlier
-        cap = (kwargs.get("cut_ends") or {}).get(item.item_id, cut.end_block)
-        seen_caps.append(cap)
-        end = min(alternate, cap)
-        seen.append(end)
-        bound = cut_trace.bind_numbers(
-            plan, {item.item_id: item}, style, frame_.frame_id
-        )
-        page = Page(
-            n=1,
-            role="body",
-            slack_px=0,
-            primitives=[
-                Primitive(
-                    type="text", x_px=0, y_px=0, w_px=100, h_px=20,
-                    role="body", kind="paragraph", cut="body", group_id=f"body:{end}",
-                    item_id=item.item_id, block_index=end,
-                    lines=[{"text": "word", "width_px": 20}],
-                )
-            ],
-        )
-        composed = page_plan(
-            style, frame_, [page], flow_book._edition(bound, style), bound.ledger
-        )
-        composed = composed.model_copy(
-            update={
-                "printed_bodies": cut_trace.records(
-                    bound, {item.item_id: item}, style, frame_.frame_id, composed.pages
-                )
-            }
-        )
-        return composed.model_copy(update={"scale_step": step})
-
-    monkeypatch.setattr(flow_book, "_compose_at", fake_compose_at)
-    winner = flow_book.compose(
-        style=style, plan=plan, facts={item.item_id: item}, frame_id="a4"
+    frame = style.frames[0]
+    bound = cut_trace.bind_numbers(plan, {item.item_id: item}, style, frame.frame_id)
+    body = cut_trace.record(
+        plan=bound,
+        facts={item.item_id: item},
+        style=style,
+        frame_id=frame.frame_id,
+        feature_id=item.item_id,
+        end_block=int(cut.end_block or 0),
+        printed_words=cut.body_words,
+        body_words=cut.body_words,
+        reason=Reason(kind="editor", code="cut.at_break", params={}),
     )
-    body = winner.printed_bodies[item.item_id]
-    assert body.end_block == earlier
-    assert body.reason.code == "layout.cut.shortened"
-    assert body.reason.params["from_break"] == cut.end_block
-    assert seen_caps == sorted(seen_caps, reverse=True), seen_caps
-    assert earlier in seen and max(seen_caps) == cut.end_block
+    lowered = cut_trace.lower_caps(bound, {item.item_id: item}, style, {}, {item.item_id: body})
+    assert lowered[item.item_id] == cut.endings[1]
 
 
 def test_the_ratchet_refuses_the_alternating_frame_sequence() -> None:
@@ -290,8 +241,11 @@ def test_pull_quote_comes_from_printed_prefix(twins: dict[str, ItemFacts]) -> No
     from app.curated.editor import longread
 
     item = twins["16"]
-    bound = max(break_.after_block for break_ in state_breaks(item.body, words_per_minute=238)
-                if break_.words_before <= 1428)
+    bound = max(
+        break_.after_block
+        for break_ in state_breaks(item.body, words_per_minute=238)
+        if break_.words_before <= 1428
+    )
     quote, _, _ = longread._pull_quote(item, max_block=bound)
     assert quote is None or quote.index <= bound
 
@@ -311,12 +265,18 @@ def test_head_and_tail_state_the_same_body_minutes() -> None:
                 key="item.i1.printed", value=5.75, unit="minutes", sitting_minutes=60
             ),
             "item.i1.cut.c1.printed": LedgerNumber(
-                key="item.i1.cut.c1.printed", value=5.25,
-                unit="minutes", sitting_minutes=60, item_ids=("i1",),
+                key="item.i1.cut.c1.printed",
+                value=5.25,
+                unit="minutes",
+                sitting_minutes=60,
+                item_ids=("i1",),
             ),
             "item.i1.cut.c1.total": LedgerNumber(
-                key="item.i1.cut.c1.total", value=16,
-                unit="minutes", sitting_minutes=60, item_ids=("i1",),
+                key="item.i1.cut.c1.total",
+                value=16,
+                unit="minutes",
+                sitting_minutes=60,
+                item_ids=("i1",),
             ),
         }
     )
@@ -334,11 +294,17 @@ def test_tail_numbers_come_from_printed_body_not_text() -> None:
     tail = getattr(printed_body, "tail_keyed", None)
     assert tail is not None, "the keyed cut label is missing"
     printed = LedgerNumber(
-        key="item.i1.cut.c1.printed", value=5.25, unit="minutes", sitting_minutes=60,
+        key="item.i1.cut.c1.printed",
+        value=5.25,
+        unit="minutes",
+        sitting_minutes=60,
         item_ids=("i1",),
     )
     total = LedgerNumber(
-        key="item.i1.cut.c1.total", value=16, unit="minutes", sitting_minutes=60,
+        key="item.i1.cut.c1.total",
+        value=16,
+        unit="minutes",
+        sitting_minutes=60,
         item_ids=("i1",),
     )
     got = tail("Printed 5¼ of 16 min · the rest in Reader", printed, total)
@@ -393,24 +359,27 @@ def test_every_cut_reason_has_a_style_sentence() -> None:
 # --- Acceptance conditions 9, 10 and R2 ----------------------------------------
 
 
-def test_the_fifteen_and_sixteen_minute_twins(twins: dict[str, ItemFacts]) -> None:
-    """The inclusive threshold is one rule: 15 prints full, 16 takes a window break."""
+def test_page_fit_replaces_the_fifteen_minute_gate(twins: dict[str, ItemFacts]) -> None:
+    """Three minutes is the style's page-fit depth; a long article gets ordered endings."""
     from app.curated.editor import cut as editor_cut
 
     choose = getattr(editor_cut, "choose_cut", None)
     assert choose is not None, "the editor has no one cut authority"
-    fifteen = twins["14"].model_copy(
+    short = twins["14"].model_copy(
         update={
-            "length": twins["14"].length.model_copy(update={"value": 15})
+            "length": twins["14"].length.model_copy(update={"value": 1})
             if twins["14"].length is not None
             else None
         }
     )
-    full = choose(fifteen, HOUSE_RULE, 238)  # type: ignore[arg-type]
+    full = choose(short, HOUSE_RULE, 238)  # type: ignore[arg-type]
     assert full is not None and full.kind == "full"
-    cut = choose(twins["16"], LEGACY_WINDOW_RULE, 238)  # type: ignore[arg-type]
+    cut = choose(twins["16"], HOUSE_RULE, 238)  # type: ignore[arg-type]
     assert cut is not None and cut.kind == "at_break"
-    assert 952 <= cut.body_words <= 1428
+    assert len(cut.endings) >= 1
+    assert cut.endings == tuple(sorted(cut.endings, reverse=True))
+    assert cut.body_words <= HOUSE_RULE.page_fit_words
+    assert cut.body_words >= HOUSE_RULE.min_printed_words
 
 
 def test_the_style_states_two_role_windows() -> None:
@@ -428,10 +397,9 @@ def test_the_style_states_two_role_windows() -> None:
     ) == (1, 2, 2, 3)
 
 
-def test_a_role_chooses_its_own_window(twins: dict[str, ItemFacts]) -> None:
-    """The same article ends at a featured break or a later break when it leads."""
+def test_the_page_not_the_role_window_chooses_the_end(twins: dict[str, ItemFacts]) -> None:
+    """A role no longer fixes the end: both roles offer the same ordered endings."""
     from app.curated.editor import cut as editor_cut
-    from app.curated.editor.cut import rule_for_role
 
     choose = editor_cut.choose_cut
     item = twins["14"].model_copy(
@@ -441,10 +409,11 @@ def test_a_role_chooses_its_own_window(twins: dict[str, ItemFacts]) -> None:
             else None
         }
     )
-    featured = choose(item, rule_for_role(HOUSE_RULE, "featured"), 238)  # type: ignore[arg-type]
-    lead = choose(item, rule_for_role(HOUSE_RULE, "lead"), 238)  # type: ignore[arg-type]
-    assert featured is not None and featured.end_block == 7
-    assert lead is not None and lead.end_block == 9
+    featured = choose(item, HOUSE_RULE.for_role("featured"), 238)  # type: ignore[arg-type]
+    lead = choose(item, HOUSE_RULE.for_role("lead"), 238)  # type: ignore[arg-type]
+    assert featured is not None and lead is not None
+    assert featured.endings == lead.endings
+    assert featured.endings[0] == featured.end_block
 
 
 def test_the_plan_cuts_its_lead_at_the_lead_window() -> None:
@@ -483,21 +452,30 @@ def test_one_recut_bound_keeps_the_next_lead_at_its_featured_cut() -> None:
     from tests.curated_editor_fixtures import edition, facts
 
     first = facts("a-first", minutes=20, words=1200, ways=12)
-    failed = facts("b-fails-lead-window", minutes=16, words=400, ways=4)
-    successor = facts("c-successor", minutes=16, words=400, ways=4)
+
+    def with_endings(item):
+        return item.model_copy(
+            update={
+                "body": tuple(
+                    block.model_copy(update={"text": (block.text or "").rstrip() + "."})
+                    for block in item.body
+                )
+            }
+        )
+
+    failed = with_endings(facts("b-fails-lead-window", minutes=16, words=400, ways=4))
+    successor = with_endings(facts("c-successor", minutes=16, words=400, ways=4))
     plan = make_plan(
         edition(first, failed, successor),
         cut_rule=HOUSE_RULE,  # type: ignore[arg-type]
         no_fit_ids=(first.item_id,),
     )
-    assert plan.lead == failed.item_id
-    assert successor.item_id not in [feature.item_id for feature in plan.features]
-    lead = next(feature for feature in plan.features if feature.item_id == failed.item_id)
-    assert lead.cut is not None and lead.cut.end_block == 4
-    assert 238 <= lead.cut.body_words <= 476
+    assert plan.lead == successor.item_id
+    lead = next(feature for feature in plan.features if feature.item_id == successor.item_id)
+    assert lead.cut is not None and len(lead.cut.endings) >= 1
     moved = [reason for reason in lead.reasons if reason.code == "cut.lead_reassigned"]
     assert len(moved) == 1
-    assert moved[0].params == {"from": first.item_id, "to": failed.item_id}
+    assert moved[0].params == {"from": first.item_id, "to": successor.item_id}
 
 
 def test_feature_floor_keeps_three_drops_two(twins: dict[str, ItemFacts]) -> None:
@@ -538,9 +516,10 @@ def test_no_preset_effect_on_body_atoms(twins: dict[str, ItemFacts]) -> None:
     from app.curated.editor import cut as editor_cut
 
     choose = editor_cut.choose_cut
-    assert choose(twins["16"], HOUSE_RULE, 238).blocks == choose(  # type: ignore[arg-type]
-        twins["16"], HOUSE_RULE, 238
-    ).blocks
+    first = choose(twins["16"], HOUSE_RULE, 238, role="lead")  # type: ignore[arg-type]
+    second = choose(twins["16"], HOUSE_RULE, 238, role="lead")  # type: ignore[arg-type]
+    assert first is not None and second is not None
+    assert first.blocks == second.blocks
 
 
 def test_illegal_tails_and_boundaries_are_refused() -> None:
@@ -552,7 +531,9 @@ def test_illegal_tails_and_boundaries_are_refused() -> None:
         BodyBlock(kind="paragraph", text="word " * 70, words=70),
         BodyBlock(kind="heading", text="More", words=1, level=3),
         BodyBlock(
-            kind="image", text="", words=0,
+            kind="image",
+            text="",
+            words=0,
             picture={"url": "https://example.test/p.jpg", "kind": "photograph"},  # type: ignore[arg-type]
         ),
     ]

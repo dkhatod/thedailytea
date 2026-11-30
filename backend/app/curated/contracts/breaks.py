@@ -50,12 +50,11 @@ def divider_block_problem(block: Any) -> str | None:
 
 #: A cut must leave enough of a thought behind it to have ended one.
 MIN_WORDS_BEFORE = 60
-#: The paragraph ordinals a magazine prefers to break after (ADR-0088 amendment 10 §3).
-PREFERRED_ORDINAL_FIRST = 2
-PREFERRED_ORDINAL_LAST = 4
+#: A change of subject outranks a fixed ordinal: the measured owner endings prefer it
+#: (8/10 articles), while the old ordinal 2-4 bonus opposed their marks (3/7).
+SCORE_TOPIC_SHIFT = 200
 #: Scores are in thousandths of a point, so a later style weight can nudge one without
 #: losing the ordering the rules state.
-SCORE_PREFERRED_ORDINAL = 300
 SCORE_BEFORE_SUBHEAD = 200
 #: The author's own section break outranks every editorial preference (owner, 23 November).
 SCORE_AUTHOR_DIVIDER = 1000
@@ -97,15 +96,13 @@ def state_breaks(
     total = sum(words)
     found: list[Break] = []
     before = 0
-    ordinal = 0
     for index, block in enumerate(blocks):
         before += words[index]
         if block.kind != "paragraph" or not words[index]:
             continue
-        ordinal += 1
         if not _is_legal(index, blocks, words, before, total - before):
             continue
-        score, reasons = _score(index, ordinal, block.text, blocks, words, source_id=source_id)
+        score, reasons = _score(index, block.text, blocks, words, source_id=source_id)
         found.append(
             Break(
                 after_block=index,
@@ -153,7 +150,6 @@ def _is_legal(
 
 def _score(
     index: int,
-    ordinal: int,
     text: str,
     blocks: Sequence[BodyBlock],
     words: Sequence[int],
@@ -175,9 +171,12 @@ def _score(
                 },
             )
         )
-    if PREFERRED_ORDINAL_FIRST <= ordinal <= PREFERRED_ORDINAL_LAST:
-        score += SCORE_PREFERRED_ORDINAL
-        reasons.append(BreakReason(code="paragraph_ordinal", params={"ordinal": ordinal}))
+    shift = _topic_shift(blocks, words, index)
+    if shift > 0.05:
+        score += SCORE_TOPIC_SHIFT
+        reasons.append(
+            BreakReason(code="topic_shift", params={"before": round(shift, 3), "after": 0.0})
+        )
     following = _next_printed(blocks, words, index)
     if following is not None and following.kind == "heading":
         score += SCORE_BEFORE_SUBHEAD
@@ -203,6 +202,67 @@ def _score(
     if not reasons:
         reasons.append(BreakReason(code="plain_boundary"))
     return score, tuple(reasons)
+
+
+def _topic_shift(blocks: Sequence[BodyBlock], words: Sequence[int], index: int) -> float:
+    """How much less this paragraph shares with the next than with the previous one.
+
+    A positive value means the argument turns here: the reader has reached an ending.
+    The measure is shared content words only, so it needs no model and no network.
+    """
+    stop = frozenset(
+        {
+            "the",
+            "a",
+            "an",
+            "and",
+            "or",
+            "but",
+            "of",
+            "to",
+            "in",
+            "on",
+            "at",
+            "for",
+            "from",
+            "with",
+            "is",
+            "are",
+            "was",
+            "were",
+            "be",
+            "been",
+            "this",
+            "that",
+            "these",
+            "those",
+            "it",
+            "its",
+            "as",
+            "by",
+        }
+    )
+
+    def content(text: str) -> frozenset[str]:
+        return frozenset(
+            word for word in text.casefold().split() if len(word) > 3 and word not in stop
+        )
+
+    def overlap(first: str, second: str) -> float:
+        left, right = content(first), content(second)
+        if not left or not right:
+            return 0.0
+        return len(left & right) / len(left | right)
+
+    before = ""
+    for position in range(index - 1, -1, -1):
+        if words[position] and blocks[position].kind == "paragraph":
+            before = blocks[position].text or ""
+            break
+    after = _next_printed(blocks, words, index)
+    return overlap(before, blocks[index].text or "") - overlap(
+        blocks[index].text or "", after.text or "" if after is not None else ""
+    )
 
 
 def _next_printed(

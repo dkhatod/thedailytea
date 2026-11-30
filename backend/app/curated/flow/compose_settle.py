@@ -22,9 +22,7 @@ from . import cut_trace
 from .choices import Variant
 from .errors import FlowError
 
-Compose = Callable[
-    [EditorialPlan, bool, Mapping[str, int] | None, tuple[Variant, ...]], PagePlan
-]
+Compose = Callable[[EditorialPlan, bool, Mapping[str, int] | None, tuple[Variant, ...]], PagePlan]
 
 
 def settle_winner(
@@ -47,9 +45,7 @@ def settle_winner(
             before = cut_trace.page_fingerprints(
                 winner.printed_bodies, winner.pages, winner.scale_step
             )
-            extent = plan.extent.model_copy(
-                update={"read": settled.numbers["edition.read"].value}
-            )
+            extent = plan.extent.model_copy(update={"read": settled.numbers["edition.read"].value})
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
             if variants:
                 first = variants[0]
@@ -73,12 +69,36 @@ def settle_winner(
                 stable += 1
             else:
                 stable = 0
+            excess = cut_trace.too_many_pages(plan, style, winner.pages)
+            if excess and winner.printed_bodies:
+                # A continuation the house forbids is a fit conflict: move to the next
+                # ending in the editor's order, never to a break the editor did not state.
+                next_caps = cut_trace.lower_caps(
+                    plan,
+                    facts,
+                    style,
+                    caps,
+                    {item: winner.printed_bodies[item] for item in excess},
+                    allow_exhausted=True,
+                )
+                if next_caps == caps:
+                    break
+                caps = next_caps
+                stable = 0
+                continue
             if stable:
                 break
-            if winner.printed_bodies:
-                # A conflicting figure lowers the cap, never lengthens the cut. The
-                # ratchet's cap set is finite, so this loop cannot circle for ever.
-                caps = cut_trace.lower_caps(plan, facts, style, caps, winner.printed_bodies)
+            if winner.printed_bodies and not any(
+                feature.cut is not None and feature.cut.endings for feature in plan.features
+            ):
+                # Older single-cut plans still let a label conflict lower the cap. An
+                # ordered ending is moved only by a measured page-fit conflict below.
+                lowered = cut_trace.lower_caps(
+                    plan, facts, style, caps, winner.printed_bodies, allow_exhausted=True
+                )
+                if lowered == caps:
+                    break
+                caps = lowered
         else:
             if winner.printed_bodies:
                 raise FlowError(

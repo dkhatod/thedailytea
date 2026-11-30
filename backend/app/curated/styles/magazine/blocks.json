@@ -2453,6 +2453,17 @@
         }
       ]
     },
+    "preview-cell-kicker": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "label",
+          "text": "{item.kicker}",
+          "tone": "soft"
+        }
+      ]
+    },
     "row-cell-title": {
       "needs": [
         "title"

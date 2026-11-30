@@ -1,8 +1,9 @@
-"""The editor's one body-cut authority (ADR-0088 amendment 13 §3).
+"""The editor's cut authority (ADR-0088 amendment 13, amendment 26).
 
-A short or medium article prints whole. A long article ends at the highest-scored
-legal break in the style's minute window. With no such break the item stays a row;
-no path here writes a paragraph count, a "continue" sentence or a printed minute.
+A short article prints whole. A longer article has an ORDERED list of good endings,
+latest first; the composer's measured fit takes the first that fits its real page.
+The editor's word estimate only pre-filters. This module states no paragraph count as
+a format: the floor, the cap and the page-fit depth come from the house style.
 """
 
 from __future__ import annotations
@@ -15,6 +16,11 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import WordAtom, printed_atom_words
 from app.curated.facts.breaks import state_breaks
 from app.curated.facts.words import reading_minutes
+
+#: A break is a good ending when it closes a thought, opens the next section or was
+#: put there by the author. A break that trails off or hangs a list open is not one.
+GOOD_ENDING_CODES = frozenset({"author_divider", "ends_thought", "before_subhead", "topic_shift"})
+BAD_ENDING_CODES = frozenset({"ends_ellipsis", "open_quote", "hangs_open", "ends_dash"})
 
 
 def body_atom(item: ItemFacts, index: int) -> WordAtom:
@@ -34,26 +40,77 @@ def body_words(item: ItemFacts, upto: int | None = None) -> int:
     return printed_atom_words([body_atom(item, index) for index in range(end)], body_only=True)
 
 
-def rule_for_role(rule: CutRule, role: Literal["featured", "lead"]) -> CutRule:
-    """This style's window for one role, read from the one typed window map."""
-    window = rule.windows[role]
-    return rule.model_copy(
-        update={
-            "min_printed_minutes": window.min_minutes,
-            "max_printed_minutes": window.max_minutes,
-        }
-    )
+def paragraphs(item: ItemFacts, upto: int | None = None) -> int:
+    """Word-bearing paragraphs in the prefix a cut would print."""
+    end = len(item.body) if upto is None else min(upto + 1, len(item.body))
+    return sum(block.kind == "paragraph" and (block.words or 0) > 0 for block in item.body[:end])
 
 
-def choose_cut(item: ItemFacts, rule: CutRule, words_per_minute: int) -> BodyCut | None:
-    """The cut this editor owns, or None when the article cannot be seated honestly."""
+def cut_candidates(
+    item: ItemFacts,
+    rule: CutRule,
+    words_per_minute: int,
+    *,
+    role: Literal["featured", "lead"] = "featured",
+) -> tuple[BodyCut, ...]:
+    """Every good ending this editor offers, latest first, above the style's floor.
+
+    The word estimate is a pre-filter only. The composer measures the real page and takes
+    the first ending that fits; an ending never wins because it matches a minute window.
+    """
+    if item.length_issue is not None or item.text_extent != "full":
+        return ()
+    if item.unrecoverable is not None or not item.body:
+        return ()
+    total = body_words(item)
+    out: list[BodyCut] = []
+    for break_ in state_breaks(item.body, words_per_minute=words_per_minute):
+        end = break_.after_block
+        words = body_words(item, end)
+        codes = {one.code for one in break_.reasons}
+        if words < rule.min_printed_words or paragraphs(item, end) < rule.min_printed_paragraphs:
+            continue
+        limit = rule.lead_page_fit_words if role == "lead" else rule.page_fit_words
+        if words > limit:
+            continue
+        if not codes & GOOD_ENDING_CODES or codes & BAD_ENDING_CODES:
+            continue
+        out.append(
+            BodyCut(
+                kind="at_break",
+                end_block=end,
+                block_indices=tuple(range(end + 1)),
+                blocks=tuple(item.body[: end + 1]),
+                body_words=words,
+                total_words=total,
+                break_at=break_,
+                reason=Reason(
+                    kind="editor",
+                    code="editor.cut_candidate",
+                    params={"item": item.item_id, "after_block": end, "role": role},
+                ),
+            )
+        )
+    # Latest first: length is a virtue when two endings fit (owner, 29 November).
+    ordered = sorted(out, key=lambda cut_: cut_.end_block or 0, reverse=True)[: rule.candidate_cap]
+    return tuple(ordered)
+
+
+def choose_cut(
+    item: ItemFacts,
+    rule: CutRule,
+    words_per_minute: int,
+    *,
+    role: Literal["featured", "lead"] = "featured",
+) -> BodyCut | None:
+    """This editor's one decision: full when it fits a page, else an ordered cut."""
     if item.length_issue is not None:
         return None
     if item.text_extent != "full" or item.unrecoverable is not None or not item.body:
         return None
     length = item.length.value if item.length is not None else 0
     total = body_words(item)
-    if length <= rule.medium_max_minutes:
+    if length <= rule.full_print_max_minutes or total <= rule.min_printed_words:
         return BodyCut(
             kind="full",
             block_indices=tuple(range(len(item.body))),
@@ -62,39 +119,28 @@ def choose_cut(item: ItemFacts, rule: CutRule, words_per_minute: int) -> BodyCut
             total_words=total,
             reason=Reason(kind="editor", code="cut.full", params={"minutes": length}),
         )
-    breaks = [
-        break_
-        for break_ in state_breaks(item.body, words_per_minute=words_per_minute)
-        if rule.min_printed_minutes * words_per_minute
-        <= break_.words_before
-        <= rule.max_printed_minutes * words_per_minute
-    ]
-    if not breaks:
+    candidates = cut_candidates(item, rule, words_per_minute, role=role)
+    if not candidates:
         return None
-    chosen = max(breaks, key=lambda break_: (break_.score, break_.after_block))
-    end = chosen.after_block
-    printed = body_words(item, end)
-    remainder = total - printed
+    chosen = candidates[0]
+    endings = tuple(candidate.end_block for candidate in candidates)
+    remainder = total - chosen.body_words
     label = "" if remainder < words_per_minute else "labels.body_cut.tail"
-    return BodyCut(
-        kind="at_break",
-        end_block=end,
-        block_indices=tuple(range(end + 1)),
-        blocks=tuple(item.body[: end + 1]),
-        body_words=printed,
-        total_words=total,
-        break_at=chosen,
-        reason=Reason(
-            kind="editor",
-            code="cut.at_break",
-            params={
-                "after_block": end,
-                "score": chosen.score,
-                "body_words": printed,
-                "total_words": total,
-            },
-        ),
-        label_key=label,
+    return chosen.model_copy(
+        update={
+            "endings": endings,
+            "label_key": label,
+            "reason": Reason(
+                kind="editor",
+                code="cut.at_break",
+                params={
+                    "after_block": int(chosen.end_block or 0),
+                    "endings": len(endings),
+                    "body_words": chosen.body_words,
+                    "total_words": total,
+                },
+            ),
+        }
     )
 
 
@@ -112,7 +158,7 @@ def refusal(item: ItemFacts, rule: CutRule, words_per_minute: int) -> Reason:
         params={
             "item_id": item.item_id,
             "minutes": item.length.value if item.length else 0,
-            "medium_max": rule.medium_max_minutes,
+            "full_print_max": rule.full_print_max_minutes,
             "words_per_minute": words_per_minute,
         },
     )
