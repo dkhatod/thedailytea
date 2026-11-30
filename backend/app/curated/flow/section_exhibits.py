@@ -154,6 +154,10 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
         if section.pages is not None and hasattr(section.pages, "ids")
         for item_id in section.pages.ids
     )
+    # Pairing lines and features are placed by the pour, after this pass; they are
+    # printed stories all the same and must not reappear in a desk's preview grid.
+    printed.update(item_id for pair in state.plan.pairings for item_id in pair.item_ids)
+    printed.update(feature.item_id for feature in state.plan.features)
     candidates = [
         item_id
         for item_id in _desk_order(state, desk)
