@@ -106,8 +106,11 @@ def test_no_line_of_ink_is_wider_than_its_box(edition: str, frame_id: str) -> No
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 @pytest.mark.parametrize("frame_id", FRAMES)
 def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
-    """The real days too: a bundles' every page, both frames, inside the content box.
+    """The real days too: cover bleeds to the sheet, body text stays in the content box.
 
+    The cover's `ground`, `colour_field` and picture `field` are emitted at x=0..page
+    width on purpose; judging them by the body margin reports a print defect that
+    is not there. Only a body page owes the text measure its left/right margin.
     Bundles come from the shared compose cache: the first lane pays for a day, the rest
     read the same bytes until the engine, style or captured inputs change.
     """
@@ -135,8 +138,10 @@ def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
             (page["n"], primitive["type"], primitive["x_px"], primitive["x_px"] + primitive["w_px"])
             for page in plan["pages"]
             for primitive in page["primitives"]
-            if primitive["x_px"] < left
-            or primitive["x_px"] + primitive["w_px"] > right
+            if primitive["x_px"] < (0 if page.get("section") == "cover" else left)
+            or primitive["x_px"] + primitive["w_px"] > (
+                width if page.get("section") == "cover" else right
+            )
             if not (primitive["y_px"] + primitive["h_px"] <= frame["frame"]["margin_top_px"])
             if primitive["role"] != "folio"
         ]
