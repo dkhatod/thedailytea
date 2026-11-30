@@ -35,7 +35,10 @@ def _recipe_style() -> Style:
         update={"route_id": "news.alt.route", "drawer": "news.alt"}
     )
     axis = AxisSpec(
-        name="recipe", source="treatment", domain="recipe", slot=11,
+        name="recipe",
+        source="treatment",
+        domain="recipe",
+        slot=11,
         checks=(CheckPredicate(path="lead.not_repeated", op="present"),),
     )
     return style.model_copy(
@@ -59,7 +62,8 @@ def test_a_real_desk_day_emits_a_lead_that_is_not_the_incumbent() -> None:
     facts = {item.item_id: item for item in day.pool}
     for variant in variants:
         reason = next(
-            one for one in arrange.variant_reasons(variant, facts, style)
+            one
+            for one in arrange.variant_reasons(variant, facts, style)
             if one.code == "editor.lead_eligible"
         )
         assert reason.params["item"] == variant.plan.lead
@@ -78,7 +82,10 @@ def test_candidate_identity_reads_a_treatment_not_a_decoy_reason() -> None:
         style=style,
     )
     first = Candidate(
-        {}, {}, {}, plan,
+        {},
+        {},
+        {},
+        plan,
         reasons=(Reason(kind="editor", code="editor.lead_eligible", params={"item": "i1"}),),
     )
     second = replace(
@@ -140,9 +147,12 @@ def test_a_trial_recipe_cannot_draw_on_another_routes_plane() -> None:
     news = one_day_edition("live-2026-11-16-watching-grab", directory=grab, desks=True)
     assert news.plan.art.route is not None
     assert news.plan.art.route.route_id == "news.front"
-    assert selected_recipe(
-        news.plan, style, {item.item_id: item for item in news.pool}, drawer="anime.grid"
-    ) is None
+    assert (
+        selected_recipe(
+            news.plan, style, {item.item_id: item for item in news.pool}, drawer="anime.grid"
+        )
+        is None
+    )
     anime = one_day_edition("watching-2026-11-28", desks=True)
     chosen = selected_recipe(
         anime.plan, style, {item.item_id: item for item in anime.pool}, drawer="anime.grid"
@@ -184,7 +194,8 @@ def test_a_check_failure_is_a_structured_reason_not_a_prose_claim() -> None:
     predicate = CheckPredicate(path="lead.stated", op="present")
     assert checks.score(plan, (predicate,)) == 0.0
     reason = next(
-        one for one in checks.findings(plan, ((axis, predicate),))
+        one
+        for one in checks.findings(plan, ((axis, predicate),))
         if one.code == "critic.check_failed"
     )
     assert reason.kind == "critic"

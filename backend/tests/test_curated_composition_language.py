@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.block_language import Block, Primitive
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import TextLine

@@ -14,14 +14,12 @@ from copy import deepcopy
 from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from app.curated.contracts.style import Style
 from app.curated.dev import review
-from app.curated.styles import load_style
-from tests.test_curated_editor_corpus import requires_corpus
 from app.curated.dev.review import (
     BUNDLES,
     CORPUS,
@@ -36,9 +34,12 @@ from app.curated.dev.review import (
     main,
     write_bundles,
 )
+from app.curated.editor import Edition
 from app.curated.errors import Refusal
 from app.curated.flow import FlowError
+from app.curated.styles import load_style
 from app.curated.typeset import MetricsError, OversetError
+from tests.test_curated_editor_corpus import requires_corpus
 
 #: The seven mockup editions, and the rundown edition the fixture states beside them (§8.0).
 FIXTURES = 8
@@ -188,7 +189,8 @@ def test_the_reel_edit_call_carries_the_product_style(monkeypatch: pytest.Monkey
         return object()
 
     monkeypatch.setattr(review, "edit", spy)
-    review._edited_day(SimpleNamespace(edition_id="guard", pool=[]), "")
+    dummy = cast(Edition, SimpleNamespace(edition_id="guard", pool=[]))
+    review._edited_day(dummy, "")
     style = seen.get("style")
     assert isinstance(style, Style)
     assert style.model_dump() == load_style().model_dump()
