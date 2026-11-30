@@ -48,6 +48,11 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_snapshot
+from app.curated.dev.desk_provenance import (
+    day_source_desks,
+    named_source_desks,
+    unstated_reason,
+)
 from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
 from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.dev.real_cache import cached_plans, station_bundles, style_hash
@@ -146,31 +151,9 @@ def build_fixture_bundles(
     }
 
 
-def _day_source_desks(document: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
-    """The source desks a day states, and whether it stated them at all.
-
-    An older capture has no `source_desks` key: the station uses an empty map and
-    records the absence instead of pretending the reader named no desk.
-    """
-    stated = document.get("source_desks")
-    if not isinstance(stated, dict):
-        return {}, False
-    mapping = {
-        str(source_id): str(desk)
-        for source_id, desk in stated.items()
-        if str(desk or "").strip()
-    }
-    return mapping, True
-
-
 def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
-    """The stated desks of one captured day, found by the plan's edition id."""
-    stem = name.removesuffix("-desks").removesuffix("-refetched-desks")
-    for directory in (REFETCHED, CORPUS):
-        path = directory / f"{stem}.json"
-        if path.is_file():
-            return _day_source_desks(json.loads(path.read_text()))
-    return {}, False
+    """The stated desks of one captured day, from the day's own file."""
+    return named_source_desks(name, (REFETCHED, CORPUS))
 
 
 @cache
@@ -192,29 +175,23 @@ read_house_bundles = bundle_snapshot.reader(lambda: _house_bundles())
 
 
 def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle, by version name. Empty when the corpus is not here.
+    """Every captured day as a bundle; the house cache serves calls without a style.
 
-    The house-style bundles are composed once and handed out as copies (`_house_bundles`);
-    a caller that states its own style composes fresh, since its answer differs.
-
-    Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
-    reads the source desks the 05:30 export stated in the day file. An older day without
-    that map uses an empty one and says `source_desks.unstated` on its pages, so the loop
-    never presents the editor's guess as the reader's choice. Re-fetched days also compose
-    as desks (`<day>-refetched-desks`).
+    Desk provenance, including the note on an older day without a stated map, lives
+    in `desk_provenance`; the shared compose cache keeps the road once composed.
     """
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
-    if style is not None:
-        return station_bundles(
-            real_day_plans(),
-            paths=(CORPUS, REFETCHED, MEASURED),
-            answers=answer_key(),
-            style=style,
-            cuts=cuts_for(style),
-            desks_of=_named_source_desks,
-        )
-    return deepcopy(_house_bundles())
+    if style is None:
+        return deepcopy(_house_bundles())
+    return station_bundles(
+        real_day_plans(),
+        paths=(CORPUS, REFETCHED, MEASURED),
+        answers=answer_key(),
+        style=style,
+        cuts=cuts_for(style),
+        desks_of=_named_source_desks,
+    )
 
 
 def bundle_of(
@@ -416,13 +393,7 @@ def _frame_bundle(
             frame_id=frame_id,
             judge=rhythm_score,
             goodbye=_station_goodbye(plan),
-            sequence_reason=(
-                lambda _paper: Reason(
-                    kind="limit",
-                    code="source_desks.unstated",
-                    params={"edition": plan.edition_id},
-                )
-            )
+            sequence_reason=(lambda _paper: unstated_reason(plan.edition_id))
             if unstated_desks
             else None,
         )
@@ -636,7 +607,7 @@ def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -
         facts_version="corpus-1",
         preset=preset,
         label=label,
-        source_desks=_day_source_desks(document)[0] if desks else None,
+        source_desks=day_source_desks(document)[0] if desks else None,
     )
 
 
