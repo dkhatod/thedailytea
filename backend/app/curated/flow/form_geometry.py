@@ -21,6 +21,21 @@ from .form_primitives import _credit, _floors, _groups, _lines, _text
 #: Room the folio needs below the lowest band, in pixels.
 FOLIO_ROOM_PX = 26
 
+def _folio_words(route: RouteSelection, style: Style, number: int, total: int) -> str:
+    label = style.labels.get(route.folio_label or "", "")
+    if label:
+        return label.format(n=number, total=total)
+    return f"The Daily Tea                    Watching · Anime · {number} / {total}"
+
+
+def _credit_words(route: RouteSelection, entries: Sequence[Entry], style: Style) -> str:
+    label = style.labels.get(route.credit_label or "", "")
+    if label:
+        studios = ", ".join(dict.fromkeys(e.studio for e in entries if e.studio))
+        return label.format(studios=studios)
+    return _credit(entries)
+
+
 def render_pages(
     plan: PagePlan,
     frame: Frame,
@@ -89,14 +104,15 @@ def render_pages(
             )
         sheets.append(first)
     for start in range(0, len(rest), wall_size):
-        sheets.append(_wall(frame, rest[start : start + wall_size], style=style))
+        sheets.append(_wall(frame, rest[start : start + wall_size], style=style, route=route))
     template = plan.pages[0]
     total = max(1, len(sheets))
     pages: list[Page] = []
     for number, primitives in enumerate(sheets or [[]], start=1):
         credit_size = 8
+        credit_words = _credit_words(route, entries, style)
         credit_lines = _lines(
-            _credit(entries),
+            credit_words,
             frame.width_px - 32 if narrow else frame.width_px - 48,
             credit_size,
             "newsreader-400-opsz16",
@@ -105,7 +121,7 @@ def render_pages(
         primitives.append(
             _text(
                 "credit",
-                _credit(entries),
+                credit_words,
                 x=16 if narrow else 24,
                 y=frame.height_px - frame.folio_bottom_px - 30 - credit_size * len(credit_lines),
                 w=frame.width_px - 32 if narrow else frame.width_px - 48,
@@ -118,8 +134,7 @@ def render_pages(
         primitives.append(
             _text(
                 "folio",
-                "The Daily Tea                    "
-                f"Watching · Anime · {number} / {total}",
+                _folio_words(route, style, number, total),
                 x=16 if narrow else 24,
                 y=frame.height_px - frame.folio_bottom_px - 12,
                 w=frame.width_px - 32 if narrow else frame.width_px - 48,

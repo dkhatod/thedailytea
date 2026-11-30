@@ -34,6 +34,17 @@ from .form_primitives import (
 )
 
 
+def _monument_text(entry: Entry, route: RouteSelection) -> str:
+    """The route names the monument facet; the row may not have an episode."""
+    for binding in route.slots:
+        if binding.slot != "monument" or binding.facet is None:
+            continue
+        for measure in entry.measures:
+            if measure.code == binding.facet:
+                return f"{int(measure.value)}"
+    return f"{entry.episode:02d}" if entry.episode is not None else ""
+
+
 def _fit_title(text: str, width: int, sizes: tuple[int, ...], cut: str) -> tuple[int, ...]:
     """Let a long title keep its words by stepping the style's ladder down, never clipping."""
     trial = list(sizes)
@@ -142,7 +153,7 @@ def _lead(
         )
     numeral = _text(
             "numeral",
-            f"{entry.episode:02d}" if entry.episode is not None else "",
+            _monument_text(entry, route),
             x=numeral_x,
             y=numeral_y,
             w=numeral_w,
@@ -152,8 +163,8 @@ def _lead(
             slot="lead",
             franchise="",
             group=f"franchise:{franchise}:numeral",
-            lines=[TextLine(text=f"{entry.episode:02d}", width_px=int(numeral_w * 0.9))]
-            if entry.episode is not None
+            lines=[TextLine(text=_monument_text(entry, route), width_px=int(numeral_w * 0.9))]
+            if _monument_text(entry, route)
             else [],
             src=(
                 entry.banner.url
@@ -257,7 +268,7 @@ def _lead(
     primitives.append(
         _text(
             "label",
-            _desk(rows, total),
+            _desk(rows, total, route=route, style=style),
             x=desk_x,
             y=desk_y,
             w=desk_w,
@@ -423,6 +434,7 @@ def _wall(
     groups: Sequence[tuple[str, list[Entry]]],
     *,
     style: Style,
+    route: RouteSelection | None = None,
 ) -> list[Primitive]:
     """A gallery wall: fewer, larger covers, with a banner dissolving into the foot.
 
@@ -444,7 +456,12 @@ def _wall(
         ),
         _text(
             "label",
-            _desk([entry for _, rows in groups for entry in rows], len(groups)),
+            _desk(
+                [entry for _, rows in groups for entry in rows],
+                len(groups),
+                route=route,
+                style=style,
+            ),
             x=196 if narrow else frame.width_px - 300,
             y=13 if narrow else 22,
             w=178 if narrow else 260,

@@ -7,6 +7,7 @@ import these, which is why they live here and not inside one of them
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -130,6 +131,31 @@ def edit(edition: Edition, **kwargs: Any) -> EditorialPlan:
 
 #: Tests that name the pass by its contract name use the same house-style entry.
 make_plan = edit
+
+
+def styled_direction(
+    plan: EditorialPlan,
+    by_id: Mapping[str, ItemFacts],
+    style: Any = None,
+) -> Any:
+    """One editor record with the style-order seed the plan maker would supply."""
+    from app.curated.editor.desks import DESK_IDS
+    from app.curated.editor.direction import build_direction, printed_items
+    from app.curated.editor.route import seed_decision, select_routes
+    from app.curated.styles import load_style
+
+    chosen = style if style is not None else load_style()
+    items, entries = printed_items(plan, by_id)
+    seed = seed_decision(
+        select_routes(
+            items,
+            entries,
+            style=chosen,
+            desk_ids=DESK_IDS,
+            desks={desk.desk_id for desk in plan.desks if desk.item_ids},
+        )
+    )
+    return build_direction(plan, by_id, style=chosen, route_override=seed)
 
 
 def featured(plan: EditorialPlan) -> list[str]:

@@ -16,7 +16,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.plan import make_plan
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import style_document
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, styled_direction
 from tests.test_curated_editor_corpus import requires_corpus
 
 ROUTE: dict[str, Any] = {
@@ -169,10 +169,8 @@ def _corpus_day(name: str) -> tuple[Any, dict[str, Any]]:
 
 
 def _with_style(plan: Any, pool: dict[str, Any], style: Any) -> Any:
-    """The editor's art decision for the style under test, as production builds it."""
-    from app.curated.editor.direction import build_direction
-
-    return plan.model_copy(update={"art": build_direction(plan, pool, style=style)})
+    """The editor's art decision for the style under test, with its style-order seed."""
+    return plan.model_copy(update={"art": styled_direction(plan, pool, style)})
 
 
 @requires_corpus

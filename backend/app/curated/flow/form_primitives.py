@@ -115,9 +115,18 @@ def _native(rows: Sequence[Entry]) -> str | None:
     return rows[0].titles.native or None
 
 
-def _desk(rows: Sequence[Entry], total: int) -> str:
+def _desk(
+    rows: Sequence[Entry],
+    total: int,
+    *,
+    route: RouteSelection | None = None,
+    style: Style | None = None,
+) -> str:
     """The dept line states the desk, the show count and the printed episode count."""
     episodes = sum(1 for entry in rows if entry.episode is not None)
+    label = style.labels.get(route.desk_label) if route and route.desk_label and style else None
+    if label:
+        return label.format(total=total, episodes=episodes)
     return f"Watching \u00b7 Anime \u00b7 {total} shows \u00b7 {episodes} eps"
 
 

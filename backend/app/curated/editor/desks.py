@@ -1,12 +1,19 @@
 """The closed set of default desk rules, applied only after facts exist."""
 
+import json
 from collections.abc import Mapping
+from pathlib import Path
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 
-DESK_IDS = ("news", "local", "watching", "listening", "long_reads", "more")
+#: Desks are style records; a new department adds a row, not an enum member.
+DESK_IDS = tuple(
+    json.loads(
+        (Path(__file__).resolve().parents[1] / "styles/magazine/desks.json").read_text()
+    ).keys()
+)
 
 
 def desk_for(
@@ -16,7 +23,7 @@ def desk_for(
 ) -> tuple[str, Reason]:
     """Return the item's desk and the rule that chose it."""
     stated = source_desks.get(item.source_id)
-    if stated in DESK_IDS:
+    if stated is not None and stated in DESK_IDS:
         return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
     if item.kind in ("video", "episode"):
         desk, code = "watching", "desk.kind"

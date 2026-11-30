@@ -26,7 +26,7 @@ export type PrimitiveRole =
 	| 'numeral'
 	| 'ground';
 
-export type PageRole = 'cover' | 'contents' | 'body' | 'back-cover';
+import type { PageRole } from './page-roles';
 
 /** One line, already broken by the composer, with its measured width. */
 export interface TextLine {

@@ -461,6 +461,18 @@
     "fit.picture_ground_untreated": {
       "says": "This ground picture claims {factor}× its {native_px} pixels without a named treatment; the limit is {limit}×.",
       "control": "Design"
+    },
+    "route.candidate": {
+      "says": "The style offers {route_id} for {shape} on {desk_id} at preference {preference}; the judge reads every candidate.",
+      "control": "A different candidate wins."
+    },
+    "route.preference": {
+      "says": "Style prefers {route_id} at {preference}",
+      "control": "style"
+    },
+    "route.closing": {
+      "says": "Closing page owned by {route_id}",
+      "control": "style"
     }
   },
   "options": [

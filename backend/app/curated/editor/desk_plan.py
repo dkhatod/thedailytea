@@ -1,8 +1,10 @@
 """Desk-aware selection and assembly, separate from the legacy editor path."""
 
+import json
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Literal
 
 from app.curated.contracts.body_cut import CutRule
@@ -44,15 +46,14 @@ from .types import EditError, Edition, Placement
 #: The seat ledger's reserved row price; not a desk, never printed as a room share.
 ROW_RESERVE = "_printed_rows"
 
+#: Desk names and formats are style records, never a per-desk Python branch.
 DESK_META: dict[
     str, tuple[str, Literal["feature", "briefing", "agenda", "watch_grid", "digest"]]
 ] = {
-    "news": ("News", "briefing"),
-    "local": ("Local", "agenda"),
-    "watching": ("Watching", "watch_grid"),
-    "listening": ("Listening", "digest"),
-    "long_reads": ("Long reads", "feature"),
-    "more": ("More", "digest"),
+    desk: (row["name"], row["format"])
+    for desk, row in json.loads(
+        (Path(__file__).resolve().parents[1] / "styles/magazine/desks.json").read_text()
+    ).items()
 }
 READING_DESKS = ("news", "long_reads")
 

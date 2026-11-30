@@ -147,6 +147,14 @@ class EntryStudio(CuratedModel):
     animation: bool = False
 
 
+class Measure(CuratedModel):
+    """One typed scalar a source stated about a row, keyed by its facet code."""
+
+    code: str = Field(min_length=1, pattern=r"^[a-z][a-z0-9_]*$")
+    value: float
+    unit: str | None = None
+
+
 class Entry(CuratedModel):
     """One row of a stated band: a fact, never a zone or a guessed number.
 
@@ -169,6 +177,8 @@ class Entry(CuratedModel):
     relations: tuple[EntryRelation, ...] = ()
     studios: tuple[EntryStudio, ...] = ()
     limits: tuple[Reason, ...] = ()
+    #: Source-stated scalar facets (year, runtime, rating, views) in one typed family.
+    measures: tuple[Measure, ...] = ()
 
 
 class When(CuratedModel):
@@ -227,6 +237,9 @@ class ItemFacts(ShapeFacts):
         description="What the builder removed from the source's body, in order.",
     )
     creator: Creator
+    #: Edition-wide numbers a closing page may print, in the same typed family.
+    #: A separate name from inherited ShapeFacts.metrics keeps both contracts intact.
+    measures: tuple[Measure, ...] = ()
     outlet: str | None = Field(
         default=None,
         min_length=1,
