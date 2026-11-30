@@ -1,9 +1,0 @@
-selected sources: {'anilist': 4, 'web_recipe': 1}
-  anilist: seen=10 appended=3
-  anilist: seen=10 appended=3
-  anilist: seen=13 appended=6
-  anilist: failed kind=not_found
-  web_recipe: seen=1 appended=1
-fetch window: 2026-11-28T19:56:43.600048+00:00 .. 2026-11-28T19:56:45.642577+00:00
-appended by plugin: {'anilist': 12, 'web_recipe': 1}
-MEMGUARD: peak 97 MB, exit 0

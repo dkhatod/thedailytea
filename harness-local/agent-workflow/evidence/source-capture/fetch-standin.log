@@ -1,9 +1,0 @@
-heavy.sh: waiting for a slot; holders:
-e2e-baseline:28725 2026-11-28T20:00:07Z /Users/dkat/Documents/cs/thedailytea/harness-local/agent-workflow/memguard.sh 3500 420 ./node_modules/.bin/playwright test zz-e2e-baseline-probe.e2e.ts --workers=1 --retries=0 --reporter=line
-heavy.sh: waiting for a slot; holders:
-e2e-baseline:29057 2026-11-28T20:00:27Z /Users/dkat/Documents/cs/thedailytea/harness-local/agent-workflow/memguard.sh 3500 420 ./node_modules/.bin/playwright test zz-e2e-baseline-probe.e2e.ts --workers=1 --retries=0 --reporter=line
-selected sources: {'web_recipe': 1}
-  web_recipe: seen=1 appended=1
-fetch window: 2026-11-28T20:00:50.290854+00:00 .. 2026-11-28T20:00:50.781834+00:00
-appended by plugin: {'web_recipe': 1}
-MEMGUARD: peak 105 MB, exit 0

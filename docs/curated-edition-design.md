@@ -761,6 +761,11 @@ list above after the first real mornings. Where they differ, they win.
 - **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
   as anime. A show card that is not an aired episode cannot lead the paper or print outside
   More.
+- **No legacy is preserved.** The development database may be reset and earlier compositions
+  are not kept or replayed. A legacy concept, path, setting, shim or test that the engine
+  direction does not need is deleted, not maintained. A byte guard proves that a move did not
+  change output; it never protects an old behaviour. The hard invariants still hold for
+  production data.
 - **The foundation comes before the parts.** Work that makes the engine extensible (sections
   as records, page shapes as style rows, a second look as style files only) is built before the
   parts that would otherwise be written as code and reworked later. A part built now states its
