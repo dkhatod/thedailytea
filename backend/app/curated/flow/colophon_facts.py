@@ -160,11 +160,13 @@ def _reasons(
     # The plan's order is the only order the paper has. Codes are first seen in that
     # order, so the page does not invent a ranking of reasons.
     order = _reading_order(plan)
-    seen: dict[str, set[str]] = {}
+    # A list in the paper's printed order: a set would let PYTHONHASHSEED decide the
+    # order of the item_ids the ledger prints, so the same edition would change bytes.
+    seen: dict[str, list[str]] = {}
     for item_id in order:
         if item_id in printed:
             for code in sorted(by_item.get(item_id, ())):
-                seen.setdefault(code, set()).add(item_id)
+                seen.setdefault(code, []).append(item_id)
     out: list[ColophonReason] = []
     for code, item_ids in seen.items():
         words = style.labels.get(f"colophon.reason.{code}")
@@ -178,15 +180,13 @@ def _reasons(
                 name=name,
                 count=len(item_ids),
                 sentence=_reason_sentence(words, one, item_ids),
-                numbers=(
-                    _count(f"colophon.reason.{code}", len(item_ids), plan, tuple(item_ids)),
-                ),
+                numbers=(_count(f"colophon.reason.{code}", len(item_ids), plan, tuple(item_ids)),),
             )
         )
     return tuple(out)
 
 
-def _reason_sentence(words: str, one: str | None, item_ids: set[str]) -> str:
+def _reason_sentence(words: str, one: str | None, item_ids: Sequence[str]) -> str:
     """The one sentence a reader reads, in its own number: a count of one says so in words.
 
     The critic refuses a plural noun after a printed 1 ("1 stories"), so a code that one

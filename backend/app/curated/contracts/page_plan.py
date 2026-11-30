@@ -30,6 +30,7 @@ from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
 from .page_roles import PageRole  # generated from page_roles.json
 from .picture_scale import PictureScale
+from .score import EditionScore
 
 #: What a primitive is for, so the reader can pick the element and a test can find it.
 PrimitiveRole = Literal[
@@ -379,6 +380,8 @@ class PagePlan(CuratedModel):
             "`typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November)."
         ),
     )
+    #: The one flatplan ledger this frame settled, when the style declares a Score.
+    score: EditionScore | None = None
 
     @model_validator(mode="after")
     def _bodies_belong_to_this_frame(self) -> Self:

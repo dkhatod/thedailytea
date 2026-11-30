@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import weakref
 from collections import Counter
 from collections.abc import Mapping, MutableSequence
 from dataclasses import dataclass
@@ -50,6 +51,15 @@ SUBSTITUTIONS: Mapping[str, str] = {
 
 #: The last resort, and the character it is measured at.
 UNKNOWN_CHAR = "?"
+
+#: One day breaks the same text at the same measure thousands of times. The memo is
+#: bounded and keeps no caller's findings: a hit replays the reasons into the caller's
+#: own list. The weak reference makes a reused `id` of a collected cut a miss.
+_LINES_MAX = 16_384
+_LINES: dict[
+    tuple[object, ...],
+    tuple[weakref.ReferenceType[Cut], tuple[Line, ...], tuple[Reason, ...]],
+] = {}
 
 
 class OversetError(Refusal):
@@ -196,9 +206,19 @@ def break_lines(
     `tracking_px` is the gap the line is drawn with after each character: it is added to every
     width this cuts with, so a tracked label is measured as the reader will draw it.
     """
+    key = (id(cut), text, size_px, measure_px, tracking_px)
+    cached = _LINES.get(key)
+    if cached is not None:
+        cut_ref, cached_lines, cached_reasons = cached
+        if cut_ref() is cut:
+            if findings is not None:
+                findings.extend(cached_reasons)
+            return list(cached_lines)
+
+    reasons: list[Reason] = []
     text, missing = drawable(text, cut)
-    if missing and findings is not None:
-        findings.append(glyph_reason(missing))
+    if missing:
+        reasons.append(glyph_reason(missing))
 
     def drawn(text: str) -> float:
         """The width the reader draws `text` at: its glyphs, and the tracking after each one."""
@@ -239,8 +259,12 @@ def break_lines(
             piece = piece[taken:]
             lines.append(Line(current, width))
             current, width = "", 0.0
-        if findings is not None:
-            findings.append(_word_cut(piece_width, measure_px, characters))
+        reasons.append(_word_cut(piece_width, measure_px, characters))
     if current:
         lines.append(Line(current, width))
+    if len(_LINES) >= _LINES_MAX:
+        _LINES.clear()
+    _LINES[key] = (weakref.ref(cut), tuple(lines), tuple(reasons))
+    if findings is not None:
+        findings.extend(reasons)
     return lines

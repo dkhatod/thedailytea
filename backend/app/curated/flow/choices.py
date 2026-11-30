@@ -16,6 +16,7 @@ from typing import Protocol
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.score import EditionScore
 
 from .furniture.covers import CoverName
 
@@ -48,6 +49,9 @@ class Candidate:
     reasons: tuple[Reason, ...] = ()
     #: Style-declared treatments keyed by domain, e.g. `{"recipe": "news.front"}`.
     treatments: Mapping[str, str] = field(default_factory=dict)
+    #: The flatplan record this candidate carries. Identity reads treatments, never this
+    #: record: a ledger cannot be its own binding.
+    score: EditionScore | None = None
 
     def name(self) -> str:
         """The trial name printed on `arrangement.chosen`'s `tried` scalar."""

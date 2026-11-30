@@ -15,7 +15,7 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.critic.rhythm import blocks_of, rhythm, score
 from app.curated.dev.review import CORPUS, real_day_plans
-from app.curated.flow import arrange, compose, cuts_for
+from app.curated.flow import arrange, compose, cuts_for, search
 from app.curated.styles import load_style
 from tests.test_curated_rhythm import FRAME
 
@@ -126,23 +126,23 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     def composed_at(style, plan, facts, cuts, frame, step, arrangements, templates, crowns=None):
         return _compose_at(style, plan, facts, cuts, frame, step, arrangements, templates, crowns)
 
-    best, _ = arrange._search_arrangements(
-        style, plan, facts, cuts, FRAME, steps, composed_at, _cost, score
+    callback = arrange._candidate_compose(composed_at)
+    (candidate, incumbent, rank), _ = search.arrangements(
+        style, plan, facts, cuts, FRAME, steps, callback, _cost, score
     )
-    arrangements, incumbent, rank = best
-    templates, incumbent, rank = arrange._search_templates(
+    candidate, incumbent, rank = search.templates(
         style,
         plan,
         facts,
         cuts,
         FRAME,
         steps,
-        composed_at,
+        callback,
         _cost,
         score,
-        arrangements=arrangements,
-        incumbent=(incumbent, rank),
+        incumbent=(candidate, incumbent, rank),
     )
+    arrangements, templates = candidate.arrangements, candidate.templates
     named = cast_pages(incumbent, FRAME)
     if not named:
         # Stories7's story grouping (one score per story, ALSO members under the principal)

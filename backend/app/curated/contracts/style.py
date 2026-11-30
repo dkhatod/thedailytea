@@ -39,6 +39,7 @@ from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
+from .score import ScoreSpec
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -621,6 +622,8 @@ class Style(CuratedModel):
     form_recipes: FormRecipes = Field(default_factory=dict)
     #: The axes the judge may try, in order. New departments add rows here, not branches.
     judge_axes: tuple[AxisSpec, ...] = ()
+    #: The edition's flatplan numbers and designed turns. Absent means no Score record.
+    score: ScoreSpec | None = None
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

@@ -15,6 +15,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import AxisSpec, Style
 
+from . import score as score_flow
 from .choices import Candidate, Variant
 from .form_compose import recipe_admitted
 from .furniture.covers import covers_for, lead_family
@@ -36,9 +37,7 @@ def _route_reasons(plan: EditorialPlan) -> tuple[Reason, ...]:
     return tuple(route.reasons) if route is not None else ()
 
 
-def cover_reason(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style
-) -> Reason:
+def cover_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style) -> Reason:
     """The default cover's admission reason, so the cover critic can read it."""
     choices = covers_for(plan, facts, lead_family(style))
     if choices:
@@ -79,7 +78,12 @@ def _budget(axis: AxisSpec, bound: int, tried: int, omitted: Sequence[str]) -> R
 def _specs(style: Style) -> tuple[AxisSpec, ...]:
     declared = tuple(style.judge_axes)
     named = {one.name for one in declared}
-    return (*declared, *(one for one in DEFAULTS if one.name not in named))
+    # The flatplan adapter goes last: the three legacy axes keep their first call on the
+    # shared budget, so adding a Score never starves a form, lead or cover trial.
+    score_axes = tuple(one for one in declared if one.domain == "score")
+    other = tuple(one for one in declared if one.domain != "score")
+    defaults = tuple(one for one in DEFAULTS if one.name not in named)
+    return (*other, *defaults, *score_axes)
 
 
 def _source(
@@ -111,6 +115,30 @@ def _source(
             for choice in covers_for(incumbent.plan, facts, lead_family(style))
             if choice.layout.name != incumbent.cover
         )
+    if axis.source == "treatment" and axis.domain == "score":
+        # J5's AxisSpec keeps a closed source vocabulary. The flatplan is one treatment
+        # axis whose domain names the ledger; it reads the one sequence slot and shares
+        # the same candidate budget. It adds no rank and no second registry.
+        spec = style.score
+        if spec is None:
+            return ()
+        out: list[Candidate] = []
+        for record in score_flow.candidates(incumbent.plan, facts, style, cap=spec.candidate_cap):
+            turn = record.turns[-1] if record.turns else None
+            if turn is None:
+                continue
+            trial = replace(
+                incumbent,
+                arrangements={**incumbent.arrangements, **turn.options},
+                treatments={**incumbent.treatments, "score": turn.id},
+            )
+            out.append(
+                replace(
+                    trial,
+                    score=record.model_copy(update={"binding": trial.identity()}),
+                )
+            )
+        return tuple(out)
     if axis.source == "treatment":
         route = incumbent.plan.art.route
         if route is None or not any(
@@ -120,8 +148,7 @@ def _source(
         return tuple(
             replace(incumbent, treatments={axis.domain or axis.name: recipe.recipe_id})
             for recipe in style.form_recipes.values()
-            if recipe.recipe_id != route.drawer
-            and recipe_admitted(incumbent.plan, facts, recipe)
+            if recipe.recipe_id != route.drawer and recipe_admitted(incumbent.plan, facts, recipe)
         )
     return ()
 
@@ -149,8 +176,11 @@ def trials(
     chosen: list[tuple[Candidate, AxisSpec]] = []
     reported: list[Reason] = []
     remaining = max(0, allowance)
+    # The legacy axes keep their pre-Score share: a score axis that joins later does not
+    # divide their allowance. It spends what is left under the same cap and dedup order.
+    legacy = [position for position, (axis, _) in enumerate(active) if axis.domain != "score"]
     for position, (axis, source) in enumerate(active):
-        left_axes = len(active) - position
+        left_axes = len(legacy) - legacy.index(position) if axis.domain != "score" else 1
         bound = min(len(source), remaining // left_axes or (1 if remaining else 0))
         tried = 0
         omitted: list[str] = []

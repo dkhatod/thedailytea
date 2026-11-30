@@ -164,7 +164,16 @@ def test_a_short_feature_from_any_section_is_eligible_with_its_weight() -> None:
     assert next(choice.item_id for choice in choices) == "short"
     reason = next(choice.reason for choice in choices if choice.item_id == "short")
     assert reason.code == "editor.lead_eligible"
-    assert set(reason.params) == {"item", "rule", "weight", "minutes"}
+    # ADR-0109 binds the alcove choice to art affordance; the score is read, not guessed.
+    assert set(reason.params) == {
+        "item",
+        "rule",
+        "weight",
+        "minutes",
+        "worth",
+        "art_capacity",
+        "score",
+    }
     assert reason.params["item"] == "short"
     assert reason.params["minutes"] == 3
     weight = reason.params["weight"]
@@ -190,7 +199,15 @@ def test_the_plan_set_emits_one_variant_per_form_and_lead() -> None:
     for variant in chosen.variants:
         assert variant.reason.kind in {"editor", "layout"}
         assert variant.lead_reason.code == "editor.lead_eligible"
-        assert set(variant.lead_reason.params) == {"item", "rule", "weight", "minutes"}
+        assert set(variant.lead_reason.params) == {
+            "item",
+            "rule",
+            "weight",
+            "minutes",
+            "worth",
+            "art_capacity",
+            "score",
+        }
     forms = [
         variant.plan.art.route.route_id
         for variant in chosen.variants
