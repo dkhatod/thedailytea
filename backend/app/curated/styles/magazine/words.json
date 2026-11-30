@@ -554,6 +554,102 @@
     "route.closing": {
       "says": "Closing page owned by {route_id}",
       "control": "style"
+    },
+    "air.void_at_foot": {
+      "says": "The page's foot had more empty space than the style allows, so the last row was held back.",
+      "control": "An even foot."
+    },
+    "arrangement.chosen": {
+      "says": "The pages took the arrangement that left the fewest holes and kept the lead in view.",
+      "control": "A different arrangement."
+    },
+    "cover.extent_numeral": {
+      "says": "The cover states the day's reading time in words, not as a bare number.",
+      "control": "A number on the cover."
+    },
+    "cover.opening_index": {
+      "says": "The cover opens the index because the day has no one lead big enough to stand alone.",
+      "control": "A single lead on the cover."
+    },
+    "exhibit.staged": {
+      "says": "One picture was set beside its own story and caption, so the art has a reason to be large.",
+      "control": "A picture without its story."
+    },
+    "frame.outside": {
+      "says": "A line of type fell outside the page frame and was pulled back inside.",
+      "control": "Type inside the frame."
+    },
+    "hole.too_large": {
+      "says": "A gap between blocks grew larger than the style allows, so the blocks were set closer.",
+      "control": "An even rhythm."
+    },
+    "layout.desk_crowned": {
+      "says": "This desk opens with its own head so you can find it at a glance.",
+      "control": "No desk head."
+    },
+    "layout.rundown_more_dropped": {
+      "says": "One line of the rundown was set aside; the rest of its desk still prints.",
+      "control": "Every line printed."
+    },
+    "leadrepeat.not_marked": {
+      "says": "The same story could have led twice, so the paper keeps it in one place.",
+      "control": "One lead only."
+    },
+    "number_unkeyed": {
+      "says": "A figure on this page has no label, so read it beside the line it follows.",
+      "control": "A labelled figure."
+    },
+    "number_zero": {
+      "says": "A count of zero was left out; an empty desk prints no number.",
+      "control": "A number for every desk."
+    },
+    "page.template": {
+      "says": "This page took the form that fit its material and its space.",
+      "control": "A different page form."
+    },
+    "picfill.narrow": {
+      "says": "A picture was given a narrow frame because its crop would not fill a wider one.",
+      "control": "A wider picture."
+    },
+    "picture.unmeasured": {
+      "says": "A picture's crop was checked against its own pixels; the difference was small enough to print.",
+      "control": "An unmeasured picture."
+    },
+    "refs.unknown_item": {
+      "says": "A reference on this page names no story in today's paper, so it prints nothing.",
+      "control": "Every reference resolved."
+    },
+    "rhythm.empty_cell": {
+      "says": "An empty cell in the grid was closed so the rows keep one rhythm.",
+      "control": "An even grid."
+    },
+    "rule.under_text": {
+      "says": "A rule crossed a line of text and was moved clear of it.",
+      "control": "No rule over type."
+    },
+    "slack.last_page": {
+      "says": "The final page keeps a little air so the edition ends quietly.",
+      "control": "A packed final page."
+    },
+    "slack.over_limit": {
+      "says": "Space above the limit was given back to the measure, not left as a gap.",
+      "control": "Space within the limit."
+    },
+    "slack.record": {
+      "says": "The page's spare space was measured and kept within the style's allowance.",
+      "control": "No recorded slack."
+    },
+    "type.below_floor": {
+      "says": "A line would have set smaller than the paper's readable floor, so it was raised to the floor.",
+      "control": "Type at or above the floor."
+    },
+    "spilled_by_desk": {
+      "says": "the desk was full",
+      "control": "More"
+    },
+    "capped_by_front": {
+      "says": "the front pages were full",
+      "control": "More"
     }
   },
   "options": [
