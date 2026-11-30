@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import BatchRange, Entry, Picture
+from app.curated.contracts.facts import BatchRange, Entry, Length, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
@@ -32,7 +32,9 @@ def test_the_rest_of_the_watching_desk_continues_on_the_dark_plane() -> None:
     from tests.test_curated_anime_look import _compose
 
     videos = [
-        facts("v1", kind="video", title="NASA launch", minutes=29, source="src1", creator="NASA"),
+        facts(
+            "v1", kind="video", title="NASA launch", minutes=29, source="src1", creator="NASA"
+        ).model_copy(update={"length": Length(value=29, unit="watch", source="stated")}),
         facts(
             "v2",
             kind="video",
@@ -41,7 +43,7 @@ def test_the_rest_of_the_watching_desk_continues_on_the_dark_plane() -> None:
             source="src1",
             creator="Vox",
             published=datetime(2026, 11, 29, 12, tzinfo=UTC),
-        ),
+        ).model_copy(update={"length": Length(value=12, unit="watch", source="stated")}),
     ]
     editorial = edit(edition(*videos, source_desks={"src1": "watching"}))
     base = _compose().page_plans["a4"]

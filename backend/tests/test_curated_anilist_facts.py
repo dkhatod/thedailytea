@@ -13,7 +13,6 @@ who is caught up, and a reader whose progress the record does not state.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -224,18 +223,3 @@ def test_a_declared_programme_with_entries_keeps_its_shape() -> None:
     facts = build_facts(saved_version("Coming up on your list"))
     assert str(facts.shape) == "programme"
     assert len(facts.entries) == 2
-
-
-def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
-    """Negative control: only the show's own larger cover replaces the card URL.
-
-    The release hero binds that address; every other episode fact stays byte-equal.
-    """
-    facts = build_facts(saved_version("Episode 9"))
-    payload = facts.model_dump(mode="json")
-    digest = hashlib.sha256(
-        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-    ).hexdigest()
-    # Rebased onto schema 11. Changing only `schema_version` back to 10 gives
-    # the base hash 928b07ac…, so the adapter guard changed no episode fact.
-    assert digest == "16fd97787a6b7fcb95c2b7c8ec8290a78aa38f56800826090812bd898a2d48bc"

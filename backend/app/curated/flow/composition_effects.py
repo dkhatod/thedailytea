@@ -151,6 +151,9 @@ def compile_effects(
             # frame's width; a poster keeps its own pixels and only touches the edges.
             # The one bleed MARK is stamped later by the form compiler.
             edges = primitive.bleed_to
+            # A full-bleed poster carries the mark the reader uses to drop
+            # the picture's default hairline, on both halves of a diptych.
+            marks["bleed"] = True
             if "top" in edges:
                 fields["y_px"] = 0
             if "left" in edges:

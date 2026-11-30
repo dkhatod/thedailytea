@@ -1,0 +1,113 @@
+"""Land-ready falsifiers: no fallback minutes, no empty labels, strict style floors."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from app.curated.contracts.facts import Entry, Length
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.page_plan import Page
+from app.curated.flow.composition_effects import compile_effects
+from app.curated.flow.form_primitives import _credit, _text
+from app.curated.flow.watch_continuation import with_watch_list
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_form_fixtures import DIRECTION
+
+STYLE = load_style()
+
+
+def test_a_counted_minute_never_prints_as_an_anime_runtime() -> None:
+    from tests.test_curated_anime_look import _compose
+
+    counted = facts(
+        "card",
+        kind="article",
+        title="Overgeared",
+        minutes=1,
+        source="src1",
+        creator="AniList",
+        series="Overgeared",
+        series_id="anilist:212888",
+    )
+    stated = facts(
+        "vid", kind="video", title="NASA launch", minutes=29, source="src1", creator="NASA"
+    ).model_copy(update={"length": Length(value=29, unit="watch", source="stated")})
+    episode = facts(
+        "ep",
+        kind="episode",
+        title="Fool Night Episode 7",
+        series="Fool Night",
+        series_id="anilist:213457",
+        episode=7,
+        published=datetime(2026, 11, 20, 14, tzinfo=UTC),
+        source="src1",
+    )
+    items = [counted, stated, episode]
+    editorial = edit(edition(*items, source_desks={"src1": "watching"}))
+    base = _compose().page_plans["a4"]
+    plan = base.model_copy(
+        update={
+            "pages": [
+                Page(
+                    n=1,
+                    role="body",
+                    section="watch_grid",
+                    stock=False,
+                    slack_px=0,
+                    primitives=[],
+                )
+            ]
+        }
+    )
+    frame = next(one for one in STYLE.frames if one.frame_id == "a4")
+    drawn = with_watch_list(plan, editorial, {item.item_id: item for item in items}, STYLE, frame)
+    lines = [line.text for part in drawn.pages[0].primitives for line in part.lines or ()]
+    assert "1 min" not in lines
+    assert "29 min" in lines
+    assert "Ep 07" in lines
+
+
+def test_an_empty_studio_list_does_not_leave_a_credit_label() -> None:
+
+    assert "Studios:" not in _credit((), STYLE)
+    one = Entry(entry_id="e1", episode=8, series="A show", studio="Studio Pierrot")
+    assert "Studios: Studio Pierrot" in _credit((one,), STYLE)
+
+
+def test_a_bleeding_poster_layer_carries_the_reader_bleed_mark() -> None:
+    from app.curated.contracts.block_language import Primitive as StylePrimitive
+
+    primitive = StylePrimitive.model_validate(
+        {
+            "type": "layer",
+            "style": "diptych.poster",
+            "effects": ["bleed"],
+            "bleed_to": ["top", "left"],
+            "children": [{"type": "picture"}],
+        }
+    )
+    part = _text("label", "x", x=0, y=0, w=10, h=10, size=8, cut="newsreader-400-opsz16")
+    drawn = compile_effects(
+        primitive,
+        part,
+        style=STYLE,
+        direction=FormDirection.model_validate(DIRECTION),
+        frame=STYLE.frames[0],
+    )
+    assert drawn.form is not None and drawn.form.bleed is True
+
+
+def test_a_missing_diptych_floor_fails_at_style_load() -> None:
+    from pydantic import ValidationError
+
+    from app.curated.contracts.style import Style
+    from app.curated.styles import style_document
+
+    document = style_document()
+    token = document["tokens"]["form"].root["plane.watch"]
+    token.floor_px.pop("diptych_numeral_x_phone")
+    with pytest.raises(ValidationError, match=r"tokens\.json.*diptych_numeral_x_phone"):
+        Style.model_validate(document)

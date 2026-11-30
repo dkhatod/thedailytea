@@ -569,6 +569,30 @@ class Style(CuratedModel):
                     )
         return self
 
+    @model_validator(mode="after")
+    def _diptych_floors_exist(self) -> Self:
+        """A diptych drawer never falls back to a number written in Python."""
+        keys = (
+            "diptych_numeral_x",
+            "diptych_numeral_y",
+            "diptych_numeral_w",
+            "diptych_numeral_h",
+            "diptych_numeral_size",
+            "diptych_title_x",
+            "diptych_title_y",
+            "diptych_title_size",
+        )
+        watch = self.tokens.form.root.get("plane.watch")
+        floors = watch.floor_px if watch is not None else {}
+        for key in keys:
+            for name in (key, f"{key}_phone"):
+                if name not in floors:
+                    raise ValueError(
+                        f"tokens.json plane.watch.floor_px.{name} is missing; "
+                        "add the diptych value, not a Python default"
+                    )
+        return self
+
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
         key = look_id.strip().lower()

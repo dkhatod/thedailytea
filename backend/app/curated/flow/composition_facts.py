@@ -35,6 +35,11 @@ def floor_of(floors: Mapping[str, int], key: str, narrow: bool, default: int) ->
     return int(floors.get(f"{key}_phone" if narrow else key, default))
 
 
+def required_floor(floors: Mapping[str, int], key: str, narrow: bool) -> int:
+    """A floor the style must state; a missing key is a style error, not a guess."""
+    return int(floors[f"{key}_phone" if narrow else key])
+
+
 def values_for(
     rows: Sequence[Entry],
     style: Style,
@@ -76,7 +81,7 @@ def credit_words(route: RouteSelection, entries: Sequence[Entry], style: Style) 
         return label.format(studios=studios)
     from .form_primitives import _credit
 
-    return _credit(entries) if entries else "Art: AniList covers and banners"
+    return _credit(entries, style)
 
 
 def has_aired(entry: Entry, day: date) -> bool:

@@ -228,7 +228,10 @@
     "watch.list.head": "Watching",
     "watch.list.count": "{count} to watch",
     "watch.list.number": "{number:02d}",
-    "watch.list.minutes": "{minutes} min"
+    "watch.list.minutes": "{minutes} min",
+    "watch.list.episode": "Ep {episode:02d}",
+    "watch.credit.art": "Art: AniList covers and banners",
+    "watch.credit.studios": "Studios: {studios}"
   },
   "reason_text": {
     "cover.lead_refused": {

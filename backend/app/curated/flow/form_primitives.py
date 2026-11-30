@@ -191,13 +191,20 @@ def _desk(
                 "watch.desk.episode.one" if episodes == 1 else "watch.desk.episode.many", ""
             ),
         )
-    return f"Watching \u00b7 Anime \u00b7 {total} shows \u00b7 {episodes} eps"
+    return ""  # a line without a style word prints nothing
 
 
-def _credit(rows: Sequence[Entry]) -> str:
-    """Every image's source and every studio the facts name, once."""
+def _credit(rows: Sequence[Entry], style: Style) -> str:
+    """Only stated credit parts; an empty studio list states no studio label."""
+    parts: list[str] = []
+    art = style.labels.get("watch.credit.art", "")
+    if art:
+        parts.append(art)
     studios = list(dict.fromkeys(entry.studio for entry in rows if entry.studio))
-    return "Art: AniList covers and banners \u00b7 Studios: " + ", ".join(studios)
+    studio_word = style.labels.get("watch.credit.studios", "")
+    if studios and studio_word:
+        parts.append(studio_word.format(studios=", ".join(studios)))
+    return " · ".join(parts)
 
 
 def _nested(rows: Sequence[Entry], *, style: Style | None = None) -> str | None:

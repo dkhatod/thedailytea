@@ -41,11 +41,15 @@ def _channel(item: ItemFacts) -> str:
     return item.source_name or item.outlet or ""
 
 
-def _minutes(item: ItemFacts, words: Mapping[str, str]) -> str | None:
-    if item.length is None or item.length.value <= 0:
-        return None
-    word = words.get("watch.list.minutes", "")
-    return word.format(minutes=item.length.value) if word else None
+def _fact_line(item: ItemFacts, words: Mapping[str, str]) -> str | None:
+    """An aired episode or a stated runtime; never a counted fallback minute."""
+    if item.episode is not None:
+        word = words.get("watch.list.episode", "")
+        return word.format(episode=item.episode) if word else None
+    if item.length is not None and item.length.source == "stated" and item.length.value > 0:
+        word = words.get("watch.list.minutes", "")
+        return word.format(minutes=item.length.value) if word else None
+    return None
 
 
 def _head(
@@ -146,12 +150,12 @@ def _rows(
                     tone="soft",
                 )
             )
-        minutes = _minutes(item, words)
-        if minutes:
+        fact_line = _fact_line(item, words)
+        if fact_line:
             out.append(
                 _text(
                     "label",
-                    minutes,
+                    fact_line,
                     x=frame.width_px - x - minutes_w,
                     y=y,
                     w=minutes_w,

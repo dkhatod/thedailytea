@@ -9,7 +9,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 
-from .composition_facts import floor_of, token_for, values_for
+from .composition_facts import floor_of, required_floor, token_for, values_for
 from .composition_text import cut_and_lines, emit, text_part
 from .composition_types import Scene
 from .errors import FlowError
@@ -545,11 +545,11 @@ def diptych_numeral(primitive: object, scene: Scene) -> list[Primitive]:
     floors = scene.floors
     token = token_for(scene.style, scene.route)
     numeral = f"{entry.episode:02d}" if entry.episode is not None else ""
-    x = x0 + floor_of(floors, "diptych_numeral_x", narrow, 12)
-    y = floor_of(floors, "diptych_numeral_y", narrow, 300)
-    w = floor_of(floors, "diptych_numeral_w", narrow, 170)
-    h = floor_of(floors, "diptych_numeral_h", narrow, 120)
-    size = floor_of(floors, "diptych_numeral_size", narrow, 110)
+    x = x0 + required_floor(floors, "diptych_numeral_x", narrow)
+    y = required_floor(floors, "diptych_numeral_y", narrow)
+    w = required_floor(floors, "diptych_numeral_w", narrow)
+    h = required_floor(floors, "diptych_numeral_h", narrow)
+    size = required_floor(floors, "diptych_numeral_size", narrow)
     picture = entry.banner or entry.picture
     part = _text(
         "numeral",
@@ -594,9 +594,9 @@ def diptych_lockup(primitive: object, scene: Scene) -> list[Primitive]:
     floors = scene.floors
     token = token_for(scene.style, scene.route)
     words = values_for([entry], scene.style, scene.direction, scene.route, len(scene.rows))
-    x = x0 + floor_of(floors, "diptych_title_x", narrow, 16)
-    y = floor_of(floors, "diptych_title_y", narrow, 440)
-    size = floor_of(floors, "diptych_title_size", narrow, 16)
+    x = x0 + required_floor(floors, "diptych_title_x", narrow)
+    y = required_floor(floors, "diptych_title_y", narrow)
+    size = required_floor(floors, "diptych_title_size", narrow)
     width = half - 2 * (x - x0) - 8
     lines = _lines(str(words["entry.series"]), width, size, token.cuts["display"], 0.0, limit=2)
     out: list[Primitive] = []
