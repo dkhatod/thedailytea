@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Daily Tea — More, on the real day</title>
+<!--
+  MORE ON THE REAL DAY (owner decisions 9, 33, 43, 59; ADR-0101 §1). The SAME rows the engine
+  collects for live-2026-11-16-desks, drawn twice: as main prints them today, and at the
+  proposed index scale. Every title, count and minute is the engine's own, written by
+  harness-local/agent-workflow/tools/back2/more_mock.py; nothing here is typed by hand.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f2eee4; --ink:#1b221f; --soft:#60635e;
+    --rule:color-mix(in srgb,var(--ink) 22%,transparent);
+    --rule-strong:color-mix(in srgb,var(--ink) 50%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --caps:"curated-newsreader-600-opsz16",Georgia,"Times New Roman",serif;
+    --stage:#cbc6ba; --chrome:#1a1e1b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .sheet{display:flex;gap:0;padding:26px 22px 64px;align-items:flex-start}
+  .opt{display:flex;flex-direction:column;gap:10px;max-width:820px}
+  .cap{margin:0;font:400 13.5px/1.45 var(--text);color:#2f322c;max-width:790px}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px}
+
+  .page{position:relative;width:794px;height:1123px;overflow:hidden;background:var(--paper)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column}
+  .rho{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:7px;
+    border-bottom:1px solid var(--rule-strong);margin-bottom:14px}
+  .rho .sect{font:600 26px/1 var(--display)}
+  .rho .fig{font:600 11px/1.2 var(--caps);letter-spacing:.09em;text-transform:uppercase;color:var(--soft)}
+  .cols{columns:2;column-gap:34px;flex:1 1 auto;min-height:0}
+  .dg{margin:0 0 15px;break-inside:avoid}
+  .dgh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0;
+    font:600 18px/1.1 var(--display);break-after:avoid}
+  .sgh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 1px;
+    font:600 11px/1.2 var(--caps);letter-spacing:.07em;text-transform:uppercase;color:var(--soft);break-after:avoid}
+  .sgh--none{color:color-mix(in srgb,var(--ink) 45%,transparent);letter-spacing:0;text-transform:none;
+    font:italic 400 11px/1.2 var(--text)}
+  .n{font:400 11px/1.2 var(--text);color:var(--soft);font-variant-numeric:lining-nums}
+  .num{font-variant-numeric:lining-nums tabular-nums}
+  .rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:baseline;padding:3px 0 4px;break-inside:avoid}
+  .rw .rt{line-height:1.2}
+  .rw .rm{white-space:nowrap;color:var(--soft)}
+  .rw i{grid-column:1 / span 2;height:1px;background:var(--rule);margin-top:4px}
+  .foot{margin-top:auto;border-top:1px solid var(--rule-strong);padding-top:8px;
+    display:flex;justify-content:space-between;align-items:baseline;font:600 11px/1.2 var(--caps);
+    letter-spacing:.07em;text-transform:uppercase}
+
+  /* ---- today: the engine's own numbers, as main prints them ---- */
+  .today .rw .rt{font-size:14px}
+  .today .rw .rm{font-size:12px}
+  .today .rw i{background:var(--ink);height:1px;margin-top:2px}
+  .today .rw{padding:3px 0 4px}
+  .today .sgh--none{display:none}
+
+  /* ---- proposed: the index register ---- */
+  .proposed .rw .rt{font-size:12.5px}
+  .proposed .rw .rm{font-size:11px}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>More on the real day — Weekend · 2026-11-16. 32 rows, 14 sources, 3 desks, of 322 items heard. Left: as main prints it today. Right: the proposed index register at the page's measured capacity (32 rows, 14 sources, 3 desks). Same grammar, same numbers; the type, the rules and the heads change.</span></div>
+<div class="sheet">
+  <div class="opt">
+    <section class="page today" id="pg-more-today">
+      <div class="body">
+        <div class="rho"><span class="sect">More</span><span class="fig num">32 items · 14 sources · 3 desks</span></div>
+        <div class="cols">
+<section class="dg"><h2 class="dgh">News<span class="n num">20</span></h2>
+<h3 class="sgh sgh--none">no subhead: the source states no name</h3>
+<div class="rw"><span class="rt">what i learned on a creative sabbatical</span><span class="rm num">7 min read</span><i></i></div>
+<div class="rw"><span class="rt">the more you write, the more you begin to see</span><span class="rm num">9 min read</span><i></i></div>
+<div class="rw"><span class="rt">how to enter side doors</span><span class="rm num">13 min read</span><i></i></div>
+<div class="rw"><span class="rt">misery is contagious, but so is joy</span><span class="rm num">10 min read</span><i></i></div>
+<div class="rw"><span class="rt">The Birth of an Anthem: Pete Townshend on &quot;My Generation&quot;</span><span class="rm num">5 min read</span><i></i></div>
+<div class="rw"><span class="rt">The 2026 Grammys: &quot;ICE OUT&quot;</span><span class="rm num">7 min read</span><i></i></div>
+<div class="rw"><span class="rt">Audrey Hobert: The Art of Observation</span><span class="rm num">12 min read</span><i></i></div>
+<div class="rw"><span class="rt">Frank Sinatra Continues to Shape Pop Music</span><span class="rm num">6 min read</span><i></i></div>
+<div class="rw"><span class="rt">anilist.co · 16 titles</span><span class="rm num">1 min read</span><i></i></div>
+<div class="rw"><span class="rt">FAA has lifted its third-ever nationwide ground stop</span><span class="rm num">2 min read</span><i></i></div>
+<div class="rw"><span class="rt">Microsoft’s global outage may be worse than Amazon&#x27;s or CrowdStrike&#x27;s, expert says</span><span class="rm num">4 min read</span><i></i></div>
+<div class="rw"><span class="rt">Windows 0-day dropped by disgruntled researcher hands hackers System rights</span><span class="rm num">3 min read</span><i></i></div>
+<div class="rw"><span class="rt">Rocket Report: Starship set for historic test flight; a century of Electron</span><span class="rm num">1 min read</span><i></i></div>
+<div class="rw"><span class="rt">James Murdoch’s Revenge Era; Friedlander’s Amazon No. 2 Emerges</span><span class="rm num">3 min read</span><i></i></div>
+<div class="rw"><span class="rt">Para-WB Exec Wars; Wasserman Final Round; Netflix Pod Sellers’ Guide</span><span class="rm num">4 min read</span><i></i></div>
+<div class="rw"><span class="rt">8 VCs Bet on Hollywood; TV’s Overall Deals Reboot; ‘Backrooms’ Secrets</span><span class="rm num">3 min read</span><i></i></div>
+<div class="rw"><span class="rt">anilist.co · 15 titles</span><span class="rm num">1 min read</span><i></i></div>
+<div class="rw"><span class="rt">Slurp Mode</span><span class="rm num">6 min read</span><i></i></div>
+<div class="rw"><span class="rt">Enough with all these fashion weeks</span><span class="rm num">6 min read</span><i></i></div>
+<div class="rw"><span class="rt">What is worth doing in life</span><span class="rm num">10 min read</span><i></i></div>
+</section>
+<section class="dg"><h2 class="dgh">Watching<span class="n num">11</span></h2>
+<h3 class="sgh sgh--none">no subhead: the source states no name</h3>
+<div class="rw"><span class="rt">Episode 7</span><span class="rm num">—</span><i></i></div>
+<h3 class="sgh">EthosLab<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Hermitcraft S11#7: Pop-Up Conveyor Belts</span><span class="rm num">65 min watch</span><i></i></div>
+<div class="rw"><span class="rt">Hermitcraft S11#9: Fog Moss Beach</span><span class="rm num">58 min watch</span><i></i></div>
+<h3 class="sgh">PewDiePie<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Thank you and Goodbye</span><span class="rm num">37 min watch</span><i></i></div>
+<div class="rw"><span class="rt">I Google Myself..</span><span class="rm num">12 min watch</span><i></i></div>
+<h3 class="sgh">NASA<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">U.S. Spacewalk Preview News Conference (Oct. 20, 2026)</span><span class="rm num">29 min watch</span><i></i></div>
+<div class="rw"><span class="rt">MAX POWER: Highlights from NASA’s First-Ever Tech Expo and Air Show</span><span class="rm num">2 min watch</span><i></i></div>
+<h3 class="sgh">BBC News<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Copper upgrade work caused nationwide flight suspension, US transport secretary says</span><span class="rm num">1 min watch</span><i></i></div>
+<div class="rw"><span class="rt">Will Donald Trump fire US Secretary of Defense Pete Hegseth?</span><span class="rm num">22 min watch</span><i></i></div>
+<h3 class="sgh">Vox<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">Why doctors believed Black people couldn’t get diabetes</span><span class="rm num">2 min watch</span><i></i></div>
+<h3 class="sgh">Veritasium<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">When you lose weight where does it go?</span><span class="rm num">2 min watch</span><i></i></div>
+</section>
+<section class="dg"><h2 class="dgh">Long reads<span class="n num">1</span></h2>
+<h3 class="sgh sgh--none">no subhead: the source states no name</h3>
+<div class="rw"><span class="rt">Against Against Handover</span><span class="rm num">19 min read</span><i></i></div>
+</section>
+        </div>
+        <div class="foot"><span>How this paper was made · p.&nbsp;13</span><span>■</span></div>
+      </div>
+    </section>
+    <p class="cap"><b>TODAY</b>What main prints on p. 12 of the same day: 14px titles, a 1px INK rule under every row, minutes at 12px, and no source subhead wherever the source states no publisher name, so five feeds print as one unbroken run of titles. Eighteen rows print a dash instead of minutes. The columns stop two thirds down and the lower third is left to the library cue, the goodbye and the tombstone.</p>
+  </div>
+  <div class="opt">
+    <section class="page proposed" id="pg-more-proposed">
+      <div class="body">
+        <div class="rho"><span class="sect">More</span><span class="fig num">32 items · 14 sources · 3 desks</span></div>
+        <div class="cols">
+<section class="dg"><h2 class="dgh">News<span class="n num">20</span></h2>
+<h3 class="sgh">velvetnoise.substack.com<span class="n num">4</span></h3>
+<div class="rw"><span class="rt">what i learned on a creative sabbatical</span><span class="rm num">7 min</span><i></i></div>
+<div class="rw"><span class="rt">the more you write, the more you begin to see</span><span class="rm num">9 min</span><i></i></div>
+<div class="rw"><span class="rt">how to enter side doors</span><span class="rm num">13 min</span><i></i></div>
+<div class="rw"><span class="rt">misery is contagious, but so is joy</span><span class="rm num">10 min</span><i></i></div>
+<h3 class="sgh">switchedonpop.substack.com<span class="n num">4</span></h3>
+<div class="rw"><span class="rt">The Birth of an Anthem: Pete Townshend on &quot;My Generation&quot;</span><span class="rm num">5 min</span><i></i></div>
+<div class="rw"><span class="rt">The 2026 Grammys: &quot;ICE OUT&quot;</span><span class="rm num">7 min</span><i></i></div>
+<div class="rw"><span class="rt">Audrey Hobert: The Art of Observation</span><span class="rm num">12 min</span><i></i></div>
+<div class="rw"><span class="rt">Frank Sinatra Continues to Shape Pop Music</span><span class="rm num">6 min</span><i></i></div>
+<h3 class="sgh">anilist.co<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">anilist.co · 16 titles</span><span class="rm num">1 min</span><i></i></div>
+<h3 class="sgh">arstechnica.com<span class="n num">4</span></h3>
+<div class="rw"><span class="rt">FAA has lifted its third-ever nationwide ground stop</span><span class="rm num">2 min</span><i></i></div>
+<div class="rw"><span class="rt">Microsoft’s global outage may be worse than Amazon&#x27;s or CrowdStrike&#x27;s, expert says</span><span class="rm num">4 min</span><i></i></div>
+<div class="rw"><span class="rt">Windows 0-day dropped by disgruntled researcher hands hackers System rights</span><span class="rm num">3 min</span><i></i></div>
+<div class="rw"><span class="rt">Rocket Report: Starship set for historic test flight; a century of Electron</span><span class="rm num">1 min</span><i></i></div>
+<h3 class="sgh">theankler.substack.com<span class="n num">3</span></h3>
+<div class="rw"><span class="rt">James Murdoch’s Revenge Era; Friedlander’s Amazon No. 2 Emerges</span><span class="rm num">3 min</span><i></i></div>
+<div class="rw"><span class="rt">Para-WB Exec Wars; Wasserman Final Round; Netflix Pod Sellers’ Guide</span><span class="rm num">4 min</span><i></i></div>
+<div class="rw"><span class="rt">8 VCs Bet on Hollywood; TV’s Overall Deals Reboot; ‘Backrooms’ Secrets</span><span class="rm num">3 min</span><i></i></div>
+<h3 class="sgh">anilist.co<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">anilist.co · 15 titles</span><span class="rm num">1 min</span><i></i></div>
+<h3 class="sgh">blackbirdspyplane.com<span class="n num">3</span></h3>
+<div class="rw"><span class="rt">Slurp Mode</span><span class="rm num">6 min</span><i></i></div>
+<div class="rw"><span class="rt">Enough with all these fashion weeks</span><span class="rm num">6 min</span><i></i></div>
+<div class="rw"><span class="rt">What is worth doing in life</span><span class="rm num">10 min</span><i></i></div>
+</section>
+<section class="dg"><h2 class="dgh">Watching<span class="n num">11</span></h2>
+<h3 class="sgh">The Apothecary Diaries Season 3<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">Episode 7</span><span class="rm num"></span><i></i></div>
+<h3 class="sgh">EthosLab<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Hermitcraft S11#7: Pop-Up Conveyor Belts</span><span class="rm num">65 min</span><i></i></div>
+<div class="rw"><span class="rt">Hermitcraft S11#9: Fog Moss Beach</span><span class="rm num">58 min</span><i></i></div>
+<h3 class="sgh">PewDiePie<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Thank you and Goodbye</span><span class="rm num">37 min</span><i></i></div>
+<div class="rw"><span class="rt">I Google Myself..</span><span class="rm num">12 min</span><i></i></div>
+<h3 class="sgh">NASA<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">U.S. Spacewalk Preview News Conference (Oct. 20, 2026)</span><span class="rm num">29 min</span><i></i></div>
+<div class="rw"><span class="rt">MAX POWER: Highlights from NASA’s First-Ever Tech Expo and Air Show</span><span class="rm num">2 min</span><i></i></div>
+<h3 class="sgh">BBC News<span class="n num">2</span></h3>
+<div class="rw"><span class="rt">Copper upgrade work caused nationwide flight suspension, US transport secretary says</span><span class="rm num">1 min</span><i></i></div>
+<div class="rw"><span class="rt">Will Donald Trump fire US Secretary of Defense Pete Hegseth?</span><span class="rm num">22 min</span><i></i></div>
+<h3 class="sgh">Vox<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">Why doctors believed Black people couldn’t get diabetes</span><span class="rm num">2 min</span><i></i></div>
+<h3 class="sgh">Veritasium<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">When you lose weight where does it go?</span><span class="rm num">2 min</span><i></i></div>
+</section>
+<section class="dg"><h2 class="dgh">Long reads<span class="n num">1</span></h2>
+<h3 class="sgh">astralcodexten.com<span class="n num">1</span></h3>
+<div class="rw"><span class="rt">Against Against Handover</span><span class="rm num">19 min</span><i></i></div>
+</section>
+        </div>
+        <div class="foot"><span>How this paper was made · p.&nbsp;13</span><span>■</span></div>
+      </div>
+    </section>
+    <p class="cap"><b>PROPOSED</b>The same grammar at 12.5px on 15px leading, minutes at 11px, a soft hairline under each row, and every source named by its domain so all its rows open their own run (decision 59). A row's minutes are the item's own stated length, so no row prints a dash. The back fills its page from the items the routing already owes — 32 rows on one A4 page, which is the measured capacity at this register; a heavier day turns the page.</p>
+  </div>
+</div>
+</body>
+</html>

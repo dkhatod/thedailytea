@@ -51,6 +51,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 3. Shoot both frames and compare with r10.
 
 ## Progress
+- 2026-11-22 (OakNova, from the r11 baseline): add these. The end block shares the last story's page, and the page prints two folios ('16' and '- 30 -'): `r11-baseline/paper-heavy-2026-11-14-desks-a4-p16.png`. Also 'COVER · QUIET' and 'COVER · RUNDOWN' internal words in the footer.
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.
 

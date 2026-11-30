@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the close, v3</title>
+<!--
+  COVERS3 v3 (fix pass on the AD REJECT of v2). Mockup only. Decision 78: the last word
+  prints ONLY in free lower space on the last story page, never on its own page. One ■ at
+  the foot of the last More page, beside the link to the colophon page (Back2, decision 85);
+  this file no longer draws a colophon record. No reason codes in reader text. "Remember
+  this" is a complete clause of at least eight words and quotes an item the card shows.
+  The phone card is the same card.js component signature.html uses.
+  PENDING:craft1 — no tokens.generated.css in this checkout, so local :root values that
+  match evidence/ad/ad-1.md §system stay until Craft1's token sheet lands (decision 74).
+  Shots: harness-local/review/shots/covers2/. Rules: evidence/end1/rules.md.
+-->
+<link href="fonts.css" rel="stylesheet">
+<script src="card.js" defer></script>
+<style>
+  :root{
+    --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --tint:#e9e2d2;
+    --accent:#876223; --chrome:#1a1e1b; --stage:#c8c2b6;
+    --hair:color-mix(in srgb,var(--ink) 14%,transparent);
+    --mid:color-mix(in srgb,var(--ink) 24%,transparent);
+    --head:color-mix(in srgb,var(--ink) 62%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--text);-webkit-font-smoothing:antialiased}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.45 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar span{max-width:1240px}
+  .rail{padding:30px 24px 12px;border-top:1px solid #9a9489}
+  .head{max-width:1740px;margin:0 auto 20px;display:grid;grid-template-columns:58px 1fr;gap:4px 18px;align-items:baseline}
+  .head .n{font:600 34px/1 var(--display);color:#4b463f;opacity:.55}
+  .head h2{font:600 26px/1.08 var(--display);margin:0;color:#171a18}
+  .head p{grid-column:2;margin:6px 0 0;max-width:118ch;font:400 14px/1.5 var(--text);color:#2b302a}
+  .head p b{font:600 11px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:#33290f;background:#ded3b6;padding:3px 6px 2px;margin-right:8px;vertical-align:1px}
+  .row{display:flex;flex-wrap:wrap;gap:30px 34px;justify-content:center;align-items:flex-start}
+  .item{display:flex;flex-direction:column;gap:10px;max-width:794px}
+  .item--phone{max-width:390px}
+  .note{margin:0;padding:8px 11px;background:#f7f4ec;border-left:3px solid var(--accent);
+    font:400 11.5px/1.5 var(--text);color:#343831}
+  .note b{font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#1b221f;margin-right:7px}
+  .note code{font:400 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#2c332b;overflow-wrap:anywhere}
+  .note .lab{color:#7a3218}
+
+  /* ------------------------------------------------ the page frame */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page--phone{width:390px;height:844px}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .page--phone .body{left:22px;right:22px;top:60px;bottom:34px}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;gap:12px;
+    font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .page--phone .folio{left:22px;right:22px;bottom:18px;font-size:10.5px;letter-spacing:.08em}
+  .pbar{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;
+    background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .pbar b{font:600 14.5px/1 var(--display);color:#f2ede0}
+  .pbar span:last-child{margin-left:auto;font-variant-numeric:lining-nums}
+
+  /* ------------------------------------------------ type */
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label--ink{color:var(--ink-2)}
+  .story h2{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:9px 0 0;text-wrap:balance}
+  .standfirst{font:400 18px/1.5 var(--text);margin:10px 0 0;color:color-mix(in srgb,var(--ink) 88%,transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:6px 0 0;color:var(--ink-2)}
+  .cols2{column-count:2;column-gap:34px;margin-top:14px;padding-top:11px;border-top:1px solid var(--hair)}
+  .cols2 p{font:400 15px/1.54 var(--text);margin:0 0 12px;break-inside:avoid}
+
+  /* the band sits in space already free; it never adds a page */
+  .band{margin-top:14px;flex:1 1 auto;min-height:0;padding-top:13px;border-top:1px solid var(--head);display:flex;flex-direction:column;justify-content:center}
+  .band .label{margin-bottom:9px}
+  .band .q{font:600 56px/1.08 var(--display);letter-spacing:-.018em;margin:0;text-wrap:balance;max-width:27ch}
+  .band .by{font:400 13.5px/1.45 var(--italic);margin:10px 0 0;color:var(--ink-2)}
+  .band .src{font:400 12.5px/1.3 var(--text);margin:5px 0 0;color:color-mix(in srgb,var(--ink) 70%,transparent)}
+  .band--fact{min-height:321px}
+  .band--fact .numeral{font:600 104px/.9 var(--display);letter-spacing:-.035em;margin:0;color:var(--ink)}
+  .band--fact .numeral em{font-style:normal;color:var(--accent)}
+  .band--fact .line{font:400 30px/1.15 var(--light);margin:6px 0 0;max-width:28ch}
+  .band--fact .src{margin-top:14px}
+  .band--fact .verbatim{font:400 12.5px/1.3 var(--text);margin:4px 0 0;color:color-mix(in srgb,var(--ink) 70%,transparent)}
+  .band--picture{min-height:321px;align-items:stretch}
+  .picrow{display:flex;align-items:center;gap:22px}
+  .band--picture .mat{flex:0 0 300px;width:300px;height:300px;background:var(--tint);display:flex;align-items:center;justify-content:center;
+    outline:1px solid var(--mid);outline-offset:-1px}
+  .band--picture .mat img{display:block;width:100%;height:100%;object-fit:contain}
+  .band--picture .cap-art{font:400 12.5px/1.4 var(--text);color:color-mix(in srgb,var(--ink) 74%,transparent);margin:0;max-width:34ch}
+  .page--phone .band .q{font-size:22px;line-height:1.12;max-width:none}
+  .page--phone .band--fact{min-height:270px}
+  .page--phone .band--fact .numeral{font-size:56px}
+  .page--phone .band--fact .line{font-size:23px}
+  .page--phone .band--picture{min-height:250px}
+  .page--phone .picrow{gap:12px}
+  .page--phone .band--picture .mat{flex:0 0 176px;width:176px;height:176px}
+  .page--phone .story h2{font-size:23px;line-height:1.1}
+  .page--phone .standfirst{font-size:17px;line-height:1.56}
+  .page--phone .cols2{column-count:1;column-gap:0}
+  .page--phone .cols2 p{font-size:17px;line-height:1.56}
+
+  /* ------------------------------------------------ More: one end mark */
+  .rehead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-bottom:11px;border-bottom:1px solid var(--head)}
+  .rehead h3{font:600 30px/1.06 var(--display);margin:0}
+  .rehead span{font:400 13.5px/1.45 var(--text);color:var(--ink-2)}
+  .rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .rows li{padding:15px 0 16px;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:baseline}
+  .rows .i{font:600 12px/1 var(--display);color:var(--accent)}
+  .rows .t{font:600 20px/1.16 var(--display);margin:0}
+  .rows .m{font:400 13px/1.35 var(--text);color:color-mix(in srgb,var(--ink) 66%,transparent);margin:4px 0 0}
+  .cols{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;align-content:start}
+  .tombstone{width:20px;height:20px;background:var(--ink);margin-top:auto;flex:0 0 auto}
+  /* the foot of More: the one ■ and the link to the colophon page (decision 85, Back2) */
+  .mfoot{margin-top:auto;padding-top:14px;display:flex;align-items:center;gap:14px}
+  .mfoot .go{font:400 13.5px/1.45 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent);text-decoration:none;
+    border-bottom:1px solid var(--hair);padding-bottom:2px}
+  .page--phone .rows li{padding:14px 0 15px;grid-template-columns:22px minmax(0,1fr);gap:7px}
+  .page--phone .rows .t{font-size:17.5px;line-height:1.18}
+  .page--phone .rows .m{font-size:13px}
+  .page--phone .mfoot{padding-top:12px}
+  .mcont{margin-top:auto;padding-top:12px;font:400 13.5px/1.45 var(--text);
+    color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .page--phone .mfoot .go{font-size:13.5px}
+</style>
+</head>
+<body>
+
+<div class="bar"><b>The Daily Tea</b><span>Ending v3. The last word has no page of its own: quote, fact and picture bands sit in free lower space on the last story page; the no-room case prints nothing. The colophon is its own page (Back2, decision 85) and this file links to it instead of drawing a record. One ■ sits at the foot of More, beside the link. The card at the foot is the shared card.js component.</span></div>
+
+<!-- ============================================================ 1 · BANDS IN FREE SPACE -->
+<div class="rail">
+  <div class="head"><span class="n">1</span><h2>Last word: three bands set into a story page</h2>
+    <p><b>Rule</b>Quote, then picture, then stated fact; exclusions absolute. Flow measures the free field first. Each page below is the last story page with its own words; the band occupies space that was already empty. No display end mark, no page added, no content moved.</p></div>
+  <div class="row">
+
+    <div class="item">
+      <section class="page" id="lw-quote-a4" aria-label="Last story page with a quote band, A4">
+        <div class="body">
+          <article class="story">
+            <p class="label">Last story · Switched On Pop</p>
+            <h2>The Birth of an Anthem: Pete Townshend on “My Generation”</h2>
+            <p class="standfirst">Few songs speak to an entire generation and sit at the intersection of multiple music histories quite like The Who's “My Generation.”</p>
+            <p class="byline">Switched On Pop · 5 min read, as stated</p>
+            <div class="cols2">
+              <p>Unlike many hit songs that emerge from a sudden burst of inspiration, “My Generation” came from what Townshend describes as “a commission” from his audience. After The Who's performance of their first hit “I Can't Explain” at the Goldhawk Club in London, a group of fans approached Townshend with a request: write more songs that expressed their generational experience.</p>
+              <p>“A group of Irish boys and one girl came up and asked if they could speak to me,” Townshend recalls. “They said, 'Listen Pete, we want you to do more songs like “I Can't Explain”.' And I said, 'Why?' And they said, 'Because we really think it's important.'”</p>
+              <p>The final piece came when producer Chris Damp suggested the song needed key changes to avoid becoming monotonous. The result was a track with three modulations, an unusual structure that would later influence artists from Whitney Houston to Beyoncé.</p>
+            </div>
+          </article>
+          <section class="band">
+            <p class="label">Last word · a quote</p>
+            <p class="q">“The success of it really for me as a songwriter was just doing the job that I was born to do and doing it right, and it lasting so long.”</p>
+            <p class="by">Pete Townshend</p>
+            <p class="src">The Birth of an Anthem: Pete Townshend on “My Generation” · Switched On Pop</p>
+          </section>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>10</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.quote{item_id:05c61eab, words:27, by:"Pete Townshend", source_line:"Switched On Pop"}</code> — 56/1.08 Fraunces 600, AD bold #1 applied as the band's display scale. No dark stock: decision 82 reserves near-black for an earned wall. 5 min is a <span class="lab">label</span>. Free field measured ≥ 1/3 of the body; no mark.</p>
+    </div>
+
+    <div class="item">
+      <section class="page" id="lw-fact-a4" aria-label="Last story page with a stated-fact band, A4">
+        <div class="body">
+          <article class="story">
+            <p class="label">Last story · The Verge</p>
+            <h2>America’s air traffic control system couldn’t handle a single bad router</h2>
+            <p class="standfirst">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+            <p class="byline">Darryl Campbell · The Verge</p>
+            <div class="cols2">
+              <p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p>
+              <p>A communications issue with the Federal Aviation Administration was cascading across the country. The pilot didn’t offer much detail except to say that the issue might affect gate access and connecting flights.</p>
+              <p>For Amanda Khera, the timing couldn’t be worse. Her family vacation to a small island off the coast of Belize had already turned into a medical scare when her 22-month-old son Rio developed a high fever and had to be rushed to a local clinic. Exhausted, they were trying to get home to Virginia Beach, Virginia, to see his pediatrician and rest in their own bed. First, they had to connect through Atlanta.</p>
+              <p>“It was honestly pretty scary,” Khera said. “We didn’t know if the pilot was flying blind without any access to the control towers, or if planes would run into each other.”</p>
+            </div>
+          </article>
+          <section class="band band--fact">
+            <p class="label">Last word · a stated fact</p>
+            <p class="numeral">1.5 <em>million</em></p>
+            <p class="line">passengers were stranded.</p>
+            <p class="src">Stated in The Verge, “America’s air traffic control system couldn’t handle a single bad router”</p>
+            <p class="verbatim">Verbatim: “And more than 1.5 million passengers were stranded.”</p>
+          </section>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>10</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.fact{item_id:0acbb4ba, stated_number_id:"1.5 million", block:45}</code> — The number is a verbatim span in the article's prose, not derived from a ledger or a minute count. Poster numeral 88 → 104 px (AD bold move); the field sets its scale and the sentence stays left-aligned under it.</p>
+    </div>
+
+    <div class="item">
+      <section class="page" id="lw-picture-a4" aria-label="Last story page with a picture band, A4">
+        <div class="body">
+          <article class="story">
+            <p class="label">Last story · hnrss / Wired</p>
+            <h2>Nvidia Was in Trouble Before the Jensen Huang Mess</h2>
+            <p class="standfirst">But just as he’s leaving, the company has a growing list of competitors with a range of new, advanced technology breathing down its neck.</p>
+            <p class="byline">Brajeshwar · hnrss</p>
+            <div class="cols2">
+              <p>Nvidia played a key role enabling the AI gold rush thanks in large part to its recently ousted CEO Jensen Huang. Huang was a master of foreseeing technological changes, investing in chips to train AI earlier than most.</p>
+              <p>“Everything sold today was designed two-to-three years ago,” says the CEO of a large AI company, who spoke to WIRED on condition of anonymity to avoid hurting business relationships. Kress, or whoever replaces her permanently, will have to chart the course that the chip industry will take two years from now, the CEO says.</p>
+              <p>Nvidia dominates the market for AI accelerators, capturing 80 percent of sales, according to Silicon Analysis. Longtime nemesis AMD is now making a concerted effort to build competitive AI chips. Its share of the market has crept up from just two percent in 2022 to between 7 and 10 percent in 2026.</p>
+              <p>Big US cloud players—Google, Amazon, and Microsoft—are all developing more specialized chips to power the training and serving of AI models. Each has seen similar gains. These companies are designing their own silicon to reduce costs and to gain some independence from Nvidia.</p>
+            </div>
+          </article>
+          <section class="band band--picture">
+            <p class="label">Last word · a picture</p>
+            <div class="picrow">
+              <div class="mat"><img src="../../../harness-local/review/shots/covers2/assets/chess-whole.webp" data-source-url="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/nvidia-chess.jpg" alt="A green chess piece standing on a chessboard"></div>
+              <p class="cap-art">A chess piece on a green board · “Nvidia Was in Trouble Before the Jensen Huang Mess” · hnrss / Wired. The square frame is the picture's own; no crop.</p>
+            </div>
+          </section>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>10</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.picture{item_id:036820e8, px:[960,960], printed_once:true, whole:true} + band.px{from:246,to:300}</code> — The cached still prints whole on a tint mat, now 246 → 300 px (AD bold move) so the picture holds the field. Its square is a field fit, not a crop; lettered cover art and UI screenshots stay excluded.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 2 · NO ROOM -->
+<div class="rail">
+  <div class="head"><span class="n">2</span><h2>No room: the last story simply ends, and More follows</h2>
+    <p><b>Rule</b>The free field is measured. When it is below one third of the body, no band prints and nothing moves to make one. The reason stays in the reasons payload; the reader sees a complete story page and the next section.</p></div>
+  <div class="row">
+    <div class="item">
+      <section class="page" id="lw-noroom-a4" aria-label="No-room last story page, A4">
+        <div class="body"><article class="story">
+          <p class="label">Last story · The Verge</p>
+          <h2>The OpenAI board member who fired Sam Altman says we still can’t trust AI CEOs</h2>
+          <p class="standfirst">Helen has seen up close what happens when safety commitments run headlong into commercial incentives.</p>
+          <p class="byline">Nilay Patel · The Verge</p>
+          <div class="cols2">
+            <p>Today, I’m talking with Helen Toner, the executive director of the Center for Security and Emerging Technology at Georgetown University. This episode is part two of our series on AI in real life.</p>
+            <p>Helen is a well-known figure in the AI safety and policy community, though she is perhaps best known for having served on the board of OpenAI, when she was one of four board members who voted to fire Sam Altman. That incident, now sometimes referred to as “the blip,” ended with Sam coming back as CEO, Helen resigning, and a new board of directors. OpenAI has since restructured entirely.</p>
+            <p>But it’s worth remembering what Helen and the board were supposed to do: OpenAI’s nonprofit board existed specifically to make sure the company didn’t betray its mission to build safe AI by prioritizing profit and growth over safety. When the board actually tried to pull the lever, that accountability mechanism broke, and here we are.</p>
+            <p>Now, the question of AI safety is everywhere. This summer, AI models from OpenAI and Anthropic broke out of their testing environments and hacked real companies. The CEOs of these frontier labs have since called for a slowdown and asked Washington for help, but the White House’s answer was a voluntary accord — one that relies in part on the kind of board accountability that failed at OpenAI. Anthropic is also about to go public, which will put a whole new set of market pressures on OpenAI’s biggest competitor.</p>
+            <p>Helen has seen up close what happens when safety commitments run headlong into commercial incentives. And as she put it to me, if our hopes for the future depend on any one person being trustworthy, we’re in big trouble.</p>
+            <p>So we talked about what we might do instead: what the labs are actually trying to build, whether AI alignment is a problem that can be solved, and what a smarter approach to AI regulation might look like. That includes how to think about China, which is the issue that looms large in every policy conversation about AI right now — especially now after the Jensen Huang affair. Just for clarity, Helen and I talked before Nvidia opened its investigation and Jensen ultimately resigned, so you won’t hear us talk about that directly.</p>
+          </article></div>
+        <div class="folio"><span>The Daily Tea</span><span>10</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.no_room{free_px:67, need_px:321}</code> — The named lower field is 67 px, below the 321 px one-third floor. Nothing prints; no quote is cut to fit and no line says “the end”. More follows on the next page with the only end mark.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ------------------------------------------------ phone: the same bands measured on the device -->
+<div class="rail">
+  <div class="head"><span class="n">2b</span><h2>The same free-field rule, measured on the phone</h2>
+    <p><b>Rule</b>The phone body is measured on its own page: 22 px sides, 60 px top inset, 48 px reader bar. A band prints only when that page has at least one third of its body free. Titles and bands are set at phone roles, not reduced A4 sizes.</p></div>
+  <div class="row">
+    <div class="item item--phone">
+      <section class="page page--phone" id="lw-quote-phone" aria-label="Last story page with a quote band, phone">
+        <div class="pbar"><b>The Daily Tea</b><span>Weekend</span><span>7 / 9</span></div>
+        <div class="body"><article class="story">
+          <p class="label">Last story · Switched On Pop</p>
+          <h2>The Birth of an Anthem: Pete Townshend on “My Generation”</h2>
+          <p class="standfirst">Few songs speak to an entire generation and sit at the intersection of multiple music histories quite like The Who's “My Generation.”</p>
+          <div class="cols2"><p>“A group of Irish boys and one girl came up and asked if they could speak to me,” Townshend recalls. “They said, 'Listen Pete, we want you to do more songs like “I Can't Explain”.' And I said, 'Why?' And they said, 'Because we really think it's important.'”</p>
+          <p>The final piece came when producer Chris Damp suggested the song needed key changes to avoid becoming monotonous. The result was a track with three modulations, an unusual structure that would later influence artists from Whitney Houston to Beyoncé.</p></div>
+        </article>
+        <section class="band"><p class="label">Last word · a quote</p>
+          <p class="q">“The success of it really for me as a songwriter was just doing the job that I was born to do and doing it right, and it lasting so long.”</p>
+          <p class="by">Pete Townshend</p><p class="src">Switched On Pop · “The Birth of an Anthem”</p></section></div>
+        <div class="folio"><span>The Daily Tea</span><span>7 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.quote{item_id:05c61eab}</code> — Same quote, 22/1.12 at phone role (a device-scale departure named here, not a reduced A4 size). The measured phone field and need are <span class="lab">label</span> figures in this mockup. Page count is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <section class="page page--phone" id="lw-fact-phone" aria-label="Last story page with a fact band, phone">
+        <div class="pbar"><b>The Daily Tea</b><span>Weekend</span><span>7 / 9</span></div>
+        <div class="body"><article class="story">
+          <p class="label">Last story · The Verge</p>
+          <h2>America’s air traffic control system couldn’t handle a single bad router</h2>
+          <p class="standfirst">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers.</p>
+          <div class="cols2"><p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p>
+          <p>“It was honestly pretty scary,” Khera said. “We didn’t know if the pilot was flying blind without any access to the control towers, or if planes would run into each other.”</p></div>
+        </article>
+        <section class="band band--fact"><p class="label">Last word · a stated fact</p>
+          <p class="numeral">1.5 <em>million</em></p><p class="line">passengers were stranded.</p>
+          <p class="src">Stated in The Verge, “America’s air traffic control system couldn’t handle a single bad router”</p></section></div>
+        <div class="folio"><span>The Daily Tea</span><span>7 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.fact{item_id:0acbb4ba, block:45, phone_free_px:310}</code> — Poster numeral 56 px on the phone; the number stays verbatim. Page count is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <section class="page page--phone" id="lw-picture-phone" aria-label="Last story page with a picture band, phone">
+        <div class="pbar"><b>The Daily Tea</b><span>Weekend</span><span>7 / 9</span></div>
+        <div class="body"><article class="story">
+          <p class="label">Last story · hnrss / Wired</p>
+          <h2>Nvidia Was in Trouble Before the Jensen Huang Mess</h2>
+          <p class="standfirst">But just as he’s leaving, the company has a growing list of competitors with a range of new, advanced technology breathing down its neck.</p>
+          <div class="cols2"><p>Nvidia played a key role enabling the AI gold rush thanks in large part to its recently ousted CEO Jensen Huang. Huang was a master of foreseeing technological changes, investing in chips to train AI earlier than most.</p>
+          <p>Nvidia dominates the market for AI accelerators, capturing 80 percent of sales, according to Silicon Analysis.</p></div>
+        </article>
+        <section class="band band--picture"><p class="label">Last word · a picture</p>
+          <div class="picrow"><div class="mat"><img src="../../../harness-local/review/shots/covers2/assets/chess-whole.webp" alt="A green chess piece standing on a chessboard"></div>
+          <p class="cap-art">A chess piece on a green board · “Nvidia Was in Trouble Before the Jensen Huang Mess” · hnrss / Wired.</p></div></section></div>
+        <div class="folio"><span>The Daily Tea</span><span>7 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.picture{item_id:036820e8, whole:true, phone_free_px:300} + band.px{from:150,to:176}</code> — The square stays whole on a tint mat, 150 → 176 px (AD bold move), with one caption line beside it; no phone crop. Page count is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <section class="page page--phone" id="lw-noroom-phone" aria-label="No-room last story page, phone">
+        <div class="pbar"><b>The Daily Tea</b><span>Weekend</span><span>7 / 9</span></div>
+        <div class="body"><article class="story">
+          <p class="label">Last story · The Verge</p>
+          <h2>The OpenAI board member who fired Sam Altman says we still can’t trust AI CEOs</h2>
+          <div class="cols2"><p>Today, I’m talking with Helen Toner, the executive director of the Center for Security and Emerging Technology at Georgetown University. This episode is part two of our series on AI in real life.</p>
+          <p>But it’s worth remembering what Helen and the board were supposed to do: OpenAI’s nonprofit board existed specifically to make sure the company didn’t betray its mission to build safe AI by prioritizing profit and growth over safety. When the board actually tried to pull the lever, that accountability mechanism broke, and here we are.</p>
+          <p>Now, the question of AI safety is everywhere.</p>
+          <p>This interview has been lightly edited for length and clarity.</p>
+          <p>Okay: Helen Toner, the executive director of CSET, on the future of AI safety. Here we go.</p></div>
+        </article></div>
+        <div class="folio"><span>The Daily Tea</span><span>7 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>lastword.no_room{phone_free_px:87, phone_need_px:270}</code> — The named phone field has 87 px free, far below its own 270 px floor. Nothing is cut, moved or invented. Page count is a <span class="lab">label</span>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 3 · MORE AND THE RECORD -->
+<div class="rail">
+  <div class="head"><span class="n">3</span><h2>More carries the one end mark and points to the colophon page</h2>
+    <p><b>Rule</b>More names what did not fit and closes the paper. The ■ is drawn once, at the foot of the last More page, with one quiet link to the colophon page beside it (decision 85: the colophon belongs to Back2 and is its own page). No reason codes in reader text, no second tombstone, no "The end of the edition" line. On the phone every row prints: two pages of five, folios true.</p></div>
+  <div class="row">
+    <div class="item">
+      <section class="page" id="more-a4" aria-label="More, A4">
+        <div class="body">
+          <div class="rehead"><h3>More</h3><span>10 items · no sitting minutes spent</span></div>
+          <ul class="rows">
+            <li><span class="i">01</span><span><p class="t">Nvidia Was in Trouble Before the Jensen Huang Mess</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">02</span><span><p class="t">Preserving 30 years of Salon journalism</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">03</span><span><p class="t">Jensen Huang allies build a “war room” to get him back at Nvidia</p><p class="m">feeds</p></span></li>
+            <li><span class="i">04</span><span><p class="t">The Birth of an Anthem: Pete Townshend on “My Generation”</p><p class="m">Switched On Pop</p></span></li>
+            <li><span class="i">05</span><span><p class="t">America’s air traffic control system couldn’t handle a single bad router</p><p class="m">The Verge</p></span></li>
+            <li><span class="i">06</span><span><p class="t">Apple’s first smart glasses are coming together</p><p class="m">The Verge</p></span></li>
+            <li><span class="i">07</span><span><p class="t">Winemakers are learning that conservation can be good for business</p><p class="m">feeds</p></span></li>
+            <li><span class="i">08</span><span><p class="t">It's always DNS, so why are we running our own?</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">09</span><span><p class="t">Is the AI party over after a week from hell?</p><p class="m">BBC News</p></span></li>
+            <li><span class="i">10</span><span><p class="t">The Secret ThinkPad Powerbutton Code to Bring Dead Laptops Back to Life</p><p class="m">hnrss</p></span></li>
+          </ul>
+          <div class="mfoot"><div class="tombstone" aria-label="End of the paper"></div><a class="go" href="colophon.html">How this paper was made →</a></div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>11</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>more.unpriced{items:10}</code> + <code>foot.link{to:"colophon.html"}</code> — Decision 34: the square is drawn once, here, at the foot of the last More page, and the colophon link sits beside it at 13.5 px muted (AD item 5 / decision 14). 1 px hairlines only; head 30/1.06, rows 20/1.16. Ten real titles; no dashes in place of a value.</p>
+    </div>
+    <div class="item">
+      <section class="page page--phone" id="more-phone" aria-label="More, phone, first page">
+        <div class="pbar"><b>The Daily Tea</b><span>More</span><span>8 / 9</span></div>
+        <div class="body">
+          <div class="rehead"><h3>More</h3><span>10 items · no minutes spent</span></div>
+          <ul class="rows">
+            <li><span class="i">01</span><span><p class="t">Nvidia Was in Trouble Before the Jensen Huang Mess</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">02</span><span><p class="t">Preserving 30 years of Salon journalism</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">03</span><span><p class="t">Jensen Huang allies build a “war room” to get him back at Nvidia</p><p class="m">feeds</p></span></li>
+            <li><span class="i">04</span><span><p class="t">The Birth of an Anthem: Pete Townshend on “My Generation”</p><p class="m">Switched On Pop</p></span></li>
+            <li><span class="i">05</span><span><p class="t">America’s air traffic control system couldn’t handle a single bad router</p><p class="m">The Verge</p></span></li>
+          </ul>
+          <div class="mcont">Continued overleaf · page 9 →</div>
+        </div>
+        <div class="folio"><span>More · The Daily Tea</span><span>8 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>more.paged{page:1, rows:"01-05 of 10", heading:"10 items"}</code> — <em>MUST 2 fix:</em> the phone prints every row. Page 8 of 9 carries rows 01–05; page 9 of 9 carries 06–10 and the one end mark with the colophon link. The head says ten and the reader can count ten. Page numbers are <span class="lab">label</span> values in this mockup; the folios are continuous. The field between row 05 and the foot line (209 px, <span class="lab">label</span>) is the page's named closing air: five rows per device page is the AD's prescription, so the foot line anchors the list instead of the page ending mid-air.</p>
+    </div>
+    <div class="item item--phone">
+      <section class="page page--phone" id="more-phone-2" aria-label="More, phone, second page">
+        <div class="pbar"><b>The Daily Tea</b><span>More</span><span>9 / 9</span></div>
+        <div class="body">
+          <div class="rehead"><h3>More</h3><span>continued</span></div>
+          <ul class="rows">
+            <li><span class="i">06</span><span><p class="t">Apple’s first smart glasses are coming together</p><p class="m">The Verge</p></span></li>
+            <li><span class="i">07</span><span><p class="t">Winemakers are learning that conservation can be good for business</p><p class="m">feeds</p></span></li>
+            <li><span class="i">08</span><span><p class="t">It's always DNS, so why are we running our own?</p><p class="m">hnrss</p></span></li>
+            <li><span class="i">09</span><span><p class="t">Is the AI party over after a week from hell?</p><p class="m">BBC News</p></span></li>
+            <li><span class="i">10</span><span><p class="t">The Secret ThinkPad Powerbutton Code to Bring Dead Laptops Back to Life</p><p class="m">hnrss</p></span></li>
+          </ul>
+          <div class="mfoot"><div class="tombstone" aria-label="End of the paper"></div><a class="go" href="colophon.html">How this paper was made →</a></div>
+        </div>
+        <div class="folio"><span>More · The Daily Tea</span><span>9 / 9</span><span>Weekend</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>more.paged{page:2, rows:"06-10 of 10", mark:true, link:"colophon.html"}</code> — Its 185 px field (<span class="lab">label</span>) is the same named closing air. The last page closes the paper: rows 06–10, the one ■ and one quiet colophon link, on paper role 17.5/1.18. No “The end of the edition”; the ■ is the only mark and it is not a false end (the colophon page follows, owned by Back2).</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 4 · SHARED CARD -->
+<div class="rail">
+  <div class="head"><span class="n">4</span><h2>The card: one component, owned here, used by both mockups</h2>
+    <p><b>Rule</b>The phone opens on the card (decision 79). Rows are 17.5/1.18, the reader bar is 48 px, the top inset is 60 px. “Remember this” is a complete clause of at least eight words, quoted from an item the card shows, and it names that item. Signature.html mounts the poster, type and quiet variants from this same file. All four variants lead with desk rank 1.</p></div>
+  <div class="row">
+    <div class="item item--phone">
+      <div data-card="plain-day"></div>
+      <p class="note"><b>Margin note</b><code>card.plain{lead:rank_1, still:rank_1_own, rows:"News 1-3"} + remember.from_shown{lead}</code> — <em>MUST 1 fix:</em> the card leads with the day's desk rank 1 (the edition lead, 55 min in the record) and prints the three News rows of the same day with their own ranks and minutes. <em>MUST 3 fix:</em> “Remember this” is Helen Toner's own 24-word sentence from that lead, and “where” names the lead on this card. 5 min and 1 of 9 are <span class="lab">label</span> values.</p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

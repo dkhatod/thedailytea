@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Daily Tea — News inside p04-p06 (Craft3 design, revision 2)</title>
+<!--
+  NEWS INSIDE (Craft3, r11, revision 2 after evidence/ad/ad-craft3.md). A4 p04-p06 and the phone
+  paper, from the live day (harness-local/review-dk0392/live-2026-11-16-desks.json + corpus/real/
+  live-2026-11-16.json). Every title, deck, byline, source name, printed minute and picture URL is the
+  source's own. Nothing invented, nothing rewritten.
+  Revision 2 closes the AD's MUSTs: measured frames (3:2 = 306x204, 346x231), the phone keeps every
+  item over four pages, the phone frame carries the 48 px reader bar, content top 60, folio inside and
+  the 14 px page gap with the next page's edge, every blank band is filled with real content, and one
+  source count (the same number on both devices).
+  Bolder moves built: p04's full-measure lead plate with the 42 pt head across the measure; p05's
+  full-width lower band; p06's first row at 20/1.16 and the closing story as the second anchor.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  /* PENDING:craft1 -- provisional values from ad-1 §system (the mockup's own measures).
+     When docs/mockups/curated-edition/tokens.generated.css lands, this block is deleted and
+     the sheet is imported. No value below may stay here as a local :root copy. */
+  :root{
+    --paper:#f2eee4; --stock:#31423a; --chalk:#efe9db; --ink:#1b221f;
+    --accent:#876223; --accent-on-stock:#e0b26a;
+    --rule-hair:color-mix(in srgb,var(--ink) 14%,transparent);
+    --rule:color-mix(in srgb,var(--ink) 24%,transparent);
+    --rule-strong:color-mix(in srgb,var(--ink) 62%,transparent);
+    --muted:color-mix(in srgb,var(--ink) 66%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --stage:#cbc6ba;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--stage);color:var(--ink)}
+  body{font-family:var(--text);-webkit-font-smoothing:antialiased;padding:28px}
+  .wrap{display:flex;flex-wrap:wrap;gap:34px 40px;align-items:flex-start}
+  .sheet{margin:0}
+  .cap{font:600 11px/1.35 var(--display);letter-spacing:.09em;text-transform:uppercase;
+       color:#3d4a43;margin:0 0 9px;max-width:794px}
+  .cap b{color:#16201c}
+
+  /* ---------- A4: 794 x 1123, margins 74, body top 56, bottom 104 ---------- */
+  .page{position:relative;width:794px;height:1123px;overflow:hidden;background:var(--paper);
+        box-shadow:0 10px 26px rgba(0,0,0,.22)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;
+         font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+         color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex:none;
+      padding-bottom:7px;border-bottom:1px solid var(--rule-hair);margin-bottom:16px}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;
+         margin:0;color:var(--accent)}
+  .label--ink{color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .dept{display:flex;align-items:baseline;gap:12px;margin:0 0 18px;flex:none;
+        padding-bottom:9px;border-bottom:1px solid var(--rule-strong)}
+  .dept .dn{font:600 22px/1 var(--display);color:var(--accent)}
+  .dept .dm{font:400 13px/1 var(--text);color:var(--muted)}
+
+  /* type roles: ad-1 §system + decision 77 */
+  .lead{font:600 42px/1.03 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  .mid{font:600 30px/1.06 var(--display);letter-spacing:-.012em;margin:0;text-wrap:balance}
+  .second{font:600 20px/1.16 var(--display);letter-spacing:-.006em;margin:0;text-wrap:balance}
+  .brief{font:600 15.5px/1.15 var(--display);margin:0;text-wrap:balance}
+  .row-h{font:600 14.5px/1.25 var(--display);margin:0}
+  .row-lead{font:600 20px/1.16 var(--display);margin:0;text-wrap:balance}
+  .standfirst{font:400 18px/1.5 var(--text);margin:12px 0 0;
+              color:color-mix(in srgb,var(--ink) 92%,transparent)}
+  .deck{font:400 15px/1.5 var(--text);margin:8px 0 0;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+  .bs{font:400 12px/1.32 var(--text);margin:6px 0 0;color:color-mix(in srgb,var(--ink) 76%,transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:9px 0 0;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+  .meta{font:400 10.5px/1.3 var(--text);margin:6px 0 0;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .kicker{margin:0 0 9px}
+
+  .art{position:relative;margin:0;overflow:hidden;background:color-mix(in srgb,var(--ink) 8%,var(--paper));
+       outline:1px solid var(--rule-hair);outline-offset:-1px;flex:none}
+  .art img{display:block;width:100%;height:100%;object-fit:cover}
+
+  .band2{display:grid;grid-template-columns:306px 306px;column-gap:34px;align-items:start}
+  .band3{display:grid;grid-template-columns:193px 193px 193px;column-gap:33px;align-items:start}
+  .col{min-width:0}
+  .copy2{columns:2;column-gap:34px;font:400 18px/1.5 var(--text);orphans:2;widows:2;
+         color:color-mix(in srgb,var(--ink) 88%,transparent)}
+  .copy2 p{margin:0}
+  .briefs{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;align-content:start}
+  .briefs--3{grid-template-columns:1fr 1fr 1fr;column-gap:33px}
+  .briefs .label{grid-column:1 / -1;margin-bottom:7px}
+  .brief-cell{padding:9px 0 10px;border-top:1px solid var(--rule-hair);min-width:0}
+  .rows{border-top:1px solid var(--rule-hair)}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:baseline;
+       padding:9px 0;border-bottom:1px solid var(--rule-hair)}
+  .row--lead{padding:12px 0 13px}
+  .row .rm{font:400 11px/1.3 var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent);white-space:nowrap}
+  .close{display:grid;grid-template-columns:112px minmax(0,1fr);gap:3px 20px;align-items:start;
+         padding-top:13px;border-top:1px solid var(--rule)}
+  .close .art{grid-row:1 / span 4;width:112px;aspect-ratio:3/2}
+
+  /* ---------- long read ---------- */
+  .op-title{font:600 52px/1.02 var(--display);letter-spacing:-.016em;margin:0;text-wrap:balance}
+  .op-title--crown{font:600 56px/1.02 var(--display);letter-spacing:-.018em;margin:0;text-wrap:balance}
+  .cols{columns:2;column-gap:34px;font:400 15px/1.54 var(--text);orphans:2;widows:2}
+  .cols p{margin:0 0 10px}
+  .cols .art{break-inside:avoid;margin:4px 0 14px}
+  .quote{margin:18px 0 16px;padding:13px 0 12px;border-top:1px solid var(--rule);
+         border-bottom:1px solid var(--rule);break-inside:avoid;
+         font:400 24px/1.14 var(--light);letter-spacing:-.006em;
+         color:color-mix(in srgb,var(--ink) 96%,transparent)}
+  .tail{margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong);
+        font:600 15.5px/1.35 var(--display);letter-spacing:.005em;
+        color:color-mix(in srgb,var(--ink) 80%,transparent)}
+
+  /* ---------- phone: its own paper. 390 x 844, content top 60, 48 px reader bar ---------- */
+  .phonewrap{display:flex;flex-direction:column;gap:14px}
+  .phone{position:relative;width:390px;height:844px;overflow:hidden;background:var(--paper);
+         border:11px solid #0c0e0d;border-radius:30px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
+  .pb{position:absolute;left:0;right:0;top:60px;bottom:66px;padding:0 22px;display:flex;flex-direction:column;overflow:hidden}
+  .pbar{position:absolute;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;
+        justify-content:space-between;padding:0 22px;
+        border-top:1px solid var(--rule-hair);background:var(--paper);
+        font:600 10.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+        color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .pbar .aa{font:600 12px/1 var(--display);letter-spacing:0}
+  .pnext{width:368px;height:120px;overflow:hidden;background:var(--paper);border-radius:0 0 6px 6px;
+         box-shadow:0 6px 14px rgba(0,0,0,.14);position:relative}
+  .pnext h2.p2{font-size:22px;line-height:1.12}
+  .pnext .pn{position:absolute;left:22px;width:324px;top:18px;display:flex;flex-direction:column}
+  .pnext .pgap{position:absolute;left:0;right:0;top:0;height:0;border-top:1px solid var(--rule-hair)}
+  .prh{display:flex;justify-content:space-between;align-items:baseline;flex:none;
+              padding-bottom:8px;border-bottom:1px solid var(--rule-hair);margin-bottom:14px}
+  .plabel{font:600 10.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;
+                 margin:0;color:var(--accent)}
+  h1.ns{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  h1.lr{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  h2.p2{font:600 23px/1.1 var(--display);letter-spacing:-.008em;margin:0;text-wrap:balance}
+  .ph-stand{font:400 17px/1.56 var(--text);margin:10px 0 0;
+                   color:color-mix(in srgb,var(--ink) 90%,transparent)}
+  .ph-byline{font:400 13px/1.35 var(--text);margin:10px 0 0;
+                    color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .ph-caption{font:400 13px/1.35 var(--text);margin:8px 0 0;
+                     color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .ph-copy{font:400 17px/1.56 var(--text);margin:12px 0 0;
+                  color:color-mix(in srgb,var(--ink) 90%,transparent)}
+  .phone .ph-copy p{margin:0 0 12px}
+  .ph-quote{margin:16px 0;padding:12px 0 11px;border-top:1px solid var(--rule);
+                   border-bottom:1px solid var(--rule);
+                   font:400 23px/1.2 var(--light);letter-spacing:-.006em}
+  .ph-tail{margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong);
+                  font:600 15.5px/1.35 var(--display);
+                  color:color-mix(in srgb,var(--ink) 80%,transparent)}
+  .ph-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:baseline;
+                 padding:12px 0;border-top:1px solid var(--rule-hair)}
+  .ph-row h3{font:600 17.5px/1.18 var(--display);margin:0}
+  .ph-row--lead h3{font:600 20px/1.16 var(--display)}
+  .ph-deck{font:400 16px/1.5 var(--text);margin:7px 0 0;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p04 · the briefing — a 646 plate (a 12% crop of a plain frame), the head at 42 across the measure, the lead's own text in two columns</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">News</span><span class="label label--ink">Continued</span></div>
+<p class="dept"><span class="dn">News</span><span class="dm">the day's reporting, from 10 sources</span></p>
+<figure class="art" style="width:646px;aspect-ratio:646/379;margin:0 0 10px"><img src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/MB-ADAS-day-1-of-5.jpg" alt=""></figure>
+<p class="label">Lead · 5 min</p>
+<h1 class="lead" style="margin-top:10px">Mercedes' clever new driving assist handles complex traffic like a champ</h1>
+<p class="standfirst">The point-to-point driver assist is coming to the US and Germany in 2027.</p>
+<p class="byline">Jonathan M. Gitlin · arstechnica.com</p>
+<div class="copy2" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);font-size:15px;line-height:1.54">
+  <p>While most automakers want a reputation associated with safety, Mercedes has long used passive and active technology to do so in its products. It was one of the first OEMs to introduce airbags, then a decade later started adding active safety systems like antilock brakes, electronic stability control, and adaptive cruise control. And so, by giving the car’s electronics the ability to control the brakes, and throttle, we arrive at the first level of assisted driving—called “level 1” in automotive engineerspeak.</p>
+</div>
+<div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--rule)">
+  <p class="label" style="margin-bottom:4px">Also in News · 3</p>
+  <div class="briefs briefs--3" style="margin-top:2px">
+    <div class="brief-cell"><h3 class="brief">Google Maps can now create trip itineraries for you</h3><p class="meta">Emma Roth · theverge.com</p></div>
+    <div class="brief-cell"><h3 class="brief">Apple TV is getting video podcasts you can watch for free</h3><p class="meta">Stevie Bonifield · theverge.com</p></div>
+    <div class="brief-cell"><h3 class="brief">Winudf – DVD / BluRay driver for DOS, Windows 1.x – 3x / 95 / 98 / ME</h3><p class="meta">Oxodao · github.com</p></div>
+  </div>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>4</span><span>News</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p05 · the cast — the story at 30 with its own 3:2 still, the second and an accented block at 20, four briefs on hairlines</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">News</span><span class="label label--ink">Continued</span></div>
+<div class="band2">
+  <div class="col">
+    <figure class="art" style="width:306px;aspect-ratio:640/427;margin:0 0 14px"><img src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Pilots-during-DFW-departure-640x427.jpg" alt=""></figure>
+    <p class="kicker label">The story · 3 min</p>
+    <h2 class="mid">FAA expands AI advice to manage air traffic congestion across entire US airspace</h2>
+    <p class="standfirst" style="font-size:17px">Airlines praised the AI tool, but the air traffic controllers’ union wasn’t involved.</p>
+    <p class="byline">Jeremy Hsu · arstechnica.com</p>
+    <p style="margin:12px 0 0;font:400 15px/1.54 var(--text);color:color-mix(in srgb,var(--ink) 86%,transparent)">The US government has expanded the use of an AI tool for advising air traffic controllers to assist in managing air traffic across the entire national airspace system. Airline executives have voiced support for the rollout, but the US labor union representing air traffic controllers has said it was not involved in designing or testing the AI-driven system.</p>
+    <p style="margin:9px 0 0;font:400 15px/1.54 var(--text);color:color-mix(in srgb,var(--ink) 86%,transparent)">The Federal Aviation Administration (FAA) says the $875 million SMART system has helped reroute 180 flights since being implemented in airspace over Washington, DC, on September 21. The agency claims that this saved an average of 10 minutes per flight and almost 80 gallons of fuel per flight—and it is apparently hoping such results can be replicated nationwide through the expanded deployment.</p>
+  </div>
+  <div class="col">
+    <p class="kicker label">Second</p>
+    <h3 class="second">Windows 0-day dropped by disgruntled researcher hands hackers System rights</h3>
+    <p class="deck">“SignDrop” exploit lets local users gain all-powerful System rights.</p>
+    <p class="byline">Dan Goodin · arstechnica.com</p>
+    <div style="margin-top:16px;padding-top:11px;border-top:1px solid var(--rule)">
+      <p class="kicker label">Also</p>
+      <h3 class="second">Nvidia Was in Trouble Before the Jensen Huang Mess</h3>
+      <p class="deck" style="font-size:13.5px;line-height:1.45">Nvidia played a key role enabling the AI gold rush thanks in large part to its recently ousted CEO Jensen Huang. Huang was a master of foreseeing technological changes, investing in chips to train AI earlier than most.</p>
+      <p class="byline">Brajeshwar · wired.com</p>
+    </div>
+    <div style="margin-top:16px;padding-top:11px;border-top:1px solid var(--rule)">
+      <p class="kicker label">Also</p>
+      <h3 class="second">Microsoft’s global outage may be worse than Amazon's or CrowdStrike's, expert says</h3>
+      <p class="deck" style="font-size:13.5px;line-height:1.45">Governments, hospitals, courts scrambled by global Microsoft outage.</p>
+      <p class="byline">Ashley Belanger · arstechnica.com</p>
+    </div>
+  </div>
+</div>
+<div style="margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong)">
+  <p class="label" style="margin-bottom:6px">Also in News · 4</p>
+  <div class="briefs" style="margin-top:2px;grid-template-columns:1fr 1fr 1fr 1fr;column-gap:24px">
+    <div class="brief-cell"><h3 class="brief">Robert Pattinson is Amazon’s first James Bond</h3><p class="bs">Bond director Denis Villeneuve and Pattinson already worked together in the upcoming Dune: Part Three.</p><p class="meta">Emma Roth · theverge.com</p></div><div class="brief-cell"><h3 class="brief">Millions of Americans are not taking their GLP-1 drugs as prescribed</h3><p class="bs">Cost and access barriers are pushing people to modified use and unapproved versions.</p><p class="meta">Beth Mole · arstechnica.com</p></div><div class="brief-cell"><h3 class="brief">Show HN: OpenTodo – a self-hosted, local-first task manager in one Go binary</h3><p class="bs">OpenTodo is a free, open-source to-do app you run on your own server or have hosted for you. It works on your phone and your computer, even offline, shares lists with your family or your team, and keeps your data with you.</p><p class="meta">pixari8383 · github.com</p></div><div class="brief-cell"><h3 class="brief">It's always DNS, so why are we running our own?</h3><p class="bs">This will be a rollercoaster story on how we ended up replacing Route53 and running our own authoritative DNS server.</p><p class="meta">misker1 · s2.dev</p></div>
+  </div>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>5</span><span>News</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p06 · the rundown — the first item at 20/1.16, sixteen rows at 14.5, the closing story with its picture</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">News</span><span class="label label--ink">The rest of the day</span></div>
+<p class="dept"><span class="dn">Also today</span><span class="dm">17 rows · the rest of the day</span></p>
+<div class="rows"><div class="row row--lead"><span class="row-lead">The Nvidia scandal isn’t slowing down</span><span class="rm">theverge.com</span></div><div class="row"><span class="row-h">Many of Amazon’s Black Friday and Cyber Monday “Deals” Offered No Savings</span><span class="rm">groundworkcollaborative.org</span></div><div class="row"><span class="row-h">It's the end of the world as we know it, per a physicist's 1960 prediction</span><span class="rm">arstechnica.com</span></div><div class="row"><span class="row-h">FAA has lifted its third-ever nationwide ground stop</span><span class="rm">arstechnica.com</span></div><div class="row"><span class="row-h">An overview of Jensen Huang’s messy days</span><span class="rm">theverge.com</span></div><div class="row"><span class="row-h">LG’s budget-friendly B6E OLED TV is up to 50 percent off this weekend</span><span class="rm">theverge.com</span></div><div class="row"><span class="row-h">Rocket Report: Starship set for historic test flight; a century of Electron</span><span class="rm">arstechnica.com</span></div><div class="row"><span class="row-h">Audible is trying to make it easier to find audiobooks you’ll actually like</span><span class="rm">theverge.com</span></div><div class="row"><span class="row-h">Preserving 30 years of Salon journalism</span><span class="rm">archive.org</span></div><div class="row"><span class="row-h">James Murdoch’s Revenge Era; Friedlander’s Amazon No. 2 Emerges</span><span class="rm">theankler.com</span></div><div class="row"><span class="row-h">Para-WB Exec Wars; Wasserman Final Round; Netflix Pod Sellers’ Guide</span><span class="rm">theankler.com</span></div><div class="row"><span class="row-h">8 VCs Bet on Hollywood; TV’s Overall Deals Reboot; ‘Backrooms’ Secrets</span><span class="rm">theankler.com</span></div><div class="row"><span class="row-h">what i learned on a creative sabbatical</span><span class="rm">velvetnoise.substack.com</span></div><div class="row"><span class="row-h">Slurp Mode</span><span class="rm">blackbirdspyplane.com</span></div><div class="row"><span class="row-h">The Birth of an Anthem: Pete Townshend on "My Generation"</span><span class="rm">switchedonpop.substack.com</span></div><div class="row"><span class="row-h">the more you write, the more you begin to see</span><span class="rm">velvetnoise.substack.com</span></div><div class="row"><span class="row-h">How the world’s fires changed while humanity hit pause</span><span class="rm">arstechnica.com</span></div></div>
+<div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)">
+  <p class="kicker label">Closing</p>
+  <div class="close">
+    <figure class="art"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/07/268640_RayBan_Meta_Gen2_AKrales_0038.jpg?quality=90&strip=all&crop=0,0,100,100" alt=""></figure>
+    <h3 class="second">Apple’s first smart glasses are coming together</h3>
+    <p class="bs" style="grid-column:2;font-size:13px">Apple's smart glasses are among the worst-kept secrets in the tech world. Bloomberg's Mark Gurman says the company's first model, which will lack augmented reality features, will be announced at June's WWDC next year. They likely won't ship right away, however, with Gurman saying only that "glasses shipments would begin before the end of the year."</p>
+    <p class="meta" style="grid-column:2">Terrence O’Brien · theverge.com</p>
+  </div>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>6</span><span>News</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p04 · one screen, one dominant</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">News</span><span class="plabel">lead · 5 min</span></div>
+<figure class="art" style="width:346px;aspect-ratio:3000/2001;margin:0 0 13px"><img src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/MB-ADAS-day-1-of-5.jpg" alt=""></figure>
+<h1 class="ns">Mercedes' clever new driving assist handles complex traffic like a champ</h1>
+<p class="ph-stand">The point-to-point driver assist is coming to the US and Germany in 2027.</p>
+<p class="ph-byline">Jonathan M. Gitlin · arstechnica.com</p>
+<div class="ph-copy" style="margin-top:11px"><p>SAN FRANCISCO—When Ars first drove the new Mercedes-Benz CLA last year, the automaker also gave us a sneak preview of its next driver assist. Called Drive Assist Pro, it’s for collaborative partially assisted driving, and from the passenger seat at the time, the demo was impressive.</p></div>
+</div><div class="pbar"><span>4 of 7</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">News</span><span class="plabel">continued</span></div>
+<h2 class="p2">Windows 0-day dropped by disgruntled researcher hands hackers System rights</h2>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p05 · continued: the second, then the story</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">News</span><span class="plabel">continued</span></div>
+<h2 class="p2">Windows 0-day dropped by disgruntled researcher hands hackers System rights</h2>
+<p class="ph-stand">“SignDrop” exploit lets local users gain all-powerful System rights.</p>
+<p class="ph-byline">Dan Goodin · arstechnica.com</p>
+<figure class="art" style="width:346px;aspect-ratio:640/427;margin:14px 0 0"><img src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Pilots-during-DFW-departure-640x427.jpg" alt=""></figure>
+<h2 class="p2" style="margin-top:14px">FAA expands AI advice to manage air traffic congestion across entire US airspace</h2>
+<p class="ph-stand">Airlines praised the AI tool, but the air traffic controllers’ union wasn’t involved.</p>
+<p class="ph-byline">Jeremy Hsu · arstechnica.com</p>
+</div><div class="pbar"><span>5 of 7</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">News</span><span class="plabel">continued</span></div>
+<h2 class="p2">Nvidia Was in Trouble Before the Jensen Huang Mess</h2>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p06 · the rest, at row scale</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">News</span><span class="plabel">the rest</span></div>
+<div class="ph-row ph-row--lead" style=border-top:0><h3>The Nvidia scandal isn’t slowing down</h3><span class="rm">theverge.com</span></div><div class="ph-row"><h3>Many of Amazon’s Black Friday and Cyber Monday “Deals” Offered No Savings</h3><span class="rm">groundworkcollaborative.org</span></div><div class="ph-row"><h3>It's the end of the world as we know it, per a physicist's 1960 prediction</h3><span class="rm">arstechnica.com</span></div><div class="ph-row"><h3>FAA has lifted its third-ever nationwide ground stop</h3><span class="rm">arstechnica.com</span></div><div class="ph-row"><h3>An overview of Jensen Huang’s messy days</h3><span class="rm">theverge.com</span></div><div class="ph-row"><h3>LG’s budget-friendly B6E OLED TV is up to 50 percent off this weekend</h3><span class="rm">theverge.com</span></div><div class="ph-row"><h3>Rocket Report: Starship set for historic test flight; a century of Electron</h3><span class="rm">arstechnica.com</span></div>
+</div><div class="pbar"><span>6 of 7</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">News</span><span class="plabel">the rest</span></div>
+<div class="ph-row" style="border-top:0"><h3>Audible is trying to make it easier to find audiobooks you’ll actually like</h3></div>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p07 · the rest, and the closing story</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">News</span><span class="plabel">the rest</span></div>
+<div class="ph-row ph-row--lead" style=border-top:0><h3>Audible is trying to make it easier to find audiobooks you’ll actually like</h3><span class="rm">theverge.com</span></div><div class="ph-row"><h3>Preserving 30 years of Salon journalism</h3><span class="rm">archive.org</span></div><div class="ph-row"><h3>James Murdoch’s Revenge Era; Friedlander’s Amazon No. 2 Emerges</h3><span class="rm">theankler.com</span></div><div class="ph-row"><h3>Para-WB Exec Wars; Wasserman Final Round; Netflix Pod Sellers’ Guide</h3><span class="rm">theankler.com</span></div><div class="ph-row"><h3>8 VCs Bet on Hollywood; TV’s Overall Deals Reboot; ‘Backrooms’ Secrets</h3><span class="rm">theankler.com</span></div><div class="ph-row"><h3>what i learned on a creative sabbatical</h3><span class="rm">velvetnoise.substack.com</span></div><div class="ph-row"><h3>Slurp Mode</h3><span class="rm">blackbirdspyplane.com</span></div><div class="ph-row"><h3>The Birth of an Anthem: Pete Townshend on "My Generation"</h3><span class="rm">switchedonpop.substack.com</span></div><div class="ph-row"><h3>the more you write, the more you begin to see</h3><span class="rm">velvetnoise.substack.com</span></div>
+</div><div class="pbar"><span>7 of 7</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    
+  </div>
+</figure>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — signature moves, v3</title>
+<!--
+  COVERS3 v3 (fix pass on the AD REJECT of v2). Mockup only. A4 794 x 1123; phone 390 x 844.
+  One card component (card.js) is shared with ending.html v3. Corpus words and cached
+  corpus pictures only. Values: evidence/ad/ad-1.md §system.
+  PENDING:craft1 — docs/mockups/curated-edition/tokens.generated.css does not exist in this
+  checkout, so this file keeps local :root values that match §system. Swap the :root block
+  for one <link> when Craft1's generated token sheet lands (decision 74).
+  Owner decisions applied: 83 (T1 kept, T2 dropped), 84 (C1 as is, C2 dropped), 81 and 79
+  (poster grammar; on the phone the plate is the lead's own whole photograph).
+  Dev-only shots: harness-local/review/shots/covers2/. Rules: evidence/sig1/rules.md.
+-->
+<link href="fonts.css" rel="stylesheet">
+<script src="card.js" defer></script>
+<style>
+  :root{
+    --paper:#f2eee4; --ink:#1b221f; --ink-2:#3b463f; --chalk:#efe9db;
+    --stock:#121614; --accent:#876223; --gold-lit:#e0b26a; --watch:#485399; --watch-lit:#a8aed6;
+    --tint:#e9e2d2; --chrome:#1a1e1b; --stage:#c8c2b6;
+    --hair:color-mix(in srgb,var(--ink) 14%,transparent);
+    --mid:color-mix(in srgb,var(--ink) 24%,transparent);
+    --head:color-mix(in srgb,var(--ink) 62%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.45 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar span{max-width:1240px}
+  .move{padding:32px 24px 10px;border-top:1px solid #9a9489}
+  .mhead{max-width:1740px;margin:0 auto 20px;display:grid;grid-template-columns:58px 1fr;gap:4px 18px;align-items:baseline}
+  .mnum{font:600 34px/1 var(--display);color:#4b463f;opacity:.55}
+  .mname{font:600 26px/1.08 var(--display);margin:0;color:#171a18}
+  .mrule{grid-column:2;margin:6px 0 0;max-width:116ch;font:400 14px/1.5 var(--text);color:#2b302a}
+  .mrule b{font:600 11px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:#33290f;background:#ded3b6;padding:3px 6px 2px;margin-right:8px;vertical-align:1px}
+  .row{display:flex;flex-wrap:wrap;gap:30px 34px;justify-content:center;align-items:flex-start}
+  .item{display:flex;flex-direction:column;gap:10px;max-width:794px}
+  .item--phone{max-width:390px}
+  .note{margin:0;padding:8px 11px;background:#f7f4ec;border-left:3px solid var(--accent);
+    font:400 11.5px/1.5 var(--text);color:#343831}
+  .note b{font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:#1b221f;margin-right:7px}
+  .note code{font:400 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#2c332b;overflow-wrap:anywhere}
+  .note em{font-style:normal;color:#7a3218}
+  .note .lab{color:#7a3218}
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page--phone{width:390px;height:844px}
+  .page--dark{background:var(--stock);color:var(--chalk);--hair:color-mix(in srgb,var(--chalk) 14%,transparent);--mid:color-mix(in srgb,var(--chalk) 24%,transparent);--head:color-mix(in srgb,var(--chalk) 62%,transparent)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .page--phone .body{left:22px;right:22px;top:60px;bottom:48px}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;gap:12px;
+    font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .page--phone .folio{left:22px;right:22px;bottom:17px;font-size:10.5px;letter-spacing:.08em}
+  .page--dark .folio{color:color-mix(in srgb,var(--chalk) 64%,transparent)}
+  .name{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label--quiet{color:var(--ink-2)}
+  .page--dark .label{color:var(--gold-lit)}
+  .pbar{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;
+    background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .pbar b{font:600 14.5px/1 var(--display);color:#f2ede0}
+  .pbar span:last-child{margin-left:auto;font-variant-numeric:lining-nums}
+
+  /* ------------------------------------------------ 1 · POSTER (decision 81) */
+  .poster .bleed{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+  .poster .veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,12,11,.56) 0%,rgba(9,12,11,.06) 24%,rgba(9,12,11,.04) 54%,rgba(9,12,11,.30) 74%)}
+  .poster-ui{position:absolute;inset:0;display:flex;flex-direction:column;color:var(--chalk);padding:40px 58px 0}
+  .poster-ui .name{color:#fff}
+  .pdate{display:flex;justify-content:space-between;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--chalk) 24%,transparent);
+    font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase}
+  .pband{margin:auto -58px 0;background:var(--stock);color:var(--chalk);padding:14px 58px 30px;
+    border-top:1px solid var(--gold-lit);flex:0 0 auto}
+  .pindex{display:flex;flex-direction:column;gap:5px}
+  .prow{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;align-items:baseline;
+    font:400 19px/1.14 var(--text);color:color-mix(in srgb,var(--chalk) 94%,transparent)}
+  .prow i{font:600 12px/1 var(--display);font-style:normal;color:var(--gold-lit)}
+  .pband hr{border:0;border-top:1px solid color-mix(in srgb,var(--chalk) 24%,transparent);margin:11px 0 10px}
+  .pband .kick{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--gold-lit);margin:0 0 6px}
+  .pband h2{font:600 56px/.99 var(--display);letter-spacing:-.014em;margin:0;max-width:24ch;text-wrap:balance}
+  .pband .deck{font:400 18px/1.5 var(--text);margin:8px 0 0;max-width:68ch;color:color-mix(in srgb,var(--chalk) 88%,transparent)}
+  .pband .strap{display:flex;justify-content:space-between;gap:14px;margin-top:10px;padding-top:8px;
+    border-top:1px solid color-mix(in srgb,var(--chalk) 24%,transparent);
+    font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--chalk) 74%,transparent)}
+
+  /* ------------------------------------------------ 2 · OPENING TYPE COVER */
+  .cover{display:flex;flex-direction:column;height:100%;min-height:0}
+  .dateline{display:flex;justify-content:space-between;gap:14px;margin-top:10px;padding-bottom:9px;border-bottom:1px solid var(--hair)}
+  .lead-head{display:flex;flex-direction:column;gap:8px}
+  .lead-head h2{font:600 44px/.99 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance;max-width:22ch}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:var(--ink-2)}
+  .t1 .lead-head h2{font-size:72px;line-height:.99;letter-spacing:-.018em;max-width:none}
+  .t1 .t1body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .t1 .opening{font:400 22px/1.5 var(--text);margin:16px 0 0;color:color-mix(in srgb,var(--ink) 94%,transparent)}
+  .t1 .opening::first-letter{float:left;font:600 96px/.76 var(--mast);color:var(--accent);padding:6px 10px 0 0}
+  .t1 .inside{margin-top:22px;padding:12px 0 0;border-top:1px solid var(--head);display:grid;grid-template-columns:178px minmax(0,1fr);gap:16px;align-items:center}
+  .t1 .inside .big{font:600 64px/.9 var(--display);letter-spacing:-.04em;color:var(--accent)}
+  .t1 .inside h3{font:600 23px/1.1 var(--display);margin:0;text-wrap:balance}
+  .t1 .inside p{font:400 13.5px/1.45 var(--text);margin:5px 0 0;color:var(--ink-2)}
+  .foot-line{display:flex;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--head);margin-top:16px}
+
+  /* ------------------------------------------------ 3 · SCREENING-ROOM WALL */
+  .wall{display:flex;flex-direction:column;height:100%;min-height:0}
+  .dhead{flex:none;padding-top:9px;border-top:1px solid var(--watch-lit)}
+  .dhead h2{font:600 22px/1 var(--display);letter-spacing:0;margin:7px 0 0;color:var(--watch-lit)}
+  .dline{font:400 13px/1.4 var(--text);margin:5px 0 0;color:color-mix(in srgb,var(--chalk) 74%,transparent)}
+  .hero{flex:none;margin-top:13px;display:grid;grid-template-columns:460px minmax(0,1fr);gap:24px;align-items:start}
+  .frame{position:relative;width:460px;aspect-ratio:16/9;overflow:hidden;background:#171c19;
+    display:flex;align-items:center;justify-content:center;outline:1px solid var(--mid);outline-offset:-1px}
+  .frame img{display:block;width:100%;height:100%;object-fit:contain}
+  .play{position:absolute;left:9px;bottom:9px;display:flex;align-items:center;gap:7px;background:#0a0d0be0;color:var(--chalk);
+    padding:4px 8px 4px 6px;font:600 11px/1 var(--display);font-variant-numeric:lining-nums}
+  .play i{width:0;height:0;border-left:8px solid var(--chalk);border-top:5px solid transparent;border-bottom:5px solid transparent;display:block}
+  .hero h3{font:600 27px/1.07 var(--display);letter-spacing:-.008em;margin:7px 0 0;max-width:38ch}
+  .hmeta{font:400 13px/1.35 var(--text);margin:4px 0 0;color:color-mix(in srgb,var(--chalk) 74%,transparent)}
+  .wgrid{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 20px;margin-top:14px}
+  .wcell{min-width:0;display:flex;flex-direction:column}
+  .wcell .thumb{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#171c19;
+    display:flex;align-items:center;justify-content:center;outline:1px solid var(--mid);outline-offset:-1px}
+  .wcell img{display:block;width:100%;height:100%;object-fit:contain}
+  .wcell .play{left:6px;bottom:6px;padding:3px 6px;font-size:10.5px}
+  .wcell .play i{border-left-width:6px;border-top-width:4px;border-bottom-width:4px}
+  .wcell h4{font:600 20px/1.16 var(--display);margin:6px 0 0;text-wrap:balance}
+  .wcell .cm{font:400 13px/1.35 var(--text);margin:3px 0 0;color:color-mix(in srgb,var(--chalk) 70%,transparent)}
+  .wcell--type{border-left:1px solid var(--watch-lit);padding-left:13px;justify-content:space-between}
+  .wcell--type .n{font:600 58px/.85 var(--display);color:var(--watch-lit)}
+  .wcell--type h4{font-size:20px}
+  .wcell--type p{font:400 13px/1.35 var(--text);color:color-mix(in srgb,var(--chalk) 76%,transparent);margin:4px 0 0}
+  /* the phone's coming-up footer card: full measure, one quiet block at the foot */
+  .wfoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--watch-lit)}
+  .wfoot .lab{font:600 10.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--watch-lit);margin:0}
+  .wfoot h4{font:600 17.5px/1.18 var(--display);margin:6px 0 0;text-wrap:balance}
+  .wfoot p{font:400 13px/1.35 var(--text);color:color-mix(in srgb,var(--chalk) 78%,transparent);margin:4px 0 0}
+  .wall .slate{margin-top:auto;padding-top:9px;border-top:1px solid var(--mid);display:flex;justify-content:space-between;gap:12px}
+  .wall .wfoot + .slate{margin-top:12px}
+  .page--phone .dhead h2{font-size:23px;line-height:1.1}
+  .page--phone .hero h3{font-size:23px;max-width:none}
+  .page--phone .hero{margin-top:10px;display:block}
+  .page--phone .frame{width:100%}
+  .page--phone .wgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-top:12px}
+  .page--phone .wcell h4{font-size:17.5px;line-height:1.18}
+  .page--phone .wcell .cm{display:none}
+  .page--phone .wcell--type{padding-left:10px}
+
+  /* ------------------------------------------------ 4 · CALM (two variants) */
+  .calminner{display:flex;flex-direction:column;height:100%;min-height:0}
+  .calminner .dateline{display:flex;justify-content:space-between;gap:14px;margin-top:10px;padding-bottom:9px;border-bottom:1px solid var(--hair)}
+  .c1stage{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:18px;align-items:center}
+  .c1stage .h{font:600 90px/.96 var(--mast);letter-spacing:-.026em;margin:0;max-width:none;text-wrap:balance}
+  .c1stage .numeral{text-align:right;align-self:center}
+  .c1stage .numeral b{display:block;font:600 160px/.76 var(--mast);letter-spacing:-.05em;color:var(--accent)}
+  .c1stage .numeral span{display:block;margin-top:14px;font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+  .calminner .shortlist{list-style:none;margin:20px 0 0;padding:0;border-top:1px solid var(--hair)}
+  .calminner .shortlist li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;
+    border-bottom:1px solid var(--hair);font:400 15.5px/1.15 var(--text)}
+  .calminner .shortlist .n{font:600 12px/1 var(--display);color:var(--accent)}
+  .calminner .shortlist .when{font:600 12px/1 var(--display);color:var(--ink-2);font-variant-numeric:lining-nums}
+  .calminner .closing{display:flex;justify-content:space-between;gap:14px;padding-top:11px;border-top:1px solid var(--head);margin-top:16px}
+  .calminner .closing p{font:400 13.5px/1.45 var(--text);margin:0;max-width:44ch;color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<div class="bar"><b>The Daily Tea</b><span>Covers3 v3 — the owner's picks, fixed. Poster under decision 81 with its guards (specimen of the grammar); one type cover (T1); one calm cover (C1, as is); a plain-frame Screening room. The card leads with desk rank 1 on every day and takes on the earned move. A4 at 794 × 1123; phone card at 390 × 844, one component shared with ending.html. Every printed word and still is from the corpus; departures are named in the margin notes.</span></div>
+
+<!-- ==================================================== 1 · POSTER COVER -->
+<section class="move" id="m-poster">
+  <div class="mhead">
+    <span class="mnum">01</span>
+    <h2 class="mname">Poster cover — full-bleed under the crop exception</h2>
+    <p class="mrule"><b>Earn</b>cover story is desk rank 1, its own still is measured, plain and able to dominate. This page is a specimen of the grammar on live-16's Vulcan still, the one corpus picture with the pixels for it; the plan refuses that item today (rank 158), so no edition ships this page as a cover. The index is an opaque stock strip across the full measure, never a translucent box over the photograph. The strip's head is 56 px.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <section class="page poster" id="poster-a4" aria-label="Poster cover, A4">
+        <img class="bleed" src="../../../harness-local/review/shots/covers2/assets/poster-vulcan.jpg"
+             data-source-url="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304790934.jpg"
+             alt="A Vulcan rocket lifting off beside its launch tower">
+        <div class="veil"></div>
+        <div class="poster-ui">
+          <div><h1 class="name">The Daily Tea</h1>
+            <div class="pdate"><span>Monday 16 November 2026</span><span>The live day · 1</span></div></div>
+          <div class="pband">
+            <div class="pindex">
+              <div class="prow"><i>2</i><span>America’s air traffic control system couldn’t handle a single bad router</span></div>
+              <div class="prow"><i>3</i><span>Jensen Huang might be plotting a return and more of the latest Nvidia drama</span></div>
+            </div>
+            <hr>
+            <p class="kick">The picture leads · News</p>
+            <h2>Vulcan rocket fails, destroying 40 Amazon Leo satellites</h2>
+            <p class="deck">United Launch Alliance (ULA) suffered what is reportedly its first mission failure in its 20-year history, failing to deliver 40 Amazon Leo satellites to orbit.</p>
+            <div class="strap"><span>Terrence O’Brien · theverge.com</span><span>322 items · 44 min read</span></div>
+          </div>
+        </div>
+      </section>
+      <p class="note"><b>Margin note</b><code>signature.poster_cover{item_id:83906f7f…, evidence:{px:[3970,2778], plain:true, long_side:3970, crop_x:0.2525, crop_y:0, subject_inside:true, rank:158, margin:1.00, shape.unmeasured:true}}</code> — Decision 81 guards: plain photograph, long side 3970 ≥ 3000, rocket + tower inside the kept 49.5% width band, horizontal crop 25.25% per side <span class="lab">label</span> (measured for this still, beyond the ordinary 12%). Strip head 44 → 56 px (AD bold move). <em>Specimen only: the engine refuses this item (rank 158 &gt; the lead; margin 1.00 &lt; 1.35; picture does not dominate), and a picture never reorders a desk. In an edition the poster prints on desk rank 1's own still that passes 81; on the phone the plate is rank 1's own whole photograph (no crop, so no 81 question).</em> 44 min read is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <div data-card="poster-day"></div>
+      <p class="note"><b>Margin note</b><code>decision.79{poster_day:"whole_photo_plate", class:rank_1_own_still} + card.same_lead{lead:"The OpenAI board member…"}</code> — <em>MUST 1 fix:</em> the plate is desk rank 1's own photograph, printed whole at full width (no crop, so 81's crop guards do not arise), with the head under it at 30 px (AD bold move; 28 → 30). The lead, the date and the three News rows are the same as the plain card: a picture changes the grammar, never the desk order. If ingest finds rank 1's still too soft to carry the plate, the day's card is PLAIN. The still's px (1840 × 1226) is a measurement of the cached file, not of the engine's record, and 1 of 9 is a <span class="lab">label</span>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================== 2 · OPENING TYPE COVER (T1, decision 83) -->
+<section class="move" id="m-type">
+  <div class="mhead">
+    <span class="mnum">02</span>
+    <h2 class="mname">Opening type cover — T1 display opening (decision 83)</h2>
+    <p class="mrule"><b>Earn</b>no poster still, a lead with ≥ 120 words of its own opening and a stated byline, true counts on a pictureless day. T1 sets the lead at display scale with one paragraph and a three-line drop cap. It never borrows an image. T2 is dropped by the owner; its grammar survives only as the card's quiet line.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <section class="page t1" id="type-t1-a4" aria-label="Opening type cover, T1, A4">
+        <div class="body"><div class="cover">
+          <div><h1 class="name">The Daily Tea</h1>
+            <div class="dateline"><span class="label">Friday 13 November 2026</span><span class="label">The pictureless day · 1</span></div></div>
+          <div class="t1body">
+            <div class="lead-head">
+              <p class="label">Lead · arstechnica.com</p>
+              <h2>Millions of Americans are not taking their GLP‑1 drugs as prescribed</h2>
+              <p class="byline">Beth Mole · arstechnica.com · continues in the reader</p>
+            </div>
+            <p class="opening">GLP‑1 medications are everywhere these days. The peptide-based drugs are both highly effective and wildly popular for diabetes, weight loss and a growing range of connected chronic health conditions, including cardiovascular disease and obstructive sleep apnea. But, amid the boom, the latest data suggests millions of Americans have turned to unapproved versions and are using the potent drugs in ways doctors never intended, raising questions about what that real-world use means for safety and efficacy.</p>
+            <div class="inside"><div class="big">1.5°C</div><div>
+              <p class="label">Inside · another story today</p>
+              <h3>Scientists warn 1.5°C climate change threshold could arrive by 2029</h3>
+              <p>Bob Berwyn, Inside Climate News · arstechnica.com</p>
+            </div></div>
+          </div>
+          <div class="foot-line"><span class="label label--quiet">12 items · arstechnica.com</span><span class="label label--quiet">12 min to read · contents, page 2</span></div>
+        </div></div>
+        <div class="folio"><span>The Daily Tea</span><span>1</span><span>Cover</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>signature.opening_type{item_id:b6b5c33f…, evidence:{opening_words:152, byline:true, pictureless:true, items:12}}</code> — <em>Owner-set departure:</em> lead head 72 px (house cover-lead role 44 px; owner's T1 asks 64–80). Standfirst = the first printed paragraph at 22/1.5 with a three-line drop cap; no second paragraph; the 1.5°C teaser enlarged. 12 min to read is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <div data-card="type-day"></div>
+      <p class="note"><b>Margin note</b><code>decision.79{type_day:"lead_as_display_type", still:none} + card.numeral{px:56}</code> — The type move on the card: no invented still. The 1.5°C plate's numeral goes 45 → 56 px and stacks above its head (AD bold move), so the plate reads as type, not as a picture. “Remember this” is a complete 25-word clause stated in the lead the card shows, and it names that lead. 1 of 9 is a <span class="lab">label</span>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================== 3 · SCREENING-ROOM WALL -->
+<section class="move" id="m-wall">
+  <div class="mhead">
+    <span class="mnum">03</span>
+    <h2 class="mname">Screening-room wall — near-black, plain frames, titles outside</h2>
+    <p class="mrule"><b>Earn</b>Watching desk has ≥ 6 ranked videos, a plain rank-1 still, and ≥ 5 more stills. Frames1 supplies real plain frames for four cells; the two lettered thumbnails print whole on a quiet mat with play mark and length. Titles sit outside the stills, contact-sheet style. 1 px tone rules; desk head 22 px.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <section class="page page--dark" id="wall-a4" aria-label="Screening-room wall, A4">
+        <div class="body"><div class="wall">
+          <div class="dhead"><p class="label">Desk 2 · Screening room</p><h2>Watching</h2>
+            <p class="dline">6 videos · 26 min to watch · 13 items in the day</p></div>
+          <div class="hero"><div class="frame">
+              <img src="../../../harness-local/review/shots/covers2/assets/plain-gorilla.jpg" data-source-url="https://i.ytimg.com/vi/9HVCGJ6Y9Hw/maxres2.jpg" alt="A plain interview frame from inside the gorilla video">
+              <span class="play"><i></i>3:29</span></div>
+            <h3>Is this the world's loneliest gorilla? | BBC News</h3>
+            <p class="hmeta">BBC News · desk rank 1 · 3:29 · plain frame maxres2 (BBC bug only) · whole at 16:9</p></div>
+          <div class="wgrid">
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/plain-gta.jpg" data-source-url="https://i.ytimg.com/vi/U4YMfbuz8Ls/maxres3.jpg" alt="A plain frame from the GTA 6 video"><span class="play"><i></i>5:31</span></div><h4>Even Grand Theft Auto's original creators are waiting to play GTA 6 | BBC News</h4><p class="cm">BBC News · desk rank 2 · plain frame</p></div>
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/plain-golden-record.jpg" data-source-url="https://i.ytimg.com/vi/JvcQti5hfTg/maxres1.jpg" alt="A plain frame from the Golden Record video"><span class="play"><i></i>12:08</span></div><h4>Nasa’s Golden Record: A message to aliens | BBC News</h4><p class="cm">BBC News · desk rank 3 · plain frame</p></div>
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/plain-friendship.jpg" data-source-url="https://i.ytimg.com/vi/P6cKi3Tnfdc/maxres3.jpg" alt="A plain frame from the deep friendships video"><span class="play"><i></i>1:18</span></div><h4>Do men need deep friendships?</h4><p class="cm">Vox · desk rank 4 · plain frame</p></div>
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/lettered-starship-mq.jpg" data-source-url="https://i.ytimg.com/vi/IaZ0LWEYBdo/mqdefault.jpg" alt="The lettered Starship thumbnail, printed whole"><span class="play"><i></i>0:31</span></div><h4>SpaceX catches part of Starship rocket on return to Earth. #SpaceX #US #BBCNews</h4><p class="cm">BBC News · desk rank 5 · lettered, whole on mat</p></div>
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/lettered-climate-mq.jpg" data-source-url="https://i.ytimg.com/vi/6PtU1IhfkpQ/mqdefault.jpg" alt="The lettered climate-thumbnail, printed whole"><span class="play"><i></i>48:08</span></div><h4>Does climate activism need violence? | BBC Radical</h4><p class="cm">BBC News · desk rank 6 · lettered, whole on mat</p></div>
+            <div class="wcell wcell--type"><div class="n">2</div><div><h4>Coming up on your list</h4><p>2 episodes air in the next 7 days. Next: The Apothecary Diaries Season 3, episode 8, Fri 20 Nov · 09:00.</p></div><p class="cm">AniList · listed, not watched</p></div>
+          </div>
+          <div class="slate"><span class="label">Also today · 7 items in More</span><span class="label">Turn to desk 3 →</span></div>
+        </div></div>
+        <div class="folio"><span>Watching · The Daily Tea</span><span>2</span><span>Screening room</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>signature.screening_room{evidence:{videos:6, hero_rank:1, hero_frame:"maxres2:editorial_plain", stills:4, lettered_whole:2, type_cell:1, minutes:26, spoiler_test:"unavailable"}}</code> — Decision 80: plain frames first (Frames1 labels), lettered thumbnails whole on a mat. Decision 82: near-black #121614 on this earned wall alone. Desk head 22/1; rules 1 px at 14/24/62% tones; tile heads 20/1.16. 26 min and 7 in More are <span class="lab">label</span> figures.</p>
+    </div>
+    <div class="item item--phone">
+      <section class="page page--phone page--dark" id="wall-phone" aria-label="Screening-room Watching opener, phone">
+        <div class="pbar"><b>The Daily Tea</b><span>Watching</span><span>2 / 9</span></div>
+        <div class="body"><div class="wall">
+          <div class="dhead"><p class="label">Desk 2 · Screening room</p><h2>Watching</h2>
+            <p class="dline">6 videos · 26 min to watch</p></div>
+          <div class="hero"><div class="frame">
+              <img src="../../../harness-local/review/shots/covers2/assets/plain-gorilla.jpg" alt="A plain frame from inside the gorilla video"><span class="play"><i></i>3:29</span></div>
+            <h3>Is this the world's loneliest gorilla? | BBC News</h3></div>
+          <div class="wgrid">
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/plain-gta.jpg" alt="A plain frame from the GTA 6 video"><span class="play"><i></i>5:31</span></div><h4>Even Grand Theft Auto's original creators are waiting to play GTA 6</h4></div>
+            <div class="wcell"><div class="thumb"><img src="../../../harness-local/review/shots/covers2/assets/plain-friendship.jpg" alt="A plain frame from the friendship video"><span class="play"><i></i>1:18</span></div><h4>Do men need deep friendships?</h4></div>
+          </div>
+          <div class="wfoot">
+            <p class="lab">Coming up on your list</p>
+            <h4>2 episodes air in the next 7 days</h4>
+            <p>Next: The Apothecary Diaries Season 3, episode 8, Fri 20 Nov · 09:00 · AniList, listed, not watched.</p>
+          </div>
+          <div class="slate"><span class="label">6 videos in Watching →</span></div>
+        </div></div>
+        <div class="folio"><span>Watching · The Daily Tea</span><span>2 / 9</span><span>Screening room</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>decision.79{wall:"stays_inside", phone:"watching_opener"} + decision.80{hero_plain:true}</code> — The phone keeps the earned wall as an opener, not a reduced A4 wall. Same plain hero, titles outside, 17.5/1.18 tile heads, 1 px rules, desk head 23/1.1 (AD overrules 22). <em>AD bold move:</em> “Coming up on your list” is a full-width footer card with a 1 px Watching-toned rule, not a third grid cell: the phone's ending gets the measure, not a column. Page count is a <span class="lab">label</span>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================== 4 · CALM COVERS -->
+<section class="move" id="m-calm">
+  <div class="mhead">
+    <span class="mnum">04</span>
+    <h2 class="mname">No move earned — the calm cover, C1, as is (decision 84)</h2>
+    <p class="mrule"><b>Earn none</b>2 videos only, no dominant still, no 120-word opening: <code>signature.none_earned</code>. C1 makes the lead headline the artwork with a drawn date numeral, and its air is the approved departure (cover.calm). C2 is dropped by the owner. The one row left after the repeated lead is removed is the day's rank 2.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <section class="page calm" id="calm-c1-a4" aria-label="Calm cover C1, A4">
+        <div class="body"><div class="calminner">
+          <div><h1 class="name">The Daily Tea</h1>
+            <div class="dateline"><span class="label">Tuesday 10 November 2026</span><span class="label">A short paper · 1</span></div></div>
+          <div class="c1stage">
+            <div><p class="label">Lead · Watching</p><h2 class="h">OpenAI is holding itself accountable after the midterms</h2></div>
+            <div class="numeral"><b>10</b><span>November · Tuesday</span></div>
+          </div>
+          <ul class="shortlist">
+            <li><span class="n">2</span><span>Why the Nvidia spy scandal is so important</span><span class="when">2:15</span></li>
+          </ul>
+          <div class="closing"><p>YouTube · Vox · 2 items · 6 min to watch</p></div>
+        </div></div>
+        <div class="folio"><span>The Daily Tea</span><span>1</span><span>Cover</span></div>
+      </section>
+      <p class="note"><b>Margin note</b><code>signature.none_earned{day:"quiet-2026-11-10", evidence:{videos:2, wall_min:6, poster_can_dominate:false, opening_words:0}} + cover.calm</code> — <em>Owner-set departure:</em> 90 px lead head (owner's C1 asks 90–110; house feature head 30), and the stage air is the named cover.calm field (decision 84). <em>AD item 4:</em> the lead is desk rank 1 (OpenAI, 2:21) and the shortlist no longer repeats it; the remaining row is rank 2 of the same desk, true length from the day's own record. Rows stay at 15.5/1.15 as the owner approved; the AD's 19/1.14 is logged as an option for the owner. The drawn “10” is the date, not a count. No ■ here: the one end mark belongs at the foot of More. 6 min is a <span class="lab">label</span>.</p>
+    </div>
+    <div class="item item--phone">
+      <div data-card="quiet-day"></div>
+      <p class="note"><b>Margin note</b><code>decision.80{quiet_day:"type_led", lettered_still:none} + cover.calm</code> — <em>MUST 4 fix:</em> the quiet card no longer prints a lettered frame on a mat. This day's only still is the item's 480 × 360 lettered hqdefault, so the card prints type-led, like the type day, and the mat fallback is refused until ingest measures <code>picture.no_plain_frame</code> for this video. The remaining lower field is the same named cover.calm air. “Remember this” is a complete 25-word clause stated in the lead above and names it. 1 of 9 is a <span class="lab">label</span>.</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

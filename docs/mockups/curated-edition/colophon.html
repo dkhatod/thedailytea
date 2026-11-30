@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the colophon, with the paper's own figures</title>
+<!--
+  THE COLOPHON (owner decisions 9, 33, 34, 65; ADR-0101 §4-§5). The last page of the paper.
+  Every number here was read off the engine for ONE real day — live-2026-11-16-desks, Weekend,
+  13 pages, composed at 43c545cc by harness-local/agent-workflow/tools/back2/colophon_numbers.py.
+  Nothing is invented. The ledger key that states each figure is printed quietly under it.
+
+  Two variants of the SAME record, so the owner chooses a grammar and not material:
+    A · bars       proportional lengths: the day, the sitting, the reasons, the sources
+    B · units      one mark, one item: the same four figures drawn as countable units
+  Each variant is shown A4 then phone (390 × 844).
+
+  House style, unchanged: back-more.html / desks.html — the page kit's tokens, the static cuts in
+  fonts.css, A4 at 794 × 1123, phone at 390 × 844. No build step, no script, no dependency.
+  The paper prints in one ink on one ground: every figure is black on cream, legible at both sizes.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#60635e;
+    --rule:color-mix(in srgb,var(--ink) 22%,transparent);
+    --rule-strong:color-mix(in srgb,var(--ink) 50%,transparent);
+    --track:color-mix(in srgb,var(--ink) 11%,transparent);
+    --half:color-mix(in srgb,var(--ink) 45%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --caps:"curated-newsreader-600-opsz16",Georgia,"Times New Roman",serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .sheet{display:flex;flex-direction:column;gap:44px;padding:26px 22px 64px;align-items:center}
+  .opt{display:flex;flex-direction:column;gap:10px;max-width:1900px}
+  .pages{display:flex;gap:0;align-items:flex-start}
+  .cap{margin:0;font:400 13.5px/1.45 var(--text);color:#2f322c;max-width:1600px}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px;color:#1b221f}
+
+  /* ---------- the page: two columns of record, then one full-width index, then the foot ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page + .page{box-shadow:-1px 0 0 #0003}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:96px;display:flex;flex-direction:column}
+  .top{display:grid;grid-template-columns:306px 306px;column-gap:34px;align-items:start}
+  .col{min-width:0}
+  .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
+    border-top:1px solid var(--rule-strong);padding-top:9px}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .phone.page{width:390px;height:844px}
+  .phone .body{left:24px;right:24px;top:45px;bottom:50px}
+  .phone .top{display:block}
+  .phone .folio{left:24px;right:24px;bottom:26px}
+
+  /* ---------- type ---------- */
+  h1{margin:0;font:600 26px/1.04 var(--display);letter-spacing:-.012em}
+  .kicker{margin:0;font:600 11px/1.2 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  .lede{font:400 15px/1.34 var(--light);margin:7px 0 0;max-width:31ch}
+  .sect{font:600 15px/1.2 var(--display);margin:17px 0 0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .sect .n{font:400 11px/1.2 var(--text);color:var(--soft);font-variant-numeric:lining-nums;white-space:nowrap}
+  .num{font-variant-numeric:lining-nums tabular-nums}
+  .note{font:400 11px/1.5 var(--text);color:var(--soft);margin:8px 0 0}
+  /* the ledger key that states a figure: quiet, small, lowercase, never a second headline */
+  .keys{display:block;margin-top:3px;font:400 11px/1.5 var(--text);letter-spacing:0;color:var(--soft)}
+  .back{font:600 11px/1.2 var(--caps);letter-spacing:.07em;text-transform:uppercase}
+  .mark{width:9px;height:9px;background:var(--ink);flex:0 0 auto}
+
+  /* ---------- the record: ruled rows ---------- */
+  .rows{list-style:none;margin:5px 0 0;padding:0;border-top:1px solid var(--rule-strong)}
+  .rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;
+    padding:6px 0 6px;border-bottom:1px solid var(--rule)}
+  .rows .k{font:400 12.5px/1.25 var(--text)}
+  .rows .v{font:400 12.5px/1.25 var(--text);text-align:right;white-space:nowrap}
+
+  /* ---------- A · bars ---------- */
+  .fig{margin:0}
+  .brow{display:grid;grid-template-columns:84px minmax(0,1fr) 46px;gap:8px;align-items:center;margin:0 0 4px}
+  .brow .bl{font:600 11px/1.2 var(--caps);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+  .brow .bn{font:400 11px/1.2 var(--text);text-align:right;white-space:nowrap}
+  .track{height:9px;background:var(--track);position:relative}
+  .track i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+  .track i.half{background:var(--half)}
+  .split{display:flex;height:9px;margin:0 0 4px}
+  .split span{height:9px}
+  .split .in{background:var(--ink)}
+  .split .rest{background:var(--track)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:7px 0 0;font:400 11px/1.3 var(--text);color:var(--soft)}
+  .legend i{display:inline-block;width:7px;height:7px;margin-right:4px;vertical-align:-1px}
+  .legend .in i{background:var(--ink)}
+  .legend .more i{background:var(--half)}
+
+  /* the source index: two columns across the foot of the page */
+  .strip{list-style:none;margin:6px 0 0;padding:0;columns:2;column-gap:34px}
+  .strip li{display:grid;grid-template-columns:108px minmax(0,1fr) 26px;gap:8px;align-items:center;
+    padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 9%,transparent);break-inside:avoid}
+  .strip .sn{font:400 11px/1.25 var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .strip .sb{height:5px;display:flex;background:var(--track)}
+  .strip .sb .in{background:var(--ink);height:5px}
+  .strip .sb .more{background:var(--half);height:5px}
+  .strip .sv{font:400 11px/1.2 var(--text);text-align:right}
+  .phone .strip{columns:1}
+
+  /* the reason rows keep the old grammar, with a length where the prose was */
+  .why{list-style:none;margin:5px 0 0;padding:0;border-top:1px solid var(--rule-strong)}
+  .why li{display:grid;grid-template-columns:84px minmax(0,1fr) 24px;gap:8px;align-items:center;
+    padding:5px 0;border-bottom:1px solid var(--rule)}
+  .why .wk{font:600 11px/1.2 var(--caps);letter-spacing:.06em;text-transform:uppercase}
+  .why .wb{height:6px;background:var(--track);position:relative}
+  .why .wb i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+  .why .wn{font:400 11px/1.2 var(--text);text-align:right}
+
+  /* who decided what: the label column is wide enough to never break a word */
+  .chain{list-style:none;margin:5px 0 0;padding:0;border-top:1px solid var(--rule-strong)}
+  .chain li{display:grid;grid-template-columns:106px minmax(0,1fr);gap:8px;align-items:baseline;
+    padding:5px 0;border-bottom:1px solid var(--rule)}
+  .chain .ck{font:600 11px/1.2 var(--caps);letter-spacing:.055em;text-transform:uppercase;white-space:nowrap}
+  .chain .cd{font:400 11px/1.4 var(--text);color:color-mix(in srgb,var(--ink) 82%,transparent)}
+
+  /* ---------- B · units ---------- */
+  .dots{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 0;width:300px}
+  .dots span{width:8px;height:8px;background:var(--ink)}
+  .dots span.half{background:var(--half)}
+  .ticks{display:flex;gap:2px;margin:8px 0 0}
+  .ticks span{width:3px;height:15px;background:var(--track)}
+  .ticks span.on{background:var(--ink)}
+  .ticks span.quarter{background:var(--half)}
+  .sdot{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+  .sdot b{width:4px;height:4px;background:var(--ink);display:block}
+  .sdot b.half{background:var(--half)}
+  .strip--dots li{padding:4px 0}
+  .why--dots .wb{display:flex;gap:2px;align-items:center;background:none}
+  .why--dots .wb b{width:6px;height:6px;background:var(--ink);display:block}
+  .why--dots .wb i{display:none}
+
+  /* ---------- phone ---------- */
+  .phone h1{font-size:21px;line-height:1.06}
+  .phone .lede{font-size:13.5px;max-width:34ch}
+  .phone .brow{grid-template-columns:76px minmax(0,1fr) 44px}
+  .phone .sect{margin-top:12px;font-size:14px}
+  .phone .dots{width:336px}
+  .phone .ticks span{width:3.6px}
+  .phone .rows li{padding:5px 0}
+  .phone .why li{padding:4px 0}
+  .phone .chain li{padding:4px 0}
+  .phone .strip li{padding:2px 0}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>The colophon — the paper's own record, with its own figures. One real day: live-2026-11-16-desks, Weekend, 13 pages, composed at 43c545cc. Every number is a ledger key, printed quietly under the figure it drives. Variant A draws lengths, variant B draws units; each at A4 and phone. The same primitives the flow composes: a bar is a rule, a mark is a rule, a number is text.</span></div>
+
+<div class="sheet">
+
+  <!-- ============================================================ A · bars -->
+  <div class="opt" data-opt="A">
+    <div class="pages">
+      <section class="page" id="pg-colophon-a">
+        <div class="body">
+          <div class="top">
+            <div class="col">
+              <p class="kicker">Weekend · 16 November 2026</p>
+              <h1>How this paper<br>was made</h1>
+              <p class="lede">Every figure on this page is a number the paper kept. Nothing here is estimated after the fact.</p>
+
+              <h2 class="sect">The day<span class="n">322 heard · 75 printed</span></h2>
+              <div class="fig">
+                <div class="brow"><span class="bl">Heard</span>
+                  <span class="track"><i style="width:100%"></i></span>
+                  <span class="bn num">322</span></div>
+                <div class="brow"><span class="bl">Printed</span>
+                  <span class="track"><i style="width:23.3%"></i></span>
+                  <span class="bn num">75</span></div>
+                <div class="brow"><span class="bl">Paper</span>
+                  <span class="track"><i style="width:13.7%"></i></span>
+                  <span class="bn num">44</span></div>
+                <div class="brow"><span class="bl">More</span>
+                  <span class="track"><i style="width:9.6%"></i></span>
+                  <span class="bn num">31</span></div>
+                <p class="note">The paper printed 75 of the day's 322 items: 44 in its pages, 31 on the back.
+                  <span class="keys">edition.items · edition.printed · more.items</span></p>
+              </div>
+
+              <h2 class="sect">The sitting<span class="n">33¼ of 60 min</span></h2>
+              <div class="fig">
+                <div class="split"><span class="in" style="width:55.4%"></span><span class="rest" style="width:44.6%"></span></div>
+                <div class="brow" style="margin-top:6px"><span class="bl">Read</span>
+                  <span class="track"><i style="width:55.4%"></i></span>
+                  <span class="bn num">33¼</span></div>
+                <div class="brow"><span class="bl">Spare</span>
+                  <span class="track"><i class="half" style="width:44.6%"></i></span>
+                  <span class="bn num">26¾</span></div>
+                <p class="note">The editor never prints reading beyond the sitting (decision 61). By desk:
+                  News 31½ min, Long reads 1½ min, and Watching 5 min of running time, which is a label and
+                  not reading.
+                  <span class="keys">edition.read · ledger.sitting · desk.news.printed · desk.long_reads.printed</span></p>
+              </div>
+
+              <h2 class="sect">Why these stories<span class="n">38 reasons</span></h2>
+              <ul class="why">
+                <li><span class="wk">Fit</span><span class="wb"><i style="width:50%"></i></span><span class="wn num">7</span></li>
+                <li><span class="wk">Freshness</span><span class="wb"><i style="width:100%"></i></span><span class="wn num">14</span></li>
+                <li><span class="wk">Preview</span><span class="wb"><i style="width:28.6%"></i></span><span class="wn num">4</span></li>
+                <li><span class="wk">Rarity</span><span class="wb"><i style="width:92.9%"></i></span><span class="wn num">13</span></li>
+              </ul>
+              <p class="note">One reason for each choice, never one line per item. A story may carry more than one.
+                <span class="keys">colophon.reason.fit · .freshness · .preview · .rarity</span></p>
+            </div>
+
+            <div class="col">
+              <h2 class="sect" style="margin-top:0">The paper in your hands<span class="n">Weekend</span></h2>
+              <ul class="rows">
+                <li><span class="k">Printed reading time</span><span class="v num">33¼ min</span></li>
+                <li><span class="k">Pages</span><span class="v num">13</span></li>
+                <li><span class="k">Items printed</span><span class="v num">75</span></li>
+                <li><span class="k">Desks printed</span><span class="v num">3</span></li>
+                <li><span class="k">Sources printed</span><span class="v num">15</span></li>
+              </ul>
+              <p class="note">Minutes are the words this paper prints, not the source's own estimate.
+                <span class="keys">edition.read · edition.pages · edition.printed · edition.desks · colophon.sources</span></p>
+
+              <h2 class="sect">Your settings in force</h2>
+              <ul class="rows">
+                <li><span class="k">Sitting</span><span class="v">long · 60 min</span></li>
+                <li><span class="k">Reading · articles</span><span class="v">read · auto</span></li>
+                <li><span class="k">You follow</span><span class="v">none</span></li>
+              </ul>
+              <p class="note">Memory only takes away. No story is ranked by what you clicked.</p>
+
+              <h2 class="sect">Who decided what</h2>
+              <ul class="chain">
+                <li><span class="ck">Facts</span><span class="cd">measured and quoted the sources; chose nothing</span></li>
+                <li><span class="ck">Editor</span><span class="cd">one ordered set, one reason for each choice</span></li>
+                <li><span class="ck">Art direction</span><span class="cd">one move for this day's shape</span></li>
+                <li><span class="ck">Forms</span><span class="cd">the shape each item can honestly take</span></li>
+                <li><span class="ck">Typeset</span><span class="cd">every line, at the measure of its column</span></li>
+                <li><span class="ck">Flow</span><span class="cd">the pages; the colophon follows More</span></li>
+                <li><span class="ck">Critic</span><span class="cd">the findings, printed here, not hidden</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <h2 class="sect">Where it came from<span class="n">15 sources · 75 items</span></h2>
+          <ul class="strip">
+            <li><span class="sn">steveblank.com</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">13</span></li>
+            <li><span class="sn">theverge.com</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">10</span></li>
+            <li><span class="sn">arstechnica.com</span><span class="sb"><span class="in" style="width:55.6%"></span><span class="more" style="width:44.4%"></span></span><span class="sv num">9</span></li>
+            <li><span class="sn">BBC News</span><span class="sb"><span class="in" style="width:75%"></span><span class="more" style="width:25%"></span></span><span class="sv num">8</span></li>
+            <li><span class="sn">anilist.co</span><span class="sb"><span class="in" style="width:25%"></span><span class="more" style="width:75%"></span></span><span class="sv num">4</span></li>
+            <li><span class="sn">switchedonpop.substack.com</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">4</span></li>
+            <li><span class="sn">theankler.substack.com</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">4</span></li>
+            <li><span class="sn">velvetnoise.substack.com</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">4</span></li>
+            <li><span class="sn">NASA</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">Vox</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">EthosLab</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">PewDiePie</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">Veritasium</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">platformer.news</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">3</span></li>
+            <li><span class="sn">astralcodexten.com</span><span class="sb"><span class="more" style="width:100%"></span></span><span class="sv num">1</span></li>
+          </ul>
+          <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+          <p class="note">A name with no stated publisher prints its domain (decision 59). One bar is one source's
+            items, split between the paper's pages and the back.
+            <span class="keys">colophon.source.&lt;source id&gt; — 15 keys, 75 items</span></p>
+
+          <div class="foot">
+            <span class="back">← Back to More · p. 12</span>
+            <span class="mark" aria-label="end"></span>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span class="num">13</span><span>Colophon</span></div>
+      </section>
+
+      <section class="page phone" id="pg-colophon-a-phone">
+        <div class="body">
+          <div class="top">
+            <div class="col">
+              <p class="kicker">Weekend · 16 November</p>
+              <h1>How this paper was made</h1>
+              <p class="lede">Every figure here is a number the paper kept.</p>
+
+              <h2 class="sect">The day<span class="n">322 heard · 75 printed</span></h2>
+              <div class="fig">
+                <div class="brow"><span class="bl">Heard</span><span class="track"><i style="width:100%"></i></span><span class="bn num">322</span></div>
+                <div class="brow"><span class="bl">Printed</span><span class="track"><i style="width:23.3%"></i></span><span class="bn num">75</span></div>
+                <div class="brow"><span class="bl">Paper</span><span class="track"><i style="width:13.7%"></i></span><span class="bn num">44</span></div>
+                <div class="brow"><span class="bl">More</span><span class="track"><i style="width:9.6%"></i></span><span class="bn num">31</span></div>
+              </div>
+
+              <h2 class="sect">The sitting<span class="n">33¼ of 60 min</span></h2>
+              <div class="fig">
+                <div class="split"><span class="in" style="width:55.4%"></span><span class="rest" style="width:44.6%"></span></div>
+                <div class="brow" style="margin-top:6px"><span class="bl">Read</span><span class="track"><i style="width:55.4%"></i></span><span class="bn num">33¼</span></div>
+                <div class="brow"><span class="bl">Spare</span><span class="track"><i class="half" style="width:44.6%"></i></span><span class="bn num">26¾</span></div>
+              </div>
+
+              <h2 class="sect">Your settings in force</h2>
+              <ul class="rows">
+                <li><span class="k">Sitting</span><span class="v">long · 60 min</span></li>
+                <li><span class="k">You follow</span><span class="v">none</span></li>
+              </ul>
+
+              <h2 class="sect">The paper in your hands</h2>
+              <ul class="rows">
+                <li><span class="k">Printed reading time</span><span class="v num">33¼ min</span></li>
+                <li><span class="k">Pages · items</span><span class="v num">13 · 75</span></li>
+                <li><span class="k">Desks · sources</span><span class="v num">3 · 15</span></li>
+              </ul>
+
+              <h2 class="sect">Where it came from<span class="n">15</span></h2>
+              <ul class="strip">
+                <li><span class="sn">steveblank.com</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">13</span></li>
+                <li><span class="sn">theverge.com</span><span class="sb"><span class="in" style="width:100%"></span></span><span class="sv num">10</span></li>
+                <li><span class="sn">arstechnica.com</span><span class="sb"><span class="in" style="width:55.6%"></span><span class="more" style="width:44.4%"></span></span><span class="sv num">9</span></li>
+                <li><span class="sn">BBC News</span><span class="sb"><span class="in" style="width:75%"></span><span class="more" style="width:25%"></span></span><span class="sv num">8</span></li>
+                <li><span class="sn">anilist.co</span><span class="sb"><span class="in" style="width:25%"></span><span class="more" style="width:75%"></span></span><span class="sv num">4</span></li>
+                <li><span class="sn">10 others</span><span class="sb"><span class="in" style="width:29%"></span><span class="more" style="width:71%"></span></span><span class="sv num">31</span></li>
+              </ul>
+              <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+
+              <h2 class="sect">Why these stories<span class="n">38 reasons</span></h2>
+              <ul class="why">
+                <li><span class="wk">Fit</span><span class="wb"><i style="width:50%"></i></span><span class="wn num">7</span></li>
+                <li><span class="wk">Freshness</span><span class="wb"><i style="width:100%"></i></span><span class="wn num">14</span></li>
+                <li><span class="wk">Preview</span><span class="wb"><i style="width:28.6%"></i></span><span class="wn num">4</span></li>
+                <li><span class="wk">Rarity</span><span class="wb"><i style="width:92.9%"></i></span><span class="wn num">13</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="foot">
+            <span class="back">← Back to More · p. 15</span>
+            <span class="mark" aria-label="end"></span>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span class="num">18</span><span>Colophon</span></div>
+      </section>
+    </div>
+    <p class="cap"><b>A</b>Bars: every figure is a length the reader compares at a glance — the day (322 heard, 75 printed), the sitting (33¼ of 60 min spent), the four reasons that chose the stories, and the 15 sources split between the paper and the back. Each number stands at the right of its own bar, so no bar asks to be measured, and the ledger key that states it sits quietly under the figure. Tradeoff: a bar needs its printed number to be exact, so the page is a table with lengths in it, not a poster.</p>
+  </div>
+
+  <!-- ============================================================ B · units -->
+  <div class="opt" data-opt="B">
+    <div class="pages">
+      <section class="page" id="pg-colophon-b">
+        <div class="body">
+          <div class="top">
+            <div class="col">
+              <p class="kicker">Weekend · 16 November 2026</p>
+              <h1>How this paper<br>was made</h1>
+              <p class="lede">One mark, one item. Every mark below is an item the paper really printed, or really named.</p>
+
+              <h2 class="sect">The day<span class="n">75 marks of 322 heard</span></h2>
+              <div class="dots">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span>
+              </div>
+              <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+              <p class="note">Seventy-five marks: 44 items in the paper's pages, 31 named on the back.
+                <span class="keys">edition.printed · more.items</span></p>
+
+              <h2 class="sect">The sitting<span class="n">33¼ of 60 min</span></h2>
+              <div class="ticks">
+                <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="quarter"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <p class="note">One tick a minute: 33¼ spent of the 60 you chose, 26¾ left. The editor never prints
+                reading beyond the sitting (decision 61). By desk: News 31½, Long reads 1½, Watching a label only.
+                <span class="keys">edition.read · ledger.sitting</span></p>
+
+              <h2 class="sect">Why these stories<span class="n">38 reasons</span></h2>
+              <ul class="why why--dots">
+                <li><span class="wk">Fit</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:50%"></i></span><span class="wn num">7</span></li>
+                <li><span class="wk">Freshness</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:100%"></i></span><span class="wn num">14</span></li>
+                <li><span class="wk">Preview</span><span class="wb"><b></b><b></b><b></b><b></b><i style="width:28.6%"></i></span><span class="wn num">4</span></li>
+                <li><span class="wk">Rarity</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:92.9%"></i></span><span class="wn num">13</span></li>
+              </ul>
+              <p class="note">One reason for each choice, never one line per item.
+                <span class="keys">colophon.reason.fit · .freshness · .preview · .rarity</span></p>
+            </div>
+
+            <div class="col">
+              <h2 class="sect" style="margin-top:0">The paper in your hands<span class="n">Weekend</span></h2>
+              <ul class="rows">
+                <li><span class="k">Printed reading time</span><span class="v num">33¼ min</span></li>
+                <li><span class="k">Pages</span><span class="v num">13</span></li>
+                <li><span class="k">Items printed</span><span class="v num">75</span></li>
+                <li><span class="k">Desks printed</span><span class="v num">3</span></li>
+                <li><span class="k">Sources printed</span><span class="v num">15</span></li>
+              </ul>
+              <p class="note">Minutes are the words this paper prints, not the source's own estimate.
+                <span class="keys">edition.read · edition.printed · edition.desks</span></p>
+
+              <h2 class="sect">Your settings in force</h2>
+              <ul class="rows">
+                <li><span class="k">Sitting</span><span class="v">long · 60 min</span></li>
+                <li><span class="k">Reading · articles</span><span class="v">read · auto</span></li>
+                <li><span class="k">You follow</span><span class="v">none</span></li>
+              </ul>
+              <p class="note">Memory only takes away. No story is ranked by what you clicked.</p>
+
+              <h2 class="sect">Who decided what</h2>
+              <ul class="chain">
+                <li><span class="ck">Facts</span><span class="cd">measured and quoted the sources; chose nothing</span></li>
+                <li><span class="ck">Editor</span><span class="cd">one ordered set, one reason for each choice</span></li>
+                <li><span class="ck">Art direction</span><span class="cd">one move for this day's shape</span></li>
+                <li><span class="ck">Forms</span><span class="cd">the shape each item can honestly take</span></li>
+                <li><span class="ck">Typeset</span><span class="cd">every line, at the measure of its column</span></li>
+                <li><span class="ck">Flow</span><span class="cd">the pages; the colophon follows More</span></li>
+                <li><span class="ck">Critic</span><span class="cd">the findings, printed here, not hidden</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <h2 class="sect">Where it came from<span class="n">15 sources · 75 items</span></h2>
+          <ul class="strip strip--dots">
+            <li><span class="sn">steveblank.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span class="sv num">13</span></li>
+            <li><span class="sn">theverge.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span class="sv num">10</span></li>
+            <li><span class="sn">arstechnica.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">9</span></li>
+            <li><span class="sn">BBC News</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b class="half"></b><b class="half"></b></span><span class="sv num">8</span></li>
+            <li><span class="sn">anilist.co</span><span class="sdot"><b></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">4</span></li>
+            <li><span class="sn">switchedonpop.substack.com</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">4</span></li>
+            <li><span class="sn">theankler.substack.com</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">4</span></li>
+            <li><span class="sn">velvetnoise.substack.com</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">4</span></li>
+            <li><span class="sn">NASA</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">Vox</span><span class="sdot"><b></b><b></b><b></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">EthosLab</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">PewDiePie</span><span class="sdot"><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">Veritasium</span><span class="sdot"><b></b><b></b><b></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">platformer.news</span><span class="sdot"><b></b><b></b><b></b></span><span class="sv num">3</span></li>
+            <li><span class="sn">astralcodexten.com</span><span class="sdot"><b class="half"></b></span><span class="sv num">1</span></li>
+          </ul>
+          <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+          <p class="note">A name with no stated publisher prints its domain (decision 59).
+            <span class="keys">colophon.source.&lt;source id&gt; — 15 keys, 75 items</span></p>
+
+          <div class="foot">
+            <span class="back">← Back to More · p. 12</span>
+            <span class="mark" aria-label="end"></span>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span class="num">13</span><span>Colophon</span></div>
+      </section>
+
+      <section class="page phone" id="pg-colophon-b-phone">
+        <div class="body">
+          <div class="top">
+            <div class="col">
+              <p class="kicker">Weekend · 16 November</p>
+              <h1>How this paper was made</h1>
+              <p class="lede">One mark, one item.</p>
+
+              <h2 class="sect">The day<span class="n">75 of 322 heard</span></h2>
+              <div class="dots">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span><span class="half"></span>
+              </div>
+              <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+
+              <h2 class="sect">The sitting<span class="n">33¼ of 60 min</span></h2>
+              <div class="ticks">
+                <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="quarter"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <h2 class="sect">The paper in your hands</h2>
+              <ul class="rows">
+                <li><span class="k">Printed reading time</span><span class="v num">33¼ min</span></li>
+                <li><span class="k">Pages · items</span><span class="v num">13 · 75</span></li>
+                <li><span class="k">Desks · sources</span><span class="v num">3 · 15</span></li>
+              </ul>
+
+              <h2 class="sect">Why these stories</h2>
+              <ul class="why why--dots">
+                <li><span class="wk">Fit</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:50%"></i></span><span class="wn num">7</span></li>
+                <li><span class="wk">Freshness</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:100%"></i></span><span class="wn num">14</span></li>
+                <li><span class="wk">Rarity</span><span class="wb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><i style="width:92.9%"></i></span><span class="wn num">13</span></li>
+              </ul>
+
+              <h2 class="sect">Where it came from</h2>
+              <ul class="strip strip--dots">
+                <li><span class="sn">steveblank.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span class="sv num">13</span></li>
+                <li><span class="sn">theverge.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span><span class="sv num">10</span></li>
+                <li><span class="sn">arstechnica.com</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">9</span></li>
+                <li><span class="sn">BBC News</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b class="half"></b><b class="half"></b></span><span class="sv num">8</span></li>
+                <li><span class="sn">anilist.co</span><span class="sdot"><b></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">4</span></li>
+                <li><span class="sn">10 others</span><span class="sdot"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b><b class="half"></b></span><span class="sv num">31</span></li>
+              </ul>
+              <p class="legend"><span class="in"><i></i>in the paper 44</span><span class="more"><i></i>in More 31</span></p>
+
+              <h2 class="sect">Who decided what</h2>
+              <ul class="chain">
+                <li><span class="ck">Facts</span><span class="cd">measured and quoted the sources; chose nothing</span></li>
+                <li><span class="ck">Editor</span><span class="cd">one ordered set, one reason for each choice</span></li>
+                <li><span class="ck">Art direction</span><span class="cd">one move for this day's shape</span></li>
+                <li><span class="ck">Critic</span><span class="cd">the findings, printed here, not hidden</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="foot">
+            <span class="back">← Back to More · p. 15</span>
+            <span class="mark" aria-label="end"></span>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span class="num">18</span><span>Colophon</span></div>
+      </section>
+    </div>
+    <p class="cap"><b>B</b>Units: one mark is one item, one tick is one minute. The reader counts the paper the way a printer counts a run: 75 marks (44 in the paper, 31 in More), 33¼ ticks of a 60-minute sitting, 15 sources striped in marks, one mark per reason. Nothing has to be measured against an axis: a reader sees at once that the paper is a small, deliberate part of a large day. Tradeoff: a hundred marks at 8px is texture before it is number, so every figure still prints in words beside it, and the marks cost more room than a bar.</p>
+  </div>
+
+</div>
+</body>
+</html>

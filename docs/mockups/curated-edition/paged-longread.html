@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Daily Tea — long-read opener and body (Craft3 design, revision 2)</title>
+<!--
+  THE LONG READ (Craft3, r11, revision 2 after evidence/ad/ad-craft3.md). A4 p09 A, p09 B, p10,
+  p11 and the phone paper, from the live day (live-2026-11-16-desks + corpus/real/live-2026-11-16.json).
+  Every body paragraph and the pull-quote are the article's own words, whole sentences, nothing rewritten;
+  a page that must be fitted stops at a full stop (the engine's copyfit rule). The tail's figure and
+  words are truth6's.
+  Revision 2 closes the AD's MUSTs: a plain picture at its own aspect instead of the departures board
+  (no screen), the phone keeps every paragraph at 17/1.56 over more pages, the phone frame carries the
+  48 px reader bar, content top 60, folio inside and the 14 px gap with the next page's edge, and every
+  blank band is filled with the article's own text.
+  Bolder moves built: opener A's 62% head rule between plate and title; opener B's 56 pt crown across
+  the 646 measure; the quote at 24 pt in the right column; the tail at 15.5 pt under a 62% rule.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  /* PENDING:craft1 -- provisional values from ad-1 §system (the mockup's own measures).
+     When docs/mockups/curated-edition/tokens.generated.css lands, this block is deleted and
+     the sheet is imported. No value below may stay here as a local :root copy. */
+  :root{
+    --paper:#f2eee4; --stock:#31423a; --chalk:#efe9db; --ink:#1b221f;
+    --accent:#876223; --accent-on-stock:#e0b26a;
+    --rule-hair:color-mix(in srgb,var(--ink) 14%,transparent);
+    --rule:color-mix(in srgb,var(--ink) 24%,transparent);
+    --rule-strong:color-mix(in srgb,var(--ink) 62%,transparent);
+    --muted:color-mix(in srgb,var(--ink) 66%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --stage:#cbc6ba;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--stage);color:var(--ink)}
+  body{font-family:var(--text);-webkit-font-smoothing:antialiased;padding:28px}
+  .wrap{display:flex;flex-wrap:wrap;gap:34px 40px;align-items:flex-start}
+  .sheet{margin:0}
+  .cap{font:600 11px/1.35 var(--display);letter-spacing:.09em;text-transform:uppercase;
+       color:#3d4a43;margin:0 0 9px;max-width:794px}
+  .cap b{color:#16201c}
+
+  /* ---------- A4: 794 x 1123, margins 74, body top 56, bottom 104 ---------- */
+  .page{position:relative;width:794px;height:1123px;overflow:hidden;background:var(--paper);
+        box-shadow:0 10px 26px rgba(0,0,0,.22)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;
+         font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+         color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex:none;
+      padding-bottom:7px;border-bottom:1px solid var(--rule-hair);margin-bottom:16px}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;
+         margin:0;color:var(--accent)}
+  .label--ink{color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .dept{display:flex;align-items:baseline;gap:12px;margin:0 0 18px;flex:none;
+        padding-bottom:9px;border-bottom:1px solid var(--rule-strong)}
+  .dept .dn{font:600 22px/1 var(--display);color:var(--accent)}
+  .dept .dm{font:400 13px/1 var(--text);color:var(--muted)}
+
+  /* type roles: ad-1 §system + decision 77 */
+  .lead{font:600 42px/1.03 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  .mid{font:600 30px/1.06 var(--display);letter-spacing:-.012em;margin:0;text-wrap:balance}
+  .second{font:600 20px/1.16 var(--display);letter-spacing:-.006em;margin:0;text-wrap:balance}
+  .brief{font:600 15.5px/1.15 var(--display);margin:0;text-wrap:balance}
+  .row-h{font:600 14.5px/1.25 var(--display);margin:0}
+  .row-lead{font:600 20px/1.16 var(--display);margin:0;text-wrap:balance}
+  .standfirst{font:400 18px/1.5 var(--text);margin:12px 0 0;
+              color:color-mix(in srgb,var(--ink) 92%,transparent)}
+  .deck{font:400 15px/1.5 var(--text);margin:8px 0 0;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+  .bs{font:400 12px/1.32 var(--text);margin:6px 0 0;color:color-mix(in srgb,var(--ink) 76%,transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:9px 0 0;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+  .meta{font:400 10.5px/1.3 var(--text);margin:6px 0 0;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .kicker{margin:0 0 9px}
+
+  .art{position:relative;margin:0;overflow:hidden;background:color-mix(in srgb,var(--ink) 8%,var(--paper));
+       outline:1px solid var(--rule-hair);outline-offset:-1px;flex:none}
+  .art img{display:block;width:100%;height:100%;object-fit:cover}
+
+  .band2{display:grid;grid-template-columns:306px 306px;column-gap:34px;align-items:start}
+  .band3{display:grid;grid-template-columns:193px 193px 193px;column-gap:33px;align-items:start}
+  .col{min-width:0}
+  .copy2{columns:2;column-gap:34px;font:400 18px/1.5 var(--text);orphans:2;widows:2;
+         color:color-mix(in srgb,var(--ink) 88%,transparent)}
+  .copy2 p{margin:0}
+  .briefs{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;align-content:start}
+  .briefs--3{grid-template-columns:1fr 1fr 1fr;column-gap:33px}
+  .briefs .label{grid-column:1 / -1;margin-bottom:7px}
+  .brief-cell{padding:9px 0 10px;border-top:1px solid var(--rule-hair);min-width:0}
+  .rows{border-top:1px solid var(--rule-hair)}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:baseline;
+       padding:9px 0;border-bottom:1px solid var(--rule-hair)}
+  .row--lead{padding:12px 0 13px}
+  .row .rm{font:400 11px/1.3 var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent);white-space:nowrap}
+  .close{display:grid;grid-template-columns:112px minmax(0,1fr);gap:3px 20px;align-items:start;
+         padding-top:13px;border-top:1px solid var(--rule)}
+  .close .art{grid-row:1 / span 4;width:112px;aspect-ratio:3/2}
+
+  /* ---------- long read ---------- */
+  .op-title{font:600 52px/1.02 var(--display);letter-spacing:-.016em;margin:0;text-wrap:balance}
+  .op-title--crown{font:600 56px/1.02 var(--display);letter-spacing:-.018em;margin:0;text-wrap:balance}
+  .cols{columns:2;column-gap:34px;font:400 15px/1.54 var(--text);orphans:2;widows:2}
+  .cols p{margin:0 0 10px}
+  .cols .art{break-inside:avoid;margin:4px 0 14px}
+  .quote{margin:18px 0 16px;padding:13px 0 12px;border-top:1px solid var(--rule);
+         border-bottom:1px solid var(--rule);break-inside:avoid;
+         font:400 24px/1.14 var(--light);letter-spacing:-.006em;
+         color:color-mix(in srgb,var(--ink) 96%,transparent)}
+  .tail{margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong);
+        font:600 15.5px/1.35 var(--display);letter-spacing:.005em;
+        color:color-mix(in srgb,var(--ink) 80%,transparent)}
+
+  /* ---------- phone: its own paper. 390 x 844, content top 60, 48 px reader bar ---------- */
+  .phonewrap{display:flex;flex-direction:column;gap:14px}
+  .phone{position:relative;width:390px;height:844px;overflow:hidden;background:var(--paper);
+         border:11px solid #0c0e0d;border-radius:30px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
+  .pb{position:absolute;left:0;right:0;top:60px;bottom:66px;padding:0 22px;display:flex;flex-direction:column;overflow:hidden}
+  .pbar{position:absolute;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;
+        justify-content:space-between;padding:0 22px;
+        border-top:1px solid var(--rule-hair);background:var(--paper);
+        font:600 10.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+        color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .pbar .aa{font:600 12px/1 var(--display);letter-spacing:0}
+  .pnext{width:368px;height:120px;overflow:hidden;background:var(--paper);border-radius:0 0 6px 6px;
+         box-shadow:0 6px 14px rgba(0,0,0,.14);position:relative}
+  .pnext h2.p2{font-size:22px;line-height:1.12}
+  .pnext .pn{position:absolute;left:22px;width:324px;top:18px;display:flex;flex-direction:column}
+  .pnext .pgap{position:absolute;left:0;right:0;top:0;height:0;border-top:1px solid var(--rule-hair)}
+  .prh{display:flex;justify-content:space-between;align-items:baseline;flex:none;
+              padding-bottom:8px;border-bottom:1px solid var(--rule-hair);margin-bottom:14px}
+  .plabel{font:600 10.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;
+                 margin:0;color:var(--accent)}
+  h1.ns{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  h1.lr{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  h2.p2{font:600 23px/1.1 var(--display);letter-spacing:-.008em;margin:0;text-wrap:balance}
+  .ph-stand{font:400 17px/1.56 var(--text);margin:10px 0 0;
+                   color:color-mix(in srgb,var(--ink) 90%,transparent)}
+  .ph-byline{font:400 13px/1.35 var(--text);margin:10px 0 0;
+                    color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .ph-caption{font:400 13px/1.35 var(--text);margin:8px 0 0;
+                     color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .ph-copy{font:400 17px/1.56 var(--text);margin:12px 0 0;
+                  color:color-mix(in srgb,var(--ink) 90%,transparent)}
+  .phone .ph-copy p{margin:0 0 12px}
+  .ph-quote{margin:16px 0;padding:12px 0 11px;border-top:1px solid var(--rule);
+                   border-bottom:1px solid var(--rule);
+                   font:400 23px/1.2 var(--light);letter-spacing:-.006em}
+  .ph-tail{margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong);
+                  font:600 15.5px/1.35 var(--display);
+                  color:color-mix(in srgb,var(--ink) 80%,transparent)}
+  .ph-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:baseline;
+                 padding:12px 0;border-top:1px solid var(--rule-hair)}
+  .ph-row h3{font:600 17.5px/1.18 var(--display);margin:0}
+  .ph-row--lead h3{font:600 20px/1.16 var(--display)}
+  .ph-deck{font:400 16px/1.5 var(--text);margin:7px 0 0;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p09 · opener A, the plate — a plain 646 plate, a 62% head rule, the title at 52, the roman standfirst at 20/1.45, the read's own text below</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">Long reads</span><span class="label label--ink">The lead</span></div>
+<figure class="art" style="width:646px;aspect-ratio:2400/1586;margin:0 0 0"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305020762.jpg?quality=90&strip=all&crop=0%2C0.59288537549407%2C100%2C98.814229249012&w=2400" alt=""></figure>
+<div style="border-top:1px solid var(--rule-strong);margin-top:14px;padding-top:12px">
+  <p class="label">Lead · 8 min</p>
+  <h1 class="op-title" style="margin-top:10px">America’s air traffic control system couldn’t handle a single bad router</h1>
+  <p class="op-stand">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+  <p class="op-byline">Darryl Campbell · theverge.com</p>
+</div>
+<div style="columns:2;column-gap:34px;margin-top:10px;padding-top:11px;border-top:1px solid var(--rule);
+            font:400 15px/1.5 var(--text)">
+  <p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p><p>A communications issue with the Federal Aviation Administration was cascading across the country. The pilot didn’t offer much detail except to say that the issue might affect gate access and connecting flights.</p><p>For Amanda Khera, the timing couldn’t be worse. Her family vacation to a small island off the coast of Belize had already turned into a medical scare when her 22-month-old son Rio developed a high fever and had to be rushed to a local clinic. Exhausted, they were trying to get home to Virginia Beach, Virginia, to see his pediatrician and rest in their own bed. First, they had to connect through Atlanta.</p>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>9</span><span>Long reads</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p09 · opener B, the crown — the 56 pt title across the measure, the standfirst and text left, the picture and text right</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">Long reads</span><span class="label label--ink">The lead</span></div>
+<p class="label">Lead · 8 min</p>
+<h1 class="op-title--crown" style="margin-top:10px">America’s air traffic control system couldn’t handle a single bad router</h1>
+<div style="display:grid;grid-template-columns:306px 306px;column-gap:34px;align-items:start;margin-top:18px">
+  <div>
+    <p class="op-stand" style="margin-top:0">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+    <p class="op-byline">Darryl Campbell · theverge.com</p>
+    <div style="columns:1;margin-top:14px;font:400 15px/1.54 var(--text)">
+      <p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p><p>A communications issue with the Federal Aviation Administration was cascading across the country. The pilot didn’t offer much detail except to say that the issue might affect gate access and connecting flights.</p><p>For Amanda Khera, the timing couldn’t be worse. Her family vacation to a small island off the coast of Belize had already turned into a medical scare when her 22-month-old son Rio developed a high fever and had to be rushed to a local clinic. Exhausted, they were trying to get home to Virginia Beach, Virginia, to see his pediatrician and rest in their own bed. First, they had to connect through Atlanta.</p>
+    </div>
+  </div>
+  <div>
+    <figure class="art" style="width:306px;aspect-ratio:2400/1586"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305020762.jpg?quality=90&strip=all&crop=0%2C0.59288537549407%2C100%2C98.814229249012&w=2400" alt=""></figure>
+    <div style="columns:1;margin-top:13px;font:400 15px/1.54 var(--text)">
+      <p>“It was honestly pretty scary,” Khera said. “We didn’t know if the pilot was flying blind without any access to the control towers, or if planes would run into each other.”</p><p>She had every right to be scared. She didn’t know what was going on in the cockpit or on the ground. She had no idea that pilots are trained to follow strict procedures that minimize safety risks during major air traffic control outages. All she knew was that several recent incidents, including a midair collision over Reagan National Airport in 2025 that killed 67 people, have called into question the safety of America’s skies. So she spent the rest of the descent looking out the window for nearby aircraft.</p>
+    </div>
+  </div>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>9</span><span>Long reads</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p10 · body 1 — a plain picture break across the measure, two columns at 15/1.54, the verbatim quote at 24 pt with 24% rules in the right column</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">Long reads</span><span class="label label--ink">Continued from page 9</span></div>
+<figure class="art" style="width:646px;aspect-ratio:2400/1600;margin:0 0 16px"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305012177.jpg?quality=90&strip=all&crop=0%2C0%2C100%2C100&w=2400" alt=""></figure>
+<div class="band2" style="font:400 15px/1.54 var(--text)">
+  <div class="col"><p>She had every right to be scared. She didn’t know what was going on in the cockpit or on the ground. She had no idea that pilots are trained to follow strict procedures that minimize safety risks during major air traffic control outages. All she knew was that several recent incidents, including a midair collision over Reagan National Airport in 2025 that killed 67 people, have called into question the safety of America’s skies. So she spent the rest of the descent looking out the window for nearby aircraft.</p><p>Her flight landed safely. But she deplaned into a terminal frozen in place. More than 600 flights out of Atlanta, including their connection to Norfolk, had been canceled. And no one knew when they would be able to take off because every flight across the United States had been grounded.</p></div>
+  <div class="col"><blockquote class="quote">“We didn’t know if the pilot was flying blind without any access to the control towers, or if planes would run into each other.”</blockquote><p>“We’re 11,000 [feet] over Grand Rapids airport, about nine miles to the west,” said the pilot of Allegiant Flight 547, his transmission already becoming garbled. “Unable to get… contact… approach on any [frequency].”</p><p>Four minutes later, controllers at Quad Cities Airport in Moline, Illinois, reported similar issues across the region.</p></div>
+</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>10</span><span>Long reads</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>A4 · p11 · body 2 — the columns close, and the tail at 15.5 pt under a 62% rule (the board photo is omitted: it reads as a screen)</b></figcaption>
+  <div class="page">
+    <div class="body">
+<div class="rh"><span class="label label--ink">Long reads</span><span class="label label--ink">Continued from page 10</span></div>
+<div class="band2" style="font:400 15px/1.54 var(--text)">
+  <div class="col">
+    <p>On Friday, November 13, the nation’s air traffic control system began to fail. Around 3:15PM ET, pilots and air traffic controllers in the Midwest started reporting difficulty communicating with each other over the radio.</p><p>With communication outages spreading around the country, the FAA issued a nationwide ground stop at 3:54PM ET “due to extraordinary circumstances and for reasons of safety.” From that moment on, no airplanes were allowed to take off in US airspace.</p><p>Like so many of the safety incidents that have plagued the air traffic control system over the last few years, this latest failure began with a fragile and outdated piece of FAA infrastructure. In this case, according to the agency, the faulty system was the FAA Telecommunications Infrastructure, or FTI.</p><p>Built by defense giant L3Harris in the early 2000s, FTI is the data backbone of the entire air traffic control system. It links more than 4,400 aviation facilities and carries the voice and radar data controllers rely on to keep planes separated, bridging the gap between the FAA’s legacy phone-based transmission systems and modern,Internet Protocol-based ones.</p><p>Most modern communications apps are built to compensate for packet loss. FaceTime, for example, will blur the video or switch to audio-only to preserve the connection.</p><p>“We sometimes call this a cascading failure, meaning that one failed device can cause nearby devices to fail, and so on,” explained Hou.</p>
+  </div>
+  <div class="col">
+    <p>FTI is scheduled to be replaced in 2028. Until then, L3Harris must make incremental upgrades to keep FTI operational.</p><p>One of these upgrades accidentally brought down the entire system, according to The Wall Street Journal. Early in the day, L3Harris contractors replaced an old wired telephone switch with a new fiber data router at the FAA radio facility in El Dorado, Arkansas. Once activated, however, the router began to flood the network with hundreds of connection attempts every second.</p><p>This may have added enough extra load to the system to degrade the whole network’s performance, according to I-Hong Hou, professor of electrical and computer engineering at Texas A&amp;M University.</p><p>Hou explained that telecom networks break pieces of information — radio transmissions or radar coordinates, for example — into data packets small enough to be transmitted over the network and reassembled at the other end.</p><p>“Many NAS [National Air Space] applications … require a highly reliable synchronization source with exceptional stability,” according to FAA technical documentation, which warns that instability may cause widespread failure of critical systems.</p>
+  </div>
+</div>
+<div class="tail">3 min more in Reader View</div>
+</div>
+    <div class="folio"><span>The Daily Tea</span><span>11</span><span>Long reads</span></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p09 · opener A — the plate, the byline as its caption, then the first passage</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">lead · 8 min</span></div>
+<figure class="art" style="width:346px;aspect-ratio:2400/1586;margin:0 0 0"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305020762.jpg?quality=90&strip=all&crop=0%2C0.59288537549407%2C100%2C98.814229249012&w=2400" alt=""></figure>
+<p class="ph-caption">Darryl Campbell · theverge.com</p>
+<h1 class="lr" style="margin-top:12px">America’s air traffic control system couldn’t handle a single bad router</h1>
+<p class="ph-stand">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+<div class="ph-copy" style="margin-top:10px"><p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p></div>
+</div><div class="pbar"><span>9 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0;font-size:17px;line-height:1.56">A communications issue with the Federal Aviation Administration was cascading across the country.</p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p09 · opener B — the type-led opener, whole and unclipped</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">lead · 8 min</span></div>
+<h1 class="lr">America’s air traffic control system couldn’t handle a single bad router</h1>
+<p class="ph-stand">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+<p class="ph-byline">Darryl Campbell · theverge.com</p>
+<div class="ph-copy" style="margin-top:10px"><p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong.</p><p>A communications issue with the Federal Aviation Administration was cascading across the country.</p><p>For Amanda Khera, the timing couldn’t be worse.</p><p>“It was honestly pretty scary,” Khera said.</p></div>
+</div><div class="pbar"><span>9 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0;font-size:17px;line-height:1.56">“It was honestly pretty scary,” Khera said.</p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p10 · body 1 — the picture break and the quote at 23/1.2</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<figure class="art" style="width:346px;aspect-ratio:2400/1600;margin:0 0 12px"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2305012177.jpg?quality=90&strip=all&crop=0%2C0%2C100%2C100&w=2400" alt=""></figure>
+<div class="ph-copy" style="margin-top:0"><p>She had every right to be scared. She didn’t know what was going on in the cockpit or on the ground. She had no idea that pilots are trained to follow strict procedures that minimize safety risks during major air traffic control outages. All she knew was that several recent incidents, including a midair collision over Reagan National Airport in 2025 that killed 67 people, have called into question the safety of America’s skies. So she spent the rest of the descent looking out the window for nearby aircraft.</p></div>
+<div class="ph-quote">“We didn’t know if the pilot was flying blind without any access to the control towers, or if planes would run into each other.”</div>
+</div><div class="pbar"><span>10 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0"><p>Her flight landed safely.</p></p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p11 · body 2</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<div class="ph-copy" style="margin-top:0"><p>Her flight landed safely. But she deplaned into a terminal frozen in place. More than 600 flights out of Atlanta, including their connection to Norfolk, had been canceled. And no one knew when they would be able to take off because every flight across the United States had been grounded.</p><p>On Friday, November 13, the nation’s air traffic control system began to fail. Around 3:15PM ET, pilots and air traffic controllers in the Midwest started reporting difficulty communicating with each other over the radio.</p></div>
+</div><div class="pbar"><span>11 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0"><p>“We’re 11,000 [feet] over Grand Rapids airport, about nine miles to the west,” said the pilot of Allegiant Flight 547, his transmission already becoming garbled.</p></p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p12 · body 3</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<div class="ph-copy" style="margin-top:0"><p>“We’re 11,000 [feet] over Grand Rapids airport, about nine miles to the west,” said the pilot of Allegiant Flight 547, his transmission already becoming garbled. “Unable to get… contact… approach on any [frequency].”</p><p>Four minutes later, controllers at Quad Cities Airport in Moline, Illinois, reported similar issues across the region.</p><p>“We’re dealing with some communication issues on a larger scale than we initially anticipated,” said one. “It sounds like Chicago Approach is going ATC zero, so it might be worse than we initially thought. We thought it was just here.”</p><p>With communication outages spreading around the country, the FAA issued a nationwide ground stop at 3:54PM ET “due to extraordinary circumstances and for reasons of safety.” From that moment on, no airplanes were allowed to take off in US airspace.</p></div>
+</div><div class="pbar"><span>12 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0"><p>With communication outages spreading around the country, the FAA issued a nationwide ground stop at 3:54PM ET “due to extraordinary circumstances and for reasons of safety.” From that moment on, no airplanes were allowed to take off in US airspace.</p></p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p13 · body 4 — the column picture</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<div class="ph-copy" style="margin-top:0"><p>Like so many of the safety incidents that have plagued the air traffic control system over the last few years, this latest failure began with a fragile and outdated piece of FAA infrastructure. In this case, according to the agency, the faulty system was the FAA Telecommunications Infrastructure, or FTI.</p><p>Built by defense giant L3Harris in the early 2000s, FTI is the data backbone of the entire air traffic control system. It links more than 4,400 aviation facilities and carries the voice and radar data controllers rely on to keep planes separated, bridging the gap between the FAA’s legacy phone-based transmission systems and modern,Internet Protocol-based ones.</p></div>
+</div><div class="pbar"><span>13 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    <div class="pnext"><div class="pgap"></div><div class="pn">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<p class="ph-copy" style="margin-top:0"><p>Built by defense giant L3Harris in the early 2000s, FTI is the data backbone of the entire air traffic control system.</p></p>
+</div></div>
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p14 · body 5 — the tail at 15.5</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<div class="ph-copy" style="margin-top:0"><p>One of these upgrades accidentally brought down the entire system, according to The Wall Street Journal. Early in the day, L3Harris contractors replaced an old wired telephone switch with a new fiber data router at the FAA radio facility in El Dorado, Arkansas.</p><p>This may have added enough extra load to the system to degrade the whole network’s performance, according to I-Hong Hou, professor of electrical and computer engineering at Texas A&amp;M University.</p><p>Hou explained that telecom networks break pieces of information — radio transmissions or radar coordinates, for example — into data packets small enough to be transmitted over the network and reassembled at the other end.</p></div>
+</div><div class="pbar"><span>14 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    
+  </div>
+</figure>
+<figure class="sheet">
+  <figcaption class="cap"><b>Phone · p15 · the last paragraph and the tail</b></figcaption>
+  <div class="phonewrap">
+    <div class="phone"><div class="pb">
+<div class="prh"><span class="plabel">Long reads</span><span class="plabel">continued</span></div>
+<div class="ph-copy" style="margin-top:0"><p>Most modern communications apps are built to compensate for packet loss. FaceTime, for example, will blur the video or switch to audio-only to preserve the connection.</p><p>“Many NAS [National Air Space] applications … require a highly reliable synchronization source with exceptional stability,” according to FAA technical documentation, which warns that instability may cause widespread failure of critical systems.</p><p>“We sometimes call this a cascading failure, meaning that one failed device can cause nearby devices to fail, and so on,” explained Hou.</p></div>
+<div class="ph-tail">3 min more in Reader View</div>
+</div><div class="pbar"><span>14 of 14</span><span class="aa">Aa</span><span>Reader View</span></div></div>
+    
+  </div>
+</figure>
+
+</div>
+</body>
+</html>

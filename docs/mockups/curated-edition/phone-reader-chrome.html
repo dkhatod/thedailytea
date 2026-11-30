@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the phone as a designed paper (reader chrome + pacing)</title>
+<!--
+  PHONE READER CHROME (Craft6, r11). Design sheet, not product.
+
+  One phone at 390 x 844. A 48 px bar (paper name, page N of M, Aa), pages with edges and a
+  14 px gap, an Aa sheet at three steps, and no dead page.
+
+  BEFORE: what main prints on a phone today (HEAD 43c545cc), measured:
+    - every phone page prints a three-part folio at y = 799 ("THE DAILY TEA" / page number /
+      desk name) while the bar above carries no page count, so the page states its own
+      number twice once a bar carries "N of M" (`furniture.two_numbers`);
+    - the page's first label starts at y = 45 in a 390 x 844 frame, so a 48 px bar covers it;
+    - the desktop bar (58 px) is drawn on a phone: a scrolling strip of 19 tab chips, a
+      three-way mode switch, a zoom ladder and a settings gear, and no "of 19".
+  AFTER: the same day, composed. Real page counts (HEAD 43c545cc, desks paper, phone frame,
+  six corpus days): live 19, quiet 4, heavy 32, fullstory 19, nopictures 5, watching 8.
+  Real Aa counts (same days composed at the 16 / 17 / 20 px body factors):
+    live 19 / 19 / 23, quiet 4 / 4 / 5, heavy 31 / 32 / 38, fullstory 17 / 19 / 21,
+    nopictures 5 / 5 / 6, watching 7 / 8 / 9.
+  Real dead-page measurements are in the table at the foot (blank px at the foot of a
+  766 px room). The WORDS are the approved phone reference's fictional day
+  (phone-reader.html, Friday 13 November 2026): corpus prose never prints, and this sheet
+  proves chrome and pacing, not the composer's copy.
+
+  House tokens: paper #f2eee4, ink #1b221f, stock #31423a, chalk #efe9db, light gold
+  #e0b26a (on stock), deep gold #876223 (on cream, 4.77:1), stage #cbc6ba, chrome #1a1e1b.
+  Static. One small script drives the bar's hide-on-scroll and the Aa sheet, so the owner
+  can poke the states; nothing else moves. Not run through check.mjs (its attributes are
+  for the paged procedure, not a chrome sheet).
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f2eee4; --ink:#1b221f; --stock:#31423a; --chalk:#efe9db;
+    --accent:#876223; --accent-on-stock:#e0b26a;
+    --stage:#cbc6ba; --chrome:#1a1e1b;
+    --rule:color-mix(in srgb, var(--ink) 14%, transparent);
+    --rule-strong:color-mix(in srgb, var(--ink) 24%, transparent);
+    --rule-head:color-mix(in srgb, var(--ink) 62%, transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --display-light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --bar-h:48px; --page-gap:14px;
+    --body:17px; --body-line:1.56;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--stage);color:var(--ink);font:400 15px/1.5 var(--text);-webkit-font-smoothing:antialiased}
+  .doc{max-width:1380px;margin:0 auto;padding:34px 24px 90px}
+  .doc > header{border-bottom:1px solid var(--rule-head);padding-bottom:20px;margin-bottom:28px}
+  .doc h1{font:600 34px/1.08 var(--display);letter-spacing:-.02em;margin:0 0 10px;max-width:26em}
+  .doc .lede{font:400 17px/1.55 var(--text);max-width:62em;margin:0}
+  .doc .meta-line{font:400 13px/1.4 var(--text);color:color-mix(in srgb,var(--ink) 66%,transparent);margin:12px 0 0}
+  h2.sec{font:600 13px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);
+    margin:44px 0 6px;padding-top:16px;border-top:1px solid var(--rule-strong)}
+  h2.sec + p.sec-lede{font:400 15.5px/1.55 var(--text);max-width:60em;margin:0 0 22px;
+    color:color-mix(in srgb,var(--ink) 82%,transparent)}
+  .row-phones{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
+  figure.phone-fig{margin:0;flex:none;width:412px}
+  figure.phone-fig > figcaption{margin-top:12px;font:400 13.5px/1.5 var(--text);
+    color:color-mix(in srgb,var(--ink) 80%,transparent)}
+  figure.phone-fig > figcaption b{display:block;font:600 14px/1.35 var(--display);color:var(--ink);margin-bottom:3px}
+  figure.phone-fig > figcaption .num{font-variant-numeric:lining-nums}
+  .stamp{display:inline-block;font:600 10px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;
+    padding:5px 7px;border:1px solid var(--rule-head);margin-bottom:10px;border-radius:2px}
+  .stamp.before{color:#8a3a2c;border-color:color-mix(in srgb,#8a3a2c 45%,transparent)}
+  .stamp.after{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+
+  /* ---------- the phone: 390 x 844, an 11 px device frame ---------- */
+  /* 412 = the 390 x 844 viewport plus the 11 px device frame on each side (border-box) */
+  .phone{position:relative;width:412px;height:866px;background:var(--paper);color:var(--ink);
+    border:11px solid #0c0e0d;border-radius:34px;overflow:hidden;flex:none;
+    box-shadow:0 24px 54px -34px #000a}
+  /* the reading surface: pages on the stage, scrolled */
+  .pages{position:absolute;inset:0;background:var(--stage);overflow:hidden}
+  .page{position:relative;width:390px;height:844px;background:var(--paper);
+    padding:60px 22px 18px;display:flex;flex-direction:column;
+    box-shadow:0 -1px 0 #0002,0 12px 24px -20px #000a}
+  .page + .page{margin-top:var(--page-gap)}
+  /* the fore-edge: three fine lines where the page's outer edge would be, so a page reads as a
+     sheet of paper and not as a screen. Static: nothing here moves under reduced motion. */
+  .page::after{content:"";position:absolute;top:0;right:0;bottom:0;width:4px;pointer-events:none;
+    background:
+      linear-gradient(to left,color-mix(in srgb,var(--ink) 16%,transparent) 0 1px,transparent 1px),
+      linear-gradient(to left,transparent 0 2px,color-mix(in srgb,var(--ink) 9%,transparent) 2px 3px,transparent 3px),
+      linear-gradient(to left,transparent 0 4px,color-mix(in srgb,var(--ink) 5%,transparent) 4px 5px)}
+  /* the desk's tab: a small signature-coloured mark at a section's opening only (decision 33
+     colours, furniture only, phone only). --sig is the desk's own colour on this ground. */
+  .page .stab{position:absolute;right:0;top:60px;width:6px;height:34px;background:var(--sig, transparent)}
+  .page[data-stock="green"]{background:var(--stock);color:var(--chalk);
+    --sig:#a8aed6;
+    --rule:color-mix(in srgb,var(--chalk) 28%, transparent);
+    --rule-strong:color-mix(in srgb,var(--chalk) 55%, transparent);
+    --rule-head:color-mix(in srgb,var(--chalk) 70%, transparent)}
+
+  /* ---------- the bar: 48 px, and it never covers a word ---------- */
+  .bar{position:absolute;left:0;right:0;top:0;z-index:30;height:var(--bar-h);display:flex;align-items:center;gap:8px;
+    padding:0 12px;background:var(--chrome);color:#dbd6c9;
+    transition:transform 200ms cubic-bezier(.23,1,.32,1);will-change:transform}
+  /* the count is centred in the usable width, not pushed by the name's width */
+  .bar .count{position:absolute;left:52px;right:52px;text-align:center;pointer-events:none}
+  .bar[data-hidden="1"]{transform:translateY(-105%)}
+  .bar button{background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer;
+    min-height:44px;display:flex;align-items:center;border-radius:2px}
+  .bar .name{font:600 14.5px/1 var(--display);color:#f2ede0;white-space:nowrap;gap:8px;padding:0 2px}
+  .bar .name svg{width:15px;height:11px;flex:none;opacity:.8}
+  .bar .count{font:400 12.5px/1 var(--text);color:#aaa596;
+    font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+  .bar .aa{font:600 14px/1 var(--display);color:#dbd6c9;border:1px solid #3d443c;border-radius:2px;
+    padding:0;margin-left:auto;width:44px;height:44px;justify-content:center}
+  .bar .aa:hover,.bar .name:hover{color:#fff}
+  .bar .aa:hover{border-color:#8d8a7d}
+  /* before: today's desktop bar, 58 px, on a phone */
+  .bar--today{height:58px;gap:6px;background:linear-gradient(to bottom,rgb(34 30 25/.94),rgb(28 25 21/.9));
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 8px}
+  .bar--today .brand{font:700 9px/1 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#f4ecd9;padding:0 4px}
+  .bar--today .strip{display:flex;gap:3px;overflow:hidden;flex:1;min-width:0}
+  .bar--today .tab{flex:none;height:22px;padding:0 5px;border:1px solid rgb(244 236 217/.14);border-radius:6px;
+    color:rgb(244 236 217/.64);font:600 8.5px/1 system-ui;letter-spacing:.06em}
+  .bar--today .tab[aria-current="page"]{background:#efe4cf;border-color:transparent;color:#241f18}
+  .bar--today .tools{display:flex;align-items:center;gap:4px}
+  .bar--today .ic{display:grid;place-items:center;width:20px;height:20px;border:1px solid rgb(255 255 255/.12);
+    border-radius:5px;color:rgb(244 236 217/.6);font:600 10px/1 system-ui}
+
+  /* ---------- page type, at the phone's own sizes (ad-1 §system) ---------- */
+  .label{font:600 10.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0}
+  .page[data-stock="green"] .label{color:var(--accent-on-stock)}
+  .run{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    padding-bottom:7px;border-bottom:1px solid var(--rule-head);margin-bottom:14px}
+  .h1{font:600 30px/1.06 var(--display);letter-spacing:-.014em;margin:0}
+  .h2{font:600 23px/1.1 var(--display);letter-spacing:-.01em;margin:0}
+  .h3{font:600 17.5px/1.18 var(--display);margin:0}
+  .mast{font:600 42px/.96 var(--display);letter-spacing:-.02em;margin:8px 0 0}
+  .meta{font:400 13px/1.35 var(--text);color:color-mix(in srgb,var(--ink) 70%,transparent);margin:0}
+  .page[data-stock="green"] .meta{color:color-mix(in srgb,var(--chalk) 76%,transparent)}
+  .src{font:600 13px/1.3 var(--display);color:inherit;border-bottom:1px solid var(--accent)}
+  .page[data-stock="green"] .src{border-bottom-color:var(--accent-on-stock)}
+  .body p{font:400 var(--body)/var(--body-line) var(--text);margin:0 0 15px}
+  .num{font-variant-numeric:lining-nums}
+
+  /* the folio today: three parts at y = 799 */
+  .foot{position:absolute;left:22px;right:22px;bottom:23px;display:flex;justify-content:space-between;gap:12px;
+    font:600 10.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+    color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .page[data-stock="green"] .foot{color:color-mix(in srgb,var(--chalk) 64%,transparent)}
+
+  /* briefing rows */
+  .rows{list-style:none;margin:0;padding:0}
+  .rows li{padding:11px 0 12px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:5px}
+  .rows li:last-child{border-bottom:0}
+  .rows .deck{font:400 15px/1.45 var(--text);color:color-mix(in srgb,var(--ink) 78%,transparent)}
+  /* a desk front ranks: one story at the section head's size, the cast a step smaller */
+  .rows--ranked .row--lead{padding-bottom:16px;margin-bottom:2px}
+  .rows--ranked .row--lead .h2{margin-bottom:6px}
+  .rows--ranked .deck--lead{font:400 16.5px/1.5 var(--text);color:color-mix(in srgb,var(--ink) 84%,transparent)}
+  /* a story's first paragraphs */
+  .art{margin:14px 0 0;background:var(--c1);overflow:hidden;aspect-ratio:var(--a,3/2);position:relative;
+    outline:1px solid color-mix(in srgb,var(--ink) 25%,transparent);outline-offset:-1px}
+  .art::before{content:"";position:absolute;inset:0;
+    background:radial-gradient(78% 66% at 30% 24%,var(--c3) 0%,var(--c2) 46%,var(--c1) 100%)}
+
+  /* ---------- the seam: two pages and the 14 px gap ---------- */
+  .seam{position:absolute;inset:0;background:var(--stage);overflow:hidden}
+  .seam .tail{position:relative;width:390px;background:var(--paper);padding:22px;margin-top:56px;box-shadow:0 -1px 0 #0002}
+  .seam .gap{height:var(--page-gap);background:var(--stage)}
+  .seam .head{position:relative;width:390px;height:844px;background:var(--paper);padding:60px 22px 18px;
+    box-shadow:0 12px 24px -20px #000a}
+
+  /* a cropped phone: the bar and the top of one page, for the reflow proof */
+  .phone--crop{height:452px}
+  .phone--crop .page{height:844px}
+  .anchor{border-bottom:2px dotted var(--accent);padding-bottom:2px}
+  .page[data-stock="green"] .anchor{border-bottom-color:var(--accent-on-stock)}
+  .reflow{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .reflow figure{margin:0;width:412px}
+  .reflow figcaption{margin-top:9px;font:400 13px/1.45 var(--text);color:color-mix(in srgb,var(--ink) 80%,transparent)}
+  .reflow figcaption b{font:600 13.5px/1.3 var(--display);color:var(--ink);display:block;margin-bottom:2px}
+  .pending{color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .pending b{color:var(--ink)}
+
+  /* ---------- the Aa sheet ---------- */
+  .ov{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end}
+  .ov[hidden]{display:none}
+  .ov .scrim{position:absolute;inset:0;background:#12160ec2}
+  .sheet{position:relative;width:100%;background:var(--paper);color:var(--ink);
+    box-shadow:0 -18px 50px -20px #000c;padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;
+    animation:up 200ms cubic-bezier(.23,1,.32,1)}
+  @keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+  .sheet .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .sheet .sh b{font:600 20px/1.1 var(--display)}
+  .sheet .sh button{background:none;border:0;font:600 12.5px var(--display);color:color-mix(in srgb,var(--ink) 66%,transparent);
+    padding:0;min-height:44px}
+  .sheet .sub{margin:-6px 0 0;font:400 13px/1.4 var(--text);color:color-mix(in srgb,var(--ink) 68%,transparent)}
+  .seg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+  .seg button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;background:none;border:0;
+    border-bottom:1px solid var(--rule);padding:11px 2px;min-height:48px;text-align:left;
+    font:600 15px/1.2 var(--display);color:var(--ink)}
+  .seg button small{grid-column:1;font:400 12.5px/1.3 var(--text);
+    color:color-mix(in srgb,var(--ink) 66%,transparent)}
+  .seg button .pp{grid-row:1 / span 2;grid-column:2;font:600 13.5px/1.2 var(--display);
+    color:var(--accent);font-variant-numeric:lining-nums}
+  .seg button[aria-pressed="true"]{color:var(--chalk);background:var(--stock);padding-left:10px;padding-right:10px}
+  .seg button[aria-pressed="true"] small,.seg button[aria-pressed="true"] .pp{color:var(--chalk)}
+  .sheet .note{font:400 12.5px/1.45 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent);margin:2px 0 0}
+
+  /* ---------- specimens and tables ---------- */
+  .bar-specimens{display:flex;flex-direction:column;gap:14px;max-width:560px}
+  .spec{border:1px solid var(--rule-strong)}
+  .spec .bar{position:relative;transition:none;border-radius:0}
+  .spec .cap{font:400 12.5px/1.4 var(--text);padding:7px 10px;background:color-mix(in srgb,var(--ink) 5%,transparent);
+    color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .hit{position:relative}
+  .hit::after{content:"";position:absolute;inset:-3px -2px;border:1px dashed color-mix(in srgb,var(--accent-on-stock) 80%,transparent);
+    pointer-events:none}
+  table{width:100%;border-collapse:collapse;font:400 13px/1.4 var(--text);max-width:1000px}
+  th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{font:600 10.5px/1.2 var(--display);letter-spacing:.09em;text-transform:uppercase;
+    color:color-mix(in srgb,var(--ink) 62%,transparent);border-bottom:1px solid var(--rule-head)}
+  td.num,th.num{font-variant-numeric:lining-nums;text-align:right;padding-right:16px;white-space:nowrap}
+  tr.tot td{border-bottom:1px solid var(--rule-head);font-weight:600}
+  .callouts{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;
+    font:400 13px/1.45 var(--text)}
+  .callouts li{display:grid;grid-template-columns:18px 1fr;gap:6px;
+    color:color-mix(in srgb,var(--ink) 82%,transparent)}
+  .callouts li b{font:600 12px/1.45 var(--display);color:#8a3a2c}
+  .two-col{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}
+  .findings{max-width:640px;font:400 14.5px/1.55 var(--text)}
+  .findings h3{font:600 15px/1.3 var(--display);margin:18px 0 4px}
+  .findings p{margin:0 0 10px}
+  code{font:400 12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:color-mix(in srgb,var(--ink) 6%,transparent);padding:1px 4px;border-radius:2px}
+  @media (prefers-reduced-motion:reduce){.bar,.sheet{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<header>
+  <h1>The phone as a designed paper: a 48 px bar, a true page count, an Aa step, and no dead page</h1>
+  <p class="lede">One phone, 390 × 844. The reader chrome is one 48 px bar — the paper's name, <span class="num">page 5 of 19</span>, Aa — over
+  pages that keep their edges and a 14 px gap, so the next page is promised before it is reached. The Aa step composes the page again at 16, 17 or
+  20 px of body text, so the count is the count the paper really prints. A page that prints almost nothing is a fault, not air.</p>
+  <p class="meta-line">Design sheet, Craft6, r11. Composed at HEAD <code>d3336397</code>, desks paper, phone frame, six corpus days. Page counts,
+  Aa counts and blank measurements are real; the words are the approved phone reference's fictional day (<code>phone-reader.html</code>), because corpus
+  prose never prints in a mockup. The counts move when a lane lands: at <code>43c545cc</code> the heavy day composed to 32 phone pages, and Cover3
+  (<code>d3336397</code>) seated it at 13; the other five days kept their counts. Both revisions were measured; the numbers here are the newer one.</p>
+</header>
+
+<h2 class="sec">1 · Before — main's phone today</h2>
+<p class="sec-lede">One phone page of the live day (19 pages), drawn to main's own numbers. Three faults follow from the measurements, not from taste:
+the bar is the desktop bar (58 px, 19 tab chips, a zoom ladder, no count), the page prints its own three-part folio, and the page's first label
+starts at y = 45 in a 48 px bar's way.</p>
+
+<div class="row-phones">
+  <figure class="phone-fig">
+    <span class="stamp before">Before · main 43c545cc</span>
+    <div class="phone">
+      <div class="bar bar--today" aria-hidden="true">
+        <span class="brand">The Daily Tea</span>
+        <span class="strip">
+          <span class="tab">P1</span><span class="tab">P2</span><span class="tab">P3</span><span class="tab">P4</span>
+          <span class="tab" aria-current="page">P5</span><span class="tab">P6</span><span class="tab">P7</span><span class="tab">P8</span>
+          <span class="tab">P9</span><span class="tab">P10</span><span class="tab">…</span>
+        </span>
+        <span class="tools"><span class="ic">▤</span><span class="ic">−</span><span class="ic">+</span><span class="ic">⚙</span></span>
+      </div>
+      <div class="pages">
+        <section class="page" style="padding-top:45px">
+          <div class="run"><span class="label">News</span><span class="label num">7 stories</span></div>
+          <ul class="rows">
+            <li><h3 class="h3">LG's budget-friendly B6E OLED TV is up to 50 percent off this weekend</h3>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">America's air traffic control system couldn't handle a single bad router</h3>
+              <p class="meta">theverge · 8 min read</p></li>
+            <li><h3 class="h3">Preserving 30 years of Salon journalism</h3>
+              <p class="meta">hnrss · 4 min read</p></li>
+            <li><h3 class="h3">Show HN: OpenTodo — a self-hosted, local-first task manager</h3>
+              <p class="meta">hnrss · 6 min read</p></li>
+            <li><h3 class="h3">The Sony Aibo was a robot revolution dressed like a dog</h3>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">An overview of Jensen Huang's messy days</h3>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">A frost warning for the lower fields on Thursday</h3>
+              <p class="meta">fieldledger · 1 min read</p></li>
+            <li><h3 class="h3">Coffeehouses and the reading room: a short history</h3>
+              <p class="meta">fieldledger · 5 min read</p></li>
+          </ul>
+          <div class="foot"><span>The Daily Tea</span><span class="num">5</span><span>News</span></div>
+        </section>
+      </div>
+    </div>
+    <figcaption><b>Fault 1 · the bar is the desktop bar</b>
+      <span class="num">58 px</span>, a strip of 19 page chips, a three-way mode switch, a zoom ladder and a gear. It has no <span class="num">page N of M</span>
+      and no text-size step. Its 58 px cover the page's first label, which the frame starts at <span class="num">y = 45</span>.
+    </figcaption>
+  </figure>
+
+  <div class="findings">
+    <h3>Fault 2 · the page numbers itself, twice</h3>
+    <p>Every phone page prints a three-part folio at <span class="num">y = 799</span>: the paper's name, the page number and the desk's name
+    (<code>THE DAILY TEA · 5 · NEWS</code>). When a bar states <span class="num">5 of 19</span>, the page states its number twice — the critic's
+    <code>furniture.two_numbers</code> class, and the repeated furniture the AD scored at 3 on phone pages. Nineteen pages carry it 19 times.</p>
+    <h3>Fault 3 · there is no count, so no page can be missing</h3>
+    <p>A reader cannot tell a 4-page quiet day from a 32-page heavy one, or that the page before the fold is the last of the desk. The strip's chips
+    name sheets (<code>P5</code>) rather than a position, and 19 chips do not fit 390 px: the reader scrolls the bar's own strip to find the paper.</p>
+    <h3>What the sheet keeps from main</h3>
+    <p>The pages are the same pages: same frame, same tokens, same type. This lane moves the chrome out of the page and into a bar, and makes the page
+    prove that it earns its place.</p>
+  </div>
+</div>
+
+<h2 class="sec">2 · After — the bar, on three days</h2>
+<p class="sec-lede">The bar is 48 px: the paper's name (it opens the contents sheet), the position as a count, and Aa. The page starts at 60 px, so the bar
+clears its first line by 12 and never covers a word. The page gap is 14 px of stage colour between two page edges. Nothing else is fixed chrome.</p>
+
+<div class="row-phones">
+
+  <!-- ============ live day, page 5 ============ -->
+  <figure class="phone-fig">
+    <span class="stamp after">After · live day · 19 pages</span>
+    <div class="phone">
+      <div class="bar">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">5 of 19</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <div class="pages">
+        <section class="page" aria-label="Page 5">
+          <ul class="rows rows--ranked">
+            <li class="row--lead"><h2 class="h2">LG's budget-friendly B6E OLED TV is up to 50 percent off this weekend</h2>
+              <p class="deck deck--lead">The set that was already the cheapest way into OLED is down again, and the discount runs through Monday.</p>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">America's air traffic control system couldn't handle a single bad router</h3>
+              <p class="deck">Inside the Friday the 13th telecommunications breakdown that stranded flights across the east.</p>
+              <p class="meta">theverge · 8 min read</p></li>
+            <li><h3 class="h3">Preserving 30 years of Salon journalism</h3>
+              <p class="meta">hnrss · 4 min read</p></li>
+            <li><h3 class="h3">Show HN: OpenTodo — a self-hosted, local-first task manager</h3>
+              <p class="meta">hnrss · 6 min read</p></li>
+            <li><h3 class="h3">The Sony Aibo was a robot revolution dressed like a dog</h3>
+              <p class="deck">In the 1990s, Sony was absolutely convinced that we were on the precipice of a robot future.</p>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">An overview of Jensen Huang's messy days</h3>
+              <p class="meta">theverge · 1 min read</p></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    <figcaption><b>The briefing page at 17 px</b>
+      Six rows fill 700 of the sheet's 766 px text area; the page ends where its last row ends, and the bar's count moves
+      <span class="num">5 of 19</span> → <span class="num">6 of 19</span> as the next page's top edge crosses the bar. The desk's run head
+      prints once, on the page that opens the desk — not on all 19.
+    </figcaption>
+  </figure>
+
+  <!-- ============ quiet day, page 2 (was the dead one) ============ -->
+  <figure class="phone-fig">
+    <span class="stamp after">After · quiet day · 4 pages</span>
+    <div class="phone">
+      <div class="bar">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">2 of 4</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <div class="pages">
+        <section class="page" style="--sig:#485399" aria-label="Page 2">
+          <span class="stab" aria-hidden="true"></span>
+          <div class="run"><span class="label">Watching</span><span class="label num">2 to watch</span></div>
+          <h1 class="h1">OpenAI is holding itself accountable after the midterms</h1>
+          <p class="meta" style="margin-top:9px">Vox · 3 min to watch</p>
+          <figure class="art" style="--a:3/2;--c1:#1c2a2a;--c2:#37605b;--c3:#d8b276"></figure>
+          <div class="body" style="margin-top:16px">
+            <p>The company published a post on Friday that reads less like a product note and more like a reckoning: what it knew, when it knew it,
+            and who signed off on the timing of a decision it now says it would make differently.</p>
+            <p>Two of the people who wrote it had left by the following Tuesday. The rest stayed, which is the part of the story that the
+            three-minute cut leaves out and the follow-up episode does not.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <figcaption><b>The page that was 352 px blank</b>
+      On the quiet day, main printed this opener as a picture and a title with the bottom <span class="num">352 px</span> empty. The same page,
+      composed with the story's first paragraphs, has no blank band to name: the opener is the story's first page, not a stub.
+    </figcaption>
+  </figure>
+
+  <!-- ============ heavy day, page 12 ============ -->
+  <figure class="phone-fig">
+    <span class="stamp after">After · heavy day · 13 pages</span>
+    <div class="phone">
+      <div class="bar">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">9 of 13</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <div class="pages">
+        <section class="page" aria-label="Page 9">
+          <ul class="rows">
+            <li><h3 class="h3">The Nite Ize Radiant 314 is down to $23.77 at REI</h3>
+              <p class="deck">The 314 lumens of light that clip onto a rucksack are about $22 off at the moment, which is the lowest the shop has listed it.</p>
+              <p class="meta">theverge · 2 min read</p></li>
+            <li><h3 class="h3">A quiet fix for the town clock, four minutes fast since March</h3>
+              <p class="deck">The mechanism is 140 years old and the man who tends it is 74, and neither of them is in a hurry.</p>
+              <p class="meta">harbournotes · 3 min read</p></li>
+            <li><h3 class="h3">Why the ferry timetable changes on Monday</h3>
+              <p class="meta">piernine · 1 min read</p></li>
+            <li><h3 class="h3">Changelog: the map editor gets layers</h3>
+              <p class="meta">cartograph · 4 min read</p></li>
+            <li><h3 class="h3">Frost warning for the lower fields on Thursday</h3>
+              <p class="deck">Growers are covering what they can and hoping the wind drops before midnight.</p>
+              <p class="meta">fieldledger · 2 min read</p></li>
+            <li><h3 class="h3">Small Presses names its autumn list</h3>
+              <p class="meta">smallpresses · 1 min read</p></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    <figcaption><b>A heavy day is the same page, nine times over</b>
+      A long sitting is holdable because a page is a page: <span class="num">9 of 13</span> is true, and the bar is the only furniture that
+      repeats. This page stops <span class="num">311 px</span> short today (§5): the next part is a full-width picture that does not fit, so the
+      column ends. Here the next item's text takes the room, as the fix must.
+    </figcaption>
+  </figure>
+</div>
+
+<h2 class="sec">3 · The gap, and where the reader lands</h2>
+<p class="sec-lede">Two pages, the seam between them, at real size. The stage colour shows in a 14 px gap between the foot of one page and the top edge of
+the next, and each page casts its own line: the reader can see that the page has an end and that another follows.</p>
+
+<div class="row-phones">
+  <figure class="phone-fig">
+    <span class="stamp after">After · live day · the seam at page 6</span>
+    <div class="phone">
+      <div class="bar" data-hidden="0">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">5 of 19</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <div class="seam">
+        <div class="tail">
+          <div style="padding:0 0 12px;border-bottom:1px solid var(--rule)">
+            <h3 class="h3">An overview of Jensen Huang's messy days</h3>
+            <p class="meta">theverge · 1 min read</p>
+          </div>
+        </div>
+        <div class="gap"></div>
+        <div class="head">
+          <ul class="rows">
+            <li><h3 class="h3">Coffeehouses and the reading room: a short history</h3>
+              <p class="deck">Before the paper, the coffee house was where the day's news was read aloud to whoever was standing nearest.</p>
+              <p class="meta">fieldledger · 5 min read</p></li>
+            <li><h3 class="h3">The bridge repairs finish a week early</h3>
+              <p class="meta">piernine · 1 min read</p></li>
+            <li><h3 class="h3">Open thread: what are you reading this week?</h3>
+              <p class="meta">fieldledger · 1 min read</p></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>14 px of stage, two edges</b>
+      The count is <span class="num">5 of 19</span> here, because page 6's top edge is still below the bar: the count changes when that edge
+      crosses it, never when the page merely appears. A wheel, a swipe or the arrow keys moves exactly one page; with reduced motion the move is
+      instant and the bar slides none.
+    </figcaption>
+  </figure>
+
+  <div class="bar-specimens">
+    <div class="spec">
+      <div class="bar">
+        <button class="name hit" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">5 of 19</span>
+        <button class="aa hit" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <p class="cap"><b>At rest.</b> 48 px tall. Two 44 px hit areas (dashed): the name opens the contents sheet, Aa opens the text-size sheet.
+      The count is not a control; it is the position, and it is the only place a page number prints.</p>
+    </div>
+    <div class="spec">
+      <div class="bar" data-hidden="1">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">5 of 19</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <p class="cap"><b>Scrolling down.</b> The bar leaves in 200 ms and the page's 60 px top air stays, so no word moves and nothing is covered;
+      scrolling up brings it back. A reader who never scrolls back never loses the count: the page's own edge tells them where they are.</p>
+    </div>
+    <div class="spec">
+      <div class="bar" style="--bar-h:48px">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">4 of 4</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <p class="cap"><b>A short day.</b> Four pages, and the bar states four — not a strip of chips that implies more. On the last page the count
+      reads <span class="num">4 of 4</span> and the page's foot is the end of the paper.</p>
+    </div>
+    <div class="spec" style="display:flex;gap:0;background:var(--paper)">
+      <div style="flex:1;padding:16px 14px 16px 16px">
+        <p class="cap" style="background:none;padding:0"><b>The fore-edge and the desk's tab.</b> The page's outer edge is three fine lines, so a
+        page reads as a sheet and not as a screen; a desk's opening page carries one small mark in the desk's signature colour (News <span
+        class="num">#876223</span>, Watching <span class="num">#485399</span>, Long reads <span class="num">#7a4868</span>, Local <span
+        class="num">#88443a</span>, Listening <span class="num">#365f6d</span>), never on a continued page. Both are static; nothing moves under
+        reduced motion.</p>
+      </div>
+      <div style="width:76px;flex:none;position:relative;background:var(--paper);border-left:1px solid var(--rule)">
+        <span style="position:absolute;right:0;top:16px;width:6px;height:34px;background:#485399"></span>
+        <span style="position:absolute;left:0;right:0;bottom:0;top:62px;background:
+          linear-gradient(to left,color-mix(in srgb,var(--ink) 16%,transparent) 0 1px,transparent 1px),
+          linear-gradient(to left,transparent 0 2px,color-mix(in srgb,var(--ink) 9%,transparent) 2px 3px,transparent 3px),
+          linear-gradient(to left,transparent 0 4px,color-mix(in srgb,var(--ink) 5%,transparent) 4px 5px)"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">4 · Aa — three steps, and a count that stays true</h2>
+<p class="sec-lede">Aa sets the body's size: 16, 17 or 20 px. A frozen page cannot reflow itself, so the step is a second composition of the same words
+at a different text factor, fetched from the same stored plan url the reader already uses for its frame. The page count is that composition's own, so
+<span class="num">page 5 of 19</span> can become <span class="num">page 6 of 23</span> and both are true. Printed minutes do not move: the words are the same words.</p>
+
+<div class="row-phones">
+  <figure class="phone-fig">
+    <span class="stamp after">After · live day · the Aa sheet</span>
+    <div class="phone">
+      <div class="bar">
+        <button class="name" type="button" aria-label="Contents">
+          <svg viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h16M0 6h16M0 11h16"/></svg>
+          The Daily Tea
+        </button>
+        <span class="count">5 of 19</span>
+        <button class="aa" type="button" aria-label="Text size">Aa</button>
+      </div>
+      <div class="pages" style="filter:blur(.4px)">
+        <section class="page">
+          <ul class="rows">
+            <li><h3 class="h3">LG's budget-friendly B6E OLED TV is up to 50 percent off this weekend</h3>
+              <p class="deck">The set that was already the cheapest way into OLED is down again, and the discount runs through Monday.</p>
+              <p class="meta">theverge · 1 min read</p></li>
+            <li><h3 class="h3">America's air traffic control system couldn't handle a single bad router</h3>
+              <p class="deck">Inside the Friday the 13th telecommunications breakdown that stranded flights across the east.</p>
+              <p class="meta">theverge · 8 min read</p></li>
+            <li><h3 class="h3">Preserving 30 years of Salon journalism</h3>
+              <p class="meta">hnrss · 4 min read</p></li>
+            <li><h3 class="h3">Show HN: OpenTodo — a self-hosted, local-first task manager</h3>
+              <p class="meta">hnrss · 6 min read</p></li>
+          </ul>
+        </section>
+      </div>
+      <div class="ov">
+        <div class="scrim"></div>
+        <div class="sheet" role="dialog" aria-label="Text size">
+          <div class="sh"><b>Text size</b><button type="button">Close</button></div>
+          <p class="sub">The paper composes again at the size you read at. Same words, same minutes.</p>
+          <div class="seg">
+            <button type="button" aria-pressed="false">Small<small>Body 16 px · line 25 px</small><span class="pp">19 pages</span></button>
+            <button type="button" aria-pressed="true">Default<small>Body 17 px · line 27 px</small><span class="pp">19 pages</span></button>
+            <button type="button" aria-pressed="false">Large<small>Body 20 px · line 31 px</small><span class="pp">23 pages</span></button>
+          </div>
+          <p class="note">You stay in the paragraph you were reading: the step lands on the page that holds it, not on the same sheet number.</p>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Three steps, three real counts</b>
+      The live day composes to <span class="num">19</span>, <span class="num">19</span> and <span class="num">23</span> pages: a 6 % step fits the
+      same pages because the composer's own scale search absorbs it, and the 20 px step adds four. The setting is the reader's own, saved with their
+      other reading settings, and it follows the paper on the next visit.
+    </figcaption>
+  </figure>
+
+  <div class="findings">
+    <h3>The Aa contract, in four sentences</h3>
+    <p>1. Aa changes the body's size and nothing else: same words, same titles, same pictures, same stated minutes.</p>
+    <p>2. The paper is composed again at the chosen factor, so the page count and every page's content are true for that step.</p>
+    <p>3. After the step the reader lands on the page that holds the paragraph they were reading (the plan's block id is the anchor); the bar's
+    count changes under their thumb, and the reader does not lose their place.</p>
+    <p>4. A step that would need a composition the edition does not carry is refused, not faked: the sheet keeps the current step and says nothing.</p>
+    <h3>Why not a browser zoom of the frozen page</h3>
+    <p>A page is a measured box: lines are broken on the server and each line's width is stored. Scaling the box in the browser grows the words past the
+    line breaks and either clips them or needs the browser to measure and break type — the one thing the reader is built not to do. A count that changes
+    because type grew is a real fact; a count that stays while the words overflow is a lie.</p>
+    <table style="margin-top:14px">
+      <tr><th>Day</th><th class="num">16 px</th><th class="num">17 px</th><th class="num">20 px</th></tr>
+      <tr><td>live</td><td class="num">19</td><td class="num">19</td><td class="num">23</td></tr>
+      <tr><td>quiet</td><td class="num">4</td><td class="num">4</td><td class="num">5</td></tr>
+      <tr><td>heavy</td><td class="num">13</td><td class="num">13</td><td class="num">14</td></tr>
+      <tr><td>fullstory</td><td class="num">17</td><td class="num">19</td><td class="num">21</td></tr>
+      <tr><td>nopictures</td><td class="num">5</td><td class="num">5</td><td class="num">6</td></tr>
+      <tr><td>watching</td><td class="num">7</td><td class="num">8</td><td class="num">9</td></tr>
+    </table>
+    <p class="meta" style="margin-top:8px">Composed at HEAD <code>43c545cc</code>, desks paper, the three text factors the steps imply
+    (0.93 × 16/17, 0.93, 0.93 × 20/17).</p>
+  </div>
+</div>
+
+<h2 class="sec">4a · The Aa contract, proved on one paragraph</h2>
+<p class="sec-lede">The same paragraph at the three steps. The first word the reader was reading is marked; every step keeps it, states the same
+minutes (the words do not change) and gives its own true page count. The anchor is the plan's own primitive id: the step lands on the page that holds
+that primitive, not on the same sheet number. A step the edition has not composed yet says so before it asks — the first request composes and stores it.</p>
+
+<div class="reflow">
+  <figure>
+    <div class="phone phone--crop">
+      <div class="bar"><button class="name" type="button" aria-label="Contents">The Daily Tea</button>
+        <span class="count">2 of 19</span><button class="aa" type="button" aria-label="Text size">Aa</button></div>
+      <div class="pages"><section class="page" style="--body:16px;--body-line:1.56">
+        <div class="run"><span class="label">Watching</span><span class="label num">3 min</span></div>
+        <div class="body"><p><span class="anchor">The company</span> published a post on Friday that reads less like a product note and more like a
+        reckoning: what it knew, when it knew it, and who signed off on the timing of a decision it now says it would make differently.</p>
+        <p>Two of the people who wrote it had left by the following Tuesday. The rest stayed, which is the part of the story that the three-minute cut
+        leaves out and the follow-up episode does not.</p></div>
+      </section></div>
+    </div>
+    <figcaption><b>Small · body 16 px · line 25 px</b><span class="num">19 pages</span> at this step · 8 min stated, unchanged · lands on the page
+    that holds the marked word.</figcaption>
+  </figure>
+  <figure>
+    <div class="phone phone--crop">
+      <div class="bar"><button class="name" type="button" aria-label="Contents">The Daily Tea</button>
+        <span class="count">2 of 19</span><button class="aa" type="button" aria-label="Text size">Aa</button></div>
+      <div class="pages"><section class="page" style="--body:17px;--body-line:1.56">
+        <div class="run"><span class="label">Watching</span><span class="label num">3 min</span></div>
+        <div class="body"><p><span class="anchor">The company</span> published a post on Friday that reads less like a product note and more like a
+        reckoning: what it knew, when it knew it, and who signed off on the timing of a decision it now says it would make differently.</p>
+        <p>Two of the people who wrote it had left by the following Tuesday. The rest stayed, which is the part of the story that the three-minute cut
+        leaves out and the follow-up episode does not.</p></div>
+      </section></div>
+    </div>
+    <figcaption><b>Default · body 17 px · line 27 px</b><span class="num">19 pages</span> · 8 min stated · the same first word on the same page
+    number, because the text grew by one pixel and the composition absorbed it.</figcaption>
+  </figure>
+  <figure>
+    <div class="phone phone--crop">
+      <div class="bar"><button class="name" type="button" aria-label="Contents">The Daily Tea</button>
+        <span class="count">2 of 23</span><button class="aa" type="button" aria-label="Text size">Aa</button></div>
+      <div class="pages"><section class="page" style="--body:20px;--body-line:1.55">
+        <div class="run"><span class="label">Watching</span><span class="label num">3 min</span></div>
+        <div class="body"><p><span class="anchor">The company</span> published a post on Friday that reads less like a product note and more like a
+        reckoning: what it knew, when it knew it, and who signed off on the timing of a decision it now says it would make differently.</p>
+        <p>Two of the people who wrote it had left by the following Tuesday. The rest stayed, which is the part of the story that the three-minute cut
+        leaves out and the follow-up episode does not.</p></div>
+      </section></div>
+    </div>
+    <figcaption><b>Large · body 20 px · line 31 px</b><span class="num">23 pages</span> · 8 min stated · the text takes more room, so the paper is
+    longer; the marked word is still the reader's place.</figcaption>
+  </figure>
+  <figure>
+    <div class="phone phone--crop">
+      <div class="bar"><button class="name" type="button" aria-label="Contents">The Daily Tea</button>
+        <span class="count">2 of 19</span><button class="aa" type="button" aria-label="Text size">Aa</button></div>
+      <div class="pages"><section class="page">
+        <p class="pending" style="margin-top:56px;font:400 15px/1.5 var(--text)"><b>Small is not composed yet.</b> Choosing it composes the paper again
+        at 16 px and stores that composition with the edition, once. The steps the paper already holds switch at once.</p>
+      </section></div>
+    </div>
+    <figcaption><b>The first request</b>The step says what it will do before it does it: one composition, stored with the edition, then a switch like
+    the others. No spinner over the page you are reading, no leap to an unknown page.</figcaption>
+  </figure>
+</div>
+
+<p class="meta-line">Where the default step is composed with the edition, the 16 and 20 px steps are composed on first request and stored (append-only,
+one plan each, ~650 KB measured at the live day). Stated minutes are asserted identical across the three steps: an Aa step is not a new paper.</p>
+
+<h2 class="sec">5 · The dead pages main prints today</h2>
+<p class="sec-lede">Measured, not judged: every phone page of the six days, composed at HEAD, with the height its content leaves empty above the
+composer's content foot (y = 780 on the 844 px page, <code>paper.json</code> <code>margin_bottom_px</code> 64; the room it pours into is 735 px, from
+inset top 45 to 780). <b>One rule, everywhere:</b> a page is dead when it prints furniture and nothing else, or when it leaves more than
+<span class="num">230 px</span> blank — a third of that room, about eleven body lines. The critic's older unnamed-band rule (a band taller than three
+body lines, 80 px) still applies on its own: it is a separate fault, not this one. Named air (the plan's <code>finding</code>) and the cover/card are
+exempt. Sixteen pages qualify today after the contents rule below; fourteen of them are not contents pages.</p>
+
+<p class="sec-lede" style="margin-top:-8px"><b>The contents page prints only when the phone paper has 7 pages or more</b> (the owner's rule, Sit2). At or
+above 7 the contents is a designed page (teases and the tick panel, Craft2's lane) and must not be dead; below 7 the paper prints none. So the two short
+days lose theirs — nopictures (5 pp) drops to 4 pages — and the four long days keep one that the lint then holds to the rule.</p>
+
+<p class="sec-lede" style="margin-top:-8px"><b>Why a third and not half.</b> The critic's own auto-reject is an unnamed band taller than three body
+lines (80 px) and an empty bottom half. Measured on the same six days, the candidates at each threshold are: <span class="num">80 px</span> → 38 pages,
+<span class="num">150 px</span> → 24, <span class="num">230 px</span> → <b>17</b>, <span class="num">383 px</span> (half, not the rule) → 11. At half, eleven pages that
+a reader meets as a blank lower half would pass the gate, so the rule is set at a third; the pages between 150 and 230 are real blanks a lane can
+still fix without a flow project.</p>
+
+<table>
+  <tr><th>Day</th><th>Page</th><th>What runs on it</th><th class="num">Blank at the foot</th><th>Cause</th></tr>
+  <tr><td>live · 19 pp</td><td>p02</td><td>contents</td><td class="num">487</td><td>The contents is a short list at A4 proportions: three rows on a 766 px page.</td></tr>
+  <tr><td>live</td><td>p07</td><td>News rows</td><td class="num">350</td><td>The next block is a picture taller than the room left: the column stops and nothing fills it.</td></tr>
+  <tr><td>live</td><td>p15</td><td>end panel</td><td class="num">268</td><td>The end panel is written for the last page and lands on one with a story above it.</td></tr>
+  <tr><td>live</td><td>p19</td><td>colophon, continued</td><td class="num">502</td><td>The colophon spills two sections onto a page of their own.</td></tr>
+  <tr><td>heavy · 13 pp</td><td>p02</td><td>contents</td><td class="num">481</td><td>As above.</td></tr>
+  <tr><td>heavy</td><td>p07</td><td>Watching desk opener</td><td class="num">632</td><td>The desk's opener prints one cell — a title and a label — and stops; eleven more cells follow on other pages.</td></tr>
+  <tr><td>heavy</td><td>p09</td><td>long read, body</td><td class="num">311</td><td>As live p07.</td></tr>
+  <tr><td>heavy</td><td>p10</td><td>end panel</td><td class="num">407</td><td>The end prints under a story that is not the edition's last.</td></tr>
+  <tr><td>heavy</td><td>p13</td><td>colophon, continued</td><td class="num">568</td><td>As live p19.</td></tr>
+  <tr><td>fullstory · 19 pp</td><td>p02</td><td>contents</td><td class="num">481</td><td>As above.</td></tr>
+  <tr><td>fullstory</td><td>p12</td><td>long read, body</td><td class="num">462</td><td>The next part is a full-width picture: the text stops a paragraph short of the foot.</td></tr>
+  <tr><td>fullstory</td><td>p15</td><td>Long reads opener</td><td class="num">449</td><td>A credit, a deck and a title on a whole page.</td></tr>
+  <tr><td>fullstory</td><td>p19</td><td>colophon, continued</td><td class="num">568</td><td>As live p19.</td></tr>
+  <tr><td>quiet · 4 pp</td><td>p02</td><td>Watching opener</td><td class="num">352</td><td>A picture and a title; the story's text is 300 px below on another page that does not exist.</td></tr>
+  <tr><td>nopictures · 5 pp</td><td>p02</td><td>contents</td><td class="num">663</td><td>One desk, one row: the contents prints 103 px of a page. <b>The rule removes this page</b>: 5 pages is under 7, so the paper prints no contents.</td></tr>
+  <tr><td>watching · 8 pp</td><td>p02</td><td>contents</td><td class="num">541</td><td>As above.</td></tr>
+  <tr><td>watching</td><td>p08</td><td>colophon, continued</td><td class="num">602</td><td>As live p19.</td></tr>
+  <tr class="tot"><td>6 days</td><td>16 pages</td><td>of 67 phone pages (the contents rule removes one)</td><td class="num">7 461</td><td>Five causes: contents (4), an indivisible block (3), an opener stub (3), the colophon spill (4), an end panel on a story page (2). The last column sums the blank bands a fix has to fill.</td></tr>
+</table>
+
+<p class="meta-line" style="margin-top:12px">Composed at <code>d3336397</code> with the station's own goodbye, frame <code>phone</code>, desks paper.
+The measurement is the deepest ink of each page against the role's room: the evidence file is
+<code>harness-local/scratch/craft6/dead-pages.json</code>. A page that prints nothing but its folio, rule and label is dead whatever its blank is.
+The 7 461 px is the sum of the sixteen bands; it is the size of the work, not a target for any one lane.</p>
+
+<h2 class="sec">6 · What the fix is, per cause</h2>
+<div class="two-col">
+  <div class="findings">
+    <h3>Contents (4 pages, after the rule)</h3>
+    <p>The phone prints a contents page only when the paper has 7 pages or more, and then it is a designed page — teases and the tick panel, Craft2's
+    lane — never a three-row list at A4 proportions. Below 7 pages the paper prints none and the bar's name opens a contents sheet instead. This lane
+    enforces the rule; it does not design the page.</p>
+    <h3>An indivisible block (3 pages)</h3>
+    <p>The pour stops the column when the next block (a picture, a quote, a next story's head) does not fit. The fix is at the break: take the next
+    story's own text up to the foot, or let the block that does not fit move up the page it belongs to. It is a flow change, named here; a pagelint check
+    keeps it from coming back.</p>
+    <h3>An opener stub (3 pages)</h3>
+    <p>An opener that prints a title, a credit and a picture and stops is not an opener: the story's first paragraphs belong on it. This is the
+    long-read and Watching lanes' fix; the phone's rule is that an opener page is never mostly blank.</p>
+    <h3>An end panel on a story page (2 pages)</h3>
+    <p>Live p15 carries the end panel under a story that is not the edition's last. The panel belongs to the last page the paper prints; the flow
+    either moves it or writes it for the page it lands on.</p>
+    <h3>The colophon spill (4 pages)</h3>
+    <p>The colophon overflows by two or three sections onto a page of their own. Either it is written to the page it lands on, or the sections that spill
+    are dropped and the colophon states what it left out. Back3 owns the colophon.</p>
+  </div>
+  <div class="findings">
+    <h3>The rule, as a check</h3>
+    <p><code>fill.dead_page</code> (new lint class, phone frame only, ratcheted from today's rows): a page that leaves more than <span class="num">230 px</span>
+    blank (a third of the 735 px room), or that prints only furniture, is a fault. The critic's unnamed-band rule (80 px) stays a separate fault. A page may
+    breathe when the plan names why — the cover/card and a named pause — and the reason is a structured <code>{kind, code, params}</code>, never prose.</p>
+    <p>It is measured from the plan, not from a shot: the same <code>y_px + h_px</code> the composer wrote. So a lane cannot shoot a sheet with a dead
+    page and the gate cannot disagree with the sheet.</p>
+    <h3>What this sheet does not claim</h3>
+    <p>The words on the phones are the phone reference's fictional day. The page counts, the Aa counts and the blank measurements are the engine's own at
+    <code>d3336397</code>. The landing after an Aa step is shown as its contract in §4a, on one paragraph; the corpus's own landings are the build's to
+    prove.</p>
+    <h3>Self-checks (probed, not eyeballed)</h3>
+    <p>No dash and no unit without a value · no reason code as reader text · the bar covers no word (page top 60 &gt; bar 48: probe finds none) · every
+    count is a composition's own · one page number on the phone, in the bar · every control's hit area is 44 px or more · reduced motion: the bar and the
+    sheets do not move, and the fore-edge and desk tab are static.</p>
+    <p class="meta" style="margin-top:10px"><code>node harness-local/agent-workflow/tools/shoot-phone-chrome.mjs</code> prints the probe table: errors 0,
+    bar 48 px on every AFTER phone, no text box under the bar, no clipped text, smallest hit area 44 × 44.</p>
+  </div>
+</div>
+
+</div>
+<script>
+  /* The one moving part: the bar hides on scroll down and returns on scroll up, and the Aa
+     sheet opens. It makes the states pokeable; the sheet is static otherwise. */
+  for (const bar of document.querySelectorAll('.bar[data-demo]')) {
+    const host = bar.closest('.phone');
+    const scroller = host.querySelector('.pages, .seam');
+    if (!scroller) continue;
+    let last = 0;
+    scroller.addEventListener('scroll', () => {
+      const y = scroller.scrollTop, dy = y - last;
+      if (y < 20) bar.dataset.hidden = '0';
+      else if (dy > 6) bar.dataset.hidden = '1';
+      else if (dy < -6) bar.dataset.hidden = '0';
+      last = y;
+    }, { passive: true });
+  }
+  for (const aa of document.querySelectorAll('.bar .aa')) {
+    aa.addEventListener('click', () => {
+      const ov = aa.closest('.phone').querySelector('.ov');
+      if (ov) ov.hidden = !ov.hidden;
+    });
+  }
+  for (const scrim of document.querySelectorAll('.ov .scrim, .sheet .sh button')) {
+    scrim.addEventListener('click', () => { const ov = scrim.closest('.ov'); if (ov) ov.hidden = true; });
+  }
+</script>
+</body>
+</html>

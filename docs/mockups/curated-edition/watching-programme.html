@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the Watching desk as a screening programme</title>
+<!--
+  THE SCREENING PROGRAMME (r11 lane Craft4, 24 November 2026, TASK for OakNova).
+
+  The AD's r11 read of Watching was 4/10 with three HIGH defects (ad-1 §craft):
+    · p07 — a low-res, text-heavy still filled the hero, and it was not the measured 2:1;
+    · p08 — six rows sat at the top of the page and the rest of the page was empty;
+    · the hero and the cast were split across two pages.
+  The brief: one plain hero still at its MEASURED shape, a grid of whole frames, rows with
+  TRUE durations, and hero + cast in ONE field.
+
+  This sheet answers that with three grammars, on the three days the desk actually has:
+    WATCHING DAY  Sunday 15 November 2026 — 6 videos, 7 articles, 1 h 11 to watch.
+    LIVE DAY      Monday 16 November 2026 — 105 videos, 296 pictures; the desk caps.
+    QUIET DAY     Tuesday 10 November 2026 — 2 videos, 4 min 36.
+
+  THE THREE GRAMMARS
+    A  THE PROGRAMME (recommended). One field: the desk head and its true extent, the plain
+       hero still at its own aspect, then the running order — numbered rows with the true
+       length and the clock the programme starts that item at. One picture, no thumbnails.
+    B  THE DOUBLE BILL. Two stills at editorial size (the measure and a column), then rows.
+    C  THE BILL. The still bleeds to the trim across the top, the day sets as one column of
+       display type with the running order under it.
+
+  WHAT THE MATERIAL IS (measured, not invented). All six stills on the watching day are
+  YouTube `hqdefault.jpg` at 480 x 360: a 16:9 frame letterboxed inside a 4:3 file. Every one
+  of the 105 videos on the live day is the same. So the hero's frame is the still's inner
+  16:9 (646 x 363), never the file's 4:3, and never a 16:9 crop of the 4:3 FILE — that would
+  spend 25% of the picture's width on black bars. The frame rule is drawn in
+  `picture-frames.html`; the numbers are the corpus's own.
+
+  SOURCE AND THE ONE DEPARTURE. `watching.html` (owner, 22 Nov) chose watch front A with a
+  2:1 hero. This sheet keeps that decision's field and reads it as a ZONE: the hero's zone is
+  646 x 323 (2:1). The FRAME inside the zone is the still's own shape, fitted by width when
+  the shape is wider than 2:1 and by height when it is taller. A 16:9 still therefore prints
+  646 x 363 in a 2:1 zone that grows 40 px to hold it; a 2.39:1 still prints 646 x 270 and
+  leaves 53 px of the zone; a portrait still prints 182 x 323. The departure is named on
+  every page it touches and is the only one in this sheet.
+
+  House style, unchanged: `mixed.html` / `magazine.html` — the static cuts in `fonts.css`, A4
+  at 794 x 1123 (margins 74, body 56 to 104, folio 34), the phone at 390 x 844 with a 48 px
+  reader bar, 60 top, 22 side, 18 bottom, folio inside. Rules carry tone: hairline 14%, mid
+  24%, head 62%. The Watching desk's signature colour marks the head rule and the desk
+  numeral only: #485399 on the cream sheet, #a8aed6 on stock. No word a reader reads is set
+  in gold. Nothing is set below 11.5 px on A4 or 10.5 px on the phone.
+
+  Every item title, creator and length below is the corpus's own text, printed unchanged.
+  The videos are real videos. Pictures are drawn placeholders that state their source size,
+  because the engine must be judged on the arithmetic, not on a photograph. Furniture lines
+  ("runs from", "the screening room is quiet today") are interface copy, as on any page kit.
+  Static, no script, no build step. Not run through `check.mjs`: these are hand-set pages,
+  and check.mjs's attributes belong to the paged procedure.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --stock:#31423a; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db;
+    --gold:#876223; --gold-light:#e0b26a;
+    --watch:#485399; --watch-on-stock:#a8aed6;
+    --ink-2:#3b463f; --ink-3:#4d564f;
+    --hair:color-mix(in srgb,var(--ink) 14%,transparent);
+    --rule:color-mix(in srgb,var(--ink) 24%,transparent);
+    --head:color-mix(in srgb,var(--ink) 62%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+
+  /* ---------- the sheet ---------- */
+  .bar{background:var(--chrome);color:#dbd6c9;padding:15px 26px;display:flex;gap:24px;align-items:baseline;font:400 13px/1.5 var(--text)}
+  .bar b{font:600 20px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar span{max-width:1280px}
+  .grp{padding:36px 22px 6px}
+  .grp-h{margin:0 auto 4px;max-width:1652px;font:600 27px/1.1 var(--display);color:#1b221f}
+  .grp-h em{font:400 14px/1.5 var(--text);font-style:normal;color:#3b463f;margin-left:14px}
+  .grp-n{margin:0 auto 24px;max-width:1180px;font:400 14px/1.55 var(--text);color:#2f322c}
+  .row{display:flex;flex-wrap:wrap;gap:44px 32px;align-items:flex-start;justify-content:center;padding:0 0 56px}
+  .item{display:flex;flex-direction:column;gap:11px;max-width:794px}
+  .item--phone{max-width:390px}
+  .cap{margin:0;font:400 13.5px/1.45 var(--text);color:#2f322c}
+  .cap b{font:600 12.5px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;margin-right:9px;color:#1b221f}
+  .cap i{font-style:italic;color:#3b463f}
+  .cap .fail{color:#7d3a1e}
+
+  /* ---------- the page: 794 x 1123 ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;
+    font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+
+  /* ---------- type ---------- */
+  .desk{font:600 22px/1 var(--display);letter-spacing:-.005em;margin:0}
+  .h1{font:600 30px/1.06 var(--display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+  .row-t{font:600 19px/1.14 var(--display);margin:0;text-wrap:balance}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--ink-2)}
+  .meta{font:400 13px/1.35 var(--text);margin:0;color:var(--ink-2)}
+  .clock{font:400 11.5px/1 var(--text);font-variant-numeric:tabular-nums;color:var(--ink-3)}
+  .length{font:400 13.5px/1 var(--text);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+  .num{font:600 13px/1 var(--display);font-variant-numeric:lining-nums;color:var(--watch)}
+  .extent{font:400 13.5px/1.4 var(--text);margin:0;color:var(--ink-2)}
+
+  /* ---------- the desk head: signature colours the head rule only ---------- */
+  .dhead{flex:0 0 auto;padding-bottom:9px;border-bottom:2px solid var(--watch);margin-bottom:0}
+  .dhead .dnum{float:right;font:600 11.5px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--watch);padding-top:6px}
+
+  /* ---------- pictures: a drawn placeholder that states its own size ---------- */
+  .art{position:relative;flex:0 0 auto;overflow:hidden;
+    background-image:
+      radial-gradient(125% 92% at 20% 14%, color-mix(in srgb,var(--c3) 74%,transparent) 0%, transparent 60%),
+      linear-gradient(152deg, var(--c1) 0%, var(--c2) 52%, var(--c3) 100%);
+    outline:1px solid color-mix(in srgb,var(--ink) 26%,transparent);outline-offset:-1px}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.055) 0 1px,transparent 1px 4px)}
+  .art .px{position:absolute;left:10px;top:9px;z-index:2;font:600 11px/1 var(--display);letter-spacing:.11em;
+    text-transform:uppercase;color:rgba(255,255,255,.78);text-shadow:0 1px 3px rgba(0,0,0,.4)}
+  /* the play mark and the length: the still's own furniture, never the picture's */
+  .play{position:absolute;left:50%;top:50%;z-index:2;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    background:rgba(14,18,16,.55);box-shadow:0 0 0 1px rgba(255,255,255,.55)}
+  .play::after{content:"";position:absolute;left:20px;top:15px;border-style:solid;border-width:11px 0 11px 18px;
+    border-color:transparent transparent transparent #fff}
+  .badge{position:absolute;right:0;bottom:0;z-index:2;background:rgba(14,18,16,.86);color:#f2ede0;
+    padding:5px 9px;font:600 12px/1 var(--display);letter-spacing:.03em}
+  /* a whole picture on a mat: the tint takes the slack a crop would have hidden */
+  .mat{background:color-mix(in srgb,var(--watch) 7%,var(--paper));outline:1px solid var(--hair);
+    padding:18px;display:flex;justify-content:center}
+
+  /* ---------- A · the programme ---------- */
+  .gram{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  .hero{margin-top:18px}
+  .hero-t{margin-top:9px;display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:4px 16px;align-items:baseline}
+  .hero-t .h1{grid-column:1}
+  .hero-t .lens{grid-column:2;grid-row:1 / span 2;text-align:right;font:600 19px/1.1 var(--display);
+    font-variant-numeric:lining-nums;color:var(--ink)}
+  .hero-t .meta{grid-column:1}
+  .slate{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--head)}
+  .slate li{display:grid;grid-template-columns:34px minmax(0,1fr) 62px 74px;gap:0 14px;align-items:baseline;
+    padding:10px 0 11px;border-bottom:1px solid var(--hair)}
+  .slate .k{grid-column:1;font:600 13px/1 var(--display);font-variant-numeric:lining-nums;color:var(--watch)}
+  .slate .t{grid-column:2;font:600 19px/1.14 var(--display);text-wrap:balance}
+  .slate .c{grid-column:2;grid-row:2;font:400 13px/1.35 var(--text);color:var(--ink-2)}
+  .slate .s{grid-column:3;grid-row:1 / span 2;text-align:right;font:400 11.5px/1 var(--text);
+    font-variant-numeric:tabular-nums;color:var(--ink-3)}
+  .slate .l{grid-column:4;grid-row:1 / span 2;text-align:right;font:400 13.5px/1 var(--text);
+    font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+  .shead{display:grid;grid-template-columns:34px minmax(0,1fr) 62px 74px;gap:0 14px;padding:0 0 5px}
+  .shead span:nth-child(3),.shead span:nth-child(4){text-align:right}
+  .footline{margin-top:auto;padding-top:13px;font:400 13px/1.45 var(--text);color:var(--ink-2)}
+
+  /* ---------- B · the double bill ---------- */
+  .duo{display:grid;grid-template-columns:306px minmax(0,1fr);gap:26px;margin-top:18px;align-items:start}
+  .duo-b .label{margin-bottom:7px}
+  .duo-b .row-t{font-size:17px;line-height:1.16}
+
+  /* ---------- C · the bill ---------- */
+  .page--bill .bleed{position:absolute;left:0;top:0;width:794px;height:400px}
+  .page--bill .body{top:418px}
+  .page--bill .footline{margin-top:auto;padding-top:14px;border-top:1px solid var(--hair)}
+  .bleed .px{left:74px;top:10px}
+  .bill-h{margin:14px 0 0;font:600 44px/.99 var(--display);letter-spacing:-.014em;text-wrap:balance}
+  .bill-meta{margin:12px 0 0;display:flex;gap:18px;align-items:baseline;font:400 13.5px/1.4 var(--text);color:var(--ink-2)}
+  .bill-meta .lens{font:600 15px/1 var(--display);color:var(--ink)}
+  .order{list-style:none;margin:18px 0 0;padding:0}
+  .order li{display:grid;grid-template-columns:52px minmax(0,1fr) 74px;gap:0 12px;align-items:baseline;padding:8px 0 9px}
+  .order li + li{border-top:1px solid var(--hair)}
+  .order .k{font:400 12.5px/1 var(--text);font-variant-numeric:tabular-nums;color:var(--ink-3)}
+  .order .t{font:600 21px/1.12 var(--display)}
+  .order .l{text-align:right;font:600 15px/1 var(--display);font-variant-numeric:lining-nums;color:var(--ink-2)}
+
+  /* ---------- the quiet day ---------- */
+  .quiet-note{margin-top:auto;padding:26px 0 4px;border-top:1px solid var(--hair)}
+  .quiet-note .label{margin-bottom:9px}
+  .quiet-note p{margin:0;font:italic 400 19px/1.38 var(--italic);color:var(--ink);max-width:30em}
+  .notice{display:grid;grid-template-columns:306px minmax(0,1fr);gap:24px;align-items:start;padding:16px 0 0}
+
+  /* ---------- the phone: its own paper ---------- */
+  .page--phone{width:390px;height:844px}
+  .page--phone .pbar{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;
+    justify-content:space-between;padding:0 22px;border-bottom:1px solid var(--hair);font:400 12px/1 var(--text);color:var(--ink-2)}
+  .page--phone .pbar b{font:600 13px/1 var(--display);letter-spacing:.01em;color:var(--ink)}
+  .page--phone .pbar .aa{font:600 12px/1 var(--display);padding:3px 7px;border:1px solid var(--rule)}
+  .page--phone .body{left:22px;right:22px;top:60px;bottom:56px}
+  .page--phone .folio{left:22px;right:22px;bottom:20px;font-size:10px}
+  .page--phone .desk{font-size:23px}
+  .page--phone .h1{font-size:23px;line-height:1.1}
+  .page--phone .slate li{grid-template-columns:24px minmax(0,1fr) 54px;gap:0 10px;padding:6px 0 7px}
+  .page--phone .slate .t{font-size:17.5px;line-height:1.18}
+  .page--phone .slate .s{grid-column:3;grid-row:1;text-align:right;font-size:11px}
+  .page--phone .slate .c{grid-row:2;grid-column:2;font-size:12.5px;line-height:1.3}
+  .page--phone .slate .l{grid-column:3;grid-row:2;text-align:right;font-size:12.5px;line-height:1.3}
+  .page--phone .shead{grid-template-columns:26px minmax(0,1fr) 52px}
+  .page--phone .bill-h{font-size:27px;line-height:1.04}
+  .page--phone .quiet-note p{font-size:16px}
+  .page--phone .notice{grid-template-columns:1fr;gap:14px}
+  .phonebar{width:390px;flex:0 0 auto}
+
+  /* the two-cell frame grid (variant B on a big day, and the phone) */
+  .board{display:grid;grid-template-columns:306px 306px;gap:18px 34px;margin-top:12px}
+  .board figure{margin:0;display:flex;flex-direction:column;gap:5px}
+  .board .row-t{font-size:17px;line-height:1.16}
+  .page--phone .board{grid-template-columns:1fr;gap:16px}
+</style>
+</head>
+<body data-craft="craft4" data-lane="watching">
+
+<div class="bar">
+  <b>The Screening Programme</b>
+  <span>Watching as a screening programme, not a list of links: one plain hero still framed at its own
+  measured shape, the running order in true lengths, hero and cast in ONE field. Three days, three
+  grammars, A4 794 × 1123 and the phone 390 × 844 with its 48 px bar. Real corpus titles, creators and
+  lengths; drawn stills that state their source pixels. The one departure from an owner decision
+  (the 2:1 hero, read as a zone) is named on every page it touches.</span>
+</div>
+
+<!-- ============================================================ A · THE PROGRAMME -->
+<div class="grp">
+  <p class="grp-h">A · The Programme <em>one still, one running order, one field — recommended</em></p>
+  <p class="grp-n">The desk stops being a list of things that are long. The plain hero still draws at
+  646 × 363 — its own inner 16:9 from a 480 × 360 letterboxed file, never the file's 4:3 and never a
+  16:9 crop of it, which would spend 25% of the picture's width on black bars. Under it the running
+  order carries three true columns: where the item starts if you start now, what it is, and how long
+  it is. No thumbnails on the slate: a 96 px still is filler, not editorial art. One picture, one
+  dominant, every row whole.</p>
+</div>
+
+<div class="row">
+  <div class="item">
+    <p class="cap"><b>Watching day · A4 p5</b>The whole desk on one page: head, extent, hero, five rows,
+    a named foot line. Nothing is split. Measured: the content needs 960 px of the 963 px body and
+    leaves a 62 px foot band to the folio — under three body lines.</p>
+    <section class="page" data-day="watching-2026-11-15" data-grammar="A">
+      <div class="body">
+        <div class="dhead">
+          <p class="desk">Watching</p>
+        </div>
+        <p class="extent" style="margin-top:9px">Six videos and seven reads. The programme runs 1 h 11.</p>
+
+        <div class="hero" style="--c1:#243642;--c2:#4c6b7a;--c3:#c8b48d">
+          <div class="art" style="width:646px;height:363px">
+            <span class="px">480 × 360 → 646 × 363</span>
+            <span class="play"></span>
+            <span class="badge">48 min</span>
+          </div>
+          <div class="hero-t">
+            <h2 class="h1">Does climate activism need violence?</h2>
+            <p class="meta">BBC News · BBC Radical · 48 min</p>
+          </div>
+        </div>
+
+        <p class="label" style="margin:18px 0 7px">The running order</p>
+        <div class="shead"><span></span><span></span><span class="clock">Runs from</span><span class="clock" style="text-align:right">Length</span></div>
+        <ul class="slate">
+          <li><span class="k">02</span><span class="t">Even Grand Theft Auto's original creators are waiting to play GTA 6</span><span class="c">BBC News</span><span class="s">48:08</span><span class="l">6 min</span></li>
+          <li><span class="k">03</span><span class="t">Nasa's Golden Record: A message to aliens</span><span class="c">BBC News</span><span class="s">53:39</span><span class="l">12 min</span></li>
+          <li><span class="k">04</span><span class="t">Is this the world's loneliest gorilla?</span><span class="c">BBC News</span><span class="s">65:47</span><span class="l">3 min</span></li>
+          <li><span class="k">05</span><span class="t">Do men need deep friendships?</span><span class="c">Vox</span><span class="s">69:16</span><span class="l">1 min</span></li>
+          <li><span class="k">06</span><span class="t">SpaceX catches part of Starship rocket on return to Earth</span><span class="c">BBC News</span><span class="s">70:34</span><span class="l">1 min</span></li>
+        </ul>
+        <p class="footline">Times run on from the lengths stated. Seven reads follow the programme in
+        the paper.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+
+  <div class="item">
+    <p class="cap"><b>Live day · A4 p5</b>The desk must cap: 105 videos cannot print. The extent states
+    what prints and where the rest is, so the page tells the truth about itself. Six rows, six lengths,
+    one still. A cap of six is what one field holds with a 363 px hero; a page that printed eight would
+    overflow the folio.</p>
+    <section class="page" data-day="live-2026-11-16" data-grammar="A">
+      <div class="body">
+        <div class="dhead">
+          <p class="desk">Watching</p>
+        </div>
+        <p class="extent" style="margin-top:9px">Six in the programme · 2 h 27. The other 99 videos are in More.</p>
+
+        <div class="hero" style="--c1:#2f2a24;--c2:#6d5a45;--c3:#cfb891">
+          <div class="art" style="width:646px;height:363px">
+            <span class="px">480 × 360 → 646 × 363</span>
+            <span class="play"></span>
+            <span class="badge">64 min</span>
+          </div>
+          <div class="hero-t">
+            <h2 class="h1">Hermitcraft S11#7: Pop-Up Conveyor Belts</h2>
+            <p class="meta">EthosLab · 64 min</p>
+          </div>
+        </div>
+
+        <ul class="slate" style="margin-top:18px;border-top:1px solid var(--head)">
+          <li style="padding:8px 0 9px"><span class="k">02</span><span class="t">Thank you and Goodbye.</span><span class="c">PewDiePie</span><span class="s">64:19</span><span class="l">37 min</span></li>
+          <li style="padding:8px 0 9px"><span class="k">03</span><span class="t">U.S. Spacewalk Preview News Conference (Oct. 20, 2026)</span><span class="c">NASA</span><span class="s">101:05</span><span class="l">28 min</span></li>
+          <li style="padding:8px 0 9px"><span class="k">04</span><span class="t">I Google Myself..</span><span class="c">PewDiePie</span><span class="s">129:14</span><span class="l">12 min</span></li>
+          <li style="padding:7px 0 8px"><span class="k">05</span><span class="t">Is this the world's loneliest gorilla? | BBC News</span><span class="c">BBC News</span><span class="s">140:58</span><span class="l">3 min</span></li>
+          <li style="padding:7px 0 8px"><span class="k">06</span><span class="t">OpenAI is holding itself accountable after the midterms</span><span class="c">Vox</span><span class="s">144:27</span><span class="l">2 min</span></li>
+        </ul>
+        <p class="footline">The editor's ranking, not the source's. Everything the page does not print is in More.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+
+  <div class="item">
+    <p class="cap"><b>Quiet day · A4 p5 — a NAMED departure</b>Two videos, 4 min. The plate is the
+    picture's inner 16:9 (646 × 363, crop 0.000), the second video is one row, and a named pause closes
+    the field. The air between them is large and it is the design, not a hole — the same argument
+    decision 84 accepted for the calm cover, asked again here for the quiet screening room and carrying
+    its own reason, <i>watch.quiet{{free_px}}</i>. <b>This one needs the owner's ruling</b>: either the
+    page earns its air by this reason, or the desk does not take a page on a two-video day and prints
+    the notice in a foot instead.</p>
+    <section class="page" data-day="quiet-2026-11-10" data-grammar="A">
+      <div class="body">
+        <div class="dhead"><p class="desk">Watching</p></div>
+        <p class="extent" style="margin-top:9px">Two videos · 4 min.</p>
+
+        <div style="margin-top:16px;--c1:#3a2f27;--c2:#7c6350;--c3:#c9b795">
+          <div class="art" style="width:646px;height:363px">
+            <span class="px">inner 16:9 of 480 × 360 → 646 × 363</span>
+            <span class="play"></span>
+            <span class="badge">2 min</span>
+          </div>
+          <h2 class="bill-h" style="font-size:40px;margin-top:14px">OpenAI is holding itself accountable after the midterms</h2>
+          <p class="meta" style="margin-top:9px">Vox · 2 min</p>
+        </div>
+
+        <div style="margin-top:24px;border-top:1px solid var(--head);padding:18px 0 34px">
+          <h3 class="row-t" style="font-size:19px">Why the Nvidia spy scandal is so important</h3>
+          <p class="meta" style="margin-top:5px">Vox · 2 min</p>
+        </div>
+
+        <div class="quiet-note">
+          <p class="label">Quiet day</p>
+          <p>The screening room is quiet today. Two videos came in; both are short, and both are
+          here rather than in More.</p>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================================================ B · THE BOARD -->
+<div class="grp">
+  <p class="grp-h">B · The Board <em>hero plus a board of whole frames — the safer grammar</em></p>
+  <p class="grp-n">The brief's "grid of whole frames". Two program stills at exactly one column each,
+  side by side on the same baseline, each drawn at its own shape — the 16:9 inner frame of a 480 × 360
+  file, whole on a mat, with its play mark and its length — and the rest of the field is the running
+  order. The page has one dominant (646 px) and a cast in a second size (306 px), which is the AD's eye
+  check, and the board is a grid because the pictures are peers, not because a box was empty. This is
+  the grammar to choose if the owner wants more picture than A gives and will pay a third of the field
+  for it.</p>
+</div>
+
+<div class="row">
+  <div class="item">
+    <p class="cap"><b>Watching day · A4 p5</b>Hero 646 × 363, two board stills 270 × 152 on mats at
+    306, two rows. Every frame is the picture's own aspect and every crop is 0.000.</p>
+    <section class="page" data-day="watching-2026-11-15" data-grammar="B">
+      <div class="body">
+        <div class="dhead"><p class="desk">Watching</p></div>
+        <p class="extent" style="margin-top:9px">Six videos · the programme runs 1 h 11.</p>
+
+        <div style="margin-top:11px;--c1:#243642;--c2:#4c6b7a;--c3:#c8b48d">
+          <div class="art" style="width:646px;height:363px">
+            <span class="px">480 × 360 → 646 × 363</span><span class="play"></span><span class="badge">48 min</span>
+          </div>
+          <h2 class="h1" style="margin-top:9px">Does climate activism need violence?</h2>
+          <p class="meta" style="margin-top:6px">BBC News · BBC Radical · 48 min</p>
+        </div>
+
+        <div class="board" style="margin-top:18px">
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+            <div class="mat" style="--c1:#39322a;--c2:#75604a;--c3:#c4b090">
+              <div class="art" style="width:270px;height:152px">
+                <span class="px">whole, inner 16:9</span><span class="play"></span><span class="badge">12 min</span>
+              </div>
+            </div>
+            <figcaption>
+              <h3 class="row-t">Nasa's Golden Record: A message to aliens</h3>
+              <p class="meta" style="margin-top:4px">BBC News · 12 min</p>
+            </figcaption>
+          </figure>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px">
+            <div class="mat" style="--c1:#2f333c;--c2:#5d6577;--c3:#b9bcc4">
+              <div class="art" style="width:270px;height:152px">
+                <span class="px">whole, inner 16:9</span><span class="play"></span><span class="badge">6 min</span>
+              </div>
+            </div>
+            <figcaption>
+              <h3 class="row-t">Even Grand Theft Auto's original creators are waiting to play GTA 6</h3>
+              <p class="meta" style="margin-top:4px">BBC News · 6 min</p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <ul class="slate" style="margin-top:12px;border-top:1px solid var(--head)">
+          <li style="padding:7px 0 8px"><span class="k">04</span><span class="t">Is this the world's loneliest gorilla?</span><span class="c">BBC News</span><span class="s">65:47</span><span class="l">3 min</span></li>
+          <li style="padding:7px 0 8px"><span class="k">05</span><span class="t">Do men need deep friendships?</span><span class="c">Vox</span><span class="s">69:16</span><span class="l">1 min</span></li>
+          <li style="padding:7px 0 8px"><span class="k">06</span><span class="t">SpaceX catches part of Starship rocket on return to Earth</span><span class="c">BBC News</span><span class="s">70:34</span><span class="l">1 min</span></li>
+        </ul>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================================================ C · THE BILL -->
+<div class="grp">
+  <p class="grp-h">C · The Bill <em>the still bleeds to the trim — boldest, and the one that fills the field by design</em></p>
+  <p class="grp-n">The page becomes a printed cinema bill. The still bleeds to the trim in a
+  794 × 400 band — 1.99:1 against the picture's own 1.78:1, so it spends 10.4% of the picture's height
+  and stays inside the 12% budget (reason <i>picture.crop{crop:0.104}</i>) — the day's lead sets at
+  44 px, and the running order follows in one column with the clock at the left margin, the way a
+  programme is set at a box office. This is the most memorable of the three and the most exposed: it
+  spends 42% of the body on one picture, so it needs a hero the editor can defend, and it is the page
+  that cannot survive a 480 px source drawn at 794 (a 1.65× upscale).</p>
+</div>
+
+<div class="row">
+  <div class="item">
+    <p class="cap"><b>Watching day · A4 p5</b>Bleed 794 × 400 at crop 0.104 — inside the budget, and
+    the reason is printed under it. Lead 44/0.99, five rows, clock at the margin. This page is the one
+    that shows an undersized still first, so its caption must carry the source pixels.</p>
+    <section class="page page--bill" data-day="watching-2026-11-15" data-grammar="C">
+      <div class="bleed art" style="--c1:#1f2f39;--c2:#4a6a7c;--c3:#cbb693;outline:none">
+          <span class="px">794 × 400 · crop 0.104 of the height</span>
+          <span class="play"></span>
+          <span class="badge">48 min</span>
+        </div>
+      <div class="body">
+        <h1 class="bill-h">Does climate activism need violence?</h1>
+        <div class="bill-meta"><span class="lens">48 min</span><span>BBC News · BBC Radical</span></div>
+        <p class="label" style="margin-top:20px">Programme · 1 h 11</p>
+        <ul class="order">
+          <li><span class="k">48:08</span><span class="t">Even Grand Theft Auto's original creators are waiting to play GTA 6<i style="display:block;font:400 13px/1.35 var(--text);font-style:normal;color:var(--ink-2);margin-top:4px">BBC News</i></span><span class="l">6 min</span></li>
+          <li><span class="k">53:39</span><span class="t">Nasa's Golden Record: A message to aliens<i style="display:block;font:400 13px/1.35 var(--text);font-style:normal;color:var(--ink-2);margin-top:4px">BBC News</i></span><span class="l">12 min</span></li>
+          <li><span class="k">65:47</span><span class="t">Is this the world's loneliest gorilla?<i style="display:block;font:400 13px/1.35 var(--text);font-style:normal;color:var(--ink-2);margin-top:4px">BBC News</i></span><span class="l">3 min</span></li>
+          <li><span class="k">69:16</span><span class="t">Do men need deep friendships?<i style="display:block;font:400 13px/1.35 var(--text);font-style:normal;color:var(--ink-2);margin-top:4px">Vox</i></span><span class="l">1 min</span></li>
+          <li><span class="k">70:34</span><span class="t">SpaceX catches part of Starship rocket on return to Earth<i style="display:block;font:400 13px/1.35 var(--text);font-style:normal;color:var(--ink-2);margin-top:4px">BBC News</i></span><span class="l">1 min</span></li>
+        </ul>
+        <p class="footline">Times run on from the lengths stated. The still is the file's inner 16:9;
+        the band takes 10.4 % of its height and nothing else.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================================================ THE PHONE -->
+<div class="grp">
+  <p class="grp-h">The phone <em>its own paper: 390 × 844, 48 px bar, 60 top, 22 side, folio inside</em></p>
+  <p class="grp-n">The phone is not a reduced A4. The bar is 48 px and states the paper, the page and
+  Aa. The hero still fills the phone's own measure (346 px), so its 16:9 frame is 346 × 195. The
+  running order sets at 17.5/1.18 — the phone's row size, not the A4 column's — and the clock drops to
+  a third line so no row loses its length to a squeeze.</p>
+</div>
+
+<div class="row">
+  <div class="item item--phone">
+    <p class="cap"><b>Watching day · phone p5</b>Hero, then five rows; the folio sets inside the body,
+    above the page edge. Every row carries number, title, creator, clock and length.</p>
+    <section class="page page--phone" data-day="watching-2026-11-15" data-grammar="A">
+      <div class="pbar"><span><b>The Daily Tea</b> · 5 of 19</span><span class="aa">Aa</span></div>
+      <div class="body">
+        <div class="dhead"><p class="desk">Watching</p></div>
+        <p class="extent" style="margin-top:7px;font-size:12.5px">Six videos · 1 h 11.</p>
+        <div style="margin-top:13px;--c1:#243642;--c2:#4c6b7a;--c3:#c8b48d">
+          <div class="art" style="width:346px;height:195px">
+            <span class="px">480 × 360 → 346 × 195</span><span class="play"></span><span class="badge">48 min</span>
+          </div>
+          <h2 class="h1" style="margin-top:10px">Does climate activism need violence?</h2>
+          <p class="meta" style="margin-top:6px">BBC News · BBC Radical · 48 min</p>
+        </div>
+        <ul class="slate" style="margin-top:16px;border-top:1px solid var(--head)">
+          <li><span class="k">02</span><span class="t">Even Grand Theft Auto's original creators are waiting to play GTA 6</span><span class="s">48:08</span><span class="c">BBC News</span><span class="l">6 min</span></li>
+          <li><span class="k">03</span><span class="t">Nasa's Golden Record: A message to aliens</span><span class="s">53:39</span><span class="c">BBC News</span><span class="l">12 min</span></li>
+          <li><span class="k">04</span><span class="t">Is this the world's loneliest gorilla?</span><span class="s">65:47</span><span class="c">BBC News</span><span class="l">3 min</span></li>
+          <li><span class="k">05</span><span class="t">Do men need deep friendships?</span><span class="s">69:16</span><span class="c">Vox</span><span class="l">1 min</span></li>
+        </ul>
+        <p class="footline" style="font-size:12.5px">Row 06 and the seven reads follow on page 6.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+
+  <div class="item item--phone">
+    <p class="cap"><b>Live day · phone p6</b>A big day caps on the phone too, and the phone states the
+    cap in its own line. Eight rows, hero, no repeated furniture.</p>
+    <section class="page page--phone" data-day="live-2026-11-16" data-grammar="A">
+      <div class="pbar"><span><b>The Daily Tea</b> · 6 of 21</span><span class="aa">Aa</span></div>
+      <div class="body">
+        <div class="dhead"><p class="desk">Watching</p></div>
+        <p class="extent" style="margin-top:6px;font-size:12.5px">Six in the programme · 2 h 27.</p>
+        <div style="margin-top:12px;--c1:#2f2a24;--c2:#6d5a45;--c3:#cfb891">
+          <div class="art" style="width:346px;height:195px">
+            <span class="px">480 × 360 → 346 × 195</span><span class="play"></span><span class="badge">64 min</span>
+          </div>
+          <h2 class="h1" style="margin-top:9px;font-size:23px;line-height:1.1">Hermitcraft S11#7: Pop-Up Conveyor Belts</h2>
+          <p class="meta" style="margin-top:5px">EthosLab · 64 min</p>
+        </div>
+        <ul class="slate" style="margin-top:12px;border-top:1px solid var(--head)">
+          <li><span class="k">02</span><span class="t">Thank you and Goodbye.</span><span class="s">64:19</span><span class="c">PewDiePie</span><span class="l">37 min</span></li>
+          <li><span class="k">03</span><span class="t">U.S. Spacewalk Preview News Conference</span><span class="s">101:05</span><span class="c">NASA</span><span class="l">28 min</span></li>
+          <li><span class="k">04</span><span class="t">I Google Myself..</span><span class="s">129:14</span><span class="c">PewDiePie</span><span class="l">12 min</span></li>
+          <li><span class="k">05</span><span class="t">Is this the world's loneliest gorilla?</span><span class="s">140:58</span><span class="c">BBC News</span><span class="l">3 min</span></li>
+          <li><span class="k">06</span><span class="t">OpenAI is holding itself accountable after the midterms</span><span class="s">144:27</span><span class="c">Vox</span><span class="l">2 min</span></li>
+        </ul>
+        <p class="footline" style="font-size:12.5px">The other 100 videos are in More.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea · 6</span><span>Watching</span></div>
+    </section>
+  </div>
+
+  <div class="item item--phone">
+    <p class="cap"><b>Quiet day · phone p5</b>Air is cheaper on the phone and worth more; the same
+    named pause closes the field above the folio, and the folio sets inside the body. The plate is the
+    picture's inner 16:9 at the phone's own measure.</p>
+    <section class="page page--phone" data-day="quiet-2026-11-10" data-grammar="A">
+      <div class="pbar"><span><b>The Daily Tea</b> · 5 of 19</span><span class="aa">Aa</span></div>
+      <div class="body">
+        <div class="dhead"><p class="desk">Watching</p></div>
+        <p class="extent" style="margin-top:7px;font-size:12.5px">Two videos · 4 min.</p>
+        <div style="margin-top:14px;--c1:#3a2f27;--c2:#7c6350;--c3:#c9b795">
+          <div class="art" style="width:346px;height:195px">
+            <span class="px">inner 16:9 → 346 × 195</span><span class="play"></span><span class="badge">2 min</span>
+          </div>
+          <h2 class="h1" style="margin-top:11px;font-size:23px;line-height:1.1">OpenAI is holding itself accountable after the midterms</h2>
+          <p class="meta" style="margin-top:6px">Vox · 2 min</p>
+        </div>
+        <div style="margin-top:18px;border-top:1px solid var(--head);padding-top:11px">
+          <h3 class="row-t" style="font-size:16px">Why the Nvidia spy scandal is so important</h3>
+          <p class="meta" style="margin-top:4px">Vox · 2 min</p>
+        </div>
+        <div class="quiet-note" style="padding-top:16px">
+          <p class="label">Quiet day</p>
+          <p>The screening room is quiet today.</p>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================================================ WHAT IT COSTS -->
+<div class="grp">
+  <p class="grp-h">Where each grammar fails <em>read this before choosing</em></p>
+  <p class="grp-n" style="max-width:1000px">
+  <b>A · The Programme.</b> One picture, so a day whose hero the editor cannot defend looks thin;
+  it trusts the slate's type to carry the page and it does, because the clock gives every row a
+  second column of meaning. It needs the still's measured shape from ingest (480 × 360 today, and
+  a maxres frame when one exists) or the hero is a 1.35× upscale. <br>
+  <b>B · The Double Bill.</b> Two dominants is the AD's standing risk; the second still must stay at
+  one column or the page has no lead. It also spends 230 px of the field on a picture the reader may
+  never watch. <br>
+  <b>C · The Bill.</b> A bleed is an earned move and needs the plate to be plain and defensible; a
+  lettered thumbnail bled to the trim would be an automatic reject, so the rule must refuse it before
+  the layout is asked. <br>
+  <b>All three.</b> The clock is arithmetic on stated lengths and states no new fact, but it is a
+  number the source does not print. If the owner reads that as an invented value, drop the clock and
+  A stands with the length column alone.</p>
+</div>
+
+</body>
+</html>

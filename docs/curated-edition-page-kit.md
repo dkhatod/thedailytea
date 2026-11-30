@@ -20,7 +20,7 @@ few things get room, everything else is listed at the back, and each choice can 
 explained. It must be calm to read. It must never look like a website, a feed of cards, or
 a dashboard.
 
-Three rules decide most questions:
+Four rules decide most questions:
 
 1. **Print only what the source wrote**, plus the fixed labels in §4. Never a summary, a
    caption, a teaser, or a comment.
@@ -28,6 +28,12 @@ Three rules decide most questions:
    as a rundown line.
 3. **Space is placed or it is a defect.** A reader must never wonder whether a gap is a
    mistake.
+4. **Spend extra reading time on depth before breadth.** When the reader chooses a
+   longer edition, give the selected features more of their own continuous source prose
+   before adding features. Do not turn the main paper into a series of previews. Use More
+   for scanning. Keep each feature picture with the story it helps tell; do not pull
+   pictures from unrelated items to fill the spread. If a story has no useful picture,
+   let the prose carry it.
 
 ## 2. The page
 

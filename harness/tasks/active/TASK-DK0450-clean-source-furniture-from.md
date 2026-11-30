@@ -57,6 +57,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 - 2026-11-23 (run 3): found and fixed the last strict deck XFAIL (a lead image hid the repeated paragraph from `dedeck_with_edits`); traced all six baseline shifts to item-level causes in a HEAD vs HEAD+Clean-files pair of worktrees and rebaselined only those expectations. Judge corpus, isolated baselines, lane tests and static checks are recorded in Claims.
 
 ## Recall
+### 2026-11-23T03:50:13+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
