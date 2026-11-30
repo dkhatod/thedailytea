@@ -4,7 +4,7 @@ title: "Merge batch two and gate once"
 owner: "Dhruv Khatod"
 branch: "lane/merge-batch-2"
 base: "9d8a483d548c977036b682e14c70874e4f60fd44"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-30"
@@ -58,6 +58,7 @@ No merge of BL-1 or real-days, no push, no PR, no change to `lane/integration`, 
 
 ## Progress
 - 2026-11-30: KICKOFF and DESIGN ruled. Both lane branches committed; owner steer `STEER-NO-GATE.md` dropped the gates and slow probes.
+- 2026-11-30: PERF merged `63df39f2`, SCORE merged `409e30d7` (seven schema conflicts, all taken as 11); guard, turn rows, focused consumers, two-seed guard, one timing, J5 reconciliation and reel completed; product tip `3b02f7c6`.
 
 ## Recall
 ### 2026-11-30T02:55:38+00:00 composition: RULE-006
@@ -66,7 +67,10 @@ No merge of BL-1 or real-days, no push, no PR, no change to `lane/integration`, 
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Worktree `/Users/dkat/Documents/cs/thedailytea-wt/merge-batch-2`, branch `lane/merge-batch-2`, runtime tip `3b02f7c6`; final tip is the following task-record commit.
+- `harness-local/agent-workflow/evidence/merge-batch-2/{DESIGN.md,SELF-REVIEW.md,SMART-CHECK.md,FOCUSED-TESTS.md,TURN-BYTE.md,TIMINGS.md,J5-REEL-RECONCILIATION.md,REEL-DIFF.md,probe_*.py,select_focused.sh,turn-rows.json,two-seed-*.json,j5-reconciliation.json,hard-day-timing.json,focused-tests.log,reel-run.log}`.
+- Copied baseline `reel-baseline-6306a371/` (directory digest `88701e819…`); new reel `reel-final/`.
+- No PR, no push, no change to `lane/integration`.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -76,7 +80,11 @@ No merge of BL-1 or real-days, no push, no PR, no change to `lane/integration`, 
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| Both accepted lanes land on one tip | `git log --oneline 9d8a483d..HEAD`, `git diff --check`; product tip `f42c0ae1`, runtime tip `3b02f7c6`; final tip is the following task-record commit | Three merge/fix commits; schema 11 resolved in seven files; no conflict markers | BL-1 and real-days are later batches by ruling |
+| Every consumer of a changed module was tested | `select_focused.sh` grep: 18 modules, 88 direct-import files + four lane tests; `focused-tests.log` | 1249 passed; 4 red classified (3 merge-introduced fixed, 1 pre-existing base red) | No whole fast/full gate by owner steer |
+| The paper is deterministic and frozen days keep their bytes | `two-seed-diff.json` and `turn-rows.json` | 24/24 frame digests equal across seeds; 12/12 days printed-equal with and without two-desk rows | Two seeds; no real-day turn win; nightly day-29 pictures incomplete |
+| The reel diff is fully explained | `REEL-DIFF.md`, `reel-run.log`, copied baseline sha `88701e81…` | 24 rows (20 candidate-budget, 4 new-nightly), 0 pixel/route rows, rc 0 | Nightly day-29 had 5 uncached image hashes; no visual verdict |
+| The hard-day compose time stays inside the perf target | `hard-day-timing.json`, heavy lock, one run | compose A4+phone 8.748 s, total 10.931 s | One run; no five-run median or +10 % gate claim |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -92,16 +100,14 @@ No merge of BL-1 or real-days, no push, no PR, no change to `lane/integration`, 
 -->
 
 ## Blockers
-- none
+- None for this batch. Pre-existing out-of-scope red: `test_curated_spine_rules.py::test_no_row_stands_flush_on_the_rule_above_it` (8 identical rows at exact base `9d8a483d`). No real-day two-desk win or contour improvement was found; named in `TURN-BYTE.md`.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** smart check complete; gated READY_FOR_REVIEW with `--skip-verify`.
+- **Next action:** manager reviews evidence and decides promotion; do not merge into `lane/integration` from this lane.
+- **PR:** none
+- **Merge commit:** `63df39f2` + `409e30d7` + `f42c0ae1` + `3b02f7c6` (final tip)
 
 ## Verification
 
-``` bash
-make verify-fast
-```
+No `make verify-fast`/`verify-full`: `STEER-NO-GATE.md` governs. Gate invoked with `--skip-verify`, citing `SMART-CHECK.md`, `FOCUSED-TESTS.md`, `TURN-BYTE.md`, `REEL-DIFF.md` and `TIMINGS.md`.

@@ -69,10 +69,10 @@ No new judge, rank slot, ranker dependency or reader setting. No reordering of c
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- Branch `lane/score-build` at `/Users/dkat/Documents/cs/thedailytea-wt/score-build` (uncommitted pathspec set; manager merges).
-- `docs/adr/0109-the-flatplan-is-one-scored-ledger.md` (gated, owner rule accepted).
-- `backend/tests/test_curated_score_flatplan.py` (S1–S8 falsifiers).
-- `harness-local/agent-workflow/evidence/score-flatplan/EVIDENCE-BUILD.md`, `SELF-REVIEW.md`, `probe_build.py`, `SIGNATURE-*.json`, `JUDGES-*.json`.
+- Branch `lane/score-build` commit `c3802cae`; merged into `lane/merge-batch-2` at `409e30d7`, runtime tip `3b02f7c6`; final tip is the following task-record commit.
+- `docs/adr/0109-the-flatplan-is-one-scored-ledger.md` (gated, owner rule accepted; human merges the draft).
+- `backend/tests/test_curated_score_flatplan.py` (S1–S8 plus the two-desk row falsifier, 10 passed).
+- `harness-local/agent-workflow/evidence/score-flatplan/EVIDENCE-BUILD.md`, `SIGNATURE-*.json`, `JUDGES-*.json`; batch-2 `evidence/merge-batch-2/{TURN-BYTE.md,REEL-DIFF.md,SMART-CHECK.md}`.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -87,7 +87,10 @@ No new judge, rank slot, ranker dependency or reader setting. No reordering of c
 | The editor alone picks the alcove item and reads honest picture capacity | same file, `test_art_capacity_is_one_fact_and_the_lead_reads_it` | PASS on 640×637 vs 3000×2250 and equal editor weight | No blind owner agreement until `JUDGES-current.json` lands |
 | J5 keeps one rank; Score reuses slot 10 and the shared budget | same file plus the two `test_curated_one_judge` win tests | PASS, 10 tests in 3.99 s | No wall-time +10 % claim until `JUDGES-*.json` lands |
 | The hard-coded desk order and two compatibility wrappers are gone | `grep` for `DEFAULTS/OPTIONS/ORDER/_search_arrangements/_search_templates` | Deleted; crown test calls `search` directly | A new desk still needs Python in `editor/desks.py` (out of scope) |
-| Static checks on touched files are clean | `uv run ruff check`, `ruff format --check`, `uv run pyrefly check`, `uv run lint-imports`, `python3 scripts/check_sizes.py` | All passed; 13 contracts kept; 0 size problems | Not `make verify-fast`/`verify-full`; manager runs the canonical gate |
+| Static checks on touched files are clean | `uv run ruff check`, `ruff format --check`, `uv run pyrefly check`, `uv run lint-imports`, `python3 scripts/check_sizes.py` | All passed; 13 contracts kept; 0 size problems | Not `make verify-fast`/`verify-full`; owner steer dropped the gates |
+| Two-desk turns are style data and do not change frozen paper bytes | `TURN-BYTE.md`, `turn-rows.json`, `test_two_desk_turns_cover_every_adjacent_section_pair` | 12/12 reel days printed-equal; no turn wins; mutant row deletion red; style test 10 passed | No real-day contour win; missing programme data named |
+| The merged Score consumers pass | `FOCUSED-TESTS.md`, `focused-tests.log`, three fixed IDs re-run | 1249 passed; schema-11 contract drifts in two consumer tests fixed; 3 passed on re-run | One pre-existing spine defect reproduced at exact base |
+| The reel shows no printed change from the merge | `REEL-DIFF.md`, copied baseline digest `88701e81…` | 24 rows: 20 `layout.candidate_budget`, 4 new-nightly; 0 pixel/route/picture rows | Nightly day-29 has 5 uncached images; its sheets are not a pixel verdict |
 | Callers of the touched modules still pass | `memguard.sh 2000 60 uv run pytest -q backend/tests/test_curated_compose_plans.py backend/tests/test_curated_desk_editor.py backend/tests/test_curated_direction.py` | 42 passed, rc 0, 12.29 s | `test_curated_editor_corpus.py` was killed at 60 s, not counted |
 | Non-Score page bytes are unchanged on ten reel days | `SIGNATURE-base.json` vs `SIGNATURE-current.json` after normalising hash-seed `item_ids` order; `probe_build.py` | 10 days × 2 frames identical in pages, reading order, ledger, printed bodies, badness, scale and palette; findings differ on 7 days only in `layout.candidate_budget` | Pre-existing set-order nondeterminism remains; `arrangement.chosen.tried` excluded by design |
 | Held-out owner alcove agreement | `JUDGES-current.json` vs `../subject-scout/ALCOVE-PICKS.md` | 1/2 measurable days matched; third pick absent from corpus | Target ≥2/3 not met/measurable; no tuning |
@@ -108,19 +111,19 @@ No new judge, rank slot, ranker dependency or reader setting. No reordering of c
 -->
 
 ## Blockers
-- None blocking this lane. Held-out alcove agreement is 1/2 measurable days (target ≥2/3 not met); the third pick is absent from the reel corpus. No tuning was done.
-- Schema 11 is written against the batch tip; this base still states 9 and lacks picture facts 10.
-- Out of scope defects: `editor/desks.py:9` / `editor/desk_plan.py:47` still need Python for a new desk; `flow/colophon_facts.py::reasons` stores `item_ids` in a set and its order varies with the hash seed.
+- No blocker. Held-out alcove agreement is 1/2 measurable days (target ≥2/3 not met); the third pick is absent from the reel corpus. No tuning was done.
+- Schema 11 now lands at the merge tip; the lane's earlier base-9 note is obsolete.
+- Out of scope defects: `editor/desks.py:9` / `editor/desk_plan.py:47` still need Python for a new desk; `test_curated_spine_rules.py::test_no_row_stands_flush...` is red at exact base `9d8a483d` with the same 8 rows.
 
 ## Terminal Status
-- **Current state:** BUILD complete; gated READY_FOR_REVIEW with `--skip-verify`
-- **Next action:** manager reviews `EVIDENCE-BUILD.md` and ADR 0109, then runs the canonical full gate on the merge batch
+- **Current state:** merged and smart-checked; gated READY_FOR_REVIEW with `--skip-verify`.
+- **Next action:** manager reviews `SMART-CHECK.md` and ADR 0109.
 - **PR:** none
-- **Merge commit:** none
+- **Merge commit:** `409e30d7` (runtime tip `3b02f7c6`; final tip is the following task-record commit)
 
 ## Verification
 
-Lane checks (no `make verify-fast`/`verify-full`; manager runs the canonical gate):
+Lane checks (no `make verify-fast`/`verify-full`; `STEER-NO-GATE.md`):
 
 ``` bash
 run_final_tests.sh                       # 110 passed, rc 0, 134.36 s, heavy lock, peak 1524 MB

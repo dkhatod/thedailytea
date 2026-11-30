@@ -4,7 +4,7 @@ title: "Compose one day in under ten seconds"
 owner: "Dhruv Khatod"
 branch: "lane/perf"
 base: "eeafff28e2809e12c314311831cd6c8d40127ff5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-30"
@@ -64,7 +64,10 @@ No J5 interface, schema, style, setting, dependency or reader-visible change. No
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `lane/perf` tip `8d8ec122`; merged into `lane/merge-batch-2` at `63df39f2`, runtime tip `3b02f7c6`; final tip is the following task-record commit.
+- `backend/tests/test_curated_perf_memo.py` with the new `inspect.signature` guard; `backend/tests/test_curated_line_memo.py`, `test_curated_colophon_determinism.py`.
+- `harness-local/agent-workflow/evidence/merge-batch-2/{SMART-CHECK.md,TURN-BYTE.md,TIMINGS.md,two-seed-diff.json,focused-tests.log,REEL-DIFF.md}`.
+- No ADR, no PR.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -74,7 +77,10 @@ No J5 interface, schema, style, setting, dependency or reader-visible change. No
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The form memo key names every parameter the judge reads | `uv run pytest -q backend/tests/test_curated_perf_memo.py`; mutation: delete `item.url` from `_form_key`, re-run the guard, restore | 2 passed rc 0; mutant red on `url`, restored green | Only the seven current parameters; a new judge parameter is caught by the signature equality |
+| The hard day composes faster than the old 31.9 s | `hard-day-timing.json` at product tip `f42c0ae1`, heavy lock, one run | edit 2.129 s, compose A4+phone 8.748 s, total 10.931 s, 14/22 pages | One run, not a five-run median; no +10 % gate claim |
+| Two hash seeds print the same paper | `two-seed-diff.json`, 12 reel days × 2 frames; committed two-seed test in the focused set | 24/24 digests equal; focused test passed | Two seeds only; not every process source of variance |
+| Perf's consumers still pass after merge | `FOCUSED-TESTS.md` grep + `focused-tests.log`; re-run only the three fixed IDs | 1249 passed, 4 failed; three merge-introduced contract drifts fixed (3 passed), one pre-existing | No `make verify-fast`/`verify-full` per owner steer |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -90,16 +96,14 @@ No J5 interface, schema, style, setting, dependency or reader-visible change. No
 -->
 
 ## Blockers
-- none
+- No blocker from this lane. `test_curated_spine_rules.py::test_no_row_stands_flush...` is pre-existing (exact base `9d8a483d` red with the same 8 rows) and out of scope.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** merged and smart-checked; gated READY_FOR_REVIEW with `--skip-verify`.
+- **Next action:** manager reviews `SMART-CHECK.md` and decides promotion.
+- **PR:** none
+- **Merge commit:** `63df39f2` (runtime tip `3b02f7c6`; final tip is the following task-record commit)
 
 ## Verification
 
-``` bash
-make verify-fast
-```
+No `make verify-fast`/`verify-full`: owner steer `STEER-NO-GATE.md`. Focused checks with exact logs are in `evidence/merge-batch-2/SMART-CHECK.md`; gate invoked with `--skip-verify` citing those.
