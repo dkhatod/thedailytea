@@ -697,6 +697,11 @@ finish line. They do not change the four parts above.
   second look and a new bid term are each a change to style files alone, guided by typed
   errors that name the file, the key and the fix. Each phase ends by trying all four on a
   throwaway branch; a probe that needs code is a defect in that phase.
+- **No hard-coding.** Every value a designer could want to change is style data. A
+  contrasting second look (a dark, grid-led broadsheet) is the yardstick: if it could not
+  ship as style files alone, the value that blocks it is a defect.
+- **The art director's loop.** Editing a style file shows the real spreads and the check
+  table in under 30 seconds.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
