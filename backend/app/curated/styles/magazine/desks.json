@@ -22,5 +22,19 @@
   "more": {
     "name": "More",
     "format": "digest"
-  }
+  },
+  "desk_rules": [
+    {
+      "source_name": "AniList",
+      "shape": "ranking",
+      "desk": "watching",
+      "code": "desk.shape"
+    },
+    {
+      "source_name": "AniList",
+      "shape": "story",
+      "desk": "watching",
+      "code": "desk.shape"
+    }
+  ]
 }

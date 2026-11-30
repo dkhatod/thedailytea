@@ -69,6 +69,14 @@ def draft(version: StoredVersion) -> Draft:
     shape = declared(payload)
     ordinal, ranked_of, scaled = ranking(payload)
     entries = build_entries(payload)
+    if episode is not None and series_id:
+        aired = build_entries({"next": [{
+            "media_id": series_id.removeprefix(SERIES_PREFIX), "episode": episode,
+            "airs_at": payload.get("aired_at") or payload.get("airs_at"),
+            "series": series, "image": payload.get("image"),
+            "banner_image": payload.get("banner_image"), "color": payload.get("color"),
+        }]})
+        entries = (*aired, *entries)
     if shape == "ranking" and ordinal is None:
         shape = None
     # A listings box states its rows instead of one episode number. The declared

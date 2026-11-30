@@ -15,6 +15,7 @@ from typing import Any
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import (
+    BatchRange,
     Entry,
     EntryRelation,
     EntryStudio,
@@ -35,7 +36,24 @@ def build_entries(payload: Mapping[str, Any]) -> tuple[Entry, ...]:
     """The payload's `next[]` rows, in source order, with stable ids and no duplicates."""
     rows = payload.get("next")
     if not isinstance(rows, list):
-        return ()
+        coming = payload.get("nextAiringEpisode") or payload.get("next_airing_episode")
+        following = _positive(coming.get("episode")) if isinstance(coming, dict) else None
+        rows = (
+            [
+                {
+                    "media_id": payload.get("media_id"),
+                    "episode": following - 1,
+                    "title": payload.get("title"),
+                    "series": payload.get("title"),
+                    "image": payload.get("image"),
+                    "banner": payload.get("banner_image"),
+                    "color": payload.get("color"),
+                    "from_next_airing": following,
+                }
+            ]
+            if following and following > 1 and payload.get("media_id")
+            else []
+        )
     kept: list[Entry] = []
     seen: set[str] = set()
     for position, row in enumerate(rows, start=1):
@@ -84,7 +102,7 @@ def _entry(row: Mapping[str, Any], position: int) -> Entry:
     )
     raw_titles = row.get("titles")
     titles = raw_titles if isinstance(raw_titles, dict) else {}
-    return Entry(
+    entry = Entry(
         entry_id=entry_id,
         series=text(row.get("series")),
         series_id=series_id,
@@ -104,6 +122,26 @@ def _entry(row: Mapping[str, Any], position: int) -> Entry:
         studios=_studios(row.get("studios")),
         limits=limits,
     )
+    following = row.get("from_next_airing")
+    if following is not None and episode is not None:
+        entry = entry.model_copy(
+            update={
+                "batch": BatchRange(
+                    first=episode,
+                    last=episode,
+                    count=1,
+                    item_ids=(entry_id,),
+                    limits=(
+                        Reason(
+                            kind="editor",
+                            code="batch.from_next_airing",
+                            params={"next": following, "episode": episode},
+                        ),
+                    ),
+                )
+            }
+        )
+    return entry
 
 
 def _positive(value: object) -> int | None:

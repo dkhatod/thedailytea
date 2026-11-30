@@ -6,7 +6,7 @@ the shipped font tables, so a line the composer breaks is the line the face draw
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import cache
 from typing import Any, cast
 
@@ -46,15 +46,29 @@ def _groups(route: RouteSelection, entries: Sequence[Entry]) -> list[tuple[str, 
     """One band per canonical franchise, in the editor's stated order."""
     by_id = {entry.entry_id: entry for entry in entries}
     out: list[tuple[str, list[Entry]]] = []
+    known: set[str] = set()
     for key, ids in route.franchise_bands:
         rows = [by_id[item_id] for item_id in ids if item_id in by_id]
         if rows:
             out.append((key, rows))
-    known = {entry.entry_id for _, rows in out for entry in rows}
+            known.update(entry.series_id or entry.entry_id for entry in rows)
     for entry in entries:
-        if entry.entry_id not in known:
-            out.append((entry.series_id or entry.entry_id, [entry]))
+        key = entry.series_id or entry.entry_id
+        if key not in known:
+            out.append((key, [entry]))
+            known.add(key)
     return out
+
+
+def band_height(rows: Sequence[Entry], floors: Mapping[str, int]) -> int:
+    """The band's height from the style's batch-size rows, never a Python threshold."""
+    count = max((entry.batch.count if entry.batch else 1) for entry in rows)
+    tiers = sorted(
+        (int(key[6:-3]), int(value))
+        for key, value in floors.items()
+        if key.startswith("batch_") and key.endswith("_px")
+    )
+    return max((px for size, px in tiers if size <= count), default=int(floors.get("band", 160)))
 
 
 def _floors(direction: FormDirection, route: RouteSelection) -> dict[str, int]:
@@ -95,26 +109,33 @@ def _lines(
 
 
 def _meta(rows: Sequence[Entry], *, studio: bool = False, style: Style | None = None) -> str:
-    """One batch for the group, from the style's typed fact binding.
-
-    No Python here assumes a single episode: the style names the sentence for one
-    and for a range, and a later typed `episode_range` fact binds to the same slot.
-    """
+    """One band line from the typed batch, with the style's own words."""
     first = rows[0]
-    episodes = sorted(entry.episode for entry in rows if entry.episode is not None)
     labels = style.labels if style is not None else {}
-    if not episodes:
-        return first.studio or first.series or ""
-    word = labels.get("watch.episode.one" if len(episodes) == 1 else "watch.episode.range")
-    if word is not None:
-        label = word.format(
-            episode=episodes[0], first=episodes[0], last=episodes[-1], count=len(episodes)
+    batch = next((entry.batch for entry in rows if entry.batch is not None), None)
+    episodes = sorted(entry.episode for entry in rows if entry.episode is not None)
+    single = batch is None or batch.count == 1
+    word = labels.get("watch.episode.one" if single else "watch.episode.range")
+    label = (
+        word.format(episode=batch.last if batch else episodes[0])
+        if single and word and (batch or episodes)
+        else word.format(first=batch.first, last=batch.last, count=batch.count)
+        if batch and word
+        else ""
+    )
+    at = batch.aired_to if batch and batch.aired_to else first.airs_at
+    when_word = labels.get("watch.when")
+    when = (
+        when_word.format(
+            weekday=at.strftime("%a"),
+            day=at.day,
+            month=at.strftime("%b"),
+            hour=at.hour,
+            minute=at.minute,
         )
-    elif len(episodes) == 1:
-        label = f"Ep {episodes[0]:02d}"
-    else:
-        label = f"Ep {episodes[0]:02d}\u2013{episodes[-1]:02d}"
-    when = first.airs_at.strftime("%a %d %b \u00b7 %H:%M") if first.airs_at else ""
+        if at is not None and when_word
+        else ""
+    )
     parts = [label, when]
     if studio and first.studio:
         parts.append(first.studio)
@@ -158,11 +179,8 @@ def _nested(rows: Sequence[Entry], *, style: Style | None = None) -> str | None:
     return word.format(episode=rest[-1]) if word else f"+ Shorts: Ep {rest[-1]:02d}"
 
 
-def _kicker(direction: FormDirection, style: Style, rows: Sequence[Entry]) -> str | None:
+def _kicker(direction: FormDirection, style: Style, _rows: Sequence[Entry]) -> str | None:
     code = direction.kicker.code
-    episodes = [entry.episode for entry in rows if entry.episode is not None]
-    if len(episodes) >= 6:
-        code = "binge_drop"
     for token in style.tokens.form.root.values():
         if code in token.labels:
             return token.labels[code]

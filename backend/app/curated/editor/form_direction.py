@@ -9,7 +9,9 @@ never re-decides (ADR-0088 amendment 15 §1).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, time
 from typing import Literal, cast
+from zoneinfo import ZoneInfo
 
 from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -78,7 +80,15 @@ def printed_items(
         ]
     )
     items = [facts[item_id] for item_id in printed if item_id in facts]
-    stated = tuple(entry for item in items for entry in item.entries)
+    morning = datetime.combine(plan.date, time(6, 30), tzinfo=ZoneInfo("Europe/London"))
+    stated = tuple(
+        entry
+        for item in items
+        for entry in item.entries
+        if (entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at) is None
+        or (entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at)
+        <= morning
+    )
     # Coming-up rows are More, not a release band; only aired episodes in the
     # edition's window become batch entries (amendment 25).
     return items, (*stated, *group_batches(items, day=plan.date))
