@@ -8,7 +8,13 @@ feature selector, the long-read record and the rundown reason the reader sees.
 
 from __future__ import annotations
 
-from app.curated.contracts.facts import BodyBlock, ItemFacts, can_dominate, refusal_of
+from app.curated.contracts.facts import (
+    BodyBlock,
+    ItemFacts,
+    can_dominate,
+    recorded_refusal,
+    refusal_of,
+)
 from app.curated.contracts.picture_facts import facts_for
 from app.curated.editor.eligibility import eligibility_of
 from app.curated.editor.longread import long_read_reason, long_reads
@@ -107,6 +113,7 @@ def test_the_three_real_hero_pictures_are_refused_in_built_facts() -> None:
         item = build_facts(_stored(url))
         assert item.picture is None, url
         assert any(edit.kind == "source_chrome" and edit.text == url for edit in item.body_edits)
+        assert recorded_refusal(item) == "source_chrome", url
 
 
 def test_a_real_photograph_stays_a_work_of_art() -> None:
@@ -117,7 +124,7 @@ def test_a_real_photograph_stays_a_work_of_art() -> None:
 def test_a_refused_picture_cannot_dominate_even_when_it_is_large() -> None:
     """The breather and the poster move ask `can_dominate` without `has_still`."""
     chrome = _chrome_fact().picture
-    assert chrome is not None and refusal_of(_chrome_fact()) == "source_chrome"
+    assert chrome is not None and recorded_refusal(_chrome_fact()) == "source_chrome"
     capacity = chrome.facts.capacity.model_copy(update={"px_w": 1600, "px_h": 1000})
     facts = chrome.facts.model_copy(update={"capacity": capacity})
     assert can_dominate(chrome.model_copy(update={"facts": facts})) is False
@@ -134,7 +141,7 @@ def test_a_transcript_is_refused_but_a_written_interview_is_not() -> None:
         "params": {"form": "transcript"},
     }
     assert eligibility_of(_interview()).eligible is True
-    chrome = eligibility_of(_chrome_fact())
+    chrome = eligibility_of(build_facts(_stored(CHESS)))
     assert chrome.picture_ok is False
     assert chrome.reason is not None
     assert chrome.reason.code == "hero_picture_refused"

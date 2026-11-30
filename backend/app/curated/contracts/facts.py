@@ -447,6 +447,22 @@ def refusal_of(item: ItemFacts) -> Refusal | None:
     return of(picture).affordance.refusal
 
 
+def recorded_refusal(item: ItemFacts) -> Refusal | None:
+    """The refusal the facts recorded for this item's own picture, before promotion.
+
+    A refused card is dropped so ingest can promote the story's own photograph from its
+    body (`facts.build`). The classifier writes that cause as a `source_chrome` body edit;
+    this accessor reads the record instead of re-running a regex, so a page's `fit` line
+    and the editor's reason name the same cause as the picture desk.
+    """
+    refusal = refusal_of(item)
+    if item.picture is not None or refusal != "no_picture":
+        return refusal
+    if any(edit.kind == "source_chrome" for edit in item.body_edits):
+        return "source_chrome"
+    return refusal
+
+
 def can_dominate(picture: Picture) -> bool:
     """Whether this picture can hold half a page as a spread's dominant photograph.
 

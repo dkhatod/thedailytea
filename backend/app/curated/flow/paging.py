@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 
-from app.curated.contracts.facts import refusal_of
+from app.curated.contracts.facts import recorded_refusal
 from app.curated.contracts.page_plan import Primitive
 
 from .compose_page import DOMINANT_SHARE, PageFiller
@@ -105,7 +105,7 @@ def place(pour, section, *, last: bool = False) -> None:
             # void, a beacon and a file past the decode ceiling are four different treatments.
             refused = Counter(
                 one
-                for one in (refusal_of(filler.facts[key]) for key in filler.still_refused)
+                for one in (recorded_refusal(filler.facts[key]) for key in filler.still_refused)
                 if one is not None
             )
             for why, count in sorted(refused.items()):

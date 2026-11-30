@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.facts import ItemFacts, refusal_of
+from app.curated.contracts.facts import ItemFacts, recorded_refusal
 from app.curated.contracts.form import form_of
 
 
@@ -49,8 +49,8 @@ def eligibility_of(item: ItemFacts) -> Eligibility:
             picture_ok=True,
             reason=Reason(kind="editor", code="lead_refused", params={"form": "transcript"}),
         )
-    refusal = refusal_of(item) if item.picture is not None else None
-    if refusal is not None:
+    refusal = recorded_refusal(item)
+    if refusal is not None and refusal != "no_picture":
         return Eligibility(
             eligible=True,
             picture_ok=False,
