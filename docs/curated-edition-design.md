@@ -779,6 +779,10 @@ list above after the first real mornings. Where they differ, they win.
 - **A showcase starts as a study.** Before the engine builds a new kind of page, an HTML study
   draws it with no engine limits. The study is the target; the list of what the engine cannot
   yet do is the engine's next work, stated as rows or building blocks, never as one-off code.
+- **The engine sets no limit on the art.** Anything a designer can draw on the paper's grid in a
+  study, the engine can express as style rows over its building blocks. A study the engine cannot
+  reproduce is a defect in the engine, not in the study. Curation still decides: the editor and the
+  style choose which gesture the material earns.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
