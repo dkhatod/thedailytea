@@ -83,6 +83,13 @@ def compose(
     tables = dict(cuts) if cuts is not None else cuts_for(style)
     steps = list(style.fit.scale_steps) or [0.0]
 
+    def _with_axis_findings(paper, judge, frame):
+        """The critic states failed checks on the plan before the judge reads it."""
+        reader = getattr(judge, "axis_findings", None)
+        if reader is None:
+            return paper
+        return paper.model_copy(update={"findings": [*paper.findings, *reader(paper, frame)]})
+
     def run(
         candidate: EditorialPlan,
         already_settled: bool,
@@ -100,7 +107,7 @@ def compose(
                 frame: Frame,
                 step: float,
             ) -> PagePlan:
-                return _compose_at(
+                paper = _compose_at(
                     style,
                     chosen.plan,
                     facts,
@@ -114,7 +121,9 @@ def compose(
                     already_settled=already_settled,
                     cut_ends=caps,
                     candidate=chosen,
+                    drawer=chosen.treatment("recipe"),
                 )
+                return _with_axis_findings(paper, judge, frame)
 
             chosen = arrange.choose(
                 style=style,
@@ -221,6 +230,7 @@ def _compose_at(
     already_settled: bool = False,
     cut_ends: Mapping[str, int] | None = None,
     candidate: Candidate | None = None,
+    drawer: str | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -285,7 +295,7 @@ def _compose_at(
     )
     body = list(poured.pages)
     recipe = RecipePass.start(plan, style, facts, built, tables, frame,
-                              _edition(plan, style), offset)
+                              _edition(plan, style), offset, drawer=drawer)
     if recipe.body is not None and recipe.body.pages:
         body = recipe.body.pages
     pages = _page_of(body)
@@ -358,11 +368,12 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger)
-    composed = recipe.stamp(composed, facts, style) or (
-        apply_form_marks(render_form(composed, plan, facts, style), plan.art, facts)
-        if candidate is not None
-        else composed
-    )
+    drawn = recipe.stamp(composed, facts, style)
+    if drawn is None and candidate is not None:
+        drawn = apply_form_marks(
+            render_form(composed, plan, facts, style, drawer=drawer), plan.art, facts
+        )
+    composed = drawn or composed
     composed = composed.model_copy(
         update={
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)

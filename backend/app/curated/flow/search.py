@@ -58,7 +58,7 @@ def _at(rank: Rank, index: int) -> float:
     return float(rank[index]) if len(rank) > index else 0.0
 
 
-def accepts(incumbent: Rank, trial: Rank, *, own_key: int) -> bool:
+def accepts(incumbent: Rank, trial: Rank, *, slot: int) -> bool:
     """D3: no first-tier key worsens, own key improves, edition cost within +10%.
 
     Sequence cost is a whole-paper key: it must not worsen while a new axis wins. Hole,
@@ -66,7 +66,7 @@ def accepts(incumbent: Rank, trial: Rank, *, own_key: int) -> bool:
     """
     if any(_at(trial, index) < _at(incumbent, index) for index in FIRST_TIER):
         return False
-    if _at(trial, own_key) <= _at(incumbent, own_key):
+    if _at(trial, slot) <= _at(incumbent, slot):
         return False
     if _at(trial, SEQUENCE) < _at(incumbent, SEQUENCE):
         return False

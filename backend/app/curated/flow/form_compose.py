@@ -45,19 +45,12 @@ class RecipeResult:
     findings: list[Reason] = field(default_factory=list)
 
 
-def selected_recipe(
-    editorial: EditorialPlan, style: Style, facts: Mapping[str, ItemFacts]
-) -> tuple[RouteSelection, FormDirection, FormRecipe] | None:
-    """The selected route's recipe, when the style named one and its rules hold."""
-    art = editorial.art
-    route = art.route
-    if route is None or route.drawer is None:
-        return None
-    recipe = style.form_recipes.get(route.drawer)
-    if recipe is None or not art.forms:
-        return None
-    # The recipe's rules are tested against the items the plan prints, in its
-    # own order. A fact that is not on the paper cannot admit a form.
+def recipe_admitted(
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    recipe: FormRecipe,
+) -> bool:
+    """Whether this recipe's typed predicates hold on the items the plan prints."""
     ids = dict.fromkeys(
         [
             *editorial.order,
@@ -68,13 +61,33 @@ def selected_recipe(
         ]
     )
     items = [facts[item_id] for item_id in ids if item_id in facts]
-    if not all(
+    return all(
         any(
             passes_predicate(predicate, resolve_fact(predicate.path, [item], ()))
             for item in items
         )
         for predicate in recipe.requires
-    ):
+    )
+
+
+def selected_recipe(
+    editorial: EditorialPlan,
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    *,
+    drawer: str | None = None,
+) -> tuple[RouteSelection, FormDirection, FormRecipe] | None:
+    """The selected route's recipe, or one a judge trial draws, when its rules hold."""
+    art = editorial.art
+    route = art.route
+    named = drawer if drawer is not None else (route.drawer if route is not None else None)
+    if route is None or named is None:
+        return None
+    recipe = style.form_recipes.get(named)
+    if recipe is None or not art.forms:
+        return None
+    # A fact that is not on the paper cannot admit a form.
+    if not recipe_admitted(editorial, facts, recipe):
         return None
     direction = next(
         (form for form in art.forms if form.route_id == route.route_id), None
@@ -203,8 +216,9 @@ class RecipePass:
         frame: Frame,
         edition: Edition,
         offset: int,
+        drawer: str | None = None,
     ) -> RecipePass:
-        chosen = selected_recipe(editorial, style, facts)
+        chosen = selected_recipe(editorial, style, facts, drawer=drawer)
         if chosen is None:
             return cls()
         route, direction, recipe = chosen

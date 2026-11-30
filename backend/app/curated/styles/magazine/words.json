@@ -430,6 +430,30 @@
       "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
       "control": "The runner-up won or the key tied."
     },
+    "layout.candidate_budget": {
+      "says": "Axis {axis} tried {tried} of its admissible choices up to a bound of {bound}; {omitted} were left uncomposed.",
+      "control": "Every admissible choice was composed."
+    },
+    "layout.no_alternative": {
+      "says": "This day declared {axes} judge axes and no admissible alternative.",
+      "control": "An alternative was available."
+    },
+    "critic.check_failed": {
+      "says": "Axis {axis} failed check {check}; the plan stated {observed}.",
+      "control": "The check passed on the composed plan."
+    },
+    "active_space": {
+      "says": "The measured active space on {page} is {share}.",
+      "control": "Candidate check: no style row gates it."
+    },
+    "balance": {
+      "says": "The measured balance on {page} is {share}.",
+      "control": "Candidate check: reported, not gated."
+    },
+    "type_on_art": {
+      "says": "The measured type-on-art share on {page} is {share}.",
+      "control": "Candidate check: no style row gates it."
+    },
     "fit.picture_upscale": {
       "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
       "control": "Design"

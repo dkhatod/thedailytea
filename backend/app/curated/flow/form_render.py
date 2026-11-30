@@ -26,13 +26,15 @@ def will_render_form(
     facts: Mapping[str, ItemFacts],
     style: Style,
     frame_id: str,
+    *,
+    drawer: str | None = None,
 ) -> bool:
     """Whether this day's route still uses the legacy whole-paper drawer.
 
     A route with a recipe contributes page sources inside composition. It must not
     reach this overwrite: More and the colophon were counted before it ran.
     """
-    if selected_recipe(editorial, style, facts) is not None:
+    if selected_recipe(editorial, style, facts, drawer=drawer) is not None:
         return False
     route = editorial.art.route
     if route is None or not any(
@@ -49,13 +51,15 @@ def render_form(
     editorial: EditorialPlan,
     facts: Mapping[str, ItemFacts],
     style: Style,
+    *,
+    drawer: str | None = None,
 ) -> PagePlan:
     """Replace the routed department's pages with the form the editor selected.
 
     A day without a route keeps the paper untouched. A routed day keeps the plan's
     palette, provenance and contract; only the pages the route owns are redrawn.
     """
-    if not will_render_form(editorial, facts, style, plan.frame_id):
+    if not will_render_form(editorial, facts, style, plan.frame_id, drawer=drawer):
         return plan
     route = editorial.art.route
     if route is None:  # pragma: no cover - `will_render_form` just proved otherwise
