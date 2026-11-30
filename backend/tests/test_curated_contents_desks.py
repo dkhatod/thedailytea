@@ -274,7 +274,8 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
     text = " ".join(_texts(pages))
     assert "runs long today" not in text and "opens the paper" not in text, "why lines cut"
     assert "min to read" in text, "the printed minutes stay"
-    assert "order you set" in text, "the order note stays"
+    assert "In reading order." in text, "the order note stays"
+    assert "order you set" not in text, "the settings sentence never reaches the reader"
     for desk in plan.desks:
         if desk.empty is None:
             assert desk.name in text, desk.desk_id

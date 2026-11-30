@@ -27,7 +27,7 @@ from tests.test_curated_covers import _lead, _with_lead, first_cover
 
 STYLE = load_style()
 
-#: The gallery's six rows, field for field (`settings-v5.html`, `STYLES`): id, group, name,
+#: The gallery's rows, field for field (`settings-v5.html`, `STYLES`): id, group, name,
 #: sentence, stock (`bg`), ink, accent (`ac`), second (`pc2`), lead family and weight.
 GALLERY = [
     (
@@ -35,9 +35,9 @@ GALLERY = [
         "Page",
         "Paper",
         "House style",
-        "#31423a",
-        "#efe9db",
-        "#e0b26a",
+        "#f2eee4",
+        "#1b221f",
+        "#876223",
         "#5b6e57",
         "cover",
         600,
@@ -72,9 +72,9 @@ GALLERY = [
         "Page",
         "Vivid",
         "Colour and big pictures",
-        "#1c2a2a",
-        "#ffffff",
-        "#e0b26a",
+        "#f2eee4",
+        "#1b221f",
+        "#876223",
         "#37605b",
         "full",
         600,
@@ -84,9 +84,9 @@ GALLERY = [
         "Magazine",
         "Cover story",
         "Full-bleed cover",
-        "#2b2430",
-        "#ffffff",
-        "#e0b8a0",
+        "#f2eee4",
+        "#1b221f",
+        "#876223",
         "#6b4a63",
         "full",
         600,
@@ -96,11 +96,23 @@ GALLERY = [
         "Magazine",
         "Split",
         "Title left, picture right",
-        "#efe9db",
+        "#f2eee4",
         "#1b221f",
-        "#3c5680",
+        "#876223",
         "#b9c8e0",
         "split",
+        600,
+    ),
+    (
+        "watch",
+        "Watching",
+        "Watch",
+        "The lights go down",
+        "#1b211c",
+        "#f2eee4",
+        "#c9b27a",
+        "#5b6e57",
+        "full",
         600,
     ),
 ]
@@ -141,10 +153,13 @@ def test_the_six_looks_are_the_gallery_rows() -> None:
 
 def test_the_style_states_its_version_and_the_reader_chooses_the_look() -> None:
     """A Look is data, so the style's own version moves; the choice is a StyleOption."""
-    assert STYLE.version == "2"
+    assert STYLE.version == "3"
     option = next(one for one in STYLE.options if one.option_id == "look")
     assert option.default == "paper"
-    assert option.values == [look.look_id for look in STYLE.looks]
+    # Watch is a department plane named by `labels['plane.watch.look']`, not a reader choice.
+    assert option.values == [
+        look.look_id for look in STYLE.looks if look.look_id != "watch"
+    ]
 
 
 def test_gold_furniture_reads_on_both_stocks() -> None:
@@ -153,7 +168,8 @@ def test_gold_furniture_reads_on_both_stocks() -> None:
     assert STYLE.types["label"].size_px >= 12
     assert STYLE.types["label"].cut == "newsreader-600-opsz16", "the label's weight rose to 600"
     paper, daylight = STYLE.look("paper"), STYLE.look("daylight")
-    assert paper is not None and paper.accent == "#e0b26a"
+    assert paper is not None and paper.accent == "#876223"
+    assert paper.accent_paper == "#876223"
     assert daylight is not None and daylight.accent == "#70551a"
 
 
@@ -174,7 +190,7 @@ def test_the_stated_muted_ink_clears_the_floor_on_both_grounds() -> None:
         ("#1b221f", "#f2eee4"),  # House ink on the cream sheet
         ("#1b221f", "#e6d8b6"),  # Daylight ink on the sand stock
         ("#1b221f", "#f9f6ef"),  # Daylight ink on its alabaster paper
-        ("#efe9db", "#31423a"),  # House chalk on the dark cover
+        ("#f2eee4", "#1b211c"),  # Watch ink on the one designed dark plane
     ]
     for ink, ground in grounds:
         assert contrast_ratio(muted_ink(ink, ground), ground) >= 4.5
@@ -190,14 +206,18 @@ def test_the_mat_is_a_pale_mount_and_not_a_dark_slab() -> None:
     house = palette(STYLE)
     assert house.mat is not None and house.mat_stock is not None
     assert house.mat != house.soft, "a mat is not the muted ink"
-    # The mockup names #e7dfc9. A tint of this paper stays close in each channel.
+    # The cream sheet's own pale tint, not the old dark house's #e7dfc9.
     tint = [int(house.mat[at : at + 2], 16) for at in (1, 3, 5)]
-    target = [int("e7dfc9"[at : at + 2], 16) for at in (0, 2, 4)]
+    target = [int("eae2d4"[at : at + 2], 16) for at in (0, 2, 4)]
     assert all(abs(one - other) <= 8 for one, other in zip(tint, target, strict=True))
     assert 1.0 < contrast_ratio(house.mat, house.paper) < 1.35
-    # On the dark stock the mount steps lighter; it is a pale plate, not a hole.
-    assert luminance(house.mat_stock) > luminance(house.stock)
-    assert 2.5 <= contrast_ratio(house.mat_stock, house.stock) <= 6.0
+    # On the cream cover the mount is the same pale step as on the sheet; only the
+    # one designed dark plane (Watching) takes a lighter mount.
+    assert 1.0 < contrast_ratio(house.mat_stock, house.stock) < 1.35
+    watch = palette(_with_look("watch"))
+    assert watch.mat_stock is not None
+    assert luminance(watch.mat_stock) > luminance(watch.stock)
+    assert 2.5 <= contrast_ratio(watch.mat_stock, watch.stock) <= 8.0
 
 
 def test_every_look_states_both_mat_slots() -> None:
@@ -224,13 +244,27 @@ def test_a_style_without_looks_still_states_a_mat() -> None:
 
 
 def test_house_is_today_s_palette() -> None:
-    """The Paper Look is the House the paper prints today: stock, chalk and body colours."""
+    """The Paper Look is the House the paper prints today: cream paper, ink and deep gold."""
     resolved = palette(STYLE)
-    assert resolved.stock == "#31423a"
-    assert resolved.chalk == "#efe9db"
-    assert resolved.paper == "#f2eee4"
+    assert resolved.stock == "#f2eee4"
+    assert resolved.chalk == "#1b221f"
+    assert resolved.paper == "#f7f4ec"
     assert resolved.ink == "#1b221f"
-    assert resolved.accent == "#e0b26a"
+    assert resolved.accent == "#876223"
+    assert resolved.accent_paper == "#876223"
+
+
+def test_the_watch_plane_is_one_dark_look_named_by_style_data() -> None:
+    """Watching owns the one dark ground; the paper names its Look in its labels."""
+    look_id = STYLE.labels["plane.watch.look"]
+    watch = STYLE.look(look_id)
+    assert watch is not None
+    assert watch.group == "Watching"
+    assert watch.stock == "#1b211c"
+    assert contrast_ratio(watch.accent, watch.stock) >= 4.5
+    resolved = palette(_with_look(look_id))
+    assert resolved.stock == watch.stock
+    assert resolved.chalk == watch.ink
 
 
 def test_daylight_changes_the_resolved_palette_on_a_composed_edition() -> None:
@@ -245,7 +279,7 @@ def test_daylight_changes_the_resolved_palette_on_a_composed_edition() -> None:
     assert daylight.palette.paper == "#f9f6ef"
     assert daylight.palette.paper != daylight.palette.stock
     assert house.palette.stock != daylight.palette.stock
-    assert house.palette.chalk != daylight.palette.chalk
+    assert house.palette.accent != daylight.palette.accent
     assert len(house.pages) == len(daylight.pages)
 
 

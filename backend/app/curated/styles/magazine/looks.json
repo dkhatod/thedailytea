@@ -11,7 +11,8 @@
       "second": "{colour.look.paper.second}",
       "lead": "cover",
       "weight": 600,
-      "accent_paper": "{colour.look.paper.accent_paper}"
+      "accent_paper": "{colour.look.paper.accent_paper}",
+      "paper": "{colour.look.paper.paper}"
     },
     {
       "look_id": "daylight",
@@ -51,7 +52,8 @@
       "second": "{colour.look.vivid.second}",
       "lead": "full",
       "weight": 600,
-      "accent_paper": "{colour.look.vivid.accent_paper}"
+      "accent_paper": "{colour.look.vivid.accent_paper}",
+      "paper": "{colour.look.vivid.paper}"
     },
     {
       "look_id": "cover",
@@ -64,7 +66,8 @@
       "second": "{colour.look.cover.second}",
       "lead": "full",
       "weight": 600,
-      "accent_paper": "{colour.look.cover.accent_paper}"
+      "accent_paper": "{colour.look.cover.accent_paper}",
+      "paper": "{colour.look.cover.paper}"
     },
     {
       "look_id": "grid",
@@ -77,7 +80,21 @@
       "second": "{colour.look.grid.second}",
       "lead": "split",
       "weight": 600,
-      "accent_paper": "{colour.look.grid.accent_paper}"
+      "accent_paper": "{colour.look.grid.accent_paper}",
+      "paper": "{colour.look.grid.paper}"
+    },
+    {
+      "look_id": "watch",
+      "group": "Watching",
+      "name": "Watch",
+      "sentence": "The lights go down",
+      "stock": "{colour.look.watch.stock}",
+      "ink": "{colour.look.watch.ink}",
+      "accent": "{colour.look.watch.accent}",
+      "second": "{colour.look.watch.second}",
+      "lead": "full",
+      "weight": 600,
+      "accent_paper": "{colour.look.watch.accent_paper}"
     }
   ]
 }

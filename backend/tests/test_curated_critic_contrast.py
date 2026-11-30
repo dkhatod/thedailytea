@@ -185,18 +185,15 @@ def test_look_contrast_reports_the_sheet_accent_the_style_cannot_read() -> None:
     world = world_of([page(1, [text(LEFT, TOP)])], palette=PAPER_PALETTE, style=bare)
     rows = contrast.look_contrast(world.context)
 
-    # The three Looks whose light accent cannot set a word on the sheet: Paper, Vivid (the
-    # same gold) and Cover story (its rose). Daylight and Quiet carry a text-safe accent of
-    # their own, so they pass with the field taken away.
+    # Only Watch borrows its art chord's light gold; on the cream sheet that hue cannot
+    # set a word, so its `accent_paper` must stay deep. The house Looks use deep gold.
     assert [(row.code, row.params["look_id"]) for row in rows] == [
-        ("look_contrast.look_unreadable", "paper"),
-        ("look_contrast.look_unreadable", "vivid"),
-        ("look_contrast.look_unreadable", "cover"),
+        ("look_contrast.look_unreadable", "watch"),
     ]
-    paper = rows[0]
-    assert paper.params["surface"] == "paper"
-    assert paper.params["fg"] == GOLD
-    assert paper.params["ratio"] == pytest.approx(1.69, abs=0.01)
+    watch = rows[0]
+    assert watch.params["surface"] == "paper"
+    assert watch.params["fg"] == "#c9b27a"
+    assert watch.params["ratio"] < 4.5
 
 
 def test_look_contrast_passes_the_styles_own_sheet_accents() -> None:

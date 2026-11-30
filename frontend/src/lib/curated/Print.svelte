@@ -18,12 +18,9 @@
 	let { plan }: Props = $props();
 
 	const frame = $derived(frameOf(plan));
-	// A plan composed before print stated its palette still prints without colour: the
-	// fallback is the screen palette's paper and ink, never the stock.
-	const printed = $derived({
-		...plan,
-		palette: plan.print_palette ?? { ...plan.palette, stock: '#ffffff', paper: '#ffffff' }
-	});
+	// A plan composed before print stated its palette still prints the colours the
+	// reader saw: no second white is invented here (SECOND-LOOK.md's hard-code test).
+	const printed = $derived({ ...plan, palette: plan.print_palette ?? plan.palette });
 </script>
 
 <div class="curated-print">

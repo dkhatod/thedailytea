@@ -99,12 +99,7 @@
 				? `linear-gradient(to left, ${alpha(night, 0.94)}, ${alpha(night, 0)})`
 				: `linear-gradient(to right, ${alpha(night, 0.94)}, ${alpha(night, 0)})`
 	});
-	// Type stands in the painting on a soft pool of the work's own night, never a bar.
-	const localScrim = $derived(
-		marks?.night && primitive.role === 'title'
-			? `radial-gradient(ellipse at 12% 48%, ${alpha(night, 0.96)} 0%, ${alpha(night, 0.72)} 42%, ${alpha(night, 0)} 80%)`
-			: null
-	);
+	// A title uses the one crisp scrim below, never a soft radial smear.
 	// A ground picture is architecture: its fit comes from the plan's scale fact, and
 	// a scrim is drawn on the ground under the words, never as a second image.
 	const ground = $derived(primitive.role === 'ground');
@@ -139,14 +134,8 @@
 			color: 'transparent'
 		};
 	});
-	const elementBackground = $derived(glyphFill ? fillStyle['background-image'] : localScrim);
-	// A show with no wide art still gets its own chord: two tones from its picture, not a flat field.
-	const colourField = $derived(
-		primitive.role === 'ground' && !primitive.src && marks?.accent
-			? `radial-gradient(ellipse at 28% 18%, ${alpha(marks.accent, 0.34)}, transparent 64%), `
-				+ `linear-gradient(160deg, ${alpha(night, 0.5)}, transparent 72%)`
-			: null
-	);
+	const elementBackground = $derived(glyphFill ? fillStyle['background-image'] : null);
+	// No picture means no invented field: the page's own ground shows through.
 	const box = $derived({
 		left: `${primitive.x_px}px`,
 		top: `${primitive.y_px}px`,
@@ -161,7 +150,6 @@
 		class="curated-text"
 		class:curated-heading={level !== null}
 		class:curated-title-scrim={primitive.role === 'title' && marks?.plane === 'type'}
-		class:curated-chalk-plate={primitive.role === 'label' && primitive.tone === 'chalk'}
 		data-primitive="text"
 		data-role={primitive.role}
 		data-slot={primitive.slot ?? undefined}
@@ -257,8 +245,6 @@
 		style:width={box.width}
 		style:height={box.height}
 		style:border-color={ground ? 'transparent' : palette.soft}
-		style:background-color={ground ? night : undefined}
-		style:background-image={colourField}
 		style:color={palette.chalk}
 	>
 		{#if ground}
@@ -300,7 +286,11 @@
 			<span class="curated-badge" data-badge>{primitive.badge}</span>
 		{/if}
 		{#if primitive.credit}
-			<span class="curated-credit" data-credit-text>{primitive.credit}</span>
+			<span
+				class="curated-credit"
+				data-credit-text
+				style:color={primitive.src ? (marks?.ink ?? palette.paper) : undefined}
+			>{primitive.credit}</span>
 		{/if}
 	</div>
 {:else if primitive.type === 'line' || primitive.type === 'rule'}
@@ -499,10 +489,6 @@
 	/* The source is credited once, in the page's own footer, not on every frame. */
 	.curated-picture--ground .curated-credit,
 	.curated-picture--soft .curated-credit { display: none; }
-	.curated-text[data-role='masthead'] { text-shadow: 0 2px 12px rgba(2, 6, 20, .92); }
-	.curated-text[data-role='label']:not([data-slot='lead']) {
-		text-shadow: 0 1px 3px rgba(2, 6, 20, .95), 0 0 8px rgba(2, 6, 20, .7);
-	}
 	.curated-ground {
 		position: absolute;
 		inset: 0;
@@ -523,11 +509,6 @@
 	.curated-text[data-role='title'][data-slot='index'] .curated-line {
 		background: linear-gradient(90deg, rgba(6, 12, 30, .94), rgba(6, 12, 30, .72));
 		box-shadow: 0 0 0 3px rgba(6, 12, 30, .86);
-	}
-	/* Follower and wall words stand on their own dark plate, never on bare art. */
-	.curated-chalk-plate {
-		background: rgba(6, 12, 30, 0.88);
-		box-shadow: 0 0 0 3px rgba(6, 12, 30, 0.88);
 	}
 	.curated-image {
 		position: absolute;
@@ -578,14 +559,12 @@
 		left: 4px;
 		top: 2px;
 		max-width: 90%;
-		padding: 0 5px;
-		background: #000;
+		padding: 0;
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		font-size: 9px;
 		line-height: 11px;
-		color: #fff;
 	}
 	.curated-picture-label {
 		max-width: 90%;

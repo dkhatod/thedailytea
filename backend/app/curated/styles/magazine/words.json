@@ -1,10 +1,11 @@
 {
   "schema_version": "12",
   "name": "magazine",
-  "version": "2",
+  "version": "3",
   "labels": {
     "sections.read": "To read",
     "sections.watch": "To watch",
+    "plane.watch.look": "watch",
     "sections.listen": "To listen",
     "sections.ahead": "Coming up",
     "rundown.head": "The rundown",
@@ -145,7 +146,7 @@
     "colophon.reason.more.grouped_source": "{n} stories \u00b7 one keyed line stands for their source.",
     "colophon.reason.more.grouped_source.one": "one story \u00b7 one keyed line stands for its source.",
     "contents.minutes": "{minutes} min to read",
-    "contents.order": "Desks run in the order you set.",
+    "contents.order": "In reading order.",
     "cover.lone_label": "Only story today",
     "room.heavy_day": "A busy day for {name}.",
     "room.lead": "{name} opens the paper.",

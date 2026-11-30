@@ -159,7 +159,7 @@ def test_the_plan_is_a_valid_page_plan() -> None:
     plan = compose()
     assert PagePlan.model_validate(plan.model_dump()) == plan
     assert plan.frame_id == "a4"
-    assert plan.palette.stock == "#31423a"
+    assert plan.palette.stock == "#f2eee4"
 
 
 def test_a_quote_that_does_not_fit_opens_the_next_column() -> None:
