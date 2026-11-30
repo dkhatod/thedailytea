@@ -214,3 +214,30 @@ def test_only_day_files_are_days(tmp_path: Path) -> None:
     (tmp_path / "day-2026-11-28.json").write_text("{}")
     (tmp_path / "export-status.json").write_text("{}")
     assert corpus_days(tmp_path, None) == ["day-2026-11-28"]
+
+
+def test_shooter_decodes_every_image_before_the_screenshot() -> None:
+    """A loaded image can still paint white; decode is the gate, not `complete`."""
+    source = (SCRIPTS / "shoot.mjs").read_text()
+    decode = source.index("image.decode")
+    shot = source.index(".screenshot(")
+    assert 0 < decode < shot
+
+
+def test_a_news_text_block_may_not_end_inside_a_word() -> None:
+    """A clipped deck ends on a word plus the style's ellipsis, never mid-word."""
+    document = plan_document()
+    document["pages"][3]["primitives"].append(
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "group_id": "rundown:desk:news:story-1",
+            "lines": [{"text": "changed her career and her"}, {"text": "li"}],
+        }
+    )
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["cut_ends_on_word"]["status"] == "FAIL"
+    document["pages"][3]["primitives"][-1]["lines"][-1]["text"] = "li…"
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["cut_ends_on_word"]["status"] == "PASS"
