@@ -690,6 +690,9 @@ finish line. They do not change the four parts above.
 - **Sections compete for pages.** Each section has a page cap in the style (Watching's Anime
   takes at most three pages) and earns pages by the strength of its material. The editor
   divides the reading time between sections by what each page adds, with a reason.
+  A section's bid is the quality of its material today; no section is guaranteed a page.
+  The bid is a set of typed terms in the style, so a later personal term is one more row,
+  not a new allocator.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
