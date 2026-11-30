@@ -693,6 +693,10 @@ finish line. They do not change the four parts above.
   A section's bid is the quality of its material today; no section is guaranteed a page.
   The bid is a set of typed terms in the style, so a later personal term is one more row,
   not a new allocator.
+- **Extensible for an art director without Python.** A new subsection, a new section, a
+  second look and a new bid term are each a change to style files alone, guided by typed
+  errors that name the file, the key and the fix. Each phase ends by trying all four on a
+  throwaway branch; a probe that needs code is a defect in that phase.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
