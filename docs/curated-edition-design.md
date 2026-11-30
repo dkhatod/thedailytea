@@ -715,6 +715,11 @@ finish line. They do not change the four parts above.
   so a thread is a future recipe and desk, not an engine rewrite.
 - **Colour without pictures.** A day with no strong picture prints in ink with one quiet
   accent from the style, never a colour taken from a logo.
+- **Cuts are generous and few.** A printed cut never leaves less than three paragraphs and
+  about 250 words; an article runs on at most one continuation; when two good endings fit,
+  the later one wins. When a story ends early, the rest of the page shows clean previews in
+  a grid, as `mixed.html` does. `mixed.html` remains the house frame: its paper, type,
+  palette and rules.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
