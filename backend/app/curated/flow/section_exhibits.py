@@ -172,7 +172,8 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
         frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame is not None else 0
     )
     last = state.sections[indices[-1]]
-    if height_of(list(last.head)) + sum(item.height_px for item in last.items) + grid.height_px > room:
+    used_px = height_of(list(last.head)) + sum(item.height_px for item in last.items)
+    if used_px + grid.height_px > room:
         return
     head = [*last.head, *grid.parts]
     record_drawn(state, grid.parts)
