@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, can_dominate
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -53,8 +54,9 @@ def choose(
         if not can_dominate(item.picture) or src_key(item.picture.url) == lead_src:
             continue
         picture = item.picture
-        ink = picture.ink if picture.ink is not None else 0.0
-        edge = picture.edge if picture.edge is not None else 0.0
+        capacity = of(picture).capacity
+        ink = capacity.ink if capacity.ink is not None else 0.0
+        edge = capacity.edge if capacity.edge is not None else 0.0
         candidates.append((round(ink + edge, 3), -page, item_id, item, page))
     if not candidates:
         return None

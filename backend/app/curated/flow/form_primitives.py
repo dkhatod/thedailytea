@@ -14,6 +14,7 @@ from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Style
 from app.curated.typeset.lines import break_lines
@@ -24,6 +25,7 @@ DISPLAY_TRACKING = -0.7
 #: The masthead tracks tighter still (r7's -1px).
 MAST_TRACKING = -1.0
 PAPER_NAME = "paper.name"
+
 
 def _value(path: FactPath | None, entry: Entry) -> object:
     """Resolve one allowlisted entry fact; absence stays absence."""
@@ -88,8 +90,7 @@ def _lines(
     if limit is not None:
         lines = lines[:limit]
     return [
-        TextLine(text=line.text, width_px=min(width_px, round(line.width_px)))
-        for line in lines
+        TextLine(text=line.text, width_px=min(width_px, round(line.width_px))) for line in lines
     ]
 
 
@@ -226,7 +227,7 @@ def _picture(
         alt=picture.label or entry.series or "",
         credit=picture.credit,
         picture_scale=stated(
-            (picture.px_w, picture.px_h),
+            (of(picture).capacity.px_w, of(picture).capacity.px_h),
             (int(w), int(h)),
             fit=fit,  # type: ignore[arg-type]
             role="ground" if role == "ground" else "detail",

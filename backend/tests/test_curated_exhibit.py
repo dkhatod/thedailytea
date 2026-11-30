@@ -21,6 +21,7 @@ from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
+from tests.curated_editor_fixtures import legacy_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 STYLE = load_style()
@@ -37,7 +38,9 @@ def _plan(name: str) -> EditorialPlan:
 
 
 def _picture(n: int) -> Picture:
-    return Picture(url=f"https://example.com/exhibit-{n}.jpg", px_w=1200, px_h=800, aspect="3:2")
+    return legacy_picture(
+        url=f"https://example.com/exhibit-{n}.jpg", px_w=1200, px_h=800, aspect="3:2"
+    )
 
 
 def _built(edition: str, facts) -> list[Section]:

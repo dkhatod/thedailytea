@@ -13,13 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Primitive
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, picture_width
 from app.curated.flow.book import cuts_for
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import legacy_picture
 from tests.test_curated_critic_fixture import facts_of
 
 #: A video still's own pixels: smaller than the cover's 646 px plate, so the form must not
@@ -33,7 +34,7 @@ def _still_facts() -> dict[str, ItemFacts]:
     return {
         "lead-1": facts.model_copy(
             update={
-                "picture": Picture(
+                "picture": legacy_picture(
                     kind="photograph",
                     url="https://images.example.com/still.jpg",
                     px_w=STILL_PX_W,
@@ -121,7 +122,7 @@ def test_a_still_with_the_pixels_fills_the_plate() -> None:
     facts = facts_of("lead-1", kind="video", minutes=44)
     big = facts.model_copy(
         update={
-            "picture": Picture(
+            "picture": legacy_picture(
                 kind="photograph",
                 url="https://images.example.com/big.jpg",
                 px_w=2400,

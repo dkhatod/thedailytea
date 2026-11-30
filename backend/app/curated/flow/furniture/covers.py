@@ -25,6 +25,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 from app.curated.flow.blocks import aspect_of
 from app.curated.flow.desks import has_still
@@ -307,7 +308,7 @@ def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
             code="cover.picture_choice",
             params={"block": "cover-picture", "band": "none"},
         )
-    shape = picture.shape
+    shape = of(picture).capacity.shape
     band = shape.band if shape is not None else None
     aspect = shape.aspect if shape is not None else None
     if band is None:

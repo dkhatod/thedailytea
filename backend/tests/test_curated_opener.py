@@ -25,7 +25,7 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.editorial import ArtMove, Reason, TextRun
-from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.dev.review import read_house_bundles, real_day_plans
 from app.curated.editor import PRESETS
 from app.curated.editor.direction import earn_breathing_page, printable_form, text_run
@@ -37,7 +37,7 @@ from app.curated.flow.pieces import item_words
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
 from tests.curated_fixture import load_facts
 
 #: The block that draws the lead's head for a picture of each shape, and its drawn width.
@@ -184,7 +184,9 @@ def run_of(*items):
 
 def dominant(item_id: str, words: int = 900):
     item = facts(item_id, words=words, minutes=max(1, words // 200))
-    picture = Picture(url="https://example.test/wide.jpg", kind="photograph", px_w=2400, px_h=1600)
+    picture = legacy_picture(
+        url="https://example.test/wide.jpg", kind="photograph", px_w=2400, px_h=1600
+    )
     return item.model_copy(update={"picture": picture})
 
 

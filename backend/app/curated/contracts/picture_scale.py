@@ -16,7 +16,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .common import CuratedModel, Px
+from .common import CuratedModel, Px, Reason
 
 #: How the picture fills the box it was given. `cover` is the reader's current
 #: `object-fit`; `width` and `height` are the round-7 sky's background-size modes.
@@ -30,6 +30,11 @@ PictureTreatment = Literal["none", "plane_art", "scrim", "numeral_fill"]
 
 #: What the scale was measured in. A device's DPR changes proxy bytes, not this box.
 PictureBasis = Literal["css_px", "unstated"]
+
+#: A declared atmosphere layer shares its sharp source's art but is not a sharp appearance.
+#: Its renderer lands after the critic's layer-aware verdict; style data keeps free scale off
+#: until then. The contract states the input now so both lanes edit it once.
+PictureLayer = Literal["sharp", "atmosphere"]
 
 
 class PictureScale(CuratedModel):
@@ -46,6 +51,10 @@ class PictureScale(CuratedModel):
     fit: PictureFit = "cover"
     role: PictureRole = "detail"
     treatment: PictureTreatment = "none"
+    layer: PictureLayer = "sharp"
+    blur_sigma_px: int | None = Field(default=None, ge=0)
+    floor_px: tuple[Px, Px] | None = None
+    reasons: tuple[Reason, ...] = ()
 
     @model_validator(mode="after")
     def _stated_or_unstated(self) -> Self:
@@ -70,6 +79,10 @@ def stated(
     fit: PictureFit = "cover",
     role: PictureRole = "detail",
     treatment: PictureTreatment = "none",
+    layer: PictureLayer = "sharp",
+    blur_sigma_px: int | None = None,
+    floor_px: tuple[Px, Px] | None = None,
+    reasons: tuple[Reason, ...] = (),
 ) -> PictureScale:
     """One scale fact from a source's stated pixels and, when measured, its drawn box.
 
@@ -77,15 +90,22 @@ def stated(
     pixels and factor together; callers use it for the tolerance, never for a verdict.
     """
     pair = (native[0], native[1]) if native[0] is not None and native[1] is not None else None
+    shared = {
+        "fit": fit,
+        "role": role,
+        "treatment": treatment,
+        "layer": layer,
+        "blur_sigma_px": blur_sigma_px,
+        "floor_px": floor_px,
+        "reasons": reasons,
+    }
     if pair is None:
-        return PictureScale(basis="unstated", fit=fit, role=role, treatment=treatment)
+        return PictureScale(basis="unstated", **shared)
     return PictureScale(
         native_px=pair,
         factor=round(scale_of(drawn, pair, fit), 4) if drawn is not None else 1.0,
         basis="css_px",
-        fit=fit,
-        role=role,
-        treatment=treatment,
+        **shared,
     )
 
 
@@ -136,6 +156,7 @@ def allowed_limit(scale: PictureScale, tolerances: Mapping[PictureRole, PictureT
 __all__ = [
     "PictureBasis",
     "PictureFit",
+    "PictureLayer",
     "PictureRole",
     "PictureScale",
     "PictureTolerance",

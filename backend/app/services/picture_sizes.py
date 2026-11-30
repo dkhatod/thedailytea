@@ -38,6 +38,12 @@ import httpx
 
 from app.core.image_size import HEADER_BYTES, size_of
 from app.core.picture_quality import Quality, measure
+from app.curated.contracts.picture_facts import (
+    PictureCapacity,
+    PictureFacts,
+    PicturePalette,
+    facts_for,
+)
 from app.curated.facts.pictures import size_in_url
 
 #: How many pictures one item may cost a header read each.
@@ -69,7 +75,15 @@ MAX_DECODE_BYTES = 3 * 1024 * 1024
 #: decoded again: the set grew when the `whole` trio landed (ADR-0094 amendment 03), and a
 #: payload that states some of the numbers is one the page cannot ask the `whole` question of.
 MEASURED_KEYS = (
-    "sharpness", "contrast", "focus_x", "focus_y", "ink", "flat", "edge", "palette"
+    "sharpness",
+    "contrast",
+    "focus_x",
+    "focus_y",
+    "ink",
+    "flat",
+    "edge",
+    "palette",
+    "picture_facts",
 )
 
 
@@ -330,8 +344,42 @@ async def _measured(
     if quality.colour is not None:
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
+    picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
     _state_size(picture, quality, url)
     return picture, True
+
+
+def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
+    """One contract record from one decode; the only mapping from the picture desk.
+
+    The four printed palette tones keep their bytes; OKLCH clusters, the quiet map and the
+    value weight are new measured facts from that same quantised copy. Nothing here chooses
+    a treatment or a refusal beyond what the pixels state.
+    """
+    capacity = PictureCapacity(
+        px_w=quality.px_w,
+        px_h=quality.px_h,
+        focus=(quality.focus_x, quality.focus_y),
+        sharpness=quality.sharpness,
+        contrast=quality.contrast,
+        ink=quality.ink,
+        flat=quality.flat,
+        edge=quality.edge,
+        value_weight=quality.value_weight,
+        quiet_cells=quality.quiet_cells,
+        quiet_region=quality.quiet_region,
+    )
+    palette = PicturePalette.model_validate(
+        {
+            **quality.palette,
+            "key_hue": quality.key_hue,
+            "darkest_saturated": quality.darkest_saturated,
+            "clusters": quality.clusters,
+        }
+    )
+    return facts_for(
+        url=url, capacity=capacity, palette=palette, colour=quality.colour, measured=True
+    )
 
 
 def _state_size(picture: dict[str, Any], quality: Quality, url: str) -> None:

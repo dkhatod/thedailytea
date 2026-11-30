@@ -18,6 +18,7 @@ from app.curated.flow.pieces import body_items
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
+from tests.curated_editor_fixtures import legacy_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 #: The seven fixture editions, by the baseline's names, in a fixed order.
@@ -458,7 +459,7 @@ def test_every_body_kind_the_facts_can_build_is_poured(kind: BlockKind) -> None:
     (or, for a kind the style does not describe, print its words as body text and record a
     structured reason - never raise). This is the test DK0368's failure asked for.
     """
-    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.contracts.facts import BodyBlock
 
     style = load_style()
     facts = next(iter(load_facts().values()))
@@ -467,7 +468,7 @@ def test_every_body_kind_the_facts_can_build_is_poured(kind: BlockKind) -> None:
         text="some words" if kind != "image" else "",
         level=2 if kind == "heading" else None,
         items=["one", "two"] if kind == "list" else [],
-        picture=Picture(url="https://example.test/a.jpg", aspect="3:2")
+        picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2")
         if kind == "image"
         else None,
     )
@@ -510,7 +511,7 @@ def test_a_body_picture_is_poured_at_the_column_width() -> None:
     the block: the owner cannot judge a design on a refused day. The picture is one column
     item, its height the aspect the facts state (or the pixels, when they state those).
     """
-    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.contracts.facts import BodyBlock
 
     style = load_style()
     facts = next(iter(load_facts().values()))
@@ -518,7 +519,7 @@ def test_a_body_picture_is_poured_at_the_column_width() -> None:
         BodyBlock(kind="paragraph", text="One line of body before the picture." * 3),
         BodyBlock(
             kind="image",
-            picture=Picture(url="https://example.test/a.jpg", aspect="3:2", label="a bench"),
+            picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2", label="a bench"),
         ),
         BodyBlock(kind="paragraph", text="And a line after it."),
     ]
@@ -541,7 +542,7 @@ def test_a_body_picture_with_no_aspect_takes_its_kind_s_style_shape() -> None:
     unstated kind is the last word before the engine's own square. A real day's body holds
     pictures nobody sized, and refusing them is refusing the day.
     """
-    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.contracts.facts import BodyBlock
 
     style = load_style()
     facts = next(iter(load_facts().values()))
@@ -550,14 +551,16 @@ def test_a_body_picture_with_no_aspect_takes_its_kind_s_style_shape() -> None:
             "body": [
                 BodyBlock(
                     kind="image",
-                    picture=Picture(url="https://example.test/b.jpg", px_w=800, px_h=600),
+                    picture=legacy_picture(url="https://example.test/b.jpg", px_w=800, px_h=600),
                 )
             ]
         }
     )
     unsized = facts.model_copy(
         update={
-            "body": [BodyBlock(kind="image", picture=Picture(url="https://example.test/c.jpg"))]
+            "body": [
+                BodyBlock(kind="image", picture=legacy_picture(url="https://example.test/c.jpg"))
+            ]
         }
     )
     measured = next(one for one in body_items(style, pixels, cuts(), 306) if one.parts)
@@ -594,7 +597,7 @@ def test_a_body_picture_carries_its_source() -> None:
     A picture primitive's `src` is the image's url: the page's box is law and the reader
     fits the picture inside it (`object-fit: cover`), so the plan states the box and the url.
     """
-    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.contracts.facts import BodyBlock
     from app.curated.flow.write import item_primitives
 
     style = load_style()
@@ -603,7 +606,8 @@ def test_a_body_picture_carries_its_source() -> None:
         update={
             "body": [
                 BodyBlock(
-                    kind="image", picture=Picture(url="https://example.test/a.jpg", aspect="3:2")
+                    kind="image",
+                    picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2"),
                 )
             ]
         }

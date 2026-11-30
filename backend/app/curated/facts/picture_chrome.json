@@ -1,0 +1,192 @@
+{
+  "rules": [
+    {
+      "id": "portrait_alt",
+      "field": "alt",
+      "match": "author_portrait",
+      "refusal": "author_image"
+    },
+    {
+      "id": "named_author_alt",
+      "field": "alt",
+      "match": "author_portrait",
+      "requires": [
+        "maker_in_alt",
+        "author_path"
+      ],
+      "refusal": "author_image"
+    },
+    {
+      "id": "author_path",
+      "field": "url_path",
+      "match": "contains",
+      "values": [
+        "author_profile_images",
+        "/authors/",
+        "headshots",
+        "byline"
+      ],
+      "refusal": "author_image"
+    },
+    {
+      "id": "staff_portrait",
+      "field": "file_name",
+      "match": "regex",
+      "values": [
+        "^[A-Z][A-Z0-9_]*BLURPLE\\.(?:jpe?g|png|webp)$"
+      ],
+      "refusal": "author_image"
+    },
+    {
+      "id": "furniture_alt",
+      "field": "alt",
+      "match": "regex_alt",
+      "values": [
+        "^\\s*(?:listing\\s+image|image\\s+for|logo|icon|avatar|badge)\\b"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
+      "id": "avatar_file",
+      "field": "file_name",
+      "match": "regex",
+      "values": [
+        "[-_]avatar\\.(?:png|jpe?g|webp|gif)$"
+      ],
+      "requires": [
+        "square"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
+      "id": "logo_path",
+      "field": "url_path",
+      "match": "contains",
+      "values": [
+        "/logo",
+        "logotype",
+        "wordmark",
+        "badge.svg",
+        "/badges/"
+      ],
+      "refusal": "source_chrome"
+    },
+    {
+      "id": "beacon_host",
+      "field": "url_host",
+      "match": "contains",
+      "values": [
+        "google-analytics.com",
+        "googletagmanager.com",
+        "simpleanalyticscdn.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "chartbeat.com",
+        "doubleclick.net",
+        "facebook.com"
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "beacon_segment",
+      "field": "url_path",
+      "match": "segment",
+      "values": [
+        "/tr",
+        "/collect",
+        "/beacon",
+        "/hit"
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "beacon_path",
+      "field": "url_path",
+      "match": "contains",
+      "values": [
+        "pixel",
+        "noscript.gif",
+        "hit.png",
+        "transparent.gif",
+        "spacer.gif",
+        "avatar/",
+        "/avatar",
+        "avatars.",
+        "identicon",
+        "gravatar",
+        "loading",
+        "loader",
+        "placeholder",
+        "spinner",
+        "1x1",
+        "blank.gif",
+        "b.gif",
+        "/icons/",
+        "/icon-",
+        "favicon"
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "beacon_query",
+      "field": "url",
+      "match": "contains",
+      "values": [
+        "?tr=",
+        "&tr=",
+        "utm_"
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "inline_blank",
+      "field": "data_uri",
+      "match": "unreadable",
+      "values": [],
+      "refusal": "beacon"
+    },
+    {
+      "id": "tiny_picture",
+      "field": "near_min_px",
+      "match": "below",
+      "values": [
+        64
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "strip_picture",
+      "field": "strip_ratio",
+      "match": "at_least",
+      "values": [
+        8
+      ],
+      "refusal": "beacon"
+    },
+    {
+      "id": "missing_file",
+      "field": "missing",
+      "match": "true",
+      "values": [],
+      "refusal": "missing_file"
+    },
+    {
+      "id": "void_picture",
+      "field": "contrast",
+      "match": "below",
+      "values": [
+        0.28
+      ],
+      "refusal": "void"
+    },
+    {
+      "id": "unmeasurable_picture",
+      "field": "max_px",
+      "match": "above",
+      "values": [
+        4096
+      ],
+      "refusal": "unmeasured_past_ceiling"
+    }
+  ]
+}

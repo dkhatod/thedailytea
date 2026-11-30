@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.contracts.facts import BodyBlock, Picture
+from app.curated.contracts.facts import BodyBlock
 from app.curated.facts.body import (
     Body,
     _list_removal,
@@ -25,6 +25,7 @@ from app.curated.facts.body import (
     without_furniture,
 )
 from app.curated.facts.body_chrome import page_chrome
+from tests.curated_editor_fixtures import legacy_picture
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"
@@ -290,7 +291,9 @@ def test_a_caption_extracted_twice_prints_once() -> None:
     picture = BodyBlock(
         kind="image",
         text="",
-        picture=Picture(url="https://example.test/a.jpg", kind="photograph", px_w=1600, px_h=1000),
+        picture=legacy_picture(
+            url="https://example.test/a.jpg", kind="photograph", px_w=1600, px_h=1000
+        ),
     )
     kept, edits = without_furniture([picture, block], title="A title", url=None)
     assert [b.kind for b in kept] == ["image", "paragraph"]

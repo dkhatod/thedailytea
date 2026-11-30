@@ -67,6 +67,7 @@ from .body_chrome import (
     polluted,
     rundown_line,
 )
+from .chrome_pictures import classify, load_rules
 from .clean import (
     WidgetRule,
     card_label,
@@ -95,15 +96,7 @@ from .frame_signals import (
     site_menu as site_menu,
 )
 from .page_frame import frame_run, shelf_block
-from .pictures import (
-    is_beacon,
-    is_divider_band,
-    is_furniture_alt,
-    is_source_chrome_picture,
-    photo_key,
-    same_photograph,
-    sized,
-)
+from .pictures import is_divider_band, photo_key, same_photograph, sized
 from .types import FactsError
 from .words import block_words
 
@@ -276,27 +269,24 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 # refusal the same address earned on another copy.
                 edits.append(("beacon", address))
                 continue
-            if is_furniture_alt(_alt(entry)):
-                if address:
-                    refused_beacons.add(address)
-                edits.append(("beacon", address or ""))
-                continue
-            if is_source_chrome_picture(block.picture, alt=_alt(entry)):
-                edits.append(("source_chrome", address or ""))
-                continue
             if is_divider_band(block.picture):
                 # A long strip under a heading is the author's own rule: the paper
                 # prints a break, never a band stretched across a column (DK0402).
+                # It precedes classification: a strip is a break, not a beacon.
                 edits.append(("author_divider", address or ""))
                 blocks_out.append(BodyBlock(kind="divider", words=0, divider_copies=1))
                 kept_at.append(position)
                 continue
-            if block.picture is not None and is_beacon(
-                block.picture.url, width=block.picture.px_w, height=block.picture.px_h
-            ):
-                if address:
+            refusal = (
+                classify(block.picture, alt=_alt(entry), rules=load_rules()).refusal
+                if block.picture is not None
+                else None
+            )
+            if refusal in ("author_image", "source_chrome", "beacon"):
+                if refusal == "beacon" and address:
                     refused_beacons.add(address)
-                edits.append(("beacon", address or ""))
+                kind = "source_chrome" if refusal != "beacon" else "beacon"
+                edits.append((kind, address or ""))
                 continue
             if address and photo_key(address) in author_marks:
                 edits.append(("author_divider", address))
@@ -340,9 +330,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             if tail is not None:
                 kept, removed = tail
                 edits.append(("links", removed))
-                block = block.model_copy(
-                    update={"text": kept, "words": len(kept.split())}
-                )
+                block = block.model_copy(update={"text": kept, "words": len(kept.split())})
         kind = _removal(block)
         if kind is None and block.kind == "list":
             kind = _list_removal(block, lists_seen)

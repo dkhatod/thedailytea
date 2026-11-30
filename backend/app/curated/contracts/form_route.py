@@ -60,6 +60,9 @@ FORM_REASON_CODES = frozenset(
         "form.recipe_page",
         "crop.gave_back",
         "form.next_best_shape_after_photo",
+        "picture.upscaled_bounded",
+        "picture.atmosphere",
+        "composition.unaffordable",
     }
 )
 
@@ -292,9 +295,7 @@ class RouteSelection(CuratedModel):
         return self
 
 
-def resolve_fact(
-    path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
-) -> object:
+def resolve_fact(path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]) -> object:
     """Resolve one allowlisted path against typed facts, never against a payload."""
     if path not in FACT_PATHS:
         raise FormRouteError("route.unknown_fact_path", {"path": path})

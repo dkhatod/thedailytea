@@ -12,6 +12,7 @@ from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
@@ -134,9 +135,17 @@ def _lead(
             )
         )
     cover = entry.picture
-    if cover is not None and cover.url and not cover.missing and cover.px_w:
-        poster_w = min(cover.px_w, poster_limit)
-        poster_h = round(poster_w * (cover.px_h or poster_w) / cover.px_w)
+    cover_capacity = of(cover).capacity if cover is not None else None
+    native_w = cover_capacity.px_w if cover_capacity is not None else None
+    native_h = cover_capacity.px_h if cover_capacity is not None else None
+    if (
+        cover is not None
+        and cover.url
+        and cover.facts.affordance.refusal != "missing_file"
+        and native_w is not None
+    ):
+        poster_w = min(native_w, poster_limit)
+        poster_h = round(poster_w * (native_h or poster_w) / native_w)
         primitives.append(
             _picture(
                 entry,
@@ -152,26 +161,26 @@ def _lead(
             )
         )
     numeral = _text(
-            "numeral",
-            _monument_text(entry, route),
-            x=numeral_x,
-            y=numeral_y,
-            w=numeral_w,
-            h=numeral_h,
-            size=numeral_size,
-            cut="fraunces-600-opsz96",
-            slot="lead",
-            franchise="",
-            group=f"franchise:{franchise}:numeral",
-            lines=[TextLine(text=_monument_text(entry, route), width_px=int(numeral_w * 0.9))]
-            if _monument_text(entry, route)
-            else [],
-            src=(
-                entry.banner.url
-                if entry.banner is not None
-                else (cover.url if cover is not None else None)
-            ),
-            tracking=-numeral_size * 0.065,
+        "numeral",
+        _monument_text(entry, route),
+        x=numeral_x,
+        y=numeral_y,
+        w=numeral_w,
+        h=numeral_h,
+        size=numeral_size,
+        cut="fraunces-600-opsz96",
+        slot="lead",
+        franchise="",
+        group=f"franchise:{franchise}:numeral",
+        lines=[TextLine(text=_monument_text(entry, route), width_px=int(numeral_w * 0.9))]
+        if _monument_text(entry, route)
+        else [],
+        src=(
+            entry.banner.url
+            if entry.banner is not None
+            else (cover.url if cover is not None else None)
+        ),
+        tracking=-numeral_size * 0.065,
     )
     primitives.append(numeral.model_copy(update={"hard_edge": True}))
     text = entry.series or ""
@@ -283,6 +292,7 @@ def _lead(
     )
     return primitives
 
+
 def _follower(
     frame: Frame,
     direction: FormDirection,
@@ -335,14 +345,16 @@ def _follower(
             )
         )
         cover = entry.picture
-        if cover is not None and cover.url and cover.px_w:
+        cover_capacity = of(cover).capacity if cover is not None else None
+        native_w = cover_capacity.px_w if cover_capacity is not None else None
+        if cover is not None and cover.url and native_w is not None:
             primitives.append(
                 _picture(
                     entry,
                     cover,
                     x=0,
                     y=int(y),
-                    w=min(frame.width_px, cover.px_w),
+                    w=min(frame.width_px, native_w),
                     h=max(8, int(height)),
                     role="ground",
                     slot="follower",
@@ -429,6 +441,7 @@ def _follower(
         )
     return primitives
 
+
 def _wall(
     frame: Frame,
     groups: Sequence[tuple[str, list[Entry]]],
@@ -501,10 +514,17 @@ def _wall(
 
     def cover(index: int, entry: Entry, x: int, y: int, w: int, h: int, size: int) -> None:
         picture = entry.picture
+        capacity = of(picture).capacity if picture is not None else None
+        native_w = capacity.px_w if capacity is not None else None
+        native_h = capacity.px_h if capacity is not None else None
         label_h = size + 6
-        if picture is not None and picture.url and not picture.missing:
-            drawn_w = min(w, picture.px_w or w)
-            drawn_h = min(h, round(drawn_w * (picture.px_h or h) / (picture.px_w or drawn_w)))
+        if (
+            picture is not None
+            and picture.url
+            and picture.facts.affordance.refusal != "missing_file"
+        ):
+            drawn_w = min(w, native_w or w)
+            drawn_h = min(h, round(drawn_w * (native_h or h) / (native_w or drawn_w)))
             placed = _picture(
                 entry,
                 picture,
@@ -537,8 +557,12 @@ def _wall(
                 franchise=entry.series_id,
                 group=f"wall:{entry.series_id}:label",
                 lines=_lines(
-                    entry.series or "", w, size, "fraunces-600-opsz44",
-                    DISPLAY_TRACKING, limit=2,
+                    entry.series or "",
+                    w,
+                    size,
+                    "fraunces-600-opsz44",
+                    DISPLAY_TRACKING,
+                    limit=2,
                 ),
             )
         )

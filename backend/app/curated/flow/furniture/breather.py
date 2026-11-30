@@ -17,6 +17,7 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS, EditorialPlan, TextRun
 from app.curated.contracts.facts import BodyBlock, ItemFacts, can_dominate
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -161,7 +162,12 @@ def best_picture(
     for item_id in candidates:
         item = facts.get(item_id)
         picture = item.picture if item is not None else None
-        if item is None or picture is None or not picture.url or picture.missing:
+        if (
+            item is None
+            or picture is None
+            or not picture.url
+            or of(picture).affordance.refusal == "missing_file"
+        ):
             continue
         if src_key(picture.url) in drawn:
             continue
@@ -169,7 +175,11 @@ def best_picture(
             # A still that cannot hold a page is not a page of air: it is a strip with a
             # hole under it, which Judge1 counted as an empty band (routing #5).
             continue
-        rank = ((picture.px_w or 0) * (picture.px_h or 0), picture_aspect(item), item_id)
+        rank = (
+            (of(picture).capacity.px_w or 0) * (of(picture).capacity.px_h or 0),
+            picture_aspect(item),
+            item_id,
+        )
         if best is None or rank > best[0]:
             best = (rank, item_id, item)
     return (best[1], best[2]) if best is not None else None

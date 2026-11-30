@@ -39,6 +39,11 @@ def unit_for(kind: str) -> LengthUnit:
     return "read"
 
 
+def legacy_picture(**values: Any) -> Picture:
+    """A picture stated with pre-facts flat keys, lifted through the constructor boundary."""
+    return Picture.model_validate(values)
+
+
 def facts(
     item_id: str = "i1",
     *,

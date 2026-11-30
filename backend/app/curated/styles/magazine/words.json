@@ -1,5 +1,5 @@
 {
-  "schema_version": "9",
+  "schema_version": "10",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -456,6 +456,26 @@
     },
     "fit.picture_upscale": {
       "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
+      "control": "Design"
+    },
+    "fit.picture_upscale_unstated": {
+      "says": "This sharp picture scales to {factor}× and states no bounded-upscale reason.",
+      "control": "Design"
+    },
+    "picture.upscaled_bounded": {
+      "says": "This sharp picture is drawn at {factor}×, inside the 1.25× upscale bound.",
+      "control": "Design"
+    },
+    "picture.atmosphere": {
+      "says": "This atmosphere layer shares its source at {sigma_px} px of blur, so it is not a sharp appearance.",
+      "control": "Design"
+    },
+    "composition.unaffordable": {
+      "says": "The box is {w_px}×{h_px}, under this form's {floor_w}×{floor_h} px picture floor.",
+      "control": "Design"
+    },
+    "night.no_usable_hue": {
+      "says": "No quantised colour clears the hue floor, so this form uses house navy.",
       "control": "Design"
     },
     "fit.picture_ground_untreated": {

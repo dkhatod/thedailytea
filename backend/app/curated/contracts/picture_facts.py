@@ -1,0 +1,392 @@
+"""The one measured fact family a placed picture carries.
+
+Every department reads this record: the facts builder states it, the flow draws from it,
+the critic judges it and the reader sees its consequences. It holds one answer per fact,
+so a shape, a hue or a refusal cannot have two authorities that disagree.
+
+The measured predicates live here, beside the types they judge. The facts layer's JSON
+rules name only the source-chrome cases; the measured cases are pure arithmetic over the
+same capacity numbers, so a hand-built fact and a decoded one obey one rule.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import re
+from typing import TYPE_CHECKING, Annotated, Literal, cast
+
+from pydantic import Field
+
+from .common import CuratedModel, HexColour, Px
+from .picture_shape import PictureBand, PictureShape, band_of
+
+if TYPE_CHECKING:
+    from .blocks import Picture
+
+#: A shape as the source presents it, width to height, either side up to five digits.
+ASPECT = r"^\d{1,5}:\d{1,5}$"
+
+#: A share of a frame, from 0 to 1.
+type Share = Annotated[float, Field(ge=0.0, le=1.0)]
+
+#: A box in normalised frame coordinates, `(x0, y0, x1, y1)`, from the top left.
+type Box = tuple[Share, Share, Share, Share]
+
+#: A closed set. A ranker or a form never invents a reason to drop a picture.
+type PictureRefusal = Literal[
+    "no_picture",
+    "no_address",
+    "missing_file",
+    "author_image",
+    "source_chrome",
+    "beacon",
+    "void",
+    "unmeasured_past_ceiling",
+]
+
+#: The contrast below which a decoded frame paints nothing. Ingest uses the same number.
+VOID_CONTRAST_AT = 0.28
+
+#: The largest picture a page takes. A bigger file is one the 3 MB decode ceiling leaves
+#: unmeasured, and an unmeasured frame past this size paints blank (DK0415).
+UNMEASURABLE_MAX_PX = 4096
+
+#: The smallest picture a body draws. Measured on the corpus: every stated size in the
+#: 32-64 band on the six private days was chrome, and no real photograph stated one.
+MIN_PICTURE_PX = 64
+
+#: The `whole` rule's thresholds (DK0471), measured once at ingest on a 200 px copy:
+#: lettering, a chart, a screenshot and cover art are ink on still ground; a photograph is
+#: neither. A picture missing any of the three is unmeasured, and a frame then treats it as
+#: whole: never crop what the engine cannot see.
+WHOLE_INK = 0.20
+WHOLE_EDGE = 0.12
+WHOLE_FLAT = 0.35
+CARD_FLAT = 0.55
+CARD_INK_MIN = 0.03
+CARD_INK_MAX = 0.25
+
+#: Addresses that count readers or stand in for a picture that never loaded.
+BEACON_HOSTS = (
+    "google-analytics.com",
+    "googletagmanager.com",
+    "simpleanalyticscdn.com",
+    "scorecardresearch.com",
+    "quantserve.com",
+    "chartbeat.com",
+    "doubleclick.net",
+    "facebook.com/tr",
+)
+BEACON_LABELS = (
+    "pixel",
+    "noscript.gif",
+    "hit.png",
+    "transparent.gif",
+    "spacer.gif",
+    "/tr",
+    "/collect",
+    "/beacon",
+    "/hit",
+)
+BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
+FURNITURE_LABELS = (
+    "avatar/",
+    "/avatar",
+    "avatars.",
+    "identicon",
+    "gravatar",
+    "favicon",
+    "s2/favicons",
+    "logo",
+    "logotype",
+    "wordmark",
+    "badge.svg",
+    "/badges/",
+    "icons/",
+    "/icon-",
+    "loading",
+    "loader",
+    "placeholder",
+    "spinner",
+    "1x1",
+    "blank.gif",
+    "b.gif",
+    "spacer",
+)
+AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
+
+
+class PictureQuietCell(CuratedModel):
+    """One cell of the coarse quiet map: fine detail and mean lightness, from the 64 px copy."""
+
+    edge: Share
+    L: Share
+
+
+class PictureQuietRegion(CuratedModel):
+    """The largest quiet rectangle: its share of the frame and its normalised box."""
+
+    share: Share
+    box: Box
+
+
+class PictureSubject(CuratedModel):
+    """A future subject region. No current source states one; the slot is typed and nullable.
+
+    `source` is a closed set so a later detector adds one vocabulary entry, not a new field.
+    """
+
+    box: Box
+    source: Literal["subject.region.benchmark"]
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class PaletteCluster(CuratedModel):
+    """One quantised colour of the whole frame, in OKLCH and as the printer's hex."""
+
+    hex: HexColour
+    share: Share
+    L: Share
+    C: float = Field(ge=0.0)
+    H: float = Field(ge=0.0, lt=360.0)
+
+
+class PicturePalette(CuratedModel):
+    """The picture's own tones: the four printed colours unchanged, plus measured clusters.
+
+    `night`, `accent`, `ink` and `chroma` are the round-3 look's HLS-derived values. Their
+    bytes do not move when the new facts land. `key_hue` and the clusters are OKLCH: a hue
+    comparison across the two wheels must convert first.
+    """
+
+    night: HexColour
+    accent: HexColour
+    ink: HexColour
+    chroma: float = Field(ge=0.0, le=1.0)
+    key_hue: float | None = Field(default=None, ge=0.0, lt=360.0)
+    darkest_saturated: PaletteCluster | None = None
+    clusters: tuple[PaletteCluster, ...] = Field(default_factory=tuple, max_length=8)
+
+
+class PictureCapacity(CuratedModel):
+    """What the picture can hold: pixels, shape, focus and the quiet map from one decode."""
+
+    px_w: Px | None = None
+    px_h: Px | None = None
+    aspect_label: str | None = Field(default=None, pattern=ASPECT)
+    shape: PictureShape | None = None
+    focus: tuple[Share, Share] | None = None
+    sharpness: float | None = Field(default=None, ge=0.0, le=1.0)
+    contrast: float | None = Field(default=None, ge=0.0, le=1.0)
+    ink: float | None = Field(default=None, ge=0.0, le=1.0)
+    flat: float | None = Field(default=None, ge=0.0, le=1.0)
+    edge: float | None = Field(default=None, ge=0.0, le=1.0)
+    #: The share of the frame whose OKLCH lightness is under 0.35. Not `ink`, which counts
+    #: near-extreme *grey* tones and cannot describe the loudness of a coloured page.
+    value_weight: float | None = Field(default=None, ge=0.0, le=1.0)
+    #: 36 row-major cells of a 6x6 grid over the 64 px copy.
+    quiet_cells: tuple[PictureQuietCell, ...] = Field(default_factory=tuple, max_length=36)
+    quiet_region: PictureQuietRegion | None = None
+    #: No current source measures a subject. The slot stays typed for a later benchmark.
+    subject: PictureSubject | None = None
+
+
+class PictureAffordance(CuratedModel):
+    """Whether the picture paints, and the first structured rule that refused it."""
+
+    usable_work_art: bool
+    refusal: PictureRefusal | None
+    measured: bool
+
+
+class PictureFacts(CuratedModel):
+    """Everything a department may ask of one picture, measured once at ingest."""
+
+    capacity: PictureCapacity = Field(default_factory=PictureCapacity)
+    palette: PicturePalette | None = None
+    colour: HexColour | None = None
+    affordance: PictureAffordance
+
+
+def of(picture: Picture) -> PictureFacts:
+    """The one accessor every caller uses; a picture has no second fact record."""
+    return picture.facts
+
+
+def too_flat(contrast: float | None) -> bool:
+    """Whether a measured contrast says the frame is a void."""
+    return contrast is not None and contrast < VOID_CONTRAST_AT
+
+
+def data_uri_px(uri: str) -> tuple[int, int] | None:
+    """The size an inline PNG or GIF states in its own header, or `None`."""
+    header, _, payload = uri.partition(",")
+    if not payload or "base64" not in header:
+        return None
+    try:
+        raw = base64.b64decode(payload[:64] + "=" * (-len(payload[:64]) % 4), validate=False)
+    except (ValueError, binascii.Error):
+        return None
+    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:6] in (b"GIF87a", b"GIF89a") and len(raw) >= 10:
+        return int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+    return None
+
+
+def is_beacon(
+    url: str | None,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    min_px: int = MIN_PICTURE_PX,
+) -> bool:
+    """Whether this picture is chrome: a counter, an icon, an avatar, a frame that never loaded."""
+    if width and height and min(width, height) <= min_px:
+        return True
+    if band_of(width, height) is PictureBand.STRIP:
+        return True
+    if not isinstance(url, str) or not url.strip():
+        return False
+    address = url.strip().casefold()
+    if address.startswith("data:"):
+        pixels = data_uri_px(address)
+        return pixels is None or min(pixels) <= min_px
+    if any(host in address for host in BEACON_HOSTS):
+        return True
+    segments = {part for part in re.split(r"[/?]", address) if part}
+    for label in BEACON_LABELS:
+        if label.startswith("/") and "." not in label:
+            if label.strip("/") in segments:
+                return True
+        elif label in address:
+            return True
+    if any(label in address for label in FURNITURE_LABELS):
+        return True
+    return any(query in address for query in BEACON_QUERIES)
+
+
+def shape_of(capacity: PictureCapacity) -> PictureShape:
+    """The one shape verdict, computed from a capacity when no shape was stated.
+
+    The facts builder stores it once; this reader answers for a hand-built fact or an older
+    record, so no layout module measures pixels of its own.
+    """
+    if capacity.shape is not None:
+        return capacity.shape
+    width, height = capacity.px_w, capacity.px_h
+    stated = bool(width and height and width > 0 and height > 0)
+    aspect = width / height if stated and width and height else None
+    numbers = (capacity.ink, capacity.flat, capacity.edge)
+    if any(value is None for value in numbers):
+        return PictureShape(
+            band=band_of(width, height),
+            whole=False,
+            stated=stated,
+            aspect=aspect,
+            unmeasured=True,
+        )
+    ink, flat, edge = (cast(float, value) for value in numbers)
+    whole = ink >= WHOLE_INK or (edge >= WHOLE_EDGE and flat >= WHOLE_FLAT)
+    card = flat >= CARD_FLAT and CARD_INK_MIN <= ink <= CARD_INK_MAX
+    return PictureShape(
+        band=band_of(width, height),
+        whole=whole,
+        card=card,
+        stated=stated,
+        aspect=aspect,
+        unmeasured=False,
+    )
+
+
+def _drawable(capacity: PictureCapacity) -> bool:
+    """Whether a decode vouched for the picture, or its stated size is one a page takes."""
+    if capacity.sharpness is not None or capacity.contrast is not None:
+        return True
+    return max(capacity.px_w or 0, capacity.px_h or 0) <= UNMEASURABLE_MAX_PX
+
+
+def measured_refusal(
+    *,
+    url: str | None,
+    capacity: PictureCapacity,
+    missing: bool = False,
+    min_px: int = MIN_PICTURE_PX,
+) -> PictureRefusal | None:
+    """The first measured rule that refuses this picture, in decision order."""
+    if not url:
+        return "no_address"
+    if missing:
+        return "missing_file"
+    if too_flat(capacity.contrast):
+        return "void"
+    if is_beacon(url, width=capacity.px_w, height=capacity.px_h, min_px=min_px):
+        return "beacon"
+    return None if _drawable(capacity) else "unmeasured_past_ceiling"
+
+
+def address_refusal(url: str | None) -> PictureRefusal | None:
+    """The one address-only chrome rule, stated at the boundary for a hand-built fact.
+
+    The JSON rules repeat it as data for the classifier; both name the same closed code, so a
+    picture built from a URL alone and one built by ingest give the same first refusal.
+    """
+    return "author_image" if isinstance(url, str) and AUTHOR_IMAGE.search(url) else None
+
+
+def facts_for(
+    *,
+    url: str | None = None,
+    capacity: PictureCapacity | None = None,
+    palette: PicturePalette | None = None,
+    colour: HexColour | None = None,
+    missing: bool = False,
+    refusal: PictureRefusal | None = None,
+    measured: bool | None = None,
+    min_px: int = MIN_PICTURE_PX,
+) -> PictureFacts:
+    """State one `PictureFacts` from its parts; the measured first failure wins if unset.
+
+    A source-chrome refusal from the JSON rules wins over a measured one: a headshot must be
+    reported as a headshot, never as a broken file (`classify` decides that order).
+    """
+    facts_capacity = capacity or PictureCapacity()
+    found = (
+        refusal
+        or address_refusal(url)
+        or measured_refusal(url=url, capacity=facts_capacity, missing=missing, min_px=min_px)
+    )
+    is_measured = (
+        measured
+        if measured is not None
+        else facts_capacity.sharpness is not None or facts_capacity.contrast is not None
+    )
+    return PictureFacts(
+        capacity=facts_capacity,
+        palette=palette,
+        colour=colour,
+        affordance=PictureAffordance(
+            usable_work_art=found is None,
+            refusal=found,
+            measured=is_measured,
+        ),
+    )
+
+
+def unmeasured() -> PictureFacts:
+    """The facts of a stated address nobody has measured yet."""
+    return facts_for()
+
+
+def with_refusal(facts: PictureFacts, refusal: PictureRefusal | None) -> PictureFacts:
+    """The same facts, with one recorded chrome refusal."""
+    return facts.model_copy(
+        update={
+            "affordance": PictureAffordance(
+                usable_work_art=refusal is None,
+                refusal=refusal or facts.affordance.refusal,
+                measured=facts.affordance.measured,
+            )
+        }
+    )

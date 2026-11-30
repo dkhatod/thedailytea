@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, of
 from app.curated.contracts.page_plan import PagePlan, Primitive
 
 # Scoring anchors live with the command, so it works without a personal local file.
@@ -329,7 +329,7 @@ def editors_read(
                     and fact.picture
                     and fact.picture.kind == "video still"
                     and fact.picture.url
-                    and not fact.picture.missing
+                    and of(fact.picture).affordance.refusal != "missing_file"
                 ):
                     add("watch.no_stills", page.n, "video_row_without_still", item_id=item_id)
         for primitive in primitives:

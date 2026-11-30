@@ -551,6 +551,8 @@ async def test_a_picture_measured_before_the_whole_numbers_is_read_again() -> No
 @pytest.mark.asyncio()
 async def test_a_picture_that_states_every_number_is_not_read_again() -> None:
     """One decode per picture: the desk is not a checkbox that runs on every ingest."""
+    from app.curated.contracts.picture_facts import PictureCapacity, facts_for
+
     url = "https://example.test/a.png"
     fetch = Decoding({})
     payload = {
@@ -565,9 +567,12 @@ async def test_a_picture_that_states_every_number_is_not_read_again() -> None:
             "ink": 0.1,
             "flat": 0.2,
             "edge": 0.3,
-            "palette": {
-                "night": "#101a36", "accent": "#e0b26a", "ink": "#f2ecdd", "chroma": 0.4
-            },
+            "palette": {"night": "#101a36", "accent": "#e0b26a", "ink": "#f2ecdd", "chroma": 0.4},
+            "picture_facts": facts_for(
+                url=url,
+                capacity=PictureCapacity(px_w=160, px_h=120, sharpness=0.5, contrast=0.5),
+                measured=True,
+            ).model_dump(mode="json"),
         }
     }
     updated, filled = await record_quality(payload, fetch)

@@ -15,6 +15,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
@@ -145,14 +146,19 @@ def compose(
         from . import arrange
 
         editorial = variants[0].plan if variants else candidate
-        reasons = (
-            arrange.variant_reasons(variants[0], facts, style) if variants else ()
-        )
+        reasons = arrange.variant_reasons(variants[0], facts, style) if variants else ()
         best: tuple[float, float, PagePlan] | None = None
         for step in steps:
             composed = _compose_at(
-                style, editorial, facts, tables, frame, step,
-                goodbye=goodbye, already_settled=already_settled, cut_ends=caps,
+                style,
+                editorial,
+                facts,
+                tables,
+                frame,
+                step,
+                goodbye=goodbye,
+                already_settled=already_settled,
+                cut_ends=caps,
                 candidate=Candidate({}, {}, {}, editorial, reasons=reasons),
             )
             cost = _cost(composed, step, style, frame)
@@ -215,9 +221,7 @@ def _with_colophon(
     ledger = composed.ledger
     if ledger is not None and ledger.numbers:
         ledger = ledger_with(ledger, list(figures))
-    return composed.model_copy(
-        update={"pages": pages, "reading_order": order, "ledger": ledger}
-    )
+    return composed.model_copy(update={"pages": pages, "reading_order": order, "ledger": ledger})
 
 
 def _compose_at(
@@ -298,8 +302,9 @@ def _compose_at(
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
-    recipe = RecipePass.start(plan, style, facts, built, tables, frame,
-                              _edition(plan, style), offset, drawer=drawer)
+    recipe = RecipePass.start(
+        plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
+    )
     if recipe.body is not None and recipe.body.pages:
         body = recipe.body.pages
     pages = _page_of(body)
@@ -415,14 +420,16 @@ def _cover_claim(
     if plan.lead is None:
         return set()
     choices = covers_for(plan, facts, lead_family(style))
-    layout = next(
-        (one.layout for one in choices if one.layout.name == layout_name), choices[0].layout
-    ) if choices else LAYOUTS["type-only"]
+    layout = (
+        next((one.layout for one in choices if one.layout.name == layout_name), choices[0].layout)
+        if choices
+        else LAYOUTS["type-only"]
+    )
     item = facts.get(plan.lead)
     picture = item.picture if item is not None else None
     if not layout.picture or picture is None:
         return set()
-    if picture.missing or not (picture.url or "").strip():
+    if of(picture).affordance.refusal == "missing_file" or not (picture.url or "").strip():
         return set()
     return {src_key(picture.url)}
 

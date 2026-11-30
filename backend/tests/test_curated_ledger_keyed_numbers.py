@@ -13,7 +13,6 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
-from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.ledger import number_disagrees
@@ -22,7 +21,7 @@ from app.curated.flow.blocks import fill
 from app.curated.flow.exhibit import FRAMES, Exhibit, story_head
 from app.curated.flow.keyed import Keyed, joined, keyed
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts, make_plan
+from tests.curated_editor_fixtures import edition, facts, legacy_picture, make_plan
 from tests.test_curated_critic_fixture import page as page_of
 from tests.test_curated_critic_fixture import plan_of, text
 
@@ -118,7 +117,9 @@ def test_the_story_heads_byline_carries_its_ledger_key() -> None:
         "story",
         (ITEM.item_id,) * FRAMES,
         tuple(
-            Picture(url=f"https://example.test/keyed-{index}.jpg", kind="photograph", aspect="3:2")
+            legacy_picture(
+                url=f"https://example.test/keyed-{index}.jpg", kind="photograph", aspect="3:2"
+            )
             for index in range(FRAMES)
         ),
     )

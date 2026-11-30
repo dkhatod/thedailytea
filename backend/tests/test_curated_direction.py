@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import ArtDirection, ArtMove, Feature
-from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.style import Style
 from app.curated.editor.direction import (
     ART_ORDER,
@@ -28,7 +28,7 @@ from app.curated.editor.direction import (
 )
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans, stored_plans
-from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
 from tests.curated_fixture import load_editions, load_facts
 
 
@@ -48,7 +48,7 @@ def pictured(
     """One item whose picture states the shape a poster test moves around."""
     return facts(item_id, picture=True).model_copy(
         update={
-            "picture": Picture(
+            "picture": legacy_picture(
                 url="https://example.test/p.jpg",
                 kind="photograph",
                 aspect=aspect,
@@ -418,9 +418,7 @@ def test_attaching_art_moves_changes_only_the_front_page() -> None:
             assert plain["pages"][1:] == moved["pages"][1:], (stored.edition_id, frame)
             # The cover:why line adds primitives on page 1, so its reading_order
             # entries shift; every body entry keeps its page and index.
-            assert [
-                item for item in plain["reading_order"] if item["page_n"] > 1
-            ] == [
+            assert [item for item in plain["reading_order"] if item["page_n"] > 1] == [
                 item for item in moved["reading_order"] if item["page_n"] > 1
             ], (stored.edition_id, frame)
             for key in set(plain) - {"pages", "reading_order"}:

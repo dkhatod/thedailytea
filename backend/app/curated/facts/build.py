@@ -37,22 +37,18 @@ from app.curated.contracts.facts import (
     StoryFetch,
     When,
 )
+from app.curated.contracts.picture_facts import with_refusal
 
 from .adapters import ADAPTERS, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .breaks import state_breaks
+from .chrome_pictures import classify, load_rules
 from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
-from .pictures import (
-    card_picture,
-    is_beacon,
-    is_divider_band,
-    is_furniture_alt,
-    is_source_chrome_picture,
-)
+from .pictures import card_picture, is_divider_band
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -306,12 +302,12 @@ def _kept_picture(
     """
     if picture is None:
         return None, None
-    if is_furniture_alt(alt):
-        return None, BodyEdit(kind="beacon", text=picture.url or "")
-    if is_source_chrome_picture(picture, alt=alt, maker=maker):
-        return None, BodyEdit(kind="source_chrome", text=picture.url or "")
-    if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
-        return None, BodyEdit(kind="beacon", text=picture.url or "")
+    refusal = classify(picture, alt=alt, maker=maker, rules=load_rules()).refusal
+    if refusal in ("author_image", "source_chrome", "beacon"):
+        kind = "source_chrome" if refusal in ("author_image", "source_chrome") else "beacon"
+        return None, BodyEdit(kind=kind, text=picture.url or "")
+    if refusal is not picture.facts.affordance.refusal:
+        picture = picture.model_copy(update={"facts": with_refusal(picture.facts, refusal)})
     return picture, None
 
 
