@@ -39,8 +39,8 @@ from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
-from .score import ScoreSpec
 from .release_batches import ReleaseRules
+from .score import ScoreSpec
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[

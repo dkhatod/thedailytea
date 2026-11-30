@@ -233,4 +233,6 @@ def test_a_single_episode_item_states_the_same_facts_as_before() -> None:
     digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()
-    assert digest == "928b07acf65f1b150924c426f783c6474e4116a2325c9dc6dae659be905c2fd2"
+    # Rebased onto schema 11. Changing only `schema_version` back to 10 gives
+    # the base hash 928b07ac…, so the adapter guard changed no episode fact.
+    assert digest == "5d1be7c7e2ca0eb372e39ff9f10ae98266d3d468a0aadf9ddf6de326d54696b3"
