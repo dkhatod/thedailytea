@@ -145,23 +145,53 @@ def build_fixture_bundles(
     }
 
 
+def _day_source_desks(document: Mapping[str, Any]) -> tuple[dict[str, str], bool]:
+    """The source desks a day states, and whether it stated them at all.
+
+    An older capture has no `source_desks` key: the station uses an empty map and
+    records the absence instead of pretending the reader named no desk.
+    """
+    stated = document.get("source_desks")
+    if not isinstance(stated, dict):
+        return {}, False
+    mapping = {
+        str(source_id): str(desk)
+        for source_id, desk in stated.items()
+        if str(desk or "").strip()
+    }
+    return mapping, True
+
+
+def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
+    """The stated desks of one captured day, found by the plan's edition id."""
+    stem = name.removesuffix("-desks").removesuffix("-refetched-desks")
+    for directory in (REFETCHED, CORPUS):
+        path = directory / f"{stem}.json"
+        if path.is_file():
+            return _day_source_desks(json.loads(path.read_text()))
+    return {}, False
+
+
 @cache
 def _house_bundles() -> dict[str, dict[str, Any]]:
     """Every captured day's bundle at the house style, as the cache keeps them."""
     house = load_style()
     tables = cuts_for(house)
     answers = answer_key()
-    return {
-        name: bundle_of(
+    bundles: dict[str, dict[str, Any]] = {}
+    for name, plan, pool in real_day_plans():
+        desks, stated = _named_source_desks(name)
+        bundles[name] = bundle_of(
             kind="real",
             style=house,
             plan=plan,
             facts={item.item_id: item for item in pool},
             cuts=tables,
             answer=answers.get(name),
+            source_desks=desks,
+            desks_stated=stated,
         )
-        for name, plan, pool in real_day_plans()
-    }
+    return bundles
 
 
 #: Compatibility alias: other readers import it by name from this module.
@@ -175,26 +205,30 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
     a caller that states its own style composes fresh, since its answer differs.
 
     Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
-    needs an explicit source mapping, and the station states an empty one, so the editor's own
-    guess decides every desk: the station shows what a reader would get before he arranges his
-    desks (plan §8.0). Re-fetched days also compose as desks (`<day>-refetched-desks`).
+    reads the source desks the 05:30 export stated in the day file. An older day without
+    that map uses an empty one and says `source_desks.unstated` on its pages, so the loop
+    never presents the editor's guess as the reader's choice. Re-fetched days also compose
+    as desks (`<day>-refetched-desks`).
     """
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
     if style is not None:
         tables = cuts_for(style)
         answers = answer_key()
-        return {
-            name: bundle_of(
+        bundles: dict[str, dict[str, Any]] = {}
+        for name, plan, pool in real_day_plans():
+            desks, stated = _named_source_desks(name)
+            bundles[name] = bundle_of(
                 kind="real",
                 style=style,
                 plan=plan,
                 facts={item.item_id: item for item in pool},
                 cuts=tables,
                 answer=answers.get(name),
+                source_desks=desks,
+                desks_stated=stated,
             )
-            for name, plan, pool in real_day_plans()
-        }
+        return bundles
     return deepcopy(_house_bundles())
 
 
@@ -206,18 +240,32 @@ def bundle_of(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Any],
     answer: Mapping[str, Any] | None = None,
+    source_desks: Mapping[str, str] | None = None,
+    desks_stated: bool = True,
 ) -> dict[str, Any]:
     """One edition, composed in every frame the style declares, as the route reads it.
 
     `facts` holds the items the plan places. An item the plan names but the pool lacks is
     left out of the item table, and the route prints its id instead of inventing a title.
     """
-    frames = [_frame_bundle(style, plan, facts, cuts, frame.frame_id) for frame in style.frames]
+    frames = [
+        _frame_bundle(
+            style,
+            plan,
+            facts,
+            cuts,
+            frame.frame_id,
+            unstated_desks=kind == "real" and not desks_stated,
+        )
+        for frame in style.frames
+    ]
     criticized = _critic(frames)
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
         "edition_id": plan.edition_id,
+        "source_desks": dict(source_desks or {}),
+        "source_desks_stated": desks_stated,
         "label": plan.label,
         "date": plan.date.isoformat(),
         "inputs": plan.inputs.model_dump(mode="json"),
@@ -368,6 +416,8 @@ def _frame_bundle(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Any],
     frame_id: str,
+    *,
+    unstated_desks: bool = False,
 ) -> dict[str, Any]:
     """One frame's page plan, or the reason it refused to compose one."""
     frame = next(entry for entry in style.frames if entry.frame_id == frame_id)
@@ -381,6 +431,15 @@ def _frame_bundle(
             frame_id=frame_id,
             judge=rhythm_score,
             goodbye=_station_goodbye(plan),
+            sequence_reason=(
+                lambda _paper: Reason(
+                    kind="limit",
+                    code="source_desks.unstated",
+                    params={"edition": plan.edition_id},
+                )
+            )
+            if unstated_desks
+            else None,
         )
     except (Refusal, FlowError) as refusal:
         # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
@@ -588,7 +647,7 @@ def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -
         facts_version="corpus-1",
         preset=preset,
         label=label,
-        source_desks={} if desks else None,
+        source_desks=_day_source_desks(document)[0] if desks else None,
     )
 
 
