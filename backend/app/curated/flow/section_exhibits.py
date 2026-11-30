@@ -119,6 +119,64 @@ def stage_exhibits(state: Built) -> None:
             built.append(section)
         state.desk_id = saved
         state.sections[:] = built
+        _fill_short_briefing(state, desk, spare)
+
+
+def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
+    """Give a short briefing section one clean preview grid, not a third of a page of air.
+
+    The candidates are the desk's own items that no section prints; the grid prints each
+    once, and `collect_more` then leaves them out of the back page. A grid that would not
+    fit the page is not added: no overflow for the sake of filling space.
+    """
+    preview = state.style.body_cut.preview
+    if desk.format != "briefing" or state.frame_id != "a4":
+        return
+    if state.frame_id not in preview.frames:
+        return
+    indices = [
+        index for index, section in enumerate(state.sections) if section.desk_id == desk.desk_id
+    ]
+    if not indices:
+        return
+    printed = {
+        part.item_id
+        for section in state.sections
+        for part in section.head
+        if part.item_id
+    }
+    printed.update(
+        item.item_id for section in state.sections for item in section.items if item.item_id
+    )
+    candidates = [
+        item_id
+        for item_id in _desk_order(state, desk)
+        if item_id in state.facts and item_id not in used and item_id not in printed
+    ][: preview.columns * preview.rows]
+    if not candidates:
+        return
+    grid = preview_grid(
+        state.style,
+        state.cuts,
+        state.facts,
+        candidates,
+        [state.frame_width],
+        grid=preview,
+        principal=desk.desk_id,
+        type_scale=state.type_scale,
+    )
+    frame = next(
+        (one for one in state.style.frames if one.content_px == state.frame_width), None
+    )
+    room = (
+        frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame is not None else 0
+    )
+    last = state.sections[indices[-1]]
+    if height_of(list(last.head)) + sum(item.height_px for item in last.items) + grid.height_px > room:
+        return
+    head = [*last.head, *grid.parts]
+    record_drawn(state, grid.parts)
+    state.sections[indices[-1]] = replace(last, head=tuple(head))
 
 
 def _desk_order(state: Built, desk: DeskPlan) -> list[str]:

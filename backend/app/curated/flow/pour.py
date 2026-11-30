@@ -113,6 +113,16 @@ class _Pour:
         self.page.closed = True
         if not self.page.primitives:
             return
+        # A head with no story is a contents line, not a page with a folio. Skipping
+        # here keeps the following pages' numbers continuous (fullstory's News p5).
+        section = str(self.page.section)
+        content = {
+            "body", "deck", "title", "credit", "picture", "heading", "numeral", "quote"
+        }
+        if section not in ("cover", "contents", "more", "colophon") and not any(
+            primitive.role in content for primitive in self.page.primitives
+        ):
+            return
         self._grow()
         self._filler()
         if len(self.pages) >= self.max_pages:

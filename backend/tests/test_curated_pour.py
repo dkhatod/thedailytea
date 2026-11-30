@@ -624,3 +624,21 @@ def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> No
     assert not [
         p for p in second.primitives if p.lines and p.lines[0].text == "head"
     ], "the head printed once, on the page it stands on"
+
+
+def test_a_section_with_only_a_header_never_prints_a_page() -> None:
+    """A desk head without a story is a contents line, not a page with a folio."""
+    head = (
+        Part(
+            type="text",
+            role="label",
+            tone="ink",
+            cut="",
+            size_px=12,
+            line_px=14,
+            w_px=646,
+            height_px=14,
+            lines=[TextLine(text="News", width_px=40)],
+        ),
+    )
+    assert at(section(name="briefing", head=head)).pages == []
