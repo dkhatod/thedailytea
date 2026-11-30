@@ -702,6 +702,14 @@ finish line. They do not change the four parts above.
   ship as style files alone, the value that blocks it is a defect.
 - **The art director's loop.** Editing a style file shows the real spreads and the check
   table in under 30 seconds.
+- **Sections follow the subject.** A news video belongs to News; the medium shapes how it is
+  shown, not where it goes. A transcript is never printed as a long read.
+- **Story threads (future, kept on purpose).** Later the editor may cluster items about one
+  story across sources and media and show it from several perspectives as one curated
+  form. To keep that open, grouping stays a fact the editor states (members and reasons),
+  so a thread is a future recipe and desk, not an engine rewrite.
+- **Colour without pictures.** A day with no strong picture prints in ink with one quiet
+  accent from the style, never a colour taken from a logo.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
