@@ -134,6 +134,10 @@ def dead_area(plan: dict[str, Any]) -> list[str]:
     pages = plan.get("pages", [])
     hollow: list[str] = []
     for page in pages[:-1]:
+        if page.get("role") in ("cover", "contents", "colophon"):
+            continue
+        if str(page.get("section", "")) in ("more", "end"):
+            continue
         ink = [
             primitive.get("y_px", 0) + primitive.get("h_px", 0)
             for primitive in page.get("primitives", [])

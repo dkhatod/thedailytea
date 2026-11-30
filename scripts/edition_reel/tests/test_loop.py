@@ -269,7 +269,7 @@ def test_a_hollow_page_fails_the_dead_area_check() -> None:
     """Only the paper's last page may leave more than a quarter of its body empty."""
     document = plan_document()
     document["frame_id"] = "a4"
-    document["pages"] = [document["pages"][0], document["pages"][-1]]
+    document["pages"] = [document["pages"][2], document["pages"][-1]]
     document["pages"][0]["primitives"] = [
         {
             "type": "text",

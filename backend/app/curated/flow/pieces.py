@@ -197,13 +197,7 @@ def body_items(
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
-            capacity = of(block.picture).capacity if block.picture is not None else None
-            honest = (
-                capacity is not None
-                and capacity.px_w is not None
-                and capacity.px_h is not None
-            )
-            if block.picture is not None and honest and _first_use(drawn, block.picture):
+            if block.picture is not None and _first_use(drawn, block.picture):
                 if before == twenty_four:
                     items.append(gap(before))
                 items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
@@ -293,6 +287,10 @@ def _described_lines(
 
 def _first_use(drawn: set[str] | None, picture: Picture) -> bool:
     """Whether this is the first time the paper draws this file, and note that it is."""
+    if of(picture).affordance.refusal is not None:
+        # `facts_for` already said this file cannot print; the body falls back to
+        # its words, never to an empty picture box.
+        return False
     if drawn is None:
         return True
     key = src_key(picture.url)
