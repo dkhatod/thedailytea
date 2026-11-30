@@ -17,6 +17,7 @@ block, is refused when it loads: `backend/app/curated/contracts/rules.py`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
@@ -571,7 +572,13 @@ class Style(CuratedModel):
 
     @model_validator(mode="after")
     def _diptych_floors_exist(self) -> Self:
-        """A diptych drawer never falls back to a number written in Python."""
+        """A diptych drawer never falls back to a number written in Python.
+
+        Read only when a block draws a `diptych.*` layer (`flow.composition.layer_of`):
+        a style that never composes a diptych does not have to state its numbers.
+        """
+        if not (self.draws("diptych.")):
+            return self
         keys = (
             "diptych_numeral_x",
             "diptych_numeral_y",
@@ -592,6 +599,22 @@ class Style(CuratedModel):
                         "add the diptych value, not a Python default"
                     )
         return self
+
+    def draws(self, prefix: str) -> bool:
+        """Whether any stated block draws a layer style whose name starts with `prefix`.
+
+        A layout gate reads this so a style states data only for the layouts it uses.
+        """
+
+        def walk(primitives: Sequence[Primitive]) -> bool:
+            for one in primitives:
+                if one.type == "layer" and (one.style or "").startswith(prefix):
+                    return True
+                if walk(one.children):
+                    return True
+            return False
+
+        return any(walk(block.primitives) for block in self.blocks.values())
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
