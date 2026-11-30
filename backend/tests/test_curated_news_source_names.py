@@ -40,7 +40,7 @@ def test_a_repo_breadcrumb_is_not_a_deck() -> None:
 
 
 def test_an_editors_two_word_deck_survives_the_same_shape() -> None:
-    from app.curated.contracts.blocks import BodyBlock, Picture
+    from app.curated.contracts.blocks import BodyBlock
     from app.curated.facts.body_summary import deck_with_edits
 
     body = [BodyBlock(kind="paragraph", text="A different sentence follows.")]
