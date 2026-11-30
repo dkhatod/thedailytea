@@ -37,6 +37,9 @@ class PreviewGrid(CuratedModel):
     meta_block: str = Field(min_length=1, description="The style block for the minutes.")
     brief_lines: int = Field(ge=1, le=4, description="The brief's shared line count.")
     gutter_px: int = Field(ge=0, description="The page grid's gutter between cells.")
+    frames: tuple[str, ...] = Field(
+        default_factory=lambda: ("a4",), description="Frames that can draw this grid."
+    )
 
 
 class CutRule(CuratedModel):
@@ -58,6 +61,9 @@ class CutRule(CuratedModel):
     max_continuations: int = Field(ge=0, description="Continuations allowed after the first page.")
     lead_max_continuations: int = Field(ge=0, description="The lead's continuation allowance.")
     candidate_cap: int = Field(ge=1, description="The editor's ordered endings this editor emits.")
+    topic_shift_min: float = Field(
+        ge=0.0, le=1.0, description="The shared-word change that counts as a new subject."
+    )
     preview: PreviewGrid = Field(
         default_factory=lambda: PreviewGrid(
             columns=3,
@@ -134,7 +140,8 @@ HOUSE_RULE = CutRule(
     min_printed_words=250,
     max_continuations=0,
     lead_max_continuations=1,
-    candidate_cap=24,
+    candidate_cap=64,
+    topic_shift_min=0.02,
 )
 
 

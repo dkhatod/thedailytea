@@ -82,7 +82,11 @@ def block_words(kind: str, text: str | None, items: Iterable[str] | None) -> int
 
 
 def state_breaks(
-    blocks: Sequence[BodyBlock], *, words_per_minute: int, source_id: str = ""
+    blocks: Sequence[BodyBlock],
+    *,
+    words_per_minute: int,
+    source_id: str = "",
+    topic_shift_min: float = 0.02,
 ) -> tuple[Break, ...]:
     """Every legal break in a body, in body order, each with its score and reasons.
 
@@ -102,7 +106,14 @@ def state_breaks(
             continue
         if not _is_legal(index, blocks, words, before, total - before):
             continue
-        score, reasons = _score(index, block.text, blocks, words, source_id=source_id)
+        score, reasons = _score(
+            index,
+            block.text,
+            blocks,
+            words,
+            source_id=source_id,
+            topic_shift_min=topic_shift_min,
+        )
         found.append(
             Break(
                 after_block=index,
@@ -155,6 +166,7 @@ def _score(
     words: Sequence[int],
     *,
     source_id: str = "",
+    topic_shift_min: float = 0.02,
 ) -> tuple[int, tuple[BreakReason, ...]]:
     """The score of one legal break in milli, and the reasons that produced it."""
     score = 0
@@ -172,7 +184,7 @@ def _score(
             )
         )
     shift = _topic_shift(blocks, words, index)
-    if shift > 0.05:
+    if shift > topic_shift_min:
         score += SCORE_TOPIC_SHIFT
         reasons.append(
             BreakReason(code="topic_shift", params={"before": round(shift, 3), "after": 0.0})

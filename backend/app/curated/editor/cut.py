@@ -20,7 +20,7 @@ from app.curated.facts.words import reading_minutes
 #: A break is a good ending when it closes a thought, opens the next section or was
 #: put there by the author. A break that trails off or hangs a list open is not one.
 GOOD_ENDING_CODES = frozenset({"author_divider", "ends_thought", "before_subhead", "topic_shift"})
-BAD_ENDING_CODES = frozenset({"ends_ellipsis", "open_quote", "hangs_open", "ends_dash"})
+BAD_ENDING_CODES = frozenset({"ends_ellipsis", "open_quote"})
 
 
 def body_atom(item: ItemFacts, index: int) -> WordAtom:
@@ -64,7 +64,11 @@ def cut_candidates(
         return ()
     total = body_words(item)
     out: list[BodyCut] = []
-    for break_ in state_breaks(item.body, words_per_minute=words_per_minute):
+    for break_ in state_breaks(
+        item.body,
+        words_per_minute=words_per_minute,
+        topic_shift_min=rule.topic_shift_min,
+    ):
         end = break_.after_block
         words = body_words(item, end)
         codes = {one.code for one in break_.reasons}

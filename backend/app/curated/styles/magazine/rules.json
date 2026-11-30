@@ -16,7 +16,8 @@
     "min_printed_words": 250,
     "max_continuations": 0,
     "lead_max_continuations": 1,
-    "candidate_cap": 24,
+    "candidate_cap": 64,
+    "topic_shift_min": 0.02,
     "preview": {
       "columns": 3,
       "rows": 1,
@@ -25,7 +26,8 @@
       "brief_block": "row-cell-brief",
       "meta_block": "row-cell-meta",
       "brief_lines": 2,
-      "gutter_px": 16
+      "gutter_px": 16,
+      "frames": ["a4"]
     }
   },
   "sections": {

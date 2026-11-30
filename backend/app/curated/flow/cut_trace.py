@@ -146,7 +146,9 @@ def record(
         legal = [
             break_
             for break_ in state_breaks(
-                facts[feature_id].body, words_per_minute=style.words_per_minute
+                facts[feature_id].body,
+                words_per_minute=style.words_per_minute,
+                topic_shift_min=style.body_cut.topic_shift_min,
             )
             if break_.after_block == end_block
         ]
@@ -248,13 +250,19 @@ def legal_ends(
         legal = {
             break_.after_block
             for break_ in state_breaks(
-                facts[feature_id].body, words_per_minute=style.words_per_minute
+                facts[feature_id].body,
+                words_per_minute=style.words_per_minute,
+                topic_shift_min=style.body_cut.topic_shift_min,
             )
         }
         return tuple(end for end in cut.endings if end in legal and end <= cut.end_block)
     return tuple(
         break_.after_block
-        for break_ in state_breaks(facts[feature_id].body, words_per_minute=style.words_per_minute)
+        for break_ in state_breaks(
+            facts[feature_id].body,
+            words_per_minute=style.words_per_minute,
+            topic_shift_min=style.body_cut.topic_shift_min,
+        )
         if break_.after_block <= cut.end_block
     )
 

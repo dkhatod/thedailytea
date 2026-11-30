@@ -487,6 +487,8 @@ def _preview_items(state: Built, feature: Feature) -> list[Item]:
     if first != feature.item_id:
         return []
     grid = state.style.body_cut.preview
+    if state.frame_id not in grid.frames:
+        return []
     order = list(state.plan.order)
     position = order.index(feature.item_id) if feature.item_id in order else -1
     ids = [
