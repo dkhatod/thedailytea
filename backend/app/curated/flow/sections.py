@@ -47,6 +47,7 @@ from .pieces import (
     short_entry_block,
     src_key,
 )
+from .printed import PrintedIds
 from .printed_body import feature_body
 from .printed_body import label as cut_label
 from .returned import with_returned
@@ -501,25 +502,15 @@ def _preview_items(state: Built, feature: Feature) -> list[Item]:
         return []
     order = list(state.plan.order)
     position = order.index(feature.item_id) if feature.item_id in order else -1
-    # A story a desk will print is not filler for a cut: only the items left to More
-    # may stand in this grid. Otherwise the same story appears twice (fullstory p4/p5).
-    more_ids = {
-        item_id
-        for entry in state.plan.rundown_more
-        for item_id in entry.item_ids
-    }
-    desk_printed = {
-        item_id
-        for desk in state.plan.desks
-        for item_id in desk.item_ids
-        if item_id not in more_ids
-    }
+    # The paper-wide authority says which stories already have a home. A cut's
+    # preview is filler only for stories nothing else will print.
+    printed = PrintedIds.of_sections(state.sections, state.plan)
     ids = [
         identifier
         for identifier in order[position + 1 :]
         if identifier in state.facts
         and identifier != feature.item_id
-        and identifier not in desk_printed
+        and not printed.includes(identifier)
     ][: grid.columns * grid.rows]
     if not ids:
         return []

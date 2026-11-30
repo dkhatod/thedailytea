@@ -121,7 +121,14 @@ def stills(item: ItemFacts, drawn: Mapping[str, object] | set[str] | None = None
     seen: set[str] = set()
     for picture in found:
         key = src_key(picture.url)
-        if not key or key in seen or key in known:
+        capacity = of(picture).capacity
+        if (
+            not key
+            or key in seen
+            or key in known
+            or capacity.px_w is None
+            or capacity.px_h is None
+        ):
             continue
         seen.add(key)
         out.append(picture)
@@ -444,8 +451,9 @@ def story_head(
         )
     top = height_of(words) + style.tokens.spacing_px[2]
     room = _page_room_px(style, width_px)
-    key = story_index(style, cuts, item, exhibit, width_px, top_px=0, ledger=ledger)
-    key_gap = height_of(key) + INDEX_GAP_PX
+    # A story's own headline already stands over its plate; a `[1–3]` register would
+    # repeat it and give the pictures no name of their own. No key row, no key gap.
+    key_gap = 0
     _, natural = plate(style, cuts, exhibit, width_px, top_px=top)
     # The wide plate pays for the register from its own height, so the head's total height
     # does not change. The linearized plate pays from its frame's room; a desk opener is added
@@ -469,9 +477,7 @@ def story_head(
             if budget < PLATE_MIN_PX:
                 raise ExhibitPlateTooTall("the lead's keyed picture plate cannot fit a fresh page")
     frames, height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
-    key_top = top + height + INDEX_GAP_PX
-    key = [replace(part, y_px=part.y_px + key_top) for part in key]
-    return [*words, *frames, *key]
+    return [*words, *frames]
 
 
 def _frame_of(style: Style, width_px: int) -> Frame | None:

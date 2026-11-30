@@ -28,6 +28,7 @@ from app.curated.contracts.editorial import (
     PullQuote,
 )
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
@@ -196,7 +197,9 @@ def body_items(
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
-            if block.picture is not None and _first_use(drawn, block.picture):
+            capacity = of(block.picture).capacity if block.picture is not None else None
+            honest = capacity is not None and capacity.px_w is not None and capacity.px_h is not None
+            if block.picture is not None and honest and _first_use(drawn, block.picture):
                 if before == twenty_four:
                     items.append(gap(before))
                 items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
