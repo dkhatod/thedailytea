@@ -91,7 +91,7 @@ def select(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
-    eligibility: EligibilityRules | None = None,,
+    eligibility: EligibilityRules | None = None,
     words_per_minute: int = 238,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
@@ -187,7 +187,7 @@ def _one_brief(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
-    eligibility: EligibilityRules | None = None,,
+    eligibility: EligibilityRules | None = None,
     words_per_minute: int = 238,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.

@@ -11,11 +11,15 @@ from tests.test_curated_editor import edition, facts
 
 def test_sections_own_head_rows_filler_features_and_pairings() -> None:
     plan = edit(edition(facts("a"), facts("b"), facts("c"), facts("d")))
-    plan = plan.model_copy(
-        update={
-            "pairings": [SimpleNamespace(item_ids=("d",))],
-        }
-    ) if hasattr(plan, "pairings") else plan
+    plan = (
+        plan.model_copy(
+            update={
+                "pairings": [SimpleNamespace(item_ids=("d",))],
+            }
+        )
+        if hasattr(plan, "pairings")
+        else plan
+    )
     sections = [
         SimpleNamespace(
             head=(SimpleNamespace(item_id="a"),),

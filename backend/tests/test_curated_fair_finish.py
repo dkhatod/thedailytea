@@ -38,6 +38,7 @@ def test_a_card_of_an_already_drawn_picture_opens_nothing() -> None:
         drawn={src_key(item.picture.url)},
     )
     from app.curated.flow.feature_sections import _card_of
+
     assert _card_of(state, item, "column-picture") == []
 
 

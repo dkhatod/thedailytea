@@ -34,9 +34,7 @@ def test_the_opener_row_s_initial_reaches_the_printed_primitive() -> None:
 
 def test_a_paragraph_later_in_the_body_carries_no_initial() -> None:
     """Only the first body paragraph opens with a cap (an opener row's value, never a branch)."""
-    items = body_items(
-        STYLE, facts("deep", minutes=6, words=600, ways=3), CUTS, 306, drop_cap=True
-    )
+    items = body_items(STYLE, facts("deep", minutes=6, words=600, ways=3), CUTS, 306, drop_cap=True)
     lines = [item for item in items if item.kind == "line"]
     first_block = lines[0].block_index
     later = next(item for item in lines if item.block_index != first_block)

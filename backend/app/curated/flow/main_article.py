@@ -68,8 +68,14 @@ class EndingChoice:
 
 
 def choose_ending(
-    *, cut: BodyCut, regions: Sequence[Region], rule: CutRule, weight: int, style: Style,
-    target_fill: float = 0.9, max_pages: int = 2
+    *,
+    cut: BodyCut,
+    regions: Sequence[Region],
+    rule: CutRule,
+    weight: int,
+    style: Style,
+    target_fill: float = 0.9,
+    max_pages: int = 2,
 ) -> EndingChoice:
     """Score each ordered ending by measured fill and earned pages.
 
@@ -102,9 +108,16 @@ def choose_ending(
 
 
 def pour_main(
-    *, style: Style, item: ItemFacts, cut: BodyCut, choice: EndingChoice,
-    opener: Mapping[str, Any], regions: Sequence[Region], facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Any], drawn: set[str],
+    *,
+    style: Style,
+    item: ItemFacts,
+    cut: BodyCut,
+    choice: EndingChoice,
+    opener: Mapping[str, Any],
+    regions: Sequence[Region],
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Any],
+    drawn: set[str],
 ) -> list[Item]:
     """The body items a main pours. The section builder places them.
 
@@ -130,9 +143,7 @@ def pour_main(
 READING_SECTIONS = ("lead", "article", "mixed", "exhibit", "briefing")
 
 
-def no_main_reason(
-    sections: Sequence[Section], plan: EditorialPlan, style: Style
-) -> Reason | None:
+def no_main_reason(sections: Sequence[Section], plan: EditorialPlan, style: Style) -> Reason | None:
     """Why the reading pages carry no main, when no item the paper may feature has a cut.
 
     The owner's rule of 30 November: a reading section opens on a main whenever any of its
@@ -145,9 +156,7 @@ def no_main_reason(
     if not any(section.name in READING_SECTIONS for section in sections):
         return None
     if any(
-        (item.group_id or "").startswith("body:")
-        for section in sections
-        for item in section.items
+        (item.group_id or "").startswith("body:") for section in sections for item in section.items
     ):
         return None
     floor = style.body_cut.min_printed_words

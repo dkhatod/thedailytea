@@ -163,9 +163,7 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     candidates = [
         item_id
         for item_id in _pool(state.plan)
-        if item_id in state.facts
-        and item_id not in used
-        and not authority.includes(item_id)
+        if item_id in state.facts and item_id not in used and item_id not in printed
     ][: preview.columns * preview.rows]
     if not candidates:
         return

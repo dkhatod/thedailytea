@@ -55,7 +55,6 @@ def cuts_for(style: Style) -> dict[str, Cut]:
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
 
-
 def compose(
     *,
     style: Style,

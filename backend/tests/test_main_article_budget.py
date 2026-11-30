@@ -15,6 +15,7 @@ def test_read_cost_uses_the_chosen_cut_when_one_is_supplied() -> None:
         total_words=4888,
         reason=Reason(kind="editor", code="cut.at_break", params={}),
     )
+
     class Item:
         length = type("Length", (), {"value": 21, "unit": "read"})()
 

@@ -191,9 +191,7 @@ def printed_length(
     stated = printed_length_of_cut(style, cut, end_block, short=short)
     if stated is not None:
         return stated
-    if ledger is not None and (
-        cut is not None or facts.item_id is not None
-    ):
+    if ledger is not None and (cut is not None or facts.item_id is not None):
         # An edited cut's head states the same body figure as its tail. The key is
         # unique per item in this frame; a full cut leaves no cut key at all.
         cut_keys = [

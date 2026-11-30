@@ -52,9 +52,7 @@ def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int
     }
 
 
-def _template_of(
-    part: Primitive, style: Style, held: str, minutes: str
-) -> tuple[str, str, str]:
+def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tuple[str, str, str]:
     """The style's own desk-detail template and the words it first printed.
 
     A desk opener can carry a format name before the detail, so the rendered

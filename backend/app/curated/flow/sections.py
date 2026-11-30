@@ -319,5 +319,3 @@ def _rundown_head(state: Built) -> Callable[[int], tuple[Part, ...]]:
 def _separator(style: Style) -> Item:
     """A rule between two features in the mixed stream (§7.2): 24, a rule, 24."""
     return gap(style.tokens.spacing_px[3])
-
-

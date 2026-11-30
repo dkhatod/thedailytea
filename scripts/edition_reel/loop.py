@@ -134,7 +134,6 @@ def page_crop(
     )
 
 
-
 def dead_area(plan: dict[str, Any]) -> list[str]:
     """Pages that leave more than a quarter of their body box empty, last page exempt."""
     frame = next(
@@ -303,9 +302,7 @@ def check_rows(
             for primitive in first_reading.get("primitives", [])
         )
     )
-    no_cut = any(
-        finding.get("code") == "main.no_legal_cut" for finding in plan.get("findings", [])
-    )
+    no_cut = any(finding.get("code") == "main.no_legal_cut" for finding in plan.get("findings", []))
     fill_fail: list[str] = []
     main_pages = 0
     frame = next(
@@ -370,9 +367,7 @@ def check_rows(
         {
             "check": "picture_binding",
             "status": "FAIL" if binding else "PASS",
-            "detail": ", ".join(binding[:3])
-            if binding
-            else "critic found no unbound picture",
+            "detail": ", ".join(binding[:3]) if binding else "critic found no unbound picture",
         },
         {
             "check": "text_contrast_aa",

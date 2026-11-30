@@ -694,8 +694,15 @@ def test_a_hollow_section_merges_with_the_next_one() -> None:
 
     def line() -> Item:
         part = Part(
-            type="text", role="body", tone="ink", cut="", size_px=13, line_px=16,
-            w_px=306, height_px=16, lines=[TextLine(text="A sentence.", width_px=70)],
+            type="text",
+            role="body",
+            tone="ink",
+            cut="",
+            size_px=13,
+            line_px=16,
+            w_px=306,
+            height_px=16,
+            lines=[TextLine(text="A sentence.", width_px=70)],
         )
         return box_of([part])
 

@@ -243,12 +243,7 @@ def test_a_story_plate_has_no_key_register() -> None:
     ]
     before = [part.lines[0].text for part in staged_text if part.y_px < plate_bottom]
     assert before == ["1", "2", "3"], "text fragments the visual field"
-    words = " ".join(
-        line.text
-        for part in head
-        if part.type == "text"
-        for line in part.lines
-    )
+    words = " ".join(line.text for part in head if part.type == "text" for line in part.lines)
     assert "[1-" not in words
     lead_id = _plan("reading").lead
     assert lead_id is not None

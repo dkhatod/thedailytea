@@ -101,7 +101,7 @@ def _select_desks(
                     replace(edition, pool=[item]),
                     coverage=coverage,
                     cut_rule=cut_rule,
-                    eligibility=eligibility,,
+                    eligibility=eligibility,
                     words_per_minute=words_per_minute,
                 )
                 if item is not None
@@ -148,7 +148,7 @@ def _select_desks(
             penalties=variety_penalties(chosen, candidates),
             coverage=coverage,
             cut_rule=cut_rule,
-            eligibility=eligibility,,
+            eligibility=eligibility,
             words_per_minute=words_per_minute,
         )
         chosen.extend(selected)
@@ -183,7 +183,7 @@ def _select_desks(
                 penalties=variety_penalties(chosen, pool),
                 coverage=coverage,
                 cut_rule=cut_rule,
-                eligibility=eligibility,,
+                eligibility=eligibility,
                 words_per_minute=words_per_minute,
             )
             if options and (

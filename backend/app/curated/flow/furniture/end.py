@@ -526,6 +526,7 @@ def _used(parts: Sequence) -> int:
     """How far the panel's parts reach down: its drawn height."""
     return max((part.y_px + part.height_px for part in parts), default=0)
 
+
 def more_ending(style, frame, page: Page, goodbye: str) -> Page:
     """One mark and one goodbye on the last More page, without a separate end page."""
     role = style.types.get("more-row-title")
@@ -538,16 +539,33 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
     if goodbye:
         primitives.append(
             Primitive(
-                type="text", role="credit", tone="ink", cut=cut, size_px=size, line_px=line,
-                x_px=frame.margin_left_px, y_px=y - line, w_px=frame.content_px, h_px=line,
+                type="text",
+                role="credit",
+                tone="ink",
+                cut=cut,
+                size_px=size,
+                line_px=line,
+                x_px=frame.margin_left_px,
+                y_px=y - line,
+                w_px=frame.content_px,
+                h_px=line,
                 lines=[TextLine(text=goodbye, width_px=min(200, frame.content_px))],
             )
         )
     primitives.append(
         Primitive(
-            type="text", role="label", tone="ink", cut=cut, size_px=size, line_px=line,
-            x_px=frame.margin_left_px, y_px=y, w_px=line, h_px=line,
-            lines=[TextLine(text=END_MARK, width_px=size)], alt=END_MARK,
+            type="text",
+            role="label",
+            tone="ink",
+            cut=cut,
+            size_px=size,
+            line_px=line,
+            x_px=frame.margin_left_px,
+            y_px=y,
+            w_px=line,
+            h_px=line,
+            lines=[TextLine(text=END_MARK, width_px=size)],
+            alt=END_MARK,
         )
     )
     return page.model_copy(update={"primitives": [*page.primitives, *primitives]})

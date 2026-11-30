@@ -435,8 +435,6 @@ class EndPanel(CuratedModel):
     own_page_form: Annotated[str, Field(pattern=r"^(band|stack|back)$")] = "back"
 
 
-
-
 class MainOpener(CuratedModel):
     """One opener row: when it applies, and the geometry it prints.
 

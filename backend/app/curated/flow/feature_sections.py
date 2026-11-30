@@ -74,7 +74,6 @@ def _ordered(plan: EditorialPlan) -> list[Feature]:
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]
 
 
-
 def main_opener(style: Style, feature: Feature, item: ItemFacts) -> MainOpener | None:
     """The opener row a main prints in, or None when the item is not a main.
 

@@ -146,9 +146,7 @@ def printed_cut(
     return choose_cut(item, cut_rule.for_role("featured"), words_per_minute)
 
 
-def read_cost(
-    item: ItemFacts, mode: Mode, *, cut: Any = None, words_per_minute: int = 238
-) -> int:
+def read_cost(item: ItemFacts, mode: Mode, *, cut: Any = None, words_per_minute: int = 238) -> int:
     """Whole minutes the selector reserves for what the paper will show.
 
     A feature with a chosen cut costs its cut, never the source's full length (owner, 30 Nov).
