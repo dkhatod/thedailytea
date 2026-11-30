@@ -28,6 +28,7 @@ from app.curated.contracts.editorial import (
     PullQuote,
 )
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
@@ -41,6 +42,7 @@ from .errors import FlowError
 from .item_lengths import item_words as item_words
 from .item_lengths import length_label as length_label
 from .item_lengths import printed_length as printed_length
+from .item_lengths import printed_length_of_cut as printed_length_of_cut
 from .item_lengths import reader_view_words as reader_view_words
 
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
@@ -79,6 +81,7 @@ def body_items(
     type_scale: TypeScale | None = None,
     drawn: set[str] | None = None,
     pull: PullQuote | None = None,
+    drop_cap: bool = False,
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3).
 
@@ -96,6 +99,18 @@ def body_items(
     pull-quote). An `in_place` pull-quote prints where it already stands, and nothing repeats.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
+    cap_index = (
+        next(
+            (
+                index
+                for index, block in enumerate(facts.body)
+                if block.kind == "paragraph" and block.text
+            ),
+            None,
+        )
+        if drop_cap
+        else None
+    )
     # A story prints its title once on a spread. A source's article repeats its own H1 as the
     # body's first heading — with the publication year dropped and the case folded — so the
     # page would set the title a second time under the card that already printed it (the
@@ -133,6 +148,7 @@ def body_items(
                     block.text,
                     type_scale=type_scale,
                     block_kind=block.kind,
+                    block_name="body-dropcap" if index == cap_index else None,
                 )
             )
         elif block.kind in ("heading", "quote"):
@@ -286,6 +302,10 @@ def _described_lines(
 
 def _first_use(drawn: set[str] | None, picture: Picture) -> bool:
     """Whether this is the first time the paper draws this file, and note that it is."""
+    if of(picture).affordance.refusal is not None:
+        # `facts_for` already said this file cannot print; the body falls back to
+        # its words, never to an empty picture box.
+        return False
     if drawn is None:
         return True
     key = src_key(picture.url)
@@ -422,6 +442,7 @@ def _lines(
     type_scale: TypeScale | None = None,
     *,
     block_kind: BlockKind | None = None,
+    block_name: str | None = None,
 ) -> list[Item]:
     """A block's words as one item per line, so a column can break between any two lines.
 
@@ -431,7 +452,7 @@ def _lines(
     """
     parts = render(
         style,
-        style.body_blocks[kind],
+        block_name or style.body_blocks[kind],
         BlockContext(
             values={"block.text": text, "block.by": ""},
             item=facts,
@@ -455,6 +476,7 @@ def _lines(
             whole_block_lines=len(printed.lines),
             cut=printed.cut,
             size_px=printed.size_px,
+            initial_lines=printed.initial_lines if number == 0 else None,
             line_px=printed.line_px,
             tone=printed.tone,
             item_id=facts.item_id,

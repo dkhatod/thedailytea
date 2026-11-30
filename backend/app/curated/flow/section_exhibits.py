@@ -9,6 +9,8 @@ from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
 from .exhibit import Exhibit, suite_exhibit
+from .more_entries import _pool
+from .printed import PrintedIds
 from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
 from .suite_row import suite_head
@@ -75,10 +77,15 @@ def stage_exhibits(state: Built) -> None:
         preview = state.style.body_cut.preview
         preview_ids: list[str] = []
         if state.frame_id == "a4" and state.frame_id in preview.frames:
+            # A preview never takes a story the paper already prints: the lead's body was
+            # replaced by three cells of its own title, which is how a4 lost every main.
+            printed = PrintedIds.of_sections(state.sections, state.plan)
             preview_ids = [
                 item_id
                 for item_id in _desk_order(state, desk)
-                if item_id not in exhibit.item_ids and item_id in state.facts
+                if item_id not in exhibit.item_ids
+                and item_id in state.facts
+                and not printed.includes(item_id)
             ][: preview.columns * preview.rows]
         if preview_ids:
             grid = preview_grid(
@@ -155,8 +162,10 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     printed.update(feature.item_id for feature in state.plan.features)
     candidates = [
         item_id
-        for item_id in _desk_order(state, desk)
-        if item_id in state.facts and item_id not in used and item_id not in printed
+        for item_id in _pool(state.plan)
+        if item_id in state.facts
+        and item_id not in used
+        and not authority.includes(item_id)
     ][: preview.columns * preview.rows]
     if not candidates:
         return

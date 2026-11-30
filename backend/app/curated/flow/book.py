@@ -35,9 +35,11 @@ from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
 from .furniture.covers import LAYOUTS, covers_for, family_reason, is_quiet_day, lead_family
+from .furniture.end import more_ending
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
+from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
@@ -51,6 +53,7 @@ from .versions import require_current_inputs
 def cuts_for(style: Style) -> dict[str, Cut]:
     """Every cut the style draws, loaded from its committed table (§2.6)."""
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
+
 
 
 def compose(
@@ -343,7 +346,6 @@ def _compose_at(
                 desk_pages=desk_pages(plan, pages),
             )
         )
-    body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     # More is the last page: it reads the counts the fronts returned after the pour and names
     # the strongest leftovers the paper did not print. Nothing here mutates the plan.
     spilled = spilled_from(built)
@@ -365,7 +367,10 @@ def _compose_at(
         more = point_cue(more, more[-1].n + 1, tables)
         # One ending: the mark and goodbye travel to the last page of More (owner Q4).
         body, closing = move_close(body, more[-1], frame)
+        closing = more_ending(style, frame, closing, goodbye)
         body.extend([*more[:-1], closing])
+    else:
+        body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
     # The back page is the owner of `more.desk.<id>`; only now can the front and the
     # desk heads state how many of that desk's rows it really prints (decision 9).
@@ -398,6 +403,7 @@ def _compose_at(
         *poured.crowns,
         *cover_findings,
         *recipe.findings,
+        *([reason] if (reason := no_main_reason(built, plan, style)) is not None else []),
     ]
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
     family = family_reason(style, plan, facts)
@@ -603,9 +609,21 @@ def _furnished(
                 cuts=cuts,
             )
         ]
+    # The page's own running head already names the section a reader is in; the folio repeats
+    # that name, never a second guess. A lead belongs to the desk that prints it, so asking
+    # the desk again put "LONG READS" under a News page (M6, ruling 30 Nov).
+    drawn = next(
+        (
+            " ".join(line.text for line in primitive.lines).strip()
+            for primitive in page.primitives
+            if (primitive.group_id or "") == RUNNING_HEAD_GROUP and primitive.role == "label"
+        ),
+        "",
+    )
     # The back page is its own room: its folio names it, where a body page names the
     # preset (ADR §8: the cover states the preset, and the internal shape names never print).
     room = {"more": "More", "colophon": "Colophon"}.get(page.section, "")
+    section = drawn or section
     below = folio(
         style,
         plan,
@@ -630,6 +648,18 @@ def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
     """
     if page.section == "more":
         return "More"
+    # The page's own section mast is its name: a lead belongs to the desk that prints it,
+    # so `_desk_of` alone put "LONG READS" under a News page (F1/M6, ruling 30 Nov).
+    mast = next(
+        (
+            " ".join(line.text for line in primitive.lines).strip()
+            for primitive in page.primitives
+            if (primitive.group_id or "") == "head:page" and primitive.role == "label"
+        ),
+        "",
+    )
+    if mast:
+        return mast
     desk = _desk_of(plan, page)
     if desk is not None:
         return desk

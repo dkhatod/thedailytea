@@ -83,27 +83,22 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
     drawn = [part for part in lead_section.head if part.type == "picture"]
     assert [src_key(part.src) for part in drawn] == [src_key(one.url) for one in pictures]
     anchor, top_detail, bottom_detail = drawn
-    # The page's room shrank the plate to 81% of its widths, and every frame kept its own
-    # aspect (DK0471: a picture is drawn smaller, never cropped deeper), so the 422 px anchor
-    # is 342 px and the 212 px details are 172 px.
-    assert (anchor.w_px, anchor.x_px) == (338, 0)
+    # Without a key register the plate keeps its own measured widths: the 422 px
+    # anchor and two 212 px details, each at its picture's aspect (DK0471).
+    assert (anchor.w_px, anchor.x_px) == (422, 0)
     assert anchor.height_px > top_detail.height_px
-    assert (top_detail.w_px, top_detail.x_px) == (170, 350)
-    assert bottom_detail.x_px == 350
+    assert (top_detail.w_px, top_detail.x_px) == (212, 434)
+    assert bottom_detail.x_px == 434
     assert top_detail.y_px + top_detail.height_px + 12 == bottom_detail.y_px
     assert {part.group_id for part in drawn} == {"exhibit:story"}
 
-    # One rectangle: two hairlines at the plate's own bounds, then the key's own register.
+    # One rectangle: the plate's own two hairlines, no key register below it.
     plate_parts = [part for part in lead_section.head if part.group_id == "exhibit:story"]
-    # The plate's own hairlines are ink; a mat under a whole picture is a soft-tone box.
     rules = [part for part in plate_parts if part.type == "rule" and part.tone == "ink"]
-    assert [(rule.x_px, rule.w_px) for rule in rules] == [(0, 646), (0, 646), (0, 646)]
+    assert [(rule.x_px, rule.w_px) for rule in rules] == [(0, 646), (0, 646)]
     assert rules[0].y_px == anchor.y_px
-    # Each frame takes its picture's own aspect (DK0471), so the plate's foot is the deeper
-    # of the two columns, not the anchor's own bottom.
     plate_h = max(anchor.height_px, top_detail.height_px * 2 + 12)
     assert rules[1].y_px == anchor.y_px + plate_h - 1
-    assert rules[2].y_px > rules[1].y_px
 
     # The numeral badges name the three frames in reading order.
     badges = [
@@ -112,7 +107,6 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
         if part.type == "text" and part.group_id == "exhibit:story"
     ]
     assert badges[:3] == ["1", "2", "3"]
-    assert badges[3].startswith("[1-3] ")
 
     # The drawn registry: the body never prints a file the plate already drew.
     body_pictures = [
@@ -234,12 +228,8 @@ def test_a_phone_story_plate_stays_inside_the_page() -> None:
     assert over == [], f"plate ink past the phone's body box ({bottom}): {over}"
 
 
-def test_a_story_plate_keys_each_still_from_stated_facts() -> None:
-    """One story's three badges need one keyed row, not invented per-frame captions.
-
-    The row stands after the last frame. Its words are the story's own title, byline and
-    length, keyed to badges 1-3; no prose stands between the pictures.
-    """
+def test_a_story_plate_has_no_key_register() -> None:
+    """The story's own headline stands over its plate; a `[1-3]` row would repeat it."""
     facts = _story_facts()
     built = _built("reading", facts)
     head = built[0].head
@@ -253,15 +243,17 @@ def test_a_story_plate_keys_each_still_from_stated_facts() -> None:
     ]
     before = [part.lines[0].text for part in staged_text if part.y_px < plate_bottom]
     assert before == ["1", "2", "3"], "text fragments the visual field"
-    after = [part for part in staged_text if part.y_px >= plate_bottom]
-    assert len(after) == 1, f"expected one keyed row, got {len(after)}"
-    keys = [line.text for part in after for line in part.lines]
+    words = " ".join(
+        line.text
+        for part in head
+        if part.type == "text"
+        for line in part.lines
+    )
+    assert "[1-" not in words
     lead_id = _plan("reading").lead
     assert lead_id is not None
     lead = facts[lead_id]
-    assert keys == [f"[1-3] {lead.title} · {lead.creator.name} · 16 min read"], (
-        f"the key rail does not state the story's own facts: {keys}"
-    )
+    assert lead.title in words
 
 
 def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item() -> None:

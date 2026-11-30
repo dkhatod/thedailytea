@@ -160,6 +160,8 @@
     "suite.sub.brief_lines.phone": "2",
     "suite.lead.brief_lines.phone": "5",
     "suite.sub.block.phone": "suite-story-sub-phone",
+    "credit.submitter_prefix": "src-",
+    "form.kicker.reading_featured": "News",
     "credit.handle_shape": "^[a-z0-9]{1,12}[_-]{1,3}[a-z0-9]{0,12}$",
     "contents.minutes": "{minutes} min to read",
     "contents.order": "In reading order.",
@@ -231,7 +233,8 @@
     "watch.list.minutes": "{minutes} min",
     "watch.list.episode": "Ep {episode:02d}",
     "watch.credit.art": "Art: AniList covers and banners",
-    "watch.credit.studios": "Studios: {studios}"
+    "watch.credit.studios": "Studios: {studios}",
+    "credit.aggregator_sources": "hnrss,reddit"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -645,6 +648,10 @@
     "route.preference": {
       "says": "Style prefers {route_id} at {preference}",
       "control": "style"
+    },
+    "main.no_legal_cut": {
+      "says": "No article this desk may open with holds {min_words} words of clean prose, so the desk prints its stories as briefs.",
+      "control": "Briefing"
     },
     "route.closing": {
       "says": "Closing page owned by {route_id}",

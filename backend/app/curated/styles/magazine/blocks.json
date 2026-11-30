@@ -563,6 +563,23 @@
         }
       ]
     },
+    "body-dropcap": {
+      "needs": [
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "body-dropcap",
+              "text": "{block.text}"
+            }
+          ]
+        }
+      ]
+    },
     "notice-episode": {
       "needs": [
         "title",
@@ -3085,6 +3102,16 @@
                 "min_px": 18,
                 "ideal_px": 18,
                 "max_px": 18
+              }
+            },
+            {
+              "type": "text",
+              "style": "band-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
               }
             },
             {

@@ -41,7 +41,7 @@ from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
-from .pieces import item_words, length_label, src_key
+from .pieces import item_words, length_label, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
 FRAMES = 3
@@ -399,6 +399,8 @@ def story_head(
     feature: Feature | None = None,
     notes: Sequence[Note] = (),
     ledger: Ledger | None = None,
+    cut: object = None,
+    end_block: int | None = None,
 ) -> list[Part]:
     """The story's head: its single headline, deck and byline, then the plate under them.
 
@@ -413,6 +415,11 @@ def story_head(
     (ADR amendment 10 §1).
     """
     values = item_words(style, item, ledger)
+    # One printed-minutes number: this head states the minutes of the words under it, not
+    # the source's length (owner, 30 November 2026).
+    stated = printed_length_of_cut(style, cut, end_block)
+    if stated is not None:
+        values["item.length"] = stated
     if mode == "lead":
         words, _railed = lead_head(
             style,
@@ -444,8 +451,9 @@ def story_head(
         )
     top = height_of(words) + style.tokens.spacing_px[2]
     room = _page_room_px(style, width_px)
-    key = story_index(style, cuts, item, exhibit, width_px, top_px=0, ledger=ledger)
-    key_gap = height_of(key) + INDEX_GAP_PX
+    # A story's own headline already stands over its plate; a `[1-3]` register would
+    # repeat it and give the pictures no name of their own. No key row, no key gap.
+    key_gap = 0
     _, natural = plate(style, cuts, exhibit, width_px, top_px=top)
     # The wide plate pays for the register from its own height, so the head's total height
     # does not change. The linearized plate pays from its frame's room; a desk opener is added
@@ -468,10 +476,8 @@ def story_head(
             budget = min(natural, room - key_gap)
             if budget < PLATE_MIN_PX:
                 raise ExhibitPlateTooTall("the lead's keyed picture plate cannot fit a fresh page")
-    frames, height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
-    key_top = top + height + INDEX_GAP_PX
-    key = [replace(part, y_px=part.y_px + key_top) for part in key]
-    return [*words, *frames, *key]
+    frames, _height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
+    return [*words, *frames]
 
 
 def _frame_of(style: Style, width_px: int) -> Frame | None:

@@ -139,7 +139,11 @@ def record(
     if cut is None:
         raise FlowError("a printed cut has no editor decision")
     key = identity(plan, facts, style.body_cut, feature_id, cut, frame_id)
-    printed = plan.ledger.numbers[f"item.{feature_id}.cut.{key}.printed"]
+    # The figure is the words this page printed, from the one counter, not a pre-pass
+    # estimate: a head, a record and the ledger may not disagree about one cut's minutes.
+    printed = plan.ledger.numbers[f"item.{feature_id}.cut.{key}.printed"].model_copy(
+        update={"value": floor_quarter(body_words / style.words_per_minute)}
+    )
     total = plan.ledger.numbers[f"item.{feature_id}.cut.{key}.total"]
     editor_end = cut.end_block or end_block
     if end_block < editor_end:

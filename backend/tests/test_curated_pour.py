@@ -686,3 +686,19 @@ def test_a_page_does_not_end_with_a_short_rule_stub() -> None:
     pages = at(section(item))
     assert pages.pages
     assert pages.pages[-1].primitives[-1].type != "rule"
+
+
+def test_a_hollow_section_merges_with_the_next_one() -> None:
+    """A page that lost art reflows: the next section starts on its foot, not a new page."""
+    from dataclasses import replace
+
+    def line() -> Item:
+        part = Part(
+            type="text", role="body", tone="ink", cut="", size_px=13, line_px=16,
+            w_px=306, height_px=16, lines=[TextLine(text="A sentence.", width_px=70)],
+        )
+        return box_of([part])
+
+    first = section(line(), name="lead")
+    second = replace(section(line(), name="briefing"), starts_page=True)
+    assert len(at(first, second).pages) == 1

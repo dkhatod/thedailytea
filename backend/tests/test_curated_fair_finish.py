@@ -14,7 +14,6 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor import desk_plan, select
 from app.curated.editor.signals import score
 from app.curated.editor.types import Placement
-from app.curated.flow import sections
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Built
 from app.curated.styles import load_style
@@ -38,7 +37,8 @@ def test_a_card_of_an_already_drawn_picture_opens_nothing() -> None:
         scale=0.0,
         drawn={src_key(item.picture.url)},
     )
-    assert sections._card_of(state, item, "column-picture") == []
+    from app.curated.flow.feature_sections import _card_of
+    assert _card_of(state, item, "column-picture") == []
 
 
 def test_a_penalty_keeps_a_feature_s_net_below_zero() -> None:

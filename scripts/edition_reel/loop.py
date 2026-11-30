@@ -63,7 +63,11 @@ def targets(plan: dict[str, Any]) -> dict[str, int | None]:
     return {
         "cover": find(lambda p: p.get("section") == "cover" or p.get("role") == "cover"),
         "contents": find(lambda p: p.get("section") == "contents" or p.get("role") == "contents"),
-        "news": find(lambda p: p.get("section") in ("lead", "news")),
+        # The first page a reader meets a story on: a main's lead, an article, or the
+        # plate and briefing a day prints when no article may open it.
+        "news": find(
+            lambda p: p.get("section") in ("lead", "news", "article", "exhibit", "briefing")
+        ),
         "watching": find(lambda p: str(p.get("section", "")).startswith("watch")),
         "more": find(lambda p: p.get("section") == "more"),
     }
@@ -130,6 +134,71 @@ def page_crop(
     )
 
 
+
+def dead_area(plan: dict[str, Any]) -> list[str]:
+    """Pages that leave more than a quarter of their body box empty, last page exempt."""
+    frame = next(
+        (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
+    )
+    if frame is None:
+        return []
+    top, foot = frame.margin_top_px, frame.height_px - frame.margin_bottom_px
+    room = foot - top
+    if room <= 0:
+        return []
+    pages = plan.get("pages", [])
+    hollow: list[str] = []
+    for page in pages[:-1]:
+        if page.get("role") in ("cover", "contents", "colophon"):
+            continue
+        if str(page.get("section", "")) in ("more", "end"):
+            continue
+        ink = [
+            primitive.get("y_px", 0) + primitive.get("h_px", 0)
+            for primitive in page.get("primitives", [])
+            if primitive.get("role") != "folio" and primitive.get("y_px", 0) < foot - 30
+        ]
+        bottom = max(ink, default=top)
+        dead = (foot - bottom) / room
+        if dead > 0.25:
+            hollow.append(f"p{page.get('n', 0)} {dead:.0%} empty")
+    return hollow
+
+
+#: A body group's prose: the blocks a reader reads inside the cut. A heading is a
+#: subhead, and a source's repeated title never prints, so neither is promised here.
+BODY_PROSE_KINDS = frozenset({"paragraph", "list", "quote"})
+
+
+def cut_body_words(body: dict[str, Any]) -> int:
+    """The words of the prose the record's chosen ending promises to print.
+
+    The record names the block it ended at; the promise is that block prefix's prose.
+    The editor's own `body_words` also counts the source's repeated title heading, so
+    it is an estimate of the cut, never the figure the page must reach.
+    """
+    cut = body.get("cut") or {}
+    blocks = cut.get("blocks") or []
+    end = body.get("end_block")
+    if not blocks or end is None:
+        return int(cut.get("body_words") or 0)
+    return sum(
+        int(block.get("words") or 0)
+        for block in blocks[: end + 1]
+        if block.get("kind") in BODY_PROSE_KINDS
+    )
+
+
+def _main_depth_detail(short_bodies: list[str], bodies: dict[str, Any]) -> str:
+    """What the depth row says: the short bodies, or the absence the page hides."""
+    if short_bodies:
+        return ", ".join(short_bodies[:5])
+    if not bodies:
+        return "no printed body record: no main printed its cut"
+    words = sum(int(body.get("body_words") or 0) for body in bodies.values())
+    return f"{len(bodies)} main(s), {words} printed body words, each reaches its chosen cut"
+
+
 def check_rows(
     plan: dict[str, Any], dark_plane: dict[str, str] | None = None
 ) -> list[dict[str, Any]]:
@@ -138,6 +207,8 @@ def check_rows(
     `dark_plane` comes from style data: the one department allowed a dark ground and the
     accent that belongs to it. A cover, contents, Reading or More page gets no exemption.
     """
+    hollow = dead_area(plan)
+    palette = Palette.model_validate(plan["palette"])
     worst = 21.0
     below: list[str] = []
     dark_accent: list[int] = []
@@ -211,7 +282,98 @@ def check_rows(
                     midword.append(f"p{number} {last[-28:]}")
         if len(hues) > 1:
             multi_accent.append(number)
+    bodies = plan.get("printed_bodies", {})
+    short_bodies = [
+        f"{item_id[:8]} {body.get('body_words', 0)}/{cut_body_words(body)} words"
+        for item_id, body in bodies.items()
+        if body.get("body_words", 0) < cut_body_words(body)
+    ]
+    printed_body_words = sum(int(body.get("body_words") or 0) for body in bodies.values())
+    reading_pages = [
+        page
+        for page in plan.get("pages", [])
+        if page.get("section") in ("lead", "article", "exhibit", "briefing")
+    ]
+    first_reading = reading_pages[0] if reading_pages else None
+    has_main = bool(
+        first_reading
+        and any(
+            str(primitive.get("group_id") or "").startswith("body:")
+            and primitive.get("role") == "body"
+            for primitive in first_reading.get("primitives", [])
+        )
+    )
+    no_cut = any(
+        finding.get("code") == "main.no_legal_cut" for finding in plan.get("findings", [])
+    )
+    fill_fail: list[str] = []
+    main_pages = 0
+    frame = next(
+        (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
+    )
+    if frame is not None:
+        top = frame.margin_top_px
+        foot = frame.height_px - frame.margin_bottom_px
+        for page in plan.get("pages", []):
+            body_parts = [
+                primitive
+                for primitive in page.get("primitives", [])
+                if str(primitive.get("group_id") or "").startswith("body:")
+                and primitive.get("role") == "body"
+            ]
+            if not body_parts:
+                continue
+            main_pages += 1
+            bottom = max(
+                primitive.get("y_px", 0) + primitive.get("h_px", 0) for primitive in body_parts
+            )
+            if (bottom - top) / max(1, foot - top) < 0.8:
+                fill_fail.append(f"p{page.get('n', 0)}")
+    printed_minutes = sum(float(body.get("printed_minutes") or 0) for body in bodies.values())
+    read_minutes = float(
+        plan.get("ledger", {}).get("numbers", {}).get("edition.read", {}).get("value", 0) or 0
+    )
+    binding = [
+        str(finding.get("code", ""))
+        for finding in plan.get("findings", [])
+        if str(finding.get("code", "")).startswith("picture_binding.")
+    ]
     return [
+        {
+            "check": "main_depth",
+            "status": "FAIL" if short_bodies or not bodies else "PASS",
+            "detail": _main_depth_detail(short_bodies, bodies),
+            "body_words": printed_body_words,
+        },
+        {
+            "check": "main_opens",
+            "status": "FAIL" if first_reading and not (has_main or no_cut) else "PASS",
+            "detail": f"first reading page p{first_reading.get('n', 0) if first_reading else '-'}"
+            + ("" if has_main or no_cut else " has no main"),
+        },
+        {
+            "check": "main_fill",
+            "status": "FAIL" if fill_fail or not main_pages else "PASS",
+            "detail": (
+                ", ".join(fill_fail[:5])
+                if fill_fail
+                else "no main printed, so no main's last page fills"
+                if not main_pages
+                else "every main's last page fills 80% or shares"
+            ),
+        },
+        {
+            "check": "minutes_truth",
+            "status": "FAIL" if abs(printed_minutes - read_minutes) > 1 else "PASS",
+            "detail": f"printed {printed_minutes:.2f} vs edition.read {read_minutes:.2f}",
+        },
+        {
+            "check": "picture_binding",
+            "status": "FAIL" if binding else "PASS",
+            "detail": ", ".join(binding[:3])
+            if binding
+            else "critic found no unbound picture",
+        },
         {
             "check": "text_contrast_aa",
             "status": "FAIL" if below else "PASS",
@@ -236,6 +398,11 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "dead_area",
+            "status": "FAIL" if hollow else "PASS",
+            "detail": ", ".join(hollow[:4]) if hollow else "no hollow page",
         },
         {
             "check": "story_once",
@@ -389,7 +556,12 @@ def render_page(
                 day_cells.append(f"<h3>{_cell(frame)}</h3><p>no printed plan</p>")
                 continue
             sheet = out / f"{day}-{frame}.png"
-            grid = entry.get("grid", {})
+            grid = entry.get("grid") or {}
+            if not grid.get("width"):
+                day_cells.append(
+                    f"<h3>{_cell(frame)}</h3><p>the shooter states no grid for this sheet</p>"
+                )
+                continue
             found = targets(frame_data["plan"])
             for name, index in found.items():
                 if index is None:
@@ -515,9 +687,6 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
         except (ValueError, OSError) as error:
             errors.append(style_error(error, f"corpus/{corpus.name}"))
     manifest_path = out / "shoot-manifest.json"
-    manifest: list[dict[str, Any]] = (
-        json.loads(manifest_path.read_text()) if manifest_path.is_file() else []
-    )
     if bundles and style_hash != "invalid":
         command = [
             "node",
@@ -544,8 +713,11 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
                     RuntimeError((result.stderr.strip() or "shooter failed")[:600]), "picture-cache"
                 )
             )
-        else:
-            manifest = json.loads((out / "shoot-manifest.json").read_text())
+    # The shooter states its own grid in this file, whether it finished or not: the page
+    # crops what was really shot, never a manifest an earlier run left behind.
+    manifest: list[dict[str, Any]] = (
+        json.loads(manifest_path.read_text()) if manifest_path.is_file() else []
+    )
     reports = {
         day: {frame: routes_report(bundle, frame) for frame in args.frames}
         for day, bundle in bundles.items()

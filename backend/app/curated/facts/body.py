@@ -66,6 +66,7 @@ from .body_chrome import (
     person_panel,
     polluted,
     rundown_line,
+    strip_citations,
 )
 from .chrome_pictures import classify, load_rules
 from .clean import (
@@ -244,6 +245,12 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         block = _one_block(entry)
         if block is None:
             continue
+        if block.text:
+            cleaned_text = strip_citations(block.text)
+            if cleaned_text != block.text:
+                block = block.model_copy(
+                    update={"text": cleaned_text, "words": len(cleaned_text.split())}
+                )
         if block.kind == "image":
             address = block.picture.url if block.picture is not None else None
             if lead and address and same_photograph(address, lead):

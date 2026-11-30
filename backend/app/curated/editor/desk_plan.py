@@ -27,7 +27,7 @@ from .dedup import merge_rule, without_repeats
 from .desks import DESK_IDS, desk_for
 from .ledger import build as build_ledger
 from .ledger import room_shares, room_weights
-from .modes import printed_cost, read_cost
+from .modes import printed_cost, printed_cut, read_cost
 from .order import (
     by_weight,
     capped_rows,
@@ -101,7 +101,8 @@ def _select_desks(
                     replace(edition, pool=[item]),
                     coverage=coverage,
                     cut_rule=cut_rule,
-                    eligibility=eligibility,
+                    eligibility=eligibility,,
+                    words_per_minute=words_per_minute,
                 )
                 if item is not None
                 else []
@@ -126,7 +127,12 @@ def _select_desks(
     if edition.preset.articles == "full":
         row_words = sum(printed_words(item, "notice") for item in edition.pool)
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
-    spent[lead_desk] = read_cost(lead.item, lead.mode)
+    spent[lead_desk] = read_cost(
+        lead.item,
+        lead.mode,
+        cut=printed_cut(lead.item, lead.mode, cut_rule, words_per_minute),
+        words_per_minute=words_per_minute,
+    )
     for desk in DESK_IDS:
         budget = min(
             max(0, sitting - sum(spent.values())),
@@ -142,10 +148,19 @@ def _select_desks(
             penalties=variety_penalties(chosen, candidates),
             coverage=coverage,
             cut_rule=cut_rule,
-            eligibility=eligibility,
+            eligibility=eligibility,,
+            words_per_minute=words_per_minute,
         )
         chosen.extend(selected)
-        spent[desk] += sum(read_cost(p.item, p.mode) for p in selected)
+        spent[desk] += sum(
+            read_cost(
+                p.item,
+                p.mode,
+                cut=printed_cut(p.item, p.mode, cut_rule, words_per_minute),
+                words_per_minute=words_per_minute,
+            )
+            for p in selected
+        )
     remaining = sitting - sum(spent.values())
     # Offer the pool to each desk's next best candidate, one at a time.
     while remaining > 0:
@@ -168,7 +183,8 @@ def _select_desks(
                 penalties=variety_penalties(chosen, pool),
                 coverage=coverage,
                 cut_rule=cut_rule,
-                eligibility=eligibility,
+                eligibility=eligibility,,
+                words_per_minute=words_per_minute,
             )
             if options and (
                 options[0].mode != "notice"
@@ -178,7 +194,12 @@ def _select_desks(
         if not offers:
             break
         desk, placement = _best_offer(offers)
-        cost = read_cost(placement.item, placement.mode)
+        cost = read_cost(
+            placement.item,
+            placement.mode,
+            cut=printed_cut(placement.item, placement.mode, cut_rule, words_per_minute),
+            words_per_minute=words_per_minute,
+        )
         chosen.append(placement)
         spent[desk] += cost
         remaining -= cost

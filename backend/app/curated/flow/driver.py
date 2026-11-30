@@ -2,6 +2,7 @@
 
 from collections import deque
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Protocol
 
 from .section_types import Section
@@ -14,6 +15,20 @@ class SectionPour(Protocol):
     ) -> Section | None: ...
 
 
+def _hollow(state: SectionPour) -> bool:
+    """Whether the page in hand left more than a quarter of its body empty.
+
+    A section that lost art to the picture guard leaves a hollow page. The next
+    section starts on that foot instead of opening another short page.
+    """
+    page = getattr(state, "page", None)
+    top, bottom = getattr(state, "top", 0), getattr(state, "bottom", 0)
+    if page is None or not getattr(page, "primitives", ()) or bottom <= top:
+        return False
+    deepest = max(one.y_px + one.h_px for one in page.primitives)
+    return (bottom - deepest) / (bottom - top) > 0.25
+
+
 def drive(state: SectionPour, sections: Sequence[Section]) -> None:
     """Place sections in order, yielding a notice run to the next section once."""
     todo = deque(sections)
@@ -23,6 +38,8 @@ def drive(state: SectionPour, sections: Sequence[Section]) -> None:
         after = list(todo)
         wait = waiting_after(section, after) if id(section) not in settled else None
         rest = state.section(section, last=not todo, yields=wait is not None)
+        if todo and _hollow(state) and getattr(todo[0], "starts_page", False):
+            todo[0] = replace(todo[0], starts_page=False)
         if rest is not None and wait is not None:
             run = [todo.popleft() for _ in range(wait + 1)]
             settled.update(id(one) for one in (rest, *run[:-1]))

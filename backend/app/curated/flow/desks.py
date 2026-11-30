@@ -152,6 +152,11 @@ def detail(
         "digest": "{n} items",
         "feature": "{n} features · {minutes} min",
     }[desk.format]
+    # One of a thing takes the style's own singular (`desk.detail.briefs.one`): a paper that
+    # says "1 stories" is the kind of mistake a reader stops at.
+    if count == 1:
+        key = f"{key}.one"
+        default = default.replace("{n} ", "one ", 1) if "{n} " in default else default
     template = _label(style, key, default)
     # AD cover3 auto-reject (24 Nov): a desk with no printed minutes printed `· min`, a
     # unit with no value. Drop the whole segment here, the one owner of this row's text.

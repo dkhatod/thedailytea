@@ -27,7 +27,9 @@
       "meta_block": "row-cell-meta",
       "brief_lines": 2,
       "gutter_px": 16,
-      "frames": ["a4"]
+      "frames": [
+        "a4"
+      ]
     }
   },
   "sections": {
@@ -236,8 +238,18 @@
     }
   ],
   "picture_tolerances": {
-    "detail": {"max_factor": 1.0, "treatments": []},
-    "ground": {"max_factor": 1.6, "treatments": ["plane_art", "scrim", "numeral_fill"]}
+    "detail": {
+      "max_factor": 1.0,
+      "treatments": []
+    },
+    "ground": {
+      "max_factor": 1.6,
+      "treatments": [
+        "plane_art",
+        "scrim",
+        "numeral_fill"
+      ]
+    }
   },
   "fit": {
     "moves": [
@@ -257,8 +269,7 @@
       {
         "step": 3,
         "code": "fit.edition_scale",
-        "params": {
-        }
+        "params": {}
       },
       {
         "step": 4,
@@ -422,5 +433,81 @@
         "picture_ok": false
       }
     ]
-  }
+  },
+  "main_openers": [
+    {
+      "opener_id": "wide",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 1.5
+        }
+      ],
+      "picture_columns": [
+        0,
+        1
+      ],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
+    {
+      "opener_id": "tall",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "lte",
+          "value": 1.5
+        }
+      ],
+      "picture_columns": [
+        0
+      ],
+      "body_columns": [
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "column",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
+    {
+      "opener_id": "type",
+      "predicates": [],
+      "picture_columns": [],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "display",
+      "deck_scale": "large",
+      "measure": "generous",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    }
+  ]
 }

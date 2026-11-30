@@ -52,7 +52,9 @@ def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int
     }
 
 
-def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tuple[str, str]:
+def _template_of(
+    part: Primitive, style: Style, held: str, minutes: str
+) -> tuple[str, str, str]:
     """The style's own desk-detail template and the words it first printed.
 
     A desk opener can carry a format name before the detail, so the rendered
@@ -71,7 +73,7 @@ def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tupl
         )
         for probe in probes:
             if probe and probe in current:
-                return template, probe
+                return template, probe, key
     raise FlowError(f"no desk detail template prints `{current}`")
 
 
@@ -134,12 +136,16 @@ def restated_details(
                 )
                 if held is None or before is None:
                     continue
-                template, old_words = _template_of(
+                template, old_words, label_key = _template_of(
                     part,
                     style,
                     str(int(held.value)),
                     format_minutes(before.value),
                 )
+                if shown == 1 and not label_key.endswith(".one"):
+                    # One of a thing takes the style's singular, whichever template the
+                    # first pass printed: "1 stories" is the page's most visible error.
+                    template = style.labels.get(f"{label_key}.one", template)
                 shown_key = f"desk.{desk_id}.shown"
                 minutes_key = f"desk.{desk_id}.shown_minutes"
                 ledger.numbers[shown_key] = LedgerNumber(

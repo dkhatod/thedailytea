@@ -276,3 +276,102 @@ def test_a_story_printed_twice_on_body_pages_is_an_error() -> None:
     document["pages"][3]["primitives"].pop()
     rows = {row["check"]: row for row in check_rows(document)}
     assert rows["story_once"]["status"] == "PASS"
+
+
+def _pages_that_print_a_main(document: dict) -> dict:
+    """A paper whose first reading page sets a real body down the whole page."""
+    document["frame_id"] = "a4"
+    page = document["pages"][2]
+    page["primitives"] = [
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "item_id": "story-1",
+            "group_id": "body:0",
+            "size_px": 18.0,
+            "y_px": 107,
+            "h_px": 740,
+            "lines": [{"text": "The story opens where a story starts", "width_px": 280}],
+        }
+    ]
+    document["printed_bodies"] = {
+        "story-1": {
+            "item_id": "story-1",
+            "end_block": 2,
+            "body_words": 640,
+            "printed_words": 660,
+            "printed_minutes": 2.75,
+            "cut": {
+                "body_words": 700,
+                "blocks": [
+                    {"kind": "heading", "words": 8, "text": "The story's subhead"},
+                    {"kind": "paragraph", "words": 320, "text": "A"},
+                    {"kind": "paragraph", "words": 320, "text": "B"},
+                ],
+            },
+        }
+    }
+    return document
+
+
+def test_a_paper_that_prints_no_body_fails_main_depth() -> None:
+    """A main-depth PASS with no record is a lie: the row must name the absence."""
+    rows = {row["check"]: row for row in check_rows(plan_document())}
+    assert rows["main_depth"]["status"] == "FAIL"
+    assert "no printed body record" in rows["main_depth"]["detail"]
+
+
+def test_a_paper_that_prints_no_main_fails_main_fill() -> None:
+    """No body on any page means no main's last page to measure."""
+    rows = {row["check"]: row for row in check_rows(plan_document())}
+    assert rows["main_fill"]["status"] == "FAIL"
+    assert "no main printed" in rows["main_fill"]["detail"]
+
+
+def test_a_printed_body_that_reaches_its_cut_passes_main_depth() -> None:
+    """The honest pass: the record's words reach the chosen cut's words."""
+    rows = {row["check"]: row for row in check_rows(_pages_that_print_a_main(plan_document()))}
+    assert rows["main_depth"]["status"] == "PASS"
+    assert rows["main_fill"]["status"] == "PASS"
+
+
+def test_a_printed_body_short_of_its_cut_fails_main_depth() -> None:
+    """Half a cut printed is still a fail, with the item and both numbers named."""
+    document = _pages_that_print_a_main(plan_document())
+    document["printed_bodies"]["story-1"]["body_words"] = 120
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["main_depth"]["status"] == "FAIL"
+    assert "story-1" in rows["main_depth"]["detail"]
+    assert "120/640 words" in rows["main_depth"]["detail"]
+
+
+def test_printed_minutes_is_read_as_the_number_the_bundle_states() -> None:
+    """A record's printed minutes are a number, never a ledger record."""
+    document = _pages_that_print_a_main(plan_document())
+    document["ledger"] = {"numbers": {"edition.read": {"value": 2.75}}}
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["minutes_truth"]["status"] == "PASS"
+
+
+def test_a_hollow_page_fails_the_dead_area_check() -> None:
+    """Only the paper's last page may leave more than a quarter of its body empty."""
+    document = plan_document()
+    document["frame_id"] = "a4"
+    document["pages"] = [document["pages"][2], document["pages"][-1]]
+    document["pages"][0]["primitives"] = [
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "size_px": 15.0,
+            "y_px": 74,
+            "h_px": 40,
+            "lines": [{"text": "One line", "width_px": 60}],
+        }
+    ]
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["dead_area"]["status"] == "FAIL"
+    document["pages"][0]["primitives"][0]["h_px"] = 850
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["dead_area"]["status"] == "PASS"

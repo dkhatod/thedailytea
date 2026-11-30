@@ -28,6 +28,7 @@ def feature_body(
     drawn: set[str],
     pull: object = None,
     end_block: int | None = None,
+    drop_cap: bool = False,
 ) -> list[Item]:
     """The body this feature prints: the editor's cut, not a paragraph count."""
     body = list(item.body)
@@ -42,6 +43,7 @@ def feature_body(
         type_scale,
         drawn=drawn,
         pull=pull,  # type: ignore[arg-type]
+        drop_cap=drop_cap,
     )
 
 

@@ -34,7 +34,14 @@ from .constants import (
     VARIETY_PENALTY_SOURCE,
 )
 from .eligibility import eligibility_of
-from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
+from .modes import (
+    can_feature,
+    can_trust_length,
+    may_print,
+    mode_of,
+    printed_cut,
+    read_cost,
+)
 from .signals import age_days, pool_cadence, score
 from .stories import coverage_points
 from .treatment import always_first, feature_reason, may_feature
@@ -84,7 +91,8 @@ def select(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
-    eligibility: EligibilityRules | None = None,
+    eligibility: EligibilityRules | None = None,,
+    words_per_minute: int = 238,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -138,6 +146,8 @@ def select(
             notices=notices,
             coverage=coverage,
             cadence=table,
+            cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
         )
         if best is None:
             break
@@ -150,7 +160,12 @@ def select(
             notices += 1
         else:
             readings += 1
-            remaining -= read_cost(item, mode)
+            remaining -= read_cost(
+                item,
+                mode,
+                cut=printed_cut(item, mode, cut_rule, words_per_minute),
+                words_per_minute=words_per_minute,
+            )
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, carried)
     if not chosen and fallback:
@@ -172,7 +187,8 @@ def _one_brief(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
-    eligibility: EligibilityRules | None = None,
+    eligibility: EligibilityRules | None = None,,
+    words_per_minute: int = 238,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 
@@ -222,7 +238,16 @@ def _one_brief(
         scored, key=lambda row: (row[0], row[1], row[2], row[3].item_id)
     )
     mode = mode_of(item, edition.preset, remaining_minutes=sitting)
-    if edition.source_desks is not None and read_cost(item, mode) > sitting:
+    if (
+        edition.source_desks is not None
+        and read_cost(
+            item,
+            mode,
+            cut=printed_cut(item, mode, cut_rule, words_per_minute),
+            words_per_minute=words_per_minute,
+        )
+        > sitting
+    ):
         return []
     return [
         Placement(item=item, mode=mode, weight=weight, net_weight=weight, reasons=tuple(reasons))
@@ -239,6 +264,8 @@ def _best(
     notices: int,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
+    cut_rule: CutRule,
+    words_per_minute: int,
 ) -> tuple[ItemFacts, int, int, list] | None:
     """The best candidate, its net, its clamped weight and its reasons.
 
@@ -265,7 +292,17 @@ def _best(
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)
         if not _has_room(edition, mode, readings=readings, notices=notices):
             continue
-        if read_cost(item, mode) > remaining:
+        # The room this feature needs is what the paper will print of it, never the
+        # source's whole length: a 21-minute article cut to 3 minutes fits the sitting.
+        if (
+            read_cost(
+                item,
+                mode,
+                cut=printed_cut(item, mode, cut_rule, words_per_minute),
+                words_per_minute=words_per_minute,
+            )
+            > remaining
+        ):
             continue
         treatment = feature_reason(item, edition)
         if treatment is not None:

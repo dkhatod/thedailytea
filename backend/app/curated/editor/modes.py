@@ -13,7 +13,9 @@ Three rules decide it, and each is the owner's:
 
 from __future__ import annotations
 
-from app.curated.contracts.body_cut import CutRule
+from typing import Any
+
+from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import Mode
 from app.curated.contracts.editorial import (
     Preset,
@@ -23,6 +25,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import printed_words as printed_words
 
 from .constants import COMING_UP_KINDS
+from .cut import choose_cut
 
 #: The composed text classes that count as reading (owner ruling 23 Nov): headline,
 #: standfirst and body. Folios, running heads, kickers, bylines, sources and page
@@ -130,14 +133,33 @@ def mode_of(item: ItemFacts, preset: Preset | None = None, *, remaining_minutes:
     return "full"
 
 
-def read_cost(item: ItemFacts, mode: Mode) -> int:
-    """Whole minutes the selector reserves for an item, not what the ledger prints.
+def printed_cut(
+    item: ItemFacts, mode: Mode, cut_rule: CutRule, words_per_minute: int
+) -> BodyCut | None:
+    """The cut a placement at this mode would print, so the budget prices what is shown.
 
-    The source's stated length is the estimate's reservation. Pricing a 200-word brief at
-    `ceil(words / 238)` would reserve one minute for it, so 49 briefs would each become a
-    feature and break the cast of equals (DK0405). The exact printed cost lives in the
-    ledger; this budget never prints.
+    One helper: the selector's remaining room and the desk plan's spend both read it, so
+    they cannot disagree about what a full feature costs (owner, 30 November 2026).
     """
-    if mode == "notice" or item.length is None or item.length.unit != "read":
+    if mode != "full":
+        return None
+    return choose_cut(item, cut_rule.for_role("featured"), words_per_minute)
+
+
+def read_cost(
+    item: ItemFacts, mode: Mode, *, cut: Any = None, words_per_minute: int = 238
+) -> int:
+    """Whole minutes the selector reserves for what the paper will show.
+
+    A feature with a chosen cut costs its cut, never the source's full length (owner, 30 Nov).
+    Without a cut — a notice, or a pre-cut candidate — the source's stated length remains the
+    estimate, so a 200-word brief does not become a one-minute feature (DK0405).
+    """
+    if mode == "notice":
+        return 0
+    if cut is not None:
+        body_words = getattr(cut, "body_words", 0)
+        return max(1, round(body_words / max(1, words_per_minute))) if body_words else 0
+    if item.length is None or item.length.unit != "read":
         return 0
     return item.length.value

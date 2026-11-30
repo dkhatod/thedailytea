@@ -37,10 +37,11 @@ from .desks import more as desk_more
 from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
+from .feature_sections import _article, _lead, _ordered
 from .pieces import block_item, item_words
 from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, make_section
-from .sections import _article, _flush_notices, _lead, _mixed, _notices, _ordered, _place
+from .sections import _flush_notices, _mixed, _notices, _place
 
 
 def build_desks(state: Built) -> None:

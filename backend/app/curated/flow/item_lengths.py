@@ -7,6 +7,7 @@ same keyed body figure, and that rule is about pricing, not about column geometr
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from app.curated.contracts.editorial import (
     EditorialPlan,
@@ -17,6 +18,7 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
+from app.curated.contracts.titles import title_key
 
 from .keyed import Keyed, keyed
 
@@ -64,6 +66,31 @@ def reader_view_words(facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
     return keyed(number, f"{minutes} min more in Reader View")
 
 
+def _host_of(url: str | None) -> str:
+    """The site a reader reaches, from the item's own link; no scheme, no `www.`."""
+    return (urlparse(url or "").hostname or "").removeprefix("www.")
+
+
+def credit_of(style: Style, facts: ItemFacts) -> tuple[str, str]:
+    """The publisher this item is credited to, and its author when the publisher stated one.
+
+    An aggregator's item names the site it links to: neither the feed ("Hacker News: Front
+    Page") nor the user who posted the link is its author (F4). Every other item keeps its
+    stated source and its creator.
+    """
+    aggregators = {
+        one.strip()
+        for one in style.labels.get("credit.aggregator_sources", "").split(",")
+        if one.strip()
+    }
+    from_aggregator = bool(
+        {facts.outlet or "", facts.source_id, facts.source_id.removeprefix("src-")} & aggregators
+    )
+    if from_aggregator:
+        return _host_of(facts.url) or source_display_name(facts) or "", ""
+    return source_display_name(facts) or "", facts.creator.name
+
+
 def item_words(
     style: Style, facts: ItemFacts, ledger: Ledger | None = None
 ) -> dict[str, str | Keyed]:
@@ -72,8 +99,9 @@ def item_words(
     A commerce row names its form in the creator slot: the editor keeps a deals post out
     of the features, so the printed row must say what kind of thing it is.
     """
-    creator = facts.creator.name
-    source = source_display_name(facts) or ""
+    publisher, author = credit_of(style, facts)
+    creator = " · ".join(part for part in (publisher, author) if part)
+    source = publisher
     # A handle is not a byline: the style names the shape, so a desk can change it.
     handle = style.labels.get("credit.handle_shape")
     if handle and creator and re.fullmatch(handle, creator):
@@ -81,11 +109,14 @@ def item_words(
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"
+    deck = facts.deck or ""
+    if deck and title_key(deck) == title_key(facts.title):
+        deck = facts.brief or ""
     return {
         "item.title": facts.title,
         "item.creator": creator,
         "item.outlet": source,
-        "item.deck": facts.deck or "",
+        "item.deck": deck,
         "item.description": _description(facts),
         "item.series": facts.series or "",
         "item.length": length_label(style, facts, ledger),
@@ -94,9 +125,44 @@ def item_words(
         "item.episode": str(facts.episode) if facts.episode is not None else "",
         "item.of": str(facts.of) if facts.of is not None else "",
         "item.place": facts.place or "",
-        "item.brief": facts.deck or _description(facts),
+        "item.brief": facts.brief or deck or _description(facts),
         "item.source": source or facts.creator.name,
     }
+
+
+def _cut_prefix_minutes(style: Style, cut: object, end_block: int | None) -> float | None:
+    """The minutes of the cut prefix this frame prints, from the one body counter.
+
+    Answers None when the item is not a cut body at all (a notice, a watch item), so the
+    caller keeps the ledger's own figure for it.
+    """
+    if cut is None or getattr(cut, "kind", None) != "at_break":
+        return None
+    from app.curated.contracts.minutes import floor_quarter
+
+    from .cut_trace import prefix_words
+
+    words = prefix_words(cut, end_block if end_block is not None else (cut.end_block or 0))
+    if not words:
+        return None
+    return floor_quarter(words / style.words_per_minute)
+
+
+def printed_length_of_cut(
+    style: Style, cut: object, end_block: int | None = None, *, short: bool = False
+) -> Keyed | None:
+    """The minutes of the cut prefix this frame prints, or None when it is not a cut body.
+
+    This is the one figure a main states over itself, under it and in the ledger (owner,
+    30 November 2026). A style row changes the words-per-minute; nothing else may.
+    """
+    printed = _cut_prefix_minutes(style, cut, end_block)
+    if printed is None:
+        return None
+    value = format_minutes(printed)
+    if not value:
+        return Keyed("")
+    return Keyed(f"{value} min" if short else f"{value} min read")
 
 
 def printed_length(
@@ -106,22 +172,28 @@ def printed_length(
     *,
     short: bool = False,
     cut: object = None,
+    end_block: int | None = None,
 ) -> Keyed:
-    """An item's stated slot, priced by the settled ledger when it has one.
+    """An item's stated slot, priced by the words this frame prints of it.
 
-    A reading item's cost is the words this edition prints; the source's own length
-    is a separate ledger key. A watch or listen item has no printed cost, so it keeps
-    its stated length (ADR amendment 10 §1).
+    One printed-minutes authority (owner, 30 November 2026): a main's `N min read`, its desk
+    line, the contents, the masthead and the ledger state the minutes of the words the paper
+    prints. The source's own length stays a separate ledger key and is never silently
+    rewritten (ADR amendment 10 §1).
 
-    The words and their key come from one ledger value, so the piece never prints a
-    number that a later pass has to match to a key by parsing the text. `short` is the back
-    page's register — a list says `4 min`, where an article's head says `4 min read` — and
-    the number and its key are the same either way.
+    `cut` is the editor's cut and `end_block` the block this frame ended at: with both, the
+    figure comes from the cut's own prefix, so a head cannot disagree with the page under it.
+    `short` is the back page's register — a list says `4 min`, a head `4 min read`.
     """
     if facts.unrecoverable is not None:
         return length_label(style, facts, plan.ledger)  # the one short-entry rule
     ledger = plan.ledger
-    if ledger is not None and (cut is not None or facts.item_id is not None):
+    stated = printed_length_of_cut(style, cut, end_block, short=short)
+    if stated is not None:
+        return stated
+    if ledger is not None and (
+        cut is not None or facts.item_id is not None
+    ):
         # An edited cut's head states the same body figure as its tail. The key is
         # unique per item in this frame; a full cut leaves no cut key at all.
         cut_keys = [

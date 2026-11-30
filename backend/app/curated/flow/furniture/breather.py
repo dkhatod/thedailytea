@@ -74,11 +74,19 @@ def breather(
 
 def air_label(style: Style, plan: EditorialPlan, params: Mapping[str, object]) -> str:
     """The one line over the rest, from the style's own words and the sections it names."""
+    before = desk_name(plan, str(params.get("slot") or ""))
     if params.get("because") == "rows":
+        after = desk_name(plan, str(params.get("after") or ""))
+        if not after:
+            # A half-labelled template is a cut-off phrase on the page. A rest
+            # with only one named desk states that desk, not a broken sentence.
+            return style.labels.get("air.run", "A rest in {section}").replace(
+                "{section}", before or style.labels.get("air.section", "")
+            )
         rows = style.labels.get("air.rows", "")
         return (
-            rows.replace("{before}", desk_name(plan, str(params.get("slot") or "")))
-            .replace("{after}", desk_name(plan, str(params.get("after") or "")))
+            rows.replace("{before}", before)
+            .replace("{after}", after)
             .replace(" · one page of air", "")
         )
     return style.labels.get("air.run", "{section}").replace(

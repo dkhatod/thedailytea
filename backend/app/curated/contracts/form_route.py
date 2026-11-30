@@ -24,6 +24,19 @@ type FactPath = str
 type FormId = str
 
 
+#: The measured picture facts a row may test through `facts.picture`: a nested typed
+#: record, so a predicate reads the pixel truth instead of a second measurement.
+PICTURE_PATHS = frozenset(
+    {
+        "facts.picture",
+        "facts.picture.facts.affordance.usable_work_art",
+        "facts.picture.facts.capacity.px_w",
+        "facts.picture.facts.capacity.px_h",
+        "facts.picture.facts.capacity.shape.aspect",
+    }
+)
+
+
 def _derived_fact_paths() -> frozenset[str]:
     """The typed fact models are the only path vocabulary a route may name."""
     return frozenset(
@@ -31,6 +44,7 @@ def _derived_fact_paths() -> frozenset[str]:
         | {f"entry.{name}" for name in Entry.model_fields}
         | {f"facts.{name}" for name in ItemFacts.model_fields}
         | {f"body.{name}" for name in BodyBlock.model_fields}
+        | PICTURE_PATHS
     )
 
 
@@ -340,10 +354,21 @@ def resolve_fact(path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
     if root == "entry":
         return [getattr(entry, field, None) for entry in entries]
     if root == "facts":
-        return getattr(items[0], field, None) if items else None
+        # A typed record may nest (`facts.picture.facts.capacity.shape.aspect`): walk it,
+        # and answer None the moment a step is absent, so a predicate never raises.
+        return _walk(items[0], field.split(".")) if items else None
     if root == "body":
         return [getattr(block, field, None) for block in items[0].body] if items else []
     return None
+
+
+def _walk(value: object, steps: Sequence[str]) -> object:
+    """Follow a dotted path through typed records, stopping at the first absent step."""
+    for step in steps:
+        if value is None:
+            return None
+        value = getattr(value, step, None)
+    return value
 
 
 def passes_predicate(predicate: FormPredicate, value: object) -> bool:
