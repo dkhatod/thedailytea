@@ -459,6 +459,19 @@ def printed_source_name(item: ItemFacts) -> str:
     return item.source_name or ""
 
 
+def source_display_name(item: ItemFacts) -> str | None:
+    """The display name a printed source line may use.
+
+    A stated publisher or plugin label wins. A domain or an omitted source name is an
+    identity, not a publisher display name: the creator or channel stated in facts is the
+    honest fallback. One function keeps More and News on the same authority (ADR-0088 a10 §8).
+    """
+    name = item.source_name
+    if name and item.source_name_kind in ("stated", "label"):
+        return name
+    return item.creator.name or name or None
+
+
 def has_still(item: ItemFacts) -> bool:
     """Whether an item states a still a page may draw: the same answer as `refusal_of`.
 
