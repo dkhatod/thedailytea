@@ -130,8 +130,11 @@ def test_the_four_effects_compile_onto_existing_plan_fields() -> None:
     assert plan.form.effects == ("field.from_palette", "scrim", "bleed")
     assert plan.form.night is not None and plan.form.scrim_px == 260
     assert plan.x_px == 0 and plan.w_px == frame.width_px
-    # The reader's one bleed MARK is stamped by compile_form_marks, not by a layer.
-    assert not plan.form.bleed
+    # A full-bleed field carries the one bleed MARK the reader uses to drop the
+    # picture's default hairline (design §13, 30 Nov: the dark plane bleeds to the
+    # edges the style names). It is still one mark: the effects list names it once.
+    assert plan.form.bleed
+    assert plan.form.effects.count("bleed") == 1
 
     numeral = Primitive(type="text", effects=("numeral.clip",))
     cut = compile_effects(

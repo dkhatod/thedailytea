@@ -129,7 +129,16 @@ def facts(
         body=blocks,
         length_issue=issue,  # type: ignore[arg-type]
         generic=generic,
-        picture={"url": "https://example.test/p.jpg", "kind": "photograph", "aspect": "3:2"}
+        picture={
+            "url": "https://example.test/p.jpg",
+            "kind": "photograph",
+            "aspect": "3:2",
+            # Measured pixels: a picture without them is absent from the facts the
+            # editor and the composer see (design §13, 30 Nov), so a fixture that
+            # states a picture states what was measured from it.
+            "px_w": 2400,
+            "px_h": 1600,
+        }
         if picture
         else None,  # type: ignore[arg-type]
     )

@@ -6,7 +6,7 @@
     "engine": "curated",
     "engine_version": "1",
     "style_name": "magazine",
-    "style_version": "2",
+    "style_version": "3",
     "contract_versions": {
       "facts": "12",
       "editorial": "12",
@@ -15,22 +15,22 @@
     }
   },
   "palette": {
-    "stock": "#31423a",
-    "accent": "#e0b26a",
+    "stock": "#f2eee4",
+    "accent": "#876223",
     "accent_paper": "#876223",
-    "paper": "#f2eee4",
+    "paper": "#f7f4ec",
     "ink": "#1b221f",
-    "chalk": "#efe9db",
-    "soft": "#60635e",
-    "muted_stock": "#b2b4a7",
-    "mat": "#e5ddcd",
-    "mat_stock": "#b6b7ab",
-    "hair": "#d4d1c8",
-    "mid": "#bebdb5",
-    "head": "#6d706a",
-    "hair_stock": "#4c5951",
-    "mid_stock": "#5f6a61",
-    "head_stock": "#a7aa9e"
+    "chalk": "#1b221f",
+    "soft": "#616561",
+    "muted_stock": "#60635e",
+    "mat": "#eae2d4",
+    "mat_stock": "#e5ddcd",
+    "hair": "#d8d7cf",
+    "mid": "#c2c2bb",
+    "head": "#6f726d",
+    "hair_stock": "#d4d1c8",
+    "mid_stock": "#bebdb5",
+    "head_stock": "#6d706a"
   },
   "print_palette": {
     "stock": "#ffffff",
@@ -56,6 +56,7 @@
       "role": "body",
       "section": "lead",
       "stock": true,
+      "palette": null,
       "slack_px": 34,
       "primitives": [
         {
@@ -507,6 +508,7 @@
       "role": "body",
       "section": "lead",
       "stock": false,
+      "palette": null,
       "slack_px": 16,
       "primitives": [
         {
@@ -1426,6 +1428,7 @@
       "role": "body",
       "section": "lead",
       "stock": false,
+      "palette": null,
       "slack_px": 441,
       "primitives": [
         {

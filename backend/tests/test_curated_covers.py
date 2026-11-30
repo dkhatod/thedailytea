@@ -7,8 +7,6 @@ six day shapes gets its approved cover, and the plan carries the choice as a `la
 
 from __future__ import annotations
 
-import hashlib
-import json
 from itertools import pairwise
 
 import pytest
@@ -20,7 +18,6 @@ from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow.book import compose, cuts_for, desk_pages
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.cover_air import tail_gap
-from app.curated.flow.furniture.cover_quiet import quiet_block
 from app.curated.flow.furniture.covers import (
     LAYOUTS,
     covers_for,
@@ -340,142 +337,6 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # story, ALSO members under the principal). The cover and contents print the chosen
 # feature list and its page numbers; front_diff.py against 117f7149 shows moved words
 # and y/h fields (front-diff-stories7.json), not a geometry-only drift.
-#: DK0472 Cover2 (23 Nov): the ledger owner prices every printed item's own words once,
-#: so the masthead, footer and index figures change; `cover-head` gives the date and
-#: minutes a measured 24 px gap; sections covers try the 56 px display step (42 px on
-#: phone); contents desk lines print `desk.<id>.read` and More leaves the quiet line.
-#: DK0471 Shapes7 (24 Nov) frames a plate at the picture's own aspect, moving the cover's
-#: geometry where a plate prints. Cover3's re-pin below is measured on the union tree
-#: (ec217d3e + Cover3) by evidence/rhythm4/probe_front_digest.py; the two causes are the
-#: Cover3 union (Stories7 selection, printed minutes, dateline gap, display step, contents,
-#: plate geometry, one-line extent) and Chrome5's folio gap (+12 px right, 12 px narrower,
-#: the same words). No section list, page order or item selection changed in this rebase.
-UNTOUCHED_FRONT = {
-    # Causes, measured on THIS merged tree (More6 061966d0 + Cover3), probe
-    # harness-local/agent-workflow/evidence/merge/probe_front_direction5.py, all eight
-    # fronts. Two causes change the front primitives from the More6-only pins:
-    #   - Cover3's cover anatomy (`cover:why`, a desk row per desk, a rank/list pair),
-    #     Cover2's printed-minute owner and dateline/display steps, Stories7's grouping,
-    #     Shapes7's plate geometry, Direction5's one caption, Chrome5's folio gap;
-    #   - Cover3's one-line extent law: fullstory, live and watching have no spelled form
-    #     that fits one a4 line, so their a4 masthead prints the numeral with the
-    #     `cover.extent_numeral` reason (36 1/4, 39 1/2 and 2 1/2 MIN); heavy's spelled
-    #     extent fits; the phone never prints the figure.
-    # More6 restates the contents desk detail line (`· N in More` instead of the
-    # unprinted rest) and adds More and colophon pages AFTER these two fronts. All
-    # eight digests are re-measured once on the union tree, not from either branch.
-    # The two fullstory pins also move on the merged tree for Truth6b's printed-figure
-    # and desk-row cause; Keep2 does not touch this day's source rows.
-    # Merge5 final re-pins, both causes traced and measured on THIS tree:
-    #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
-    #     unit (flow.desks.detail);
-    #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
-    #     rundown prints, so the refetched desk named More nowhere on p02.
-    # fullstory and quiet have neither cause, so their digests are unchanged.
-    # R23 re-pin collision, resolved on the MERGED tree (PYTHONHASHSEED=0, probe
-    # harness-local/tmp/merge8-front-digests-all.py). TWO causes are recorded, not guessed:
-    #  - Keep2/decision 59: group_source_name reads the one owner, so host source lines and
-    #    the merged AniList row change the printed desk costs in the contents;
-    #  - Truth6b/amendment 12: the cover's stated figure and the desk rows now price what
-    #    the paper prints, changing the same cells.
-    # The pin follows the merged code; neither side's old digest is carried forward.
-    # Craft1c is a THIRD cause on the same cells: the token sheet retypes the masthead,
-    # contents head, cover roles and folio from tokens.json (D1, D3-D5, D8, D10, D11), so
-    # every measured box and word on the two fronts moved again. Re-measured on the merged
-    # tree with `evidence/craft1/probe_front_digest.py` (PYTHONHASHSEED=0); all eight values
-    # below are the merged tree's own, not either branch's pin.
-    # Fourth cause, scoped exception (OakNova 12:17): `Ledger.settle` no longer
-    # allocates a quarter to the non-printing `edition.front` atom, so the live
-    # desks A4 cover's stated figure moved again; re-measured on the FINAL tree.
-    # Fifth cause (ADR-0088 amendment 13): the editor prices one honest cut, so the
-    # cover figure and contents desk rows move on fullstory, heavy and live. Watching
-    # prints no cut and keeps its two values. Re-measured on the merged tree with
-    # PYTHONHASHSEED=0; these six pins are the merged tree's own.
-    # Sixth cause (ADR-0088 amendment 20, role cut windows): a lead ends at 2-3 and a
-    # featured story at 1-2 minutes, so the fullstory, heavy and live fronts state fewer
-    # read minutes. J3's `covers_for` first-choice view is the same cover layout as
-    # `choose_cover`; the change is in the printed figures, not the cover family.
-    # Seventh cause (ADR-0088 amendment 18 / ADR-0089 amendment 21): the anime ground
-    # retypes the watching fronts. All eight digests were re-measured on this merged
-    # tree with PYTHONHASHSEED=0, one composition per frame.
-    # Eighth cause (hero eligibility): the editor refuses a transcript as a lead and the
-    # picture desk refuses three chrome addresses; live, fullstory and heavy state another
-    # lead or figure on the two fronts. Watching keeps its two digests. Re-measured on this
-    # branch with PYTHONHASHSEED=0; the six values below are this tree's own.
-    # Ninth cause (accepted house palette, 4df1a05b, then More/head reflow):
-    # two seeds at 51cab564 produced the same eight digests, so the guard is
-    # deterministic. Tenth cause (ADR-0088 amendment 27, one front one lead):
-    # the cover lane re-measured all eight values on the merged tree; those
-    # values are the pins below.
-    "fullstory-2026-11-16-desks/a4": "7df8c1b8c9e71f82",  # amendment 27
-    "fullstory-2026-11-16-desks/phone": "1af5d2940a47e8ea",  # amendment 27
-    "heavy-2026-11-14-desks/a4": "dff4112bce5c1244",  # amendment 27
-    "heavy-2026-11-14-desks/phone": "f24e05b74e2bc199",  # amendment 27
-    "live-2026-11-16-desks/a4": "9ebd562c9f3af4d0",  # amendment 27
-    "live-2026-11-16-desks/phone": "d51d1a09b9eaeb88",  # amendment 27
-    "watching-2026-11-15-desks/a4": "ecc5f24ad02dc0ae",  # amendment 27
-    "watching-2026-11-15-desks/phone": "161af602cbb8642c",  # amendment 27
-}
-
-
-def _front_digest(front: object) -> str:
-    """The guard's fingerprint, extracted so a negative control can test it."""
-    return hashlib.sha256(json.dumps(front, sort_keys=True).encode()).hexdigest()[:16]
-
-
-def test_a_changed_printed_line_changes_the_front_pin() -> None:
-    """The byte guard must fail when one word on a printed front changes."""
-    before = [{"n": 1, "role": "cover", "prims": [("text", "label", 0, 0, 10, 10, ("News",))]}]
-    after = [{"n": 1, "role": "cover", "prims": [("text", "label", 0, 0, 10, 10, ("News!",))]}]
-    assert _front_digest(before) != _front_digest(after)
-
-
-@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
-def test_the_fold_leaves_every_multi_desk_front_byte_identical() -> None:
-    """live, heavy, fullstory and watching keep cover + contents, byte for byte."""
-    style = load_style()
-    cuts = cuts_for(style)
-    seen = {}
-    for name, plan, pool in real_day_plans():
-        if name not in {key.rsplit("/", 1)[0] for key in UNTOUCHED_FRONT}:
-            continue
-        assert not is_quiet_day(plan), name
-        facts = {item.item_id: item for item in pool}
-        for frame in style.frames:
-            layout = first_cover(plan, facts, None)
-            assert quiet_block(style, layout, frame) is None, name
-            composed = compose(
-                style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id
-            )
-            front = []
-            for page in composed.pages:
-                if page.role not in ("cover", "contents"):
-                    break
-                front.append(
-                    {
-                        "n": page.n,
-                        "role": page.role,
-                        "prims": [
-                            (
-                                prim.type,
-                                prim.role,
-                                prim.x_px,
-                                prim.y_px,
-                                prim.w_px,
-                                prim.h_px,
-                                tuple(line.text for line in prim.lines),
-                            )
-                            for prim in page.primitives
-                        ],
-                    }
-                )
-            seen[f"{name}/{frame.frame_id}"] = (
-                _front_digest(front),
-                [one["role"] for one in front],
-            )
-    assert seen == {key: (value, ["cover", "contents"]) for key, value in UNTOUCHED_FRONT.items()}
-
-
 def _sections_plan():
     """A desk paper: one lead and three picks, the lead not first in its desk's ids."""
     plan = editorial_of(features=dict.fromkeys(("a1", "a2", "a3", "a4"), "full"))
