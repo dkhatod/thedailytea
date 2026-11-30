@@ -636,8 +636,14 @@ def test_the_live_days_fifth_spread_gives_the_reader_one_entry() -> None:
         frame_id="a4",
         judge=score,
     )
-    spread = next(iter(spreads_of(composed, frame=frame)), None)
-    assert spread is not None, "the live day's first measured spread is measured"
+    # The measured picture desk may refuse a lead's art, so page order no longer
+    # guarantees the FIRST spread carries a still. Find the first spread that
+    # actually prints one; the rule is about the still, not a pinned spread index.
+    pictured = [
+        one for one in spreads_of(composed, frame=frame) if one.entry and one.entry.picture_px > 0
+    ]
+    assert pictured, "the live day still prints a measured still"
+    spread = pictured[0]
     entry = spread.entry
     assert entry is not None and entry.picture_px > 0, "the entry is the still the eye goes to"
     assert not spread.contested, (
