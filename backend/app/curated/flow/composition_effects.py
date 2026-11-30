@@ -7,20 +7,62 @@ read what the composer did.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from app.curated.contracts.block_language import EffectCode
 from app.curated.contracts.block_language import Primitive as StylePrimitive
-from app.curated.contracts.common import Reason, chord_for
-from app.curated.contracts.facts import Entry
+from app.curated.contracts.common import InkSource, Reason, chord_for, contrast_ratio
+from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormTokenValues
-from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.page_plan import Palette, Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .blocks import Part
 from .form_method import art_contrast, chord_of
 from .plan import palette_for_look
+
+
+def _fallback_ink(
+    scored: Sequence[tuple[float, Picture | None, str]],
+    *,
+    ink_order: tuple[InkSource, ...],
+    page: Palette | None,
+    plane: str | None,
+    floor: float,
+) -> tuple[str | None, str]:
+    """The show's own colour that clears the plane, else the page's paper.
+
+    `scored` is the show's printable art in measured-contrast order, so the first
+    colour is the art the numeral would have been cut from. `accent` and `ink` are the
+    palette values ingest already measured; `paper` is the page's own colour, from the
+    same palette the plane came from. Nothing is invented: a colour no source measured
+    is never printed, and the caller then keeps the stated tone.
+    """
+    for _ratio, picture, source in scored:
+        palette = of(picture).palette if picture is not None else None
+        if palette is None or plane is None:
+            continue
+        for name in ink_order:
+            colour = {
+                "accent": palette.accent,
+                # The same colour, lifted only as far as the floor needs: the capability
+                # the lead's own chord already uses, so a fire orange stays a fire orange.
+                "light": chord_for(palette.accent, contrast_floor=floor).accent,
+                "ink": palette.ink,
+            }.get(name)
+            if colour is not None and contrast_ratio(colour, plane) >= floor:
+                return colour, f"{source.partition('.')[2]}.{name}"
+    if (
+        "paper" in ink_order
+        and page is not None
+        and plane is not None
+        and contrast_ratio(page.paper, plane) >= floor
+    ):
+        return page.paper, "paper"
+    return None, "none"
 
 
 def compile_effects(
@@ -111,7 +153,8 @@ def compile_effects(
                 if picture is not None and picture.url and of(picture).affordance.refusal is None
             ]
             look = style.look("watch") or (style.looks[0] if style.looks else None)
-            plane = palette_for_look(style, look).stock if look is not None else None
+            page = palette_for_look(style, look) if look is not None else None
+            plane = page.stock if page is not None else None
             scored = [
                 (art_contrast(picture, plane), picture, path)
                 for picture, path in usable
@@ -149,8 +192,19 @@ def compile_effects(
                 )
             elif picture is not None and picture.url:
                 # Under the floor the fill would vanish into the plane (the `0` that
-                # did): print the stated fallback ink, state the measured ratio where
-                # the fill decision lives, and let the reader draw the stated edge.
+                # did). The glyphs then take the show's own colour that still clears
+                # the plane, in the order the style's row states; the page's paper is
+                # the last resort, so a cream numeral is a stated answer. The reader
+                # draws the stated hex and the stated edge; the ratio rides the mark.
+                ink, ink_source = _fallback_ink(
+                    scored,
+                    ink_order=direction.fill.fallback.ink,
+                    page=page,
+                    plane=plane,
+                    floor=floor,
+                )
+                if ink is not None:
+                    marks["fill_ink"] = ink
                 fields.update(tone=direction.fill.fallback.tone)
                 marks["fill_reason"] = Reason(
                     kind="art",
@@ -159,6 +213,8 @@ def compile_effects(
                         "ratio": round(ratio, 2),
                         "floor": floor,
                         "item": entry.entry_id if entry is not None else "none",
+                        "ink": ink or "none",
+                        "ink_source": ink_source,
                     },
                 )
         elif effect == "bleed":

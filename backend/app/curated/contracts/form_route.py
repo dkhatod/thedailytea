@@ -15,7 +15,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
 from .blocks import BodyBlock
-from .common import CODE, CuratedModel, HexColour, JsonScalar, Px, Reason, Tone
+from .common import CODE, CuratedModel, HexColour, InkSource, JsonScalar, Px, Reason, Tone
 from .facts import Entry, ItemFacts
 from .picture_scale import PictureFit, PictureTreatment
 from .shapes import Shape
@@ -192,10 +192,16 @@ class FormTokenCross(CuratedModel):
 
 
 class FormTokenFallback(CuratedModel):
-    """The stated fallback tone and edge, never a selected element."""
+    """The stated fallback tone, edge and ink order, never a selected element.
+
+    `ink` is the order a refused numeral fill tries the show's own measured colours in
+    (`accent`, then its `ink`), with `paper` as the last resort. It is a style row so
+    the choice is the designer's, not the composer's.
+    """
 
     tone: Tone
     edge_px: float = Field(ge=0)
+    ink: tuple[InkSource, ...] = ("paper",)
 
 
 class FormTokenValues(CuratedModel):

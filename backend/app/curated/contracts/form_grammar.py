@@ -13,7 +13,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .common import CODE, CuratedModel, Px, Reason
+from .common import CODE, CuratedModel, InkSource, Px, Reason
 from .form_route import FACT_PATHS, FactPath, FormId, FormPredicate
 from .picture_scale import PictureFit, PictureTreatment
 
@@ -80,10 +80,12 @@ class PlaneRule(CuratedModel):
 
 
 class FillFallback(CuratedModel):
-    """The honest fallback when a stated picture is absent."""
+    """The honest fallback when a stated picture is absent, or cannot be filled."""
 
     tone: Literal["chalk", "ink", "gold"]
     edge_px: float = Field(ge=0)
+    #: The order a refused fill tries the show's own measured colours in, then paper.
+    ink: tuple[InkSource, ...] = ("paper",)
 
 
 class FillRule(CuratedModel):

@@ -33,6 +33,9 @@ class FormMarks(CuratedModel):
     fill_focal: tuple[Share, Share] | None = None
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
+    #: The ink a refused numeral fill prints in: one of the show's own measured colours
+    #: that clears the plane's floor, or the page's paper. The reader draws this hex.
+    fill_ink: HexColour | None = None
     fill_treatment: PictureTreatment | None = None
     #: Why this art fills the numeral, and — when it may not — why the fill was
     #: refused: one structured sentence for either decision, never prose.

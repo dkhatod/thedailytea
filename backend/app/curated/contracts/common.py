@@ -63,6 +63,13 @@ type JsonScalar = str | int | float | bool
 #: meets its neighbour at a fold states neither the left nor the right one.
 type Edge = Literal["top", "left", "right", "bottom"]
 
+#: Where a refused numeral fill takes its ink, in the order a style row states.
+#: `accent` is the show's own measured accent, printed as measured; `light` is that same
+#: accent lifted only as far as the plane's floor (the capability `chord_for` already
+#: gives a lead colour); `paper` is the page's own paper, the last resort. So the numeral
+#: keeps the show's identity, and a cream numeral is a stated answer, never a default.
+type InkSource = Literal["accent", "light", "ink", "paper"]
+
 CODE = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"
 
 

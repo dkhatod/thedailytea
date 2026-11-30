@@ -71,7 +71,9 @@
 	const cut = $derived(primitive.cut ?? '');
 	// A note number and a furniture label are the edition's accent (page kit §6); the rest of
 	// the type is ink, and a part the style mutes is the muted ink. The plan states the tone.
-	const colour = $derived(palette[textTone(primitive)]);
+	// A refused numeral fill prints the ink the composer measured (the show's own colour,
+	// or the page's paper); every other part prints its palette slot.
+	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
 	// A picture-filled numeral is ONE background image clipped to the glyphs. A
 	// repeating crop would put a tile seam inside the 09 (round 7's known defect);
 	// `cover` + `no-repeat` and the stated focal share draw the stated picture.

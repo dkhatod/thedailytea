@@ -465,7 +465,7 @@
       "control": "Design"
     },
     "numeral.contrast_low": {
-      "says": "This numeral's art fill measures {ratio}:1 on the plane, under the {floor}:1 floor, so it prints the fallback ink and its stated edge.",
+      "says": "This numeral's art fill measures {ratio}:1 on the plane, under the {floor}:1 floor, so it prints {ink} from {ink_source} with its stated edge.",
       "control": "Design"
     },
     "art.fill_fallback": {

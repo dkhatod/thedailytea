@@ -97,7 +97,9 @@ def test_the_count_line_counts_typed_batches_and_uses_words() -> None:
     )
 
 
-def _contrast_picture(url: str, colour: str, lightness: float) -> Picture:
+def _contrast_picture(
+    url: str, colour: str, lightness: float, *, accent: str | None = None
+) -> Picture:
     from app.curated.contracts.picture_facts import (
         PaletteCluster,
         PictureCapacity,
@@ -107,7 +109,7 @@ def _contrast_picture(url: str, colour: str, lightness: float) -> Picture:
 
     palette = PicturePalette(
         night=colour,
-        accent=colour,
+        accent=accent or colour,
         ink=colour,
         chroma=0.1,
         clusters=(PaletteCluster(hex=colour, share=1.0, L=lightness, C=0.0, H=0.0),),
@@ -203,10 +205,86 @@ def test_a_dark_fill_is_refused_and_the_numeral_prints_in_its_fallback_ink() -> 
     assert cut.form.fill_fallback.edge_px == 0.8
     assert cut.form.fill_reason is not None
     assert cut.form.fill_reason.code == "numeral.contrast_low"
-    assert set(cut.form.fill_reason.params) == {"ratio", "floor", "item"}
+    assert set(cut.form.fill_reason.params) == {"ratio", "floor", "item", "ink", "ink_source"}
     assert cut.form.fill_reason.params["floor"] == 4.5
     measured = cut.form.fill_reason.params["ratio"]
     assert isinstance(measured, (int, float)) and measured < 4.5
+
+
+def test_a_refused_fill_prints_the_shows_own_colour_that_clears_the_plane() -> None:
+    """The fallback is the show's own identity, not a cream slab (RULING-CHECKPOINT).
+
+    r7's rule is that the numeral is cut from the show's art. When the art cannot fill
+    it, the row states an ink order ("accent", "paper") in style data, and the first
+    colour of the show's own measured palette that clears the plane's floor is printed.
+    Cream is the last resort, not the default.
+    """
+    dark = _contrast_picture("https://example.test/dark.jpg", "#262626", 0.15, accent="#778cc6")
+    cut = _compile_numeral(dark, None)
+    assert cut.form is not None and cut.form.fill_src is None  # type: ignore[union-attr]
+    assert cut.form.fill_ink == "#778cc6"  # type: ignore[union-attr]
+    reason = cut.form.fill_reason  # type: ignore[union-attr]
+    assert reason is not None and reason.code == "numeral.contrast_low"
+    assert reason.params["ink"] == "#778cc6"
+    assert reason.params["ink_source"] == "picture.accent"
+
+
+def test_a_refused_fill_lifts_the_shows_own_accent_until_it_clears_the_plane() -> None:
+    """Black Clover's fire accent is 4.21:1 on the watch plane — under, not useless.
+
+    The row's second entry lifts that same hue only as far as the floor needs (the
+    capability the lead's chord already uses), so the numeral prints a fire orange that
+    clears 4.5:1 instead of a cream slab or a neighbour's blue.
+    """
+    from app.curated.contracts.common import contrast_ratio
+
+    dark = _contrast_picture("https://example.test/fire.jpg", "#262626", 0.15, accent="#cb6427")
+    cut = _compile_numeral(dark, None)
+    assert cut.form is not None and cut.form.fill_src is None  # type: ignore[union-attr]
+    ink = cut.form.fill_ink  # type: ignore[union-attr]
+    assert ink is not None and ink != "#cb6427"
+    assert contrast_ratio(ink, "#1b211c") >= 4.5
+    assert int(ink[1:3], 16) > int(ink[5:7], 16)  # still the show's warm hue
+    reason = cut.form.fill_reason  # type: ignore[union-attr]
+    assert reason is not None and reason.params["ink_source"] == "picture.light"
+
+
+def test_the_fallback_ink_falls_back_to_paper_when_no_show_colour_clears_it() -> None:
+    """The last resort is stated, and reachable: paper is tried, never assumed.
+
+    On a plane where neither the accent nor its lifted form can clear the floor, the
+    page's own paper is the answer the row names last.
+    """
+    from app.curated.contracts.common import contrast_ratio
+    from app.curated.contracts.page_plan import Palette
+    from app.curated.flow.composition_effects import _fallback_ink
+
+    pale_show = _contrast_picture("https://example.test/x.jpg", "#eeeeee", 0.9, accent="#eeeeee")
+    page = Palette(
+        stock="#ffffff",
+        accent="#000000",
+        accent_paper="#000000",
+        paper="#111111",
+        ink="#111111",
+        chalk="#111111",
+        soft="#111111",
+    )
+    ink, source = _fallback_ink(
+        [(0.5, pale_show, "entry.picture")],
+        ink_order=("accent", "light", "paper"),
+        page=page,
+        plane="#ffffff",
+        floor=4.5,
+    )
+    assert source == "paper" and ink == "#111111"
+    assert contrast_ratio("#111111", "#ffffff") >= 4.5
+
+
+def test_the_fallback_ink_order_is_style_data() -> None:
+    """The order is a row a designer reads, never a constant in the composer."""
+    token = STYLE.tokens.form.root["fill.display"]
+    assert token.fallback is not None
+    assert token.fallback.ink == ("accent", "light", "paper")
 
 
 def test_a_bright_fill_keeps_the_art_and_states_its_edge() -> None:

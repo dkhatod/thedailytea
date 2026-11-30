@@ -45,6 +45,8 @@ export interface FormPrimitiveMarks {
 	fill_focal?: [number, number] | null;
 	fill_colour?: string | null;
 	fill_fallback?: { tone: 'chalk' | 'ink' | 'gold'; edge_px: number } | null;
+	/** The ink a refused numeral fill prints in: the show's own colour, or the page's paper. */
+	fill_ink?: string | null;
 	focal?: [number, number] | null;
 	fill_treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill' | null;
 	monumental?: boolean;

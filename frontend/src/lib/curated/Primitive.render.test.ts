@@ -108,6 +108,22 @@ describe("the numeral's stated edge (L2.2)", () => {
     expect(numeral).toContain("0.55px");
   });
 
+  it("prints the fallback ink the composer measured, not a cream slab", () => {
+    const cut = {
+      ...line,
+      src: null,
+      form: {
+        ...marks,
+        cross: true,
+        fill_ink: "#778cc6",
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("#778cc6");
+    expect(numeral).not.toContain("#efe9db");
+  });
+
   it("draws no stroke where the row states no edge", () => {
     const plain = render(PrimitiveView, { props: { primitive: line, palette } }).body;
     expect(plain).not.toContain("text-stroke");

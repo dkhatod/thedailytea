@@ -225,7 +225,11 @@ def _direction(
         FormTokenFallback, _required(fill_token.fallback, route.grammar.fill, "fallback")
     )
     fallback = FillFallback.model_validate(
-        {"tone": fallback_token.tone, "edge_px": fallback_token.edge_px}
+        {
+            "tone": fallback_token.tone,
+            "edge_px": fallback_token.edge_px,
+            "ink": fallback_token.ink,
+        }
     )
     fill = FillRule(
         source=str(_required(fill_token.source, route.grammar.fill, "source")),

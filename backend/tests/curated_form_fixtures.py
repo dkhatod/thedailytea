@@ -53,7 +53,7 @@ DIRECTION: dict[str, Any] = {
     "fill": {
         "source": "entry.picture",
         "colour": "entry.colour",
-        "fallback": {"tone": "chalk", "edge_px": 0.55},
+        "fallback": {"tone": "chalk", "edge_px": 0.55, "ink": ["accent", "light", "paper"]},
     },
     "scale": {
         "roles": ["display", "small"],
