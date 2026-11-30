@@ -81,13 +81,15 @@ def printed_items(
     )
     items = [facts[item_id] for item_id in printed if item_id in facts]
     morning = datetime.combine(plan.date, time(6, 30), tzinfo=ZoneInfo("Europe/London"))
+
+    def stated_at(entry: Entry) -> datetime | None:
+        return entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at
+
     stated = tuple(
         entry
         for item in items
         for entry in item.entries
-        if (entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at) is None
-        or (entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at)
-        <= morning
+        if (aired := stated_at(entry)) is None or aired <= morning
     )
     # Coming-up rows are More, not a release band; only aired episodes in the
     # edition's window become batch entries (amendment 25).
