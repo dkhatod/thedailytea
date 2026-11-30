@@ -58,8 +58,9 @@ This is a bounded engine fix: one rule, two data files, and evidence on real day
 
 ## Progress
 - 2026-11-30: KICKOFF/QUESTION exit; manager ruled 1a + 2a + 3a; base d9a94671; task opened.
-- 2026-11-30: falsifiers red; rules, predicate and callers built; second QUESTION resolved (existing `lead_refused` reason, generalised validator). Focused tests 236 passed; front pins re-measured. Picture-only reel: 5 real + 1 nightly A4 frame change.
-- 2026-11-30: lead-picture census found two legitimate URLs displaced by keeping a refused chrome lead; condition of Q2 not met. Exit QUESTION for a design delta before final EVIDENCE.
+- 2026-11-30: falsifiers red; rules, predicate and callers built; second QUESTION resolved (existing `lead_refused` reason, generalised validator).
+- 2026-11-30: lead-picture census found two legitimate URLs displaced by keeping a refused chrome lead; manager ruled (a) revert the keep. Promotion restored; `recorded_refusal` carries the code to `fit.still_refused` and the editor.
+- 2026-11-30: final reels on 10 real + 2 nightly days; final census 384 URLs with four intended losses; visual self-review and gallery written.
 
 ## Recall
 ### 2026-11-30T03:32:14+00:00 composition: RULE-006
@@ -67,7 +68,9 @@ This is a bounded engine fix: one rule, two data files, and evidence on real day
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Branch `lane/eligibility`, commits `46e61078`, `79cc4773`, `396df8d7`, `7f89e42b`, `aecff426`, `20f301a3`.
+- Evidence: `harness-local/agent-workflow/evidence/hero-eligibility/` (CENSUS.md, DESIGN.md, RULING files, reels, `frames/`, `SELF-REVIEW.md`, `REVIEW-FULLSIZE.html`, `FALSE-POSITIVES.md`, `FIT-REFUSALS.md`, `lead-pictures-*.json`).
+- No ADR amendment: no stored shape changed; gated curated path is for the manager's human review.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -77,7 +80,11 @@ This is a bounded engine fix: one rule, two data files, and evidence on real day
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| pending | pending | pending | pending |
+| Three real chrome families are refused | `uv run pytest -q backend/tests/test_curated_hero_eligibility.py backend/tests/test_picture_facts_family.py` | 76 passed; `recorded_refusal` = `source_chrome` on the three real addresses | A pixel-only classifier is not built; governed by picture-facts lane |
+| Chrome heroes disappear from the reel | `reel-final4-nightly/day-2026-11-28-a4.png` vs `reel-before-nightly/...`; `FIT-REFUSALS.md` | Three chrome URLs absent from final4 A4 picture set; Chess/Ars/Apple cases shown at native size | Days whose refused item is never offered to a picture zone emit no fit line |
+| Transcript leaves Long reads and reaches More with a reason | `backend/tests/test_curated_hero_eligibility.py::test_the_real_anthropic_transcript_leaves_long_reads`; final4 plan `rundown_reasons` | Pass; transcript printed on nightly p18 / real p19 with `{editor, lead_refused, {form: transcript}}` | Reason is in the plan/review station, not printed in ink on the More row |
+| No false positives on other lead pictures | `lead-pictures-base.json` vs `lead-pictures-final4.json` | 384 base URLs; 380 kept; four lost, all intended chrome families; two displaced pictures restored | Corpus-only; new sources need the same check |
+| Focused behaviour and static checks pass | `focused-final.log`; `covers-final.log`; `ruff check`; `pyrefly check`; `check_sizes.py` | 228 passed + one pin mismatch, pin re-measured and 18 cover tests passed; ruff/pyrefly clean; 0 size problems | Full `verify-fast`/`verify-full` deliberately not run in this lane |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -93,18 +100,19 @@ This is a bounded engine fix: one rule, two data files, and evidence on real day
 -->
 
 ## Blockers
-- Keeping a source-chrome lead picture blocks promotion of two legitimate pictures (`dns-server-traffic.png`, a Bitly story image). Requires a ruling: revert the keep (and lose the editor's per-item picture reason on real days), or add a typed refused-picture field (ADR/schema).
+- none; ADR/schema option deferred by manager to the picture-facts lane.
 
 ## Terminal Status
-- **Current state:** in progress on lane/eligibility
-- **Next action:** write the failing falsifiers
+- **Current state:** implementation complete on lane/eligibility at `20f301a3`; EVIDENCE exit delivered
+- **Next action:** manager review; gate with `--skip-verify` citing `focused-final.log`, `covers-final.log`, ruff/pyrefly/check_sizes
 - **PR:**
 - **Merge commit:**
 
 ## Verification
 
 ``` bash
-uv run pytest -q backend/tests/test_picture_facts_family.py backend/tests/test_curated_facts_source_chrome.py backend/tests/test_curated_longread.py backend/tests/test_curated_editor.py backend/tests/test_curated_order.py
+uv run pytest -q backend/tests/test_curated_hero_eligibility.py backend/tests/test_picture_facts_family.py backend/tests/test_curated_facts_source_chrome.py backend/tests/test_curated_contracts_facts.py backend/tests/test_facts_lead_frame.py backend/tests/test_curated_compose_page.py backend/tests/test_curated_longread.py backend/tests/test_curated_editor.py backend/tests/test_curated_fair_selection.py backend/tests/test_curated_capped_remainder.py backend/tests/test_curated_covers.py backend/tests/test_curated_direction.py
 uv run ruff check <changed files>
-uv run pyrefly check backend/app/curated
+uv run pyrefly check <changed files>
+uv run python scripts/check_sizes.py
 ```
