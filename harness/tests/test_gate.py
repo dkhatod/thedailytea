@@ -128,6 +128,32 @@ def test_task_new_records_base_commit(harness_repo: Path) -> None:
     assert f'base: "{base}"' in f.read_text()
 
 
+def test_task_new_can_pin_a_base_other_than_head(harness_repo: Path) -> None:
+    """A lane can frame a task at its own pin even from the shared checkout."""
+    pinned = _git(harness_repo, "rev-parse", "HEAD")
+    (harness_repo / "README.md").write_text("next commit\n")
+    _git(harness_repo, "add", "README.md")
+    _git(harness_repo, "commit", "-m", "next")
+    assert _git(harness_repo, "rev-parse", "HEAD") != pinned
+
+    result = _run(
+        harness_repo, "task", "new", "--id", "TASK-0002", "--title", "pinned",
+        "--base", pinned[:12],
+    )
+    assert result.returncode == 0, result.stderr
+    task_file = next(harness_repo.glob("harness/tasks/active/TASK-0002-*.md"))
+    assert f'base: "{pinned}"' in task_file.read_text()
+
+
+def test_task_new_refuses_an_unknown_base(harness_repo: Path) -> None:
+    result = _run(
+        harness_repo, "task", "new", "--id", "TASK-0002", "--base", "deadbeefdeadbeef"
+    )
+    assert result.returncode == 2
+    assert "--base" in result.stderr
+    assert list(harness_repo.glob("harness/tasks/active/TASK-0002-*.md")) == []
+
+
 def test_seam_without_recall_fails(harness_repo: Path) -> None:
     tid = _make_task(harness_repo)
     _touch_seam(harness_repo)

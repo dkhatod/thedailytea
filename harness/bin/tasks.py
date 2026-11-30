@@ -369,6 +369,19 @@ def record_recall(f: Path, domain: str, ids: list[str]) -> bool:
     return True
 
 
+def _resolve_base(value: str | None) -> str:
+    """A full commit sha for an explicit base, or the checkout HEAD when none was given."""
+    if not value:
+        return head_sha()
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{value}^{{commit}}"],
+        cwd=env.ROOT,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def cmd_task(a) -> int:
     if a.task_cmd == "new":
         tpl_path = env.paths("tasks") / "TEMPLATE.md"
@@ -406,7 +419,10 @@ def cmd_task(a) -> int:
             .replace('created: ""', f'created: "{today}"')
             .replace('updated: ""', f'updated: "{today}"')
         )
-        sha = head_sha()
+        sha = _resolve_base(getattr(a, "base", None))
+        if getattr(a, "base", None) and not sha:
+            print(f"[error] --base {a.base!r} is not a commit in this repository", file=sys.stderr)
+            return 2
         if sha:
             if 'base: ""' in text:
                 text = text.replace('base: ""', f'base: "{sha}"')
