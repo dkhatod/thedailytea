@@ -761,6 +761,10 @@ list above after the first real mornings. Where they differ, they win.
 - **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
   as anime. A show card that is not an aired episode cannot lead the paper or print outside
   More.
+- **The foundation comes before the parts.** Work that makes the engine extensible (sections
+  as records, page shapes as style rows, a second look as style files only) is built before the
+  parts that would otherwise be written as code and reworked later. A part built now states its
+  layouts as style rows and names any value it could not make data as a gap for that work.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
