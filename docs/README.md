@@ -25,7 +25,7 @@ product is being rebuilt on a new engine. These files define it.
 Part two of the design, the look and the layout, is drafted in the design's §12, §14 and
 §15 and in the page kit.
 
-**Where the build stands (29 November 2026).** The scope until the finish line is the
+**Where the build stands (30 November 2026).** The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
