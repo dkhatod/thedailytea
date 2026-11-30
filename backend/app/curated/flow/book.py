@@ -34,7 +34,7 @@ from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
-from .furniture.covers import LAYOUTS, covers_for, family_reason, is_quiet_day, lead_family
+from .furniture.covers import covers_for, family_reason, floor_family, is_quiet_day, lead_family
 from .furniture.end import more_ending
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
@@ -258,7 +258,7 @@ def _compose_at(
     plan = cut_trace.bind_numbers(plan, facts, style, frame.frame_id, cut_ends=cut_ends)
     # A quiet day folds its front matter into the cover: no contents page, either frame
     # (owner, capture 3057aeec), so the body begins on page 2.
-    has_contents = not is_quiet_day(plan) and (
+    has_contents = not is_quiet_day(plan, style) and (
         bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
     )
     offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if has_contents else 0)
@@ -426,11 +426,11 @@ def _cover_claim(
     """
     if plan.lead is None:
         return set()
-    choices = covers_for(plan, facts, lead_family(style))
+    choices = covers_for(plan, facts, lead_family(style), style)
     layout = (
         next((one.layout for one in choices if one.layout.name == layout_name), choices[0].layout)
         if choices
-        else LAYOUTS["type-only"]
+        else floor_family(style)
     )
     item = facts.get(plan.lead)
     picture = item.picture if item is not None else None

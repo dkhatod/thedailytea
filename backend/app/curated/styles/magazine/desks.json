@@ -1,28 +1,181 @@
 {
-  "news": {
-    "name": "News",
-    "format": "briefing"
+  "schema_version": "12",
+  "formats": {
+    "briefing": {
+      "row_block": "brief-row",
+      "group_block": null,
+      "detail_key": "desk.detail.briefs",
+      "costs_minutes": true,
+      "rows_across": 2,
+      "printed_minutes": true
+    },
+    "agenda": {
+      "row_block": "agenda-row",
+      "group_block": "agenda-day",
+      "detail_key": "desk.detail.events",
+      "costs_minutes": false,
+      "rows_across": 2,
+      "printed_minutes": false
+    },
+    "watch_grid": {
+      "row_block": "watch-grid-cell",
+      "group_block": null,
+      "detail_key": "desk.detail.watch",
+      "costs_minutes": false,
+      "rows_across": 3,
+      "printed_minutes": false
+    },
+    "feature": {
+      "row_block": "digest-row",
+      "group_block": "rundown-group",
+      "detail_key": "desk.detail.features",
+      "costs_minutes": true,
+      "rows_across": 2,
+      "printed_minutes": true
+    },
+    "digest": {
+      "row_block": "digest-row",
+      "group_block": "rundown-group",
+      "detail_key": "desk.detail.items",
+      "costs_minutes": false,
+      "rows_across": 2,
+      "printed_minutes": false
+    }
   },
-  "local": {
-    "name": "Local",
-    "format": "agenda"
-  },
-  "watching": {
-    "name": "Watching",
-    "format": "watch_grid"
-  },
-  "listening": {
-    "name": "Listening",
-    "format": "digest"
-  },
-  "long_reads": {
-    "name": "Long reads",
-    "format": "feature"
-  },
-  "more": {
-    "name": "More",
-    "format": "digest"
-  },
+  "desks": [
+    {
+      "id": "news",
+      "name": "News",
+      "format": "briefing",
+      "position": 1,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "article"
+        }
+      ],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false,
+      "priority": 10,
+      "subject_claim": [
+        {
+          "path": "facts.outlet",
+          "op": "eq",
+          "value": "YouTube BBCNews"
+        },
+        {
+          "path": "facts.outlet",
+          "op": "eq",
+          "value": "YouTube Vox"
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "name": "Local",
+      "format": "agenda",
+      "position": 2,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "event"
+        }
+      ],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false
+    },
+    {
+      "id": "watching",
+      "name": "Watching",
+      "format": "watch_grid",
+      "position": 3,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "video"
+        },
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "episode"
+        }
+      ],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false
+    },
+    {
+      "id": "listening",
+      "name": "Listening",
+      "format": "digest",
+      "position": 4,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "podcast"
+        },
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "album"
+        },
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "track"
+        }
+      ],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false
+    },
+    {
+      "id": "long_reads",
+      "name": "Long reads",
+      "format": "feature",
+      "position": 5,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "article"
+        }
+      ],
+      "code": "desk.length",
+      "length_min_minutes": 16,
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false
+    },
+    {
+      "id": "more",
+      "name": "More",
+      "format": "digest",
+      "position": 6,
+      "claim": [],
+      "code": "desk.fallback",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false,
+      "fallback": true
+    }
+  ],
   "desk_rules": [
     {
       "source_name": "AniList",

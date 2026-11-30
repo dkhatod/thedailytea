@@ -12,7 +12,6 @@ import uuid
 
 import pytest
 
-from app.curated.editor.desks import DESK_IDS
 from app.curated.styles import load_style
 from app.repositories.editions import Profile
 from tests.curated_form_fixtures import DIRECTION, ROUTE
@@ -40,7 +39,7 @@ def test_route_refuses_unknown_fact_path() -> None:
     _, FormRouteError, validate_route, _ = _route_api()
     route = _route(predicates=[{"path": "payload.ordinal", "op": "present"}])
     with pytest.raises(FormRouteError) as caught:
-        validate_route(route, load_style(), DESK_IDS)
+        validate_route(route, load_style(), load_style().desk_ids())
     assert caught.value.code == "route.unknown_fact_path"
     assert caught.value.params["path"] == "payload.ordinal"
 
@@ -48,7 +47,7 @@ def test_route_refuses_unknown_fact_path() -> None:
 def test_valid_route_loads() -> None:
     """The card's fixture is valid against the loaded house style."""
     _, _, validate_route, _ = _route_api()
-    assert validate_route(_route(), load_style(), DESK_IDS) is None
+    assert validate_route(_route(), load_style(), load_style().desk_ids()) is None
 
 
 def test_route_without_reason_is_refused() -> None:

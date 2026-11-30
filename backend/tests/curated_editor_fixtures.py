@@ -192,6 +192,9 @@ def edition(
 def edit(edition: Edition, **kwargs: Any) -> EditorialPlan:
     """The editor with the house style's cut rule; a test may still pass its own."""
     kwargs.setdefault("cut_rule", HOUSE_RULE)
+    from app.curated.styles import load_style
+
+    kwargs.setdefault("style", load_style())
     return _make_plan(edition, **kwargs)
 
 
@@ -205,7 +208,6 @@ def styled_direction(
     style: Any = None,
 ) -> Any:
     """One editor record with the style-order seed the plan maker would supply."""
-    from app.curated.editor.desks import DESK_IDS
     from app.curated.editor.direction import build_direction, printed_items
     from app.curated.editor.route import seed_decision, select_routes
     from app.curated.styles import load_style
@@ -217,7 +219,7 @@ def styled_direction(
             items,
             entries,
             style=chosen,
-            desk_ids=DESK_IDS,
+            desk_ids=(style or load_style()).desk_ids(),
             desks={desk.desk_id for desk in plan.desks if desk.item_ids},
         )
     )

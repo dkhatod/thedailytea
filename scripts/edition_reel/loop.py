@@ -463,7 +463,17 @@ def error_file(error: BaseException) -> str:
     text = str(error).lower()
     if "token" in text:
         return "tokens.json"
-    for part in ("looks", "covers", "blocks", "rules", "forms", "words", "paper"):
+    for part in (
+        "desks",
+        "formats",
+        "looks",
+        "covers",
+        "blocks",
+        "rules",
+        "forms",
+        "words",
+        "paper",
+    ):
         if part in text:
             return f"{part}.json"
     return "style"
@@ -479,10 +489,23 @@ def style_error(error: BaseException, file_name: str) -> dict[str, str]:
         first = errors[0]
         key = " > ".join(str(part) for part in first.get("loc", ())) or key
         message = str(first.get("msg", text))
-    else:
-        match = re.search(r"no token `([^`]+)`", text)
-        if match:
-            key = match.group(1)
+    if "desks.json:" in message:
+        head, _, rest = message.partition("desks.json:")
+        del head
+        key, _, rest = rest.partition(": ")
+        problem, _, rest = rest.partition(". Allowed: ")
+        allowed, _, stated_fix = rest.partition(". Fix: ")
+        message = f"{problem}. Allowed: {allowed}"
+        if stated_fix:
+            return {
+                "file": "desks.json",
+                "key": key,
+                "message": message,
+                "fix": stated_fix.rstrip("'\""),
+            }
+    match = re.search(r"no token `([^`]+)`", text)
+    if match:
+        key = match.group(1)
     if "no token" in message.lower() or "token" in key:
         fix = "Add the token to tokens.json, or point the reference at a key that exists."
     elif "err_module_not_found" in text.lower() and "playwright" in text.lower():
@@ -536,9 +559,14 @@ def render_page(
         )
         or "<tr><td colspan='4'>none</td></tr>"
     )
+    inline_errors = "".join(
+        f"<aside class='err'><b>{_cell(e['file'])}</b> · {_cell(e['key'])} — "
+        f"{_cell(e['message'])} · <i>{_cell(e['fix'])}</i></aside>"
+        for e in errors
+    )
     sections = []
     for day, bundle in sorted(bundles.items()):
-        day_cells = []
+        day_cells = [inline_errors]
         for frame in frames:
             entry = next(
                 (one for one in manifest if one.get("day") == day and one.get("frame") == frame),
@@ -594,6 +622,7 @@ td,th{{border:1px solid #bbb;padding:4px 8px;vertical-align:top}}
 .frames{{display:flex;flex-wrap:wrap;gap:18px}} figure{{margin:0}}
 figcaption{{font:12px system-ui;margin-bottom:4px}}
 .crop{{position:relative;overflow:hidden;background:#fff}} .crop img{{position:absolute;max-width:none}}
+.err{{background:#fff4f0;border-left:4px solid #9b1c1c;padding:6px 10px;margin:0 0 12px;max-width:760px}}
 </style>
 <h1>The art director's loop</h1>
 <p>Style {_cell(timings.get("style_sha", "")[:12])} · save to page {_cell(timings.get("save_to_page_s", "?"))} s ·

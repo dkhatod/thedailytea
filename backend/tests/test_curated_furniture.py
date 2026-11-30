@@ -1160,9 +1160,9 @@ def test_a_body_page_folio_prints_no_shape() -> None:
 
 def test_the_shape_words_are_the_six_approved_covers() -> None:
     """Six layouts, six folio names, each saying what the cover is."""
-    from app.curated.flow.furniture.covers import LAYOUTS, shape_name
+    from app.curated.flow.furniture.covers import shape_name
 
-    names = {shape_name(layout) for layout in LAYOUTS.values()}
+    names = {shape_name(layout, load_style()) for layout in load_style().cover_families}
     assert names == {
         "Cover · quiet",
         "Cover · briefing",
@@ -1179,7 +1179,7 @@ def test_a_rundown_edition_s_folio_names_its_own_shape() -> None:
 
     plan = next(one for one in load_editions() if one.edition_id == "days-quiet-rundown")
     assert plan.lead is None
-    assert cover_shape(plan, load_facts()) == "Cover · rundown"
+    assert cover_shape(plan, load_facts(), None, load_style()) == "Cover · rundown"
 
 
 # --- which shape the day takes: each of the six on a day that should have it -----------
@@ -1314,10 +1314,10 @@ def _forced(monkeypatch, shape: CoverName) -> None:
     """
     from app.curated.contracts.common import Reason
     from app.curated.flow.furniture import cover as cover_module
-    from app.curated.flow.furniture.covers import LAYOUTS, CoverChoice
+    from app.curated.flow.furniture.covers import CoverChoice
 
     choice = CoverChoice(
-        LAYOUTS[shape],
+        next(one for one in load_style().cover_families if one.family_id == shape),
         Reason(
             kind="layout",
             code="layout.cover_admissible",

@@ -18,7 +18,7 @@ from app.curated.contracts.style import AxisSpec, Style
 from . import score as score_flow
 from .choices import Candidate, Variant
 from .form_compose import recipe_admitted
-from .furniture.covers import covers_for, lead_family
+from .furniture.covers import covers_for, floor_family, lead_family
 
 #: The three legacy axes keep their rank slots; a new axis takes 11 or more from data.
 DEFAULTS: tuple[AxisSpec, ...] = (
@@ -39,13 +39,14 @@ def _route_reasons(plan: EditorialPlan) -> tuple[Reason, ...]:
 
 def cover_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style) -> Reason:
     """The default cover's admission reason, so the cover critic can read it."""
-    choices = covers_for(plan, facts, lead_family(style))
+    choices = covers_for(plan, facts, lead_family(style), style)
     if choices:
         return choices[0].reason
+    floor = floor_family(style)
     return Reason(
         kind="layout",
         code="layout.cover_admissible",
-        params={"name": "type-only", "family": "cover", "match": "type_only"},
+        params={"name": floor.family_id, "family": "cover", "match": floor.match_code},
     )
 
 
@@ -112,7 +113,7 @@ def _source(
                 cover=choice.layout.name,
                 reasons=(*without_cover(incumbent.reasons), choice.reason),
             )
-            for choice in covers_for(incumbent.plan, facts, lead_family(style))
+            for choice in covers_for(incumbent.plan, facts, lead_family(style), style)
             if choice.layout.name != incumbent.cover
         )
     if axis.source == "treatment" and axis.domain == "score":

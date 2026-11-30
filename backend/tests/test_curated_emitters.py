@@ -15,7 +15,6 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_route import FormRoute
 from app.curated.dev.review import real_day_plans
-from app.curated.editor.desks import DESK_IDS
 from app.curated.editor.select import select
 from app.curated.editor.signals import pool_cadence
 from app.curated.styles import load_style
@@ -106,7 +105,7 @@ def test_every_admissible_form_is_emitted_with_two_route_reasons() -> None:
         items,
         entries,
         style=_two_route_style(),
-        desk_ids=DESK_IDS,
+        desk_ids=load_style().desk_ids(),
         desks={"watching"},
     )
     assert [decision.route.route_id for decision in decisions] == ["anime.grid", "anime.alt"]
@@ -122,7 +121,7 @@ def test_a_real_video_day_emits_every_cover_it_can_draw() -> None:
     """F3 at the emitter: the captured day can draw more than its first cover."""
     _, _, _, covers_for = _emitters()
     plan, pool = _watching_day()
-    choices = covers_for(plan, {item.item_id: item for item in pool})
+    choices = covers_for(plan, {item.item_id: item for item in pool}, None, load_style())
     assert len(choices) > 1, "the cover judge has no set to rank"
     assert {choice.layout.name for choice in choices} >= {"video-lead", "type-only"}
     for choice in choices:
@@ -139,7 +138,7 @@ def test_a_narrow_family_emits_only_its_own_admissible_covers() -> None:
     """When a `full` Look can draw a video, it does not offer the house's quiet cover."""
     _, _, _, covers_for = _emitters()
     plan, pool = _watching_day()
-    choices = covers_for(plan, {item.item_id: item for item in pool}, "full")
+    choices = covers_for(plan, {item.item_id: item for item in pool}, "full", load_style())
     assert [choice.layout.name for choice in choices] == ["video-lead"]
     assert choices[0].reason.params["family"] == "full"
 
@@ -148,7 +147,7 @@ def test_a_narrow_family_falls_back_to_the_days_own_covers() -> None:
     """A `full` Look on a briefing day offers the house covers, with that family named."""
     _, _, _, covers_for = _emitters()
     plan, pool = _named_day("heavy-2026-11-14")
-    choices = covers_for(plan, {item.item_id: item for item in pool}, "full")
+    choices = covers_for(plan, {item.item_id: item for item in pool}, "full", load_style())
     assert next(choice.layout.name for choice in choices) == "briefing"
     assert {choice.reason.params["family"] for choice in choices} == {"cover"}
 

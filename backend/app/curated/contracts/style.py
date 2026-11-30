@@ -42,6 +42,15 @@ from .common import (
     SchemaVersion,
     TypePx,
 )
+from .cover_families import CoverFamily, validate_cover_families
+from .desk_records import (
+    DeskRecord,
+    FormatSpec,
+    SourceClaim,
+    validate_desk_records,
+    validate_format_words,
+    validate_formats,
+)
 from .eligibility import EligibilityRules
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
@@ -486,7 +495,7 @@ class Look(CuratedModel):
         ),
     )
     second: HexColour = Field(description="The second picture colour, for a lead's own tint.")
-    lead: Literal["cover", "type", "full", "split"] = Field(
+    lead: str = Field(
         description=(
             "The cover family the day chooses within: `cover` any, `type` type-led, "
             "`full` a full-bleed picture, `split` a title-and-contents page."
@@ -559,6 +568,56 @@ class Style(CuratedModel):
     release_batches: ReleaseRules
     #: Source-specific lead and hero refusals, stated as style data.
     eligibility: EligibilityRules = Field(default_factory=EligibilityRules)
+    #: The paper's sections and the forms they print, both style data (ADR-0100, design §13).
+    desks: tuple[DeskRecord, ...] = Field(default_factory=tuple)
+    formats: dict[str, FormatSpec] = Field(default_factory=dict)
+    #: A source's declared shape can claim a desk without a Python branch.
+    desk_rules: tuple[SourceClaim, ...] = Field(default_factory=tuple)
+    #: Cover layout rows and the Look-owned groups that narrow the chooser.
+    cover_families: tuple[CoverFamily, ...] = Field(default_factory=tuple, alias="families")
+    look_families: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _desk_records_hold(self) -> Self:
+        validate_formats(self.formats)
+        validate_format_words([one.detail_key for one in self.formats.values()], self.labels)
+        validate_desk_records(
+            self.desks,
+            formats=self.formats,
+            routes={route.route_id for route in self.form_routes},
+        )
+        ids = self.desk_ids()
+        validate_cover_families(
+            self.cover_families,
+            groups=tuple(self.look_families.items()),
+            blocks=self.blocks,
+            labels=self.labels,
+        )
+        for look in self.looks:
+            if look.lead not in self.look_families:
+                raise ValueError(
+                    f"styles/magazine/covers.json: look_families: Look {look.look_id!r} "
+                    f"names {look.lead!r}; allowed: {', '.join(sorted(self.look_families))}; "
+                    "Fix: name a cover group or add that row."
+                )
+        for rule in self.desk_rules:
+            if rule.desk not in ids:
+                raise ValueError(
+                    f"styles/magazine/desks.json: desk_rules[{rule.source_name!r}]: "
+                    f"unknown desk {rule.desk!r}; allowed: {', '.join(ids)}; "
+                    "Fix: name a desk id, or add that section row."
+                )
+        return self
+
+    @property
+    def desk_records(self) -> tuple[DeskRecord, ...]:
+        """The section records, under the reader's word for them."""
+        return self.desks
+
+    def desk_ids(self) -> tuple[str, ...]:
+        """The ids this paper can place items on, in print order."""
+        order = {row.id: row.position for row in self.desks}
+        return tuple(sorted(order, key=lambda one: (order[one], one)))
 
     @model_validator(mode="after")
     def _rung_blocks_exist(self) -> Self:

@@ -14,7 +14,6 @@ from app.curated.critic import critique
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import (
-    LEAD_FAMILIES,
     cover_shape,
     family_reason,
     lead_family,
@@ -312,9 +311,9 @@ def test_the_type_family_keeps_a_picture_day_on_a_type_cover() -> None:
     facts = _lead(picture=True)
     assert first_cover(plan, facts).name == "picture-lead", "the day's own cover is a picture"
     chosen = first_cover(plan, facts, "type")
-    assert chosen.name in LEAD_FAMILIES["type"]
+    assert chosen.name in STYLE.look_families["type"]
     assert chosen.name == "type-only"
-    assert cover_shape(plan, facts, "type") == "Cover · type only"
+    assert cover_shape(plan, facts, "type", STYLE) == "Cover · type only"
 
 
 def test_a_family_the_day_cannot_draw_falls_back_with_a_reason() -> None:
