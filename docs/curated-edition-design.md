@@ -728,6 +728,40 @@ finish line. They do not change the four parts above.
   headings stay headings, and text on a picture meets WCAG AA contrast on the region it sits
   on, or the layer is refused with a reason (implementation plan §2.9).
 
+**The reading and watching direction (30 November 2026). (owner)** These decisions refine the
+list above after the first real mornings. Where they differ, they win.
+
+- **News opens with a main article.** Every reading section opens with one main article in
+  the reading-depth anatomy: kicker, display headline, byline, source and minutes, a real deck,
+  a drop cap, and a two-column body of whole paragraphs that ends on a good ending, then the
+  link to the full article in the reader view. A row of previews never opens a section. The
+  reference is the owner-approved reading-depth board (Board A, 28 November 2026).
+- **A main runs 0.75 to 2 pages.** The editor's weight chooses the length within that range.
+  The main's last page uses at least 80% of the working area: the composer picks the editor's
+  ending that lands there. When no ending reaches it, the next main starts on the same page,
+  so two mains share a page or spread. Previews may use only what is left (under 20%) and are
+  never required; what does not fit goes to More.
+- **The sitting buys mains, not shortness.** The reading time decides how many mains print,
+  never how short a main is. A main costs the minutes of what is printed (its chosen cut), not
+  the full article; the rest is in the reader view and costs nothing. One number feeds the
+  editor's budget, each desk line, the contents and the masthead.
+- **A picture is part of the composition.** When a main has an honest picture, a wide one
+  opens the article across both columns at its honest size and a tall one owns a column; the
+  style chooses from the picture's measured shape. A picture is never a small boxed thumbnail.
+  A picture without measured pixels, or one that failed to fetch, is absent from the facts the
+  editor and composer see, so pages are planned only on what can print.
+- **Watching recomposes by count.** The anime page is showstopping whatever the number of
+  shows: one show is a full-bleed poster page, two are a diptych, three to five are a hero
+  with bands sized to fill the page, six or more are a lobby wall. The rest of the Watching
+  section follows on the same dark plane as a designed list. A typed rule on the count of
+  aired shows chooses the composition.
+- **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
+  as anime. A show card that is not an aired episode cannot lead the paper or print outside
+  More.
+- **Every printed story is checked.** A story the editor prints in full shows at least its
+  chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
+  once.
+
 ## 14. Desks (proposed)
 
 **Status: proposed.** The owner chose the direction on 16 November 2026 (plan §8.0, "Desks").

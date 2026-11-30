@@ -26,7 +26,8 @@ Part two of the design, the look and the layout, is drafted in the design's §12
 §15 and in the page kit.
 
 **Where the build stands (29 November 2026).** The scope until the finish line is the
-design's §13 section "The engine direction (29 November 2026)". The engine's decisions are
+design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
+direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
 a human merges them with their code), ADR-0100 (sections are records), ADR-0107 (one token
 sheet is the house style) and `extension-seams.md` (the reserved seams). When one of these
