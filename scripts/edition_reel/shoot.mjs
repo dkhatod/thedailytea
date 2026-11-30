@@ -3,7 +3,7 @@
 // Offline by construction: every non-loopback request is served from the warmed picture
 // cache or aborted. No image fetch, no URL in a log; failures carry a hash only.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,11 +25,15 @@ mkdirSync(out, { recursive: true });
 
 const playwright = await import(pathToFileURL(resolve(tree, 'frontend/node_modules/playwright/index.mjs')).href);
 const base = `http://127.0.0.1:${port}`;
+const pidFile = resolve(out, 'server.pid');
 const child = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
   cwd: resolve(tree, 'frontend'),
   env: { ...process.env, CURATED_FIXTURE_DIR: bundles, WEB_PORT: String(port) },
   stdio: 'ignore',
+  detached: true,
 });
+// The pid travels with the output so a crashed shooter can be cleaned up by its owner.
+writeFileSync(pidFile, `${child.pid}\n`);
 // npm spawns vite; killing only npm leaves a stale server on the slot's port.
 const killTree = (pid) => {
   try {
@@ -40,7 +44,16 @@ const killTree = (pid) => {
     process.kill(pid, 'SIGKILL');
   } catch { /* already gone */ }
 };
-const kill = () => killTree(child.pid);
+const kill = () => {
+  try {
+    const pid = Number(readFileSync(pidFile, 'utf8').trim()) || child.pid;
+    // npm and vite share this process group; killing the group leaves no orphan on the port.
+    try { process.kill(-pid, 'SIGKILL'); } catch { killTree(pid); }
+  } catch {
+    killTree(child.pid);
+  }
+  rmSync(pidFile, { force: true });
+};
 
 const hash = (url) => createHash('sha256').update(url).digest('hex');
 const cacheFile = (id) => {
@@ -118,7 +131,18 @@ try {
         await page.waitForSelector('.curated-page');
         await page.evaluate(() => Promise.all([...document.images].filter((image) => !image.complete)
           .map((image) => new Promise((done) => { image.onload = done; image.onerror = done; }))));
-        await page.waitForTimeout(350);
+        // Paint-ready, not a sleep: positioned text is the last primitive the reader draws.
+        // A bounded wait fails loudly if the reader stops painting; a fixed 350 ms let
+        // sub-0.1% pixel diffs through between runs (BL-1's first-render finding).
+        await page.waitForFunction(
+          () => document.fonts.status === 'loaded'
+            && document.querySelectorAll("[data-primitive='text']").length > 0,
+          null,
+          { timeout: 15_000 },
+        );
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
         const state = await page.evaluate(() => ({
           pages: document.querySelectorAll('.curated-page').length,
           printed: [...document.images].filter((image) => image.complete && image.naturalWidth > 0).length,

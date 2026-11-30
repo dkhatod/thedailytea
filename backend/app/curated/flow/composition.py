@@ -14,8 +14,11 @@ from collections.abc import Mapping
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.form_recipe import FormRecipe
+from app.curated.contracts.form_route import RouteSelection
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import check_accessible_layer, with_furniture
 from .composition_facts import entries_for, token_for
@@ -84,6 +87,27 @@ def layer_of(primitive: object, scene: Scene) -> list[Primitive]:
     raise FlowError(f"the composer has no placement for layer style `{kind}`")
 
 
+def admitted_composition(
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame_id: str,
+    *,
+    drawer: str | None = None,
+) -> tuple[RouteSelection, FormDirection, FormRecipe, Frame] | None:
+    """The one admission rule: a named composition, a frame and real entries."""
+    chosen = selected_recipe(editorial, style, facts, drawer=drawer)
+    if chosen is None:
+        return None
+    route, direction, recipe = chosen
+    if recipe.composition is None:
+        return None
+    frame = next((one for one in style.frames if one.frame_id == frame_id), None)
+    if frame is None or not entries_for(editorial, facts, route):
+        return None
+    return route, direction, recipe, frame
+
+
 def will_render_composition(
     editorial: EditorialPlan,
     facts: Mapping[str, ItemFacts],
@@ -93,15 +117,7 @@ def will_render_composition(
     drawer: str | None = None,
 ) -> bool:
     """Whether a block composition, not a hand-drawn drawer, owns this route."""
-    chosen = selected_recipe(editorial, style, facts, drawer=drawer)
-    if chosen is None:
-        return False
-    _route, _direction, recipe = chosen
-    if recipe.composition is None:
-        return False
-    return any(frame.frame_id == frame_id for frame in style.frames) and bool(
-        entries_for(editorial, facts, chosen[0])
-    )
+    return admitted_composition(editorial, facts, style, frame_id, drawer=drawer) is not None
 
 
 def render_composition(
@@ -113,16 +129,11 @@ def render_composition(
     drawer: str | None = None,
 ) -> PagePlan:
     """Draw the selected department from its named blocks, once, before the reader."""
-    chosen = selected_recipe(editorial, style, facts, drawer=drawer)
-    if chosen is None:
+    admitted = admitted_composition(editorial, facts, style, plan.frame_id, drawer=drawer)
+    if admitted is None:
         return plan
-    route, direction, recipe = chosen
-    frame = next((one for one in style.frames if one.frame_id == plan.frame_id), None)
-    if frame is None:
-        return plan
+    route, direction, recipe, frame = admitted
     entries = entries_for(editorial, facts, route)
-    if not entries:
-        return plan
     groups = _groups(route, entries)
     floors = _floors(direction, route)
     choice = arrange(groups, frame, floors)

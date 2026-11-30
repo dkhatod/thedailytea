@@ -26,6 +26,11 @@ def _recipe_style() -> Style:
     style = load_style()
     original = style.form_recipes["news.front"]
     alternate = original.model_copy(update={"recipe_id": "news.alt"})
+    # A trial drawer needs its plane stated by a form route; the house news row owns it.
+    news_route = next(row for row in style.form_routes if row.route_id == "news.front")
+    alternate_route = news_route.model_copy(
+        update={"route_id": "news.alt.route", "drawer": "news.alt"}
+    )
     axis = AxisSpec(
         name="recipe", source="treatment", domain="recipe", slot=11,
         checks=(CheckPredicate(path="lead.not_repeated", op="present"),),
@@ -33,6 +38,7 @@ def _recipe_style() -> Style:
     return style.model_copy(
         update={
             "form_recipes": {**style.form_recipes, "news.alt": alternate},
+            "form_routes": (*style.form_routes, alternate_route),
             "judge_axes": (axis,),
         }
     )
@@ -116,6 +122,25 @@ def test_the_recipe_pass_accepts_a_style_declared_drawer() -> None:
         plan, style, {item.item_id: item for item in day.pool}, drawer="news.alt"
     )
     assert chosen is not None and chosen[2].recipe_id == "news.alt"
+
+
+@requires_corpus
+def test_a_trial_recipe_cannot_draw_on_another_routes_plane() -> None:
+    """A judge trial with anime.grid may not render onto a news route's plane."""
+    from app.curated.dev.review import one_day_edition
+
+    style = load_style()
+    news = one_day_edition("day-2026-11-29", desks=True)
+    assert news.plan.art.route is not None
+    assert news.plan.art.route.route_id == "news.front"
+    assert selected_recipe(
+        news.plan, style, {item.item_id: item for item in news.pool}, drawer="anime.grid"
+    ) is None
+    anime = one_day_edition("watching-2026-11-28", desks=True)
+    chosen = selected_recipe(
+        anime.plan, style, {item.item_id: item for item in anime.pool}, drawer="anime.grid"
+    )
+    assert chosen is not None and chosen[2].recipe_id == "anime.grid"
 
 
 def test_the_comparison_names_the_axis_key() -> None:

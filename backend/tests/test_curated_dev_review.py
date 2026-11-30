@@ -13,11 +13,15 @@ from collections.abc import Callable
 from copy import deepcopy
 from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from app.curated.contracts.style import Style
 from app.curated.dev import review
+from app.curated.styles import load_style
+from tests.test_curated_editor_corpus import requires_corpus
 from app.curated.dev.review import (
     BUNDLES,
     CORPUS,
@@ -165,6 +169,30 @@ def test_a_frame_states_its_box_its_pages_or_its_refusal(
                 assert frame["plan"]["frame_id"] == box["frame_id"]
             else:
                 assert frame["plan"] is None
+
+
+@requires_corpus
+def test_the_reel_styles_the_day_the_product_routes() -> None:
+    """The reel's one-day editor stamps the anime route, as the product call does."""
+    day = review.one_day_edition("watching-2026-11-28", desks=True)
+    assert day.plan.art.route is not None
+    assert day.plan.art.route.route_id == "anime.grid"
+
+
+def test_the_reel_edit_call_carries_the_product_style(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reel edit without style is the fallback paper; fail loudly if it returns."""
+    seen: dict[str, Any] = {}
+
+    def spy(_edition: object, **kwargs: Any) -> object:
+        seen.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(review, "edit", spy)
+    review._edited_day(SimpleNamespace(edition_id="guard", pool=[]), "")
+    style = seen.get("style")
+    assert isinstance(style, Style)
+    assert style.model_dump() == load_style().model_dump()
+    assert seen["cut_rule"] == style.body_cut
 
 
 def test_every_primitive_names_an_item_the_bundle_prints(

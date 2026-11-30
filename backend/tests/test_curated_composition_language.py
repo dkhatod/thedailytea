@@ -18,16 +18,34 @@ from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
+from app.curated.dev.review import one_day_edition
 from app.curated.editor.plan import make_plan
+from app.curated.flow import compose
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts, styled_direction
+from tests.test_curated_editor_corpus import requires_corpus
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
+
+
+@requires_corpus
+def test_a_route_with_no_named_composition_prints_through_the_composer() -> None:
+    """A news route has no named blocks; its own drawer must not enter composition."""
+    day = one_day_edition("day-2026-11-29", desks=True)
+    assert day.plan.art.route is not None
+    assert day.plan.art.route.route_id == "news.front"
+    page = compose(
+        style=STYLE,
+        plan=day.plan,
+        facts={item.item_id: item for item in day.pool},
+        frame_id="a4",
+    )
+    assert page.pages
 
 
 def _layer(children: list[Primitive], **slots: object) -> Primitive:

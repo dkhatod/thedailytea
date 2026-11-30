@@ -84,6 +84,13 @@ def selected_recipe(
     named = drawer if drawer is not None else (route.drawer if route is not None else None)
     if route is None or named is None:
         return None
+    # A judge trial may draw only a recipe owned by this route's plane. The style's
+    # form_routes already state each drawer's plane; a mismatch is not a candidate.
+    if drawer is not None and drawer != route.drawer and not any(
+        row.drawer == named and row.grammar.plane == route.plane_token
+        for row in style.form_routes
+    ):
+        return None
     recipe = style.form_recipes.get(named)
     if recipe is None or not art.forms:
         return None

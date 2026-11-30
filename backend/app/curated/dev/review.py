@@ -595,8 +595,13 @@ def _edition_from_path(
 
 
 def _edited_day(edition: Edition, tag: str) -> tuple[str, EditorialPlan, list[ItemFacts]]:
-    """The same edition the station uses, named for the version the caller asks for."""
-    plan = edit(edition, cut_rule=load_style().body_cut)
+    """The same edition the station uses, named for the version the caller asks for.
+
+    `edit` is the product's call (`services/curated_compose.py`): one style decides both
+    the cut and the art route. A day composed without style prints the fallback paper.
+    """
+    house = load_style()
+    plan = edit(edition, cut_rule=house.body_cut, style=house)
     return (f"{edition.edition_id}{tag}", plan, list(edition.pool))
 
 
