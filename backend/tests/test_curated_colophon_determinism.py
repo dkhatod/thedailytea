@@ -1,8 +1,9 @@
-"""The colophon's printed record is the same paper in every process (PERF, slot 2).
+"""The desk paper's record is the same paper in every process (PERF, slot 2).
 
-The existing hash-order test compares ids, roles and page numbers. It cannot see a
-`LedgerNumber.item_ids` tuple that changes order with `PYTHONHASHSEED`, so this test
-compares the bytes of a whole composed plan in two fresh processes instead.
+The existing hash-order test compares ids, roles and page numbers. It cannot see
+`LedgerNumber.item_ids` order or ledger key insertion order, both of which can change
+with `PYTHONHASHSEED`, so this test compares the bytes of a whole composed desk paper
+in two fresh processes instead.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from app.curated.styles import load_style
 
 style = load_style()
 cuts = cuts_for(style)
-day = one_day_edition("live-2026-11-28-repaired")
+day = one_day_edition("live-2026-11-28-repaired", desks=True)
 facts = {item.item_id: item for item in day.pool}
 pages = compose(style=style, plan=day.plan, facts=facts, cuts=cuts, frame_id="a4")
 print(hashlib.sha256(pages.model_dump_json().encode()).hexdigest())

@@ -40,12 +40,11 @@ class PreparedStories:
         the paper did not feature, are counted in More instead.
         """
         chosen = set(feature_ids)
-        printed = {
-            principal: lines[:ALSO_PRINT_LIMIT]
-            for principal, lines in self.lines.items()
-            if principal in chosen
-        }
-        whole = {principal: self.lines[principal] for principal in chosen}
+        # The ledger writes these keys in mapping order. A set here would let
+        # PYTHONHASHSEED decide the bytes of the paper's record.
+        ordered = dict.fromkeys(feature_ids)
+        printed = {principal: self.lines[principal][:ALSO_PRINT_LIMIT] for principal in ordered}
+        whole = {principal: self.lines[principal] for principal in ordered}
         consumed: set[str] = set()
         remainder: set[str] = set()
         for story in self.stories:
