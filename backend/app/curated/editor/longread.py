@@ -26,6 +26,7 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.facts.form import judge_form
 from app.curated.facts.quotables import Quotable, quotables
 
+from .eligibility import eligibility_of
 from .types import EditError
 
 #: The words a printed article sets before the paper paces it from inside (decision 23).
@@ -106,7 +107,9 @@ def long_reads(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[Lon
         item = facts.get(item_id)
         if item is None or modes.get(item_id) != "full" or item.text_extent != "full":
             continue
-        if not prints_full(plan, item_id) or is_commerce(item):
+        if not eligibility_of(item).eligible or is_commerce(item):
+            continue
+        if not prints_full(plan, item_id):
             continue
         feature = next((f for f in plan.features if f.item_id == item_id), None)
         cut = getattr(feature, "cut", None)
@@ -239,7 +242,11 @@ def long_read_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_i
     (`no_printable_form`, decision 17).
     """
     item = facts[item_id]
+    verdict = eligibility_of(item)
     words = body_words(item)
+    if verdict.reason is not None and not verdict.eligible:
+        # The one editor rule: a conversation from a show is never a reading page.
+        return verdict.reason
     if not prints_full(plan, item_id):
         # Decision 17: the reason states the sheet fact that withheld the pacing, and the
         # style's sentence for it reads no number, so `params` states none.

@@ -162,6 +162,35 @@ def test_chrome_rules_state_one_refusal_for_one_real_address() -> None:
     assert "youtube" not in json.dumps(rules.model_dump()).casefold()
 
 
+def test_the_three_real_hero_chrome_families_are_refused() -> None:
+    """The reel's promo, brand mark and stock logo are source chrome, not story art.
+
+    These are the exact addresses the 28 November reel printed as heroes. A real
+    photograph must still pass: the name families are the first net, not a blanket rule.
+    """
+    rules = load_rules()
+    chrome = (
+        "https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/"
+        "classic-games-home-page-trimmed.jpeg?quality=90&strip=all&w=2400",
+        "https://cdn.arstechnica.net/wp-content/uploads/2026/11/ars-petri-dish-640x360.jpg",
+        "https://platform.theverge.com/wp-content/uploads/sites/2/2025/11/"
+        "STK069_APPLE_TV_C.jpg?quality=90&strip=all&w=2400",
+    )
+    for url in chrome:
+        result = classify(legacy_picture(url=url), rules=rules)
+        assert result.refusal == "source_chrome", url
+        assert result.usable_work_art is False
+    work = classify(
+        legacy_picture(
+            url="https://cdn.arstechnica.net/wp-content/uploads/2026/09/epb.jpg",
+            px_w=514,
+            px_h=498,
+        ),
+        rules=rules,
+    )
+    assert work.refusal is None and work.usable_work_art
+
+
 def test_build_states_the_headshot_refusal_from_the_real_payload() -> None:
     """The consuming path records the headshot refusal, not just the classifier helper."""
     from app.curated.facts.build import build_facts

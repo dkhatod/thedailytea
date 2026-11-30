@@ -32,6 +32,7 @@ from .constants import (
     VARIETY_PENALTY_KIND,
     VARIETY_PENALTY_SOURCE,
 )
+from .eligibility import eligibility_of
 from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
 from .signals import age_days, pool_cadence, score
 from .stories import coverage_points
@@ -114,7 +115,8 @@ def select(
     candidates = [
         item
         for item in edition.pool
-        if form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
+        if eligibility_of(item).eligible  # a transcript is never a reading-page feature
+        and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
         and eligible(item, edition)
         and can_feature(item, cut_rule)
         and may_feature(item, edition)
@@ -176,7 +178,8 @@ def _one_brief(
     printable = [
         item
         for item in edition.pool
-        if form_of(item) != "commerce"  # the form rule holds on the one-brief fallback too
+        if eligibility_of(item).eligible  # the form rule holds on the one-brief fallback too
+        and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
         and eligible(item, edition)
         and may_print(item)
         and may_feature(item, edition)

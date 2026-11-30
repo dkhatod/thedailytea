@@ -33,6 +33,7 @@ from .constants import (
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
+from .eligibility import eligibility_of
 from .modes import minutes, printed_cost
 from .signals import pool_cadence, score
 from .treatment import may_feature, row_reason
@@ -156,11 +157,17 @@ def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, R
             item = by_id.get(item_id)
             if item is None:
                 continue
+            verdict = eligibility_of(item)
             if form_of(item) == "commerce":
                 # The editor's form rule: a deals post stays a row and names why.
                 found[item_id] = Reason(
                     kind="editor", code="lead_refused", params={"form": "commerce"}
                 )
+            elif not verdict.eligible and verdict.reason is not None:
+                # A form-refused story runs as a row and states why. A refused PICTURE
+                # does not put its item here: the art is refused, not the story, so a
+                # pictureless feature is still a feature and carries no rundown reason.
+                found[item_id] = verdict.reason
             elif (held := row_reason(item, edition)) is not None:
                 found[item_id] = held
             elif item.length_issue is not None:
@@ -304,8 +311,15 @@ def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
     ]
     if reading or noticed:
         pool, rule = reading + noticed, "reading_or_marked"
-    elif any(placement.item.picture is not None for placement in placements):
-        pool = [placement for placement in placements if placement.item.picture is not None]
+    elif any(
+        placement.item.picture is not None and eligibility_of(placement.item).picture_ok
+        for placement in placements
+    ):
+        pool = [
+            placement
+            for placement in placements
+            if placement.item.picture is not None and eligibility_of(placement.item).picture_ok
+        ]
         rule = "pictured_notice"
     else:
         pool, rule = list(placements), "heaviest_notice"

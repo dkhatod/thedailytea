@@ -545,12 +545,13 @@ class EditorialPlan(CuratedModel):
         for item_id, reason in self.rundown_reasons.items():
             if item_id not in rows:
                 raise ValueError("a rundown reason names an item that is not a rundown row")
-            # A commerce row is different: the editor refused the lead by form, and that
-            # decision must keep its own layer in `kind` (ADR a10 §5, DK0457).
+            # A form-refused row is different: the editor refused the lead by form, and
+            # that decision keeps its own layer in `kind` (ADR a10 §5, DK0457). The form
+            # is data, so commerce is not hard-coded here; a transcript is the same rule.
             refused_lead = (
                 reason.kind == "editor"
                 and reason.code == "lead_refused"
-                and reason.params.get("form") == "commerce"
+                and isinstance(reason.params.get("form"), str)
             )
             no_fit = reason.kind == "room" and reason.code == "room.cut_no_fit"
             if reason.kind != "limit" and not refused_lead and not no_fit:
