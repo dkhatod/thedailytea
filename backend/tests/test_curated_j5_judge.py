@@ -7,6 +7,9 @@ plan the reader gets, and a check that fails is stated as a structured reason.
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
+
+import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec, CheckPredicate, Style
@@ -127,10 +130,14 @@ def test_the_recipe_pass_accepts_a_style_declared_drawer() -> None:
 @requires_corpus
 def test_a_trial_recipe_cannot_draw_on_another_routes_plane() -> None:
     """A judge trial with anime.grid may not render onto a news route's plane."""
+    from app.curated.dev import review
     from app.curated.dev.review import one_day_edition
 
     style = load_style()
-    news = one_day_edition("day-2026-11-29", desks=True)
+    grab = Path(review.CORPUS).parent / "grab"
+    if not grab.is_dir():
+        pytest.skip(f"the real grab days are not in this clone ({grab})")
+    news = one_day_edition("live-2026-11-16-watching-grab", directory=grab, desks=True)
     assert news.plan.art.route is not None
     assert news.plan.art.route.route_id == "news.front"
     assert selected_recipe(

@@ -261,7 +261,7 @@ def _alcove():
 def test_reason_codes_have_sentences_and_a_schema_row() -> None:
     """S6: every typed reason a reader can meet can be printed in the house style."""
     style = load_style()
-    assert SCHEMA_VERSION == "11"
+    assert SCHEMA_VERSION == "12"
     assert style.schema_version == SCHEMA_VERSION
     for code in SCORE_CODES:
         assert code in style.reason_text, code

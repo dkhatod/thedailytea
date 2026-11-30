@@ -36,7 +36,7 @@ CUTS = cuts_for(STYLE)
 @requires_corpus
 def test_a_route_with_no_named_composition_prints_through_the_composer() -> None:
     """A news route has no named blocks; its own drawer must not enter composition."""
-    day = one_day_edition("day-2026-11-29", desks=True)
+    day = one_day_edition("fullstory-2026-11-16", desks=True)
     assert day.plan.art.route is not None
     assert day.plan.art.route.route_id == "news.front"
     page = compose(
