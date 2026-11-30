@@ -684,6 +684,12 @@ finish line. They do not change the four parts above.
 - **The cover** is the arrival: the day's strongest piece from any section, in one of the
   existing cover families, chosen by the material. The day's loudest page may sit in any
   section. A morning may change the paper's shape when that measurably improves its rhythm.
+- **Personal pool, editorial judgement.** The paper reads only the reader's own sources; within
+  them the editor chooses which few get space, how much, and in what order. Everything the
+  reader follows prints somewhere, at least in More.
+- **Sections compete for pages.** Each section has a page cap in the style (Watching's Anime
+  takes at most three pages) and earns pages by the strength of its material. The editor
+  divides the reading time between sections by what each page adds, with a reason.
 - **One length for now.** The paper aims at one default reading time. The reader's length
   setting (in minutes) ships after the finish line.
 - **The reader.** The current reader shows a two-page spread; the phone shows one page at a
