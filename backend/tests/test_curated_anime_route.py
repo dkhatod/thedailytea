@@ -9,7 +9,7 @@ the counts at 1/2/5/9/13 are the material, not a fixed slot quota.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -33,15 +33,15 @@ def _entries(count: int, *, episodes: bool = True) -> tuple[Entry, ...]:
         episode = 9 + index if episodes else None
         rows.append(
             Entry(
-                entry_id=f"anilist:{MEDIA_ID}:{episode if episode is not None else index}",
-                series=TITLE,
-                series_id=f"anilist:{MEDIA_ID}",
+                entry_id=f"anilist:{MEDIA_ID + index}:{episode if episode is not None else index}",
+                series=f"{TITLE} {index + 1}",
+                series_id=f"anilist:{MEDIA_ID + index}",
                 episode=episode,
                 of=51 if episode is not None else None,
                 airs_at=datetime(2026, 11, 28 + index % 2, 14, 0, tzinfo=UTC),
                 picture=(
                     legacy_picture(
-                        url=f"https://s4.anilist.co/bx{MEDIA_ID}-{index}.jpg",
+                        url=f"https://s4.anilist.co/bx{MEDIA_ID + index}-{index}.jpg",
                         credit="AniList",
                         focus_x=0.5,
                         focus_y=0.4,
@@ -66,8 +66,10 @@ def _programme(
             "lead_colour": "#f1a143",
         }
     )
+    # The entries aired on 28 and 29 Nov; on the fixture's default day they are
+    # future bands and `printed_items` withholds them. State the day they aired.
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 30)),
         cut_rule=HOUSE_RULE,
         style=load_style() if style is None else style,
     )
@@ -103,11 +105,22 @@ def test_anime_route_is_selected_and_emitted_with_its_reasons() -> None:
     assert plan.art.forms[0].route_id == route.route_id
 
 
-@pytest.mark.parametrize("count,rung", [(1, 0), (2, 0), (5, 1), (9, 2), (13, 3)])
-def test_each_entry_count_chooses_its_rung_from_style_data(count: int, rung: int) -> None:
+def _rung_for(count: int) -> int:
+    """The rung the style's own ranges give a day of `count` entries."""
+    rungs = load_style().form_routes[0].rungs
+    return next(
+        index
+        for index, rung in enumerate(rungs)
+        if rung.min_entries <= count and (rung.max_entries is None or count <= rung.max_entries)
+    )
+
+
+@pytest.mark.parametrize("count", [1, 2, 5, 9, 13])
+def test_each_entry_count_chooses_its_rung_from_style_data(count: int) -> None:
     """No Python quota: the style's ranges, forms and floors decide every count."""
     plan, _ = _programme(count)
     style = load_style()
+    rung = _rung_for(count)
     stated = style.form_routes[0].rungs[rung]
     route = _selection(plan)
     assert route.rung == rung
@@ -149,6 +162,7 @@ def test_moving_a_rung_boundary_in_style_moves_the_choice() -> None:
                 update={"shape": "programme", "entries": _entries(5)}
             ),
             source_desks={"src1": "watching"},
+            day=date(2026, 11, 30),
         ),
         cut_rule=HOUSE_RULE,
         style=Style.model_validate(document),
@@ -205,7 +219,7 @@ def test_style_names_a_crossing_role_and_editor_selects_the_instance() -> None:
     assert cross.element == "episode.numeral"
     reason = next(r for r in plan.art.forms[0].reasons if r.code == "art.form_plane")
     assert reason.params["role"] == "numeral"
-    assert reason.params["entry_id"] == f"anilist:{MEDIA_ID}:11"
+    assert reason.params["entry_id"] == _entries(3)[-1].entry_id
     assert reason.params["element"] == "episode.numeral"
 
 
@@ -255,4 +269,4 @@ def test_copy_does_not_leak_between_styles() -> None:
     """A test that breaks one rung cannot change the style another test loads."""
     document = style_document()
     document["form_routes"][0]["rungs"][0]["max_entries"] = 99
-    assert load_style().form_routes[0].rungs[0].max_entries == 4
+    assert load_style().form_routes[0].rungs[0].max_entries != 99

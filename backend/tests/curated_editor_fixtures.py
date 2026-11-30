@@ -44,6 +44,46 @@ def legacy_picture(**values: Any) -> Picture:
     return Picture.model_validate(values)
 
 
+#: The words a source prints in one paragraph. The cut rule needs three paragraphs to cut,
+#: so a fixture body at this size is the smallest one a real article's shape allows.
+PARAGRAPH_WORDS = 150
+
+
+def _sentence(words: int) -> str:
+    """A paragraph of `words` that closes a thought, as a source prints one.
+
+    The break scorer reads the closing stop (`break.ends_thought`); a run of bare
+    words offers no legal ending, so a fixture body could never be cut.
+    """
+    return " ".join(["word"] * words) + "."
+
+
+def _body_blocks(words: int, ways: int | None) -> list[BodyBlock]:
+    """A body of `words`, split the way a source prints it.
+
+    `ways` states the paragraph count a test needs, with a subhead between; a test that
+    states none gets the paragraphs a real article has, so the cut rule can cut it.
+    """
+    blocks: list[BodyBlock] = []
+    left = words
+    if ways is None:
+        count = max(1, -(-words // PARAGRAPH_WORDS))
+        share = -(-words // count)
+        while left > 0:
+            size = min(share, left)
+            blocks.append(BodyBlock(kind="paragraph", text=_sentence(size), words=size))
+            left -= size
+        return blocks
+    while left > 0:
+        chunk = max(1, words // max(ways, 1))
+        size = min(chunk, left)
+        blocks.append(BodyBlock(kind="paragraph", text=_sentence(size), words=size))
+        left -= size
+        if len(blocks) < ways:
+            blocks.append(BodyBlock(kind="heading", text="A subhead", level=3, words=2))
+    return blocks
+
+
 def facts(
     item_id: str = "i1",
     *,
@@ -51,7 +91,7 @@ def facts(
     title: str | None = None,
     minutes: int | None = 10,
     words: int = 200,
-    ways: int = 1,
+    ways: int | None = None,
     source: str = "src1",
     creator: str = "Ana Ruiz",
     outlet: str = "Harbour Notes",
@@ -65,15 +105,7 @@ def facts(
     generic: bool = False,
 ) -> ItemFacts:
     """One item as the facts builder would state it, at the size a test needs."""
-    blocks: list[BodyBlock] = []
-    left = words
-    while left > 0:
-        chunk = max(1, words // max(ways, 1))
-        size = min(chunk, left)
-        blocks.append(BodyBlock(kind="paragraph", text=" ".join(["word"] * size), words=size))
-        left -= size
-        if len(blocks) < ways:
-            blocks.append(BodyBlock(kind="heading", text="A subhead", level=3, words=2))
+    blocks = _body_blocks(words, ways)
     return ItemFacts(
         schema_version=SCHEMA_VERSION,
         item_id=item_id,
