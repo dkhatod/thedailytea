@@ -1988,15 +1988,6 @@
                 "ideal_px": 4,
                 "max_px": 4
               }
-            },
-            {
-              "type": "rule",
-              "glue": {
-                "min_px": 8,
-                "ideal_px": 8,
-                "max_px": 8
-              },
-              "tone": "hair"
             }
           ]
         }

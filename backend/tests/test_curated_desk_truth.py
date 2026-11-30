@@ -105,8 +105,9 @@ def test_a_display_page_deck_uses_the_deck_role() -> None:
 
 def test_a_brief_row_does_not_draw_a_short_rule() -> None:
     """A rule at a desk cell's own width is a stub at the foot of a short page."""
-    block = load_style().blocks["brief-row"]
     def has_rule(primitive) -> bool:
         return primitive.type == "rule" or any(has_rule(child) for child in primitive.children)
 
-    assert not any(has_rule(primitive) for primitive in block.primitives)
+    for name in ("brief-row", "close-row"):
+        block = load_style().blocks[name]
+        assert not any(has_rule(primitive) for primitive in block.primitives), name
