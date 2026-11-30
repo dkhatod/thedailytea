@@ -207,6 +207,8 @@ class FormTokenValues(CuratedModel):
     lead_height_share: float | None = Field(default=None, gt=0, le=1)
     #: A fixed signal colour replaces the day's own hue when a Look states one.
     fixed_colour: HexColour | None = None
+    #: The one night chord this plane uses when the day's art states no hue.
+    night_fallback: HexColour | None = None
     #: The least quiet share a measured region needs before a lockup may stand in it.
     min_quiet_share: float | None = Field(default=None, ge=0, le=1)
     #: Where a lockup stands inside its anchor box when no region qualifies.

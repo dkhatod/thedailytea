@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import (
     PrimitiveRef,
     Provenance,
 )
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Frame, Look, Style
 
 #: Which engine drew the plan, so an edition can be drawn again by the same one (§2.10).
 ENGINE = "curated"
@@ -251,42 +251,45 @@ def muted_ink(ink: str, ground: str) -> str:
     return ink
 
 
+def palette_for_look(style: Style, look: Look) -> Palette:
+    """The colours one named Look prints in; a page may name its own department."""
+    tokens = style.tokens.colours
+    shares = style.tokens.rule or RULE_SHARES
+    paper = look.paper or tokens.get("paper", "#ffffff")
+    ink = tokens.get("ink", "#000000")
+    mat = mat_tint(paper, look.accent_paper or look.accent, look.ink)
+    return Palette(
+        stock=look.stock,
+        accent=look.accent,
+        accent_paper=look.accent_paper or look.accent,
+        paper=paper,
+        ink=ink,
+        chalk=look.ink,
+        soft=muted_ink(ink, paper),
+        muted_stock=muted_ink(look.ink, look.stock),
+        mat=mat,
+        mat_stock=mat_tint(look.stock, look.accent, look.ink),
+        **{
+            f"{tone}{suffix}": colour
+            for suffix, ground, ink in (
+                ("", paper, ink),
+                ("_stock", look.stock, look.ink),
+            )
+            for tone, colour in rule_slots(ink, ground, shares).items()
+        },
+    )
+
+
 def palette(style: Style) -> Palette:
     """The colours the edition prints in, resolved ONCE from the reader's Look (§2.10).
 
-    The Look is data: its ground, its type, its accents and its second picture colour fill
-    the stock, chalk, accent, accent_paper and soft slots. A Look may print its body pages
-    on its own paper (`Look.paper`, ADR-0088 §6d: every Look has two grounds); a Look that
-    names none uses the style's `paper` token. A style that names no Looks keeps the old
-    colour-option resolution, so the fields are additive and no stored plan changes shape.
+    A department may override one page; the plan still states every colour it draws.
     """
-    tokens = style.tokens.colours
-    shares = style.tokens.rule or RULE_SHARES
     look = style.chosen_look()
     if look is not None:
-        paper = look.paper or tokens.get("paper", "#ffffff")
-        ink = tokens.get("ink", "#000000")
-        mat = mat_tint(paper, look.accent_paper or look.accent, look.ink)
-        return Palette(
-            stock=look.stock,
-            accent=look.accent,
-            accent_paper=look.accent_paper or look.accent,
-            paper=paper,
-            ink=ink,
-            chalk=look.ink,
-            soft=muted_ink(ink, paper),
-            muted_stock=muted_ink(look.ink, look.stock),
-            mat=mat,
-            mat_stock=mat_tint(look.stock, look.accent, look.ink),
-            **{
-                f"{tone}{suffix}": colour
-                for suffix, ground, ink in (
-                    ("", paper, ink),
-                    ("_stock", look.stock, look.ink),
-                )
-                for tone, colour in rule_slots(ink, ground, shares).items()
-            },
-        )
+        return palette_for_look(style, look)
+    tokens = style.tokens.colours
+    shares = style.tokens.rule or RULE_SHARES
     option = next((o for o in style.options if o.option_id == "colour"), None)
     chosen = str(option.default).lower() if option else "none"
     accent = tokens.get(f"{chosen}-accent", tokens.get("ink", "#000000"))

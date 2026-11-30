@@ -22,9 +22,16 @@
         },
         {
           "min_entries": 5,
-          "max_entries": 8,
+          "max_entries": 5,
           "form": "anime.grid",
           "floor_px": {"band": 160, "title": 17},
+          "band_sort": ["entry.airs_at"]
+        },
+        {
+          "min_entries": 6,
+          "max_entries": 8,
+          "form": "anime.wall",
+          "floor_px": {"band": 120, "title": 16},
           "band_sort": ["entry.airs_at"]
         },
         {

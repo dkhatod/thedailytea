@@ -85,6 +85,9 @@ def sheet_pad(
     columns = max(1, int(grid.get("columns", 1)))
     width = int(grid["width"])
     gap = int(grid.get("gap", 0))
+    # The shooter's viewport has a 2560 px floor: its manifest may state more
+    # strips than fit at this frame width. The sheet itself is the authority.
+    columns = min(columns, max(1, sheet[0] // max(1, width + gap)))
 
     def fitted(total: int, most: int, size: int) -> tuple[int, float]:
         # A stale manifest can state one more strip than the sheet holds. Pick the
@@ -93,13 +96,20 @@ def sheet_pad(
             (count, (total - (count * size + (count - 1) * gap)) / 2)
             for count in range(1, most + 1)
         ]
-        viable = [(count, pad) for count, pad in options if 0 <= pad <= 80]
+        viable = [(count, pad) for count, pad in options if pad >= 0]
         if not viable:
             raise ValueError(f"sheet {total} does not fit the grid {grid}")
-        return viable[-1]
+        plausible = [(count, pad) for count, pad in viable if pad <= 80]
+        return (plausible or viable)[-1]
 
     used_columns, x = fitted(sheet[0], columns, width)
-    rows = max(1, (pages + used_columns - 1) // used_columns)
+    rows = max(
+        1,
+        min(
+            (pages + used_columns - 1) // used_columns,
+            sheet[1] // max(1, height_px + gap),
+        ),
+    )
     _used_rows, y = fitted(sheet[1], rows, height_px)
     return round(x), round(y)
 
@@ -127,7 +137,6 @@ def check_rows(
     `dark_plane` comes from style data: the one department allowed a dark ground and the
     accent that belongs to it. A cover, contents, Reading or More page gets no exemption.
     """
-    palette = Palette.model_validate(plan["palette"])
     worst = 21.0
     below: list[str] = []
     dark_accent: list[int] = []
@@ -141,6 +150,8 @@ def check_rows(
         if finding.get("kind") == "limit"
     ]
     for page in plan.get("pages", []):
+        # A department may state its own Look; the check reads the colours the reader draws.
+        palette = Palette.model_validate(page.get("palette") or plan["palette"])
         stocked = bool(page.get("stock"))
         number = page.get("n", 0)
         ground = palette.stock if stocked else palette.paper

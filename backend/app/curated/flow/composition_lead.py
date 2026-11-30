@@ -49,7 +49,7 @@ def sky_field(primitive: object, scene: Scene) -> list[Primitive]:
         w_px=scene.frame.width_px,
         h_px=scene.height_px,
         role="ground",
-        tone="stock",
+        tone=primitive.tone or "stock",
         group_id="sky:colour_field",
     )
     for code in primitive.effects:

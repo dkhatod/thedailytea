@@ -330,6 +330,7 @@ class Page(CuratedModel):
     role: PageRole
     section: str = Field(default="", description="The section's id, or empty.")
     stock: bool = False
+    palette: Palette | None = None
     slack_px: Px
     primitives: list[Primitive] = Field(default_factory=list)
     fit: list[FitCode] = Field(default_factory=list)

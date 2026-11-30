@@ -3622,6 +3622,7 @@
               "source": "entry.banner",
               "anchor": "picture.frame",
               "group": "sky",
+              "tone": "stock",
               "effects": [
                 "field.from_palette",
                 "scrim",
@@ -3647,6 +3648,7 @@
               "children": [
                 {
                   "type": "picture",
+                  "picture_role": "ground",
                   "scale_step": 0,
                   "min_px": 460,
                   "ideal_px": 460,
@@ -3684,7 +3686,7 @@
                   "type": "text",
                   "style": "masthead",
                   "text": "{label.paper.name}",
-                  "tone": "chalk"
+                  "tone": "paper"
                 },
                 {
                   "type": "text",
@@ -3696,19 +3698,19 @@
                   "type": "text",
                   "style": "band-title",
                   "text": "{entry.series}",
-                  "tone": "chalk"
+                  "tone": "paper"
                 },
                 {
                   "type": "text",
                   "style": "meta",
                   "text": "{entry.batch}",
-                  "tone": "chalk"
+                  "tone": "paper"
                 },
                 {
                   "type": "text",
                   "style": "meta",
                   "text": "{entry.nested}",
-                  "tone": "chalk"
+                  "tone": "paper"
                 }
               ]
             }
@@ -3764,7 +3766,7 @@
                   "type": "text",
                   "style": "band-title",
                   "text": "{entry.series}",
-                  "tone": "chalk"
+                  "tone": "paper"
                 },
                 {
                   "type": "text",
@@ -3794,7 +3796,7 @@
           "type": "text",
           "style": "masthead",
           "text": "{label.paper.name}",
-          "tone": "chalk"
+          "tone": "paper"
         },
         {
           "type": "text",
@@ -3841,7 +3843,7 @@
           "type": "text",
           "style": "band-title",
           "text": "{entry.series}",
-          "tone": "chalk"
+          "tone": "paper"
         }
       ]
     },

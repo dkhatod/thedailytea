@@ -28,27 +28,29 @@
 	let { page, plan, frame, first = false, interactiveItems = [] }: Props = $props();
 
 	const primitives = $derived(orderedPrimitives(plan, page));
-	const background = $derived(page.stock ? plan.palette.stock : plan.palette.paper);
+	// A department may state its own Look on a page; the plan still carries every colour.
+	const base = $derived(page.palette ?? plan.palette);
+	const background = $derived(page.stock ? base.stock : base.paper);
 	// The stock may be light or dark, so the page asks the palette which ink and which
 	// accent read on it (page kit §6, ADR-0088 §6c): the light gold stays on the cover's
 	// dark stock and the sheet takes its own deeper gold. The muted ink is the plan's own
 	// `soft` on the paper and `muted_stock` on the stock, so a critic can measure both; a
 	// plan stored before those fields existed still gets the reader's own mute.
 	const palette = $derived.by(() => {
-		const ink = textColourOn(plan.palette, background);
+		const ink = textColourOn(base, background);
 		return {
-			...plan.palette,
+			...base,
 			ink,
 			soft: page.stock
-				? plan.palette.muted_stock || mutedColour(ink)
-				: plan.palette.soft || mutedColour(ink),
-			accent: accentOn(plan.palette, background),
-			mat: matOn(plan.palette, background),
+				? base.muted_stock || mutedColour(ink)
+				: base.soft || mutedColour(ink),
+			accent: accentOn(base, background),
+			mat: matOn(base, background),
 			// the three rule tones are data (D12): the page's ground picks the sheet's own
 			// mix or the stock's, so the hierarchy reads on both without a per-page override
-			hair: (page.stock ? plan.palette.hair_stock : plan.palette.hair) ?? ink,
-			mid: (page.stock ? plan.palette.mid_stock : plan.palette.mid) ?? ink,
-			head: (page.stock ? plan.palette.head_stock : plan.palette.head) ?? ink
+			hair: (page.stock ? base.hair_stock : base.hair) ?? ink,
+			mid: (page.stock ? base.mid_stock : base.mid) ?? ink,
+			head: (page.stock ? base.head_stock : base.head) ?? ink
 		};
 	});
 </script>

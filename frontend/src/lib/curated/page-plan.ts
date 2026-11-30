@@ -190,6 +190,8 @@ export interface Page {
 	role: PageRole;
 	section?: string;
 	stock?: boolean;
+	/** A department's own Look; absent means the edition's palette. */
+	palette?: Palette | null;
 	slack_px: number;
 	primitives: Primitive[];
 	fit?: FitCode[];

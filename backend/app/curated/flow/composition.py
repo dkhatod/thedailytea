@@ -30,7 +30,8 @@ from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import arrange
-from .form_primitives import _floors, _groups, _text
+from .form_primitives import _floors, _groups, _text, band_height
+from .plan import palette_for_look
 
 
 def compose_named(name: str, scene: Scene) -> list[Primitive]:
@@ -141,12 +142,18 @@ def render_composition(
     token = token_for(style, route)
     if token.lead_height_share is None:
         raise FlowError(f"{route.plane_token} states no lead height share")
-    room = frame.height_px - frame.folio_bottom_px - floors["folio_room_px"]
-    wanted = floors.get("phone_banner", 730) if narrow else floors.get("banner", 650)
+    room = (
+        frame.height_px
+        - frame.folio_bottom_px
+        - max(floors["folio_room_px"], floors.get("credit_room_px", floors["folio_room_px"]))
+    )
+    wanted = floors.get("phone_banner", floors.get("band", 0))
+    if not narrow:
+        wanted = floors.get("banner", wanted)
     if len(groups) == 1:
         lead_h = room
     elif narrow:
-        lead_h = room - int(floors.get("follower_phone", 180))
+        lead_h = room - floors.get("follower_phone", floors.get("band", 0))
     else:
         lead_h = min(int(room * token.lead_height_share), wanted)
     on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
@@ -154,13 +161,15 @@ def render_composition(
     if on_lead:
         follower_room = max(0, room - lead_h)
         count = max(1, len(on_lead) - 1)
-        follower_h = follower_room // count if follower_room else 0
         key, rows = on_lead[0]
         first = compose_named(
             recipe.composition or "",
             scene_for(style, direction, route, frame, rows, key, floors, len(groups), lead_h),
         )
         for index, (franchise, band_rows) in enumerate(on_lead[1:]):
+            follower_h = (
+                min(follower_room // count, band_height(band_rows, floors)) if follower_room else 0
+            )
             first.extend(
                 compose_named(
                     recipe.follow_composition or "",
@@ -219,6 +228,8 @@ def render_composition(
     template = plan.pages[0]
     total = max(1, len(sheets))
     pages: list[Page] = []
+    watch_look = style.look("watch")
+    watch_palette = palette_for_look(style, watch_look) if watch_look else None
     for number, (_kind, primitives) in enumerate(sheets or [("lead", [])], start=1):
         primitives = with_furniture(primitives, style, route, frame, number, total, entries, floors)
         findings: list[Reason] = []
@@ -229,9 +240,10 @@ def render_composition(
             Page(
                 n=number,
                 role="body",
-                section=template.section,
+                section="watch" if route.desk_id == "watching" else template.section,
+                stock=route.desk_id == "watching" or template.stock,
+                palette=watch_palette if route.desk_id == "watching" else None,
                 slack_px=template.slack_px,
-                stock=True,
                 primitives=primitives,
                 air=number == 1,
                 finding=(

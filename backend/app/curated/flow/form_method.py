@@ -114,11 +114,11 @@ def arrange(
     first = groups[0][1][0] if groups else None
     narrow = frame.width_px < 500
     wide = bool(first and ground_of(first).picture is not None)
-    if count >= 9:
+    if count >= floor_of(floors, "wall_min", 9):
         code, lead, wall = "art.wall_index", 2 if narrow else 3, 3
-    elif not wide and count <= 4:
+    elif not wide and count <= floor_of(floors, "poster_max", 4):
         code, lead, wall = "art.poster_field", min(count, 2 if narrow else 3), 2
-    elif count <= 4:
+    elif count <= floor_of(floors, "poster_max", 4):
         code, lead, wall = "art.sky_poster", min(count, 2 if narrow else 3), 2
     else:
         code, lead, wall = "art.sky_bands", 2 if narrow else 3, 3
