@@ -407,14 +407,16 @@ def stamp_recipe(
     opener = pages[0].n
     filled = False
     _give_back_crops(plan.pages, recipe, facts, route, findings)
-    label = next(
-        (
-            value.labels.get(direction.kicker.code)
-            for value in style.tokens.form.root.values()
-            if direction.kicker.code in value.labels
-        ),
-        None,
-    )
+    label = style.labels.get(f"form.kicker.{direction.kicker.code}")
+    if label is None:
+        label = next(
+            (
+                value.labels.get(direction.kicker.code)
+                for value in style.tokens.form.root.values()
+                if direction.kicker.code in value.labels
+            ),
+            None,
+        )
     stamped: list[Page] = []
     for page in plan.pages:
         primitives = list(page.primitives)

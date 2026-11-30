@@ -198,7 +198,11 @@ def body_items(
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
             capacity = of(block.picture).capacity if block.picture is not None else None
-            honest = capacity is not None and capacity.px_w is not None and capacity.px_h is not None
+            honest = (
+                capacity is not None
+                and capacity.px_w is not None
+                and capacity.px_h is not None
+            )
             if block.picture is not None and honest and _first_use(drawn, block.picture):
                 if before == twenty_four:
                     items.append(gap(before))

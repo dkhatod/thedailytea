@@ -119,6 +119,32 @@ def page_crop(
     )
 
 
+
+def dead_area(plan: dict[str, Any]) -> list[str]:
+    """Pages that leave more than a quarter of their body box empty, last page exempt."""
+    frame = next(
+        (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
+    )
+    if frame is None:
+        return []
+    top, foot = frame.margin_top_px, frame.height_px - frame.margin_bottom_px
+    room = foot - top
+    if room <= 0:
+        return []
+    pages = plan.get("pages", [])
+    hollow: list[str] = []
+    for page in pages[:-1]:
+        ink = [
+            primitive.get("y_px", 0) + primitive.get("h_px", 0)
+            for primitive in page.get("primitives", [])
+            if primitive.get("role") != "folio" and primitive.get("y_px", 0) < foot - 30
+        ]
+        bottom = max(ink, default=top)
+        dead = (foot - bottom) / room
+        if dead > 0.25:
+            hollow.append(f"p{page.get('n', 0)} {dead:.0%} empty")
+    return hollow
+
 def check_rows(
     plan: dict[str, Any], dark_plane: dict[str, str] | None = None
 ) -> list[dict[str, Any]]:
@@ -127,6 +153,7 @@ def check_rows(
     `dark_plane` comes from style data: the one department allowed a dark ground and the
     accent that belongs to it. A cover, contents, Reading or More page gets no exemption.
     """
+    hollow = dead_area(plan)
     palette = Palette.model_validate(plan["palette"])
     worst = 21.0
     below: list[str] = []
@@ -224,6 +251,11 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "dead_area",
+            "status": "FAIL" if hollow else "PASS",
+            "detail": ", ".join(hollow[:4]) if hollow else "no hollow page",
         },
         {
             "check": "story_once",

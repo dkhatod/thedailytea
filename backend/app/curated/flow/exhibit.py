@@ -451,7 +451,7 @@ def story_head(
         )
     top = height_of(words) + style.tokens.spacing_px[2]
     room = _page_room_px(style, width_px)
-    # A story's own headline already stands over its plate; a `[1–3]` register would
+    # A story's own headline already stands over its plate; a `[1-3]` register would
     # repeat it and give the pictures no name of their own. No key row, no key gap.
     key_gap = 0
     _, natural = plate(style, cuts, exhibit, width_px, top_px=top)
@@ -476,7 +476,7 @@ def story_head(
             budget = min(natural, room - key_gap)
             if budget < PLATE_MIN_PX:
                 raise ExhibitPlateTooTall("the lead's keyed picture plate cannot fit a fresh page")
-    frames, height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
+    frames, _height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
     return [*words, *frames]
 
 
