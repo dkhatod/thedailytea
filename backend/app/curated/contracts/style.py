@@ -41,6 +41,7 @@ from .common import (
     SchemaVersion,
     TypePx,
 )
+from .eligibility import EligibilityRules
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
@@ -552,6 +553,8 @@ class Style(CuratedModel):
     #: The edition's flatplan numbers and designed turns. Absent means no Score record.
     score: ScoreSpec | None = None
     release_batches: ReleaseRules
+    #: Source-specific lead and hero refusals, stated as style data.
+    eligibility: EligibilityRules = Field(default_factory=EligibilityRules)
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

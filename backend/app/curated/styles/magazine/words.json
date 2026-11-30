@@ -219,7 +219,16 @@
     "more.continuation.lead_max_px": "150",
     "more.head.lead_px": "6",
     "more.head.above_px": "24",
-    "cover.kicker": "Lead · {desk} · {page}"
+    "cover.kicker": "Lead · {desk} · {page}",
+    "watch.desk": "Watching · Anime · {shows} {show_word} · {episodes} {episode_word}",
+    "watch.desk.show.one": "show",
+    "watch.desk.show.many": "shows",
+    "watch.desk.episode.one": "episode",
+    "watch.desk.episode.many": "episodes",
+    "watch.list.head": "Watching",
+    "watch.list.count": "{count} to watch",
+    "watch.list.number": "{number:02d}",
+    "watch.list.minutes": "{minutes} min"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -545,6 +554,18 @@
     "art.score_hue_refused": {
       "says": "The day's hue was refused because {why}; the house accent stands.",
       "control": "A hue was solved."
+    },
+    "editor.lead_refused": {
+      "says": "The editor kept this {form} item as a row instead of giving it the lead.",
+      "control": "The reader asks to feature this source."
+    },
+    "eligibility.not_aired": {
+      "says": "This card is not an aired episode, so the paper keeps it out of features and hero slots.",
+      "control": "The card states an aired episode."
+    },
+    "editor.hero_picture_refused": {
+      "says": "The story runs, but its art is {refusal}, so the paper keeps that picture off the cover and the hero slots.",
+      "control": "The editor accepts the picture."
     },
     "editor.lead_eligible": {
       "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes; art affordance {art_capacity} makes its alcove score {score}.",

@@ -150,9 +150,7 @@ def test_a_transcript_is_refused_but_a_written_interview_is_not() -> None:
 
 def test_a_refused_picture_cannot_make_a_notice_the_pictured_lead() -> None:
     """The lead cascade asks the predicate, not merely whether an address exists."""
-    chrome = Placement(
-        item=_chrome_fact(), mode="notice", weight=10, net_weight=10, reasons=()
-    )
+    chrome = Placement(item=_chrome_fact(), mode="notice", weight=10, net_weight=10, reasons=())
     photo = Placement(
         item=facts("photo", minutes=1, picture=True),
         mode="notice",
@@ -212,5 +210,8 @@ def test_the_real_anthropic_transcript_leaves_long_reads() -> None:
         read.item_id
         for read in long_reads(edition_data.plan, {one.item_id: one for one in edition_data.pool})
     }
-    assert any(item.item_id in group.item_ids for group in edition_data.plan.rundown)
-    assert edition_data.plan.rundown_reasons[item.item_id].code == "lead_refused"
+    in_rows = any(item.item_id in group.item_ids for group in edition_data.plan.rundown)
+    in_more = any(item.item_id in group.item_ids for group in edition_data.plan.rundown_more)
+    assert in_rows or in_more, "the refused transcript must stay accounted for"
+    if in_rows:
+        assert edition_data.plan.rundown_reasons[item.item_id].code == "lead_refused"

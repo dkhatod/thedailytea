@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Mode, Reason
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
 
@@ -83,6 +84,7 @@ def select(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
+    eligibility: EligibilityRules | None = None,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -115,7 +117,7 @@ def select(
     candidates = [
         item
         for item in edition.pool
-        if eligibility_of(item).eligible  # a transcript is never a reading-page feature
+        if eligibility_of(item, eligibility).eligible  # a style row or form may refuse
         and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
         and eligible(item, edition)
         and can_feature(item, cut_rule)
@@ -153,7 +155,12 @@ def select(
         _lower_scores(candidates, item, carried)
     if not chosen and fallback:
         chosen = _one_brief(
-            edition, sitting, coverage=coverage, cadence=table, cut_rule=cut_rule
+            edition,
+            sitting,
+            coverage=coverage,
+            cadence=table,
+            cut_rule=cut_rule,
+            eligibility=eligibility,
         )
     return chosen
 
@@ -165,6 +172,7 @@ def _one_brief(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
+    eligibility: EligibilityRules | None = None,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 
@@ -178,7 +186,7 @@ def _one_brief(
     printable = [
         item
         for item in edition.pool
-        if eligibility_of(item).eligible  # the form rule holds on the one-brief fallback too
+        if eligibility_of(item, eligibility).eligible  # the same rule holds on fallback
         and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
         and eligible(item, edition)
         and may_print(item)

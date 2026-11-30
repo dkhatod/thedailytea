@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, recorded_refusal
 from app.curated.contracts.form import form_of
 
@@ -34,13 +35,28 @@ class Eligibility:
     reason: Reason | None
 
 
-def eligibility_of(item: ItemFacts) -> Eligibility:
-    """The one verdict, from recorded facts: a form first, then the picture's refusal.
+def eligibility_of(item: ItemFacts, rules: EligibilityRules | None = None) -> Eligibility:
+    """The one verdict, from recorded facts: a style row, a form, then the picture.
+
+    The style row speaks for a source the owner limited to aired episodes. It
+    refuses both the feature and the hero, with one structured reason; the item
+    may still be counted in More.
 
     A transcript states the form that withheld a feature. A refused still states the code
     the picture desk recorded; the story keeps its place in the paper. The two verdicts
     carry one reason each, so no caller has to invent a sentence.
     """
+    stated = (rules or EligibilityRules()).for_item(item)
+    if stated is not None:
+        return Eligibility(
+            eligible=stated.eligible,
+            picture_ok=stated.picture_ok,
+            reason=Reason(
+                kind="limit",
+                code=stated.code,
+                params={"source": item.source_name or "", "shape": item.shape},
+            ),
+        )
     if form_of(item) == "transcript":
         # The commerce exception is the editor's form refusal; a conversation from a
         # show is the same decision with another form, not a new reason vocabulary.

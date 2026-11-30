@@ -22,6 +22,7 @@ from app.curated.contracts.editorial import (
     Feature,
     Inputs,
 )
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
@@ -94,6 +95,7 @@ def make_plan(
         raise EditError("new compositions require facts schema version 3")
     if edition.facts_version == SCHEMA_VERSION and edition.preset.articles == "preview":
         raise PreviewPresetRefused("schema 5 refuses articles='preview'")
+    rules = style.eligibility if style is not None else EligibilityRules()
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 
@@ -103,17 +105,19 @@ def make_plan(
                 cut_rule=cut_rule,
                 words_per_minute=words_per_minute,
                 lead_override=lead_override,
+                eligibility=rules,
             ),
             edition,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
             style=style,
             route_override=route_override,
+            eligibility=rules,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
-    features = select(edition, cadence=table, cut_rule=cut_rule)
+    features = select(edition, cadence=table, cut_rule=cut_rule, eligibility=rules)
     # The lead is chosen from pre-cut features: a cut can never elect the item it lengths.
-    pre_lead = eligible_leads(features)[0].item_id if features else None
+    pre_lead = eligible_leads(features, rules)[0].item_id if features else None
     cuts, refused, kept = _cut_features(
         features,
         cut_rule=cut_rule,
@@ -121,7 +125,7 @@ def make_plan(
         lead_id=pre_lead or "",
         no_fit_ids=no_fit_ids,
     )
-    lead = eligible_leads(kept)[0].item_id if kept else None
+    lead = eligible_leads(kept, rules)[0].item_id if kept else None
     lead_reason: Reason | None = None
     if lead is not None and lead != pre_lead:
         # One bounded recut: the two roles change once, after demotions, never in a loop.
@@ -134,7 +138,7 @@ def make_plan(
             from_lead=pre_lead or "",
             to_lead=lead,
         )
-        lead = eligible_leads(kept)[0].item_id if kept else None
+        lead = eligible_leads(kept, rules)[0].item_id if kept else None
         lead_reason = (
             Reason(
                 kind="editor",
@@ -148,16 +152,28 @@ def make_plan(
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
         return _with_direction(
-            _rundown_edition(edition, grouped, words_per_minute, cadence=table, refused=refused),
+            _rundown_edition(
+                edition,
+                grouped,
+                words_per_minute,
+                cadence=table,
+                refused=refused,
+                eligibility=rules,
+            ),
             edition,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
             style=style,
             route_override=route_override,
+            eligibility=rules,
         )
     if lead_override is not None:
         chosen = next(
-            (choice for choice in eligible_leads(features) if choice.item_id == lead_override),
+            (
+                choice
+                for choice in eligible_leads(features, rules)
+                if choice.item_id == lead_override
+            ),
             None,
         )
         if chosen is None:
@@ -168,7 +184,9 @@ def make_plan(
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
-    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=table)
+    groups, more = capped_rows(
+        full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=table, eligibility=rules
+    )
     sums = totals(features, words_per_minute=words_per_minute)
     row_ids = {item for group in groups for item in group.item_ids}
     refused = {key: reason for key, reason in refused.items() if key in row_ids}
@@ -193,7 +211,7 @@ def make_plan(
         rundown=groups,
         rundown_more=more,
         coming_up=grouped,
-        rundown_reasons={**row_reasons(edition, groups), **refused},
+        rundown_reasons={**row_reasons(edition, groups, rules), **refused},
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
     )
@@ -204,6 +222,7 @@ def make_plan(
         words_per_minute=words_per_minute,
         style=style,
         route_override=route_override,
+        eligibility=rules,
     )
 
 
@@ -278,6 +297,7 @@ def _with_direction(
     words_per_minute: int = 238,
     style: Style | None = None,
     route_override: RouteDecision | None = None,
+    eligibility: EligibilityRules | None = None,
 ) -> EditorialPlan:
     """Attach the edition's one art direction, and the per-item craft reasons.
 
@@ -311,15 +331,15 @@ def _with_direction(
     ]
     plan = plan.model_copy(update={"features": features})
     run = text_run(plan, facts)
-    paced = set(paced_items(plan, facts))
-    pull = pacing(plan, facts)
+    paced = set(paced_items(plan, facts, eligibility))
+    pull = pacing(plan, facts, eligibility)
     owned = {"art.long_read", "art.long_read_refused"}
     features = [
         feature.model_copy(
             update={
                 "reasons": [
                     *(reason for reason in feature.reasons if reason.code not in owned),
-                    long_read_reason(plan, facts, feature.item_id),
+                    long_read_reason(plan, facts, feature.item_id, eligibility),
                 ],
                 "pull": pull.get(feature.item_id),
             }
@@ -425,6 +445,7 @@ def _rundown_edition(
     words_per_minute: int = 238,
     cadence: Mapping[str, int] | None = None,
     refused: Mapping[str, Reason] | None = None,
+    eligibility: EligibilityRules | None = None,
 ) -> EditorialPlan:
     """A day with nothing to feature: a cover, and every item as a rundown row.
 
@@ -436,7 +457,14 @@ def _rundown_edition(
     (`contracts.editorial.EditorialPlan.kind`).
     """
     full = rundown(edition.pool, [], [], coming_up)
-    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=cadence)
+    groups, more = capped_rows(
+        full,
+        edition.pool,
+        edition,
+        cap=RUNDOWN_ROWS,
+        cadence=cadence,
+        eligibility=eligibility,
+    )
     rows = sum(len(group.item_ids) for group in groups)
     spent = row_minutes(edition.pool, groups)
     if rows < 1:
@@ -458,7 +486,7 @@ def _rundown_edition(
         rundown=groups,
         rundown_more=more,
         coming_up=list(coming_up),
-        rundown_reasons={**row_reasons(edition, groups), **(refused or {})},
+        rundown_reasons={**row_reasons(edition, groups, eligibility), **(refused or {})},
         extent=Extent(
             read=spent.get("read", 0),
             watch=spent.get("watch", 0),

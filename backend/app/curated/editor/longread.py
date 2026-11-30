@@ -22,6 +22,7 @@ from app.curated.contracts.editorial import (
     EditorialPlan,
     PullQuote,
 )
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.facts.form import judge_form
 from app.curated.facts.quotables import Quotable, quotables
@@ -93,7 +94,11 @@ def prints_full(plan: EditorialPlan, item_id: str) -> bool:
     return False
 
 
-def long_reads(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[LongRead, ...]:
+def long_reads(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    eligibility: EligibilityRules | None = None,
+) -> tuple[LongRead, ...]:
     """Every printed full article long enough to be paced from inside, in reading order.
 
     Decision 23 is craft, not a rare move: EVERY long article is paced, so this is a rule
@@ -107,7 +112,7 @@ def long_reads(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[Lon
         item = facts.get(item_id)
         if item is None or modes.get(item_id) != "full" or item.text_extent != "full":
             continue
-        if not eligibility_of(item).eligible or is_commerce(item):
+        if not eligibility_of(item, eligibility).eligible or is_commerce(item):
             continue
         if not prints_full(plan, item_id):
             continue
@@ -133,10 +138,13 @@ def long_reads(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[Lon
 
 
 def long_read_of(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_id: str
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    item_id: str,
+    eligibility: EligibilityRules | None = None,
 ) -> LongRead | None:
     """The pacing this article earned, or None. Flow reads it; the editor decided it."""
-    for read in long_reads(plan, facts):
+    for read in long_reads(plan, facts, eligibility):
         if read.item_id == item_id:
             return read
     return None
@@ -200,7 +208,11 @@ def pull_quote_of(item: ItemFacts, quote: Quotable, *, at_words: int) -> PullQuo
     )
 
 
-def pacing(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, PullQuote]:
+def pacing(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    eligibility: EligibilityRules | None = None,
+) -> dict[str, PullQuote]:
     """The pull-quote each paced article's feature carries, keyed by item id.
 
     Flow never calls the editor: the editor decides here, the plan states the decision on
@@ -208,7 +220,7 @@ def pacing(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, Pul
     quotation carries no entry, and its reason states `pull_words: 0`.
     """
     out: dict[str, PullQuote] = {}
-    for read in long_reads(plan, facts):
+    for read in long_reads(plan, facts, eligibility):
         if read.pull is None:
             continue
         out[read.item_id] = pull_quote_of(
@@ -232,7 +244,12 @@ def item_pictures(item: ItemFacts) -> tuple[Picture, ...]:
     return tuple(found)
 
 
-def long_read_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_id: str) -> Reason:
+def long_read_reason(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    item_id: str,
+    eligibility: EligibilityRules | None = None,
+) -> Reason:
     """The per-item reason for one printed article the paper could pace (decision 23).
 
     CRAFT is not a bold move, so the decision lives on the item, not in `ArtDirection`: the
@@ -242,7 +259,7 @@ def long_read_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_i
     (`no_printable_form`, decision 17).
     """
     item = facts[item_id]
-    verdict = eligibility_of(item)
+    verdict = eligibility_of(item, eligibility)
     words = body_words(item)
     if verdict.reason is not None and not verdict.eligible:
         # The one editor rule: a conversation from a show is never a reading page.
@@ -260,7 +277,7 @@ def long_read_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_i
             code="art.long_read_refused",
             params={"words": words, "need_words": LONG_READ_WORDS},
         )
-    for read in long_reads(plan, facts):
+    for read in long_reads(plan, facts, eligibility):
         if read.item_id != item_id:
             continue
         # The style's sentence reads exactly these three numbers. Where the words stand is
@@ -280,7 +297,11 @@ def long_read_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], item_i
     )
 
 
-def paced_items(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[str, ...]:
+def paced_items(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    eligibility: EligibilityRules | None = None,
+) -> tuple[str, ...]:
     """Every printed full article the paper may pace, in reading order: the reason's domain."""
     modes = {feature.item_id: feature.mode for feature in plan.features}
     return tuple(

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
 from app.curated.contracts.score import art_capacity
@@ -140,7 +141,11 @@ def rundown(
     return groups
 
 
-def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, Reason]:
+def row_reasons(
+    edition: Edition,
+    groups: Sequence[RundownGroup],
+    eligibility: EligibilityRules | None = None,
+) -> dict[str, Reason]:
     """Why a held-back rundown row is a row: the fact the paper could not trust.
 
     A rundown row normally needs no reason: it is there because the edition ran out of
@@ -158,7 +163,7 @@ def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, R
             item = by_id.get(item_id)
             if item is None:
                 continue
-            verdict = eligibility_of(item)
+            verdict = eligibility_of(item, eligibility)
             if form_of(item) == "commerce":
                 # The editor's form rule: a deals post stays a row and names why.
                 found[item_id] = Reason(
@@ -185,6 +190,7 @@ def capped_rows(
     *,
     cap: int,
     cadence: Mapping[str, int] | None = None,
+    eligibility: EligibilityRules | None = None,
 ) -> tuple[list[RundownGroup], list[RundownMore]]:
     """The rundown cut to `cap` rows, and one line per source for the rest (owner §8.0).
 
@@ -217,7 +223,7 @@ def capped_rows(
     refused = [
         item_id
         for item_id in flat
-        if (verdict := eligibility_of(by_id[item_id])).reason is not None
+        if (verdict := eligibility_of(by_id[item_id], eligibility)).reason is not None
         and not verdict.eligible
     ][: max(cap, 0)]
     kept = set(refused)
@@ -302,7 +308,9 @@ class LeadChoice:
     reason: Reason
 
 
-def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
+def eligible_leads(
+    placements: Sequence[Placement], eligibility: EligibilityRules | None = None
+) -> tuple[LeadChoice, ...]:
     """Every placement the lead cascade would consider, in alcove-score order.
 
     Length does not decide the lead (owner decision 4, amendment 10). When a day
@@ -325,13 +333,15 @@ def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
     if reading or noticed:
         pool, rule = reading + noticed, "reading_or_marked"
     elif any(
-        placement.item.picture is not None and eligibility_of(placement.item).picture_ok
+        placement.item.picture is not None
+        and eligibility_of(placement.item, eligibility).picture_ok
         for placement in placements
     ):
         pool = [
             placement
             for placement in placements
-            if placement.item.picture is not None and eligibility_of(placement.item).picture_ok
+            if placement.item.picture is not None
+            and eligibility_of(placement.item, eligibility).picture_ok
         ]
         rule = "pictured_notice"
     else:

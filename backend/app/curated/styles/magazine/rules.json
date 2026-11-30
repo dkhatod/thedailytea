@@ -411,5 +411,16 @@
     "cast_max_lines": 2,
     "cast_max_lines_phone": 4,
     "headline_max_lines": 3
+  },
+  "eligibility": {
+    "rules": [
+      {
+        "source_name": "AniList",
+        "requires_episode": true,
+        "code": "eligibility.not_aired",
+        "eligible": false,
+        "picture_ok": false
+      }
+    ]
   }
 }

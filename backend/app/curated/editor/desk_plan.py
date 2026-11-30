@@ -18,6 +18,7 @@ from app.curated.contracts.editorial import (
     RundownGroup,
     RundownMore,
 )
+from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words
 
@@ -72,6 +73,7 @@ def _select_desks(
     words_per_minute: int,
     coverage: Mapping[str, int],
     lead_override: str | None = None,
+    eligibility: EligibilityRules | None = None,
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
 
@@ -81,11 +83,11 @@ def _select_desks(
     sitting = SITTING_MINUTES[edition.preset.time]
     # §14.4: room weights, the clamped day factor and the 60% cap decide the shares.
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
-    all_features = select(edition, coverage=coverage, cut_rule=cut_rule)
+    all_features = select(edition, coverage=coverage, cut_rule=cut_rule, eligibility=eligibility)
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
-    choices = eligible_leads(all_features)
+    choices = eligible_leads(all_features, eligibility)
     lead_id = choices[0].item_id
     if lead_override is not None:
         # A judge's lead must be a feature this desk selection can print. The cap in
@@ -99,6 +101,7 @@ def _select_desks(
                     replace(edition, pool=[item]),
                     coverage=coverage,
                     cut_rule=cut_rule,
+                    eligibility=eligibility,
                 )
                 if item is not None
                 else []
@@ -139,6 +142,7 @@ def _select_desks(
             penalties=variety_penalties(chosen, candidates),
             coverage=coverage,
             cut_rule=cut_rule,
+            eligibility=eligibility,
         )
         chosen.extend(selected)
         spent[desk] += sum(read_cost(p.item, p.mode) for p in selected)
@@ -164,6 +168,7 @@ def _select_desks(
                 penalties=variety_penalties(chosen, pool),
                 coverage=coverage,
                 cut_rule=cut_rule,
+                eligibility=eligibility,
             )
             if options and (
                 options[0].mode != "notice"
@@ -250,6 +255,7 @@ def make_desk_plan(
     cut_rule: CutRule,
     words_per_minute: int = 238,
     lead_override: str | None = None,
+    eligibility: EligibilityRules | None = None,
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""
     from .plan import _feature, _inputs
@@ -278,6 +284,7 @@ def make_desk_plan(
         words_per_minute=words_per_minute,
         coverage=prepared.coverage,
         lead_override=lead_override,
+        eligibility=eligibility,
     )
     feature_ids = [placement.item.item_id for placement in features]
     also_by_feature, whole_stories, story_more = prepared.lines_for(feature_ids)
@@ -295,7 +302,9 @@ def make_desk_plan(
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
     full = rundown(kept_pool, features, pairs, coming)
-    groups, raw_more = capped_rows(full, kept_pool, selection, cap=RUNDOWN_ROWS)
+    groups, raw_more = capped_rows(
+        full, kept_pool, selection, cap=RUNDOWN_ROWS, eligibility=eligibility
+    )
     groups, dropped_briefs, brief_caps = capped_briefs(groups, kept_pool, membership, shares)
     by_id = {item.item_id: item for item in edition.pool}
     row_ids = [item_id for group in groups for item_id in group.item_ids]
@@ -487,7 +496,7 @@ def make_desk_plan(
         rundown=groups,
         rundown_more=more,
         coming_up=coming,
-        rundown_reasons=row_reasons(edition, groups),
+        rundown_reasons=row_reasons(edition, groups, eligibility),
         desks=desks,
         desk_reasons={i: match[1] for i, match in matches.items()},
         extent=extent.model_copy(update={"read": ledger.number("edition.read").value}),
