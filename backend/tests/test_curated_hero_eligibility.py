@@ -197,3 +197,5 @@ def test_the_real_anthropic_transcript_leaves_long_reads() -> None:
         read.item_id
         for read in long_reads(edition_data.plan, {one.item_id: one for one in edition_data.pool})
     }
+    assert any(item.item_id in group.item_ids for group in edition_data.plan.rundown)
+    assert edition_data.plan.rundown_reasons[item.item_id].code == "lead_refused"

@@ -413,8 +413,8 @@ UNTOUCHED_FRONT = {
     "fullstory-2026-11-16-desks/phone": "3a213644f137e0cb",  # hero eligibility
     "heavy-2026-11-14-desks/a4": "afc257a70a489231",  # hero eligibility
     "heavy-2026-11-14-desks/phone": "9cda3e681d4a6c21",  # hero eligibility
-    "live-2026-11-16-desks/a4": "7ff41e598fc0a087",  # hero eligibility
-    "live-2026-11-16-desks/phone": "0c1840686433a99e",  # hero eligibility
+    "live-2026-11-16-desks/a4": "9a59db728f584ad9",  # hero eligibility + More row
+    "live-2026-11-16-desks/phone": "52af59f789c48529",  # hero eligibility + More row
     "watching-2026-11-15-desks/a4": "b4a7231153c83605",  # amendments 20/21
     "watching-2026-11-15-desks/phone": "b5216f53a6c53e36",  # amendments 20/21
 }

@@ -210,8 +210,21 @@ def capped_rows(
         for item_id in flat
     }
     order = {item_id: index for index, item_id in enumerate(flat)}
-    kept = set(
-        sorted(flat, key=lambda item_id: (-weights[item_id], order[item_id]))[: max(cap, 0)]
+    # A form the editor refused from the reading pages is the reason this item is a row.
+    # Keep it as a row when the cap cuts the rundown: a source line in More would lose
+    # both the title and the reason the reader is owed.
+    refused = [
+        item_id
+        for item_id in flat
+        if (verdict := eligibility_of(by_id[item_id])).reason is not None
+        and not verdict.eligible
+    ][: max(cap, 0)]
+    kept = set(refused)
+    kept.update(
+        sorted(
+            (item_id for item_id in flat if item_id not in kept),
+            key=lambda item_id: (-weights[item_id], order[item_id]),
+        )[: max(cap - len(kept), 0)]
     )
     trimmed = [
         RundownGroup(
