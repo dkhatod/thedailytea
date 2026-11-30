@@ -17,6 +17,7 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
+from app.curated.contracts.titles import title_key
 
 from .keyed import Keyed, keyed
 
@@ -74,6 +75,10 @@ def item_words(
     """
     creator = facts.creator.name
     source = source_display_name(facts) or ""
+    submitter = style.labels.get("credit.submitter_prefix", "")
+    if source and submitter and facts.creator.creator_id.startswith(submitter):
+        # A source's submitter is not the publisher: the paper credits the source.
+        creator = source
     # A handle is not a byline: the style names the shape, so a desk can change it.
     handle = style.labels.get("credit.handle_shape")
     if handle and creator and re.fullmatch(handle, creator):
@@ -81,11 +86,14 @@ def item_words(
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"
+    deck = facts.deck or ""
+    if deck and title_key(deck) == title_key(facts.title):
+        deck = facts.brief or ""
     return {
         "item.title": facts.title,
         "item.creator": creator,
         "item.outlet": source,
-        "item.deck": facts.deck or "",
+        "item.deck": deck,
         "item.description": _description(facts),
         "item.series": facts.series or "",
         "item.length": length_label(style, facts, ledger),
@@ -94,7 +102,7 @@ def item_words(
         "item.episode": str(facts.episode) if facts.episode is not None else "",
         "item.of": str(facts.of) if facts.of is not None else "",
         "item.place": facts.place or "",
-        "item.brief": facts.deck or _description(facts),
+        "item.brief": facts.brief or deck or _description(facts),
         "item.source": source or facts.creator.name,
     }
 

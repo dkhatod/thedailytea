@@ -474,18 +474,22 @@ def _picture(
     """
     picture = _context_picture(ctx)
     capacity = of(picture).capacity if picture is not None else None
+    unmeasured = (
+        capacity is None or capacity.px_w is None or capacity.px_h is None
+    )
+    slot_px = primitive.max_px if primitive.max_px is not None else w_px
+    thumbnail_px = float(style.labels["picture.thumbnail_max_px"])
     if (
         picture is None
         or of(picture).affordance.refusal == "missing_file"
         or not (picture.url or "").strip()
-        or capacity is None
-        or capacity.px_w is None
-        or capacity.px_h is None
+        or (unmeasured and slot_px > thumbnail_px)
     ):
         # Ingest stated that the file could not be fetched or was refused (DK0402's
         # `Picture.missing`), or the picture is a label and a colour with no file at all (a
-        # fixture cover's placeholder). A frame that never fills is worse than the space: a
-        # box drawn empty is a defect (plan §8.0, the owner's rule).
+        # fixture cover's placeholder). A big frame that never fills is worse than the
+        # space: a box drawn empty is a defect (plan §8.0). A More thumbnail has its own
+        # small, stated slot and may print from a file whose pixels were never measured.
         return None
     shrink = _shrink_for(style, primitive, picture)
     width = picture_width(style, primitive, ctx, w_px, shrink)

@@ -263,3 +263,26 @@ def test_a_story_printed_twice_on_body_pages_is_an_error() -> None:
     document["pages"][3]["primitives"].pop()
     rows = {row["check"]: row for row in check_rows(document)}
     assert rows["story_once"]["status"] == "PASS"
+
+
+def test_a_hollow_page_fails_the_dead_area_check() -> None:
+    """Only the paper's last page may leave more than a quarter of its body empty."""
+    document = plan_document()
+    document["frame_id"] = "a4"
+    document["pages"] = [document["pages"][0], document["pages"][-1]]
+    document["pages"][0]["primitives"] = [
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "size_px": 15.0,
+            "y_px": 74,
+            "h_px": 40,
+            "lines": [{"text": "One line", "width_px": 60}],
+        }
+    ]
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["dead_area"]["status"] == "FAIL"
+    document["pages"][0]["primitives"][0]["h_px"] = 850
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["dead_area"]["status"] == "PASS"

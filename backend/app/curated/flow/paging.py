@@ -75,7 +75,13 @@ def place(pour, section, *, last: bool = False) -> None:
     # live-desks 0.250 -> 0.222, dominance rows 20 -> 22 and run rows 18 -> 20: the shared page
     # breaks the heavy/light alternation the spreads were measured for. Measured, not wired;
     # the numbers are in `harness-local/agent-workflow/evidence/dk0406/handoff.md`.
-    if pour.page.y > pour.top and pour.bottom - pour.page.y - reserve < body_px * 0.5:
+    deepest = max((one.y_px + one.h_px for one in pour.page.primitives), default=pour.top)
+    hollow = (pour.bottom - deepest) / body_px > 0.25
+    if (
+        not hollow
+        and pour.page.y > pour.top
+        and pour.bottom - pour.page.y - reserve < body_px * 0.5
+    ):
         pour.open_page()
     pour._begin(section)
     tries = 0
