@@ -6,6 +6,8 @@ same keyed body figure, and that rule is about pricing, not about column geometr
 
 from __future__ import annotations
 
+import re
+
 from app.curated.contracts.editorial import (
     EditorialPlan,
     Ledger,
@@ -71,6 +73,10 @@ def item_words(
     of the features, so the printed row must say what kind of thing it is.
     """
     creator = facts.creator.name
+    # A handle is not a byline: the style names the shape, so a desk can change it.
+    handle = style.labels.get("credit.handle_shape")
+    if handle and creator and re.fullmatch(handle, creator):
+        creator = ""
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"

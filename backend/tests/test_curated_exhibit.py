@@ -16,7 +16,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
 from app.curated.flow import sections
 from app.curated.flow.book import compose
-from app.curated.flow.exhibit import suite_exhibit, suite_head
+from app.curated.flow.exhibit import Exhibit, suite_exhibit, suite_head
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
@@ -123,18 +123,24 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
     assert lead_section.finding.params == {"trigger": "story", "images": 3}
 
 
-def test_a_creator_suite_prints_a_plate_and_a_keyed_index() -> None:
-    """Trigger B: three pictured items of one creator, and the register that names them.
+def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy() -> None:
+    """Trigger B: three stories, one row, one lead by honest pixel capacity.
 
-    No text stands between the frames: the titles and lengths print in the register under
-    the plate, one line each, with the badge number that matches the picture.
+    The story with the widest stated pixels takes the large frame and display title. The
+    two subordinate units keep their own headlines and minutes. No badge or `[n]` key
+    stands in for a headline, and every picture shares its story's group with its title.
     """
     facts = dict(load_facts())
     ids = [feature.item_id for feature in _plan("reading").features[:3]]
-    for number, item_id in enumerate(ids, start=1):
+    capacities = [(1800, 1200), (900, 600), (600, 400)]
+    for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
+        picture = _picture(number)
+        picture = picture.model_copy(
+            update={"facts": picture.facts.model_copy(update={"capacity": picture.facts.capacity.model_copy(update={"px_w": width, "px_h": height})})}
+        )
         facts[item_id] = facts[item_id].model_copy(
             update={
-                "picture": _picture(number),
+                "picture": picture,
                 "creator": Creator(creator_id="one-maker", name="One Maker"),
             }
         )
@@ -143,20 +149,25 @@ def test_a_creator_suite_prints_a_plate_and_a_keyed_index() -> None:
     assert exhibit.trigger == "creator"
     assert exhibit.item_ids == tuple(ids)
 
-    head = suite_head(STYLE, cuts(), exhibit, facts, FRAME.content_px)
+    head = suite_head(STYLE, cuts(), exhibit, facts, FRAME.content_px, desk_id="news")
     pictures = [part for part in head if part.type == "picture"]
-    assert [part.w_px for part in pictures] == [422, 212, 212]
-    bottom = max(part.y_px for part in head if part.type == "rule")
-    between = [part.lines[0].text for part in head if part.type == "text" and part.y_px < bottom]
-    assert between == ["1", "2", "3"]
-    index = [
-        part.lines[0].text for part in head if part.type == "text" and part.item_id in set(ids)
-    ]
-    assert len(index) == 3
-    assert index[0].startswith("[1] ")
-    assert index[1].startswith("[2] ")
-    assert index[2].startswith("[3] ")
-    assert all(part.group_id for part in pictures)
+    assert [part.item_id for part in pictures] == [ids[0], ids[1], ids[2]]
+    assert pictures[0].w_px > pictures[1].w_px
+    assert pictures[1].w_px == pictures[2].w_px
+    assert pictures[0].x_px < pictures[1].x_px < pictures[2].x_px
+    titles = [part for part in head if part.type == "text" and part.role == "title"]
+    assert {part.item_id for part in titles} == set(ids)
+    for item_id in ids:
+        own = [part for part in head if part.item_id == item_id]
+        assert any(part.type == "picture" for part in own)
+        assert any(part.type == "text" and part.role == "title" for part in own)
+        assert {part.group_id for part in own} == {f"rundown:desk:news:{item_id}"}
+    words = " ".join(
+        line.text for part in head if part.type == "text" for line in part.lines
+    )
+    assert "[1]" not in words and "1" not in words.split()
+    assert "3 from One Maker" in words
+    assert any("min read" in line.text for part in head for line in part.lines)
 
 
 @pytest.mark.parametrize("edition", ["quiet", "nopix"])
@@ -246,8 +257,8 @@ def test_a_story_plate_keys_each_still_from_stated_facts() -> None:
     )
 
 
-def test_the_phone_linearizes_the_plate_in_reading_order() -> None:
-    """390 px: the anchor at the column's width, then the two details side by side, then keys."""
+def test_the_phone_keeps_each_story_bound_without_a_frame_for_a_pictureless_item() -> None:
+    """Phone: the lead owns its column; two subs sit below; no empty frame."""
     facts = dict(load_facts())
     ids = [feature.item_id for feature in _plan("reading").features[:3]]
     for number, item_id in enumerate(ids, start=1):
@@ -257,17 +268,74 @@ def test_the_phone_linearizes_the_plate_in_reading_order() -> None:
                 "creator": Creator(creator_id="one-maker", name="One Maker"),
             }
         )
-    exhibit = suite_exhibit(ids, facts)
-    assert exhibit is not None
+    # The third item's measured pixels are absent, the real heavy-14 case.
+    facts[ids[2]] = facts[ids[2]].model_copy(
+        update={"picture": None}
+    )
+    exhibit = Exhibit("creator", tuple(ids[:2]), tuple(facts[one].picture for one in ids[:2]))
     phone = next(one for one in STYLE.frames if one.frame_id == "phone")
 
-    head = suite_head(STYLE, cuts(), exhibit, facts, phone.content_px)
+    head = suite_head(STYLE, cuts(), exhibit, facts, phone.content_px, desk_id="news")
     pictures = [part for part in head if part.type == "picture"]
-    anchor, left, right = pictures
-    assert (anchor.x_px, anchor.w_px) == (0, phone.content_px)
-    assert left.y_px == anchor.y_px + anchor.height_px + 12
-    assert (left.x_px, right.x_px) == (0, left.w_px + 12)
-    assert left.y_px == right.y_px
-    plate_bottom = anchor.y_px + anchor.height_px + 12 + left.height_px
-    index = [part for part in head if part.type == "text" and part.item_id in set(ids)]
-    assert index and all(part.y_px > plate_bottom for part in index)
+    assert len(pictures) == 2
+    assert pictures[0].y_px < pictures[1].y_px
+    for item_id in exhibit.item_ids:
+        own = [part for part in head if part.item_id == item_id]
+        assert any(part.type == "text" and part.role == "title" for part in own)
+        assert {part.group_id for part in own} == {f"rundown:desk:news:{item_id}"}
+    assert not [part for part in head if part.type == "picture" and not part.src]
+
+    # A picture with no stated pixels prints no frame, even when the fact holds a URL.
+    facts[ids[1]] = facts[ids[1]].model_copy(
+        update={"picture": facts[ids[1]].picture.model_copy(
+            update={"facts": facts[ids[1]].picture.facts.model_copy(
+                update={"capacity": facts[ids[1]].picture.facts.capacity.model_copy(
+                    update={"px_w": None, "px_h": None}
+                )}
+            )}
+        )}
+    )
+    exhibit_no_pixels = Exhibit(
+        "creator", tuple(ids[:2]), tuple(facts[one].picture for one in ids[:2])
+    )
+    head = suite_head(
+        STYLE, cuts(), exhibit_no_pixels, facts, phone.content_px, desk_id="news"
+    )
+    assert [part.item_id for part in head if part.type == "picture"] == [ids[0]]
+
+
+def test_the_widest_honest_picture_leads_the_row_even_when_it_is_not_first() -> None:
+    """The row's reading order follows its hierarchy; the lead is a fact, not slot zero."""
+    facts = dict(load_facts())
+    ids = [feature.item_id for feature in _plan("reading").features[:3]]
+    capacities = [(600, 400), (1800, 1200), (900, 600)]
+    for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
+        picture = _picture(number)
+        picture = picture.model_copy(
+            update={
+                "facts": picture.facts.model_copy(
+                    update={
+                        "capacity": picture.facts.capacity.model_copy(
+                            update={"px_w": width, "px_h": height}
+                        )
+                    }
+                )
+            }
+        )
+        facts[item_id] = facts[item_id].model_copy(
+            update={
+                "picture": picture,
+                "creator": Creator(creator_id="one-maker", name="One Maker"),
+            }
+        )
+    exhibit = suite_exhibit(ids, facts)
+    assert exhibit is not None
+    head = suite_head(STYLE, cuts(), exhibit, facts, FRAME.content_px, desk_id="news")
+    pictures = [part for part in head if part.type == "picture"]
+    assert [part.item_id for part in pictures] == [ids[1], ids[0], ids[2]]
+    assert pictures[0].w_px > pictures[1].w_px
+    kicker = [part for part in head if part.type == "text" and "3 from One Maker" in " ".join(
+        line.text for line in part.lines
+    )]
+    assert len(kicker) == 1
+    assert kicker[0].item_id == ids[1]

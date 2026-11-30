@@ -234,6 +234,12 @@ sentence from a template.
 | `cut_claimed_by_section` | A later section selected this item while an earlier section held the claim, and that earlier section printed it. A claim the earlier section shed **for space** is released to one later section instead (ADR-0052). |
 | `duplicate_of` | The same `canonical_url` was selected from another source (ADR-0056 releases the cut when the paper prints no copy of that URL). |
 
+**Curated page finding.**
+
+| Code | Meaning |
+|---|---|
+| `picture_binding.unbound` | A desk picture printed without its own headline in the same page group. `params.item` names the story and `params.group` the cell that failed. |
+
 Cut records are written only for items that matched a section's feed but were
 excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted
 on the edition (`cut_window_count` / `cut_seen_count`) rather than itemised,

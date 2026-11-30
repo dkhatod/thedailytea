@@ -43,6 +43,8 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "dup": 40,
     "rule": 40,
     "orphan": 40,
+    # A picture without its headline is the owner's first real-morning complaint.
+    "picture_binding": 40,
     "colour": 40,
     "hole": 30,
     "air": 30,

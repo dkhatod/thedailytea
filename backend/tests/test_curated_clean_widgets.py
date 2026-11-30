@@ -210,3 +210,23 @@ def test_a_footer_label_paragraph_goes_through_the_builder() -> None:
     )
     assert not any("Terms of Use" in (block.text or "") for block in facts.body)
     assert any(edit.kind == "chrome" and edit.text == "Terms of Use" for edit in facts.body_edits)
+
+
+def test_a_repo_readme_about_widget_goes_but_an_editors_about_heading_stays() -> None:
+    """Two facts remove the nav widget; the same word in prose is the writer's."""
+    images = [{"kind": "image", "url": "https://example.com/a.jpg"}] * 3
+    breadcrumbs = {
+        "kind": "list",
+        "items": ["ShinMegamiBoson", "lookatmyquant"],
+    }
+    body = [
+        {"kind": "heading", "text": "About", "level": 2},
+        breadcrumbs,
+        *images,
+        {"kind": "heading", "text": "About the town", "level": 2},
+        {"kind": "paragraph", "text": "About the town, the council voted at eight."},
+    ]
+    texts = printed(body)
+    assert "About" not in texts
+    assert any("About the town, the council voted at eight." in one for one in texts)
+    assert any(one == "About the town" for one in texts)
