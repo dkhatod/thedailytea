@@ -60,6 +60,11 @@
   --type-body-line: 27px;
   --type-phone-body-size: 17px;
   --type-phone-body-line: 27px;
+  --type-body-dropcap-cut: "curated-newsreader-400-opsz16";
+  --type-body-dropcap-size: 18px;
+  --type-body-dropcap-line: 27px;
+  --type-phone-body-dropcap-size: 17px;
+  --type-phone-body-dropcap-line: 27px;
   --type-breather-by-cut: "curated-newsreader-400-opsz16";
   --type-breather-by-size: 14px;
   --type-breather-by-line: 20px;
