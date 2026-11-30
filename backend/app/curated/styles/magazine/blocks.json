@@ -2525,7 +2525,7 @@
             },
             {
               "type": "text",
-              "style": "statement",
+              "style": "deck",
               "text": "{item.deck}",
               "glue": {
                 "min_px": 12,

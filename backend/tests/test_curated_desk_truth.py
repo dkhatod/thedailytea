@@ -48,3 +48,56 @@ def test_a_desk_line_restates_the_printed_count_and_minutes() -> None:
     assert "2 stories" in words
     assert "10 min" in words
     assert "17 in More" in words
+
+
+def test_no_section_is_only_a_desk_header() -> None:
+    """A desk with no stories in its section leaves no head to leak onto a neighbouring page."""
+    from pathlib import Path
+
+    from app.curated.dev import review
+    from app.curated.flow import cuts_for
+    from app.curated.flow.sections import build
+
+    corpus = Path(__file__).resolve().parents[2] / "harness-local/corpus"
+    if not (corpus / "real/heavy-2026-11-14.json").is_file():
+        return  # corpus-less CI: the rule above is the oracle, this is the real-day proof
+    day = review.one_day_edition("heavy-2026-11-14", directory=corpus / "real", desks=True)
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    built = build(
+        style,
+        day.plan,
+        {item.item_id: item for item in day.pool},
+        cuts_for(style),
+        frame_width=frame.content_px,
+        column_width=frame.columns_px[0],
+        gutter_px=frame.gutter_px,
+    )
+    headless_only = [
+        section
+        for section in built
+        if not section.items
+        and section.pages is None
+        and not any(part.item_id for part in section.head)
+    ]
+    assert headless_only == []
+
+
+def test_a_display_page_deck_uses_the_deck_role() -> None:
+    """A deck is one size, not a second bold headline competing with the title."""
+    from app.curated.contracts.block_language import Primitive
+
+    block = load_style().blocks["display-piece"]
+
+    def leaves(primitives) -> list[Primitive]:
+        out: list[Primitive] = []
+        for primitive in primitives:
+            if primitive.children:
+                out.extend(leaves(primitive.children))
+            else:
+                out.append(primitive)
+        return out
+
+    parts = leaves(block.primitives)
+    assert not any(part.style == "statement" for part in parts)
+    assert any(part.style == "deck" for part in parts)

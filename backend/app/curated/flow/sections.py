@@ -147,6 +147,16 @@ def build(
         # its own pages print the rest. The post-pass is here because the desk's material is
         # only known after it is built, and the plate is a section head, not a desk rule.
         stage_exhibits(state)
+        # A section with no story, no filler and no item-bearing head can only print
+        # a desk label and a rule. On a short desk that label landed on the previous
+        # department's page (Watching inside News on heavy-14); it is a contents line.
+        state.sections[:] = [
+            section
+            for section in state.sections
+            if section.items
+            or section.pages is not None
+            or any(part.item_id for part in section.head)
+        ]
         return arc(state)
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).

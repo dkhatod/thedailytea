@@ -134,6 +134,7 @@ def check_rows(
     multi_accent: list[int] = []
     dev: list[int] = []
     midword: list[str] = []
+    story_groups: dict[str, set[tuple[int, str]]] = {}
     preflight = [
         str(finding.get("code", ""))
         for finding in plan.get("findings", [])
@@ -145,7 +146,17 @@ def check_rows(
         ground = palette.stock if stocked else palette.paper
         dark = luminance(ground) < 0.5
         hues: set[str] = set()
+        printed_page = (
+            page.get("role") not in ("cover", "contents", "colophon")
+            and str(page.get("section", "")) != "more"
+        )
         for primitive in page.get("primitives", []):
+            if printed_page and primitive.get("role") in ("title", "heading"):
+                item = primitive.get("item_id")
+                if item:
+                    story_groups.setdefault(item, set()).add(
+                        (number, str(primitive.get("group_id") or ""))
+                    )
             if primitive.get("type") not in ("text", "rows"):
                 continue
             tone = primitive.get("tone", "ink")
@@ -213,6 +224,16 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "story_once",
+            "status": "FAIL"
+            if any(len(marks) > 1 for marks in story_groups.values())
+            else "PASS",
+            "detail": ", ".join(
+                sorted(item for item, marks in story_groups.items() if len(marks) > 1)[:3]
+            )
+            or "each story prints once",
         },
         {
             "check": "cut_ends_on_word",

@@ -148,6 +148,12 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     printed.update(
         item.item_id for section in state.sections for item in section.items if item.item_id
     )
+    printed.update(
+        item_id
+        for section in state.sections
+        if section.pages is not None and hasattr(section.pages, "ids")
+        for item_id in section.pages.ids
+    )
     candidates = [
         item_id
         for item_id in _desk_order(state, desk)
@@ -177,7 +183,12 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
         return
     head = [*last.head, *grid.parts]
     record_drawn(state, grid.parts)
-    state.sections[indices[-1]] = replace(last, head=tuple(head))
+    # The grid's stories now belong to this page: every other section, including a
+    # composed desk's filler, must let them go or the paper prints them twice.
+    state.sections[:] = [_without(section, set(candidates)) for section in state.sections]
+    state.sections[indices[-1]] = replace(
+        state.sections[indices[-1]], head=tuple(head)
+    )
 
 
 def _desk_order(state: Built, desk: DeskPlan) -> list[str]:

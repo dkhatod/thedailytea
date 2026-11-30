@@ -241,3 +241,25 @@ def test_a_news_text_block_may_not_end_inside_a_word() -> None:
     document["pages"][3]["primitives"][-1]["lines"][-1]["text"] = "li…"
     rows = {row["check"]: row for row in check_rows(document)}
     assert rows["cut_ends_on_word"]["status"] == "PASS"
+
+
+def test_a_story_printed_twice_on_body_pages_is_an_error() -> None:
+    """A preview grid and a desk row may not both print the same story."""
+    document = plan_document()
+    for group in ("preview:news", "rundown:desk:news:story-1"):
+        document["pages"][3]["primitives"].append(
+            {
+                "type": "text",
+                "role": "title",
+                "tone": "ink",
+                "size_px": 20.0,
+                "item_id": "story-1",
+                "group_id": group,
+                "lines": [{"text": "One story", "width_px": 80}],
+            }
+        )
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["story_once"]["status"] == "FAIL"
+    document["pages"][3]["primitives"].pop()
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["story_once"]["status"] == "PASS"
