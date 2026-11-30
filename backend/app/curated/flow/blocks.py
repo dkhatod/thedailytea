@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -46,6 +46,10 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     # it reads as the paper's name, not as a label.
     "masthead-phone": "masthead",
     "lead-title": "title",
+    # A page shape's own type cell: the same roles, set at the shape's size.
+    "diptych.masthead": "masthead",
+    "diptych.title": "title",
+    "diptych.meta": "label",
     "feature-title": "title",
     "band-title": "title",
     "heading": "heading",
@@ -197,6 +201,10 @@ class Part:
     numbers: tuple[LedgerNumber, ...] = ()
     """The ledger numbers this part prints, each with its key (ADR amendment 10 §1): the
     builder formatted the value and the key together, so no one re-parses the words."""
+    source: StylePrimitive | None = None
+    """The row that drew this part. A page shape compiles each part's effects from its own
+    row (bleed, edges, the numeral's fill), so the caller never guesses which row a part
+    came from. It is not on the plan: the plan states the compiled fields."""
 
 
 @dataclass(frozen=True)
@@ -218,13 +226,9 @@ class BlockContext:
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
     omit_empty_deck_gap: bool = False
     """The lead's optional deck is absent rather than an empty element."""
-    picture_span_px: int | None = None
-    """The measure a wide opener's picture spans, stated by its style row.
-
-    A wide honest picture spans both columns of a main's opener (§13, "A picture is part of
-    the composition"); a picture too small to span is not in the opener at all. None keeps
-    the block's own slot.
-    """
+    entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None
+    """A page shape's words and picture for the i-th entry: a row states `entry: 1` and
+    the subtree it holds prints that show, with no mode or slot flag."""
 
 
 #: What a slot looks like in a block's text: a lower-case name, its parts joined by dots. A
@@ -342,10 +346,6 @@ def _text(
     # reader draws the plan's words as it gets them (plan §8.0, the owner's decision).
     if spec.caps:
         words = words.upper()
-    elif spec.initial_caps_words and spec.initial_lines:
-        # The initial's own line continues in small caps (Board A, §2.1): the words are
-        # capitals before they are measured, so the line breaks around them exactly.
-        words = _caps_opening(words, spec.initial_caps_words)
     tracking = spec.tracking_px or 0.0
     lines = break_lines(
         words,
@@ -380,14 +380,6 @@ def _text(
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
         numbers=_distinct(numbers),
     )
-
-
-def _caps_opening(words: str, count: int) -> str:
-    """The first `count` words as capitals, the initial's letter left to the reader's cap."""
-    head, _, tail = words.partition(" ")
-    parts = tail.split(" ") if tail else []
-    capped = [one.upper() for one in parts[:count]]
-    return " ".join([head, *capped, *parts[count:]]) if parts else head
 
 
 def _reserve_initial(
@@ -497,8 +489,10 @@ def _picture(
         or of(picture).affordance.refusal == "missing_file"
         or not (picture.url or "").strip()
     ):
-        # One authority: `facts_for` already refused a file nobody measured. The
-        # emitter only draws what the facts say can be drawn (DK0402, plan §8.0).
+        # Ingest stated that the file could not be fetched or was refused (DK0402's
+        # `Picture.missing`), or the picture is a label and a colour with no file at all (a
+        # fixture cover's placeholder). A frame that never fills is worse than the space: a
+        # box drawn empty is a defect (plan §8.0, the owner's rule).
         return None
     shrink = _shrink_for(style, primitive, picture)
     width = picture_width(style, primitive, ctx, w_px, shrink)
@@ -638,11 +632,6 @@ def picture_width(
     picture = _context_picture(ctx)
     if picture is None:
         return 0
-    if ctx.picture_span_px:
-        # The opener row states the span; the picture's own pixels still bound it, so an
-        # upscale beyond the style's tolerance refuses the span rather than the frame.
-        span = min(ctx.picture_span_px, w_px)
-        return max(span, 0)
     width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
     width = max(width, primitive.min_px or 0)
     if primitive.ideal_px is not None:

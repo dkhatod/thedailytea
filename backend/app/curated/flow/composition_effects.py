@@ -173,11 +173,9 @@ def compile_effects(
             floor = direction.palette.contrast_floor
             focus = of(picture).capacity.focus if picture is not None else None
             fields.update(role="numeral")
-            marks.update(
-                cross=True,
-                monumental=True,
-                fill_fallback=direction.fill.fallback,
-            )
+            # `cross` and `monumental` are the form's one decision and are stamped on the
+            # page's first numeral by `compile_form_marks`; the effect only cuts the glyphs.
+            marks.update(fill_fallback=direction.fill.fallback)
             if picture is not None and picture.url and ratio >= floor:
                 # The art reads over the plane: fill the glyphs with it, and keep the
                 # stated edge so an outline is legibility, never a spectacle.

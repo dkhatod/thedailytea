@@ -3759,166 +3759,251 @@
       ],
       "primitives": [
         {
-          "type": "stack",
+          "type": "regions",
+          "box": "art",
+          "gap_px": 0,
+          "tone": "stock",
+          "effects": [
+            "field.from_palette",
+            "bleed"
+          ],
           "children": [
             {
-              "type": "layer",
-              "style": "diptych.ground",
-              "group": "sky",
-              "tone": "stock",
-              "effects": [
-                "field.from_palette",
-                "bleed"
-              ],
-              "bleed_to": [
-                "left",
-                "width"
-              ],
+              "type": "region",
+              "id": "figure",
+              "height": {
+                "native": true
+              },
               "children": [
                 {
-                  "type": "rule"
+                  "type": "row",
+                  "shares": [
+                    0,
+                    0
+                  ],
+                  "gap_px": 0,
+                  "children": [
+                    {
+                      "type": "layer",
+                      "slot": "left",
+                      "source": "entry.picture",
+                      "pad_px": {
+                        "a4": [18, 44, 0, 36],
+                        "phone": [18, 24, 0, 16]
+                      },
+                      "children": [
+                        {
+                          "type": "picture",
+                          "picture_role": "ground",
+                          "scale_step": 0,
+                          "crop": 0,
+                          "effects": [
+                            "bleed"
+                          ],
+                          "bleed_to": [
+                            "top",
+                            "left"
+                          ],
+                          "edge": [
+                            "top",
+                            "left",
+                            "bottom"
+                          ]
+                        },
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.masthead",
+                              "text": "{label.paper.name}",
+                              "tone": "chalk"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "layer",
+                      "slot": "right",
+                      "source": "entry.picture",
+                      "entry": 1,
+                      "pad_px": {
+                        "a4": [18, 44, 0, 18],
+                        "phone": [18, 24, 0, 16]
+                      },
+                      "children": [
+                        {
+                          "type": "picture",
+                          "picture_role": "ground",
+                          "scale_step": 0,
+                          "crop": 0,
+                          "effects": [
+                            "bleed"
+                          ],
+                          "bleed_to": [
+                            "top",
+                            "right"
+                          ],
+                          "edge": [
+                            "top",
+                            "right",
+                            "bottom"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
             {
-              "type": "layer",
-              "style": "diptych.poster",
-              "source": "entry.picture",
-              "slot": "left",
-              "group": "plate:",
-              "effects": [
-                "bleed"
-              ],
-              "bleed_to": [
-                "top",
-                "left"
-              ],
-              "edge": [
-                "top",
-                "left",
-                "bottom"
-              ],
-              "children": [
-                {
-                  "type": "picture",
-                  "picture_role": "ground",
-                  "scale_step": 0,
-                  "crop": 0
-                }
-              ]
-            },
-            {
-              "type": "layer",
-              "style": "diptych.poster",
-              "source": "entry.picture",
-              "slot": "right",
-              "group": "plate:",
-              "effects": [
-                "bleed"
-              ],
-              "bleed_to": [
-                "top",
-                "right"
-              ],
-              "edge": [
-                "top",
-                "right",
-                "bottom"
-              ],
-              "children": [
-                {
-                  "type": "picture",
-                  "picture_role": "ground",
-                  "scale_step": 0,
-                  "crop": 0
-                }
-              ]
-            },
-            {
-              "type": "layer",
-              "style": "diptych.numeral",
-              "source": "entry.banner",
-              "slot": "left",
-              "effects": [
-                "numeral.clip"
-              ],
-              "group": "plate:",
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numeral.display",
-                  "text": "{entry.episode}"
-                }
-              ]
-            },
-            {
-              "type": "layer",
-              "style": "diptych.numeral",
-              "source": "entry.banner",
-              "slot": "right",
-              "effects": [
-                "numeral.clip"
-              ],
-              "group": "plate:",
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numeral.display",
-                  "text": "{entry.episode}"
-                }
-              ]
-            },
-            {
-              "type": "layer",
-              "style": "diptych.lockup",
-              "source": "entry.banner",
-              "slot": "left",
-              "group": "plate:",
-              "children": [
-                {
-                  "type": "text",
-                  "style": "masthead",
-                  "text": "{label.paper.name}",
-                  "tone": "paper"
+              "type": "region",
+              "id": "numeral",
+              "height": {
+                "native": true
+              },
+              "glue": {
+                "a4": {
+                  "min_px": 17,
+                  "ideal_px": 17,
+                  "max_px": 17
                 },
+                "phone": {
+                  "min_px": 24,
+                  "ideal_px": 24,
+                  "max_px": 24
+                }
+              },
+              "children": [
                 {
-                  "type": "text",
-                  "style": "band-title",
-                  "text": "{entry.series}",
-                  "tone": "paper"
-                },
-                {
-                  "type": "text",
-                  "style": "meta",
-                  "text": "{entry.batch}",
-                  "tone": "paper"
+                  "type": "row",
+                  "shares": [
+                    0,
+                    0
+                  ],
+                  "gap_px": 0,
+                  "children": [
+                    {
+                      "type": "stack",
+                      "pad_px": {
+                        "a4": [0, 35, 0, 32],
+                        "phone": [0, 13, 0, 12]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.numeral",
+                          "text": "{entry.episode}",
+                          "effects": [
+                            "numeral.clip"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "stack",
+                      "pad_px": {
+                        "a4": [0, 35, 0, 32],
+                        "phone": [0, 13, 0, 12]
+                      },
+                      "entry": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.numeral",
+                          "text": "{entry.episode}",
+                          "effects": [
+                            "numeral.clip"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
             {
-              "type": "layer",
-              "style": "diptych.lockup",
-              "source": "entry.banner",
-              "slot": "right",
-              "group": "plate:",
+              "type": "region",
+              "id": "title",
+              "height": {
+                "native": true
+              },
+              "glue": {
+                "a4": {
+                  "min_px": 40,
+                  "ideal_px": 40,
+                  "max_px": 40
+                },
+                "phone": {
+                  "min_px": 28,
+                  "ideal_px": 28,
+                  "max_px": 28
+                }
+              },
               "children": [
                 {
-                  "type": "text",
-                  "style": "masthead",
-                  "text": "{label.paper.name}",
-                  "tone": "paper"
-                },
-                {
-                  "type": "text",
-                  "style": "band-title",
-                  "text": "{entry.series}",
-                  "tone": "paper"
-                },
-                {
-                  "type": "text",
-                  "style": "meta",
-                  "text": "{entry.batch}",
-                  "tone": "paper"
+                  "type": "row",
+                  "shares": [
+                    0,
+                    0
+                  ],
+                  "gap_px": 0,
+                  "children": [
+                    {
+                      "type": "stack",
+                      "pad_px": {
+                        "a4": [0, 44, 0, 36],
+                        "phone": [0, 24, 0, 16]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.title",
+                          "text": "{entry.series}",
+                          "tone": "chalk"
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.meta",
+                          "text": "{entry.batch}",
+                          "tone": "chalk",
+                          "glue": {
+                            "min_px": 4,
+                            "ideal_px": 4,
+                            "max_px": 4
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "stack",
+                      "pad_px": {
+                        "a4": [0, 44, 0, 36],
+                        "phone": [0, 24, 0, 16]
+                      },
+                      "entry": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.title",
+                          "text": "{entry.series}",
+                          "tone": "chalk"
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.meta",
+                          "text": "{entry.batch}",
+                          "tone": "chalk",
+                          "glue": {
+                            "min_px": 4,
+                            "ideal_px": 4,
+                            "max_px": 4
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

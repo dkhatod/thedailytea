@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -19,9 +19,54 @@ from .marks import marks_width
 _NATURAL_PX = 10_000
 
 
+@dataclass(frozen=True)
+class RenderResult:
+    """What one block measured: its parts, the rows it could not place, and its reasons.
+
+    A block never paginates and never drops what it cannot fit: it reports, and the page
+    (or the recipe) decides. `unplaced` counts the list rows a repeat could not stand on
+    this box, and `findings` states every limit it met as a structured reason.
+    """
+
+    parts: list[Part] = field(default_factory=list)
+    unplaced: int = 0
+    findings: tuple[Reason, ...] = ()
+
+
+def render_primitives(
+    style: Style,
+    primitives: Sequence[StylePrimitive],
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    *,
+    box: tuple[int, int, int, int] | None = None,
+) -> RenderResult:
+    """Measure a run of primitives, optionally inside a stated box (a page shape's row).
+
+    `box` is `(x, y, w, h)`: the row a shape solved. The width is the measure; the height
+    is what a native row may take, so a picture or a rule that fills it knows its room.
+    No box is the block's own measure at the page origin, which is every caller before L2.
+    """
+    x_px, y_px, room_px = (box[0], box[1], box[2]) if box is not None else (0, 0, w_px)
+    findings: list[Reason] = []
+    parts, _height = _place(style, primitives, ctx, room_px, cuts, x_px, y_px, findings)
+    if findings and not any(part.finding is not None for part in parts):
+        # The part that could not fill its slot printed nothing (its words were all slots), so
+        # the reason rides the block's first part: the page still says what it could not print.
+        parts = [replace(parts[0], finding=findings[0]), *parts[1:]] if parts else parts
+    return RenderResult(parts=parts, findings=tuple(findings))
+
+
 @fit_lead_head
 def render(
-    style: Style, block_name: str, ctx: BlockContext, w_px: int, cuts: Mapping[str, Cut]
+    style: Style,
+    block_name: str,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    *,
+    box: tuple[int, int, int, int] | None = None,
 ) -> list[Part]:
     """The block's parts in reading order, each measured at `w_px` (or its column of a row)."""
     if block_name in LEAD_HEAD_BLOCKS:
@@ -29,13 +74,8 @@ def render(
     block = style.blocks.get(block_name)
     if block is None:
         raise FlowError(f"the style has no block `{block_name}`")
-    findings: list[Reason] = []
-    parts, _ = _place(style, block.primitives, ctx, w_px, cuts, 0, 0, findings)
-    if findings and not any(part.finding is not None for part in parts):
-        # The part that could not fill its slot printed nothing (its words were all slots), so
-        # the reason rides the block's first part: the page still says what it could not print.
-        parts = [replace(parts[0], finding=findings[0]), *parts[1:]] if parts else parts
-    return _opened(parts) if ctx.open else parts
+    result = render_primitives(style, block.primitives, ctx, w_px, cuts, box=box)
+    return _opened(result.parts) if ctx.open else result.parts
 
 
 def height_of(parts: Sequence[Part]) -> int:
@@ -72,14 +112,25 @@ def _place(
     out: list[Part] = []
     advance = 0
     for primitive in primitives:
+        if primitive.entry is not None and ctx.entry_scope is not None:
+            # A row that states `entry: 1` prints the second show, and everything under
+            # it: one field instead of a `slot` mode, so a three-show page is three rows.
+            values, picture = ctx.entry_scope(primitive.entry)
+            ctx = replace(ctx, values=values, picture=picture or ctx.picture)
         glue = _glue(primitive)
         top = y_px + advance + glue
-        if primitive.type == "stack":
+        if primitive.type in ("stack", "row", "flow", "layer") and primitive.pad_px:
+            # A padded branch insets its children's box and keeps its own: a page's margin
+            # inside its row, an overlay's stack inset from the plate it stands on.
+            parts, height = _padded(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+        elif primitive.type == "stack":
             parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "row":
             parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "flow":
             parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+        elif primitive.type == "layer":
+            parts, height = _layer(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         else:
             part = leaf(style, primitive, ctx, w_px, cuts, glue, findings)
             if part is None:
@@ -90,11 +141,78 @@ def _place(
                 if not (ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
                     advance += glue
                 continue
-            parts = [replace(part, x_px=x_px, y_px=top)]
+            parts = [replace(part, x_px=x_px, y_px=top, source=primitive)]
             height = part.height_px
         out.extend(parts)
         advance += glue + height
     return out, advance
+
+
+def _padded(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    x_px: int,
+    y_px: int,
+    findings: list[Reason],
+) -> tuple[list[Part], int]:
+    """A branch's children, measured in the branch's own box inset by its padding."""
+    top, right, bottom, left = primitive.pad_px
+    inner_w = max(0, w_px - left - right)
+    inner_x, inner_y = x_px + left, y_px + top
+    if primitive.type == "row":
+        parts, height = _row(style, primitive, ctx, inner_w, cuts, inner_x, inner_y, findings)
+    elif primitive.type == "flow":
+        parts, height = _flow(style, primitive, ctx, inner_w, cuts, inner_x, inner_y, findings)
+    elif primitive.type == "layer":
+        parts, height = _layer(
+            style, primitive, ctx, w_px, cuts, x_px, y_px, findings, pad=(top, right, bottom, left)
+        )
+        return parts, height
+    else:
+        parts, height = _place(
+            style, primitive.children, ctx, inner_w, cuts, inner_x, inner_y, findings
+        )
+    return parts, height + top + bottom
+
+
+def _layer(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    x_px: int,
+    y_px: int,
+    findings: list[Reason],
+    *,
+    pad: tuple[int, int, int, int] = (0, 0, 0, 0),
+) -> tuple[list[Part], int]:
+    """A layer in a box: its one picture mass fills the box, its stack stands inset.
+
+    The box is the row a page shape solved. The picture is the layer's first picture
+    child, measured at the box; the rest is one stack, measured in the box inset by the
+    layer's padding and placed at its stated anchor, so an overlay never re-derives a
+    floor from a frame.
+    """
+    pictures = [one for one in primitive.children if one.type == "picture"]
+    rest = [one for one in primitive.children if one.type != "picture"]
+    out: list[Part] = []
+    for picture in pictures:
+        part = leaf(style, picture, ctx, w_px, cuts, 0, findings)
+        if part is None:
+            continue
+        out.append(replace(part, x_px=x_px, y_px=y_px, source=picture))
+    if rest:
+        top, right, bottom, _left = pad
+        inner_w = max(0, w_px - pad[3] - right)
+        parts, height = _place(style, rest, ctx, inner_w, cuts, x_px + pad[3], y_px + top, findings)
+        out.extend(parts)
+        return out, height + top + bottom
+    tallest = max((part.y_px + part.height_px - y_px for part in out), default=0)
+    return out, tallest
 
 
 def _row(

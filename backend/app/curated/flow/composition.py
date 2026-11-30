@@ -9,11 +9,11 @@ placement, wall sheets and accessibility checks each own one small module.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_recipe import FormRecipe
 from app.curated.contracts.form_route import RouteSelection
@@ -21,21 +21,17 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import check_accessible_layer, with_furniture
-from .composition_facts import entries_for, token_for
+from .composition_facts import entries_for, token_for, values_for
 from .composition_lead import (
     band_field,
     band_lockup,
-    diptych_ground,
-    diptych_lockup,
-    diptych_numeral,
-    diptych_poster,
     lead_lockup,
     numeral,
     poster,
     sky_field,
 )
 from .composition_text import furniture_text
-from .composition_types import Scene, scene_for
+from .composition_types import Scene, Slots, scene_for
 from .composition_wall import wall_cover, wall_field, wall_sheet
 from .errors import FlowError
 from .form_compose import selected_recipe
@@ -46,10 +42,20 @@ from .plan import palette_for_look
 
 
 def compose_named(name: str, scene: Scene) -> list[Primitive]:
-    """Walk a named block's layers in document order, measuring each child."""
+    """A named block's page: a `regions` shape is solved, a layer tree is drawn."""
     block = scene.style.blocks.get(name)
     if block is None:
         raise FlowError(f"the style has no composition `{name}`")
+    if block.primitives[0].type == "regions":
+        from .shape_layout import render_shape
+
+        def values_for(index: int) -> Slots:
+            rows = scene.rows[min(index, len(scene.rows) - 1) :][:1] or scene.rows[:1]
+            return values_for_rows(rows, scene)
+
+        from .book import cuts_for
+
+        return render_shape(scene, block, cuts_for(scene.style), values_for).primitives
     out: list[Primitive] = []
     for primitive in block.primitives:
         if primitive.type == "stack":
@@ -58,6 +64,11 @@ def compose_named(name: str, scene: Scene) -> list[Primitive]:
         else:
             out.extend(part_of(primitive, scene))
     return out
+
+
+def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
+    """The words one row's entries print, from the same resolver every band uses."""
+    return values_for(rows, scene.style, scene.direction, scene.route, len(scene.rows))
 
 
 def part_of(primitive: object, scene: Scene) -> list[Primitive]:
@@ -90,14 +101,6 @@ def layer_of(primitive: object, scene: Scene) -> list[Primitive]:
         return lead_lockup(primitive, scene)
     if kind == "numeral.cut":
         return numeral(primitive, scene)
-    if kind == "diptych.ground":
-        return diptych_ground(primitive, scene)
-    if kind == "diptych.poster":
-        return diptych_poster(primitive, scene)
-    if kind == "diptych.numeral":
-        return diptych_numeral(primitive, scene)
-    if kind == "diptych.lockup":
-        return diptych_lockup(primitive, scene)
     if kind == "band.field":
         return band_field(primitive, scene)
     if kind == "band.lockup":

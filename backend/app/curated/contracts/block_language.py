@@ -113,7 +113,7 @@ class Primitive(CuratedModel):
     type: PrimitiveType
     style: str | None = Field(default=None, description="A type role, or a named style.")
     text: str | None = Field(default=None, description="A label, or `{field}` to fill.")
-    glue: Glue | None = None
+    glue: Glue | dict[str, Glue] | None = None
     min_px: Px | None = Field(default=None, description="A picture slot's smallest width.")
     ideal_px: Px | None = None
     max_px: Px | None = None
@@ -197,6 +197,11 @@ class Primitive(CuratedModel):
     max_rows: int | None = Field(default=None, ge=1)
     #: Who may fill this part, in the one rule language a form route already speaks.
     requires: tuple[FormPredicate, ...] = ()
+    #: The inset its children stand at, in CSS order (top, right, bottom, left): a page's
+    #: margin inside its row, or an overlay's stack inset from the plate it stands on.
+    #: A frame cell (`{"a4": (...), "phone": (...)}`) states a margin per frame, the way a
+    #: type role already states its size per frame; one tuple sets every frame.
+    pad_px: tuple[Px, Px, Px, Px] | dict[str, tuple[Px, Px, Px, Px]] = ()
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")
