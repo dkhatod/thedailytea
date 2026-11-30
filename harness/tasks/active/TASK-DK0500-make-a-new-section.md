@@ -4,7 +4,7 @@ title: "Make a new section arrive as data through FormRoute"
 owner: "Dhruv Khatod"
 branch: ""
 base: "a7eabdbc32f7304c4cca5cc916a5c64ba15ed5d5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-30"

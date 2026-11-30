@@ -4,11 +4,11 @@ title: "Build the edition reel across ten real days"
 owner: "Dhruv Khatod"
 branch: ""
 base: "192596f6a36b3416ab5bac3d08bc1038968362bb"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-29"
-updated: "2026-11-29"
+updated: "2026-11-30"
 ---
 
 ## Goal

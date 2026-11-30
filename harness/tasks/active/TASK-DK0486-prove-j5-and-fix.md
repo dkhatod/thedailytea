@@ -96,10 +96,10 @@ The manager sets a proportionate budget and reviews scope, time and cost as work
 
 ## Terminal Status
 
-- **Current state:** READY_FOR_REVIEW, gated with `--skip-verify` on the owner's smart-testing ruling; branch head `a7eabdbc`, not merged.
-- **Next action:** Manager reviews `EVIDENCE-PROOF.md`, opens the two side-by-side sheets, then runs the full gate in the integration batch.
+- **Current state:** READY_FOR_REVIEW, gated with `--skip-verify` on the owner's smart-testing ruling; proof head `a7eabdbc`, task-record head `8f69c347`, merged into `lane/integration` at `54168e34`.
+- **Next action:** Manager decides whether the red batch fast gate on five pre-existing timeouts blocks merge approval; no full gate was run while fast was red.
 - **PR:** none; the manager opens it.
-- **Merge commit:** none; do not merge into `lane/integration`.
+- **Merge commit:** `54168e34` in `lane/integration` (J5 PROOF task record; product code `a7eabdbc` was merged at `34569aa8`).
 
 ## Verification
 
@@ -112,3 +112,11 @@ uv run pyrefly check <changed files> --project-excludes 'harness-local/**' --pro
 uv run lint-imports
 # Whole make verify-fast is owned by the manager's integration batch.
 ```
+
+Batch evidence (TASK-DK0501, 2026-11-30): `make verify-fast` under the heavy lock on
+`6306a371` -> rc 2, 667 s; static checks green, 3764 passed / 5 failed, all five failures
+pre-existing per-test timeouts (classified at base and tip with a 45 s guard in
+`evidence/merge-batch-1/classification.log`). The reel on that tip added only
+`plan:layout.candidate_budget` reasons on two days; the manager's ruling names the budget
+note on watching-15 as the open visual check. `make verify-full` was not run; manager steer
+forbids it while fast is red. Promotion uses `--skip-verify` and cites that batch evidence.
