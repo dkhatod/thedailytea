@@ -75,36 +75,6 @@
       "desk_label": "watch.desk"
     },
     {
-      "route_id": "news.video",
-      "shape": "story",
-      "desk_id": "news",
-      "form": "news.video",
-      "format": "briefing",
-      "head_block": "watch",
-      "predicates": [
-        {"path": "facts.kind", "op": "eq", "value": "video"}
-      ],
-      "rungs": [
-        {
-          "min_entries": 1,
-          "max_entries": null,
-          "form": "news.video",
-          "floor_px": {"band": 160},
-          "band_sort": []
-        }
-      ],
-      "slots": [],
-      "grammar": {
-        "plane": "plane.reading",
-        "fill": "fill.reading",
-        "scale": "scale.reading",
-        "palette_rule": "palette.reading",
-        "kicker_rule": "kicker.reading"
-      },
-      "body_source": "none",
-      "count_from": "entries"
-    },
-    {
       "route_id": "news.front",
       "shape": "story",
       "desk_id": "news",
