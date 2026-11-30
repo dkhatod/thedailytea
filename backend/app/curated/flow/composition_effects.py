@@ -95,7 +95,8 @@ def compile_effects(
             )
         elif effect == "numeral.clip":
             # The fill stays inside this show's own art; measured contrast against
-            # the department's plane chooses its cover or its banner.
+            # the department's plane chooses its cover or its banner, and the same
+            # measure decides whether the fill may be drawn at all.
             candidates = (
                 (
                     (entry.picture, "entry.picture"),
@@ -122,19 +123,19 @@ def compile_effects(
                 default=(0, (0.0, None, "")),
             )[1]
             ratio, picture, source = winner
+            floor = direction.palette.contrast_floor
             focus = of(picture).capacity.focus if picture is not None else None
-            fields.update(
-                role="numeral",
-                src=picture.url if picture is not None else None,
-                hard_edge=True,
-            )
+            fields.update(role="numeral")
             marks.update(
                 cross=True,
                 monumental=True,
-                fill_treatment="numeral_fill",
+                fill_fallback=direction.fill.fallback,
             )
-            if picture is not None and picture.url:
-                marks.update(fill_src=source, fill_focal=focus)
+            if picture is not None and picture.url and ratio >= floor:
+                # The art reads over the plane: fill the glyphs with it, and keep the
+                # stated edge so an outline is legibility, never a spectacle.
+                fields.update(src=picture.url)
+                marks.update(fill_src=source, fill_focal=focus, fill_treatment="numeral_fill")
                 marks["fill_reason"] = Reason(
                     kind="art",
                     code="numeral.art_contrast",
@@ -144,6 +145,20 @@ def compile_effects(
                         "other": round(
                             max((score for score, _, _ in scored if score < ratio), default=0.0), 2
                         ),
+                    },
+                )
+            elif picture is not None and picture.url:
+                # Under the floor the fill would vanish into the plane (the `0` that
+                # did): print the stated fallback ink, state the measured ratio where
+                # the fill decision lives, and let the reader draw the stated edge.
+                fields.update(tone=direction.fill.fallback.tone)
+                marks["fill_reason"] = Reason(
+                    kind="art",
+                    code="numeral.contrast_low",
+                    params={
+                        "ratio": round(ratio, 2),
+                        "floor": floor,
+                        "item": entry.entry_id if entry is not None else "none",
                     },
                 )
         elif effect == "bleed":
@@ -164,6 +179,10 @@ def compile_effects(
                 claimed = fields.get("w_px", plan.w_px)
                 width = int(claimed) if isinstance(claimed, (int, float)) else plan.w_px
                 fields["x_px"] = frame.width_px - width
+    if plan.type == "picture" and primitive.edge is not None:
+        # A plate that meets its neighbour at a fold states the edges it hardens; a
+        # picture that states none keeps the drawing it had (every edge hard).
+        fields["edges"] = primitive.edge
     if effects:
         mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
         marks["effects"] = tuple(dict.fromkeys(effects))

@@ -135,6 +135,19 @@
 		};
 	});
 	const elementBackground = $derived(glyphFill ? fillStyle['background-image'] : null);
+	// A numeral's edge is legibility, not a spectacle: the width is the fill's stated
+	// fallback edge (style data), and the colour is the chord's ink over art or the
+	// plane's own ink under fallback type. A row that states no edge draws none.
+	const strokePx = $derived(primitive.role === 'numeral' ? (marks?.fill_fallback?.edge_px ?? 0) : 0);
+	const strokeColour = $derived(glyphFill ? (marks?.ink ?? palette.accent) : palette.ink);
+	// A picture hardens only the edges its row earned; two plates that meet at a fold
+	// state neither of the two, so the seam draws no second line (RULING-LAND item 5).
+	const hardEdges = $derived(primitive.edges ?? ['top', 'left', 'right', 'bottom']);
+	const borderWidth = $derived(
+		['top', 'right', 'bottom', 'left']
+			.map((edge) => (hardEdges.includes(edge as (typeof hardEdges)[number]) ? '1px' : '0px'))
+			.join(' ')
+	);
 	// No picture means no invented field: the page's own ground shows through.
 	const box = $derived({
 		left: `${primitive.x_px}px`,
@@ -188,11 +201,11 @@
 					class:curated-cut-edge={!!glyphFill && !!marks?.cross}
 					class:curated-initial={index === 0 && !!primitive.initial_lines}
 					class:curated-numeral-line={primitive.role === 'numeral'}
-					data-hard-edge={!!glyphFill && marks?.cross ? 'true' : undefined}
+					data-hard-edge={strokePx > 0 ? 'true' : undefined}
 					data-line={index}
 					data-role={primitive.role}
 					data-width={line.width_px}
-					style:-webkit-text-stroke={!!glyphFill && marks?.cross ? `1px ${marks?.ink ?? palette.accent}` : undefined}
+					style:-webkit-text-stroke={strokePx > 0 ? `${strokePx}px ${strokeColour}` : undefined}
 					style:background-image={fillStyle['background-image']}
 					style:background-size={fillStyle['background-size']}
 					style:background-repeat={fillStyle['background-repeat']}
@@ -239,11 +252,12 @@
 		data-src={primitive.src ? 'yes' : 'no'}
 		data-plane={marks?.plane ?? undefined}
 		data-credit={primitive.credit ?? undefined}
-		data-hard-edge={primitive.hard_edge ? 'true' : undefined}
+		data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
 		style:height={box.height}
+		style:border-width={borderWidth}
 		style:border-color={ground ? 'transparent' : palette.soft}
 		style:color={palette.chalk}
 	>
@@ -298,7 +312,6 @@
 		class="curated-rule"
 		data-primitive={primitive.type}
 		data-role={primitive.role}
-		data-hard-edge={primitive.hard_edge ? 'true' : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}

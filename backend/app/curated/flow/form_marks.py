@@ -135,13 +135,18 @@ def compile_form_marks(
 
     monumental_index = _element_index(direction.scale.monumental, out)
     if monumental_index is not None:
+        monumental = out[monumental_index]
+        # A picture and a numeral each own their fill decision: the numeral's is made
+        # where it is drawn, against the plane's measured contrast, so a refusal here
+        # cannot be undone by a later stamp (`numeral.contrast_low`, L2.2).
+        keeps_its_own_fill = monumental.role in ("picture", "numeral")
         out[monumental_index] = _stamp(
-            out[monumental_index],
+            monumental,
             direction,
             monumental=True,
             scale_role=direction.scale.monumental_role,
             _role=ELEMENT_ROLE[direction.scale.monumental],
-            **({} if out[monumental_index].role == "picture" else fill_values),
+            **({} if keeps_its_own_fill else fill_values),
         )
 
     tint = _tint(colour, ground, direction)

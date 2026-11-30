@@ -17,6 +17,7 @@ from .body_cut import PrintedBody
 from .common import (
     BlockKind,
     CuratedModel,
+    Edge,
     FitCode,
     HexColour,
     Index,
@@ -202,9 +203,13 @@ class Primitive(CuratedModel):
         default=None,
         description="Which slot of the form this primitive prints: the drawn hierarchy.",
     )
-    hard_edge: bool = Field(
-        default=False,
-        description="The page's one high-contrast edge when no crossing numeral is printed.",
+    edges: tuple[Edge, ...] = Field(
+        default=("top", "left", "right", "bottom"),
+        description=(
+            "The edges of this box that draw the one-pixel hard line. Every edge is hard "
+            "unless the row says otherwise, so two plates that meet at a fold state the "
+            "edges they earn and the seam draws no second line (RULING-LAND item 5)."
+        ),
     )
     block_index: Index | None = Field(
         default=None, description="Which body block of the item this run prints."

@@ -59,6 +59,10 @@ type Tone = Literal[
 #: nested object is never allowed.
 type JsonScalar = str | int | float | bool
 
+#: One edge of a box. A picture states the edges it hardens with a line; a plate that
+#: meets its neighbour at a fold states neither the left nor the right one.
+type Edge = Literal["top", "left", "right", "bottom"]
+
 CODE = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"
 
 

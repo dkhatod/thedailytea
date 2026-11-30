@@ -249,7 +249,7 @@ def wall_covers(
                 franchise="",
                 group=f"wall:{key}",
             )
-            out.append(placed.model_copy(update={"hard_edge": True}) if index == 0 else placed)
+            out.append(placed)
             label_y = y + drawn_h - label_h - floors["wall_label_pad_px"]
         else:
             label_y = y + h - label_h - floors["wall_label_pad_px"]

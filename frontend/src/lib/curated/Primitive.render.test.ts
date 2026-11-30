@@ -96,3 +96,44 @@ describe("the cut numeral", () => {
     expect(title).not.toContain("curated-numeral-line");
   });
 });
+
+describe("the numeral's stated edge (L2.2)", () => {
+  it("draws the stroke the plan measured, not a reader constant", () => {
+    const cut = {
+      ...line,
+      src: null,
+      form: { ...marks, cross: true, fill_fallback: { tone: "chalk" as const, edge_px: 0.55 } }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("0.55px");
+  });
+
+  it("draws no stroke where the row states no edge", () => {
+    const plain = render(PrimitiveView, { props: { primitive: line, palette } }).body;
+    expect(plain).not.toContain("text-stroke");
+  });
+});
+
+describe("the picture's hard edges (L2.2)", () => {
+  const picture = {
+    type: "picture" as const,
+    x_px: 0,
+    y_px: 0,
+    w_px: 397,
+    h_px: 562,
+    role: "picture" as const,
+    src: "asset://cover.jpg"
+  };
+
+  it("draws the one-pixel line on the edges the plan names", () => {
+    const left = render(PrimitiveView, {
+      props: { primitive: { ...picture, edges: ["top", "left", "bottom"] as const }, palette }
+    }).body;
+    expect(left).toContain("border-width: 1px 0px 1px 1px");
+  });
+
+  it("keeps every edge hard when the row states none", () => {
+    const plate = render(PrimitiveView, { props: { primitive: picture, palette } }).body;
+    expect(plate).toContain("border-width: 1px 1px 1px 1px");
+  });
+});

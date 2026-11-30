@@ -111,3 +111,34 @@ def test_a_missing_diptych_floor_fails_at_style_load() -> None:
     token.floor_px.pop("diptych_numeral_x_phone")
     with pytest.raises(ValidationError, match=r"tokens\.json.*diptych_numeral_x_phone"):
         Style.model_validate(document)
+
+
+def test_a_plate_states_the_edges_it_hardens() -> None:
+    """The fold seam (RULING-LAND item 5): a plate draws a hard edge only where it earns one.
+
+    Two plates that meet at the fold each drew a one-pixel line, so the seam read as two
+    greys over the plane. The row states its edges and the reader draws those; a row that
+    states none keeps the drawing it had (every edge hard).
+    """
+    from app.curated.contracts.block_language import Primitive as StylePrimitive
+    from app.curated.contracts.page_plan import Primitive as PlanPrimitive
+
+    def drawn(**slots: object) -> PlanPrimitive:
+        primitive = StylePrimitive.model_validate(
+            {"type": "layer", "style": "diptych.poster", "children": [{"type": "picture"}], **slots}
+        )
+        part = PlanPrimitive(type="picture", x_px=0, y_px=0, w_px=397, h_px=562, role="picture")
+        return compile_effects(
+            primitive,
+            part,
+            style=STYLE,
+            direction=FormDirection.model_validate(DIRECTION),
+            frame=STYLE.frames[0],
+        )
+
+    assert drawn().edges == ("top", "left", "right", "bottom")
+    left = drawn(edge=["top", "left", "bottom"])
+    right = drawn(edge=["top", "right", "bottom"])
+    assert left.edges == ("top", "left", "bottom")
+    assert right.edges == ("top", "right", "bottom")
+    assert "right" not in left.edges and "left" not in right.edges

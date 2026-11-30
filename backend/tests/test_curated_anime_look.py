@@ -146,7 +146,12 @@ def test_one_franchise_prints_one_band_with_the_parents_title() -> None:
 
 
 def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
-    """The numeral cuts the same show's art chosen by measured plane contrast."""
+    """The numeral names the same show's art, and a fill needs a measured contrast.
+
+    This rig's art carries no measured palette, so no fill may claim it: the numeral
+    keeps its show's picture as its art, states why the fill is refused, and stays
+    inside the frame. A measured bright picture keeps its fill (release-page port).
+    """
     style = load_style()
     for frame in style.frames:
         primitives = _primitives(_compose(), frame.frame_id, first_page=True)
@@ -156,9 +161,10 @@ def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
         assert lead.slot == "lead"
         assert lead.src in {"asset://anilist/195516-cover.jpg", "asset://anilist/195516-banner.jpg"}
         assert lead.form is not None and lead.form.fill_reason is not None
-        assert lead.form.fill_reason.code == "numeral.art_contrast"
-        assert lead.form is not None and lead.form.cross and lead.form.monumental
-        assert lead.form.fill_treatment == "numeral_fill"
+        assert lead.form.fill_reason.code == "numeral.contrast_low"
+        assert lead.form.fill_src is None
+        assert lead.form.cross and lead.form.monumental
+        assert lead.form.fill_fallback is not None and lead.form.fill_fallback.edge_px > 0
         assert lead.x_px >= 0 and lead.x_px + lead.w_px <= frame.width_px
         assert lead.h_px > 120, f"{frame.frame_id}: lead numeral only {lead.h_px}px tall"
         assert max(n.y_px + n.h_px for n in numerals) <= frame.height_px

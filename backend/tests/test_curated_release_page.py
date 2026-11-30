@@ -205,8 +205,9 @@ def test_the_numeral_and_its_art_come_from_the_same_band() -> None:
     assert text == "09", (text, numeral.group_id, band.group_id)
     assert numeral.src in {"asset://anilist/195516-cover.jpg", "asset://anilist/195516-banner.jpg"}
     assert numeral.form is not None and numeral.form.fill_reason is not None
-    assert numeral.form.fill_reason.code == "numeral.art_contrast"
-    assert numeral.form.fill_src in ("entry.picture", "entry.banner")
+    # Unmeasured art may not be filled (L2.2): the numeral states the refused ratio.
+    assert numeral.form.fill_reason.code == "numeral.contrast_low"
+    assert numeral.form.fill_src is None
     followers = [
         primitive
         for primitive in primitives

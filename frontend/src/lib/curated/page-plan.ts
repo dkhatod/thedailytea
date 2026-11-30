@@ -88,7 +88,8 @@ export interface Primitive {
 	/** Which slot of the form this prints, for the drawn hierarchy checks. */
 	slot?: 'lead' | 'follower' | 'index' | null;
 	/** The page's one high-contrast edge on a wall sheet with no crossing numeral. */
-	hard_edge?: boolean;
+	/** The edges of this box that draw the one-pixel hard line; absent means all four. */
+	edges?: ('top' | 'left' | 'right' | 'bottom')[];
 	/** A picture's honest scale fact, written by flow (amendment 17/18). */
 	picture_scale?: {
 		native_px?: [number, number] | null;

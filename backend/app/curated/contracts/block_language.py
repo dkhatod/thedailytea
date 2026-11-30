@@ -12,7 +12,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .common import CODE, CuratedModel, Px, Tone
+from .common import CODE, CuratedModel, Edge, Px, Tone
 from .form_route import FactPath, FormPredicate
 from .picture_scale import PictureFit, PictureRole, PictureTreatment
 
@@ -170,6 +170,10 @@ class Primitive(CuratedModel):
     #: Which edges a `bleed` claims. A field claims the left edge and the frame's
     #: width; a poster claims the top and left edges at its own honest size.
     bleed_to: tuple[Literal["top", "left", "right", "width"], ...] = ("left", "width")
+    #: Which of its box's edges a picture hardens with a one-pixel line. None keeps
+    #: every edge hard; a plate that meets its neighbour at the fold states the
+    #: edges it earns, so the seam draws no line (the fold, RULING-LAND item 5).
+    edge: tuple[Edge, ...] | None = None
     #: Which half of a diptych this layer owns. A single-page block states none.
     slot: Literal["left", "right"] | None = None
     #: A page shape's row name: the row a fit reason or a shape sheet names.

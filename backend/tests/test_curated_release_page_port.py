@@ -10,10 +10,12 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import BatchRange, Entry, Length, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import RouteSelection
+from app.curated.contracts.page_plan import Primitive as PlanPrimitive
 from app.curated.editor.desks import desk_for
 from app.curated.facts.adapters import anilist
 from app.curated.facts.types import StoredVersion
@@ -122,17 +124,8 @@ def _contrast_picture(url: str, colour: str, lightness: float) -> Picture:
     )
 
 
-def test_the_numeral_takes_the_same_shows_art_with_more_contrast() -> None:
-    """Fill stays inside one franchise; its cover or banner wins by measured contrast.
-
-    A dark cover must not win over that same show's bright banner, and vice versa.
-    """
-    from app.curated.contracts.block_language import Primitive as StylePrimitive
-    from app.curated.flow.composition_effects import compile_effects
-    from app.curated.flow.form_primitives import _text
-
-    direction = FormDirection.model_validate(DIRECTION)
-    primitive = StylePrimitive.model_validate(
+def _numeral_layer() -> StylePrimitive:
+    return StylePrimitive.model_validate(
         {
             "type": "layer",
             "style": "numeral.cut",
@@ -142,34 +135,94 @@ def test_the_numeral_takes_the_same_shows_art_with_more_contrast() -> None:
         }
     )
 
-    def compiled(cover: Picture, banner: Picture) -> object:
-        entry = Entry(
-            entry_id="anilist:195604:8",
-            series="Black Clover Season 2",
-            series_id="anilist:195604",
-            episode=8,
-            picture=cover,
-            banner=banner,
-        )
-        part = _text("numeral", "08", x=0, y=0, w=100, h=100, size=48, cut="fraunces-600-opsz96")
-        return compile_effects(
-            primitive,
-            part,
-            style=STYLE,
-            direction=direction,
-            frame=STYLE.frames[0],
-            entry=entry,
-        )
 
+def _compile_numeral(
+    cover: Picture | None,
+    banner: Picture | None,
+    *,
+    direction: dict[str, object] | None = None,
+) -> PlanPrimitive:
+    """The numeral's plan primitive for one show's art, through the real effect step."""
+    from app.curated.flow.composition_effects import compile_effects
+    from app.curated.flow.form_primitives import _text
+
+    entry = Entry(
+        entry_id="anilist:195604:8",
+        series="Black Clover Season 2",
+        series_id="anilist:195604",
+        episode=8,
+        picture=cover,
+        banner=banner,
+    )
+    part = _text("numeral", "08", x=0, y=0, w=100, h=100, size=48, cut="fraunces-600-opsz96")
+    return compile_effects(
+        _numeral_layer(),
+        part,
+        style=STYLE,
+        direction=FormDirection.model_validate(direction or DIRECTION),
+        frame=STYLE.frames[0],
+        entry=entry,
+    )
+
+
+def test_the_numeral_takes_the_same_shows_art_with_more_contrast() -> None:
+    """Fill stays inside one franchise; its cover or banner wins by measured contrast.
+
+    A dark cover must not win over that same show's bright banner, and vice versa.
+    """
     dark = _contrast_picture("https://example.test/dark-cover.jpg", "#262626", 0.15)
     bright = _contrast_picture("https://example.test/bright-banner.jpg", "#f2eee4", 0.92)
-    chosen = compiled(dark, bright)
-    assert chosen.src == bright.url  # type: ignore[attr-defined]
-    assert chosen.form is not None and chosen.form.fill_src == "entry.banner"  # type: ignore[attr-defined]
+    chosen = _compile_numeral(dark, bright)
+    assert chosen.src == bright.url
+    assert chosen.form is not None and chosen.form.fill_src == "entry.banner"
 
-    chosen = compiled(bright, dark)
-    assert chosen.src == bright.url  # type: ignore[attr-defined]
-    assert chosen.form is not None and chosen.form.fill_src == "entry.picture"  # type: ignore[attr-defined]
+    chosen = _compile_numeral(bright, dark)
+    assert chosen.src == bright.url
+    assert chosen.form is not None and chosen.form.fill_src == "entry.picture"
+
+
+def test_a_dark_fill_is_refused_and_the_numeral_prints_in_its_fallback_ink() -> None:
+    """RULING-LAND item 4: the `0` vanished, so a fill under the floor is no fill.
+
+    The composer measures the show's own art against the page's plane, at the form's
+    contrast floor. Under the floor the glyphs take the stated fallback ink and its
+    stated edge (the stroke is data, never a reader constant), and the page states
+    `numeral.contrast_low` with the measured ratio so the decision explains itself.
+    """
+    direction = {
+        **DIRECTION,
+        "fill": {**DIRECTION["fill"], "fallback": {"tone": "ink", "edge_px": 0.8}},
+    }
+    dark_cover = _contrast_picture("https://example.test/dark-cover.jpg", "#262626", 0.15)
+    dark_banner = _contrast_picture("https://example.test/dark-banner.jpg", "#1d1d1d", 0.1)
+    cut = _compile_numeral(dark_cover, dark_banner, direction=direction)
+    assert cut.src is None and cut.form is not None
+    assert cut.form.fill_src is None
+    assert cut.tone == "ink"
+    assert cut.form.fill_fallback is not None
+    assert cut.form.fill_fallback.edge_px == 0.8
+    assert cut.form.fill_reason is not None
+    assert cut.form.fill_reason.code == "numeral.contrast_low"
+    assert set(cut.form.fill_reason.params) == {"ratio", "floor", "item"}
+    assert cut.form.fill_reason.params["floor"] == 4.5
+    measured = cut.form.fill_reason.params["ratio"]
+    assert isinstance(measured, (int, float)) and measured < 4.5
+
+
+def test_a_bright_fill_keeps_the_art_and_states_its_edge() -> None:
+    """The art numerals the owner keeps (r7) stay art: a legible fill keeps its art.
+
+    The edge is drawn on the plan either way, so a numeral never depends on the
+    reader's own bolded `1px` to stay legible.
+    """
+    bright = _contrast_picture("https://example.test/bright.jpg", "#f2eee4", 0.92)
+    cut = _compile_numeral(bright, None)
+    assert cut.src == bright.url
+    assert cut.form is not None and cut.form.fill_src == "entry.picture"
+    assert cut.form.fill_fallback is not None
+    assert cut.form.fill_fallback.edge_px > 0
+    assert cut.form.fill_reason is not None
+    assert cut.form.fill_reason.code == "numeral.art_contrast"
 
 
 def test_the_phone_title_sits_below_the_cover_not_on_it() -> None:

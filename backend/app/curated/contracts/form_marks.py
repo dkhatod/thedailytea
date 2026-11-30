@@ -34,7 +34,8 @@ class FormMarks(CuratedModel):
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
     fill_treatment: PictureTreatment | None = None
-    #: Why this art, and not the other picture of the same show, fills the numeral.
+    #: Why this art fills the numeral, and — when it may not — why the fill was
+    #: refused: one structured sentence for either decision, never prose.
     fill_reason: Reason | None = None
     focal: tuple[Share, Share] | None = None
     monumental: bool = False

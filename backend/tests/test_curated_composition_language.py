@@ -140,8 +140,10 @@ def test_the_four_effects_compile_onto_existing_plan_fields() -> None:
     cut = compile_effects(
         numeral, _part("body"), style=STYLE, direction=direction, frame=frame, entry=_entry()
     )
-    assert cut.role == "numeral" and cut.hard_edge
+    assert cut.role == "numeral"
     assert cut.form is not None and cut.form.cross and cut.form.monumental
+    # The stroke is the fill's stated edge, drawn whatever the fill does (L2.2).
+    assert cut.form.fill_fallback is not None and cut.form.fill_fallback.edge_px > 0
     assert cut.form.effects == ("numeral.clip",)
 
 

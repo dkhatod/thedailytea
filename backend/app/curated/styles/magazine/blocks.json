@@ -3793,6 +3793,11 @@
                 "top",
                 "left"
               ],
+              "edge": [
+                "top",
+                "left",
+                "bottom"
+              ],
               "children": [
                 {
                   "type": "picture",
@@ -3814,6 +3819,11 @@
               "bleed_to": [
                 "top",
                 "right"
+              ],
+              "edge": [
+                "top",
+                "right",
+                "bottom"
               ],
               "children": [
                 {
