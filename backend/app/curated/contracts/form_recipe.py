@@ -26,6 +26,11 @@ class FormRecipe(CuratedModel):
     requires: tuple[FormPredicate, ...] = ()
     fallback: Literal["shared", "skip"] = "shared"
     crop_target_aspect: str | None = None
+    #: Named blocks in `style.blocks`. The recipe names no item and no pixel.
+    composition: str | None = None
+    follow_composition: str | None = None
+    wall_composition: str | None = None
+    body_opening_block: str | None = None
     kicker_type: str = Field(default="label", min_length=1)
     #: A lead spread can print on the paper's stock or on its own cream ground.
     lead_stock: bool = True

@@ -94,13 +94,23 @@ def _lines(
     ]
 
 
-def _meta(rows: Sequence[Entry], *, studio: bool = False) -> str:
-    """One range for the group; a follower's meta also names the studio (r7)."""
+def _meta(rows: Sequence[Entry], *, studio: bool = False, style: Style | None = None) -> str:
+    """One batch for the group, from the style's typed fact binding.
+
+    No Python here assumes a single episode: the style names the sentence for one
+    and for a range, and a later typed `episode_range` fact binds to the same slot.
+    """
     first = rows[0]
     episodes = sorted(entry.episode for entry in rows if entry.episode is not None)
+    labels = style.labels if style is not None else {}
     if not episodes:
         return first.studio or first.series or ""
-    if len(episodes) == 1:
+    word = labels.get("watch.episode.one" if len(episodes) == 1 else "watch.episode.range")
+    if word is not None:
+        label = word.format(
+            episode=episodes[0], first=episodes[0], last=episodes[-1], count=len(episodes)
+        )
+    elif len(episodes) == 1:
         label = f"Ep {episodes[0]:02d}"
     else:
         label = f"Ep {episodes[0]:02d}\u2013{episodes[-1]:02d}"
@@ -108,7 +118,8 @@ def _meta(rows: Sequence[Entry], *, studio: bool = False) -> str:
     parts = [label, when]
     if studio and first.studio:
         parts.append(first.studio)
-    return " \u00b7 ".join(part for part in parts if part)
+    join = labels.get("watch.meta.join", " \u00b7 ")
+    return join.join(part for part in parts if part)
 
 
 def _native(rows: Sequence[Entry]) -> str | None:
@@ -137,11 +148,14 @@ def _credit(rows: Sequence[Entry]) -> str:
     return "Art: AniList covers and banners \u00b7 Studios: " + ", ".join(studios)
 
 
-def _nested(rows: Sequence[Entry]) -> str | None:
+def _nested(rows: Sequence[Entry], *, style: Style | None = None) -> str | None:
     if len(rows) < 2:
         return None
     rest = sorted(entry.episode for entry in rows[1:] if entry.episode is not None)
-    return f"+ Shorts: Ep {rest[-1]:02d}" if rest else None
+    if not rest:
+        return None
+    word = (style.labels if style is not None else {}).get("watch.nested")
+    return word.format(episode=rest[-1]) if word else f"+ Shorts: Ep {rest[-1]:02d}"
 
 
 def _kicker(direction: FormDirection, style: Style, rows: Sequence[Entry]) -> str | None:

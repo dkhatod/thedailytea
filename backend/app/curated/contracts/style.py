@@ -21,6 +21,13 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .block_language import (  # noqa: F401 - re-exported for existing callers
+    Block,
+    FactSlot,
+    Glue,
+    Primitive,
+    PrimitiveType,
+)
 from .body_cut import CutRule
 from .common import (
     BlockKind,
@@ -32,7 +39,6 @@ from .common import (
     Mode,
     Px,
     SchemaVersion,
-    Tone,
     TypePx,
 )
 from .form_recipe import FormRecipes
@@ -40,28 +46,6 @@ from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
 from .score import ScoreSpec
-
-#: The fields of an item a block may need (page kit §5, "Needs").
-FactSlot = Literal[
-    "title",
-    "creator",
-    "deck",
-    "when",
-    "length",
-    "series",
-    "episode",
-    "of",
-    "picture",
-    "body",
-    "tracks",
-    "url",
-    "lead_colour",
-]
-
-#: The primitives a block is built from (plan §3). `flow` is the seventh, added for the
-#: furniture: a run of inline parts that wraps onto the next line when it does not fit
-#: (page kit §5, the pairing line).
-PrimitiveType = Literal["stack", "row", "flow", "text", "line", "picture", "rule", "marks", "rows"]
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
 FitStep = Annotated[int, Field(ge=1, le=5)]
@@ -120,6 +104,14 @@ class TypeSpec(CuratedModel):
         description=(
             "The gap added after each character, in px. `None` is the face's own spacing; "
             "the composer measures every line with it, so a tracked label fits its column."
+        ),
+    )
+    initial_lines: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many opening lines the first letter occupies. One role, one initial: the "
+            "composer reserves its measured width and the reader draws `::first-letter`."
         ),
     )
 
@@ -266,97 +258,6 @@ class Tokens(CuratedModel):
     )
     #: The token sheet's form map, keyed by id. Values only; a token selects nothing.
     form: FormIds = Field(default_factory=lambda: FormIds(root={}))
-
-
-class Glue(CuratedModel):
-    """Space or material that may stretch between limits, with a priority."""
-
-    min_px: Px
-    ideal_px: Px
-    max_px: Px
-    priority: int = Field(default=1, ge=1)
-
-    @model_validator(mode="after")
-    def _limits_are_ordered(self) -> Self:
-        if not self.min_px <= self.ideal_px <= self.max_px:
-            raise ValueError("glue needs min_px <= ideal_px <= max_px")
-        return self
-
-
-class Primitive(CuratedModel):
-    """One part of a block. A tree, so a block composes its parts without code."""
-
-    type: PrimitiveType
-    style: str | None = Field(default=None, description="A type role, or a named style.")
-    text: str | None = Field(default=None, description="A label, or `{field}` to fill.")
-    glue: Glue | None = None
-    min_px: Px | None = Field(default=None, description="A picture slot's smallest width.")
-    ideal_px: Px | None = None
-    max_px: Px | None = None
-    crop: float | None = Field(default=None, ge=0, le=1)
-    tone: Tone | None = Field(
-        default=None, description="The palette slot this part draws in; a role's default otherwise."
-    )
-    shares: list[Px | Literal["fit"]] | None = Field(
-        default=None,
-        description=(
-            "A row's or flow's width for each child, in px. A zero takes a share of what is "
-            "left after the others and the gaps, which is how a `1fr` column is written; "
-            "`fit` is the child's own natural width (a picture's slot, a marks row's marks)."
-        ),
-    )
-    gap_px: Px | None = Field(
-        default=None, description="The space between two children of a row or a flow."
-    )
-    align: Literal["left", "right"] = Field(
-        default="left",
-        description=(
-            "Which edge of its box a text part stands against (§7.1). `right` is the mockup's "
-            "right-hand column: a rundown row's length, a group's count."
-        ),
-    )
-    row_gap_px: Px | None = Field(
-        default=None, description="The space between two lines of a flow that wrapped."
-    )
-    scale_step: float | None = Field(
-        default=None,
-        description=(
-            "How far a picture moves per edition scale step (§7.5 step 3). None takes the "
-            "style's own step, so a picture in a head follows the edition; 0 is a picture "
-            "that does not move, which is what a picture the size of its column is."
-        ),
-    )
-    picture_role: PictureRole = "detail"
-    """Read as a photograph (`detail`) or as architecture (`ground`), §15 rule 6."""
-    picture_fit: PictureFit = "cover"
-    """`cover`, `width` or `height`: the mode the plan's scale fact names."""
-    picture_treatment: PictureTreatment = "none"
-    """The named permission for a ground to claim more than native pixels."""
-    children: list[Primitive] = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def _leaf_or_branch(self) -> Self:
-        """One rule: a primitive arranges children, or draws something."""
-        arranges = self.type in ("stack", "row", "flow")
-        if arranges and not self.children:
-            raise ValueError(f"a {self.type} primitive needs children")
-        if not arranges and self.children:
-            raise ValueError(f"a {self.type} primitive cannot have children")
-        if self.shares is not None:
-            if self.type not in ("row", "flow"):
-                raise ValueError(f"a {self.type} primitive takes no shares")
-            if len(self.shares) != len(self.children):
-                raise ValueError(
-                    f"shares names {len(self.shares)} widths for {len(self.children)} children"
-                )
-        return self
-
-
-class Block(CuratedModel):
-    """A named block: what it needs, and its parts in reading order."""
-
-    needs: list[FactSlot] = Field(default_factory=list)
-    primitives: list[Primitive] = Field(min_length=1)
 
 
 class SectionDef(CuratedModel):

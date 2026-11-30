@@ -1,5 +1,5 @@
 {
-  "schema_version": "11",
+  "schema_version": "12",
   "form_routes": [
     {
       "route_id": "anime.grid",
@@ -8,6 +8,7 @@
       "form": "anime.grid",
       "format": "watch_grid",
       "head_block": "watch-hero",
+      "drawer": "anime.grid",
       "predicates": [
         {"path": "entries", "op": "present"}
       ],
@@ -104,6 +105,21 @@
     }
   ],
   "form_recipes": {
+    "anime.grid": {
+      "recipe_id": "anime.grid",
+      "owner": "shared",
+      "lead_max_pages": 2,
+      "feature_max_pages": 1,
+      "composition": "watch.p1",
+      "follow_composition": "watch.follower",
+      "wall_composition": "watch.wall",
+      "requires": [
+        {"path": "entries", "op": "present"}
+      ],
+      "fallback": "shared",
+      "kicker_type": "label",
+      "lead_stock": true
+    },
     "news.front": {
       "recipe_id": "news.front",
       "owner": "one_feature",

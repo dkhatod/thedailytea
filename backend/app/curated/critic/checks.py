@@ -81,6 +81,7 @@ def _resolve(plan: PagePlan, path: CheckPath) -> object:
             for one in pictures
         )
     if path == "picture.native_aspect":
+
         def native(one):
             scale = one.picture_scale
             if scale is None or scale.native_px is None:
@@ -97,6 +98,14 @@ def _resolve(plan: PagePlan, path: CheckPath) -> object:
             for page in pages
             for one in page.primitives
             if one.form is not None
+        )
+    if path == "form.effect":
+        return tuple(
+            code
+            for page in pages
+            for one in page.primitives
+            if one.form is not None
+            for code in one.form.effects
         )
     raise ValueError(f"an undeclared page fact reached the checks reader: {path!r}")
 
@@ -116,9 +125,7 @@ def _observed(value: object) -> JsonScalar:
     return ",".join(str(one) for one in value) if isinstance(value, tuple) else str(value)
 
 
-def findings(
-    plan: PagePlan, rows: Sequence[tuple[AxisSpec, CheckPredicate]]
-) -> tuple[Reason, ...]:
+def findings(plan: PagePlan, rows: Sequence[tuple[AxisSpec, CheckPredicate]]) -> tuple[Reason, ...]:
     """Failures on this plan, named by axis and check for the reader's reason sentence."""
     return tuple(
         Reason(
@@ -131,8 +138,7 @@ def findings(
             },
         )
         for axis, predicate in rows
-        if axis.reader == "checks"
-        and not _passes(predicate, _resolve(plan, predicate.path))
+        if axis.reader == "checks" and not _passes(predicate, _resolve(plan, predicate.path))
     )
 
 
@@ -140,9 +146,7 @@ def score(plan: PagePlan, predicates: Sequence[CheckPredicate]) -> float:
     """The share of declared checks the composed plan passes; an empty set passes."""
     if not predicates:
         return 1.0
-    passed = sum(
-        _passes(predicate, _resolve(plan, predicate.path)) for predicate in predicates
-    )
+    passed = sum(_passes(predicate, _resolve(plan, predicate.path)) for predicate in predicates)
     return passed / len(predicates)
 
 

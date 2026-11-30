@@ -1,0 +1,118 @@
+"""Compile a block's closed effects onto the plan primitives flow already knows.
+
+No effect adds a page primitive or a CSS-only layer. Each one writes an existing
+plan field (tone, src, role or a form mark) and stamps its code so the judge can
+read what the composer did.
+"""
+
+from __future__ import annotations
+
+from app.curated.contracts.block_language import EffectCode
+from app.curated.contracts.block_language import Primitive as StylePrimitive
+from app.curated.contracts.common import chord_for
+from app.curated.contracts.facts import Entry
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.form_marks import FormMarks
+from app.curated.contracts.form_route import FormTokenValues
+from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.picture_facts import of
+from app.curated.contracts.style import Frame, Style
+
+from .blocks import Part
+from .form_method import chord_of
+
+
+def compile_effects(
+    primitive: StylePrimitive,
+    part: Part | Primitive,
+    *,
+    style: Style,
+    direction: FormDirection,
+    frame: Frame,
+    entry: Entry | None = None,
+    token: FormTokenValues | None = None,
+) -> Primitive:
+    """One measured part or drawn picture becomes a plan primitive with its effects."""
+    if isinstance(part, Primitive):
+        plan = part.model_copy(
+            update={
+                "group_id": part.group_id or primitive.group,
+                "form": FormMarks(route_id=direction.route_id, form=direction.form),
+            }
+        )
+    else:
+        plan = Primitive(
+            type=part.type,  # type: ignore[arg-type]
+            x_px=max(0, part.x_px),
+            y_px=max(0, part.y_px),
+            w_px=max(1, part.w_px),
+            h_px=max(1, part.height_px),
+            role=part.role,  # type: ignore[arg-type]
+            kind=primitive.style if primitive.style in style.body_blocks else None,
+            cut=part.cut or None,
+            size_px=part.size_px or None,
+            line_px=part.line_px or None,
+            caps=part.caps,
+            tracking_px=part.tracking_px,
+            initial_lines=part.initial_lines,
+            lines=[TextLine(text=line.text, width_px=line.width_px) for line in part.lines],
+            alt=part.alt,
+            src=part.src,
+            badge=part.badge,
+            picture_item_id=part.picture_item_id,
+            picture_scale=part.picture_scale,
+            tone=part.tone,
+            align=part.align,
+            group_id=part.group_id or primitive.group,
+            form=FormMarks(route_id=direction.route_id, form=direction.form),
+        )
+    fields: dict[str, object] = {}
+    marks: dict[str, object] = {}
+    effects: list[EffectCode] = []
+    for effect in primitive.effects:
+        effects.append(effect)
+        if effect == "field.from_palette":
+            # The ground keeps the tone its own role stated; the chord goes on its mark.
+            if entry is not None:
+                chord = (
+                    chord_for(
+                        token.fixed_colour,
+                        contrast_floor=direction.palette.contrast_floor,
+                        spread=direction.palette.spread,
+                    )
+                    if token is not None and token.fixed_colour is not None
+                    else chord_of(entry, direction)
+                )
+                marks.update(night=chord.night, accent=chord.accent, ink=chord.ink)
+        elif effect == "scrim":
+            marks.update(
+                scrim_px=int(direction.palette.scrim_px or 0),
+                scrim_side=(
+                    "right" if primitive.group == "sky:" else direction.palette.scrim_side or "left"
+                ),
+                feather_px=int(direction.palette.feather_px or 0),
+            )
+        elif effect == "numeral.clip":
+            picture = (entry.banner or entry.picture) if entry is not None else None
+            focus = of(picture).capacity.focus if picture is not None else None
+            fields.update(
+                role="numeral",
+                src=picture.url if picture is not None else None,
+                hard_edge=True,
+            )
+            marks.update(
+                cross=True,
+                monumental=True,
+                fill_treatment="numeral_fill",
+            )
+            if picture is not None and picture.url:
+                marks.update(fill_src=direction.fill.source, fill_focal=focus)
+        elif effect == "bleed":
+            # The geometry bleeds; the one bleed MARK is stamped later by the
+            # form compiler, so a follower's field cannot claim a second one.
+            fields.update(x_px=0, w_px=frame.width_px)
+    if effects:
+        mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
+        marks["effects"] = tuple(dict.fromkeys(effects))
+        fields["form"] = mark.model_copy(update=marks)
+    return plan.model_copy(update=fields)

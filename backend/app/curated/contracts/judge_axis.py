@@ -26,6 +26,7 @@ CheckPath = Literal[
     "picture.whole_frame",
     "picture.focus_known",
     "form.mark",
+    "form.effect",
 ]
 
 

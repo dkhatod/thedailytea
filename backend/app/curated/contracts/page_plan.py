@@ -181,6 +181,14 @@ class Primitive(CuratedModel):
             "line's `width_px`: the plan is measured, so a tracked label never outgrows its box."
         ),
     )
+    initial_lines: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many measured lines the first letter occupies: a type role, not an effect. "
+            "The lines are already broken around the initial; the reader draws no new break."
+        ),
+    )
     lines: list[TextLine] = Field(default_factory=list)
     item_id: str | None = None
     franchise_id: str | None = Field(

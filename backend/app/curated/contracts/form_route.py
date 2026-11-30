@@ -15,13 +15,14 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
 from .blocks import BodyBlock
-from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
+from .common import CODE, CuratedModel, HexColour, JsonScalar, Px, Reason, Tone
 from .facts import Entry, ItemFacts
 from .picture_scale import PictureFit, PictureTreatment
 from .shapes import Shape
 
 type FactPath = str
 type FormId = str
+
 
 def _derived_fact_paths() -> frozenset[str]:
     """The typed fact models are the only path vocabulary a route may name."""
@@ -193,6 +194,23 @@ class FormTokenValues(CuratedModel):
     scrim_side: Literal["left", "right"] | None = None
     fit: PictureFit | None = None
     treatment: PictureTreatment | None = None
+    #: The named cuts a composition sets: display, text and numeral.
+    cuts: dict[str, str] = Field(default_factory=dict)
+    #: Tracking and crossing values a layer reads, all stated here rather than in flow.
+    display_tracking_px: float | None = None
+    masthead_tracking_px: float | None = None
+    desk_tracking_px: float | None = None
+    desk_tracking_phone_px: float | None = None
+    kicker_tracking_px: float | None = None
+    numeral_tracking_ratio: float | None = None
+    numeral_width_share: float | None = Field(default=None, gt=0, le=1)
+    lead_height_share: float | None = Field(default=None, gt=0, le=1)
+    #: A fixed signal colour replaces the day's own hue when a Look states one.
+    fixed_colour: HexColour | None = None
+    #: The least quiet share a measured region needs before a lockup may stand in it.
+    min_quiet_share: float | None = Field(default=None, ge=0, le=1)
+    #: Where a lockup stands inside its anchor box when no region qualifies.
+    align_anchor: Literal["start", "center", "end"] | None = None
     limit_code: str | None = Field(default=None, pattern=CODE)
 
     @model_validator(mode="after")
@@ -270,6 +288,8 @@ class RouteSelection(CuratedModel):
     min_entries: int = Field(ge=1)
     max_entries: int | None
     head_block: str = Field(min_length=1)
+    #: The plane token id whose style values this selection reads.
+    plane_token: str = ""
     slots: tuple[SlotBinding, ...]
     band_sort: tuple[FactPath, ...]
     floor_px: dict[str, Px]

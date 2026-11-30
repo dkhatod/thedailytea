@@ -3,6 +3,7 @@ import {
 	accentOn,
 	matOn,
 	mutedColour,
+	headingLevel,
 	ruleTone,
 	textTone,
 	type Palette,
@@ -170,5 +171,19 @@ describe('ruleTone', () => {
 
 	it('draws a rule that states no tone in the ink', () => {
 		expect(ruleTone(drawn('rule'))).toBe('ink');
+	});
+});
+
+describe('headingLevel', () => {
+	it('draws each heading role as a heading element', () => {
+		expect(headingLevel('masthead')).toBe(1);
+		expect(headingLevel('title')).toBe(2);
+		expect(headingLevel('heading')).toBe(3);
+	});
+
+	it('does not turn a label or a picture into a heading', () => {
+		expect(headingLevel('label')).toBeNull();
+		expect(headingLevel('picture')).toBeNull();
+		expect(headingLevel('numeral')).toBeNull();
 	});
 });

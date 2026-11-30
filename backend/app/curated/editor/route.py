@@ -27,17 +27,13 @@ from app.curated.contracts.style import Style
 from app.curated.facts.franchise import canonical_id
 
 
-def validate_route(
-    route: FormRoute, style: Style, desk_ids: Collection[str]
-) -> None:
+def validate_route(route: FormRoute, style: Style, desk_ids: Collection[str]) -> None:
     """Resolve a route against the style; raise on the first broken claim."""
     for predicate in route.predicates:
         if predicate.path not in FACT_PATHS:
             raise FormRouteError("route.unknown_fact_path", {"path": predicate.path})
         if predicate.op in ("present", "absent") and predicate.value is not None:
-            raise FormRouteError(
-                "route.predicate_value_for_presence", {"path": predicate.path}
-            )
+            raise FormRouteError("route.predicate_value_for_presence", {"path": predicate.path})
         if predicate.op not in ("present", "absent") and predicate.value is None:
             raise FormRouteError("route.predicate_needs_value", {"path": predicate.path})
     for rung in route.rungs:
@@ -49,9 +45,7 @@ def validate_route(
             raise FormRouteError("route.unknown_fact_path", {"path": binding.fact})
     for field, token_id in route.grammar.model_dump().items():
         if token_id not in style.tokens.form.root:
-            raise FormRouteError(
-                "route.unknown_grammar_ref", {"field": field, "id": str(token_id)}
-            )
+            raise FormRouteError("route.unknown_grammar_ref", {"field": field, "id": str(token_id)})
     if route.desk_id not in desk_ids:
         raise FormRouteError("route.unknown_desk", {"desk_id": route.desk_id})
     if route.head_block not in style.blocks:
@@ -74,25 +68,18 @@ def validate_route(
             raise FormRouteError("route.unknown_recipe", {"drawer": route.drawer})
         if route.page_owner != recipe.owner:
             raise FormRouteError("route.recipe_owner_mismatch", {"drawer": route.drawer})
-        if route.count_from != "facts":
+        # A body recipe counts printed article facts. A named composition counts
+        # whatever its route counts: an Anime band counts its entries.
+        if recipe.composition is None and route.count_from != "facts":
             raise FormRouteError("route.recipe_needs_facts", {"drawer": route.drawer})
-    if (
-        route.kicker_predicate is not None
-        and route.kicker_predicate.path not in FACT_PATHS
-    ):
-        raise FormRouteError(
-            "route.unknown_fact_path", {"path": route.kicker_predicate.path}
-        )
+    if route.kicker_predicate is not None and route.kicker_predicate.path not in FACT_PATHS:
+        raise FormRouteError("route.unknown_fact_path", {"path": route.kicker_predicate.path})
     if route.kicker_code is not None:
         token = style.tokens.form.root.get(route.grammar.kicker_rule)
         if token is None or route.kicker_code not in token.vocabulary:
-            raise FormRouteError(
-                "route.unknown_kicker_code", {"code": route.kicker_code}
-            )
+            raise FormRouteError("route.unknown_kicker_code", {"code": route.kicker_code})
         if route.kicker_code not in token.labels:
-            raise FormRouteError(
-                "route.unknown_kicker_code", {"code": route.kicker_code}
-            )
+            raise FormRouteError("route.unknown_kicker_code", {"code": route.kicker_code})
     previous_max: int | None = None
     for rung in route.rungs:
         if rung.max_entries is not None and rung.max_entries < rung.min_entries:
@@ -183,9 +170,7 @@ def seed_decision(decisions: Sequence[RouteDecision]) -> RouteDecision | None:
     return decisions[0] if decisions else None
 
 
-def _count(
-    route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]
-) -> int:
+def _count(route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]) -> int:
     """The band count from the authority the route names, never from both."""
     if route.count_from == "entries":
         return len(entries)
@@ -283,6 +268,7 @@ def _selection(
         min_entries=rung.min_entries,
         max_entries=rung.max_entries,
         head_block=route.head_block,
+        plane_token=route.grammar.plane,
         slots=route.slots,
         band_sort=rung.band_sort,
         floor_px=rung.floor_px,

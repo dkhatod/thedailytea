@@ -1,5 +1,5 @@
 {
-  "schema_version": "11",
+  "schema_version": "12",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -184,7 +184,11 @@
     "score.character.one_source.no": "Many sources carry it",
     "score.character.lead_tone.unmeasured": "Tone not yet measured",
     "form.commerce": "Deals",
-    "inside.elsewhere": "Elsewhere in the paper"
+    "inside.elsewhere": "Elsewhere in the paper",
+    "watch.episode.one": "Ep {episode:02d}",
+    "watch.episode.range": "Ep {first:02d}–{last:02d}",
+    "watch.meta.join": " · ",
+    "watch.nested": "+ Shorts: Ep {episode:02d}"
   },
   "reason_text": {
     "cut.full": {"says": "{n} minutes of reading print in full.", "control": "Articles"},

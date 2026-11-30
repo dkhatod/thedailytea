@@ -1,5 +1,5 @@
 {
-  "schema_version": "11",
+  "schema_version": "12",
   "name": "magazine",
   "version": "2",
   "blocks": {
@@ -3432,6 +3432,244 @@
               "text": "{item.cut_tail}"
             }
           ]
+        }
+      ]
+    },
+    "watch.p1": {
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "layer",
+              "style": "sky.field",
+              "source": "entry.banner",
+              "anchor": "picture.frame",
+              "group": "sky",
+              "effects": [
+                "field.from_palette",
+                "scrim",
+                "bleed"
+              ],
+              "children": [
+                {
+                  "type": "picture",
+                  "picture_role": "ground",
+                  "picture_fit": "cover",
+                  "picture_treatment": "scrim",
+                  "scale_step": 0
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "poster.plate",
+              "source": "entry.picture",
+              "anchor": "picture.frame",
+              "align_anchor": "start",
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "picture",
+                  "scale_step": 0,
+                  "min_px": 460,
+                  "ideal_px": 460,
+                  "crop": 0
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "numeral.cut",
+              "source": "entry.banner",
+              "anchor": "picture.frame",
+              "align_anchor": "center",
+              "effects": [
+                "numeral.clip"
+              ],
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numeral.display",
+                  "text": "{entry.episode}"
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "lead.lockup",
+              "source": "entry.banner",
+              "anchor": "picture.quiet",
+              "align_anchor": "end",
+              "group": "plate:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "masthead",
+                  "text": "{label.paper.name}",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{route.desk}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{entry.series}",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{entry.batch}",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{entry.nested}",
+                  "tone": "chalk"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "watch.follower": {
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "layer",
+              "style": "band.field",
+              "source": "entry.banner",
+              "anchor": "picture.frame",
+              "group": "strip:",
+              "effects": [
+                "field.from_palette",
+                "scrim",
+                "bleed"
+              ],
+              "children": [
+                {
+                  "type": "picture",
+                  "picture_role": "ground",
+                  "picture_fit": "cover",
+                  "picture_treatment": "scrim",
+                  "scale_step": 0
+                }
+              ]
+            },
+            {
+              "type": "layer",
+              "style": "band.lockup",
+              "source": "entry.banner",
+              "anchor": "picture.quiet",
+              "align_anchor": "start",
+              "group": "strip:",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{route.kicker}",
+                  "tone": "accent"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{entry.series}",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{entry.batch}",
+                  "tone": "paper"
+                },
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{entry.native}",
+                  "tone": "paper"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "watch.wall": {
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "masthead",
+          "text": "{label.paper.name}",
+          "tone": "chalk"
+        },
+        {
+          "type": "text",
+          "style": "label",
+          "text": "{route.desk}",
+          "tone": "paper"
+        },
+        {
+          "type": "layer",
+          "style": "wall.field",
+          "source": "entry.banner",
+          "anchor": "picture.frame",
+          "group": "wall:",
+          "effects": [
+            "field.from_palette",
+            "scrim",
+            "bleed"
+          ],
+          "children": [
+            {
+              "type": "picture",
+              "picture_role": "ground",
+              "picture_fit": "cover",
+              "picture_treatment": "scrim",
+              "scale_step": 0
+            }
+          ]
+        },
+        {
+          "type": "layer",
+          "style": "wall.cover",
+          "source": "entry.picture",
+          "anchor": "picture.frame",
+          "align_anchor": "start",
+          "group": "wall:",
+          "children": [
+            {
+              "type": "picture",
+              "scale_step": 0
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "style": "band-title",
+          "text": "{entry.series}",
+          "tone": "chalk"
         }
       ]
     }

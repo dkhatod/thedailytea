@@ -346,8 +346,8 @@ def test_every_top_level_schema_is_generated() -> None:
         schema = model.model_json_schema()
         assert schema["title"]
     # Amendment 17 adds picture scale, amendment 18 the franchise and plane facts,
-    # picture facts take 10 at the batch tip, and ADR-0109 adds one Score field.
-    assert SCHEMA_VERSION == "11"  # the version is a contract, not a comment
+    # picture facts take 11 at batch 2, and ADR-0088 am. 24 adds the block language.
+    assert SCHEMA_VERSION == "12"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:
