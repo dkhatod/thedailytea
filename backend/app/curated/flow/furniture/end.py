@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -525,3 +525,29 @@ def _owners(
 def _used(parts: Sequence) -> int:
     """How far the panel's parts reach down: its drawn height."""
     return max((part.y_px + part.height_px for part in parts), default=0)
+
+def more_ending(style, frame, page: Page, goodbye: str) -> Page:
+    """One mark and one goodbye on the last More page, without a separate end page."""
+    role = style.types.get("more-row-title")
+    cut = role.cut if role is not None else "newsreader-400-opsz16"
+    size = int(role.size_px) if role is not None else frame.line_px
+    line = int(role.line_px) if role is not None else frame.line_px
+    foot = frame.height_px - frame.margin_bottom_px
+    y = foot - END_FOOT_AIR_PX - line
+    primitives: list[Primitive] = []
+    if goodbye:
+        primitives.append(
+            Primitive(
+                type="text", role="credit", tone="ink", cut=cut, size_px=size, line_px=line,
+                x_px=frame.margin_left_px, y_px=y - line, w_px=frame.content_px, h_px=line,
+                lines=[TextLine(text=goodbye, width_px=min(200, frame.content_px))],
+            )
+        )
+    primitives.append(
+        Primitive(
+            type="text", role="label", tone="ink", cut=cut, size_px=size, line_px=line,
+            x_px=frame.margin_left_px, y_px=y, w_px=line, h_px=line,
+            lines=[TextLine(text=END_MARK, width_px=size)], alt=END_MARK,
+        )
+    )
+    return page.model_copy(update={"primitives": [*page.primitives, *primitives]})
