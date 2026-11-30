@@ -705,8 +705,8 @@ finish line. They do not change the four parts above.
 - **Sections follow the subject.** A news video belongs to News; the medium shapes how it is
   shown, not where it goes. A transcript is never printed as a long read.
   A video in a reading section prints as a still with a play mark and its minutes; in the
-  online reader the still opens the video itself (the primitive's item already makes it
-  tappable), and print shows only the still.
+  online reader a tap plays the video inside the paper, distraction free (no source page,
+  no recommendations), and closing it returns to the same spread; print shows only the still.
 - **Story threads (future, kept on purpose).** Later the editor may cluster items about one
   story across sources and media and show it from several perspectives as one curated
   form. To keep that open, grouping stays a fact the editor states (members and reasons),
