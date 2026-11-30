@@ -638,7 +638,7 @@ def test_a_section_with_only_a_header_never_prints_a_page() -> None:
             line_px=14,
             w_px=646,
             height_px=14,
-            lines=[TextLine(text="News", width_px=40)],
+            lines=(TextLine(text="News", width_px=40),),
         ),
     )
     assert at(section(name="briefing", head=head)).pages == []
@@ -655,7 +655,7 @@ def test_a_page_does_not_end_with_a_short_rule_stub() -> None:
         line_px=16,
         w_px=306,
         height_px=16,
-        lines=[TextLine(text="A sentence.", width_px=70)],
+        lines=(TextLine(text="A sentence.", width_px=70),),
     )
     rule_part = Part(type="rule", role="rule", tone="ink", cut="", size_px=0, line_px=0,
                      w_px=306, height_px=1, y_px=16)
