@@ -34,6 +34,7 @@ from app.curated.contracts.form_route import (
 )
 from app.curated.contracts.style import Style
 
+from .batches import dropped_together, group_batches
 from .route import RouteDecision, passes_predicate, resolve_fact
 
 #: A token may state a plane's crossing value, never the monumental element or kicker.
@@ -74,11 +75,13 @@ def printed_items(
             *(feature.item_id for feature in plan.features),
             *(item_id for pair in plan.pairings for item_id in pair.item_ids),
             *(item_id for group in plan.rundown for item_id in group.item_ids),
-            *plan.coming_up,
         ]
     )
     items = [facts[item_id] for item_id in printed if item_id in facts]
-    return items, tuple(entry for item in items for entry in item.entries)
+    stated = tuple(entry for item in items for entry in item.entries)
+    # Coming-up rows are More, not a release band; only aired episodes in the
+    # edition's window become batch entries (amendment 25).
+    return items, (*stated, *group_batches(items, day=plan.date))
 
 
 def build_forms(
@@ -94,9 +97,7 @@ def build_forms(
     return (_direction(decision, items, entries, style),)
 
 
-def _rhythm(
-    vocabulary: Sequence[str], entries: Sequence[object], bands: int
-) -> tuple[str, ...]:
+def _rhythm(vocabulary: Sequence[str], entries: Sequence[object], bands: int) -> tuple[str, ...]:
     """Choose adjacent band shapes from each entry's stated art and weight.
 
     A token names the vocabulary and the band ceiling, never the sequence. The art is
@@ -124,8 +125,7 @@ def _field(entry: object, name: str) -> object:
 def _required(value: object, token_id: str, field: str) -> object:
     """A capability value absent from the style is not a decision the editor may invent."""
     if value is None or value == () or value == "":
-        raise FormRouteError("route.unknown_grammar_ref", {"field": field, "id": token_id}
-    )
+        raise FormRouteError("route.unknown_grammar_ref", {"field": field, "id": token_id})
     return value
 
 
@@ -133,9 +133,7 @@ def _cross(role: str, entries: Sequence[Entry]) -> tuple[str, str]:
     """Select the emitted instance for the role the style allowed to cross."""
     element = ROLE_ELEMENTS.get(role)
     if element is None:
-        raise FormRouteError(
-            "route.unknown_grammar_ref", {"field": "cross.element", "id": role}
-        )
+        raise FormRouteError("route.unknown_grammar_ref", {"field": "cross.element", "id": role})
     if element == "episode.numeral":
         stated = [entry for entry in entries if entry.episode is not None]
         if stated:
@@ -179,9 +177,7 @@ def _direction(
             _required(plane_token.order, route.grammar.plane, "order"),
         )
     )
-    crossing = cast(
-        FormTokenCross, _required(plane_token.cross, route.grammar.plane, "cross")
-    )
+    crossing = cast(FormTokenCross, _required(plane_token.cross, route.grammar.plane, "cross"))
     element, instance = _cross(crossing.element, entries)
     cross = PlaneCross.model_validate(
         {
@@ -197,9 +193,7 @@ def _direction(
             _required(plane_token.rhythm, route.grammar.plane, "rhythm"),
         )
     )
-    max_bands = cast(
-        int, _required(plane_token.max_bands, route.grammar.plane, "max_bands")
-    )
+    max_bands = cast(int, _required(plane_token.max_bands, route.grammar.plane, "max_bands"))
     bands = min(len(entries), max_bands)
     plane = PlaneRule(
         order=cast(tuple[Plane, ...], order),
@@ -256,9 +250,7 @@ def _direction(
             float,
             _required(palette_token.contrast_floor, route.grammar.palette_rule, "contrast_floor"),
         ),
-        spread=cast(
-            float, _required(palette_token.spread, route.grammar.palette_rule, "spread")
-        ),
+        spread=cast(float, _required(palette_token.spread, route.grammar.palette_rule, "spread")),
         night_from=palette_token.night_from,
         feather_px=palette_token.feather_px or 64,
         scrim_px=palette_token.scrim_px or 260,
@@ -273,21 +265,32 @@ def _direction(
     )
     chosen = passes_predicate(predicate, resolve_fact(predicate.path, items, entries))
     vocabulary = kicker_token.vocabulary
-    limit_code = str(
-        _required(kicker_token.limit_code, route.grammar.kicker_rule, "limit_code")
+    limit_code = str(_required(kicker_token.limit_code, route.grammar.kicker_rule, "limit_code"))
+    batch = next((entry.batch for entry in entries if getattr(entry, "batch", None)), None)
+    episode = (
+        batch.last
+        if batch is not None
+        else next(
+            (cast(int, _field(entry, "episode")) for entry in entries if _field(entry, "episode")),
+            0,
+        )
     )
-    episode = next(
-        (cast(int, _field(entry, "episode")) for entry in entries if _field(entry, "episode")),
-        0,
+    window = (
+        batch.aired_to - batch.aired_from
+        if batch is not None and batch.aired_from is not None and batch.aired_to is not None
+        else None
     )
     if route.kicker_code is not None:
         code = route.kicker_code if chosen else limit_code
     else:
-        # A run that has already reached its sixth episode is a binge drop; the
-        # vocabulary's rotation names the smaller returns.
+        # A dropped-together batch earns the bright window; the style states both
+        # thresholds. The vocabulary's rotation names the smaller returns.
         code = (
             "binge_drop"
-            if chosen and episode >= 6 and "binge_drop" in vocabulary
+            if chosen
+            and batch is not None
+            and "binge_drop" in vocabulary
+            and dropped_together(batch.count, window, rules=style.release_batches)
             else vocabulary[(episode - 1) % len(vocabulary)]
             if chosen and episode and vocabulary
             else limit_code

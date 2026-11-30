@@ -40,6 +40,7 @@ from .form_route import FormIds, ValidatedFormRoutes
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
 from .score import ScoreSpec
+from .release_batches import ReleaseRules
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -624,6 +625,7 @@ class Style(CuratedModel):
     judge_axes: tuple[AxisSpec, ...] = ()
     #: The edition's flatplan numbers and designed turns. Absent means no Score record.
     score: ScoreSpec | None = None
+    release_batches: ReleaseRules
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

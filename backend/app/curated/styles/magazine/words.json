@@ -370,6 +370,14 @@
       "says": "A {shape} story owns its page in form {form}.",
       "control": "Design"
     },
+    "batch.outside_window": {
+      "says": "Episode {item} aired outside the edition's seven-day window, so it stays out of the release band.",
+      "control": "Dates"
+    },
+    "batch.franchise_subline": {
+      "says": "Series {series_id}, episode {episode}, is a stated child of this franchise and prints as its sub-line.",
+      "control": "Design"
+    },
     "crop.gave_back": {
       "says": "The {shape} picture kept its whole frame in form {form}.",
       "control": "Design"
