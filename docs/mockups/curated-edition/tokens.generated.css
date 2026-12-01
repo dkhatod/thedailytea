@@ -292,8 +292,8 @@
   --type-koma.meta-cut: "curated-newsreader-400-opsz16";
   --type-koma.meta-size: 11px;
   --type-koma.meta-line: 13px;
-  --type-phone-koma.meta-size: 10px;
-  --type-phone-koma.meta-line: 12px;
+  --type-phone-koma.meta-size: 11px;
+  --type-phone-koma.meta-line: 13px;
   --type-koma.numeral-cut: "curated-fraunces-600-opsz96";
   --type-koma.numeral-size: 300px;
   --type-koma.numeral-line: 302px;
@@ -339,8 +339,8 @@
   --type-marquee.desk-size: 9px;
   --type-marquee.desk-line: 11px;
   --type-marquee.desk-tracking: 1.2px;
-  --type-phone-marquee.desk-size: 8px;
-  --type-phone-marquee.desk-line: 10px;
+  --type-phone-marquee.desk-size: 11px;
+  --type-phone-marquee.desk-line: 13px;
   --type-phone-marquee.desk-tracking: 1px;
   --type-marquee.flag-cut: "curated-newsreader-400-opsz16";
   --type-marquee.flag-size: 15px;
@@ -353,8 +353,8 @@
   --type-marquee.kicker-size: 8px;
   --type-marquee.kicker-line: 10px;
   --type-marquee.kicker-tracking: 1.4px;
-  --type-phone-marquee.kicker-size: 8px;
-  --type-phone-marquee.kicker-line: 10px;
+  --type-phone-marquee.kicker-size: 11px;
+  --type-phone-marquee.kicker-line: 13px;
   --type-phone-marquee.kicker-tracking: 1.2px;
   --type-marquee.masthead-cut: "curated-fraunces-600-opsz96";
   --type-marquee.masthead-size: 34px;
@@ -364,8 +364,8 @@
   --type-marquee.meta-cut: "curated-newsreader-400-opsz16";
   --type-marquee.meta-size: 11px;
   --type-marquee.meta-line: 13px;
-  --type-phone-marquee.meta-size: 10px;
-  --type-phone-marquee.meta-line: 12px;
+  --type-phone-marquee.meta-size: 11px;
+  --type-phone-marquee.meta-line: 13px;
   --type-marquee.numeral-cut: "curated-fraunces-600-opsz96";
   --type-marquee.numeral-size: 300px;
   --type-marquee.numeral-line: 302px;

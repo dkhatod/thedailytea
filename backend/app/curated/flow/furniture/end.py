@@ -572,22 +572,10 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
                 lines=[TextLine(text=goodbye, width_px=min(200, frame.content_px))],
             )
         )
-    primitives.append(
-        Primitive(
-            type="text",
-            role="label",
-            tone="ink",
-            cut=cut,
-            size_px=size,
-            line_px=line,
-            x_px=frame.margin_left_px,
-            y_px=mark_y,
-            w_px=line,
-            h_px=line,
-            lines=[TextLine(text=END_MARK, width_px=size)],
-            alt=END_MARK,
-        )
-    )
+    # The tombstone is drawn, not typeset (owner decision 34): the shipped faces carry no
+    # U+25A0, so the mark is the same rule box the end panel sets, at the page's own foot.
+    mark, _depth = written(_mark(style, frame, frame.content_px, {}), frame, top_px=mark_y)
+    primitives.extend(mark)
     return page.model_copy(
         update={
             "primitives": [*page.primitives, *primitives],

@@ -78,4 +78,7 @@ def test_an_edition_with_no_missing_glyph_records_none() -> None:
     plan = compose(
         style=STYLE, plan=edition, facts=load_facts(), cuts=cuts_for(STYLE), frame_id="a4"
     )
-    assert plan.findings == []
+    # The quiet day states one designed reason — its lead carries no picture, so the front
+    # says why it is text-led (`cover_cast`) — and no glyph reason. Pinning the whole set
+    # keeps this as sharp as the old `findings == []`: any new reason fails here.
+    assert [reason.code for reason in plan.findings] == ["cover.picture_absent_on_lead"]

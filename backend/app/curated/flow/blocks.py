@@ -131,6 +131,11 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
 UNKNOWN_ROLE: PrimitiveRole = "body"
 
 #: The palette slot a part draws in when the style names none (page kit §6).
+#:
+#: Every role `PrimitiveRole` states has a row: a role this table has not learned raised a
+#: `KeyError` on the first shape that printed one (the phone sheet's `numeral`). A display
+#: numeral is type, so it draws ink like the title it numbers; a shape that wants it chalk
+#: states its own tone, and a stated tone always wins.
 TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
     "label": "accent",
     "note": "accent",
@@ -141,6 +146,8 @@ TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
     "deck": "ink",
     "body": "ink",
     "masthead": "ink",
+    "numeral": "ink",
+    "ground": "stock",
     "picture": "ink",
     "rule": "ink",
     "row": "ink",
