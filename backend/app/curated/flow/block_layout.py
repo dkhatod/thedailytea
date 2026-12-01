@@ -126,6 +126,20 @@ def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -
     return True
 
 
+def x_of(part: Part, x_px: int, w_px: int) -> int:
+    """Where a leaf part stands across its box: a vertical run honours its own edge.
+
+    A horizontal text part is drawn in a box as wide as its measure, so the reader aligns
+    its lines inside that box and the part's own width is the drawn ink. A vertical run is
+    the opposite: one glyph per line, so its box is as wide as its widest glyph and the
+    reader has nothing to align in. `align: right` is therefore the layout's to honour, and
+    it is what stands a book's spine on the sheet's trailing edge.
+    """
+    if part.vertical and part.align == "right":
+        return x_px + max(0, w_px - part.w_px)
+    return x_px
+
+
 def _place(
     style: Style,
     primitives: Sequence[StylePrimitive],
@@ -192,7 +206,15 @@ def _place(
                 if not (ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
                     advance += glue
                 continue
-            parts = [replace(part, x_px=x_px, y_px=top, source=primitive, entry=ctx.entry_index)]
+            parts = [
+                replace(
+                    part,
+                    x_px=x_of(part, x_px, w_px),
+                    y_px=top,
+                    source=primitive,
+                    entry=ctx.entry_index,
+                )
+            ]
             height = part.height_px
         out.extend(parts)
         if not overlay:

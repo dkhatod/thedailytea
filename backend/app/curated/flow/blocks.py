@@ -61,6 +61,12 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "diptych.masthead": "masthead",
     "diptych.title": "title",
     "diptych.meta": "label",
+    # A page shape's episode numeral is the display mark the form's monumental decision
+    # lands on (`compile_form_marks`). A role this table does not name prints as body, and a
+    # body numeral is invisible to that decision: the page then promoted its desk flag.
+    "diptych.numeral": "numeral",
+    "hero2.numeral": "numeral",
+    "hero2.small-numeral": "numeral",
     "feature-title": "title",
     "band-title": "title",
     "heading": "heading",
@@ -186,6 +192,10 @@ class Part:
     caps: bool = False
     """Whether this part is set as capitals. The words are already capitals: the reader
     draws what the plan states and re-cases nothing (page plan §2.1, `TypeSpec.caps`)."""
+    vertical: bool = False
+    """Whether the part is a vertical run of one glyph per line. A horizontal part's box is
+    the measure it stands in, so the reader aligns its lines (`align`); a vertical run's box
+    is its widest glyph, so the layout must stand it at the edge it names."""
     tracking_px: float | None = None
     """The gap this part is drawn with after each character; its lines are measured with it,
     so a tracked label fits its column (`TypeSpec.tracking_px`)."""
@@ -546,6 +556,7 @@ def _vertical(
         height_px=len(glyphs) * line_px,
         glue_px=glue,
         align=primitive.align,
+        vertical=True,
         lines=tuple(
             TextLine(text=char, width_px=width) for char, width in zip(glyphs, widths, strict=True)
         ),

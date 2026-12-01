@@ -164,8 +164,11 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     result = render_primitives(style, [repeat], ctx, 300, cuts_for(style))
     printed = [line.text for part in result.parts for line in part.lines]
     assert printed == ["One", "Two"], printed
-    # The row pitch is the title role's own line (31 px) plus the band's 10 px row gap.
-    assert [part.y_px for part in result.parts] == [0, 41]
+    # The row pitch is the title role's own line (28 px) plus the band's 10 px row gap. The
+    # line moved from 31 to 28 with `diptych.title` (B1b-3): a two-show title set at 29/31
+    # left `The Apothecary Diaries Season / 3` alone on its second line, so the style sets it
+    # at 26/28 and the same words hold one line (332 px of 356).
+    assert [part.y_px for part in result.parts] == [0, 38]
     codes = [reason.code for reason in result.findings]
     assert codes == ["fit.repeat_overflow"], codes
     assert result.findings[0].params == {"rows": 3, "cells": 1, "unplaced": 1}
@@ -338,3 +341,47 @@ def test_no_primitive_leaves_the_page_on_the_real_two_show_day() -> None:
                 assert {"rung", "composition", "next_rung", "next_composition"} <= set(
                     reason.params
                 ), reason.params
+
+
+def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
+    """`align: right` is the layout's to honour for a vertical run: that is a spine.
+
+    A horizontal part is drawn in a box as wide as its measure, so the reader aligns its lines
+    inside that box. A vertical run is one glyph per line, so its box is its widest glyph and
+    the reader has nothing to align: the composer must stand it at the edge it names. The
+    two-show page's native title is a spine on the sheet's trailing edge, and before this rule
+    it printed at the art's left inner edge, over the figure.
+    """
+    from app.curated.flow import cuts_for
+    from app.curated.flow.block_layout import render_primitives
+    from app.curated.flow.blocks import BlockContext
+
+    style = load_style()
+    words = "薬屋のひとりごと 第3期"
+    drawn: dict[str, Any] = {}
+    for align in ("left", "right"):
+        node = Primitive.model_validate(
+            {
+                "type": "stack",
+                "pad_px": [0, 12, 0, 0],
+                "children": [
+                    {
+                        "type": "text",
+                        "style": "diptych.spine",
+                        "text": words,
+                        "writing_mode": "vertical",
+                        "align": align,
+                    }
+                ],
+            }
+        )
+        result = render_primitives(style, [node], BlockContext(values={}), 200, cuts_for(style))
+        assert len(result.parts) == 1, result.parts
+        drawn[align] = result.parts[0]
+    left, right = drawn["left"], drawn["right"]
+    # One glyph per line, no wrapping: a spine is a run, not a paragraph.
+    assert left.vertical and len(left.lines) == len(words.replace(" ", ""))
+    assert left.x_px == 0
+    # The right edge is the box's right minus the stack's pad; the run's own width is its glyph.
+    assert right.x_px == 200 - 12 - right.w_px
+    assert right.x_px > left.x_px
