@@ -1,6 +1,6 @@
 # ADR-0088 amendment 32: the art director's eye is the judge
 
-- **Status:** proposed — drafted by the judge lane (J1), 1 December 2026; needs a human to accept it
+- **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D18)
 - **Date:** 2026-12-01
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 11
   (art direction), amendment 16 (one judge of the edition's shape) and amendment 31 (the faces)
