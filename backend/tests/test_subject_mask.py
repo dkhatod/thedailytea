@@ -135,7 +135,7 @@ def test_the_budget_bounds_a_run_and_says_what_it_spent() -> None:
     assert budget.admit() is True
     assert budget.admit() is True
     assert budget.admit() is False
-    assert budget.stats() == {"subjects": 2}
+    assert budget.stats() == {"subjects": 2, "enlarged": 0}
     assert MAX_SUBJECTS_PER_RUN == 8, "a run spends a second of CPU on subjects, not a minute"
 
 

@@ -41,7 +41,7 @@ def test_the_budget_bounds_a_run() -> None:
     assert budget.admit() is True
     assert budget.admit() is False
     assert budget.stats() == {"enlarged": 2}
-    assert upscale.MAX_ENLARGED_PER_RUN == 4
+    assert upscale.MAX_ENLARGED_PER_RUN == 2, "two a run: four was killed at 1.5 GB of memory"
 
 
 @pytest.mark.skipif(not upscale.available(), reason="the upscaler model or its runtime is absent")
@@ -51,16 +51,19 @@ def test_the_enlarged_size_is_four_times_and_the_crop_sharpens() -> None:
     assert larger is not None
     with Image.open(io.BytesIO(larger)) as image:
         assert image.size == (460 * upscale.SCALE, 652 * upscale.SCALE)
-    crop, pixels = upscale.crop_of(larger, (0.2, 0.2, 0.8, 0.8))
-    before, _ = upscale.crop_of(body, (0.2, 0.2, 0.8, 0.8))
+    cropped = upscale.crop_of(larger, (0.2, 0.2, 0.8, 0.8))
+    origin = upscale.crop_of(body, (0.2, 0.2, 0.8, 0.8))
+    assert cropped is not None and origin is not None
+    crop, pixels = cropped
+    before, _ = origin
     after = measure(crop)
     original = measure(before)
     assert after is not None and original is not None
     assert pixels[0] < pixels[2] and pixels[1] < pixels[3]
     assert (pixels[2] - pixels[0]) > 600, "the crop is four times the original's width"
     # The model may denoise aliasing (a hard-edged synthetic loses Laplacian variance), so the
-    # claim is not "sharper" but "measured, and not destroyed": the real cover measured 0.629 -> 0.767
-    # and the page still compares it to its kind's floor.
+    # claim is not "sharper" but "measured, and not destroyed": the real cover measured
+    # 0.629 -> 0.767, and the page still compares it to its kind's floor.
     assert after.sharpness > original.sharpness * 0.6, "the enlargement is measured, not assumed"
 
 

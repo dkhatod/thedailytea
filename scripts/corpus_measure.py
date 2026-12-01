@@ -165,6 +165,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--dry-run", action="store_true", help="measure and report, write nothing")
     parser.add_argument(
+        "--replace", action="store_true", help="measure the day again under the same shape"
+    )
+    parser.add_argument(
+        "--no-enlarge",
+        action="store_true",
+        help="skip the upscaler: a day run with enlargements was killed at 1.5 GB",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="measure this day again under the same shape (replaces the overlay a lane wrote)",

@@ -35,9 +35,11 @@ OVERLAP = 16
 #: poster candidate; the style's rungs decide what it earns afterwards.
 FULL_BLEED_LONG_EDGE = 1600
 
-#: How many pictures one run may enlarge. 0.63 s each: four a run is 2.5 s of CPU, inside the same
-#: class as the eight subject passes.
-MAX_ENLARGED_PER_RUN = 4
+#: How many pictures one run may enlarge. 0.63 s each, and a 460x652 cover's 4x result is a 14 MB
+#: bitmap in memory: a whole-day run at four was killed at 1.5 GB under memguard (measured
+#: 2026-12-01), so the product budget is two a run and a tool that measures a whole day passes
+#: `--no-enlarge`.
+MAX_ENLARGED_PER_RUN = 2
 
 
 @dataclass(frozen=True)
