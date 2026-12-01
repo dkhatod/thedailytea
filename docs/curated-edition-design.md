@@ -783,6 +783,18 @@ list above after the first real mornings. Where they differ, they win.
   study, the engine can express as style rows over its building blocks. A study the engine cannot
   reproduce is a defect in the engine, not in the study. Curation still decides: the editor and the
   style choose which gesture the material earns.
+- **Pictures (owner, 30 November 2026, evening).** The picture's measured facts choose its
+  gesture: a large, sharp picture with a clear subject leads; a wide one spans the columns; a
+  portrait owns a column only when it can be cropped to its subject; a soft or small picture is
+  never shown large (it prints as a column figure, a small figure in the text, or not at all, and
+  the story is led by type). Each section has at most one loud picture a day. Type stands on a
+  picture only on a measured quiet region, with no box or highlight behind it. A picture may lend
+  the day its colour. A picture leaves no dead space beside it. The paper never upscales or fakes
+  a picture, and every choice prints its reason. A title card (art with the story's headline set
+  in it) may print elsewhere, never directly under its own headline: the page does not say its
+  title twice. The paper's picture supply is curated like its words: every item carries the best
+  picture its source offers, measured, with its kind known (photograph, title card, avatar or
+  logo, screenshot, video still).
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
