@@ -310,6 +310,10 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
     def _head_text(part):
         return " ".join(line["text"] for line in part.get("lines", []))
 
+    # The opener, not the cover: the page that sets the lead's title AND previews its own
+    # words. The deck clause that found it here demanded a deck the source may not state
+    # (this day's summary IS the body's first paragraph, so `honest_deck` refuses it); the
+    # deck is still asserted below, against the facts, and is empty when facts state none.
     head = next(
         one
         for one in plan["pages"]
@@ -318,7 +322,8 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
             for part in one["primitives"]
         )
         and any(
-            part.get("role") == "deck" and _head_text(part).strip() for part in one["primitives"]
+            part.get("role") == "body" and part.get("item_id") == lead_id
+            for part in one["primitives"]
         )
     )
     printed = {

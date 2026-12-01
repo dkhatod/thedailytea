@@ -96,9 +96,11 @@ def legal_start(blocks: Sequence[Any]) -> int:
 
 # --- the deck a main may print -----------------------------------------------------
 
-#: A deck is a standfirst, not a scene-setting sentence or a label.
+#: A deck is a standfirst, not a scene-setting sentence or a label. What it says decides,
+#: never how long it is: "Paris Revisited" is a two-word deck and "Cost and access barriers
+#: are pushing people to modified use." is ten, and a length floor refused both while the
+#: junk patterns below already catch the sentences it was meant to catch.
 DECK_LABEL = re.compile(r"^\s*(?:TL;DR|Summary|Abstract|In brief)\s*[:\u2014\u2013-]\s*", re.I)
-DECK_MIN_WORDS = 12
 JUNK_DECK = re.compile(r"^(?:This isn|It isn|Mach \d|\S+ is here\.|Here is )", re.I)
 DEck_ECHO_WORDS = 8
 
@@ -114,7 +116,7 @@ def honest_deck(deck: str | None, *, title: str = "", first_paragraph: str = "")
     if not deck:
         return None
     cleaned = DECK_LABEL.sub("", " ".join(deck.split()))
-    if not cleaned or len(cleaned.split()) < DECK_MIN_WORDS:
+    if not cleaned:
         return None
     if JUNK_DECK.match(cleaned) or cleaned.endswith(" is here."):
         return None

@@ -24,7 +24,6 @@ from .section_types import Section
 
 #: A deck is a standfirst, not a scene-setting sentence or a label.
 DECK_LABEL = re.compile(r"^\s*(?:TL;DR|Summary|Abstract)\s*[:—\-]\s*", re.IGNORECASE)
-HONEST_DECK_MIN_WORDS = 12
 JUNK_DECK = re.compile(r"^(?:This isn|It isn|Mach \d|\S+ is here\.|Here is )", re.IGNORECASE)
 
 
