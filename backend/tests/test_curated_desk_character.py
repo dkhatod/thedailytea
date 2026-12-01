@@ -29,7 +29,7 @@ ANIME_DESK = {
     "id": "anime",
     "name": "Anime",
     "format": "watch_grid",
-    "position": 7,
+    "position": 9,
     "parent": "watching",
     "claim": [{"path": "facts.kind", "op": "eq", "value": "video"}],
     "code": "desk.kind",

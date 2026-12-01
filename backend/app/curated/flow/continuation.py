@@ -40,7 +40,15 @@ def _franchises(primitives: list[Primitive]) -> set[str]:
 
 
 def _owns(page: Page, desk_id: str, section: str) -> bool:
-    """Whether a page prints a desk's own material: its section id, or a row that names it."""
+    """Whether a page is the desk's own: the desk it states, else its section id or its rows.
+
+    A page states the desk whose section printed it, so a page two departments share is no
+    desk's and its continuation lands on a page the desk really owns (the 1 Dec paper: the
+    anime list stood at the foot of the News page). A plan written before the field existed
+    states no desk, and the paper keeps its section-and-rows answer.
+    """
+    if page.desk:
+        return page.desk == desk_id
     if page.section == section:
         return True
     marks = (f"page:desk:{desk_id}", f"rundown:desk:{desk_id}:", f"desk:{desk_id}")

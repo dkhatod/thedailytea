@@ -370,7 +370,7 @@ def test_composed_plan_carries_the_marked_form() -> None:
         style=style,
     )
     page_plan = compose(style=style, plan=made, facts=by_id, frame_id="a4", judge=score)
-    marked = apply_form_marks(page_plan, made.art, by_id)
+    marked = apply_form_marks(page_plan, made.art, by_id, style)
     marks_by_page = [
         [primitive.form for primitive in page.primitives if primitive.form] for page in marked.pages
     ]

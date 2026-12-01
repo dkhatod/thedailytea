@@ -15,6 +15,7 @@ def test_explicit_desks_classify_items_and_record_reasons() -> None:
         "news",
         "local",
         "watching",
+        "youtube",
         "listening",
         "long_reads",
         "more",
@@ -27,7 +28,7 @@ def test_explicit_desks_classify_items_and_record_reasons() -> None:
     assert {i: d.desk_id for d in plan.desks for i in d.item_ids} == {
         "short": "news",
         "long": "news",
-        "video": "watching",
+        "video": "youtube",
     }
 
 
@@ -38,6 +39,7 @@ def test_listening_desk_owns_listen_kinds_and_keeps_empty_desks() -> None:
         "news",
         "local",
         "watching",
+        "youtube",
         "listening",
         "long_reads",
         "more",

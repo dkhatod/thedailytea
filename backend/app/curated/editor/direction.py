@@ -29,6 +29,7 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
 from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.form_route import RouteSelection
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
@@ -79,6 +80,7 @@ def build_direction(
     run: TextRun | None = None,
     style: Style | None = None,
     route_override: RouteDecision | None = None,
+    routes: Sequence[RouteDecision] = (),
 ) -> ArtDirection:
     """The edition's one record: one decision per move, built once from the plan and facts.
 
@@ -88,7 +90,9 @@ def build_direction(
     when the caller has one, adds the form records in the same one build (amendment 15). A
     `route_override` is the style-order seed the plan maker supplies; this record stamps the
     route it is given and never chooses between matching routes. The one judge chooses a
-    candidate from the whole plan set (amendment 23).
+    candidate from the whole plan set (amendment 23). `routes` is every desk's seed: the
+    incumbent leads and each desk states its own form, so a paper of several departments
+    composes and marks each desk on its own pages (D21, amendment 35's consequence).
     """
     run = run or text_run(plan, facts)
     form, form_item = printable_form(run, facts)
@@ -114,11 +118,22 @@ def build_direction(
         moves = [_print_move(move.code) for move in moves]
     decision = None
     forms: tuple[FormDirection, ...] = ()
+    selections: tuple[RouteSelection, ...] = ()
     fallback: Reason | None = None
     if style is not None:
         items, entries = printed_items(plan, facts)
         decision = route_override
-        forms = build_forms(decision, items, entries, style)
+        # The incumbent leads and every other desk follows it: one form and one stated
+        # selection per desk, so each desk composes and marks its own pages (D21).
+        seen: set[str] = set()
+        ordered: list[RouteDecision] = []
+        for seed in (*([route_override] if route_override is not None else ()), *routes):
+            if seed.route.route_id in seen:
+                continue
+            seen.add(seed.route.route_id)
+            ordered.append(seed)
+        forms = build_forms(ordered, items, entries, style)
+        selections = tuple(seed.selection for seed in ordered)
         fallback = fallback_reason(
             items, style=style, routed=shape_has_route(items, style) and decision is None
         )
@@ -127,6 +142,7 @@ def build_direction(
         print_safe=print_safe,
         forms=forms,
         route=decision.selection if decision is not None else None,
+        routes=selections,
         fallback=fallback,
     )
 

@@ -378,6 +378,7 @@ def _with_direction(
     # edition's form (D17 (4), 1 December 2026); every matching route remains a
     # candidate for the one judge. Direction stamps the seed it is given and never
     # chooses (ADR 23).
+    seeds: tuple[RouteDecision, ...] = ()
     if style is not None and route_override is None:
         items, entries = printed_items(plan, facts)
         decisions = select_routes(
@@ -401,7 +402,12 @@ def _with_direction(
     return plan.model_copy(
         update={
             "art": build_direction(
-                plan, facts, run=run, style=style, route_override=route_override
+                plan,
+                facts,
+                run=run,
+                style=style,
+                route_override=route_override,
+                routes=seeds,
             ),
             "features": features,
             "text_run": run,

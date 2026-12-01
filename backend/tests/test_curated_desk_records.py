@@ -22,7 +22,7 @@ def _bad_style(**changes: object) -> object:
             "id": "s9",
             "name": "A new section",
             "format": "poster",
-            "position": 7,
+            "position": 9,
             "claim": [{"path": "facts.kind", "op": "eq", "value": "article"}],
             "hidden": False,
         }
@@ -31,13 +31,24 @@ def _bad_style(**changes: object) -> object:
     return Style.model_validate(document)
 
 
-def test_watching_claims_a_video_from_its_style_record() -> None:
+def test_each_watching_room_claims_its_own_kind_from_its_style_record() -> None:
+    """Two rooms, two rows: the Anime desk claims an aired episode, YouTube a video.
+
+    Both are subsections of one Watching section (`parent`), and neither needs an engine
+    line to be claimed: the rows state the fact and the priority decides who is first.
+    """
     style = load_style()
-    watching = next(one for one in style.desks if one.id == "watching")
-    assert watching.format == "watch_grid"
-    item = facts(kind="video", minutes=5)
-    desk, reason = desk_for(item, {}, HOUSE_RULE, style)
+    anime = next(one for one in style.desks if one.id == "watching")
+    youtube = next(one for one in style.desks if one.id == "youtube")
+    assert anime.format == "watch_grid" and anime.parent is None
+    assert youtube.format == "watch_channels" and youtube.parent == "watching"
+    episode = facts(kind="episode", minutes=25, series="A show", series_id="anilist:1", episode=7)
+    desk, reason = desk_for(episode, {}, HOUSE_RULE, style)
     assert desk == "watching"
+    assert reason.code == "desk.kind"
+    video = facts(kind="video", minutes=5)
+    desk, reason = desk_for(video, {}, HOUSE_RULE, style)
+    assert desk == "youtube"
     assert reason.code == "desk.kind"
 
 

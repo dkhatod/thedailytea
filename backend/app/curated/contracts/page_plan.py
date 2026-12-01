@@ -341,6 +341,15 @@ class Page(CuratedModel):
     n: Annotated[int, Field(ge=1)]
     role: PageRole
     section: str = Field(default="", description="The section's id, or empty.")
+    desk: str = Field(
+        default="",
+        description=(
+            "The one desk whose section printed this page, or empty when the page is not one "
+            "desk's (the cover, the contents, More, or a page two departments share). A form "
+            "compiles its marks on its own desk's pages, and a desk's composition replaces "
+            "its own pages and keeps the rest (EXTENSIBILITY-GAPS G16/G17)."
+        ),
+    )
     stock: bool = False
     palette: Palette | None = None
     slack_px: Px

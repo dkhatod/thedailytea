@@ -142,8 +142,31 @@ def build_desks(state: Built) -> None:
         if len(state.sections) == start:
             # Nothing printed: the desk takes one line in the contents and no page (§8.0).
             continue
+        if _owns_pages(state, desk):
+            # A desk the paper draws as a form prints its sheets, not a pour: its section
+            # starts its own page, so its rows never stand under another department's
+            # (the 1 Dec paper's anime rows on the News page, EXTENSIBILITY-GAPS G17).
+            state.sections[start] = replace(state.sections[start], starts_page=True)
         _open_section(state, start, desk)
     state.desk_id = None
+
+
+def _owns_pages(state: Built, desk: DeskPlan) -> bool:
+    """Whether the paper draws this desk as a form: its route names a composition.
+
+    The route is the editor's decision and the recipe is style data, so this reads two
+    records and names no section. A desk whose recipe composes draws whole pages; a desk
+    that names none pours rows into the paper's own columns.
+    """
+    art = state.plan.art
+    selections = art.routes or ((art.route,) if art.route is not None else ())
+    for selection in selections:
+        if selection is None or selection.desk_id != desk.desk_id:
+            continue
+        recipe = state.style.form_recipes.get(selection.drawer or "")
+        if recipe is not None and recipe.composition is not None:
+            return True
+    return False
 
 
 def _character(state: Built, desk: DeskPlan) -> dict[str, object]:

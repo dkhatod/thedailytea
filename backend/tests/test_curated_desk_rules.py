@@ -12,7 +12,7 @@ from tests.test_curated_editor import facts
 @pytest.mark.parametrize(
     ("kind", "minutes", "expected", "code"),
     [
-        ("video", 5, "watching", "desk.kind"),
+        ("video", 5, "youtube", "desk.kind"),
         ("episode", 5, "watching", "desk.kind"),
         ("event", 5, "local", "desk.kind"),
         ("article", 16, "long_reads", "desk.length"),
@@ -41,6 +41,6 @@ def test_stated_desk_wins_and_unknown_falls_back() -> None:
     assert desk_for(item, {"src1": "news"}, HOUSE_RULE, load_style())[0] == "news"
     assert desk_for(item, {"src1": "news"}, HOUSE_RULE, load_style())[1].code == "desk.stated"
     desk, reason = desk_for(item, {"src1": "unknown"}, HOUSE_RULE, load_style())
-    assert desk == "watching"
+    assert desk == "youtube"
     assert reason.code == "desk.fallback"
     assert reason.params["stated"] == "unknown"

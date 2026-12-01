@@ -18,6 +18,7 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormRouteError
 from app.curated.contracts.page_plan import PagePlan, Primitive
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.style import Style
 
 from .form_method import chord_of
 from .plan import _mix as mix
@@ -209,14 +210,29 @@ def compile_form_marks(
     return out
 
 
-def apply_form_marks(plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]) -> PagePlan:
-    """Stamp the edition's forms on a composed plan, once, before the reader draws it."""
+def apply_form_marks(
+    plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts], style: Style
+) -> PagePlan:
+    """Stamp each form on the pages it speaks for, once, before the reader draws it.
+
+    A form is a desk's letterhead: it marks that desk's own pages and never repaints another
+    department's (EXTENSIBILITY-GAPS G16). A page that is no desk's — the cover, the contents,
+    More, the colophon, or a page two departments share — carries the edition's own form, the
+    incumbent `art.route`, so the paper's furniture keeps one hand whatever the day's desks do.
+    """
     if not art.forms:
         return plan
+    route_of = {row.route_id: row.desk_id for row in style.form_routes}
+    incumbent = art.route.route_id if art.route is not None else None
     pages = []
     for page in plan.pages:
         primitives = list(page.primitives)
         for direction in art.forms:
+            if page.desk:
+                if route_of.get(direction.route_id) != page.desk:
+                    continue
+            elif direction.route_id != incumbent:
+                continue
             primitives = compile_form_marks(direction, primitives, facts, ground=plan.palette.paper)
             validate_form_marks(primitives)
         pages.append(page.model_copy(update={"primitives": primitives}))

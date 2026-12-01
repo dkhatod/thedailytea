@@ -77,10 +77,15 @@ def selected_recipe(
     facts: Mapping[str, ItemFacts],
     *,
     drawer: str | None = None,
+    route: RouteSelection | None = None,
 ) -> tuple[RouteSelection, FormDirection, FormRecipe] | None:
-    """The selected route's recipe, or one a judge trial draws, when its rules hold."""
+    """The selected route's recipe, or one a judge trial draws, when its rules hold.
+
+    `route` names the desk whose recipe to read; absent, the edition's incumbent. One desk's
+    record per call is what lets a paper of several departments draw each in its own shape.
+    """
     art = editorial.art
-    route = art.route
+    route = route if route is not None else art.route
     named = drawer if drawer is not None else (route.drawer if route is not None else None)
     if route is None or named is None:
         return None

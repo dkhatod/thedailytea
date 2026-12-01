@@ -28,7 +28,7 @@ from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import arrange
 from .form_primitives import _desk, _floors, _groups, band_height
-from .plan import palette_for_look
+from .plan import desk_of_group, palette_for_look
 from .shape_layout import ShapeResult
 
 
@@ -117,9 +117,10 @@ def admitted_composition(
     frame_id: str,
     *,
     drawer: str | None = None,
+    route: RouteSelection | None = None,
 ) -> tuple[RouteSelection, FormDirection, FormRecipe, Frame] | None:
     """The one admission rule: a named composition, a frame and real entries."""
-    chosen = selected_recipe(editorial, style, facts, drawer=drawer)
+    chosen = selected_recipe(editorial, style, facts, drawer=drawer, route=route)
     if chosen is None:
         return None
     route, direction, recipe = chosen
@@ -151,10 +152,58 @@ def render_composition(
     *,
     drawer: str | None = None,
 ) -> PagePlan:
-    """Draw the selected department from its named blocks, once, before the reader."""
-    admitted = admitted_composition(editorial, facts, style, plan.frame_id, drawer=drawer)
-    if admitted is None:
-        return plan
+    """Draw every desk's own pages from its route's named blocks, once, before the reader.
+
+    One desk is one department: the route that names a composition draws that desk's pages
+    and keeps every other page of the paper (EXTENSIBILITY-GAPS G17). A paper of several
+    departments therefore prints each desk in its own shape, and the judge's trial `drawer`
+    still names the incumbent's recipe.
+    """
+    drawn = plan
+    for admitted in _admissions(editorial, facts, style, plan.frame_id, drawer=drawer):
+        drawn = _draw_desk(drawn, admitted, editorial, facts, style)
+    return drawn
+
+
+def _admissions(
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame_id: str,
+    *,
+    drawer: str | None = None,
+) -> list[tuple[RouteSelection, FormDirection, FormRecipe, Frame]]:
+    """Every desk's admitted composition, the incumbent's first, each once.
+
+    `art.routes` is one record per desk the editor selected a route for; a plan written
+    before that field existed states its one route and keeps one form.
+    """
+    art = editorial.art
+    routes = art.routes or ((art.route,) if art.route is not None else ())
+    incumbent = art.route.route_id if art.route is not None else None
+    admitted: list[tuple[RouteSelection, FormDirection, FormRecipe, Frame]] = []
+    for route in routes:
+        found = admitted_composition(
+            editorial,
+            facts,
+            style,
+            frame_id,
+            drawer=drawer if route.route_id == incumbent else None,
+            route=route,
+        )
+        if found is not None:
+            admitted.append(found)
+    return admitted
+
+
+def _draw_desk(
+    plan: PagePlan,
+    admitted: tuple[RouteSelection, FormDirection, FormRecipe, Frame],
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+) -> PagePlan:
+    """One desk's sheets, on the pages it owns: the rest of the paper is untouched."""
     route, direction, recipe, frame = admitted
     entries = entries_for(editorial, facts, route)
     groups = _groups(route, entries)
@@ -301,15 +350,54 @@ def render_composition(
             direction, page.primitives, facts, ground=plan.palette.paper, cross=kind == "lead"
         )
         validate_form_marks(primitives)
-        marked.append(page.model_copy(update={"primitives": primitives}))
+        marked.append(page.model_copy(update={"primitives": primitives, "desk": route.desk_id}))
+    return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings)
+
+
+def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[Reason]) -> PagePlan:
+    """The desk's sheets in place of its own pages, and every other page kept and renumbered.
+
+    The sheets stand where the desk printed: at its first page. A desk the pour gave no page
+    (nothing to list because the composition took it all) stands before the paper's own back
+    matter, so a department never lands in front of the cover or behind the colophon. Page
+    numbers, `air` and the reading order are the merged plan's, never a desk's own count.
+    """
+    pages = plan.pages
+    at = next((index for index, page in enumerate(pages) if page.desk == desk), None)
+    if at is None:
+        at = next(
+            (
+                index
+                for index, page in enumerate(pages)
+                if page.role in ("back-cover", "colophon") or page.section in ("more", "colophon")
+            ),
+            len(pages),
+        )
+    kept = [
+        page.model_copy(
+            update={
+                "air": False,
+                "primitives": [
+                    one for one in page.primitives if desk_of_group(one.group_id or "") != desk
+                ],
+            }
+        )
+        for page in pages
+        if page.desk != desk
+    ]
+    head, tail = kept[:at], kept[at:]
+    merged = [*head, *sheets, *tail]
+    numbered = [
+        page.model_copy(update={"n": number}) for number, page in enumerate(merged, start=1)
+    ]
     return plan.model_copy(
         update={
-            "pages": marked,
+            "pages": numbered,
             "reading_order": [
                 PrimitiveRef(page_n=page.n, index=index)
-                for page in marked
+                for page in numbered
                 for index in range(len(page.primitives))
             ],
-            "findings": [*plan.findings, *shape_findings],
+            "findings": [*plan.findings, *findings],
         }
     )

@@ -433,13 +433,16 @@ def _compose_at(
     body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
-    composed = page_plan(style, frame, [*front, *body], edition, ledger)
-    drawn = recipe.stamp(composed, facts, style)
-    if drawn is None and candidate is not None:
-        drawn = apply_form_marks(
-            render_composition(composed, plan, facts, style, drawer=drawer), plan.art, facts
-        )
-    composed = drawn or composed
+    composed = page_plan(style, frame, [*front, *body], edition, ledger, facts)
+    stamped = recipe.stamp(composed, facts, style)
+    # Each desk draws its own pages from its route's named blocks, on top of the pages the
+    # incumbent's recipe already owns (G17): one department's shape never replaces the paper.
+    # A sheet leaves the form compiler carrying its own desk's marks; a paper no recipe owns
+    # has the edition's form stamped over the plan it settled on, desk by desk (G16).
+    drawn: PagePlan = render_composition(stamped or composed, plan, facts, style, drawer=drawer)
+    if stamped is None and candidate is not None:
+        drawn = apply_form_marks(drawn, plan.art, facts, style)
+    composed = drawn
     from .continuation import with_continuation
 
     composed = with_continuation(composed, plan, facts, style, frame)

@@ -97,16 +97,19 @@ def printed_items(
 
 
 def build_forms(
-    decision: RouteDecision | None,
+    decisions: Sequence[RouteDecision],
     items: Sequence[ItemFacts],
     entries: Sequence[Entry],
     style: Style,
 ) -> tuple[FormDirection, ...]:
-    """One editor-owned record for the route the selector chose, if any."""
+    """One editor-owned record per desk's selected route, the incumbent's first.
+
+    A paper of several departments prints each desk in its own form (D21, 1 December 2026),
+    so the selector's one route per desk is one record per desk. The order is the caller's:
+    the incumbent leads, and a day with one route keeps exactly its one record.
+    """
     reject_element_tokens(_raw_tokens(style))
-    if decision is None:
-        return ()
-    return (_direction(decision, items, entries, style),)
+    return tuple(_direction(decision, items, entries, style) for decision in decisions)
 
 
 def _rhythm(vocabulary: Sequence[str], entries: Sequence[object], bands: int) -> tuple[str, ...]:

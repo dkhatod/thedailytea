@@ -400,6 +400,11 @@ class ArtDirection(CuratedModel):
     #: The route the editor selected from the style, with its own decisions.
     #: A day with no matching route leaves this empty and keeps today's paper.
     route: RouteSelection | None = None
+    #: Every desk's selected route, the incumbent included, in the style's order. One record
+    #: per desk, because a desk is a department: the paper prints the incumbent's form on its
+    #: own pages and each desk composes and marks its own (D21, EXTENSIBILITY-GAPS G16/G17).
+    #: A plan written before the field existed states only `route` and keeps one form.
+    routes: tuple[RouteSelection, ...] = ()
     #: A shape the style routes but this day cannot seat: the limit reason that
     #: explains why the paper kept Story. Absent when no route applies at all.
     fallback: Reason | None = None

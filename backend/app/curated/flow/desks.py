@@ -360,7 +360,13 @@ def _grouped(
 
     def when(pair: tuple[ItemFacts, str]) -> tuple[int, datetime]:
         value = resolve_fact(spec.group_by or "", [pair[0]], tuple(pair[0].entries))
-        return (1, _NO_DATE) if value is None else (0, value)  # type: ignore[return-value]
+        if value is None:
+            return (1, _NO_DATE)
+        if isinstance(value, datetime):
+            return (0, value)
+        # A value that is not a time (a channel, a tag) groups in the order the plan already
+        # gave it: the strongest rows keep the page's first group, as the reading order reads.
+        return (0, _NO_DATE)
 
     keyed.sort(key=when)
     out: list[tuple[str, list[str]]] = []
@@ -380,7 +386,8 @@ def _group_name(style: Style, spec: FormatSpec, value: object) -> str:
         return _label(style, spec.group_label_none or "agenda.no_date", "No date")
     template = _label(style, spec.group_label or "agenda.day", "{weekday} {day} {month}")
     if not isinstance(value, datetime):
-        return str(value)
+        # A group key that is a typed record prints its own name ("Vox"), never its fields.
+        return str(getattr(value, "name", value))
     day = value.date()
     return (
         template.replace("{weekday}", day.strftime("%A"))

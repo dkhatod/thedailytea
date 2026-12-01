@@ -163,6 +163,7 @@ def facts(
     issue: str | None = None,
     generic: bool = False,
     group_rows: bool = False,
+    native_title: str | None = None,
 ) -> ItemFacts:
     """One item as the facts builder would state it, at the size a test needs."""
     blocks = _body_blocks(words, ways)
@@ -190,6 +191,7 @@ def facts(
         length_issue=issue,  # type: ignore[arg-type]
         generic=generic,
         group_rows=group_rows,
+        native_title=native_title,
         picture={
             "url": "https://example.test/p.jpg",
             "kind": "photograph",

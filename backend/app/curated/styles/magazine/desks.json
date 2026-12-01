@@ -35,6 +35,15 @@
       "printed_minutes": false,
       "body_shape": "program"
     },
+    "watch_channels": {
+      "row_block": "watch-grid-cell",
+      "group_block": null,
+      "detail_key": "desk.detail.watch",
+      "costs_minutes": false,
+      "rows_across": 3,
+      "printed_minutes": false,
+      "body_shape": "program"
+    },
     "feature": {
       "row_block": "digest-row",
       "group_block": "rundown-group",
@@ -108,15 +117,10 @@
     },
     {
       "id": "watching",
-      "name": "Watching",
+      "name": "Anime",
       "format": "watch_grid",
       "position": 3,
       "claim": [
-        {
-          "path": "facts.kind",
-          "op": "eq",
-          "value": "video"
-        },
         {
           "path": "facts.kind",
           "op": "eq",
@@ -128,6 +132,32 @@
       "arrangements": [],
       "form_routes": [],
       "hidden": false,
+      "priority": 20,
+      "stock": true,
+      "look": "watch",
+      "section": "watch_grid",
+      "continuation": true,
+      "plane": "plane.watch"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "parent": "watching",
+      "format": "watch_channels",
+      "position": 4,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "video"
+        }
+      ],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "hidden": false,
+      "priority": 20,
       "stock": true,
       "look": "watch",
       "section": "watch_grid",
@@ -138,7 +168,7 @@
       "id": "listening",
       "name": "Listening",
       "format": "digest",
-      "position": 4,
+      "position": 5,
       "claim": [
         {
           "path": "facts.kind",
@@ -166,7 +196,7 @@
       "id": "long_reads",
       "name": "Long reads",
       "format": "feature",
-      "position": 5,
+      "position": 6,
       "claim": [
         {
           "path": "facts.kind",
@@ -185,7 +215,7 @@
       "id": "more",
       "name": "More",
       "format": "digest",
-      "position": 6,
+      "position": 7,
       "claim": [],
       "code": "desk.fallback",
       "templates": [],

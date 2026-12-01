@@ -93,9 +93,22 @@ def _compose() -> Any:
 
 
 def _primitives(plans: Any, frame: str, *, first_page: bool = False) -> list[Any]:
+    """The frame's primitives, or only the sheet the form drew.
+
+    A desk's composition draws its own pages and the paper keeps its cover (G17), so the
+    first page a reader meets is no longer the drawn sheet: the sheet is the first page a
+    form mark stands on.
+    """
     pages = plans.page_plans[frame].pages
-    chosen = pages[:1] if first_page else pages
-    return [primitive for page in chosen for primitive in page.primitives]
+    if first_page:
+        pages = [
+            next(
+                page
+                for page in pages
+                if any((one.group_id or "").startswith("franchise:") for one in page.primitives)
+            )
+        ]
+    return [primitive for page in pages for primitive in page.primitives]
 
 
 def test_the_parent_relation_names_one_franchise_in_facts() -> None:

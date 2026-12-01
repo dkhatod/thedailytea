@@ -190,7 +190,18 @@ def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
         facts={item.item_id: item for item in day.pool},
     )
     paper = plans.lead_frame
-    again = apply_form_marks(
-        render_composition(paper, day.plan, plans.facts, style), day.plan.art, plans.facts
+    # The stamp is compiled onto the plan the reader draws, so the paper it must leave
+    # unchanged is the one this pass already drew: a second pass states the same marks.
+    once = apply_form_marks(
+        render_composition(paper, day.plan, plans.facts, style),
+        day.plan.art,
+        plans.facts,
+        style,
     )
-    assert again.model_dump(mode="json") == paper.model_dump(mode="json")
+    again = apply_form_marks(
+        render_composition(once, day.plan, plans.facts, style),
+        day.plan.art,
+        plans.facts,
+        style,
+    )
+    assert again.model_dump(mode="json") == once.model_dump(mode="json")
