@@ -99,13 +99,33 @@ The poster rung (B1) needs four facts beyond the first six. They are additive; a
 picture states none of them.
 
 **Baked text.** `of(picture).capacity.baked_text` states the boxes that carry lettering burned into
-the pixels: a drawn title, a logo, a caption. The measure is OCR-free: a line is a run of rows whose
-edge response stands above the frame's median, the words are runs of columns inside it, and a box
-must hold near-extreme tones. The box is a place a crop must keep clear; it is never a claim about
-the words. **Measured precision and recall on the 9-image labelled set: 1.00 and 0.67**
-(`evidence/picture-sourcing/label_9.py`). It finds a caption strip and a departures board; it
-**misses a title drawn on busy art** (DARK MACHINE). The crop rule may read it; it may not rely on
-its absence.
+the pixels: a drawn title, a logo, a caption. The measure is a local text-**detection** model,
+PP-OCR's DB detector (mobile `ch_PP-OCRv4`, Apache-2.0, 4 745 517 B,
+`backend/app/core/models/ppocr-v4-det.onnx`), run on the CPU at 736 px long side: 16 ms a picture,
+66 ms to load, about 180 MB of working memory. Nothing reads the letters. The box is a place a crop
+must keep clear; it is never a claim about the words, and an empty tuple means "no lettering
+measured", never "none exists".
+
+It replaced a hand stroke measure (edge rows above the frame's median) that was precise and blind to
+a title drawn on busy art. **On a 28-picture labelled set** (`evidence/picture-sourcing/label_10.py`,
+plates at 100 % in `build-10/plates/`), counting the boxes that matter — 2 % of the picture's area,
+or a caption band — the two measures are:
+
+| measure | recall (boxes that matter) | precision | pictures with lettering found |
+|---|---|---|---|
+| hand stroke (set 9) | 12/27 = **0.44** | 10/13 = 0.77 | 7/9 |
+| the detector, as shipped (8-box cap) | 24/27 = **0.89** | 19/19 = **1.00** | 9/9 |
+| the detector, uncapped | 27/27 = 1.00 | 19/19 = 1.00 | 9/9 |
+
+The three shipped-measure misses are all one picture: the departures board, whose rows are a texture
+rather than a title, under the contract's `baked_text` cap of 8 boxes (the bottom rows are physically
+larger, so they are the ones kept). Every other picture's mattering box is found. The set is 16
+AniList covers (1 with a burned-in title), 8 YouTube thumbnails and 4 news photographs; a scene's own
+lettering — a billboard, a brand on a fuselage, a neon sign — is not truth, and the measure may still
+state a box on it (5 of 19 negatives state a small one, none of them 2 % of the frame).
+
+**Known limitation, measured:** a large soft shape on a perfectly flat gradient (a synthetic plate,
+not a photograph) can be read as a region of strokes and stated as one box.
 
 **The quiet region's ground.** `of(picture).capacity.quiet_region` now states `luma` and two
 worst-case WCAG ratios: `contrast_light` (the house paper's ink on the frame's brightest pixel of

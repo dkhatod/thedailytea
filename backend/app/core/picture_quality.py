@@ -226,7 +226,7 @@ def measure(body: bytes) -> Quality | None:
         bars=bars,
         caption=caption,
         caption_top=caption_top,
-        baked_text=text_boxes(image, edge=EDGE_TONE, ink_floor=INK_FLOOR, ink_ceiling=INK_CEILING),
+        baked_text=text_boxes(image),
     )
 
 

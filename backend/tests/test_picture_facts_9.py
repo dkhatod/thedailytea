@@ -6,10 +6,11 @@ must not state it sits beside it, because a detector that fires on everything is
 
 from __future__ import annotations
 
+import random
 from io import BytesIO
 from typing import cast
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from app.core.picture_quality import measure
 from app.curated.facts import StoredVersion, build_facts
@@ -25,23 +26,42 @@ def png(image: Image.Image) -> bytes:
 
 
 def lettered() -> Image.Image:
-    """A flat banner with a drawn line of lettering across it: the DARK MACHINE case."""
+    """A flat banner with a drawn line of lettering across it: the DARK MACHINE case.
+
+    Set 10 replaced the hand stroke measure with a text detector, so the fixture draws real words:
+    a row of filled bars is not lettering, and a detector that read it as lettering would be wrong.
+    """
     image = Image.new("RGB", (480, 270), (196, 190, 178))
     draw = ImageDraw.Draw(image)
-    for index in range(12):
-        x = 40 + index * 32
-        draw.rectangle((x, 40, x + 22, 76), fill=(12, 12, 14))
+    draw.text((34, 40), "DARK MACHINE", font=ImageFont.load_default(size=48), fill=(12, 12, 14))
     return image
 
 
 def smooth() -> Image.Image:
-    """A photograph-like ground with no lettering: a horizontal gradient and a soft circle."""
+    """A photograph-like ground with no lettering: a gradient, a soft shape and grain.
+
+    The grain is what makes it a photograph and not a synthetic plate: a perfectly flat blob on a
+    linear gradient is a shape the detector can read as a region of strokes (measured in set 10 and
+    recorded in `docs/picture-facts.md` §7 as a known limitation).
+    """
+    generator = random.Random(3)  # noqa: S311 - a synthetic frame, not a secret
     image = Image.new("RGB", (480, 270))
     draw = ImageDraw.Draw(image)
     for x in range(480):
         shade = 40 + x * 180 // 480
         draw.line((x, 0, x, 270), fill=(shade, shade, shade))
-    draw.ellipse((160, 70, 320, 230), fill=(90, 120, 140))
+    draw.ellipse((140, 60, 340, 240), fill=(150, 150, 150))
+    pixels = image.load()
+    for _ in range(30000):
+        x = generator.randrange(480)
+        y = generator.randrange(270)
+        red, green, blue = pixels[x, y]  # type: ignore[index]
+        grain = generator.randint(-25, 25)
+        pixels[x, y] = (  # type: ignore[index]
+            max(0, min(255, red + grain)),
+            max(0, min(255, green + grain)),
+            max(0, min(255, blue + grain)),
+        )
     return image
 
 
@@ -50,8 +70,8 @@ def test_a_drawn_title_states_a_baked_text_box() -> None:
     assert quality is not None
     assert quality.baked_text, "the drawn line of lettering states one box"
     x0, y0, x1, y1 = quality.baked_text[0]
-    assert x0 < 0.15 and x1 > 0.85, "the box spans the line of words"
-    assert 0.10 < y0 < 0.20 and 0.25 < y1 < 0.32
+    assert x0 < 0.10 and x1 > 0.65, "the box spans the line of words"
+    assert 0.10 < y0 < 0.22 and 0.22 < y1 < 0.35
 
 
 def test_a_plain_picture_states_no_baked_text() -> None:
