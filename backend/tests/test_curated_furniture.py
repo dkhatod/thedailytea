@@ -133,7 +133,10 @@ def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
     short = phone.model_copy(update={"height_px": 420})
     plan = _plan("heavy")
-    page = cover_page(style, plan, load_facts(), cuts_for(style), short, refs={})
+    # The day's lead picture is taken away so the briefing block is the one measured here:
+    # with its picture the same day draws the picture lead (D36), which a 420 px frame is
+    # not asked about.
+    page = cover_page(style, plan, _no_lead_picture(plan), cuts_for(style), short, refs={})
     assert page.finding is not None
     assert page.finding.code.startswith("fit.cover_"), page.finding
     # Amendment 27: a short front names the cut cast, the lost foot or the overflow.
@@ -1209,21 +1212,40 @@ def _with_desks(plan, count: int = 3):
     return plan.model_copy(update={"desks": desks})
 
 
+def _no_lead_picture(plan):
+    """The day's own facts, its lead's still taken away: the floor's negative control (D36).
+
+    A type-led cover is what a day gets when no picture can carry it; with the still, the
+    same day's cover is the picture lead.
+    """
+    facts = dict(load_facts())
+    lead = _lead(plan)
+    facts[lead] = facts[lead].model_copy(update={"picture": None})
+    return facts
+
+
 def test_a_thin_feature_list_with_a_heavy_rundown_is_a_briefing() -> None:
-    """Two features and fifteen briefs is not a quiet day: the briefs are the day."""
+    """Two features and fifteen briefs is not a quiet day: the briefs are the day.
+
+    The lead's picture is taken away so the day can only be type-led: with a lead picture
+    that passes its floor, D36's precedence hands this same day to the picture (below).
+    """
     from tests.test_curated_covers import first_cover
 
     plan = _with_briefs(_plan("morning"), 15)
     assert len(plan.features) <= 2
-    assert first_cover(plan, load_facts()).name == "briefing"
+    assert first_cover(plan, _no_lead_picture(plan)).name == "briefing"
+    assert first_cover(plan, load_facts()).name == "picture-lead"
 
 
 def test_a_paper_of_desks_leads_with_its_contents_even_with_many_briefs() -> None:
-    """Five departments' briefs do not fit a cover: the cover says where everything is."""
+    """Five departments' briefs do not fit a cover: with no dominating still the cover says
+    where everything is; the same desks with the day's own picture take the picture."""
     from tests.test_curated_covers import first_cover
 
     plan = _with_desks(_with_briefs(_plan("heavy"), 12), 5)
-    assert first_cover(plan, load_facts()).name == "sections"
+    assert first_cover(plan, _no_lead_picture(plan)).name == "sections"
+    assert first_cover(plan, load_facts()).name == "picture-lead"
 
 
 def test_a_watching_desk_paper_keeps_its_still() -> None:
@@ -1270,12 +1292,20 @@ def test_a_layout_block_prints_the_edition_s_own_words() -> None:
 
 
 def test_the_cover_names_the_block_it_drew() -> None:
-    """The drawn block names the family's lead anatomy, not an inventory wall."""
+    """The drawn block names the family's lead anatomy, not an inventory wall.
+
+    Read from the family the chooser picked, so the test states the promise and not today's
+    rank: the block the cover draws is the one its family's row states.
+    """
+    from tests.test_curated_covers import first_cover
+
     style = load_style()
     plan = _plan("morning")
-    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
+    facts = load_facts()
+    drawn = first_cover(plan, facts)
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     groups = {primitive.group_id for primitive in page.primitives if primitive.group_id}
-    assert "cover-lead-type" in groups, groups
+    assert drawn.lead_block in groups, (drawn.family_id, drawn.lead_block, groups)
 
 
 def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
@@ -1287,12 +1317,16 @@ def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
 
 
 def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
-    """`01  Title  ·  2 min`: the briefing cover is the briefs, which is what "briefing" means."""
+    """`01  Title  ·  2 min`: the briefing cover is the briefs, which is what "briefing" means.
+
+    The day's lead picture is taken away (D36's negative control) so the type cover prints;
+    with its picture the same day is a picture lead and this block never stands.
+    """
     from app.curated.flow.furniture.rows import layout_rows
     from tests.test_curated_covers import first_cover
 
     plan = _plan("morning")
-    facts = load_facts()
+    facts = _no_lead_picture(plan)
     layout = first_cover(plan, facts)
     assert layout.name == "briefing"
     rows = layout_rows(layout, plan, facts)
