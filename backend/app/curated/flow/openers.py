@@ -133,6 +133,8 @@ def main_ending(state: Built, feature: Feature, item: ItemFacts) -> int | None:
     cut = feature.cut
     if cut is None or cut.end_block is None:
         return None
+    if item.item_id in state.cut_ends:
+        return state.cut_ends[item.item_id]
     opener = main_opener(state.style, feature, item)
     if opener is None:
         return state.cut_ends.get(item.item_id, cut.end_block)

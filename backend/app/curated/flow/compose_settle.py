@@ -115,20 +115,25 @@ def settle_winner(
                 caps = written
                 stable = 0
                 continue
-            # A main that ends on a page under the floor wasted the page the reader paid
-            # for. The one move left is the editor's own earlier ending: the deepest one
-            # that ends where this paper's page already fills.
-            moves = _fill_moves(style, paper, tried)
-            if moves:
-                tried.update(moves)
-                filled = again({**caps, **moves})
-                if _fill_kept(paper, filled, moves, style):
-                    caps = {**caps, **moves}
-                    paper = filled
-                    stable = 0
-                    continue
             if stable:
-                break
+                # A main that ends on a page under the floor wasted the page the reader
+                # paid for: the promise is honest, and now a deeper ending the editor
+                # listed may be preferred when it sets a full page. It runs only on a
+                # settled paper, so the page-fit ratchet cannot undo it afterwards.
+                for item_id, ends in _fill_openings(style, paper, tried).items():
+                    tried.add(item_id)
+                    for end in ends:
+                        filled = again({**caps, item_id: end})
+                        if _fill_kept(paper, filled, {item_id: end}, style):
+                            caps = {**caps, item_id: end}
+                            paper = filled
+                            stable = 0
+                            break
+                    if not stable:
+                        break
+                if stable:
+                    break
+                continue
             if paper.printed_bodies and not any(
                 feature.cut is not None and feature.cut.endings for feature in plan.features
             ):
@@ -182,15 +187,23 @@ def _written_back(caps: Mapping[str, int], paper: PagePlan) -> dict[str, int]:
     return out
 
 
-def _fill_moves(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, int]:
-    """The editor's ending that lands each underfilled main on the page it already fills.
+#: How many of the editor's endings one underfilled body may try. Each try is one
+#: settled recomposition of the same choice, never a second search.
+FILL_TRIES = 3
 
-    The move is measured against the end the pages printed (never the cap a pass asked for):
-    the last body page is short, and the editor's deepest ending before that page's first
-    paragraph ends where the preceding page is full. A body this pass already moved is left
-    alone, so the settle makes one measured move per body and never hunts.
+
+def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, list[int]]:
+    """The endings an underfilled main may try, deepest first and the page break last.
+
+    The move is measured against the end the pages printed (never the cap a pass asked
+    for): the last body page stands under the floor, so the editor's own deeper endings are
+    the first place a full page can come from, and the deepest ending before this page's
+    first paragraph — where the page before already prints full — is the fallback. A body
+    this pass already tried is left alone, and each body tries a bounded list, so the
+    settle makes a measured move and never hunts (ruling 11, 30 November 2026: the promise
+    precedes the preference).
     """
-    moves: dict[str, int] = {}
+    openings: dict[str, list[int]] = {}
     for item_id, body in paper.printed_bodies.items():
         if item_id in tried:
             continue
@@ -209,12 +222,14 @@ def _fill_moves(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, int
             default=None,
         )
         earlier = [end for end in body.cut.endings if first is not None and end < first]
-        if not earlier:
-            continue
-        end = max(earlier)
-        if end < body.end_block:
-            moves[item_id] = end
-    return moves
+        ends = [end for end in body.cut.endings if end > body.end_block][:FILL_TRIES]
+        if earlier:
+            # The page break already prints the page before this one full: the deepest
+            # ending before it is the last place to look when no deeper ending fills.
+            ends.append(max(earlier))
+        if ends:
+            openings[item_id] = ends
+    return openings
 
 
 def _fill_kept(before: PagePlan, after: PagePlan, moves: Mapping[str, int], style: Style) -> bool:

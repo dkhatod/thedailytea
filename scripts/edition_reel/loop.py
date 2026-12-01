@@ -175,15 +175,25 @@ def cut_body_words(body: dict[str, Any]) -> int:
     The record names the block it ended at; the promise is that block prefix's prose.
     The editor's own `body_words` also counts the source's repeated title heading, so
     it is an estimate of the cut, never the figure the page must reach.
+
+    `end_block` is a block index in the item's body, and `blocks` is the cut's prefix
+    from `start_block`: indexing the prefix with a body index promises `start_block`
+    blocks too many whenever the frame ends before the editor's own end (30 Nov 2026).
     """
     cut = body.get("cut") or {}
     blocks = cut.get("blocks") or []
     end = body.get("end_block")
     if not blocks or end is None:
         return int(cut.get("body_words") or 0)
+    indices = [int(one) for one in (cut.get("block_indices") or [])]
+    stop = (
+        indices.index(int(end)) + 1
+        if int(end) in indices
+        else max(0, int(end) - int(cut.get("start_block") or 0) + 1)
+    )
     return sum(
         int(block.get("words") or 0)
-        for block in blocks[: end + 1]
+        for block in blocks[:stop]
         if block.get("kind") in BODY_PROSE_KINDS
     )
 
