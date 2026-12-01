@@ -14,6 +14,7 @@ from typing import get_args
 
 import pytest
 
+from app.curated.contracts.blocks import Picture
 from app.curated.facts.body import cleaned
 from app.curated.facts.body_pictures import essay_pictures
 from app.curated.facts.picture_kinds import PictureRole, is_story_picture, role_of
@@ -160,6 +161,22 @@ def test_is_story_picture_answers_the_one_question_a_style_row_asks() -> None:
     assert is_story_picture(logo) is False
 
 
+def test_a_body_picture_s_words_are_read_when_the_caller_passes_them() -> None:
+    """An in-body picture's caption lives on its block: the caller passes it and the role reads it.
+
+    The 1 December tweet plate is stated as a screenshot in its caption ("Screenshot: X."),
+    and the same words reach a lead picture on `picture.caption` and a body picture on
+    `BodyPicture.caption`. The fact reads both, and the body picture must not read `story`
+    only because the words sit one field away.
+    """
+    picture = sized(url="https://cdn.example.com/tweet-quoted.png", width=800, height=600)
+    assert picture is not None
+    words = "Burger King\u2019s 2011 tweet as it appeared. Screenshot: X."
+    assert role_of(picture, caption=words)[0] == "screenshot"
+    assert role_of(picture, credit_label="illustration")[0] == "illustration"
+    assert role_of(picture)[0] == "story"
+
+
 def test_a_writer_s_captioned_plate_is_the_story_s_own() -> None:
     """The Ars plate whose credit is a bare `Name/Outlet` tail is a story picture."""
     picture = sized(url=PHOTO, cutline=ARs_PLATE, credit="Eric Bangeman/Ars Technica")
@@ -192,14 +209,19 @@ def test_every_stored_picture_states_one_role_and_one_reason() -> None:
         doc = json.loads(path.read_text())
         for item in doc.get("items") or []:
             payload = item.get("payload") or {}
-            pictures = [lead_picture(payload)]
+            pairs: list[tuple[Picture | None, str | None, str | None]] = [
+                (lead_picture(payload), None, None)
+            ]
             raw = payload.get("body")
             if isinstance(raw, list):
-                pictures.extend(picture.picture for picture in essay_pictures(cleaned(raw).blocks))
-            for picture in pictures:
+                pairs.extend(
+                    (one.picture, one.caption, one.credit_label)
+                    for one in essay_pictures(cleaned(raw).blocks)
+                )
+            for picture, caption, credit_label in pairs:
                 if picture is None:
                     continue
-                role, reason = role_of(picture)
+                role, reason = role_of(picture, caption=caption, credit_label=credit_label)
                 assert role in get_args(PictureRole)
                 assert reason.code in codes, (path.stem, picture.url, reason.code)
                 seen += 1

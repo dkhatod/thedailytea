@@ -103,15 +103,26 @@ _ALT_LOGO_WORDS = ("logo", "wordmark", "brandmark")
 _ALT_ICON_WORDS = ("icon", "avatar", "badge", "favicon")
 
 
-def role_of(picture: Picture, *, alt: str | None = None) -> tuple[PictureRole, Reason]:
+def role_of(
+    picture: Picture,
+    *,
+    alt: str | None = None,
+    caption: str | None = None,
+    credit_label: str | None = None,
+) -> tuple[PictureRole, Reason]:
     """What the picture is for the page, and the one fact that decided it.
 
-    `alt` is the picture's own alternative text when the caller holds it (`picture.label`
-    carries it where the source stated one). Facts come first in the order a page trusts
-    them: the source's kind, the caption's credit label, the writer's own address, the
-    address's own name, the alt's own words, and last the absence of any of these.
+    `alt`, `caption` and `credit_label` are the words the caller holds beside the picture.
+    A lead picture carries them on itself (`lead_words`); an in-body picture's words live
+    on its block (`BodyPicture.caption/.credit_label`), so the caller passes them or the
+    rule cannot read them. Each falls back to the picture's own field when it is `None`.
+    Facts come first in the order a page trusts them: the source's kind, the caption's
+    credit label, the writer's own address, the address's own name, the alt's own words,
+    and last the absence of any of these.
     """
     label = alt if alt is not None else picture.label
+    words = caption if caption is not None else picture.caption
+    medium_word = credit_label if credit_label is not None else picture.credit_label
 
     # The writer's own face is the one identity a page must never print as the story.
     if author_image(picture.url) or is_author_portrait(label):
@@ -124,11 +135,11 @@ def role_of(picture: Picture, *, alt: str | None = None) -> tuple[PictureRole, R
         # The source states an identity mark but not which: the address says which it is.
         return _mark_role(picture, label)
 
-    medium = _STATED_MEDIA.get(picture.credit_label or "")
+    medium = _STATED_MEDIA.get(medium_word or "")
     if medium is not None:
-        return medium, _reason("picture_kind.stated_medium", picture, medium=picture.credit_label)
+        return medium, _reason("picture_kind.stated_medium", picture, medium=medium_word)
 
-    if _says_screen(picture, label):
+    if _says_screen(picture, label, words):
         return "screenshot", _reason("picture_kind.screen", picture, label=label)
 
     if is_avatar_or_logo(picture.url) or _alt_mark(label) is not None:
@@ -137,14 +148,21 @@ def role_of(picture: Picture, *, alt: str | None = None) -> tuple[PictureRole, R
     return "story", _reason("picture_kind.only_candidate", picture)
 
 
-def is_story_picture(picture: Picture, *, alt: str | None = None) -> bool:
+def is_story_picture(
+    picture: Picture,
+    *,
+    alt: str | None = None,
+    caption: str | None = None,
+    credit_label: str | None = None,
+) -> bool:
     """Whether a page may print this picture as the article's own and take its colour.
 
     A convenience over `role_of` for the one question a style row asks. It is `True` for a
     stated photograph and for the picture no other fact excludes, and `False` for every
     picture a fact names as something else (`picture_kind.only_candidate` states the limit).
     """
-    return role_of(picture, alt=alt)[0] == "story"
+    role, _ = role_of(picture, alt=alt, caption=caption, credit_label=credit_label)
+    return role == "story"
 
 
 def _mark_role(picture: Picture, label: str | None) -> tuple[PictureRole, Reason]:
@@ -173,12 +191,12 @@ def _alt_mark(label: str | None) -> str | None:
     return None
 
 
-def _says_screen(picture: Picture, label: str | None) -> bool:
+def _says_screen(picture: Picture, label: str | None, caption: str | None) -> bool:
     """Whether the source's own words name this frame as a screen.
 
     An address, an alt or a caption: the three places a page states what it printed.
     """
-    words = " ".join(filter(None, (picture.url or "", label or "", picture.caption or "")))
+    words = " ".join(filter(None, (picture.url or "", label or "", caption or "")))
     low = words.casefold().replace("_", " ").replace("-", " ")
     return any(word in low for word in _SCREEN_WORDS)
 
