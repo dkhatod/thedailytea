@@ -18,9 +18,11 @@ cannot be an episode (the contract says so: a favourite names an id, never a nam
 `You're caught up.` states **no** count: the sentence says the reader is at the episode,
 not how many they watched before it, and the engine never invents a number.
 
-AniList states **no maker**: 0 of 208 stored versions carry an author or a channel. The
-paper's creator slot is required, so an episode states the show it belongs to and a
-listing states the outlet — the most specific name the record holds. It also states no
+AniList states **no person maker**: 0 of 208 stored versions carry an author or a channel.
+The paper's creator slot is required, so an episode states the show it belongs to and a
+listing states the outlet — the most specific name the record holds. The *studio* is a
+different credit, not the creator: the plugin writes the one AniList calls main, and this
+adapter states it as `ItemFacts.studio` for the page's credit block. It also states no
 length and no picture size (0 of 205).
 """
 
@@ -110,6 +112,7 @@ def draft(version: StoredVersion) -> Draft:
     return Draft(
         kind="episode" if episode is not None else "article",
         native_title=_native_title(payload),
+        studio=text(payload.get("studio")),
         shape=shape or "story",
         ordinal=ordinal if shape == "ranking" else None,
         score=scaled if shape == "ranking" else None,

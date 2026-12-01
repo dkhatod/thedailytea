@@ -86,6 +86,8 @@ class Draft:
     series_id: str | None = None
     #: The title the work states in its own script (AniList `title.native`), when stated.
     native_title: str | None = None
+    #: The studio the source names as the work's main one (AniList `studios(isMain: true)`).
+    studio: str | None = None
     episode: int | None = None
     of: int | None = None
     watched: int | None = None

@@ -339,6 +339,18 @@ class ItemFacts(ShapeFacts):
     native_title: str | None = Field(
         default=None, min_length=1, description="The work's title in its own script, as stated."
     )
+    #: The maker the source names for the work itself (AniList's main animation studio). A page's
+    #: credit block prints it: "Studio Pierrot". Additive and optional; never a stand-in.
+    studio: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "The studio the source calls the work's main one, as it states the name. A "
+            "co-production states the first the source lists; a source that names no maker "
+            "states nothing. Absent is a fact: the page prints no studio label rather than "
+            "an empty one."
+        ),
+    )
     body_end: Reason | None = Field(
         default=None,
         description=(

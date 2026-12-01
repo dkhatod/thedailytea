@@ -3,7 +3,10 @@
 The AIRING answer here is a minimal tracked extract from the 13-show capture
 (`harness-local/corpus/anilist/2026-11-28-watching.json`), with synthetic
 extremes: 26 relations, a 120-character romaji-only title, a low-resolution
-banner and an extra studio that shares a name but not an id with OLM.
+banner and an extra studio that shares a name but not an id with OLM. `studios`
+here is the answer to `studios(isMain: true)`, which is all the plugin asks for;
+the duplicate id and the producer-only studio are the extremes that keep the
+rule honest.
 """
 
 from __future__ import annotations
@@ -109,6 +112,29 @@ async def test_relations_keep_art_types_and_cap_at_eight(anilist) -> None:
         "media_id": 176301,
         "title": "The Apothecary Diaries Season 2",
     }
+
+
+async def test_the_airing_query_asks_the_studio_the_source_calls_main(anilist) -> None:
+    """The studio is a fact the SOURCE states, so the query asks for its own main list.
+
+    An unfiltered `studios { nodes }` is every production-committee member in an order
+    AniList does not document, and taking the first animation studio out of it is a guess
+    that happens to be right. `(isMain: true)` makes the answer the statement: what comes
+    back is a main studio, so the name the payload prints is the source's own word. One
+    selection only: a second, unfiltered list would be the same concept stated twice.
+    """
+    _, web = await fetch_art(anilist)
+    query = " ".join(web.queries[-1].split())
+    assert "studios(isMain: true)" in query
+    assert query.count("studios") == 1
+
+
+async def test_an_episode_states_the_main_studio_and_no_stand_in(anilist) -> None:
+    """A stated maker travels; a producer is not a maker; nothing is invented."""
+    items, _ = await fetch_art(anilist)
+    assert items["episode:195516:12"]["payload"]["studio"] == "OLM"
+    # 218532's only studio is a producer (`isAnimationStudio: false`): absent, not a label.
+    assert "studio" not in items["episode:218532:3"]["payload"]
 
 
 async def test_studios_dedupe_by_id_not_name_and_keep_false_flags(anilist) -> None:

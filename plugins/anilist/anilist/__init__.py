@@ -91,7 +91,9 @@ query ($ids: [Int], $from: Int, $to: Int, $page: Int) {
         coverImage { large color }
         bannerImage
         relations { edges { relationType node { id title { english romaji } } } }
-        studios { nodes { id name isAnimationStudio } }
+        # The studio is the source's own statement: `isMain` is what makes the name a
+        # fact. An unfiltered list is every committee member in an undocumented order.
+        studios(isMain: true) { nodes { id name isAnimationStudio } }
         season
         seasonYear
         nextAiringEpisode { episode airingAt }
