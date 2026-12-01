@@ -67,6 +67,10 @@ We will state each of these facts once and read it everywhere.
 - A cover whose own family cannot print no longer falls to a lesser family through the search.
   The fit law's rungs and the family's type steps are now the only fallback, which is the trade
   D40 and D43 asked for (fallback before hard stop).
+- The judge's cover key can no longer change the cover: with one candidate it ties, so the one
+  judge keeps its say on form and lead only (`critic/rhythm.py::score`, amendment 16 §6, which
+  this decision amends for the cover alone). An owner who wants the editor to choose among
+  admissible covers needs a new mechanism, not a wider axis.
 
 ### Neutral
 

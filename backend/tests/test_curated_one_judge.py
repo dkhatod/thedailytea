@@ -151,18 +151,31 @@ def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
 
 
 @requires_corpus
-def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
+def test_a_weaker_cover_the_judge_prefers_does_not_demote_the_day(monkeypatch) -> None:
+    """The cover axis offers the rank's first cover alone (set 22 §5; set 21 §3b option b).
+
+    Set 21 §3b gave the editor's cover rank the printed page: only the strongest admissible
+    cover is a candidate, so the judge's cover key cannot buy a cheaper page with a lesser
+    cover. This restatement replaces `test_a_second_cover_is_drawn_when_the_judge_prefers_it`,
+    whose premise that decision overturns: that test is RED on the tree that made the rank bind
+    (`assert 'sections' in ['video-lead']`), not a regression in the walk. The day still
+    admits `sections` -- the refusal is the axis's, not the chooser's.
+    """
     from app.curated.dev.review import one_day_edition
     from app.curated.editor.plan import make_plan_set
+    from app.curated.flow.furniture.covers import covers_for, lead_family
 
     monkeypatch.setattr(book, "_cost", lambda *args, **kwargs: 1.0)
     day = one_day_edition("watching-2026-11-15", desks=True)
     style = load_style()
     facts = {item.item_id: item for item in day.pool}
     variants = make_plan_set(day.edition, cut_rule=style.body_cut, style=style)
+    plan = variants.variants[0].plan
+    rank = [one.layout.name for one in covers_for(plan, facts, lead_family(style), style)]
+    assert "sections" in rank[1:], "the day must admit a weaker cover for this to refuse one"
     chosen = book.compose(
         style=style,
-        plan=variants.variants[0].plan,
+        plan=plan,
         facts=facts,
         cuts=book.cuts_for(style),
         frame_id="a4",
@@ -172,7 +185,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
     names = [
         one.params.get("name") for one in chosen.findings if one.code == "layout.cover_admissible"
     ]
-    assert "sections" in names, "the stub-preferred cover did not win"
+    assert names == [rank[0]], "the judge's weaker preference demoted the day"
 
 
 @requires_corpus
