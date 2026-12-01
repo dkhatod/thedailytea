@@ -43,6 +43,8 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PictureFacts,
     PicturePalette,
+    PxSource,
+    UnmeasuredReason,
     facts_for,
     is_avatar_or_logo,
     of,
@@ -90,6 +92,11 @@ def shape(picture: Picture) -> PictureShape:
 #: The kinds a payload or an adapter may state: the closed set the contract draws.
 _STATED_KINDS: frozenset[str] = frozenset(get_args(PictureKind))
 
+#: The two optional vocabularies a payload may state about an absent measurement. A PEP 695
+#: `type` alias keeps its members behind `__value__`; `get_args` reads the literal itself.
+_PX_SOURCES: frozenset[str] = frozenset(get_args(PxSource.__value__))
+_UNMEASURED_REASONS: frozenset[str] = frozenset(get_args(UnmeasuredReason.__value__))
+
 
 def _kind_word(stated: Any) -> PictureKind | None:
     """A kind a source states, when it names one the contract draws; else `None`.
@@ -99,6 +106,18 @@ def _kind_word(stated: Any) -> PictureKind | None:
     """
     word = _text(stated)
     return cast("PictureKind", word) if word in _STATED_KINDS else None
+
+
+def _px_source(stated: Any) -> PxSource | None:
+    """Where a payload says its size came from, when it names a source we draw; else `None`."""
+    word = _text(stated)
+    return cast("PxSource", word) if word in _PX_SOURCES else None
+
+
+def _unmeasured_reason(stated: Any) -> UnmeasuredReason | None:
+    """Why a payload says it holds no measured number; else `None`, which claims nothing."""
+    word = _text(stated)
+    return cast("UnmeasuredReason", word) if word in _UNMEASURED_REASONS else None
 
 
 def kind_of(*, url: str | None, capacity: PictureCapacity) -> PictureKind | None:
@@ -200,6 +219,8 @@ def sized(
     flat: Any = None,
     edge: Any = None,
     missing: Any = False,
+    unmeasured_reason: Any = None,
+    px_source: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -249,6 +270,8 @@ def sized(
         ink=_unit(ink),
         flat=_unit(flat),
         edge=_unit(edge),
+        px_source=_px_source(px_source)
+        or ("stated" if stated else "address" if pixels else None),
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
     tones = None
@@ -262,6 +285,7 @@ def sized(
         palette=tones,
         colour=tint,
         missing=missing is True,
+        unmeasured_reason=_unmeasured_reason(unmeasured_reason),
     )
     return Picture(
         kind=_kind_word(kind) or kind_of(url=url, capacity=capacity),
@@ -336,6 +360,8 @@ def lead_picture(payload: Any) -> Picture | None:
         flat=image.get("flat"),
         edge=image.get("edge"),
         missing=image.get("missing"),
+        unmeasured_reason=image.get("unmeasured_reason"),
+        px_source=image.get("px_source"),
         picture_facts=image.get("picture_facts"),
     )
 

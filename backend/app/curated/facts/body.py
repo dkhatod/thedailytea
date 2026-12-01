@@ -954,6 +954,8 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         flat=entry.get("flat"),
         edge=entry.get("edge"),
         missing=entry.get("missing"),
+        unmeasured_reason=entry.get("unmeasured_reason"),
+        px_source=entry.get("px_source"),
     )
 
 

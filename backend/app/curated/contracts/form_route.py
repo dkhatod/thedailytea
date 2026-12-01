@@ -31,6 +31,7 @@ PICTURE_PATHS = frozenset(
         "facts.picture",
         "facts.picture.kind",
         "facts.picture.facts.affordance.usable_work_art",
+        "facts.picture.facts.affordance.unmeasured_reason",
         "facts.picture.facts.capacity.px_w",
         "facts.picture.facts.capacity.px_h",
         "facts.picture.facts.capacity.shape.aspect",
@@ -39,6 +40,7 @@ PICTURE_PATHS = frozenset(
         "facts.picture.facts.capacity.focus",
         "facts.picture.facts.capacity.subject",
         "facts.picture.facts.capacity.animated",
+        "facts.picture.facts.capacity.px_source",
     }
 )
 

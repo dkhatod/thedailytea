@@ -68,8 +68,11 @@ MAX_CONCURRENT = 4
 #: bounded harder than the header reads, and never repeated for one address.
 MAX_QUALITY_PER_RUN = 24
 
-#: The largest file a decode will spend bytes on. Past this the picture keeps its header size.
-MAX_DECODE_BYTES = 3 * 1024 * 1024
+#: The largest file a decode will spend bytes on. A picture past this states its header size
+#: and no sharpness, and the facts record `unmeasured_reason: refused` rather than `missing`.
+#: 8 MB, not 3: the real leads this ceiling used to skip are 3.7-12 MB (measured: one theverge
+#: lead on heavy-14 is 4 457 951 bytes), and a refused lead is 204 items that read as broken.
+MAX_DECODE_BYTES = 8 * 1024 * 1024
 
 #: Every number a decode states, as the payload spells them. A picture missing any of them is
 #: decoded again: the set grew when the `whole` trio landed (ADR-0094 amendment 03), and a
@@ -91,12 +94,13 @@ MEASURED_KEYS = (
 class Decoded:
     """What one whole-file read came to: its bytes, or why there are none.
 
-    There are three ways to hold no bytes, and the payload must tell them apart, because only
+    There are four ways to hold no bytes, and the payload must tell them apart, because only
     one of them is a fact about the file:
 
     - **`refused`** — the run would not read it: past the byte ceiling (six real leads on live
-      2026-11-16 are 3.7-12 MB), past the run's allowance, or an address already read. A
-      budget is not a fact, so nothing is stated.
+      2026-11-16 are 3.7-12 MB). A budget is not a fact, so nothing is stated but the reason.
+    - **`skipped`** — the address was not read at all: the run's allowance was spent, or the
+      same URL was already read. Also a budget, and a different one to report.
     - **`empty`** — the address answered and holds no picture (an error status). The frame
       will never fill, so the facts state `missing`.
     - **neither** — a transport failure, which says nothing about the file at all.
@@ -105,6 +109,9 @@ class Decoded:
     body: bytes | None = None
     refused: bool = False
     empty: bool = False
+    #: The address was not read at all this run: an allowance spent, or a URL already read.
+    #: A budget is not a fact about the file, and it is not the same `refused` as a ceiling.
+    skipped: bool = False
 
 
 #: A fetch that reads a whole file for its measurements, or says why it did not.
@@ -193,10 +200,10 @@ class QualityBudget:
     async def _read(self, url: str) -> Decoded:
         if url in self._seen:
             self.skipped += 1
-            return Decoded(refused=True)
+            return Decoded(skipped=True)
         if self.reads >= self._max_reads:
             self.skipped += 1
-            return Decoded(refused=True)
+            return Decoded(skipped=True)
         self._seen.add(url)
         self.reads += 1
         read = await self._fetch(url)
@@ -328,9 +335,11 @@ async def _measured(
     if not isinstance(url, str) or not url.strip():
         return picture, False
     read = await fetch(url)
-    if read.refused:
+    if read.refused or read.skipped:
         # The run would not spend the read (the byte ceiling, the allowance, an address it
-        # already read): a budget is not a fact about the file, so the picture keeps its place.
+        # already read): a budget is not a fact about the file, so the picture keeps its place
+        # and states only why it holds no number. The page can print the difference.
+        picture["unmeasured_reason"] = "refused" if read.refused else "skipped"
         return picture, False
     if read.body is None and not read.empty:
         # A transport failure says nothing about the picture: a transient timeout must not
@@ -342,6 +351,7 @@ async def _measured(
         # should be, or a file Pillow refuses. That is a fact the page must have: a frame that
         # will never fill is worse than the space it takes.
         picture["missing"] = True
+        picture["unmeasured_reason"] = "absent"
         return picture, False
     picture["sharpness"] = round(quality.sharpness, 3)
     picture["contrast"] = round(quality.contrast, 3)
@@ -378,6 +388,7 @@ def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
         quiet_cells=quality.quiet_cells,
         quiet_region=quality.quiet_region,
         animated=quality.animated,
+        px_source="decoded",
     )
     palette = PicturePalette.model_validate(
         {
@@ -421,6 +432,7 @@ def _state_size(picture: dict[str, Any], quality: Quality, url: str) -> None:
             },
         }
     picture["width"], picture["height"] = quality.px_w, quality.px_h
+    picture["px_source"] = "decoded"
 
 
 async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:
@@ -438,7 +450,7 @@ def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
     """A whole-file fetch over the run's client, for a decode. Failure is empty, never a raise.
 
     The body is read in chunks and abandoned past `MAX_DECODE_BYTES`, so a 12 MB original
-    costs the first 3 MB and then answers `too_large` instead of filling the run's memory —
+    costs the first 8 MB and then answers `refused` instead of filling the run's memory —
     or, worse, growing a `missing` fact out of a cost decision.
     """
 
@@ -527,6 +539,7 @@ async def _sized(
     if size is None:
         return picture, False
     picture["width"], picture["height"] = size
+    picture["px_source"] = "header"
     return picture, True
 
 

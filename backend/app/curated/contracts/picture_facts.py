@@ -45,6 +45,17 @@ type PictureRefusal = Literal[
     "unmeasured_past_ceiling",
 ]
 
+#: Why a picture states no measured number. A budget is not a fact about a file, and the
+#: page must be able to tell "we chose not to read it" from "the address holds nothing":
+#: `refused` is a cost decision (the byte ceiling, the run's allowance), `skipped` is an
+#: address already read this run, and `absent` is the file itself. Closed, like a refusal.
+type UnmeasuredReason = Literal["refused", "skipped", "absent"]
+
+#: Where a pixel size came from, in the order of trust: the decoded file, its header, the
+#: address's own size token, or the payload's claim. A header size is a fact about the file
+#: at a range read's price; a claim is only what a source says.
+type PxSource = Literal["decoded", "header", "address", "stated"]
+
 #: The contrast below which a decoded frame paints nothing. Ingest uses the same number.
 VOID_CONTRAST_AT = 0.28
 
@@ -236,14 +247,29 @@ class PictureCapacity(CuratedModel):
             "never the same answer as `False`."
         ),
     )
+    #: Where `px_w`/`px_h` came from. `None` is a hand-built fact that states no source.
+    px_source: PxSource | None = Field(
+        default=None,
+        description=(
+            "The trust behind the pixel size: the decoded file, its header, the address's "
+            "size token, or the payload's claim."
+        ),
+    )
 
 
 class PictureAffordance(CuratedModel):
-    """Whether the picture paints, and the first structured rule that refused it."""
+    """Whether the picture paints, the first structured rule that refused it, and why not.
+
+    `unmeasured_reason` is additive and optional, so no `SCHEMA_VERSION` bump (ADR-0094
+    amendment 01's rule). It says why a picture states no numbers, never that it is broken:
+    a picture refused by a cost decision is not a missing file, and the critic may print the
+    difference.
+    """
 
     usable_work_art: bool
     refusal: PictureRefusal | None
     measured: bool
+    unmeasured_reason: UnmeasuredReason | None = None
 
 
 class PictureFacts(CuratedModel):
@@ -394,12 +420,16 @@ def facts_for(
     missing: bool = False,
     refusal: PictureRefusal | None = None,
     measured: bool | None = None,
+    unmeasured_reason: UnmeasuredReason | None = None,
     min_px: int = MIN_PICTURE_PX,
 ) -> PictureFacts:
     """State one `PictureFacts` from its parts; the measured first failure wins if unset.
 
     A source-chrome refusal from the JSON rules wins over a measured one: a headshot must be
     reported as a headshot, never as a broken file (`classify` decides that order).
+
+    `unmeasured_reason` is stated only where the picture states no size: a measured picture
+    has nothing to explain, and a reason without an absence would be a second truth.
     """
     facts_capacity = capacity or PictureCapacity()
     found = (
@@ -412,6 +442,7 @@ def facts_for(
         if measured is not None
         else facts_capacity.sharpness is not None or facts_capacity.contrast is not None
     )
+    reason = unmeasured_reason if facts_capacity.px_w is None else None
     return PictureFacts(
         capacity=facts_capacity,
         palette=palette,
@@ -420,6 +451,7 @@ def facts_for(
             usable_work_art=found is None,
             refusal=found,
             measured=is_measured,
+            unmeasured_reason=reason,
         ),
     )
 

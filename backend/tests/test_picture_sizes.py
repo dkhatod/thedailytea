@@ -63,6 +63,7 @@ async def test_a_lead_picture_gains_the_size_its_file_states() -> None:
         "alt": "a ferry",
         "width": 1200,
         "height": 630,
+        "px_source": "header",
     }
     # A copy, not the caller's dict: a run that stores nothing has changed nothing.
     assert "width" not in payload["image"]
@@ -297,15 +298,19 @@ async def test_a_file_too_large_to_decode_is_not_a_missing_picture() -> None:
     """A 12 MB photograph paints; only the desk's byte ceiling refused to measure it.
 
     Six real lead pictures on live 2026-11-16 are 3.7-12 MB (`void-survey.txt`). A cost
-    decision is not a fact about the file: the payload keeps no `missing` and no number.
+    decision is not a fact about the file: the payload keeps no `missing` and no number, and
+    it states the one thing it does know — that a budget, not the file, held it back.
     """
     fetch = Decoding({"https://example.test/big.jpg": Decoded(refused=True)})
     updated, filled = await record_quality(
         {"image": {"url": "https://example.test/big.jpg"}}, fetch
     )
-    assert updated["image"] == {"url": "https://example.test/big.jpg"}
+    assert updated["image"] == {
+        "url": "https://example.test/big.jpg",
+        "unmeasured_reason": "refused",
+    }
     assert filled == 0
-    assert MAX_DECODE_BYTES >= 3 * 1024 * 1024
+    assert MAX_DECODE_BYTES >= 8 * 1024 * 1024
 
 
 @pytest.mark.asyncio()
@@ -330,7 +335,10 @@ async def test_a_picture_a_run_reads_twice_is_not_stated_missing() -> None:
     first, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
     second, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
     assert "missing" not in first["image"]
-    assert second["image"] == {"url": "https://example.test/one.png"}
+    assert second["image"] == {
+        "url": "https://example.test/one.png",
+        "unmeasured_reason": "skipped",
+    }
     assert answers.asked == 1, "one address costs one decode in a run"
 
 
