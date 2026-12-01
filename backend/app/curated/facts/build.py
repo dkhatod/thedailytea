@@ -261,9 +261,11 @@ def _source_name(
 
     Two readings of a real day's facts (1 December 2026) sit inside that order:
 
-    - **a stated name that names no part of the link's address is the feed's, not the
-      story's.** Hacker News states its own title on Wired's story; an aggregator is a via,
-      never a byline (`facts.source_names.states_host`).
+    - **a feed's masthead with a section names the feed, not the story.** Hacker News states
+      "Hacker News: Front Page" on Wired's story; when a name with a colon in it names no part
+      of the link, it is an aggregator's, and an aggregator is a via, never a byline
+      (`facts.source_names.states_host`). A publisher's name without a section ("BBC News",
+      "The New York Times") is never refused for a domain that spells it another way.
     - **an address the day names once is named for all its items.** `named` maps an address
       to the name an item of this day stated for it (`facts.source_names.names_by_host`),
       so one publisher cannot print two names on one page, and a silent item keeps its
@@ -273,7 +275,9 @@ def _source_name(
     for stated in (version.stated_name, version.payload.get("source_name")):
         if isinstance(stated, str) and stated.strip():
             name = prose(stated)
-            if name and (not host or states_host(name, host)):
+            # Only a feed's own masthead carries a section ("Hacker News: Front Page"); a
+            # publisher's name is refused only when that masthead names no part of the link.
+            if name and (not host or ":" not in name or states_host(name, host)):
                 return name, "stated"
     if capabilities(version.plugin_id).own_channel:
         video = version.payload.get("video")
