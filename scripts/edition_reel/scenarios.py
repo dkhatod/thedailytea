@@ -12,7 +12,7 @@ import json
 import re
 import uuid
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -139,6 +139,88 @@ def _binge_items(corpus: Path) -> list[dict[str, Any]]:
     return items
 
 
+def _project_episode(
+    template: dict[str, Any], show: dict[str, Any], *, episode: int, aired: datetime
+) -> dict[str, Any]:
+    """One episode row for a captured show: the stated next airing, minus one.
+
+    A trending card states no episode, so the desk prints it as a ranking row and the watch
+    form route can never match it. The capture states each show's next airing, so the aired
+    episode is that minus one, at its own airing instant: a derived fact, not an invention.
+    The banner, cover and colour stay the capture's own.
+    """
+    cover = show.get("coverImage") or {}
+    title = (
+        (show.get("title") or {}).get("romaji") or (show.get("title") or {}).get("english") or ""
+    )
+    studio = next(
+        (
+            one["name"]
+            for one in ((show.get("studios") or {}).get("nodes") or [])
+            if one.get("isAnimationStudio")
+        ),
+        None,
+    )
+    item = json.loads(json.dumps(template))
+    item["item_id"] = str(uuid.uuid4())
+    item["version_id"] = str(uuid.uuid4())
+    item["title"] = f"{title}: Episode {episode}"
+    item["url"] = f"https://anilist.co/anime/{show['id']}?episode={episode}"
+    item["published_at"] = aired.isoformat()
+    payload: dict[str, Any] = {
+        "url": item["url"],
+        "color": cover.get("color"),
+        "image": {"alt": f"Cover of {title}", "url": cover.get("medium")},
+        "image_extra_large": {"alt": f"Cover of {title}", "url": cover.get("extraLarge")},
+        "banner_image": {"alt": f"Banner of {title}", "url": show.get("bannerImage")}
+        if show.get("bannerImage")
+        else None,
+        "shape": "programme",
+        "title": item["title"],
+        "studio": studio,
+        "airs_at": aired.isoformat(),
+        "aired_at": aired.isoformat(),
+        "episode": episode,
+        "media_id": show["id"],
+        "source_name": "AniList",
+        "published_at": aired.isoformat(),
+    }
+    item["payload"] = {key: value for key, value in payload.items() if value is not None}
+    return item
+
+
+def _marquee_items(corpus: Path, count: int) -> list[dict[str, Any]]:
+    """`count` real shows from the 2026-11-28 watching capture, as episode rows.
+
+    The capture states every show's next airing; the aired episode is that minus one, at its
+    own instant. The template row is a grabbed AniList item, so the stored version keeps the
+    shape the station's own lifter reads.
+    """
+    capture = json.loads((corpus / "anilist" / "2026-11-28-watching.json").read_text())
+    media = ((capture.get("raw_response") or {}).get("data") or {}).get("Page", {}).get(
+        "media"
+    ) or []
+    bundles = _grab_bundles(corpus)
+    template = next(
+        item
+        for bundle in bundles.values()
+        for item in bundle["items"]
+        if item.get("plugin") == "anilist"
+    )
+    items: list[dict[str, Any]] = []
+    for show in media:
+        next_airing = show.get("nextAiringEpisode") or {}
+        if not next_airing.get("episode") or not show.get("id"):
+            continue
+        aired = datetime.fromtimestamp(int(next_airing["airingAt"]), UTC) - timedelta(days=7)
+        items.append(
+            _project_episode(template, show, episode=int(next_airing["episode"]) - 1, aired=aired)
+        )
+        if len(items) == count:
+            break
+    return items
+
+
 def _title_120(item: dict[str, Any]) -> dict[str, Any]:
     """A 120-character title made only from this real item's stated strings."""
     payload = item["payload"]
@@ -206,6 +288,18 @@ def build(corpus: Path, out: Path, inventory: Path) -> list[str]:
         ),
         ("capped-huge", "2026-11-28", huge, "A capped, dense real day."),
         ("binge-12", "2026-11-26", binge, "Fool Night Ep 1-12 aired together on 26 November."),
+        (
+            "watch-marquee-3",
+            "2026-11-28",
+            _marquee_items(corpus, 3),
+            "A marquee of three captured shows; each episode is its stated next airing minus one.",
+        ),
+        (
+            "watch-marquee-5",
+            "2026-11-28",
+            _marquee_items(corpus, 5),
+            "A marquee of five captured shows; each episode is its stated next airing minus one.",
+        ),
     ]
     written = []
     inventory_rows = []

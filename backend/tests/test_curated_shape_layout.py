@@ -129,7 +129,6 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     repeat = Primitive.model_validate(
         {
             "type": "repeat",
-            "of": "entries",
             "cells": 1,
             "max_rows": 2,
             "row_gap_px": 10,

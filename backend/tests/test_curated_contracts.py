@@ -514,7 +514,6 @@ def test_a_page_shape_is_one_regions_block_with_named_rows() -> None:
                             "type": "region",
                             "id": "sky",
                             "height": {"share": 0.62},
-                            "columns": [0, 1],
                             "children": [StylePrimitive(type="text", style="title")],
                         },
                         {
@@ -525,7 +524,6 @@ def test_a_page_shape_is_one_regions_block_with_named_rows() -> None:
                                 StylePrimitive.model_validate(
                                     {
                                         "type": "repeat",
-                                        "of": "entries",
                                         "cells": 3,
                                         "max_rows": 1,
                                         "cell_height": {"native": True},
@@ -543,7 +541,8 @@ def test_a_page_shape_is_one_regions_block_with_named_rows() -> None:
     assert regions.children[0].id == "sky"
     assert regions.children[1].height is not None
     assert regions.children[1].height.fill == 1
-    assert regions.children[1].children[0].of == "entries"
+    # The repeat walks the page's entries; `of` was deleted (it had no reader).
+    assert regions.children[1].children[0].type == "repeat"
 
 
 @pytest.mark.parametrize(
@@ -668,17 +667,16 @@ def test_a_regions_is_the_blocks_root_primitive() -> None:
         )
 
 
-def test_a_repeat_states_what_it_walks_and_holds_one_cell_block() -> None:
-    """A repeat is one child block placed once per item: no `of`, no repeat."""
-    with pytest.raises(ValidationError, match="a repeat states what it walks"):
-        StylePrimitive.model_validate(
-            {"type": "repeat", "children": [StylePrimitive(type="text", style="label")]}
-        )
+def test_a_repeat_holds_one_cell_block() -> None:
+    """A repeat is one child block placed once per item: no second block, no repeat.
+
+    The `of` field was deleted (no reader): the repeat walks the page's entries, and the
+    wall re-adds a walk rule with the wall's own reader when L2.6 needs it.
+    """
     with pytest.raises(ValidationError, match="a repeat places one block"):
         StylePrimitive.model_validate(
             {
                 "type": "repeat",
-                "of": "rows",
                 "children": [
                     StylePrimitive(type="text", style="label"),
                     StylePrimitive(type="text", style="label"),

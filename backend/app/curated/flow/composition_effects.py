@@ -243,6 +243,10 @@ def compile_effects(
                 claimed = fields.get("w_px", plan.w_px)
                 width = int(claimed) if isinstance(claimed, (int, float)) else plan.w_px
                 fields["x_px"] = frame.width_px - width
+    if plan.type == "picture" and primitive.picture_role == "ground":
+        # The row states architecture, not a photograph: the reader fits the fit fact and
+        # draws no frame around it (the marquee's hero sky, §15 rule 6).
+        fields["role"] = "ground"
     if plan.type == "picture" and primitive.edge is not None:
         # A plate that meets its neighbour at a fold states the edges it hardens; a
         # picture that states none keeps the drawing it had (every edge hard).

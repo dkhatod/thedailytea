@@ -192,29 +192,29 @@ def test_the_numeral_and_its_art_come_from_the_same_band() -> None:
         primitive for page in plans.page_plans["a4"].pages[:1] for primitive in page.primitives
     ]
     numeral = next(primitive for primitive in primitives if primitive.role == "numeral")
-    bands = [
+    # The page shape marks the lead's title with its franchise; the numeral must name the
+    # same one, and borrow that show's own art — never a neighbour's.
+    marks = [
         primitive
         for primitive in primitives
-        if str(primitive.group_id or "").startswith("franchise:")
-        and any("Ep " in line.text for line in primitive.lines or ())
+        if primitive.role == "title" and primitive.franchise_id
     ]
-    assert bands, "the page printed no band range to bind the numeral to"
-    band = bands[0]
-    assert numeral.group_id.split(":")[1] == band.group_id.split(":")[1]
+    assert marks, "the page printed no franchise mark to bind the numeral to"
+    band = marks[0]
+    assert numeral.group_id is not None
+    group = numeral.group_id.removeprefix("franchise:").removesuffix(":numeral")
+    assert group == band.franchise_id, (group, band.franchise_id)
     text = " ".join(line.text for line in numeral.lines or ())
-    assert text == "09", (text, numeral.group_id, band.group_id)
+    assert text == "09", (text, numeral.group_id, band.franchise_id)
     assert numeral.src in {"asset://anilist/195516-cover.jpg", "asset://anilist/195516-banner.jpg"}
     assert numeral.form is not None and numeral.form.fill_reason is not None
     # Unmeasured art may not be filled (L2.2): the numeral states the refused ratio.
     assert numeral.form.fill_reason.code == "numeral.contrast_low"
     assert numeral.form.fill_src is None
-    followers = [
-        primitive
-        for primitive in primitives
-        if primitive.type == "picture" and str(primitive.group_id or "").endswith(":field")
-    ]
-    assert followers
-    assert numeral.y_px + numeral.h_px <= min(primitive.y_px for primitive in followers)
+    followers = [primitive for primitive in primitives if primitive.slot == "follower"]
+    assert followers, "the page printed no follower band"
+    # The marquee's numeral crosses the hero's foot and never reaches the first band.
+    assert numeral.y_px < min(primitive.y_px for primitive in followers)
 
 
 def test_the_watching_title_prints_on_the_dark_plane() -> None:

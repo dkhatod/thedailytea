@@ -181,12 +181,8 @@ class Primitive(CuratedModel):
     #: This subtree prints the i-th entry of the block's list, so a two-show page
     #: states `entry: 0` and `entry: 1` and needs no `slot` mode.
     entry: int | None = Field(default=None, ge=0)
-    #: What a `repeat` walks: the page's entries, or the rows of one item's body.
-    of: Literal["entries", "rows"] | None = None
     #: How many `repeat` instances stand across one line of the region.
     cells: int | None = Field(default=None, ge=1)
-    #: Which of the frame's columns a region spans. None is every column.
-    columns: tuple[int, ...] | None = None
     #: Which frame box a page shape stands on.
     box: Box | None = None
     #: A region's height rule, solved with its siblings' before any block is measured.
@@ -241,11 +237,8 @@ class Primitive(CuratedModel):
                 raise ValueError("a region states its name")
             if self.height is None:
                 raise ValueError("a region states its height")
-        if self.type == "repeat":
-            if self.of is None:
-                raise ValueError("a repeat states what it walks")
-            if len(self.children) != 1:
-                raise ValueError("a repeat places one block, once per item")
+        if self.type == "repeat" and len(self.children) != 1:
+            raise ValueError("a repeat places one block, once per item")
         for cell in [self.pad_px] if isinstance(self.pad_px, tuple) else list(self.pad_px.values()):
             if cell and len(cell) != 4:
                 raise ValueError("a pad_px states top, right, bottom and left")

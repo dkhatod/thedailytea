@@ -1,55 +1,66 @@
-"""Falsifiers for the marquee days: the count must select the watch form route.
+"""The marquee's rung: a 3- and a 5-show morning must select the watch form route.
 
-A three- or five-show morning is a marquee, and the only thing that makes the engine draw
-one is `forms.json`'s rung: `select_routes` needs the items' shape to match the route's
-(`programme`), their entries to be present, and the count to fall in 3..5. A projected day
-whose items came from a *trending* capture prints them as `ranking` cards with no episode,
-so the route never fires and the page falls back to a rundown — the defect these falsifiers
-name. The days are built from the real 2026-11-28 capture with the episode projected as the
-show's stated next airing minus one (`evidence/page-shapes/marquee-corpus`).
+A marquee is data end to end — the count picks `forms.json`'s rung `3..5`, whose composition
+is the page shape `watch.p1`. This falsifier builds the two days from the style alone (no
+corpus), so CI and every worktree guard the rung contract: the route fires, its rung is the
+marquee band, and the composition it names is the shape. The projected marquee days
+themselves are built by `scripts/edition_reel/scenarios.py` from the tracked capture path;
+their projection is guarded by `scripts/edition_reel/tests/test_marquee_days.py`.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.curated.dev import review
-from app.curated.editor.direction import printed_items
+from app.curated.contracts.facts import Entry
 from app.curated.editor.route import select_routes
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import facts, legacy_picture
 
-#: The worktree this lane runs in: the marquee corpus rides with its evidence folder.
-REPO = Path(__file__).resolve().parents[2]
-
-CORPUS = REPO / "harness-local/agent-workflow/evidence/page-shapes/marquee-corpus"
-if not CORPUS.is_dir():
-    pytest.skip("the marquee corpus is not in this checkout", allow_module_level=True)
+STYLE = load_style()
 
 
-@pytest.mark.parametrize(
-    ("day", "shows"), [("scenario-watch-marquee-3", 3), ("scenario-watch-marquee-5", 5)]
-)
-def test_a_three_and_a_five_show_day_select_the_watch_route(day: str, shows: int) -> None:
-    """The count picks the rung, and the rung names the marquee shape."""
-    style = load_style()
-    review.MEASURED = CORPUS / "measured"
-    edition = review.one_day_edition(day, directory=CORPUS, desks=True)
-    items, entries = printed_items(edition.plan, {i.item_id: i for i in edition.pool})
-    assert len(items) == shows, f"{day} printed {len(items)} items"
-    shapes = {item.shape for item in items}
-    assert shapes == {"programme"}, f"{day}: the desk printed {shapes}, so no watch route matches"
-    assert entries, f"{day}: no entries, so `entries present` fails and no route matches"
+def _entries(count: int) -> tuple[Entry, ...]:
+    """`count` shows, one aired episode each: the marquee's material."""
+    return tuple(
+        Entry(
+            entry_id=f"anilist:{210000 + index}:01",
+            series=f"Show {index}",
+            series_id=f"anilist:{210000 + index}",
+            episode=1,
+            airs_at=datetime(2026, 11, 20, 9, 0, tzinfo=UTC) + timedelta(days=index),
+            picture=legacy_picture(
+                url=f"asset://anilist/{210000 + index}-cover.jpg", px_w=460, px_h=652
+            ),
+            banner=legacy_picture(
+                url=f"asset://anilist/{210000 + index}-banner.jpg", px_w=1900, px_h=400
+            ),
+            colour="#c1a97b",
+        )
+        for index in range(count)
+    )
+
+
+@pytest.mark.parametrize("shows", [3, 5])
+def test_a_marquee_day_selects_the_watch_route_and_its_marquee_rung(shows: int) -> None:
+    """Three and five shows land on the same rung, and the rung names the page shape."""
+    items = [
+        facts(
+            f"show{index}", kind="video", title="Watching · Anime", minutes=10, picture=False
+        ).model_copy(update={"shape": "programme", "entries": (entry,)})
+        for index, entry in enumerate(_entries(shows))
+    ]
+    entries = tuple(one for item in items for one in item.entries)
     decisions = select_routes(
-        items,
-        entries,
-        style=style,
-        desk_ids=style.desk_ids(),
-        desks={desk.desk_id for desk in edition.plan.desks if desk.item_ids},
+        items, entries, style=STYLE, desk_ids=STYLE.desk_ids(), desks={"watching"}
     )
     assert [one.selection.route_id for one in decisions] == ["anime.grid"], decisions
-    rung = decisions[0].route.rungs[decisions[0].rung]
+    decision = decisions[0]
+    rung = decision.route.rungs[decision.rung]
     assert (rung.min_entries, rung.max_entries) == (3, 5), (rung.min_entries, rung.max_entries)
     assert rung.composition == "watch.p1", rung.composition
-    assert edition.plan.art.route is not None, "the art direction states no route"
+    assert STYLE.blocks[rung.composition].primitives[0].type == "regions", (
+        "the marquee rung must name a page shape, not a drawer block"
+    )

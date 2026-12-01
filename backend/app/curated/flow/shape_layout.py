@@ -224,7 +224,7 @@ def render_shape(
             region,
             left + pads[3],
             top + pads[0],
-            width,
+            max(0, width - pads[3] - pads[1]),
             height,
             cuts,
             values_for,
@@ -271,19 +271,27 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
             # The row's own entry owns the picture it draws, so the desk's list knows this
             # show's art is already on the page and never prints it twice.
             changes["picture_item_id"] = entry.entry_id
-        if drawn.group_id is not None and "{entry}" in drawn.group_id:
-            changes["group_id"] = drawn.group_id.replace(
-                "{entry}", entry.series_id or entry.entry_id
-            )
+        group = drawn.group_id or ""
+        if "{entry}" in group:
+            group = group.replace("{entry}", entry.series_id or entry.entry_id)
+            changes["group_id"] = group
+        if group.startswith("franchise:") and drawn.role == "title":
+            # The franchise id keeps its own colons (`anilist:195516`); the group may end
+            # with the part it marks (`:title`, `:numeral`, `:meta`), which is not an id.
+            rest = group[len("franchise:") :].split(":")
+            if rest and rest[-1] in ("title", "numeral", "meta"):
+                rest = rest[:-1]
+            changes.setdefault("franchise_id", ":".join(rest))
     if (
         drawn.slot is None
         and scene.slot in ("lead", "follower", "index")
-        and drawn.role not in ("ground", "rule")
+        and drawn.role != "rule"
+        and (drawn.role != "ground" or part.entry)
     ):
-        # The shape's rows are the page's lead (or the band it draws); the drawers said
-        # this in a call argument, the composition states it once on its scene. A ground
-        # states no slot: its scrim side comes from the page's own palette.
-        changes["slot"] = scene.slot
+        # The shape's rows are the page's lead (or the band it draws); the drawers said this
+        # in a call argument, the composition states it once on its scene. The hero's own
+        # ground states no slot (its scrim side is the palette's); a band's ground does.
+        changes["slot"] = "follower" if part.entry else scene.slot
     return [drawn.model_copy(update=changes) if changes else drawn]
 
 
@@ -352,7 +360,9 @@ def _region_parts(
             entry_count=len(scene.rows),
             frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,
-            entry_scope=lambda index: _scoped(scene, values_for, index, child.source),
+            entry_scope=lambda index, source=child.source: _scoped(
+                scene, values_for, index, source
+            ),
         )
         result: RenderResult = render_primitives(
             scene.style, [child], ctx, w_px, cuts, box=(x_px, y_px, w_px, h_px)

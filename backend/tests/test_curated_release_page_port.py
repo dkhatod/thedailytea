@@ -98,13 +98,13 @@ def test_the_phone_title_sits_below_the_cover_not_on_it() -> None:
 
     plans = _compose()
     primitives = plans.page_plans["phone"].pages[0].primitives
-    hero = next(one for one in primitives if one.type == "picture" and one.role == "picture")
-    numeral = next(one for one in primitives if one.role == "numeral" and one.slot == "lead")
+    hero = next(one for one in primitives if one.type == "picture" and one.role == "ground")
     titles = [one for one in primitives if one.role == "title" and one.slot == "lead"]
     band = next(one for one in primitives if one.slot == "follower" and one.type == "picture")
-    assert titles
-    assert min(one.y_px for one in titles) >= hero.y_px + hero.h_px
-    assert min(one.y_px for one in titles) >= numeral.y_px + numeral.h_px
+    assert titles, "the hero prints no title"
+    # The marquee hero has no cover plate: its title stands at the sky's foot, inside the
+    # art, and never spills into the first band below it.
+    assert min(one.y_px for one in titles) >= hero.y_px + hero.h_px // 2
     assert max(one.y_px + one.h_px for one in titles) <= band.y_px
 
 
@@ -397,7 +397,8 @@ async def test_the_ingest_picture_desk_measures_the_extra_large_cover() -> None:
     assert facts_payload["capacity"]["px_h"] == 652
 
 
-def test_the_poster_layer_bleeds_as_style_data() -> None:
+def test_the_marquee_hero_bleeds_as_style_data() -> None:
+    """r7's hero is one wide sky: the shape's picture states the bleed, not a poster plate."""
     import json
     from pathlib import Path
 
@@ -406,12 +407,11 @@ def test_the_poster_layer_bleeds_as_style_data() -> None:
             Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/blocks.json"
         ).read_text()
     )
-    plate = next(
-        primitive
-        for primitive in blocks["blocks"]["watch.p1"]["primitives"][0]["children"]
-        if primitive.get("style") == "poster.plate"
-    )
-    assert "bleed" in plate["effects"]
+    shape = blocks["blocks"]["watch.p1"]["primitives"][0]
+    sky = next(one for one in shape["children"] if one["id"] == "sky")
+    picture = next(one for one in sky["children"][0]["children"] if one.get("type") == "picture")
+    assert "bleed" in picture["effects"]
+    assert "width" in picture["bleed_to"]
 
 
 def test_two_aired_episodes_of_one_show_reach_the_drawer_as_one_band() -> None:
@@ -478,7 +478,9 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     hero = [
         primitive
         for primitive in primitives
-        if primitive.type == "picture" and primitive.role == "picture" and primitive.slot == "lead"
+        if primitive.type == "picture"
+        and primitive.role in ("picture", "ground")
+        and primitive.slot in ("lead", None)
     ]
     assert hero, "the page printed no hero art"
     assert hero[0].src is not None and "banner" in hero[0].src

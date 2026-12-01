@@ -302,7 +302,7 @@ def _layer(
             covered.append(
                 replace(
                     part,
-                    w_px=part.w_px or (part.width_px and part.w_px),
+                    w_px=part.w_px,
                     height_px=max(0, ctx.box_h_px - top - bottom),
                 )
             )
@@ -310,7 +310,24 @@ def _layer(
     if rest:
         top, right, bottom, _left = pad
         inner_w = max(0, w_px - pad[3] - right)
-        parts, height = _place(style, rest, ctx, inner_w, cuts, x_px + pad[3], y_px + top, findings)
+        inner_h = max(0, ctx.box_h_px - top - bottom) if ctx.box_h_px else 0
+        stack_y = y_px + top
+        if inner_h:
+            # The row says where its words stand in the box: `start` is the top (a masthead
+            # on a plate), `end` is the foot (a marquee's title over the art's lower edge).
+            _first, stack_h = _place(
+                style, rest, ctx, inner_w, cuts, x_px + pad[3], y_px + top, findings
+            )
+            if primitive.align_anchor == "end":
+                stack_y = y_px + top + max(0, inner_h - stack_h)
+            elif primitive.align_anchor == "center":
+                stack_y = y_px + top + max(0, (inner_h - stack_h) // 2)
+            parts, _height = _place(
+                style, rest, ctx, inner_w, cuts, x_px + pad[3], stack_y, findings
+            )
+            out.extend(parts)
+            return out, inner_h + top + bottom
+        parts, height = _place(style, rest, ctx, inner_w, cuts, x_px + pad[3], stack_y, findings)
         out.extend(parts)
         return out, height + top + bottom
     tallest = max((part.y_px + part.height_px - y_px for part in out), default=0)

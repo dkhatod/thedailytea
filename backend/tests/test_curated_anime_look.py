@@ -188,13 +188,17 @@ def test_the_masthead_and_type_ladder_match_r7() -> None:
     assert mastheads[0].x_px >= 480 and mastheads[0].size_px == 34
     assert mastheads[0].cut == "fraunces-600-opsz96"
     titles = [p for p in a4 if p.role == "title" and p.slot == "lead"]
+    assert titles, "the lead prints no title"
     assert 36 <= titles[0].size_px <= 42, "a long title steps down, never clips"
-    assert titles[0].size_px >= titles[1].size_px
+    # The ladder never grows down the page: each later lead title is the same size or smaller.
+    assert all(one.size_px <= titles[0].size_px for one in titles[1:])
 
     phone = _primitives(_compose(), "phone", first_page=True)
     phone_titles = [p for p in phone if p.role == "title" and p.slot == "lead"]
     assert phone_titles and all(p.x_px == 16 for p in phone_titles)
-    assert phone_titles[0].y_px >= 500, "the phone title sits below the cover"
+    # The marquee's hero is one wide sky with no cover plate: its title stands at the art's
+    # foot (the align_anchor the layer reads), so it never rides the masthead at the top.
+    assert phone_titles[0].y_px >= 200, "the phone title sits at the hero's foot"
 
 
 def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:
