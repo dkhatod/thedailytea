@@ -638,3 +638,60 @@ async def test_a_youtube_channel_is_kept_while_youtubes_feed_is_down(
     )
     assert r.status_code == 200, r.text
     assert r.json()["secrets"] == {"api_key": {"set": True}}
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_google_news_search_is_added_and_its_headlines_print(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """ADR-0078 end to end: add a search through the API, check it, generate,
+    and read the headlines with their outlet line in the paper.
+
+    The recorded feed's times are rewritten to now: the paper's window is a
+    week, and the recording ages.
+    """
+    import json
+    import re
+    from datetime import UTC, datetime
+    from email.utils import format_datetime
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "google_news" / "search.xml"
+    recorded = fixture.read_text("utf-8")
+    now = format_datetime(datetime.now(UTC), usegmt=True)
+    fresh = re.sub(r"<pubDate>[^<]*</pubDate>", f"<pubDate>{now}</pubDate>", recorded)
+    web.bodies["news.google.com"] = fresh.encode()
+    await sign_up(api, users)
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(),
+        {
+            "plugin_id": "google_news",
+            "config": {"feed": "search:climate change"},
+            "name": "Google News · climate change",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+    listed = await _listed(api)
+    assert [(s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
+        ("google_news", "ok", 3)
+    ]
+    settings = (await api.get(f"/v1/sources/{listed[0]['id']}/settings")).json()
+    assert (settings["config"]["edition"], settings["config"]["limit"]) == ("US:en", 15)
+
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    r = await api.post(f"/v1/profiles/{paper}/editions")
+    assert r.status_code == 202, r.text
+    async with web.client() as http:
+        await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
+    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
+    titles = {item["title"] for item in edition["items"]}
+    assert "Migratory Plight of These Deer Is Spurred by Climate Change" in titles
+    deer = next(i for i in edition["items"] if i["title"].startswith("Migratory Plight"))
+    assert "From Newser." in json.dumps(deer)

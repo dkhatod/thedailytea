@@ -190,6 +190,7 @@ def test_repo_builtin_rss_plugin_loads() -> None:
     assert [p.manifest.id for p in loaded] == [
         "all_events",
         "anilist",
+        "google_news",
         "rss",
         "substack",
         "web_recipe",

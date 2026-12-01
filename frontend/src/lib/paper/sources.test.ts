@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	anilistUserFromInput,
+	googleNewsFromInput,
+	googleNewsName,
+	parseGoogleNewsLink,
 	parseYoutubeLink,
 	youtubeFromInput,
 	youtubeName,
@@ -39,11 +42,12 @@ describe('plugins that get a generic setup card', () => {
 		const ids = setupPlugins([
 			plugin('all_events'),
 			plugin('anilist'),
+			plugin('google_news'),
 			plugin('rss'),
 			plugin('substack'),
 			plugin('youtube')
 		]).map((p) => p.id);
-		expect(ids).toEqual(['all_events', 'anilist', 'rss', 'youtube']);
+		expect(ids).toEqual(['all_events', 'anilist', 'google_news', 'rss', 'youtube']);
 	});
 });
 
@@ -501,7 +505,71 @@ describe('a YouTube link, as the youtube plugin stores it', () => {
 	});
 });
 
+describe('a Google News topic or search, as the google_news plugin stores it', () => {
+	const topicId = 'CAAqKggKIiRDQkFTRlFvSUwyMHZNRGRqTVhZU0JXVnVMVlZUR2dKVlV5Z0FQAQ';
+
+	it('reads search and topic links, with or without /rss', () => {
+		expect(parseGoogleNewsLink('https://news.google.com/search?q=climate%20change&hl=en-US')).toEqual({
+			feed: 'search:climate change'
+		});
+		expect(parseGoogleNewsLink('news.google.com/rss/search?q=  taylor   swift ')).toEqual({
+			feed: 'search:taylor swift'
+		});
+		expect(parseGoogleNewsLink(`https://news.google.com/topics/${topicId}?hl=en-US`)).toEqual({
+			feed: `topic-id:${topicId}`
+		});
+		expect(
+			parseGoogleNewsLink('https://news.google.com/rss/headlines/section/topic/technology')
+		).toEqual({ feed: 'topic:TECHNOLOGY' });
+	});
+
+	it('names what to do for a Google News page with no topic or search', () => {
+		for (const link of [
+			'https://news.google.com/',
+			'https://news.google.com/search?q=',
+			'https://news.google.com/rss/articles/CBMi',
+			'https://news.google.com/rss/headlines/section/topic/POLITICS'
+		]) {
+			expect(parseGoogleNewsLink(link)).toHaveProperty('error');
+		}
+		// Other hosts are not Google News, look-alikes included.
+		expect(parseGoogleNewsLink('https://www.google.com/search?q=x')).toBeNull();
+		expect(parseGoogleNewsLink('https://news.google.com.evil.example/search?q=x')).toBeNull();
+	});
+
+	it('takes a topic name, an alias, a link, or else search words in the setup card', () => {
+		expect(googleNewsFromInput('Technology')).toEqual({ feed: 'topic:TECHNOLOGY' });
+		expect(googleNewsFromInput('tech')).toEqual({ feed: 'topic:TECHNOLOGY' });
+		expect(googleNewsFromInput('U.S.')).toEqual({ feed: 'topic:NATION' });
+		expect(googleNewsFromInput('  climate   change ')).toEqual({ feed: 'search:climate change' });
+		expect(googleNewsFromInput('')).toHaveProperty('error');
+		expect(googleNewsFromInput('x'.repeat(201))).toEqual({
+			error: 'Those search words are too long.'
+		});
+		expect(googleNewsFromInput('https://example.com/x')).toEqual({
+			error: 'That link is not a Google News topic or search.'
+		});
+	});
+
+	it('names a new source from its topic or search', () => {
+		expect(googleNewsName('topic:TECHNOLOGY')).toBe('Google News · Technology');
+		expect(googleNewsName('search:climate change')).toBe('Google News · climate change');
+		expect(googleNewsName(`topic-id:${topicId}`)).toBe('Google News topic');
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('takes a Google News link as a Google News source, before the unsupported list', () => {
+		expect(detectSource('https://news.google.com/search?q=climate')).toEqual({
+			kind: 'google_news',
+			feed: 'search:climate'
+		});
+		// Google's other pages still have no plugin.
+		expect(detectSource('https://www.google.com/search?q=x')).toEqual({
+			error: 'No plugin found for google.com.'
+		});
+	});
+
 	it('takes an AniList profile link as an AniList source', () => {
 		expect(detectSource('https://anilist.co/user/Reader/')).toEqual({
 			kind: 'anilist',
@@ -606,7 +674,11 @@ describe('which plugin takes a pasted link', () => {
 	});
 
 	it('still tries a blocked site that serves feeds when the address is a feed', () => {
-		expect(detectSource('https://news.google.com/rss')).toEqual({ kind: 'feed' });
+		// Google News's own feeds go to the google_news plugin (ADR-0078); its front
+		// page is not a topic or search, so the reader is told what to paste.
+		expect(detectSource('https://news.google.com/rss')).toEqual({
+			error: 'Pick a topic, like Technology, or type the words to search for.'
+		});
 		expect(detectSource('https://vimeo.com/channels/staffpicks/videos/rss')).toEqual({
 			kind: 'feed'
 		});

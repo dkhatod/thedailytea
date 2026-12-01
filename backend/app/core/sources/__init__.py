@@ -124,6 +124,8 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     "anilist": ("username",),
     # One source per channel/playlist address; the API key is a secret, not identity (ADR-0046).
     "youtube": ("url",),
+    # One source per topic or search; the edition is a setting (ADR-0078).
+    "google_news": ("feed",),
     # A recipe's identity is the page and its item selector: two different
     # lists on one page can be two sources (ADR-0069).
     "web_recipe": ("url", "items"),

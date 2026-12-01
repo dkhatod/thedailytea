@@ -91,6 +91,12 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   comments, tags, category, live status, captions and channel stats. A feed
   404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
   is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
+- `google_news` — one Google News topic (World, U.S., Business, Technology,
+  Entertainment, Sports, Science, Health) or search, in a chosen country
+  `edition`, from Google News's public RSS. One `article` headline per story:
+  the outlet line and the related coverage Google clusters with it are the
+  body; everything else is under `payload.news`. Google's feed has no article
+  text, and its links reach the publisher only in a browser (docs/adr/0078).
 - `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
   recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
   `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
@@ -231,7 +237,10 @@ they can be set. The setup card takes the identity from the schema's first
 through `ctx.render` (ADR-0036). `anilist` is the second: one source per
 AniList username, stored lowercase (AniList names are case-insensitive).
 `youtube` is the third: one source per channel or playlist address, in one
-canonical form the setup card writes from any YouTube link.
+canonical form the setup card writes from any YouTube link. `google_news` is
+the fourth: one source per topic or search (`topic:TECHNOLOGY`,
+`search:climate change`); the edition is a setting, so changing it keeps the
+source.
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
 plugin with its name, version, config schema and `timeout_s`.
