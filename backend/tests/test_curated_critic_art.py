@@ -292,6 +292,25 @@ def test_native_title_is_one_a_page() -> None:
     assert "native.over_ration" in _codes(world_of([two, plenty(2)]), "native")
 
 
+def test_native_ration_counts_subjects_so_a_diptych_keeps_its_two_spines() -> None:
+    """Two shows on one page may each carry their own native title once (D35, ruling 3).
+
+    The staple is one native title a SUBJECT, not one a page: a two-show diptych prints
+    each spine under its own show. One show printed twice on a page still breaks it.
+    """
+    native_cut = "shippori-mincho-kana-400"
+
+    def spine(x: int, item_id: str) -> Primitive:
+        return text(x, 100, role="title", item_id=item_id).model_copy(
+            update={"cut": native_cut}
+        )
+
+    diptych = page(1, [spine(COLS[0], "show-a"), spine(COLS[1], "show-b")])
+    one_show_twice = page(1, [spine(COLS[0], "show-a"), spine(COLS[1], "show-a")])
+    assert "native.over_ration" not in _codes(world_of([diptych, plenty(2)]), "native")
+    assert "native.over_ration" in _codes(world_of([one_show_twice, plenty(2)]), "native")
+
+
 def test_dominant_fires_when_two_stills_stand_at_one_size() -> None:
     """§6: "One dominant per spread", and a page whose two stills tie has none."""
     tied = page(

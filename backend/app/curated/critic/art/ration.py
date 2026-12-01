@@ -81,28 +81,43 @@ def numeral(ctx: Context) -> list[RuleRow]:
 
 
 def native(ctx: Context) -> list[RuleRow]:
-    """Every page that prints more native titles than the ration."""
+    """Every page that prints more native titles for one subject than the ration.
+
+    The ration counts SUBJECTS, not primitives (D35, ruling 3): a two-show diptych prints
+    two spines on one page, each under its own show, and that is the ration honoured, not
+    broken. One subject printed twice on a page is still reported. A native title that
+    names no item is its own subject, because the page states no other evidence.
+    """
     cuts = native_cuts(ctx)
     if not cuts:
         return []
     rows: list[RuleRow] = []
+    allowed = ctx.art.native_titles_per_page
     for page in ctx.plan.pages:
         stated = [
             primitive
             for primitive in page.primitives
             if primitive.cut in cuts and primitive.type in ("text", "rows")
         ]
-        if len(stated) > ctx.art.native_titles_per_page:
-            rows.append(
-                row(
-                    ctx,
-                    "native.over_ration",
-                    page.n,
-                    count=len(stated),
-                    allowed=ctx.art.native_titles_per_page,
-                    item=stated[0].item_id or "",
-                )
+        per_subject: dict[str, int] = {}
+        for primitive in stated:
+            subject = primitive.item_id or ""
+            per_subject[subject] = per_subject.get(subject, 0) + 1
+        over = {subject: count for subject, count in per_subject.items() if count > allowed}
+        if not over:
+            continue
+        subject, count = max(over.items(), key=lambda one: (one[1], one[0]))
+        rows.append(
+            row(
+                ctx,
+                "native.over_ration",
+                page.n,
+                count=count,
+                allowed=allowed,
+                subjects=len(per_subject),
+                item=subject,
             )
+        )
     return rows
 
 
