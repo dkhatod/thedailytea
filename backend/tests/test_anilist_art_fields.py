@@ -86,7 +86,14 @@ async def test_episode_items_carry_the_art_facts(anilist) -> None:
     assert payload["cover_color"] == "#e4a128"
     assert payload["image"]  # the cover is unchanged
     query = web.queries[-1]
-    for field in ("native", "bannerImage", "color", "relations", "studios", "isAnimationStudio"):
+    for field in (
+        "native",
+        "bannerImage",
+        "color",
+        "relations",
+        "studios(isMain: true)",
+        "isAnimationStudio",
+    ):
         assert field in query
     assert "extraLarge" not in query
     assert "(isAnimationStudio:" not in query  # AniList rejects that argument
@@ -135,6 +142,28 @@ async def test_an_episode_states_the_main_studio_and_no_stand_in(anilist) -> Non
     assert items["episode:195516:12"]["payload"]["studio"] == "OLM"
     # 218532's only studio is a producer (`isAnimationStudio: false`): absent, not a label.
     assert "studio" not in items["episode:218532:3"]["payload"]
+
+
+def test_a_coming_up_box_row_states_the_native_title_and_studio(anilist) -> None:
+    """A box row is a card too: it states the show's own script and its maker.
+
+    `Entry.titles` already reads `titles` off a row, so the box was the one part of the
+    plugin whose rows could never state a native title. One `art_of` states both, so the
+    writer and the reader cannot drift.
+    """
+    media = {
+        "id": 195604,
+        "isAdult": False,
+        "episodes": 12,
+        "siteUrl": "https://anilist.co/anime/195604",
+        "title": {"english": "Black Clover Season 2", "native": "ブラッククローバー 第2期"},
+        "studios": {"nodes": [{"id": 1, "name": "Studio Pierrot", "isAnimationStudio": True}]},
+    }
+    airing = anilist.airing_of({"media": media, "episode": 10, "airingAt": 1795266000})
+    row = airing and anilist._next_row(airing)
+    assert row is not None
+    assert row["titles"]["native"] == "ブラッククローバー 第2期"
+    assert row["studio"] == "Studio Pierrot"
 
 
 async def test_studios_dedupe_by_id_not_name_and_keep_false_flags(anilist) -> None:

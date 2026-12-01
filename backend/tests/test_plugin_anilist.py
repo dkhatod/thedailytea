@@ -374,6 +374,8 @@ async def test_a_trending_item_states_its_fetch_order_as_a_ranking(anilist) -> N
         "source_name",
         "ordinal",
         "of",
+        # S1: the source's own script travels on every card, so a spine can set it.
+        "titles",
     }
     assert (payload["shape"], payload["ordinal"], payload["of"]) == ("ranking", 1, 2)
 

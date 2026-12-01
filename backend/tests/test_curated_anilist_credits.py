@@ -96,3 +96,43 @@ def test_the_studio_is_never_the_episodes_creator() -> None:
     facts = build_facts(version(watched()))
     assert facts.creator.name == "Black Clover Season 2"
     assert facts.studio == "Studio Pierrot"
+
+
+def test_the_episodes_own_band_row_states_the_same_credits() -> None:
+    """The flow prints a band's credits from its ROW, so the row states them too.
+
+    `flow/form_primitives._native` and `_meta(studio=True)` read `Entry` rows, and an aired
+    episode's band is built from the row this adapter writes. Before this clause that row
+    stated no title and no studio, so the page had the facts and still printed nothing.
+    """
+    facts = build_facts(version(watched()))
+    (row,) = facts.entries
+    assert row.titles.native == "ブラッククローバー 第2期"
+    assert row.studio == "Studio Pierrot"
+
+
+def test_a_coming_up_box_row_states_its_own_native_title() -> None:
+    """The box's rows carry the same credits: a card of what is to come is a card."""
+    box: dict[str, object] = {
+        "title": "Coming up on your list",
+        "url": "https://anilist.co/user/reader/animelist?coming=2026-11-30",
+        "summary": "1 episode airs in the next 7 days.",
+        "published_at": "2026-11-30T00:00:00-05:00",
+        "shape": "programme",
+        "next": [
+            {
+                "media_id": 195604,
+                "series": "Black Clover Season 2",
+                "episode": 10,
+                "airs_at": "2026-12-05T14:00:00+00:00",
+                "titles": {
+                    "english": "Black Clover Season 2",
+                    "native": "ブラッククローバー 第2期",
+                },
+                "studio": "Studio Pierrot",
+            }
+        ],
+    }
+    facts = build_facts(version(box))
+    assert facts.entries[0].titles.native == "ブラッククローバー 第2期"
+    assert facts.entries[0].studio == "Studio Pierrot"

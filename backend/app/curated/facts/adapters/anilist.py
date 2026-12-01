@@ -91,6 +91,10 @@ def draft(version: StoredVersion) -> Draft:
                         "image": payload.get("image"),
                         "banner_image": payload.get("banner_image"),
                         "color": payload.get("color"),
+                        # The episode's own credits, so the row a band prints states them
+                        # (`flow/form_primitives._meta`, `_native`) and not only the item.
+                        "titles": payload.get("titles"),
+                        "studio": payload.get("studio"),
                     }
                 ]
             }

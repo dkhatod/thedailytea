@@ -110,7 +110,7 @@ query ($type: MediaType, $perPage: Int) {
       id
       isAdult
       siteUrl
-      title { english romaji }
+      title { english romaji native }
       coverImage { large extraLarge color }
       bannerImage
       studios(isMain: true) { nodes { name isAnimationStudio } }
@@ -441,8 +441,6 @@ def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
     # the renderer owns the parent-banner fallback, so relation ids travel here.
     if airing.banner is not None:
         payload["banner"] = airing.banner
-    if airing.titles:
-        payload["titles"] = airing.titles
     if airing.cover_color is not None:
         payload["cover_color"] = airing.cover_color
     if airing.relations:
@@ -644,6 +642,8 @@ def art_of(media: dict, title: str) -> dict[str, object]:
             ):
                 stated["studio"] = studio["name"].strip()
                 break
+    if titles := titles_of(media):
+        stated["titles"] = titles
     season = media.get("season")
     if isinstance(season, str) and season.strip():
         stated["season"] = season.strip()
