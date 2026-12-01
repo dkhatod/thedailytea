@@ -14,17 +14,48 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.blocks import Picture
 from app.curated.contracts.facts import Entry
 from app.curated.editor.plan import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edition, facts
 
 MEDIA = 195516
 TITLE = "The Apothecary Diaries Season 3"
+COVER = f"asset://anilist/{MEDIA}-cover.jpg"
+
+
+def _cover() -> Picture:
+    """The show's own cover, as the paper has it: measured pixels and a stated focal point.
+
+    `drawn_picture` states a picture the layout will print but no focal point, and the
+    contract carries the focus in `capacity` beside the pixels, so this states the one fact
+    record the numeral's fill reads (C1: a picture has no second fact record).
+    """
+    return Picture.model_validate(
+        {
+            "url": COVER,
+            "credit": "AniList",
+            "facts": {
+                "capacity": {
+                    "aspect_label": "3:2",
+                    "px_w": 1000,
+                    "px_h": 1500,
+                    "focus": (0.5, 0.4),
+                },
+                "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
+            },
+        }
+    )
 
 
 def _entries(count: int, *, art: bool = True) -> tuple[Entry, ...]:
+    """The day's aired entries: the edition is dated 15 November, so they aired before it.
+
+    `has_aired` keeps a coming episode off the release page (the paper prints what aired), so
+    a fixture that dated them ahead of its own edition stated a day the paper never has.
+    """
     # A crowded day is many shows, not thirteen episodes of one franchise.
     return tuple(
         Entry(
@@ -33,17 +64,8 @@ def _entries(count: int, *, art: bool = True) -> tuple[Entry, ...]:
             series_id=f"anilist:{MEDIA + index}",
             episode=10 + index,
             of=12,
-            airs_at=datetime(2026, 12, 4 + index, 14, 0, tzinfo=UTC),
-            picture=(
-                legacy_picture(
-                    url=f"asset://anilist/{MEDIA}-cover.jpg",
-                    credit="AniList",
-                    focus_x=0.5,
-                    focus_y=0.4,
-                )
-                if art
-                else None
-            ),
+            airs_at=datetime(2026, 11, 10 + index % 4, 14, 0, tzinfo=UTC),
+            picture=_cover() if art else None,
             colour="#e4a128" if art else None,
         )
         for index in range(count)

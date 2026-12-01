@@ -176,6 +176,11 @@ def ground_box(
         return box
     if not any(one.type != "picture" for one in cell.children):
         return box
+    if not any(one.type == "picture" for one in cell.children):
+        # A layer that prints no picture has no ground to measure: its words stand in the
+        # layer's whole box. A layer that only *names* an entry's picture (a masthead on a
+        # plate) was narrowed to the scrim column and lost its own measure there.
+        return box
     x, y, w, h = box
     scrim = int(scene.direction.palette.scrim_px or 0)
     # The shape states the column its words stand in (the scrim's solid core); the

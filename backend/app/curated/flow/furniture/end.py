@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
+from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
@@ -74,8 +75,13 @@ def goodbye_words(schedule: object, now: datetime) -> str:
         return ""
     try:
         parsed = parse_schedule(schedule)
-        slot = next_slot(parsed, now).astimezone(parsed.timezone)
-        if slot.date() - now.date() != timedelta(days=1):
+        local_now = now.astimezone(parsed.timezone)
+        slot = next_slot(parsed, local_now).astimezone(parsed.timezone)
+        # The close looks one edition ahead: a paper made at 06:30 for desks that open at
+        # seven names the same day, and an evening's paper names tomorrow. A schedule whose
+        # next slot is further away names no day a reader would read as the next one, so the
+        # page says nothing rather than something false.
+        if slot.date() - local_now.date() > timedelta(days=1):
             return ""
         said = GOODBYE_DAY.replace("{day}", slot.strftime("%A"))
         opening = _opening_words(parsed.time)
@@ -528,13 +534,27 @@ def _used(parts: Sequence) -> int:
 
 
 def more_ending(style, frame, page: Page, goodbye: str) -> Page:
-    """One mark and one goodbye on the last More page, without a separate end page."""
+    """One mark and one goodbye on the last More page, without a separate end page.
+
+    The mark stands at the box's foot margin and the sentence keeps its own gap above it
+    (`END_MARK_GAP_PX`), the same foot the end panel gives them: the two read as one close.
+    The band between the page's last row and that close is measured and stated as
+    `fit.end_field`, the page's deliberate air (§12.4), so no reader has to guess it.
+    """
     role = style.types.get("more-row-title")
     cut = role.cut if role is not None else "newsreader-400-opsz16"
     size = int(role.size_px) if role is not None else frame.line_px
     line = int(role.line_px) if role is not None else frame.line_px
     foot = frame.height_px - frame.margin_bottom_px
-    y = foot - END_FOOT_AIR_PX - line
+    mark_y = foot - END_FOOT_AIR_PX - line
+    close_top = mark_y - END_MARK_GAP_PX - line if goodbye else mark_y
+    # The field is the air the page really leaves above the close: the deepest row that ends
+    # above it, never the folio (which stands below the box, at the page's own foot).
+    content = max(
+        (part.y_px + part.h_px for part in page.primitives if part.y_px + part.h_px <= close_top),
+        default=0,
+    )
+    field_px = max(close_top - content, 0)
     primitives: list[Primitive] = []
     if goodbye:
         primitives.append(
@@ -546,7 +566,7 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
                 size_px=size,
                 line_px=line,
                 x_px=frame.margin_left_px,
-                y_px=y - line,
+                y_px=close_top,
                 w_px=frame.content_px,
                 h_px=line,
                 lines=[TextLine(text=goodbye, width_px=min(200, frame.content_px))],
@@ -561,11 +581,19 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
             size_px=size,
             line_px=line,
             x_px=frame.margin_left_px,
-            y_px=y,
+            y_px=mark_y,
             w_px=line,
             h_px=line,
             lines=[TextLine(text=END_MARK, width_px=size)],
             alt=END_MARK,
         )
     )
-    return page.model_copy(update={"primitives": [*page.primitives, *primitives]})
+    return page.model_copy(
+        update={
+            "primitives": [*page.primitives, *primitives],
+            "fit": [
+                *page.fit,
+                FitCode(step=5, code="fit.end_field", params={"field_px": field_px}),
+            ],
+        }
+    )
