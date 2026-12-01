@@ -22,10 +22,12 @@ The schema these flows touch is in `docs/schema.md`. The invariants are in
 
 ## 1. Signup and onboarding
 
-Signup creates the account and session. An un-onboarded user reaches the
-onboarding page, where they can preview and confirm a shared default starter
-set. One onboarding transaction creates that user's paper and source links,
-marks the user onboarded, and queues a compose. The worker refreshes sources
+Signup creates the account and session. An un-onboarded user reaches setup,
+which opens on their paper with the starter set already followed, then takes
+three steps: sources (keep, remove, add your own, Connect Spotify), delivery
+(days and time) and review (ADR-0023, second amendment). "Make my paper" (or
+"Skip setup") runs one onboarding transaction that marks the user onboarded
+and queues a compose. The worker refreshes sources
 independently, then composes an edition even when one or more sources fail.
 
 ``` mermaid
@@ -38,11 +40,14 @@ sequenceDiagram
     participant Wk as worker
     participant P  as RSS plugin
 
-    U->>W: Open /onboarding
-    W->>A: GET /v1/onboarding/catalog
-    A-->>W: Starter sources
-    W-->>U: Preview default paper and ask for confirmation
-    U->>W: Confirm create my paper
+    U->>W: Open /onboarding (step 1, sources)
+    W->>A: GET /v1/onboarding/paper (paper made, starters followed once)
+    W->>A: GET sources, schedule, catalog, plugins, connections
+    W-->>U: Starter cards, Add your own, Connect Spotify
+    U->>W: Keep/remove/add sources (normal source routes)
+    U->>W: Step 2, delivery: days and time
+    W->>A: PUT /v1/profiles/{id}/schedule
+    U->>W: Step 3, review: Make my paper
     W->>A: POST /v1/onboarding {skip_setup: true}
     A->>DB: BEGIN; lock user
     A->>DB: INSERT/SELECT profiles (front_page, default schedule)

@@ -2,28 +2,37 @@
 
 > Source of truth for: guided onboarding, catalog, first-edition flow.
 
-Onboarding is a **guided pass through the real settings screens** (interests,
-source picker, schedule). Each screen runs in "guided mode" and shows a "skip
-to full settings" link. There is no separate wizard with its own code, so
-onboarding and settings cannot drift apart. Every step can be skipped.
+Onboarding is a **guided pass over the real paper**: three short steps that
+change the paper itself (its sources and its schedule), then the first edition.
+There is no separate wizard state; what a step changes is what the Sources page
+and the paper settings show afterwards. Every step can be skipped. The design
+and the research behind it are in ADR-0023's second amendment (issue 109).
 
 ## 1. Steps
 
-1. **Account:** username, password, timezone (detected, editable). Email is
-   optional and editable later in settings (ADR-0001).
-2. **Interests:** a pick-list of catalog tags.
-3. **Sources:** catalog entries matching the interests, pre-checked. The user
-   can untick any entry. With no interests chosen, the default starter set is
-   shown. The skip path uses the six Substack publications below without
-   requiring preference selection.
-4. **Schedule:** days and local time. The default is weekdays at 07:00.
+Account comes first, on the sign-up card: username, password, timezone
+(detected, editable). Email is optional and editable later (ADR-0001). Then
+`/onboarding`, one page with three steps, `?step=sources|delivery|review`:
 
-The welcome screen opens on the default paper, already made, with the starter
-set already followed. It shows the paper's sources in the same source manager
-as the paper controls (add by starter name, handle or link; status; fetch now;
-remove), then offers "Create my paper" and "Skip to full settings." Only "Create
-my paper" builds the first edition. The full-settings link leaves onboarding for
-the paper controls.
+1. **Sources** ("Pick what goes in your paper"). The starter set, already
+   followed, shown as cards that say what each one is: name, "Substack
+   newsletter", topic, a one-line description, the site address. Each card has
+   **Remove** (or **Add back**). Below, **Add your own**: a pasted link (a
+   Substack, a feed, a YouTube channel, a Google News topic, an AniList profile,
+   a city on allevents.in), links that open a platform's setup card inside the
+   step, and **Connect Spotify** (ADR-0111). None of the source manager's tools
+   (status, Fetch now, settings) appear here.
+2. **Delivery** ("When should it arrive?"). Days and a time. The timezone is the
+   one from sign-up, shown and not asked again. The default is weekdays at 07:00.
+3. **Review** ("Ready to make your first paper"). What the paper is made from
+   and when it arrives, each with **Change**, then **Make my paper**.
+
+Every step has **Back**, **Continue**, and (except the last) **Skip setup and
+make my paper**. Each is a plain form or link, so setup works without
+JavaScript, and every action comes back to the step that started it: a pasted
+plugin link, a setup card, and the Spotify sign-in all return to the sources
+step, never to `/sources`. Interests are not asked (the `users.interests`
+column stays unused).
 
 ## 2. Creation
 
@@ -36,15 +45,18 @@ Creation has two steps, both idempotent:
    the approved catalog entries as ordinary user-owned RSS sources. The starter
    set is followed once, when the paper has never had a source: a source the
    user removes stays removed, and opening the screen again adds nothing back.
+   An existing paper is brought onto the default name, layout and schedule only
+   while it has never had a source, so a schedule chosen in the delivery step
+   survives opening setup again (issue 109).
    `GET /v1/onboarding/catalog` supplies the suggestions for the Add field.
 2. **Build the first edition** (`POST /v1/onboarding`, one transaction, called
-   when the user presses "Create my paper"). It prepares the paper if setup did
+   when the user presses "Make my paper" or "Skip setup"). It prepares the paper if setup did
    not, sets `users.onboarded_at`, and queues a compose job that refreshes
    sources and builds the first edition.
 
 The endpoint serializes retries per user and reuses an active or successful
 onboarding job. A failed job can be retried. Until `onboarded_at` is set, login
-redirects into onboarding. Leaving before pressing "Create my paper" builds no
+redirects into onboarding. Leaving before pressing "Make my paper" builds no
 edition; the prepared paper and its sources remain.
 
 ## 3. First edition
@@ -52,7 +64,7 @@ edition; the prepared paper and its sources remain.
 After creation, the reader sees the preparing scene: a kettle pours tea into a
 cup on a sheet of paper while the worker builds the edition. The scene is
 server-rendered from the onboarding route's own data (`reveal`), so it is the
-first paint after "Create my paper" — there is no progress card in front of it.
+first paint after "Make my paper" — there is no progress card in front of it.
 The page polls `GET /v1/jobs/{job_id}`; SvelteKit opens the first edition in the
 reader at `/papers/{profile_id}/editions/{number}` when the job succeeds, as
 ADR-0023 requires. A job failure shows a retry action; it does not silently

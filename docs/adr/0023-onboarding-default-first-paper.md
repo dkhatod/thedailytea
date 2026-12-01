@@ -82,3 +82,22 @@ The starter set is a curated genre mix, not a verified leaderboard ranking. Curr
 
 Points 2 and 5 above had the skip path create nothing until the user confirmed. The welcome screen now opens on the default paper, already made, with the starter set already followed, so the user can add or remove sources before building the first edition. `GET /v1/onboarding/paper` makes the paper and follows the starters once (a source the user removes stays removed); `POST /v1/onboarding` then builds the first edition. The confirmation step is gone, since nothing is being created at the button. Everything else in this ADR stands.
 
+## Amendment (2026-12-01): three short steps (issue 109)
+
+The welcome screen was the full source manager: six pre-followed Substacks with status chips, Fetch now, settings and Remove, and one build button. New users read it as a technical screen of names they did not recognise, with no sense of what they were making. Setup is now three steps over the same paper, `/onboarding?step=sources|delivery|review`:
+
+1. **Sources.** The starters stay followed, shown as cards that say what each is (platform, topic, a one-line description, the site), with Remove or Add back. Adding your own (a pasted link, a platform's setup card, Connect Spotify) happens inside the step. The manager's tools are not shown.
+2. **Delivery.** Days and time; the sign-up timezone is shown, not asked again.
+3. **Review.** A summary with Change links, then **Make my paper**.
+
+Every step can be skipped ("Skip setup and make my paper"), works as plain forms without JavaScript, and returns to itself rather than to `/sources`. "Skip to full settings" is gone: it left onboarding without setting `onboarded_at`, so the user was sent back on the next login.
+
+Why this shape, from the research for issue 109:
+
+- **No tutorial or tour.** An NN/g study of 70 users found tutorials did not improve task success and made apps feel harder; help is one line, in place.
+- **Few labelled steps, honestly numbered** ("Step 2 of 3"): completion falls sharply past three to five steps (vendor tour benchmarks; NN/g on wizards; Baymard on progress indicators).
+- **Defaults kept, but made recognisable.** Defaults strongly steer behaviour, and the known failure is unfamiliar names with no context, so each starter says what it is.
+- **Account access asked in place, explained first** (Google's OAuth guidance): Connect Spotify sits with the other ways to add sources.
+- **Real forms, skippable, no re-entry** (GOV.UK progressive enhancement; WCAG 3.3.7).
+
+Also fixed: opening setup reset the paper's name, layout and schedule every time until the user finished. It now does that only while the paper has never had a source, so a delivery choice survives. Point 8 (a first-edition introduction) is withdrawn: the owner decided onboarding changes nothing in editions. Everything else in this ADR stands.
