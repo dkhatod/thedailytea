@@ -465,6 +465,15 @@
           "path": "facts.picture.facts.capacity.px_w",
           "op": "gte",
           "value": 1300
+        },
+        {
+          "path": "facts.picture.facts.capacity.sharpness",
+          "op": "gte",
+          "value": 0.45
+        },
+        {
+          "path": "facts.picture.facts.capacity.focus",
+          "op": "present"
         }
       ],
       "head_block": "lead-head-picture-led",
@@ -486,7 +495,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "head_share": 0.62
     },
     {
       "opener_id": "wide",
@@ -500,6 +510,11 @@
           "path": "facts.picture.facts.capacity.shape.aspect",
           "op": "gte",
           "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.sharpness",
+          "op": "gte",
+          "value": 0.25
         }
       ],
       "head_block": "",
@@ -521,7 +536,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "head_share": 0.0
     },
     {
       "opener_id": "tall",
@@ -535,6 +551,10 @@
           "path": "facts.picture.facts.capacity.shape.aspect",
           "op": "lte",
           "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.focus",
+          "op": "present"
         }
       ],
       "head_block": "lead-head-tall",
@@ -551,7 +571,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "head_share": 0.0
     },
     {
       "opener_id": "type",
@@ -569,7 +590,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "head_share": 0.0
     }
   ]
 }

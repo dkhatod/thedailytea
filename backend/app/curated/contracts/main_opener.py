@@ -35,6 +35,9 @@ class MainOpener(CuratedModel):
     #: for (`leadhead.lead_block`). A picture-led opener names a block that prints the
     #: picture first and the headline beneath it.
     head_block: str = ""
+    #: The share of the page's box this row's head may occupy before the row is refused for
+    #: room and the section's own head prints (0 disables the check).
+    head_share: float = Field(default=0.0, ge=0, le=1)
     head_scale: str = "normal"
     deck_scale: str = "normal"
     measure: str = "columns"

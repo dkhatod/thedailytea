@@ -130,6 +130,8 @@ class Built:
     #: The frame's current cap for each edited cut, when fit has lowered one (`book.py`).
     cut_ends: dict[str, int] = field(default_factory=dict)
     openers_used: list[str] = field(default_factory=list)
+    opener_refused: dict[str, str] = field(default_factory=dict)
+    """Rows refused for a measured reason, by item: `room` today."""
     """The opener directions this paper has already used, in order (AMENDMENT 2)."""
     #: The arrangement each department prints in, by desk id (`arrange.py` chooses it).
     arrangements: Mapping[str, str] = field(default_factory=dict)

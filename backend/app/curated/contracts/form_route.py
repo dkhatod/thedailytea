@@ -33,6 +33,10 @@ PICTURE_PATHS = frozenset(
         "facts.picture.facts.capacity.px_w",
         "facts.picture.facts.capacity.px_h",
         "facts.picture.facts.capacity.shape.aspect",
+        "facts.picture.facts.capacity.sharpness",
+        "facts.picture.facts.capacity.contrast",
+        "facts.picture.facts.capacity.focus",
+        "facts.picture.facts.capacity.subject",
     }
 )
 

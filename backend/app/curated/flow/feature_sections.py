@@ -17,13 +17,11 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.curated.contracts.body_cut import BodyCut
-from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.main_opener import MainOpener
 from app.curated.contracts.style import Style
 
-from .block_layout import render
+from .block_layout import height_of, render
 from .blocks import BlockContext, is_video
 from .columns import Item
 from .cut_trace import identity as cut_identity
@@ -33,7 +31,12 @@ from .exhibit import FRAMES, story_exhibit, story_head
 from .furniture.story_also import also_items
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
-from .main_article import choose_ending, regions_for, select_opener
+from .openers import (
+    main_ending,
+    main_opener,
+    opener_reason,
+    opener_span_px,
+)
 from .pairing import pairing_items
 from .pieces import (
     block_item,
@@ -76,105 +79,40 @@ def _ordered(plan: EditorialPlan) -> list[Feature]:
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]
 
 
-def main_opener(
-    style: Style, feature: Feature, item: ItemFacts, *, used: Sequence[str] = ()
-) -> MainOpener | None:
-    """The opener row a main prints in, or None when the item is not a main.
+def _lead_head_name(state: Built, feature: Feature, item: ItemFacts, fallback: str | None) -> str:
+    """The head block a lead prints in: the opener row's, when its head leaves room to read.
 
-    A row applies when the item has an edited cut: a notice or a video has no body to open.
-    `used` is the direction the paper already opened a main in on this spread.
+    A picture-led head is the tallest thing a page can print; if it would leave the body less
+    than the row allows, the row is refused (with a reason) and the section's own block prints.
     """
-    cut = feature.cut
-    if cut is None or cut.end_block is None or not style.main_openers:
-        return None
-    return select_opener(item, style.main_openers, used=used)
-
-
-def opener_span_px(state: Built, item: ItemFacts) -> int | None:
-    """The measure a wide opener's picture spans, from its style row and the frame's columns.
-
-    A row that names every column spans the content measure; a picture whose own pixels
-    cannot fill it keeps the head's slot, because an upscale is never a span (§13).
-    """
-    feature = next((one for one in state.plan.features if one.item_id == item.item_id), None)
-    opener = (
-        main_opener(state.style, feature, item, used=state.openers_used)
-        if feature is not None
-        else None
-    )
-    if opener is None or not opener.picture_span_columns:
-        return None
+    opener = main_opener(state.style, feature, item, used=state.openers_used)
+    if opener is None or not opener.head_block:
+        return fallback or ""
     frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
     if frame is None:
-        return None
-    columns = opener.picture_span_columns
-    if len(columns) < 2 or set(columns) != set(range(len(frame.columns_px))):
-        return None
-    span = sum(frame.columns_px[index] for index in columns)
-    span += frame.gutter_px * (len(columns) - 1)
-    capacity = item.picture.facts.capacity if item.picture is not None else None
-    if capacity is None or not capacity.px_w or capacity.px_w < span:
-        return None
-    return span
-
-
-def opener_head_name(state: Built, feature: Feature, item: ItemFacts) -> str:
-    """The head block the opener row names, or "" when the item's shape decides."""
-    opener = main_opener(state.style, feature, item, used=state.openers_used)
-    return opener.head_block if opener is not None else ""
-
-
-def opener_reason(state: Built, feature: Feature, item: ItemFacts) -> Reason | None:
-    """The row a main opened in, as a reason: the engine chose it from measured facts.
-
-    The reader may open it (the reason carries the row and the facts that won), and the loop
-    reads the same code, so no page states a direction without saying why (AMENDMENT 2).
-    """
-    opener = main_opener(state.style, feature, item, used=state.openers_used)
-    if opener is None:
-        return None
-    state.openers_used.append(opener.opener_id)
-    picture = item.picture
-    capacity = picture.facts.capacity if picture is not None else None
-    return Reason(
-        kind="layout",
-        code="main.opener",
-        params={
-            "opener": opener.opener_id,
-            "item": item.item_id,
-            "picture_px": (capacity.px_w or 0) if capacity is not None else 0,
-            "aspect": round(
-                (capacity.shape.aspect if capacity is not None and capacity.shape else 0.0) or 0.0,
-                2,
-            ),
-        },
+        return opener.head_block
+    room = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+    if opener.head_share <= 0:
+        return opener.head_block
+    trial, _ = lead_head(
+        state.style,
+        state.cuts,
+        item,
+        (),
+        block_name=opener.head_block,
+        values=_values(state, item),
+        width_px=state.frame_width,
+        gutter_px=state.gutter_px,
+        scale=state.scale,
+        opener_picture=state.lead_picture,
+        picture_stated=state.lead_picture_stated,
+        type_scale=state.type_scale,
+        picture_span_px=opener_span_px(state, item),
     )
-
-
-def main_ending(state: Built, feature: Feature, item: ItemFacts) -> int | None:
-    """The ending this frame prints, decided once, before the head that states its minutes.
-
-    One authority: the head's `N min read`, the body's last paragraph, the cut's tail and the
-    ledger record all read this end. A second choice anywhere is how a page says "1 min read"
-    over 840 printed words (owner, 30 November 2026).
-    """
-    cut = feature.cut
-    if cut is None or cut.end_block is None:
-        return None
-    opener = main_opener(state.style, feature, item)
-    if opener is None:
-        return state.cut_ends.get(item.item_id, cut.end_block)
-    choice = choose_ending(
-        cut=cut,
-        regions=regions_for(state.style, state.frame_id),
-        rule=state.style.body_cut,
-        weight=feature.weight,
-        style=state.style,
-        target_fill=opener.target_fill,
-        max_pages=opener.max_pages,
-    )
-    state.cut_ends[item.item_id] = choice.end_block
-    return choice.end_block
+    if height_of(trial) > room * opener.head_share:
+        state.opener_refused[item.item_id] = "room"
+        return fallback or ""
+    return opener.head_block
 
 
 def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:
@@ -193,7 +131,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
     style = state.style
     main_ending(state, feature, item)
     section = lede(style, SECTION_LEAD)
-    name = opener_head_name(state, feature, item) or head_name(style, section, item)
+    name = head_name(style, section, item)
     if name != section.head_block:
         held = set(state.paired)
         leftovers = _stream_of(state, feature, item, notes, card=None, notes_first=True, body=False)
@@ -273,7 +211,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         state.cuts,
         item,
         notes,
-        block_name=name,
+        block_name=_lead_head_name(state, feature, item, name),
         values=_values(state, item),
         width_px=state.frame_width,
         gutter_px=state.gutter_px,
@@ -342,7 +280,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             state.cuts,
             item,
             exhibit,
-            block_name=opener_head_name(state, feature, item) or head_name(style, section, item),
+            block_name=head_name(style, section, item),
             width_px=state.frame_width,
             gutter_px=state.gutter_px,
             scale=state.scale,
