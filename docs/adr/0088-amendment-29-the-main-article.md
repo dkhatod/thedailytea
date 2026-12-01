@@ -47,8 +47,6 @@ We will treat a main article as one contract with four authorities, each in one 
 
 ## Consequences
 
-- **Named debt:** the folio copies the name the running head printed in a last pass. That is a post-pass, which the
-  composition direction forbids; it is removed when page furniture becomes a region of the page's shape (page shapes, step L2.7).
 
 ### Positive
 
