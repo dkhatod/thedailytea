@@ -214,6 +214,77 @@ def picture_ink_rows(manifest: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+#: The groups a story's own reading prints in (the desk line's own authority).
+STORY_READING_GROUPS = ("body:", "preview:", "rundown:")
+
+
+def _desk_minutes(plan: dict[str, Any]) -> list[str]:
+    """Every desk line whose minutes are not the sum of the stories it shows (Q1, ruling 10).
+
+    One fact printed once: the main's minutes in its byline, the desk's total in the desk line.
+    The falsifier recomputes the total from the printed reading words of the desk's own items
+    and compares it with the figure the line prints.
+    """
+    style = load_style()
+    wpm = max(1, style.words_per_minute)
+    pages = plan.get("pages", [])
+    by_item: dict[str, int] = {}
+    for page in pages:
+        for primitive in page.get("primitives", []):
+            group = str(primitive.get("group_id") or "")
+            item = primitive.get("item_id")
+            if not item or not group.startswith(STORY_READING_GROUPS):
+                continue
+            by_item[item] = by_item.get(item, 0) + sum(
+                len(line.get("text", "").split()) for line in primitive.get("lines", [])
+            )
+    failures: list[str] = []
+    for page in pages:
+        desk_ids: dict[str, set[str]] = {}
+        for primitive in page.get("primitives", []):
+            group = str(primitive.get("group_id") or "")
+            if group.startswith("desk:"):
+                desk_ids.setdefault(group.split(":", 2)[1], set())
+        if not desk_ids:
+            continue
+        for desk_id in desk_ids:
+            on_pages = {
+                primitive.get("item_id")
+                for one in pages
+                for primitive in one.get("primitives", [])
+                if (str(primitive.get("group_id") or "").startswith(STORY_READING_GROUPS))
+                or str(primitive.get("group_id") or "").startswith(f"desk:{desk_id}")
+            }
+            shown = {item for item in on_pages if item and item in by_item}
+            stated = None
+            for primitive in page.get("primitives", []):
+                if str(primitive.get("group_id") or "") != f"desk:{desk_id}":
+                    continue
+                text = " ".join(line.get("text", "") for line in primitive.get("lines", []))
+                match = re.search(r"·\s*([0-9\u00bc-\u00be\u2150-\u215e/]+)\s*min", text)
+                if match:
+                    stated = match.group(1)
+            if stated is None:
+                continue
+            total = sum(by_item[item] for item in shown) / wpm
+            try:
+                want = _quarter_of(stated)
+            except ValueError:
+                continue
+            if abs(want - total) > 0.26:
+                failures.append(
+                    f"p{page.get('n', 0)} {desk_id} says {stated} min, words make {total:.2f}"
+                )
+    return failures
+
+
+def _quarter_of(text: str) -> float:
+    """`3½` as 3.5: the paper's own quarter fractions, read back."""
+    text = text.replace("\u00bd", ".5").replace("\u00bc", ".25").replace("\u00be", ".75")
+    text = text.replace("\u2150", ".142857").replace("\u2151", ".166667").replace("\u2152", ".2")
+    return float(text)
+
+
 def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
     """Every picture wider than a column that leaves a readable band of air beside it.
 
@@ -382,6 +453,7 @@ def check_rows(
         (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
     )
     gaps_beside_pictures = _picture_gaps(plan, frame)
+    desk_minute_failures = _desk_minutes(plan)
     if frame is not None:
         top = frame.margin_top_px
         foot = frame.height_px - frame.margin_bottom_px
@@ -467,6 +539,12 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "desk_minutes",
+            "status": "FAIL" if desk_minute_failures else "PASS",
+            "detail": ", ".join(desk_minute_failures[:3])
+            or "each desk line states the minutes its own stories print",
         },
         {
             "check": "empty_beside_picture",

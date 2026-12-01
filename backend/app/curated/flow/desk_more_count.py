@@ -188,18 +188,27 @@ def restated_details(
     return out
 
 
-def _shown_minutes(pages: Sequence[Page], ids: Sequence[str], words_per_minute: int) -> float:
-    """The minutes a desk's shown stories print, from the body words on the pages.
+#: The groups a story's own reading prints in: its body, its brief cell, its rundown row.
+#: A head's title, byline and deck, a More line and the page's furniture name the story or
+#: index it and are never its minutes.
+STORY_READING_GROUPS = ("body:", "preview:", "rundown:")
 
-    One figure: the byline over a main counts its cut's printed body words, so the desk line
-    counts the same atoms and rounds them the same way (`floor_quarter`).
+
+def _shown_minutes(pages: Sequence[Page], ids: Sequence[str], words_per_minute: int) -> float:
+    """The minutes a desk's shown stories print: every story atom on the desk's pages.
+
+    One fact printed once: a main's minutes are the words its cut prints, and a desk's line is
+    the whole desk's total — the five stories it shows, not the main alone. Both count printed
+    story words and round through the same quarter (`floor_quarter`), so the figures agree
+    because they count the same atoms, never because one counts less (Q1, ruling 10).
     """
     watching = set(ids)
     words = sum(
         len(line.text.split())
         for page in pages
         for primitive in page.primitives
-        if primitive.item_id in watching and (primitive.group_id or "").startswith("body:")
+        if primitive.item_id in watching
+        and (primitive.group_id or "").startswith(STORY_READING_GROUPS)
         for line in primitive.lines
     )
     return floor_quarter(words / max(1, words_per_minute)) if words else 0.0
