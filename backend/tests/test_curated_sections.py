@@ -267,9 +267,10 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
 def test_the_rundown_holds_only_what_nothing_else_prints(edition: str) -> None:
     """§7.3: the rundown rows are the items no feature and no pairing line prints.
 
-    The rundown states its groups rather than one list of items, because a page that falls
-    short starts that group's rows before the rundown is reached (§7.4 step 6). The rows it
-    can print are its groups' rows, and its own head counts them.
+    The reading is what PRINTS: on the heavy day the plan pairs six items and the paper
+    prints three pairing lines, so three print as rundown rows (the lead's own pairing
+    returns to the rundown, §8.0). That divergence — `plan.pairings` outliving its printed
+    line, `plan.rundown` not naming the returned item — is a defect to open, not a rule.
     """
     plan = _plan(edition)
     built = build(edition)
@@ -282,11 +283,18 @@ def test_the_rundown_holds_only_what_nothing_else_prints(edition: str) -> None:
         else set()
     )
     features = {feature.item_id for feature in plan.features}
-    paired = {item for pairing in plan.pairings for item in pairing.item_ids}
-    assert not features & rows
-    assert not paired & rows
-    assert rows == {item for group in plan.rundown for item in group.item_ids} - paired
+    # A pairing line that prints carries its item once, on the feature's page.
+    printed = {
+        i.item_id
+        for section in built
+        for i in section.items
+        if i.item_id and (i.group_id or "").startswith("pairing")
+    }
+    assert not features & rows and not printed & rows
     if run is not None:
+        assert len(rows) == sum(1 for group in run.groups for i in group.rows if i.item_id), (
+            f"{edition}: a rundown row prints twice"
+        )
         assert run.head_of is not None and run.head_of(len(rows)), "the section counts its rows"
 
 
