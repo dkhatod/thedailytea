@@ -46,7 +46,7 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
-from app.curated.dev import bundle_snapshot
+from app.curated.dev import bundle_facts, bundle_snapshot
 from app.curated.dev import measured as measured_overlay
 from app.curated.dev.desk_provenance import (
     day_source_desks,
@@ -197,7 +197,8 @@ def bundle_of(
         },
         "frames": frames,
         "editorial": plan.model_dump(mode="json"),
-        "items": {item_id: _item(item) for item_id, item in facts.items()},
+        "items": {item_id: bundle_facts.item_view(item) for item_id, item in facts.items()},
+        "pictures": bundle_facts.printed(facts, _placed(plan)),
         "badness": next(
             (frame["plan"]["badness"] for frame in frames if frame["plan"] is not None), None
         ),
@@ -429,19 +430,6 @@ def _reason(reason: Reason) -> dict[str, Any]:
         "kind": reason.kind,
         "code": reason.code,
         "params": dict(reason.params),
-    }
-
-
-def _item(item: ItemFacts) -> dict[str, Any]:
-    """What the station prints above a primitive's item: a name, not the text of it."""
-    return {
-        "title": item.title,
-        "creator": item.creator.name,
-        "kind": item.kind,
-        "outlet": item.outlet,
-        "minutes": item.length.value if item.length is not None else None,
-        "unit": item.length.unit if item.length is not None else None,
-        "has_body": bool(item.body),
     }
 
 

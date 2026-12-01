@@ -121,6 +121,7 @@ def reuse_or_compose(
                 "overlay_sha256": overlay_sha,
                 "timings": old.get("timings", {}),
                 "pages": old.get("pages", {}),
+                "input_key": key,
                 "bundle_sha256": file_sha256(out / f"{day}.json"),
             }
             reused[day] = {"input_key": key, "reused": True}
