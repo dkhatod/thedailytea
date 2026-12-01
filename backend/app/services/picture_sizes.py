@@ -32,7 +32,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -401,6 +401,9 @@ def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
         quiet_region=quality.quiet_region,
         animated=quality.animated,
         px_source="decoded",
+        frame=quality.frame,
+        bars=cast(Any, quality.bars),
+        caption=quality.caption,
     )
     palette = PicturePalette.model_validate(
         {

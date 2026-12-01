@@ -956,6 +956,9 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         missing=entry.get("missing"),
         unmeasured_reason=entry.get("unmeasured_reason"),
         px_source=entry.get("px_source"),
+        frame=entry.get("frame"),
+        bars=entry.get("bars"),
+        caption=entry.get("caption"),
     )
 
 

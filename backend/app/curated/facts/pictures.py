@@ -171,6 +171,25 @@ def _kind_word(stated: Any) -> PictureKind | None:
     return cast("PictureKind", word) if word in _STATED_KINDS else None
 
 
+def _frame_box(stated: Any) -> tuple[float, float, float, float] | None:
+    """A frame box a payload states, when it is four shares that describe a real rectangle."""
+    if not isinstance(stated, (list, tuple)) or len(stated) != 4:
+        return None
+    try:
+        x0, y0, x1, y1 = (float(value) for value in stated)
+    except (TypeError, ValueError):
+        return None
+    if not all(0.0 <= value <= 1.0 for value in (x0, y0, x1, y1)):
+        return None
+    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+
+
+def _bar_kind(stated: Any) -> Any:
+    """Which sides a payload says carried a bar, when it names one the contract draws."""
+    word = _text(stated)
+    return word if word in ("pillar", "letter", "both") else None
+
+
 def _px_source(stated: Any) -> PxSource | None:
     """Where a payload says its size came from, when it names a source we draw; else `None`."""
     word = _text(stated)
@@ -308,6 +327,9 @@ def sized(
     unmeasured_reason: Any = None,
     px_source: Any = None,
     best_form: Any = None,
+    frame: Any = None,
+    bars: Any = None,
+    caption: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -371,6 +393,9 @@ def sized(
         ink=_unit(ink),
         flat=_unit(flat),
         edge=_unit(edge),
+        frame=_frame_box(frame),
+        bars=_bar_kind(bars),
+        caption=_unit(caption),
         px_source=_px_source(px_source) or ("stated" if stated else "address" if pixels else None),
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
@@ -463,6 +488,9 @@ def lead_picture(payload: Any) -> Picture | None:
         unmeasured_reason=image.get("unmeasured_reason"),
         px_source=image.get("px_source"),
         best_form=image.get("best_form"),
+        frame=image.get("frame"),
+        bars=image.get("bars"),
+        caption=image.get("caption"),
         picture_facts=image.get("picture_facts"),
     )
 

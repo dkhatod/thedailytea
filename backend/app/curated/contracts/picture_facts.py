@@ -247,6 +247,32 @@ class PictureCapacity(CuratedModel):
             "never the same answer as `False`."
         ),
     )
+    #: The picture's own rectangle inside the file, normalised: a pillarboxed short is portrait
+    #: inside a 16:9 frame, and a letterboxed clip has bands top and bottom. `None` is a file whose
+    #: shape is the picture's shape.
+    frame: Box | None = Field(
+        default=None,
+        description=(
+            "The content's own box, `(x0, y0, x1, y1)` as shares. A crop and an aspect are taken "
+            "from it; the file's own edges are not the picture's."
+        ),
+    )
+    #: Which sides carried a bar, when any did. Closed, so a page can state the reason.
+    bars: Literal["pillar", "letter", "both"] | None = Field(
+        default=None,
+        description=(
+            "The sides a bar was measured on: the blurred copy either side, or black bands."
+        ),
+    )
+    #: The share of the frame's own height that carries burned-in lettering at its foot.
+    caption: Share | None = Field(
+        default=None,
+        description=(
+            "Burned-in captions: the share of the frame's height that reads as one band of text. "
+            "A page crops it away or frames the picture as an object; it does not print it under "
+            "its own headline."
+        ),
+    )
     #: Where `px_w`/`px_h` came from. `None` is a hand-built fact that states no source.
     px_source: PxSource | None = Field(
         default=None,
@@ -347,7 +373,7 @@ def shape_of(capacity: PictureCapacity) -> PictureShape:
     """
     if capacity.shape is not None:
         return capacity.shape
-    width, height = capacity.px_w, capacity.px_h
+    width, height = _frame_size(capacity)
     stated = bool(width and height and width > 0 and height > 0)
     aspect = width / height if stated and width and height else None
     numbers = (capacity.ink, capacity.flat, capacity.edge)
@@ -370,6 +396,21 @@ def shape_of(capacity: PictureCapacity) -> PictureShape:
         aspect=aspect,
         unmeasured=False,
     )
+
+
+def _frame_size(capacity: PictureCapacity) -> tuple[int | None, int | None]:
+    """The content's pixel size: the file's own size, trimmed to the frame box a decode measured.
+
+    A 320x180 file that is a pillarboxed short holds a 100x180 portrait: the paper's aspect, its
+    band and its crop all come from the frame, never from the file's edges.
+    """
+    width, height = capacity.px_w, capacity.px_h
+    if capacity.frame is None or not width or not height:
+        return width, height
+    x0, y0, x1, y1 = capacity.frame
+    if x1 <= x0 or y1 <= y0:
+        return width, height
+    return max(1, round(width * (x1 - x0))), max(1, round(height * (y1 - y0)))
 
 
 def _drawable(capacity: PictureCapacity) -> bool:

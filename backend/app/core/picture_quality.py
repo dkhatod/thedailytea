@@ -40,6 +40,8 @@ from collections import Counter
 from dataclasses import dataclass
 from io import BytesIO
 
+from .picture_frame import _bands
+
 #: The long side a picture is analysed at: smaller is faster and coarser, larger is noise.
 ANALYSIS_PX = 256
 
@@ -157,6 +159,10 @@ class Quality:
     #: Whether the file holds more than one frame. Measured from the opened file, before the
     #: first frame is converted: GIF, APNG and animated WEBP all state it in `n_frames`.
     animated: bool
+    #: The content's own box inside the file, which sides carry a bar, and its burned-in caption.
+    frame: tuple[float, float, float, float] | None
+    bars: str | None
+    caption: float | None
 
 
 def measure(body: bytes) -> Quality | None:
@@ -176,6 +182,7 @@ def measure(body: bytes) -> Quality | None:
     grey = _grey(image)
     sharpness, focus = _sharpness_and_focus(grey)
     ink, flat_fields, edge = _whole(image)
+    frame, bars, caption = _bands(image)
     quantised = _quantised(image)
     palette = _palette_of(quantised)
     clusters, key_hue, darkest = _clusters(quantised)
@@ -199,6 +206,9 @@ def measure(body: bytes) -> Quality | None:
         quiet_region=quiet_region,
         value_weight=value_weight,
         animated=animated,
+        frame=frame,
+        bars=bars,
+        caption=caption,
     )
 
 

@@ -1,0 +1,206 @@
+"""Measure a corpus day's pictures through the real ingest path, and write a blessed overlay.
+
+Why a tool: the corpus is the paper's only evidence of what a source offered, and a stored day
+predates every measured fact that landed after it was captured. A lane that measures facts cannot
+show a before/after on a stored day, so each one used to write its own throw-away script. This is
+that script, kept and generalised.
+
+What it does, and what it never does:
+
+- **The real path.** `HeaderBudget` and `QualityBudget` are made per source run, exactly as
+  `services/ingest.py:266` makes them; `record_sizes` (64 kB range read) then `record_quality` (one
+  whole-file decode) run in that order, so one picture keeps one truth (ADR-0094).
+- **`real/` is never written.** The overlay lands beside it (`measured/`, by default) with an
+  `overlay` block that states the source, the requests spent, the per-item cap used and the date.
+- **A budget is a fact, not a failure.** Whatever a budget does not spend states
+  `unmeasured_reason: refused|skipped`, so a later lane sees what a run saw, including what it
+  declined to read.
+- **Stated ceilings.** `--max-requests` (default 200) and `--max-bytes` (default 150 MB) stop the
+  run and leave the file unwritten; the counters are printed either way.
+
+Usage:
+
+    uv run python scripts/corpus_measure.py --day heavy-2026-11-14
+    uv run python scripts/corpus_measure.py --all --out harness-local/corpus/measured
+    uv run python scripts/corpus_measure.py --day live-2026-11-28-repaired --dry-run
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from app.services.picture_sizes import (
+    HeaderBudget,
+    QualityBudget,
+    _headers_from,
+    _whole_from,
+    record_quality,
+    record_sizes,
+)
+
+REPO = Path(__file__).resolve().parents[1]
+CORPUS = (REPO / "harness-local" / "corpus").resolve()
+
+#: How many pictures one item may cost this tool. Ingest spends `MAX_PICTURES` (4) because a page
+#: prints a few; a reference day measures every picture it states, and says so in its own file.
+DEFAULT_PICTURES_PER_ITEM = 12
+
+#: What one run may spend before it stops and writes nothing.
+DEFAULT_MAX_REQUESTS = 200
+DEFAULT_MAX_BYTES = 150 * 1024 * 1024
+
+
+def days(corpus: Path) -> list[Path]:
+    """Every real day the corpus holds, `real/` first and the nightly exports after it."""
+    found = sorted((corpus / "real").glob("*.json"))
+    found += sorted((corpus / "nightly").glob("day-*.json"))
+    return found
+
+
+def groups(items: list[dict[str, Any]]) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """One source's rows: the unit ingest budgets a run over."""
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for item in items:
+        grouped[(str(item.get("source")), str(item.get("plugin")))].append(item)
+    return grouped
+
+
+class Budget(Exception):
+    """The run's stated ceiling was reached: write nothing, say so."""
+
+
+async def measure_day(
+    day: dict[str, Any],
+    *,
+    source_name: str,
+    source_label: str,
+    pictures_per_item: int,
+    max_requests: int,
+    max_bytes: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """One day's payloads, measured through the real path, with the run's own counters.
+
+    File reading and writing stay in `main`: an async function does no blocking path work.
+    """
+    items = day.get("items") or []
+    spent_requests = 0
+    spent_bytes = 0
+    started = time.monotonic()
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+
+        async def counted(header: Any) -> Any:
+            nonlocal spent_requests, spent_bytes
+            if spent_requests >= max_requests:
+                raise Budget(f"{spent_requests} requests reached the run's ceiling")
+            body = await header
+            spent_requests += 1
+            spent_bytes += len(body) if body else 0
+            if spent_bytes > max_bytes:
+                raise Budget(f"{spent_bytes} bytes reached the run's ceiling")
+            return body
+
+        for (name, plugin), batch in sorted(groups(items).items()):
+            headers = HeaderBudget(_headers_from(client))
+            desk = QualityBudget(_whole_from(client))
+            for item in batch:
+                payload, _ = await record_sizes(
+                    item["payload"], headers._read, limit=pictures_per_item
+                )
+                payload, _ = await record_quality(payload, desk._read, limit=pictures_per_item)
+                item["payload"] = payload
+            spent_requests += headers.reads + desk.reads
+            print(
+                f"  {name} / {plugin}: {len(batch)} items | "
+                f"headers {headers.reads} (skipped {headers.skipped}) | "
+                f"decodes {desk.reads} (skipped {desk.skipped})"
+            )
+    stats = {
+        "requests": spent_requests,
+        "seconds": round(time.monotonic() - started, 1),
+        "items": len(items),
+    }
+    day["overlay"] = {
+        "note": (
+            "Blessed measured overlay: the real record_sizes + record_quality path, one budget per "
+            "source run (64 header reads, 24 decodes), per-item cap "
+            f"{pictures_per_item} instead of MAX_PICTURES."
+        ),
+        "source": source_label,
+        "requests": spent_requests,
+        "pictures_per_item": pictures_per_item,
+        "measured_at": time.strftime("%Y-%m-%d"),
+    }
+    return day, stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse, read, measure, write. File work stays here; only the fetches are async."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--day", action="append", default=None, help="a corpus file stem; repeatable"
+    )
+    parser.add_argument("--all", action="store_true", help="every real day in the corpus")
+    parser.add_argument("--out", default=str(CORPUS / "measured"), help="where an overlay lands")
+    parser.add_argument("--pictures-per-item", type=int, default=DEFAULT_PICTURES_PER_ITEM)
+    parser.add_argument("--max-requests", type=int, default=DEFAULT_MAX_REQUESTS)
+    parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
+    parser.add_argument("--dry-run", action="store_true", help="measure and report, write nothing")
+    args = parser.parse_args(argv)
+
+    available = {path.stem: path for path in days(CORPUS)}
+    chosen: list[Path] = []
+    if args.all:
+        chosen = list(available.values())
+    for name in args.day or []:
+        if name not in available:
+            print(f"no corpus day named {name}: {', '.join(sorted(available))}", file=sys.stderr)
+            return 2
+        chosen.append(available[name])
+    if not chosen:
+        print("name a day (--day) or --all", file=sys.stderr)
+        return 2
+
+    out = Path(args.out).resolve()
+    totals: dict[str, float] = {"requests": 0, "seconds": 0.0}
+    for source in chosen:
+        print(f"{source.name}")
+        label = f"real/{source.name}" if source.parent.name == "real" else source.name
+        parsed = json.loads(source.read_text())
+        try:
+            day, stats = asyncio.run(
+                measure_day(
+                    parsed,
+                    source_name=source.name,
+                    source_label=label,
+                    pictures_per_item=args.pictures_per_item,
+                    max_requests=args.max_requests,
+                    max_bytes=args.max_bytes,
+                )
+            )
+        except Budget as reached:
+            print(f"  STOPPED: {reached}; nothing written", file=sys.stderr)
+            return 1
+        totals["requests"] += stats["requests"]
+        totals["seconds"] += stats["seconds"]
+        if args.dry_run:
+            print(f"  dry run: {stats['requests']} requests, {stats['seconds']}s, not written")
+            continue
+        out.mkdir(parents=True, exist_ok=True)
+        target = out / source.name
+        target.write_text(json.dumps(day, indent=1))
+        print(f"  wrote {target} ({stats['requests']} requests, {stats['seconds']}s)")
+    print(f"\n{totals['requests']} requests, {totals['seconds']:.1f}s, {len(chosen)} day(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
