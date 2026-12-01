@@ -1,4 +1,4 @@
-# ADR-0088 amendment 32: a desk's character is its row
+# ADR-0088 amendment 35: a desk's character is its row
 
 - **Status:** accepted (manager, under the owner's grant of 1 December 2026; ORDER.md C5)
 - **Date:** 2026-12-01

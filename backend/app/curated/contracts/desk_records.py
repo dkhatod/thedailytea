@@ -89,7 +89,7 @@ class DeskRecord(CuratedModel):
     length_min_minutes: int | None = Field(default=None, ge=1)
     priority: int = 0
     fallback: bool = False
-    #: The desk's character, as its own row (ADR-0088 amendment 32): the stock its pages
+    #: The desk's character, as its own row (ADR-0088 amendment 35): the stock its pages
     #: print on, the Look whose palette they take, the section id they state, whether its
     #: remainder continues as a numbered list, and the form plane that list's floors and
     #: cuts are read from. A new section states these five values; no compose line names it.

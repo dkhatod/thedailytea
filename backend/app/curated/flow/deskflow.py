@@ -148,7 +148,7 @@ def build_desks(state: Built) -> None:
 
 def _character(state: Built, desk: DeskPlan) -> dict[str, object]:
     """The section a desk's rows print in: its own row states the stock and the section id.
-    A desk that states neither keeps the format's name and the paper's stock (amendment 32).
+    A desk that states neither keeps the format's name and the paper's stock (amendment 35).
     """
     record = state.style.desk_row(desk.desk_id)
     if record is None:

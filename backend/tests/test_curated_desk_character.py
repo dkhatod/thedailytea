@@ -1,6 +1,6 @@
 """A desk's character is its row: a fixture adds an anime subsection and nothing else.
 
-The falsifier for C5's deletion set (L2.9, ADR-0088 amendment 32). The style states a desk
+The falsifier for C5's deletion set (L2.9, ADR-0088 amendment 35). The style states a desk
 row — its stock, the Look whose palette it takes, the section id its pages state, that its
 remainder continues as a list, and the form plane the list prints with — and the same page
 code that prints Watching prints the new subsection dark, walled and continued. No engine

@@ -1,7 +1,7 @@
 """Continue a desk on its own stock: the rest of its items as one calm numbered list.
 
 A desk that states `continuation` in its row prints, after its own art, the items that art
-did not carry: a numbered line of title, channel and stated minutes (amendment 32). The list
+did not carry: a numbered line of title, channel and stated minutes (amendment 35). The list
 is the desk's, not a section's — its words are the `continuation.*` labels, its floors and
 cuts are the form plane the desk names, and its pages are the ones the desk owns. So a new
 section continues without a line here, and a cream row list is replaced by the dark run.

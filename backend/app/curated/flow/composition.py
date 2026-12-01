@@ -275,7 +275,7 @@ def render_composition(
     total = max(1, len(sheets))
     pages: list[Page] = []
     sheets = sheets or [("lead", [])]
-    # The desk's page is its own row: stock, Look palette and section id (amendment 32).
+    # The desk's page is its own row: stock, Look palette and section id (amendment 35).
     record = style.desk_row(route.desk_id)
     look = style.look(record.look) if record is not None and record.look else None
     palette = palette_for_look(style, look) if look is not None else None
