@@ -212,14 +212,63 @@ The poster study (one poster, diptych, triptych, five, nine, twelve, premiere, f
 - **A move is legal on its real type.** Whether a move (§2) makes type readable depends on the type's size and the
   measured ground under it, so the judge tests the move on the real run.
 
-## 9. The bar
+## 9. The picture is material, not a rectangle (owner, 1 December 2026)
+
+A picture is not only placed. It is cut, layered, cropped and toned so that a page becomes one art
+piece. The owner chose this direction after a comp that made one 460 px anime cover into a manga
+page: the figure broke out of its panel, the numeral sat behind her, the native title ran the full
+height of the page as its spine, and one cover gave four camera shots. Each move below is a general
+building block, so every desk can use it. Each move is stated in the shape's reason.
+
+| Move | What it does | What it needs |
+|---|---|---|
+| Break-out | The figure leaves its frame and overlaps the gutter, the headline or the next panel. | the subject mask |
+| Type in depth | A title or numeral stands behind the figure and in front of the art. | the subject mask, layer order |
+| Camera shots | One picture gives an establishing shot, a close-up, an insert and a profile. Each crop is chosen from the subject mask and the picture's detail, and keeps a subject whole. | subject boxes, print capacity |
+| Contour wrap | Text columns follow the outline of a cut-out figure. | the subject mask, the pour |
+| Tone | Screentone, duotone or a one-colour world for a spread, drawn from the art's own palette. | the palette facts |
+| Loupe | A circle enlarges one detail of a picture and states why that detail matters. | a stated pick |
+| Strip and slant | Banners cut into strips and slanted bands, so many works share one page (study r7). | banners, print capacity |
+| Art as fill | A numeral or a title is filled with the art itself. | the type as a clip |
+
+**Be scrappy with sources.** Use every work of art a source offers: covers, banners, stills, key
+visuals, thumbnails, the pictures inside an article. A source that offers more art at no cost is
+asked for it (ADR-0110). Soft pixels may be used as texture (tone, a background, a slant), never as
+a sharp close-up that they cannot hold.
+
+**Dynamic and diverse.** The material chooses the move. Two days with different art get different
+pages. A layout is curated to its source: a manga's page speaks manga, a film's page speaks cinema,
+a photograph speaks photography. The house hand (the folio, the running head, the body type) stays.
+
+**Generated pixels** stay under §8: the moves above cut, layer, crop and tone the author's pixels.
+They do not invent pixels.
+
+## 10. How we design: the artist's process
+
+The paper is designed the way an artist works, not the way a ticket is closed.
+
+1. **References first.** Before a new page type, collect a board of references from many art forms
+   (§7) and name what each one teaches.
+2. **Thumbnails, many.** Make at least twelve rough compositions on the real material. Explore
+   widely; do not refine.
+3. **Choose three, finish one.** Take three thumbnails to full size on the real day. Finish the
+   strongest one. Keep the others as evidence.
+4. **An outside eye.** A separate critic looks at the pages at 100 % and answers one question first:
+   "Does this page stop you?" The checks of §12 come after.
+5. **Then the engine.** The finished page names the building blocks that it needed. The engine
+   builds those blocks, not the page. A brief to a builder states the IDEA ("the figure escapes the
+   frame; her eyes outrank the numeral"), never only coordinates.
+
+A page that passes every check and does not stop the reader is NOT PRINT.
+
+## 11. The bar
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
-earns its size, no space wasted, the reader wants to read it. A Watching page can hang on a
-wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
+earns its size, no space wasted, the reader wants to read it, and the page surprises. A Watching
+page can hang on a wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
 NOT, and the owner's mark wins.
 
-## 10. How this becomes the engine
+## 12. How this becomes the engine
 
 | Direction | Where it lives | Its check |
 |---|---|---|

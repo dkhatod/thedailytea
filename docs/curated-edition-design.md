@@ -899,6 +899,15 @@ list above after the first real mornings. Where they differ, they win.
     story across days, as a timeline) is a regular News shape. A circled frame on a contact sheet marks the
     frame most tied to the story, with a stated reason. The cover carries a picture when one is strong
     enough. A per-edition art-collage cover is a later idea.
+  - *The picture is material (afternoon, 1 December 2026).* The owner chose bold, artistic, diverse pages
+    curated to their source. A picture is cut, layered, cropped and toned: the figure breaks its frame,
+    type stands behind the figure, one picture gives several camera shots, text wraps a figure, banners
+    become strips and slants, a numeral is filled with the art. Each move is a building block for every
+    desk (`art-direction.md` §9). The paper uses every work of art a source offers. New page types are
+    designed by the artist's process (`art-direction.md` §10): references, many thumbnails, three
+    finished, an outside critic, then the building blocks. The two-show diptych stays as the safe
+    fallback rung. On news days, the big numeral states the newest aired episode, and a layout that
+    cannot fit falls back to the next one that fits and states why.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
