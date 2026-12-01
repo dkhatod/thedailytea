@@ -105,3 +105,53 @@ def test_a_display_cell_walks_its_fit_ladder_until_the_title_fits() -> None:
     part = parts[0]
     assert len(part.lines) <= 3
     assert part.size_px is not None and part.size_px < 52
+
+
+def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> None:
+    """The marquee's bands: one cell per show, `max_rows` on this page, the rest stated.
+
+    A repeat never paginates — it says `fit.repeat_overflow` with the count it could not
+    stand, and each cell takes its own entry's words (no mode flag, no index arithmetic in
+    the page).
+    """
+    from app.curated.flow.block_layout import render_primitives
+    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.book import cuts_for
+    from app.curated.styles import load_style
+
+    style = load_style()
+    band = Primitive.model_validate(
+        {
+            "type": "stack",
+            "children": [{"type": "text", "style": "diptych.title", "text": "{entry.series}"}],
+        }
+    )
+    repeat = Primitive.model_validate(
+        {
+            "type": "repeat",
+            "of": "entries",
+            "cells": 1,
+            "max_rows": 2,
+            "row_gap_px": 10,
+            "entry": 1,
+            "children": [band],
+        }
+    )
+    values = {
+        0: {"entry.series": "Hero"},
+        1: {"entry.series": "One"},
+        2: {"entry.series": "Two"},
+        3: {"entry.series": "Three"},
+    }
+    ctx = BlockContext(
+        values=values[0],
+        entry_count=4,
+        entry_scope=lambda index: (values[index], None),
+    )
+    result = render_primitives(style, [repeat], ctx, 300, cuts_for(style))
+    printed = [line.text for part in result.parts for line in part.lines]
+    assert printed == ["One", "Two"], printed
+    assert [part.y_px for part in result.parts] == [0, 40]
+    codes = [reason.code for reason in result.findings]
+    assert codes == ["fit.repeat_overflow"], codes
+    assert result.findings[0].params == {"rows": 3, "cells": 1, "unplaced": 1}

@@ -135,7 +135,12 @@ def compile_effects(
             marks.update(
                 scrim_px=int(direction.palette.scrim_px or 0),
                 scrim_side=(
-                    "right" if primitive.group == "sky:" else direction.palette.scrim_side or "left"
+                    primitive.scrim_side
+                    or (
+                        "right"
+                        if primitive.group == "sky:"
+                        else direction.palette.scrim_side or "left"
+                    )
                 ),
                 feather_px=int(direction.palette.feather_px or 0),
             )

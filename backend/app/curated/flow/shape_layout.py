@@ -16,6 +16,7 @@ from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.block_language import RegionHeight
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
+from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
@@ -78,6 +79,7 @@ def solve(
     findings: list[Reason],
     *,
     frame_id: str = "a4",
+    facts: Mapping[str, object] | None = None,
 ) -> list[Row]:
     """Stack the rows down the box: the native rows measure, the shares take, the fills share.
 
@@ -88,7 +90,13 @@ def solve(
     """
     glues = [glue_of(region, frame_id) for region in regions]
     # An overlay takes no room; the native heights stay keyed by the shape's own order.
-    indexed = [(index, region) for index, region in enumerate(regions) if not region.overlay]
+    # A row whose `requires` is not met is dropped before the solve, so its room goes to the
+    # fill siblings and the page states it (no row ever says "if").
+    indexed = [
+        (index, region)
+        for index, region in enumerate(regions)
+        if not region.overlay and _passes(region, facts, findings)
+    ]
     regions = [region for _index, region in indexed]
     glues = [_glue(region, frame_id) for region in regions]
     room = box[3] - sum(glues)
@@ -356,6 +364,24 @@ def _inner(
 def pads_of(primitive: StylePrimitive, frame_id: str) -> tuple[int, int, int, int]:
     """The padding this frame uses, resolved once by the row's own contract."""
     return primitive.pads_for(frame_id)
+
+
+def _passes(
+    region: StylePrimitive, facts: Mapping[str, object] | None, findings: list[Reason]
+) -> bool:
+    """Whether the row's `requires` rules pass, in the one predicate language a route uses."""
+    if not region.requires:
+        return True
+    if facts is None:
+        return True
+    for predicate in region.requires:
+        value = facts.get(predicate.path)
+        if not passes_predicate(predicate, value):
+            findings.append(
+                Reason(kind="limit", code="fit.region_empty", params={"region": str(region.id)})
+            )
+            return False
+    return True
 
 
 def _glue(region: StylePrimitive, frame_id: str) -> int:

@@ -136,6 +136,8 @@ def _place(
             parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "flow":
             parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+        elif primitive.type == "repeat":
+            parts, height = _repeat(style, primitive, ctx, w_px, cuts, top, x_px, findings)
         elif primitive.type == "layer":
             parts, height = _layer(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         else:
@@ -153,6 +155,67 @@ def _place(
         out.extend(parts)
         advance += glue + height
     return out, advance
+
+
+def _repeat(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    y_px: int,
+    x_px: int,
+    findings: list[Reason],
+) -> tuple[list[Part], int]:
+    """One child block per item, in `cells` columns and at most `max_rows` rows.
+
+    A repeat never paginates: the rows it cannot stand on this box are stated as a reason
+    and the recipe pages the rest (`fit.repeat_overflow`). Each instance gets its own entry,
+    so the words and the picture come from the item, never from a mode flag.
+    """
+    cells = max(1, primitive.cells or 1)
+    gap = primitive.gap_px or 0
+    row_gap = primitive.row_gap_px or 0
+    start = primitive.entry or 0
+    count = max(0, (ctx.entry_count or len(ctx.rows)) - start)
+    take = count if primitive.max_rows is None else min(count, cells * primitive.max_rows)
+    cell_w = max(1, (w_px - gap * (cells - 1)) // cells)
+    out: list[Part] = []
+    cursor = y_px
+    placed = 0
+    while placed < take:
+        tallest = 0
+        for column in range(cells):
+            if placed >= take:
+                break
+            index = start + placed
+            values, picture = (
+                ctx.entry_scope(index) if ctx.entry_scope is not None else (ctx.values, ctx.picture)
+            )
+            inner = replace(ctx, values=values, picture=picture or ctx.picture, entry_index=index)
+            parts, height = _place(
+                style,
+                primitive.children,
+                inner,
+                cell_w,
+                cuts,
+                x_px + column * (cell_w + gap),
+                cursor,
+                findings,
+            )
+            out.extend(parts)
+            tallest = max(tallest, height)
+            placed += 1
+        cursor += tallest + row_gap
+    if count > take:
+        findings.append(
+            Reason(
+                kind="limit",
+                code="fit.repeat_overflow",
+                params={"rows": count, "cells": cells, "unplaced": count - take},
+            )
+        )
+    return out, max(0, cursor - row_gap - y_px) if out else 0
 
 
 def _padded(

@@ -231,6 +231,8 @@ class BlockContext:
     """The lead's optional deck is absent rather than an empty element."""
     frame_id: str = "a4"
     """Which frame this render draws: a row's frame cells (padding, glue) resolve on it."""
+    entry_count: int = 0
+    """How many items a `repeat` walks: the page's entries, or one item's rows."""
     entry_index: int = 0
     """Which entry this subtree prints: set by the row that states `entry: N`."""
     entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None
