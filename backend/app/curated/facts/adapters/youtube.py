@@ -9,6 +9,7 @@ video's description is subscribe copy and a catalogue link).
 
 from __future__ import annotations
 
+from app.curated.facts.adapters.capabilities import Capabilities
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.pictures import video_still
@@ -17,6 +18,10 @@ from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import mapping, positive, text
 
 PLUGIN = "youtube"
+
+#: A video's payload states its channel (`video.channel_title`): the publisher's own name, and a
+#: maker rather than a publication. The engine reads this instead of the plugin id.
+CAPABILITIES = Capabilities(own_channel=True)
 
 
 def draft(version: StoredVersion) -> Draft:

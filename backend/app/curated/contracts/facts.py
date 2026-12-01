@@ -327,6 +327,13 @@ class ItemFacts(ShapeFacts):
         "November 2026): a domain beats nothing.",
     )
     deck: str | None = None
+    #: Whether this source prints its many title-only items as one keyed row line rather than a
+    #: column of titles (`flow/more_entries.py`). Declared by the source's adapter, never by the
+    #: engine reading a name (`facts/adapters/capabilities.py`). Additive and optional.
+    group_rows: bool = Field(
+        default=False,
+        description="The source groups its title-only items into one keyed row line.",
+    )
     #: The title the work states in its own script (AniList `title.native`, a mincho's line on a
     #: spine). Additive and optional: a source that states none leaves it empty.
     native_title: str | None = Field(

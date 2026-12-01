@@ -32,6 +32,7 @@ from typing import Any
 
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
+from app.curated.facts.adapters.capabilities import Capabilities
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.entries import MEDIA_PREFIX, build_entries, relations_of
@@ -41,6 +42,9 @@ from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import positive, text
 
 PLUGIN = "anilist"
+
+#: Many title-only items print as one keyed line on the back. The engine reads this, not the name.
+CAPABILITIES = Capabilities(group_rows=True)
 
 #: The media a title page is about: `https://anilist.co/anime/154587`.
 _MEDIA = re.compile(r"^https://anilist\.co/(?:anime|manga)/(\d+)")
@@ -97,6 +101,12 @@ def draft(version: StoredVersion) -> Draft:
     # with no rows has no programme to print.
     if shape == "programme" and episode is None and not entries:
         shape = None
+    # Design §13, "Anime shows what aired": an episode is what aired; a card with nothing aired
+    # and no richer shape of its own is a LISTING of what is to come, never a piece to read. The
+    # shape is the adapter's own word and the engine's length rule reads it
+    # (`facts/build.py::_length`), so no engine line names a source.
+    if episode is None and shape is None:
+        shape = "listing"
     return Draft(
         kind="episode" if episode is not None else "article",
         native_title=_native_title(payload),

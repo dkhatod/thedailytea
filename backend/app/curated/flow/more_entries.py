@@ -44,9 +44,9 @@ SOURCES_PER_DESK = 5
 
 #: Owner decisions 7 and 45: until a Ranking shape exists, a source with this many
 #: unprinted, title-only items is ONE keyed line, never a column of that feed's titles.
-#: The key is the source's own printed name or id; no title is read to decide this.
+#: The key is the source's own printed name or id; no title is read to decide this. WHICH
+#: sources group is the source's own declaration (`ItemFacts.group_rows`), never its name.
 GROUP_MIN_TITLES = 5
-GROUPED_SOURCE_HINTS = ("anilist",)
 
 
 @dataclass(frozen=True)
@@ -291,8 +291,7 @@ def _choose(
     grouped = {
         source
         for source in sources
-        if len(queues[source]) >= GROUP_MIN_TITLES
-        and any(hint in f"{label_of[source]} {source}".casefold() for hint in GROUPED_SOURCE_HINTS)
+        if len(queues[source]) >= GROUP_MIN_TITLES and facts[queues[source][0].item_id].group_rows
     }
     chosen: list[MoreEntry] = []
     per_source: dict[str, int] = {}

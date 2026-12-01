@@ -503,7 +503,7 @@ def test_an_anilist_run_prints_one_keyed_line() -> None:
     """Owner decision 7/45: a chart-worthy source is one line, never four feed rows."""
     from app.curated.flow.more_entries import collect_more
 
-    pool = [facts(f"t{n}", minutes=2, source="src-anilist", outlet="AniList") for n in range(5)]
+    pool = [facts(f"t{n}", minutes=2, source="src-anilist", group_rows=True) for n in range(5)]
     plan = edit(edition(*pool, source_desks={"src-anilist": "news"}))
     by_id = {item.item_id: item for item in pool}
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)

@@ -102,7 +102,7 @@ def judge_form(
     duration when it has one. The function reads no repository state, so a
     caller can use the same rules on a stored item or a hand-made version.
     """
-    source = _media_form(kind, platform)
+    source = _media_form(kind)
     if source is not None:
         return FormJudgement(source, (FormEvidence("source_kind", {"kind": source}),), "source")
 
@@ -174,9 +174,13 @@ def form_of(item: ItemFacts) -> Form:
     return form
 
 
-def _media_form(kind: str | None, platform: str | None) -> Literal["video", "audio"] | None:
-    """The source's own media kind, before any body is read."""
-    if kind == "video" or platform == "youtube":
+def _media_form(kind: str | None) -> Literal["video", "audio"] | None:
+    """The source's own media kind, before any body is read.
+
+    The kind is the fact the adapter stated (`facts/adapters`), so no source's name reaches this
+    rule: a new video source that declares `kind="video"` gets the video form with no engine line.
+    """
+    if kind == "video":
         return "video"
     if kind in ("audio", "podcast"):
         return "audio"

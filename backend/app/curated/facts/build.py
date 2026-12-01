@@ -39,7 +39,7 @@ from app.curated.contracts.facts import (
 )
 from app.curated.contracts.picture_facts import with_refusal
 
-from .adapters import ADAPTERS, generic
+from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
@@ -99,9 +99,10 @@ def build_facts(
     source_name, source_name_kind = _source_name(version, address, label=draft.source_label)
     # A channel is the maker, not the publication: a title that repeats its name is
     # trimmed as a creator edit, never as an outlet edit.
-    trim_source = (
-        source_name if source_name_kind == "stated" and version.plugin_id != "youtube" else None
-    )
+    declared = capabilities(version.plugin_id)
+    # A channel is the maker, not the publication (`capabilities.own_channel`): a title that
+    # repeats its own channel is trimmed as a creator edit, never as an outlet edit.
+    trim_source = source_name if source_name_kind == "stated" and not declared.own_channel else None
     trimmed, edits = trim_title(
         title,
         outlet=version.outlet,
@@ -182,6 +183,7 @@ def build_facts(
         version_id=version.version_id,
         source_id=version.source_id,
         kind=draft.kind,
+        group_rows=capabilities(version.plugin_id).group_rows,
         title=trimmed,
         title_edits=list(edits),
         body_edits=[BodyEdit(kind=kind, text=text) for kind, text in all_edits]
@@ -262,7 +264,7 @@ def _source_name(
         name = prose(stated)
         if name:
             return name, "stated"
-    if version.plugin_id == "youtube":
+    if capabilities(version.plugin_id).own_channel:
         video = version.payload.get("video")
         channel = video.get("channel_title") if isinstance(video, dict) else None
         if isinstance(channel, str) and channel.strip():
@@ -366,7 +368,7 @@ def _length(
         if hinted is None:
             return None, "implausible"
         return Length(value=hinted, unit="read", source="stated"), None
-    if draft.kind != "article":
+    if draft.kind != "article" or draft.shape == "listing":
         return None, None
     words = sum(block.words or 0 for block in draft.body)
     # A body the page's frame filled is a short entry, not a reading: the owner's floor
