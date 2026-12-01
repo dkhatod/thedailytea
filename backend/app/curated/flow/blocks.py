@@ -201,6 +201,9 @@ class Part:
     numbers: tuple[LedgerNumber, ...] = ()
     """The ledger numbers this part prints, each with its key (ADR amendment 10 §1): the
     builder formatted the value and the key together, so no one re-parses the words."""
+    entry: int = 0
+    """Which entry of the block's list this part prints (a page shape's `entry: 1` row):
+    the mark a shape resolves a group or an item id from, so a two-show page names each."""
     source: StylePrimitive | None = None
     """The row that drew this part. A page shape compiles each part's effects from its own
     row (bleed, edges, the numeral's fill), so the caller never guesses which row a part
@@ -226,6 +229,8 @@ class BlockContext:
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
     omit_empty_deck_gap: bool = False
     """The lead's optional deck is absent rather than an empty element."""
+    entry_index: int = 0
+    """Which entry this subtree prints: set by the row that states `entry: N`."""
     entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None
     """A page shape's words and picture for the i-th entry: a row states `entry: 1` and
     the subtree it holds prints that show, with no mode or slot flag."""

@@ -3810,6 +3810,17 @@
                             "left",
                             "bottom"
                           ]
+                        },
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.masthead",
+                              "text": "{label.paper.name}",
+                              "tone": "chalk"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -3843,32 +3854,6 @@
                           ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "layer",
-                  "source": "entry.picture",
-                  "pad_px": {
-                    "a4": [
-                      18,
-                      44,
-                      0,
-                      36
-                    ],
-                    "phone": [
-                      18,
-                      24,
-                      0,
-                      16
-                    ]
-                  },
-                  "children": [
-                    {
-                      "type": "text",
-                      "style": "diptych.masthead",
-                      "text": "{label.paper.name}",
-                      "tone": "chalk"
                     }
                   ]
                 }

@@ -223,7 +223,7 @@ def _as_part(plan: Primitive, source: StylePrimitive) -> Part:
 
 def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitive]:
     """One measured part as a plan primitive, with its own row's effects and entry."""
-    entry = _entry_of(scene, source)
+    entry = _entry_of(scene, part.entry)
     drawn = compile_effects(
         source,
         part,
@@ -270,9 +270,8 @@ def _scoped(scene: Scene, values_for: Callable[[int], Slots], index: int) -> tup
     return values_for(index), entry.picture or entry.banner
 
 
-def _entry_of(scene: Scene, source: StylePrimitive):  # type: ignore[no-untyped-def]
-    """The entry a row prints: its stated index, else the composition's first."""
-    index = source.entry or 0
+def _entry_of(scene: Scene, index: int):  # type: ignore[no-untyped-def]
+    """The entry a part prints: the row's stated index, else the composition's first."""
     return scene.rows[min(index, len(scene.rows) - 1)] if scene.rows else None
 
 

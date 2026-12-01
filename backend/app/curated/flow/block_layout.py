@@ -116,7 +116,9 @@ def _place(
             # A row that states `entry: 1` prints the second show, and everything under
             # it: one field instead of a `slot` mode, so a three-show page is three rows.
             values, picture = ctx.entry_scope(primitive.entry)
-            ctx = replace(ctx, values=values, picture=picture or ctx.picture)
+            ctx = replace(
+                ctx, values=values, picture=picture or ctx.picture, entry_index=primitive.entry
+            )
         glue = _glue(primitive)
         overlay = primitive.type == "layer" and not any(
             one.type == "picture" for one in primitive.children
@@ -146,7 +148,7 @@ def _place(
                 if not (ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
                     advance += glue
                 continue
-            parts = [replace(part, x_px=x_px, y_px=top, source=primitive)]
+            parts = [replace(part, x_px=x_px, y_px=top, source=primitive, entry=ctx.entry_index)]
             height = part.height_px
         out.extend(parts)
         advance += glue + height
@@ -209,7 +211,7 @@ def _layer(
         part = leaf(style, picture, ctx, w_px, cuts, 0, findings)
         if part is None:
             continue
-        out.append(replace(part, x_px=x_px, y_px=y_px, source=picture))
+        out.append(replace(part, x_px=x_px, y_px=y_px, source=picture, entry=ctx.entry_index))
     if rest:
         top, right, bottom, _left = pad
         inner_w = max(0, w_px - pad[3] - right)
