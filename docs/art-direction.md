@@ -249,6 +249,10 @@ type-led opener when no picture is strong) and in at most one chapter plate at a
 opener may bring a picture forward from later in the article for immersion, and its reason says so.
 A page of all an article's photographs is not a reading page: the photo essay and the contact sheet
 are for stories that are told in pictures, and they keep the author's order.
+A reading page carries only its own article. Another story's card, row or preview does not share
+it, because it reads like an advertisement and breaks the read. When an article ends part-way down a
+page, the page ends with the article's own furniture (the end mark, the source, why it is here) and
+designed air. How other stories may join a reading page is a later decision.
 
 **Generated pixels** stay under §8: the moves above cut, layer, crop and tone the author's pixels.
 They do not invent pixels.
