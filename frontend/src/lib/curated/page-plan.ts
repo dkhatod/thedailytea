@@ -61,7 +61,7 @@ export interface FormPrimitiveMarks {
 	scrim_px?: number;
 	/** The solid part of the scrim, before it fades: the type's own column. */
 	scrim_core_px?: number;
-	scrim_side?: 'left' | 'right';
+	scrim_side?: 'left' | 'right' | 'bottom';
 	kicker?: string | null;
 	art_area_pct?: number | null;
 	bleed?: boolean;
