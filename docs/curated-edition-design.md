@@ -862,6 +862,15 @@ list above after the first real mornings. Where they differ, they win.
     carry a thin running head. When the main article's last page has room, an earned pull quote
     fills it first (one per page at most), then a story from the same thread or topic; an unrelated
     item from the same outlet never fills it, and empty paper is allowed when nothing earns the room.
+  - *The poster (owner, 1 December 2026).* A Watching poster has three layers in depth: the art,
+    the name and the figure. Each picture carries a measured subject mask, so the episode numeral and
+    the title can sit behind the show's character and in front of its sky. The show's native title
+    is set vertically along the art's edge, small, in the art's light tone; the English title stays
+    the name. A billing block at the foot sets the studio, the episode, the time it aired and the
+    source in condensed type, as on a film poster. Up to twelve shows earn art in one edition: one
+    show is a poster, two a diptych, three a triptych, four to six a poster with koma cells, seven
+    to twelve a poster on the left page and a koma wall on the right. Shows past twelve print as type
+    in the programme strip and are never dropped. The cap is a style row.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
