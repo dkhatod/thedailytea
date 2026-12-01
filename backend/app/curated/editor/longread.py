@@ -30,8 +30,9 @@ from app.curated.facts.quotables import Quotable, quotables
 from .eligibility import eligibility_of
 from .types import EditError
 
-#: The words a printed article sets before the paper paces it from inside (decision 23).
-#: 1,200 is about two A4 pages of body at the paper's own measure (~600 words a page).
+#: The words a SOURCE states before the paper paces its article from inside (decision 23,
+#: manager 30 Nov 2026): the full story, not the cut the sitting bought. A 1,500-word piece
+#: cut to 600 is still a long read, and reading the cut made the reason unreachable.
 LONG_READ_WORDS = 1200
 #: How far after its source a pull-quote lands: about two A4 pages, so two pull-quotes can
 #: never stand closer than this and the reader never meets one twice on the same spread.
@@ -118,7 +119,9 @@ def long_reads(
             continue
         feature = next((f for f in plan.features if f.item_id == item_id), None)
         cut = getattr(feature, "cut", None)
-        words = getattr(cut, "body_words", None) or body_words(item)
+        # The SOURCE's length decides a long read: a piece cut to a page is still a long
+        # read, and reading the cut made `art.long_read` unreachable (ruling, 30 Nov 2026).
+        words = body_words(item)
         if words < LONG_READ_WORDS:
             continue
         bound = None if cut is None or cut.kind != "at_break" else cut.end_block
