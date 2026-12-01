@@ -39,7 +39,14 @@ an edition is about 5× faster. In progress: the Watching marquee and koma grid,
 green test suite. The owner's decisions of 30 November (the PRINT bar, length, the Watching window,
 Sunday) are in `curated-edition-design.md` §13. Since then (1 December, night): the art direction (`art-direction.md`, approved), pictures that
 state their kind, true frame, subjects and an anime enlargement stored for print, readable type on
-art under every glyph, pick-and-crop by subject, and the failing tests down from 176 to 94. Next: Edition 1. The scope until the finish line is the
+art under every glyph, pick-and-crop by subject, and the failing tests down from 176 to 94. On 1 December
+(day) the foundations landed: typefaces and the day's mood are style rows (ADR-0088 amendments 31 and 33), a
+desk's character is its row and the engine names no desk (amendment 35), an art-direction judge checks every
+page and prints its findings on the morning review (amendment 32), Watching prints the episodes that aired
+(amendment 34), a source declares its own behaviour (ADR-0110), and a picture states its baked text, its quiet
+ground, its credit and its native title (ADR-0094 amendments 02–05). Failing tests: 35. Next: the Anime room
+as the poster study's diptych with a fit check, the other Watching rungs, then News in the engine (columns as
+data, the photo essay, the thread), then Edition 1. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
