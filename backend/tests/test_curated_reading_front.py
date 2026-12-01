@@ -78,8 +78,11 @@ def reading_style() -> Any:
     from app.curated.contracts.style import Style
 
     document = style_document()
-    document["form_routes"].append(copy.deepcopy(ROUTE))
-    document["form_recipes"] = {"news.front": copy.deepcopy(RECIPE)}
+    # The house style states this route and its recipe; this fixture only adds the reading
+    # department's own plane, fill, scale and palette tokens. Replacing the recipe table
+    # dropped `anime.grid`, and `select_routes` then refused the house's own watching route
+    # (`route.unknown_recipe`) before any test body ran.
+    document["form_recipes"] = {**document["form_recipes"], "news.front": copy.deepcopy(RECIPE)}
     form_tokens = {
         name: values.model_dump(by_alias=True)
         for name, values in document["tokens"]["form"].root.items()

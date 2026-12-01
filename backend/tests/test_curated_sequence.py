@@ -59,6 +59,7 @@ def _composed_real_day(day: str) -> PagePlan:
             source_desks={},
         ),
         cut_rule=STYLE.body_cut,
+        style=STYLE,
     )
     return compose(
         style=STYLE,

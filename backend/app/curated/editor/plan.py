@@ -33,6 +33,7 @@ from .cut import refusal as cut_refusal
 from .direction import build_direction, printed_items, text_run
 from .ledger import build as build_ledger
 from .longread import long_read_reason, paced_items, pacing
+from .modes import printed_cut
 from .order import (
     by_weight,
     capped_rows,
@@ -334,13 +335,16 @@ def _with_direction(
     features = [
         feature.model_copy(
             update={
+                # The same helper the selector prices and the desk plan's ledger books: one
+                # cut per feature, chosen for its role, so no two surfaces state two lengths.
                 "cut": feature.cut
                 or (
-                    choose_cut(
+                    printed_cut(
                         facts[feature.item_id],
-                        cut_rule.for_role("lead" if feature.item_id == plan.lead else "featured"),
+                        feature.mode,
+                        cut_rule,
                         words_per_minute,
-                        role="lead" if feature.item_id == plan.lead else "featured",
+                        lead=feature.item_id == plan.lead,
                     )
                     if feature.item_id in facts
                     else None

@@ -134,16 +134,24 @@ def mode_of(item: ItemFacts, preset: Preset | None = None, *, remaining_minutes:
 
 
 def printed_cut(
-    item: ItemFacts, mode: Mode, cut_rule: CutRule, words_per_minute: int
+    item: ItemFacts,
+    mode: Mode,
+    cut_rule: CutRule,
+    words_per_minute: int,
+    *,
+    lead: bool = False,
 ) -> BodyCut | None:
     """The cut a placement at this mode would print, so the budget prices what is shown.
 
-    One helper: the selector's remaining room and the desk plan's spend both read it, so
-    they cannot disagree about what a full feature costs (owner, 30 November 2026).
+    One helper: the selector's remaining room, the desk plan's ledger and the feature's own
+    cut all read it, so they cannot disagree about what a full feature prints (owner, 30
+    November 2026). `lead` states the role the cut is chosen for: a lead's window is wider
+    than a featured story's, and the same role decides the rule and the page fit.
     """
     if mode != "full":
         return None
-    return choose_cut(item, cut_rule.for_role("featured"), words_per_minute)
+    role = "lead" if lead else "featured"
+    return choose_cut(item, cut_rule.for_role(role), words_per_minute, role=role)
 
 
 def read_cost(item: ItemFacts, mode: Mode, *, cut: Any = None, words_per_minute: int = 238) -> int:

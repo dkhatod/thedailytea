@@ -142,8 +142,10 @@ def test_the_story_heads_byline_carries_its_ledger_key() -> None:
         for part in parts
         if part.type == "text" and any("min read" in line.text for line in part.lines)
     ]
-    # The byline and the keyed register under the plate: two places the head prices minutes.
-    assert len(minutes) == 2, [part.lines[0].text for part in minutes]
+    # The byline is the one place the head prices minutes: 9820078f retired the keyed
+    # register under the plate (the headline already stands there, and the pictures keep
+    # their own names), so this reads the surface the paper still prints.
+    assert minutes, [part.lines[0].text for part in parts if part.lines]
     for part in minutes:
         text = " ".join(line.text for line in part.lines)
         assert part.numbers, text
@@ -151,3 +153,6 @@ def test_the_story_heads_byline_carries_its_ledger_key() -> None:
             assert number.key == "item.keyed-i1.source"
             assert number.value == 12
             assert f"{number.value:g} min" in text
+        # A source that states no display name credits its creator, and the paper prints
+        # that name once: `Ana Ruiz · Ana Ruiz 12 min read` is no byline.
+        assert text.count(ITEM.creator.name) == 1, text

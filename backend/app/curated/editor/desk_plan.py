@@ -128,7 +128,7 @@ def _select_desks(
     spent[lead_desk] = read_cost(
         lead.item,
         lead.mode,
-        cut=printed_cut(lead.item, lead.mode, cut_rule, words_per_minute),
+        cut=printed_cut(lead.item, lead.mode, cut_rule, words_per_minute, lead=True),
         words_per_minute=words_per_minute,
     )
     for desk in desk_ids:
@@ -500,6 +500,20 @@ def make_desk_plan(
     for item_id in owned:
         if item_id not in printed:
             printed[item_id] = "notice"
+    # One cut per full feature, decided before the ledger prices it: the estimate must price
+    # the words the page prints, not the source's whole body (owner, 30 November 2026). The
+    # same mapping sets each feature's own cut below, so `_with_direction` finds it decided
+    # and the head, the ledger and the page cannot state two lengths.
+    cuts = {
+        placement.item.item_id: printed_cut(
+            placement.item,
+            placement.mode,
+            cut_rule,
+            words_per_minute,
+            lead=placement.item.item_id == lead,
+        )
+        for placement in features
+    }
     ledger = build_ledger(
         sitting=sitting,
         words_per_minute=words_per_minute,
@@ -511,6 +525,7 @@ def make_desk_plan(
         left=left_by_desk,
         extent=extent,
         counts={"features": len(features), "rundown": len(row_ids)},
+        cuts=cuts,
         watch=extent.watch,
         listen=extent.listen,
         also=whole_stories,
@@ -528,6 +543,7 @@ def make_desk_plan(
                 p,
                 also_by_feature.get(p.item.item_id, ()),
                 max(0, len(whole_stories.get(p.item.item_id, ())) - ALSO_PRINT_LIMIT),
+                cut=cuts.get(p.item.item_id),
             )
             for p in by_weight(features)
         ],

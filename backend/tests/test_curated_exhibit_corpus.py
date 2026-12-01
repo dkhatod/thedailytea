@@ -7,50 +7,44 @@ primitive the reader draws ends inside the frame's body box, above the folio.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from app.curated.dev import review
+from tests.test_curated_editor_corpus import requires_corpus
 
 STAGED_GROUP = "exhibit:"
 
 
-def test_read_house_bundles_cannot_change_a_peer_or_the_source(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A read view is inert; a caller that edits takes its own copy."""
+@requires_corpus
+def test_read_house_bundles_cannot_change_a_peer_or_the_source() -> None:
+    """A read view is inert; a caller that edits takes its own copy.
+
+    The snapshot boundary moved into `dev/bundle_snapshot.reader` (the reader closes over its
+    source), so the test reads the real boundary: the house view refuses an assignment, and
+    the copy `build_real_bundles` hands an editor cannot reach the cache a peer reads.
+    """
     accessor: Any = getattr(review, "read_house_bundles", None)
     assert accessor is not None, "the house snapshot needs a read-only accessor"
 
-    source: dict[str, dict[str, Any]] = {
-        "a-day": {
-            "label": "house",
-            "frames": [{"plan": {"pages": [{"n": 1}]}}],
-        }
-    }
-    corpus = tmp_path / "corpus"
-    corpus.mkdir()
-    monkeypatch.setattr(review, "CORPUS", corpus)
-    monkeypatch.setattr(review, "REFETCHED", tmp_path / "absent")
-    monkeypatch.setattr(review, "_house_bundles", lambda: source)
     review.read_house_bundles.cache_clear()
     try:
         first = review.read_house_bundles()
+        assert first, "the house snapshot holds no captured day"
         second = review.read_house_bundles()
+        name = next(iter(first))
+        label = first[name]["label"]
         with pytest.raises(TypeError):
-            first["a-day"]["label"] = "touched by a reader"
+            first[name]["label"] = "touched by a reader"
         with pytest.raises(TypeError):
-            first["a-day"]["frames"][0]["plan"]["pages"][0] = {"n": 2}
-        assert second["a-day"]["label"] == "house"
-        assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
+            first[name]["frames"][0] = {"plan": {"pages": []}}
+        assert second[name]["label"] == label
 
         copied = review.build_real_bundles()
-        assert copied["a-day"]["label"] == "house"
-        copied["a-day"]["frames"][0]["plan"]["pages"][0]["n"] = 2
-        assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
-        assert first["a-day"]["frames"][0]["plan"]["pages"][0]["n"] == 1
+        copied[name]["label"] = "touched by an editor"
+        assert first[name]["label"] == label
+        assert review.build_real_bundles()[name]["label"] == label
     finally:
         review.read_house_bundles.cache_clear()
 

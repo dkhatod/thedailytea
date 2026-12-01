@@ -18,28 +18,38 @@ from app.curated.contracts.form_route import FORM_REASON_CODES
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.editor.plan import make_plan
 from app.curated.editor.route import require_form_reasons
+from app.curated.facts.pictures import sized
 from app.curated.styles import load_style, style_document
-from tests.curated_editor_fixtures import edition, facts, legacy_picture, styled_direction
+from tests.curated_editor_fixtures import edition, facts, styled_direction
 
 CAPABILITIES = (
     "art.form_plane",
     "art.form_fill",
     "art.form_scale",
+    "art.form_palette",
     "art.form_kicker",
 )
 
 
 def _entry(index: int, *, art: bool = True) -> Entry:
+    """One aired episode: it aired before the edition's own morning (amendment 25).
+
+    An episode that airs after the edition's morning is a coming-up row, not a release
+    band, so `printed_items` keeps only the ones the paper could print; a December airing
+    on a 15 November day left the route's franchise count at 0 and no form could fire.
+    """
     return Entry(
         entry_id=f"anilist:{195516 + index}:{10 + index}",
         series="The Apothecary Diaries Season 3",
         series_id=f"anilist:{195516 + index}",
         episode=10 + index,
         of=12,
-        airs_at=datetime(2026, 12, 1 + index % 27, 14, 0, tzinfo=UTC),
+        airs_at=datetime(2026, 11, 1 + index % 13, 14, 0, tzinfo=UTC),
         picture=(
-            legacy_picture(
+            sized(
                 url=f"https://example.test/{index}.jpg",
+                width=1600,
+                height=1000,
                 credit="AniList",
                 focus_x=0.5,
                 focus_y=0.4,

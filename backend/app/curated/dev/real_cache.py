@@ -18,7 +18,6 @@ import json
 import pickle
 import sys
 from collections.abc import Callable, Sequence
-from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -165,13 +164,17 @@ def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
     return named_source_desks(name, (REFETCHED, CORPUS))
 
 
-@cache
 def build_real_bundles(*, style: Any = None) -> dict[str, dict[str, Any]]:
-    """Every captured day as a bundle; the shared cache serves a later reader.
+    """Every captured day as a bundle; the house snapshot serves a later reader.
 
     A call that states its own style composes under that style, since its answer
     differs. Desk provenance lives in `desk_provenance`; this module keeps the
     composition, not the decision about which desk a source belongs to.
+
+    The house composition is cached in `_house`, and every caller gets a `deepcopy` of
+    it: a `functools.cache` here handed the same object to every caller, so an editor
+    that edited its copy edited the next reader's too (found 1 Dec 2026, the exhibit
+    snapshot test). One compose per process, one copy per caller.
     """
     from copy import deepcopy
 

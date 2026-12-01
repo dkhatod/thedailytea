@@ -173,9 +173,20 @@ def test_moving_a_rung_boundary_in_style_moves_the_choice() -> None:
 
 
 def test_a_day_with_no_route_keeps_todays_paper() -> None:
-    """A desk the style does not route keeps its paper, art extension and all."""
+    """A desk the style does not route keeps its paper, art extension and all.
+
+    The control is a style that states no route at all: ADR-0100 refuses a desk plan made
+    without the style's section records, so "today's paper" is a plan made with the style,
+    and the only difference the routes may make is the record they add.
+    """
     item = facts("i1", kind="article", title="A council votes on the library", minutes=10)
-    plain = make_plan(edition(item, source_desks={"src1": "local"}), cut_rule=HOUSE_RULE)
+    document = style_document()
+    document["form_routes"] = []
+    document["form_recipes"] = {}
+    routeless = Style.model_validate(document)
+    plain = make_plan(
+        edition(item, source_desks={"src1": "local"}), cut_rule=HOUSE_RULE, style=routeless
+    )
     styled = make_plan(
         edition(item, source_desks={"src1": "local"}),
         cut_rule=HOUSE_RULE,
@@ -183,7 +194,11 @@ def test_a_day_with_no_route_keeps_todays_paper() -> None:
     )
     assert getattr(styled.art, "route", None) is None
     assert styled.art.forms == ()
-    assert styled.model_copy(update={"art": plain.art}) == plain
+    # The one difference a route makes to an unseated shape is that the paper states the
+    # limit (`route.fallback`) instead of staying silent; every other record is unchanged.
+    assert styled.art.fallback is not None
+    assert styled.art.fallback.code == "route.fallback"
+    assert styled.art.model_copy(update={"fallback": None}) == plain.art
 
 
 def test_a_programme_with_no_stated_entries_keeps_todays_paper() -> None:

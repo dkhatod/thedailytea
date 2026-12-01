@@ -51,7 +51,12 @@ SHORT_QUOTE = BodyBlock(
 
 
 def body_of(words: int, *, blocks: int = 12) -> list[BodyBlock]:
-    """A body of `blocks` paragraphs setting `words` words in all."""
+    """A body of `blocks` paragraphs setting `words` words in all.
+
+    Every paragraph ends its sentence, because the editor cuts a long article only after a
+    paragraph that ends a thought (`contracts/breaks.py::ends_thought`); a body of run-on
+    words is no article the paper may cut, and the fixture must be one the editor can print.
+    """
     share = max(1, words // blocks)
     made: list[BodyBlock] = []
     left = words
@@ -59,7 +64,7 @@ def body_of(words: int, *, blocks: int = 12) -> list[BodyBlock]:
         size = min(share, left)
         if size <= 0:
             break
-        made.append(BodyBlock(kind="paragraph", text=" ".join(["word"] * size), words=size))
+        made.append(BodyBlock(kind="paragraph", text=" ".join(["word"] * size) + ".", words=size))
         left -= size
     return made
 

@@ -47,8 +47,12 @@ def test_the_editorial_plan_carries_one_keyed_ledger() -> None:
         assert number.sitting_minutes == 60
     assert ledger.numbers["item.ledger-i1.source"].value == 12
     # Amendment 12: an atom is the item's own printed words / 238, before any
-    # rounding; the quarter floor belongs to the edition figure alone.
-    raw = printed_words(ITEM, "full", 3) / ledger.words_per_minute
+    # rounding; the quarter floor belongs to the edition figure alone. The printed words
+    # are the words the paper shows, so the figure comes from the cut this plan states:
+    # the editor prices the cut prefix, not the source's whole body (owner, 30 Nov 2026).
+    cut = next(feature.cut for feature in plan.features if feature.item_id == ITEM.item_id)
+    assert cut is not None
+    raw = printed_words(ITEM, "full", cut) / ledger.words_per_minute
     assert ledger.numbers["item.ledger-i1.printed"].value == pytest.approx(raw)
     assert ledger.numbers["item.ledger-i1.more"].value == pytest.approx(12 - raw)
 

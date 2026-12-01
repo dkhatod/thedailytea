@@ -262,12 +262,26 @@ def test_a_whole_masthead_minute_stays_spelled() -> None:
     assert str(sitting_words(plan)) == "Thirty minutes for Dhruv"
 
 
-def _cover_more_line(plan) -> str:
+def _cover_items_parts(plan) -> list:
+    """The cover block that states the edition's count, rendered (96b835c2, 30 Nov 2026).
+
+    The rundown front's `cover-rundown-more` line states the page its rows continue on; the
+    count itself moved to the briefing front's meta line, so the test reads the block that
+    prints the number rather than a sentence the style no longer states.
+    """
     words = edition_words(STYLE, plan)
-    parts = render(
-        STYLE, "cover-rundown-more", {**words, "contents.page": "2"}, _frame().content_px, CUTS
-    )
-    return " / ".join(_text(part) for part in parts if part.lines)
+    return [
+        part
+        for part in render(
+            STYLE, "cover:briefing", {**words, "contents.page": "2"}, _frame().content_px, CUTS
+        )
+        if part.lines
+    ]
+
+
+def _cover_items_line(plan) -> str:
+    """The cover's own count line, as the reader meets it."""
+    return " / ".join(_text(part) for part in _cover_items_parts(plan))
 
 
 def test_the_cover_count_reads_the_ledger_not_the_planned_pool() -> None:
@@ -277,10 +291,16 @@ def test_the_cover_count_reads_the_ledger_not_the_planned_pool() -> None:
     assert str(words["edition.items"]) == "12 items", words["edition.items"]
     assert isinstance(words["edition.items"], Keyed)
     assert any(number.key == "edition.items" for number in words["edition.items"].numbers)
-    assert "All 12 items, page 2" in _cover_more_line(plan)
+    parts = _cover_items_parts(plan)
+    assert "12 items" in _cover_items_line(plan)
+    assert any(number.key == "edition.items" for part in parts for number in part.numbers), [
+        [number.key for number in part.numbers] for part in parts
+    ]
 
 
 def test_a_single_edition_item_reads_one_item_on_the_cover() -> None:
     """ADR §8: the noun agrees with the ledger value, even in the cover's own sentence."""
     plan = _with_numbers(_plan(), {"edition.items": 1})
-    assert "All 1 item, page 2" in _cover_more_line(plan)
+    line = _cover_items_line(plan)
+    assert "1 item" in line, line
+    assert "1 items" not in line, line
