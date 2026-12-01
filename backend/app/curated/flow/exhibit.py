@@ -37,7 +37,6 @@ from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part
-from .errors import ExhibitPlateTooTall
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
 from .picture_frame import box, frame_height, matted
@@ -479,7 +478,9 @@ def story_head(
             # than squeezing its pictures into the few pixels below those words.
             budget = min(natural, room - key_gap)
             if budget < PLATE_MIN_PX:
-                raise ExhibitPlateTooTall("the lead's keyed picture plate cannot fit a fresh page")
+                # A paper never refuses over a layout: the words are the art, and a plate
+                # that cannot fit a fresh page prints none (day-30 phone, 30 Nov 2026).
+                return list(words)
     frames, _height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
     return [*words, *frames]
 
