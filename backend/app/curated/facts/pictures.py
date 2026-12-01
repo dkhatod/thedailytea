@@ -29,6 +29,8 @@ from fractions import Fraction
 from typing import Any, cast, get_args
 from urllib.parse import unquote, urlsplit
 
+from pydantic import ValidationError
+
 # The measured predicates and the shape vocabulary live with the contract that states them.
 # This module keeps URL-size parsing, crops, lead/card builders and photograph identity.
 from app.curated.contracts.blocks import PictureKind
@@ -159,6 +161,22 @@ _STATED_KINDS: frozenset[str] = frozenset(get_args(PictureKind))
 #: `type` alias keeps its members behind `__value__`; `get_args` reads the literal itself.
 _PX_SOURCES: frozenset[str] = frozenset(get_args(PxSource.__value__))
 _UNMEASURED_REASONS: frozenset[str] = frozenset(get_args(UnmeasuredReason.__value__))
+
+
+def _stored_facts(stored: Any) -> PictureFacts | None:
+    """A stored measurement, when this contract can read it whole; else `None` (a miss).
+
+    A newer or older build writes keys this one does not declare (`capacity.px_source`,
+    `affordance.unmeasured_reason`), and a corpus overlay is shared between lanes: reading it
+    must leave the picture unmeasured, never fail a compose (manager ruling, 1 Dec 2026). A
+    partial read is no better than no read — half a measurement from an unknown shape is a guess.
+    """
+    if not isinstance(stored, dict):
+        return None
+    try:
+        return PictureFacts.model_validate(stored)
+    except ValidationError:
+        return None
 
 
 def _kind_word(stated: Any) -> PictureKind | None:
@@ -378,20 +396,23 @@ def sized(
     best = _best_form(best_form, own=pixels)
     use_facts = isinstance(picture_facts, dict)
     if best is not None:
-        if use_facts:
-            stored = PictureFacts.model_validate(picture_facts).capacity
+        kept = _stored_facts(picture_facts)
+        if kept is not None:
+            stored = kept.capacity
             covers = bool(
                 stored.px_w and stored.px_h and stored.px_w * stored.px_h >= best[1][0] * best[1][1]
             )
             use_facts = covers
+        else:
+            use_facts = False
         url, pixels = best
         stated = pixels
     words = readable(label) if label else None
     attribution = readable(credit) if isinstance(credit, str) and credit.strip() else None
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
 
-    if use_facts:
-        facts = PictureFacts.model_validate(picture_facts)
+    facts = _stored_facts(picture_facts) if use_facts else None
+    if facts is not None:
         capacity = facts.capacity
         if capacity.shape is None:
             capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
@@ -433,7 +454,10 @@ def sized(
     if isinstance(palette, dict) and all(
         key in palette for key in ("night", "accent", "ink", "chroma")
     ):
-        tones = PicturePalette.model_validate(palette)
+        try:
+            tones = PicturePalette.model_validate(palette)
+        except ValidationError:
+            tones = None
     facts = facts_for(
         url=url,
         capacity=capacity,

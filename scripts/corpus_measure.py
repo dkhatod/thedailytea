@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import json
 import sys
 import time
@@ -39,6 +38,7 @@ from typing import Any
 
 import httpx
 
+from app.curated.dev import measured
 from app.services.picture_sizes import (
     HeaderBudget,
     QualityBudget,
@@ -147,6 +147,11 @@ async def measure_day(
     return day, stats
 
 
+def out_path(out: Path, name: str) -> Path:
+    """Where this shape's overlay for one day lands: `<day>@<shape>.json`, one owner's name."""
+    return out / measured.named(name)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse, read, measure, write. File work stays here; only the fetches are async."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -159,6 +164,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-requests", type=int, default=DEFAULT_MAX_REQUESTS)
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--dry-run", action="store_true", help="measure and report, write nothing")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="measure this day again under the same shape (replaces the overlay a lane wrote)",
+    )
     args = parser.parse_args(argv)
 
     available = {path.stem: path for path in days(CORPUS)}
@@ -199,13 +209,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             print(f"  dry run: {stats['requests']} requests, {stats['seconds']}s, not written")
             continue
-        out.mkdir(parents=True, exist_ok=True)
-        # A NEW file per measurement, versioned by its own digest. Rewriting one path in place
-        # breaks any lane reading it (a gate run died on a dump written under it once), and a
-        # digest names exactly what was measured.
-        digest = hashlib.sha256(json.dumps(day, sort_keys=True).encode()).hexdigest()[:12]
-        target = out / f"{source.stem}-{digest}.json"
-        target.write_text(json.dumps(day, indent=1))
+        # One owner names and writes an overlay (`dev.measured`): the name states the shape it
+        # was measured under, and a file another run wrote is never replaced in place (a gate run
+        # died on a dump rewritten under it once). `--force` is the owning lane's re-measure.
+        target = out_path(out, source.name)
+        try:
+            measured.write(out, source.name, day, replace=args.force)
+        except FileExistsError as exists:
+            print(f"  {exists}; not rewritten", file=sys.stderr)
+            continue
         print(f"  wrote {target} ({stats['requests']} requests, {stats['seconds']}s)")
     print(f"\n{totals['requests']} requests, {totals['seconds']:.1f}s, {len(chosen)} day(s)")
     return 0

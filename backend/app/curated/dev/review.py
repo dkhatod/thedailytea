@@ -47,6 +47,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_snapshot
+from app.curated.dev import measured as measured_overlay
 from app.curated.dev.desk_provenance import (
     day_source_desks,
     unstated_reason,
@@ -545,14 +546,30 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]
 
 
 def measured_day(path: Path, measured: Path | None = None) -> Path:
-    """The measured copy of a captured day when one exists, else the capture itself.
+    """The measured copy of a captured day when this build can read one, else the capture.
 
     The pinned captures under `harness-local/corpus/real/` are not rewritten (the standing
-    trap): a run that measures a day writes the same name to `measured`, and the build
-    prefers it, so the page composes from facts that state what its pictures are.
+    trap): a run that measures a day writes an overlay beside it, named for the shape it was
+    measured under (`dev.measured`), and the build prefers it, so the page composes from facts
+    that state what its pictures are.
+
+    A file this build cannot read is a **miss, not a crash** (manager ruling, 1 Dec 2026): an
+    overlay from another shape leaves the day unmeasured. `_day_document` is the test — a day
+    states a name and a list of items, and anything else is not one.
     """
-    copy = (measured if measured is not None else MEASURED) / path.name
-    return copy if copy.is_file() else path
+    found = measured_overlay.overlay(measured if measured is not None else MEASURED, path.name)
+    if found is None:
+        return path
+    return found if _day_document(found) else path
+
+
+def _day_document(path: Path) -> bool:
+    """Whether a stored overlay is a day this build can pour; a shape it cannot read is no."""
+    try:
+        document = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(document, dict) and isinstance(document.get("items"), list)
 
 
 def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -> Edition:
