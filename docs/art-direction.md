@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, 30 November 2026 (the art director; the owner approves). |
+| **Status** | Proposed, 30 November 2026. Approved by the owner: §2 colour lineage (strict, for now), §4 movements. Open: §1 the ghost test on poster pages, §3 the signature numeral. |
 | **Source of truth for** | What makes every page of an edition the same paper, and what lets each page be different. The measurable checks for both. |
 | **Builds on** | `curated-edition-design.md` §13 and §15 (the spread grammar), `curated-edition-page-kit.md` §3, §6, §7.7, ADR-0107 (one token sheet is the house style). |
 
