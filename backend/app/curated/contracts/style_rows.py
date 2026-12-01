@@ -1,0 +1,119 @@
+"""The checks that tie one style document's rows together, kept out of `style.py`.
+
+`style.py` states the paper, the Looks, the type, the routes and the page kit; this module
+holds the refusals that need several of those parts at once: a section row's format, a
+cover family's blocks and words, a route rung's block, a diptych drawer's floors. They are
+here because the aggregate crossed its 700-line ceiling and the checks are the one
+responsibility in it that is not a field.
+
+Each check raises `ValueError` (pydantic turns it into a load refusal) whose message names
+the file, the key, the allowed set and the fix: that sentence is the art director's whole
+contact with this code, so it is the interface.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping
+from typing import Annotated
+
+from pydantic import AfterValidator, ValidationInfo
+
+from .cover_families import CoverFamily, validate_cover_families
+from .desk_records import (
+    DeskRecord,
+    FormatSpec,
+    SourceClaim,
+    validate_desk_records,
+    validate_format_words,
+    validate_formats,
+)
+from .form_route import FormRoute
+
+
+def check_section_rows(
+    *,
+    desks: Collection[DeskRecord],
+    formats: Mapping[str, FormatSpec],
+    routes: Collection[str],
+    desk_rules: Collection[SourceClaim],
+    cover_families: Collection[CoverFamily],
+    look_families: Mapping[str, tuple[str, ...]],
+    looks: Collection[tuple[str, str]],
+    blocks: Collection[str],
+    labels: Collection[str],
+) -> None:
+    """Refuse a desk, format, cover or claim row that no chooser could honour.
+
+    `looks` is each Look's `(look_id, lead group)`: a Look may name only a group the cover
+    rows state. `desk_rules` is the source claims, each naming a section that exists.
+    """
+    validate_formats(formats)
+    validate_format_words([one.detail_key for one in formats.values()], labels)
+    validate_desk_records(desks, formats=formats, routes=routes)
+    ids = tuple(sorted((row.id for row in desks), key=lambda one: one))
+    validate_cover_families(
+        cover_families,
+        groups=tuple(look_families.items()),
+        blocks=blocks,
+        labels=labels,
+    )
+    for look_id, lead in looks:
+        if lead not in look_families:
+            raise ValueError(
+                f"styles/magazine/covers.json: look_families: Look {look_id!r} "
+                f"names {lead!r}; allowed: {', '.join(sorted(look_families))}; "
+                "Fix: name a cover group or add that row."
+            )
+    for rule in desk_rules:
+        if rule.desk not in ids:
+            raise ValueError(
+                f"styles/magazine/desks.json: desk_rules[{rule.source_name!r}]: "
+                f"unknown desk {rule.desk!r}; allowed: {', '.join(ids)}; "
+                "Fix: name a desk id, or add that section row."
+            )
+
+
+def rungs_name_stated_blocks(
+    routes: tuple[FormRoute, ...], info: ValidationInfo
+) -> tuple[FormRoute, ...]:
+    """A rung may name only a block the style states (forms.json to blocks.json)."""
+    blocks = info.data.get("blocks") or {}
+    for route in routes:
+        for index, rung in enumerate(route.rungs):
+            name = rung.composition
+            if name is not None and name not in blocks:
+                raise ValueError(
+                    f"forms.json route {route.route_id} rung {index} names no block "
+                    f"`{name}` in blocks.json"
+                )
+    return routes
+
+
+#: Routes whose rungs name only blocks the style states. The check runs at load, where the
+#: style's own block map is already known (`ValidationInfo.data`).
+NamedRungBlocks = Annotated[tuple[FormRoute, ...], AfterValidator(rungs_name_stated_blocks)]
+
+
+#: The floors a diptych drawer reads, on both frames. A drawer never falls back to a number
+#: written in Python, so a style that composes one must state them all.
+DIPTYCH_FLOORS = (
+    "diptych_numeral_x",
+    "diptych_numeral_y",
+    "diptych_numeral_w",
+    "diptych_numeral_h",
+    "diptych_numeral_size",
+    "diptych_title_x",
+    "diptych_title_y",
+    "diptych_title_size",
+)
+
+
+def check_diptych_floors(floors: Mapping[str, object]) -> None:
+    """Every diptych floor the watch plane needs, on both frames, or a named refusal."""
+    for key in DIPTYCH_FLOORS:
+        for name in (key, f"{key}_phone"):
+            if name not in floors:
+                raise ValueError(
+                    f"tokens.json plane.watch.floor_px.{name} is missing; "
+                    "add the diptych value, not a Python default"
+                )

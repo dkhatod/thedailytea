@@ -213,7 +213,8 @@ def test_the_watching_desk_row_is_style_data() -> None:
 def test_an_aired_story_card_goes_to_watching_too() -> None:
     item = facts(kind="article", source="src-AniList", series="Aoashi Season 2")
     item = item.model_copy(update={"source_name": "AniList", "shape": "story"})
-    assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE)[0] == "watching"
+    style = load_style()
+    assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE, style)[0] == "watching"
 
 
 def test_a_next_airing_episode_is_not_aired_before_the_edition_morning() -> None:

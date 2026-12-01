@@ -43,23 +43,17 @@ from .common import (
     SchemaVersion,
     TypePx,
 )
-from .cover_families import CoverFamily, validate_cover_families
-from .desk_records import (
-    DeskRecord,
-    FormatSpec,
-    SourceClaim,
-    validate_desk_records,
-    validate_format_words,
-    validate_formats,
-)
+from .cover_families import CoverFamily
+from .desk_records import DeskRecord, FormatSpec, SourceClaim
 from .eligibility import EligibilityRules
 from .form_recipe import FormRecipes
-from .form_route import FormIds, ValidatedFormRoutes
+from .form_route import FormIds
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .main_opener import MainOpener
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
+from .style_rows import NamedRungBlocks, check_diptych_floors, check_section_rows
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
 FitStep = Annotated[int, Field(ge=1, le=5)]
@@ -559,7 +553,7 @@ class Style(CuratedModel):
     )
     #: The style's routes, in rule order. Separate from `pages.end.forms`, which
     #: names the end panel's band/stack/back shapes.
-    form_routes: ValidatedFormRoutes = Field(default_factory=tuple)
+    form_routes: NamedRungBlocks = Field(default_factory=tuple)
     #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
     form_recipes: FormRecipes = Field(default_factory=dict)
     #: The axes the judge may try, in order. New departments add rows here, not branches.
@@ -581,35 +575,19 @@ class Style(CuratedModel):
     look_families: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def _desk_records_hold(self) -> Self:
-        validate_formats(self.formats)
-        validate_format_words([one.detail_key for one in self.formats.values()], self.labels)
-        validate_desk_records(
-            self.desks,
+    def _section_rows_hold(self) -> Self:
+        """Every section, format, cover and claim row refuses with a named fix."""
+        check_section_rows(
+            desks=self.desks,
             formats=self.formats,
-            routes={route.route_id for route in self.form_routes},
-        )
-        ids = self.desk_ids()
-        validate_cover_families(
-            self.cover_families,
-            groups=tuple(self.look_families.items()),
+            routes=[route.route_id for route in self.form_routes],
+            desk_rules=self.desk_rules,
+            cover_families=self.cover_families,
+            look_families=self.look_families,
+            looks=[(look.look_id, look.lead) for look in self.looks],
             blocks=self.blocks,
             labels=self.labels,
         )
-        for look in self.looks:
-            if look.lead not in self.look_families:
-                raise ValueError(
-                    f"styles/magazine/covers.json: look_families: Look {look.look_id!r} "
-                    f"names {look.lead!r}; allowed: {', '.join(sorted(self.look_families))}; "
-                    "Fix: name a cover group or add that row."
-                )
-        for rule in self.desk_rules:
-            if rule.desk not in ids:
-                raise ValueError(
-                    f"styles/magazine/desks.json: desk_rules[{rule.source_name!r}]: "
-                    f"unknown desk {rule.desk!r}; allowed: {', '.join(ids)}; "
-                    "Fix: name a desk id, or add that section row."
-                )
         return self
 
     @property
@@ -623,46 +601,14 @@ class Style(CuratedModel):
         return tuple(sorted(order, key=lambda one: (order[one], one)))
 
     @model_validator(mode="after")
-    def _rung_blocks_exist(self) -> Self:
-        """A rung may name only a block the style states (forms.json to blocks.json)."""
-        for route in self.form_routes:
-            for index, rung in enumerate(route.rungs):
-                name = rung.composition
-                if name is not None and name not in self.blocks:
-                    raise ValueError(
-                        f"forms.json route {route.route_id} rung {index} names no block "
-                        f"`{name}` in blocks.json"
-                    )
-        return self
-
-    @model_validator(mode="after")
-    def _diptych_floors_exist(self) -> Self:
+    def _diptych_floors_hold(self) -> Self:
         """A diptych drawer never falls back to a number written in Python.
 
-        Read only when a block draws a `diptych.*` layer (`flow.composition.layer_of`):
-        a style that never composes a diptych does not have to state its numbers.
+        Read only when a block draws a `diptych.*` layer (`flow.composition.layer_of`).
         """
-        if not (self.draws("diptych.")):
-            return self
-        keys = (
-            "diptych_numeral_x",
-            "diptych_numeral_y",
-            "diptych_numeral_w",
-            "diptych_numeral_h",
-            "diptych_numeral_size",
-            "diptych_title_x",
-            "diptych_title_y",
-            "diptych_title_size",
-        )
-        watch = self.tokens.form.root.get("plane.watch")
-        floors = watch.floor_px if watch is not None else {}
-        for key in keys:
-            for name in (key, f"{key}_phone"):
-                if name not in floors:
-                    raise ValueError(
-                        f"tokens.json plane.watch.floor_px.{name} is missing; "
-                        "add the diptych value, not a Python default"
-                    )
+        if self.draws("diptych."):
+            watch = self.tokens.form.root.get("plane.watch")
+            check_diptych_floors(watch.floor_px if watch is not None else {})
         return self
 
     def draws(self, prefix: str) -> bool:
