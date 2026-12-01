@@ -906,7 +906,7 @@ list above after the first real mornings. Where they differ, they win.
     desk (`art-direction.md` §9). The paper uses every work of art a source offers. New page types are
     designed by the artist's process (`art-direction.md` §10): references, many thumbnails, three
     finished, an outside critic, then the building blocks. The two-show diptych stays as the safe
-    fallback rung. On news days, the big numeral states the newest aired episode, and a layout that
+    fallback rung. The big numeral states the newest aired episode, and a layout that
     cannot fit falls back to the next one that fits and states why.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
