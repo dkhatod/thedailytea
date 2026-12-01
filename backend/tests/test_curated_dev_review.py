@@ -96,12 +96,19 @@ def test_house_corpus_readers_get_independent_copies(
     monkeypatch.setattr(review, "real_day_plans", lambda: [("a-day", None, [])])
     monkeypatch.setattr(review, "bundle_of", one_compose)
 
-    from_command = build_bundles()
-    from_reader = build_real_bundles()
-    assert len(composes) == 1, "the command and the reader must compose the corpus once"
-    from_command["a-day"]["frames"][0]["plan"]["pages"].clear()
-    assert from_reader["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
-    assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
+    # The composed bundles live in the process-lifetime cache too: a fake composer that
+    # stayed there would hand a later reader a bundle with no `kind`, and only the file's
+    # order would show it. Clear both ends, so the test leaves what it found.
+    real_cache.build_real_bundles.cache_clear()
+    try:
+        from_command = build_bundles()
+        from_reader = build_real_bundles()
+        assert len(composes) == 1, "the command and the reader must compose the corpus once"
+        from_command["a-day"]["frames"][0]["plan"]["pages"].clear()
+        assert from_reader["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
+        assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
+    finally:
+        real_cache.build_real_bundles.cache_clear()
 
 
 def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -> None:

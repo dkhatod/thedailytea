@@ -48,11 +48,18 @@ def version(
 
 def test_an_unknown_plugin_prints_through_the_generic_adapter() -> None:
     """The refusal is gone: the envelope states enough for a row."""
-    facts = build_facts(version({"title": "A walnut desk", "summary": "Collect only."}))
+    facts = build_facts(
+        version(
+            {
+                "title": "A walnut desk",
+                "summary": "Collect only from the shop door, and bring a van for the legs.",
+            }
+        )
+    )
     assert facts.generic is True
     assert facts.kind == "article"
     assert facts.title == "A walnut desk"
-    assert facts.deck == "Collect only."
+    assert facts.deck == "Collect only from the shop door, and bring a van for the legs."
     assert facts.url == "https://market.example/listing/1"
     assert facts.when is not None and facts.when.at == AT
 
@@ -101,8 +108,17 @@ def test_a_generic_item_states_the_place_the_payload_puts_it() -> None:
 
 def test_a_generic_description_stands_in_for_a_missing_summary() -> None:
     """A plugin that states `description` states the same fact as `summary`."""
-    facts = build_facts(version({"title": "A stool", "description": "Oak, 1970s."}))
-    assert facts.deck == "Oak, 1970s."
+    facts = build_facts(
+        version(
+            {
+                "title": "A stool",
+                "description": (
+                    "Oak, 1970s, with its brass fittings, a shallow drawer and a lift-off top."
+                ),
+            }
+        )
+    )
+    assert facts.deck == "Oak, 1970s, with its brass fittings, a shallow drawer and a lift-off top."
 
 
 def test_a_generic_length_hint_of_words_counts_reading_minutes() -> None:
@@ -140,12 +156,12 @@ def test_a_generic_item_is_sanitised_like_the_rest() -> None:
         version(
             {
                 "title": "A desk &amp; a chair",
-                "summary": "Pick up in Leeds &amp; pay cash.",
+                "summary": "Pick up in Leeds &amp; pay cash on the day you collect the desk.",
             }
         )
     )
     assert facts.title == "A desk & a chair"
-    assert facts.deck == "Pick up in Leeds & pay cash."
+    assert facts.deck == "Pick up in Leeds & pay cash on the day you collect the desk."
 
 
 # --- An impossible length is a fact (DK0393) ----------------------------------

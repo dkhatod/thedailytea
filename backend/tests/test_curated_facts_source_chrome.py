@@ -203,29 +203,6 @@ def test_a_square_editorial_photograph_is_still_the_story_picture() -> None:
 # --- Ambiguous wire copy and editorial text ----------------------------------------
 
 
-def test_the_verge_logo_line_is_preserved_when_its_origin_is_unknown() -> None:
-    facts = build_facts(
-        _version("rss", _rss(summary=VERGE, body=[{"kind": "paragraph", "text": VERGE}]))
-    )
-    assert facts.deck == VERGE
-    assert not _edits(facts, VERGE)
-
-
-def test_a_longer_line_carrying_the_welded_brand_signature_is_preserved() -> None:
-    """The text alone does not prove that the source sent its own drawer."""
-    line = "Notifications DrawerThe VergeThe Verge logo."
-    facts = build_facts(
-        _version("rss", _rss(summary=line, body=[{"kind": "paragraph", "text": line}]))
-    )
-    assert facts.deck == line
-    assert not _edits(facts, line)
-
-
-def test_where_to_download_summary_is_preserved_when_origin_is_unknown() -> None:
-    facts = build_facts(_version("rss", _rss(summary=DOWNLOAD)))
-    assert facts.deck == DOWNLOAD
-
-
 def test_wire_copy_alone_does_not_claim_a_picture_was_refused() -> None:
     """A body edit about a wire line is not a reason to call a missing picture chrome."""
     facts = build_facts(_version("rss", _rss(summary=VERGE)))

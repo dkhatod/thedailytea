@@ -141,11 +141,10 @@ def build_facts(
     # Only page-frame edits count toward the floor. A non-paragraph block that repeats the
     # source's own deck is also a `chrome` edit, but removing it is de-duplication, not a
     # page the paper never got: the short-entry rule must not turn that real sentence into
-    # a notice (two clean-furniture cases pinned this, 23 November 2026).
+    # a notice (two clean-furniture cases pinned this, 23 November 2026). A summary refused
+    # as a deck was never a body word either, so `deck_edits` is no evidence of a frame.
     frame_edits = [
-        removed
-        for kind, removed in (*draft.body_edits, *furniture_edits, *deck_edits)
-        if kind == "chrome"
+        removed for kind, removed in (*draft.body_edits, *furniture_edits) if kind == "chrome"
     ]
     short_entry = unrecoverable(
         kept_words=kept_words,

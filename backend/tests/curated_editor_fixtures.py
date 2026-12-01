@@ -29,6 +29,11 @@ from app.curated.editor import make_plan as _make_plan
 DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
 
+#: Fixture summaries that survive the deck rule (M2, 30 Nov 2026: a standfirst is twelve
+#: words or more, and says what neither the title nor the copy's opening says).
+STANDFIRST = "The crew adds a second sailing and keeps every ticket at the winter price."
+VIDEO_STANDFIRST = "The shop grinds a plane iron flat and hones its edge by hand, start to finish."
+
 
 def house_bids():
     """The house style's priced terms: what the paper pays for each measured capability.

@@ -19,7 +19,7 @@ import pytest
 
 from app.curated.facts import build_facts
 from app.curated.facts.body import cleaned
-from app.curated.facts.body_summary import deck, dedeck
+from app.curated.facts.body_summary import dedeck
 from app.curated.facts.pictures import sized
 from app.curated.facts.titles import same_display_name, trim_title
 from app.curated.facts.types import StoredVersion
@@ -87,16 +87,6 @@ def test_a_real_title_with_a_dash_is_not_trimmed() -> None:
 # --- 2. the excerpt starts after the deck ------------------------------------------------
 
 
-def test_the_body_starts_after_a_deck_it_repeats() -> None:
-    first = "Against Against Handover is a phrase I keep hearing. It means something."
-    raw = [{"kind": "paragraph", "text": first}, {"kind": "paragraph", "text": "Copy."}]
-    blocks = cleaned(raw).blocks
-    printed = deck("Against Against Handover", blocks)
-    rest = dedeck(blocks, printed)
-    assert printed == "Against Against Handover"
-    assert rest[0].text == "is a phrase I keep hearing. It means something."
-
-
 def test_a_paragraph_that_is_only_the_deck_goes() -> None:
     said = "The harbour board met on Tuesday."
     raw = [{"kind": "paragraph", "text": said}, {"kind": "paragraph", "text": "Copy."}]
@@ -132,7 +122,7 @@ def test_a_picture_before_an_unrepeated_paragraph_keeps_it() -> None:
 
 
 def test_the_builder_drops_a_paragraph_repeated_after_a_picture() -> None:
-    said = "The harbour board met on Tuesday."
+    said = "The harbour board met on Tuesday and agreed the new sailing waits for spring."
     facts = build_facts(
         version(
             {

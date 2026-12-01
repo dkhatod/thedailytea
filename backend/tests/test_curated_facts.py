@@ -20,6 +20,7 @@ from app.curated.facts import ADAPTERS, StoredVersion, build_facts
 from app.curated.facts.pictures import video_still
 from app.curated.facts.titles import creator_id, trim_title
 from app.curated.facts.words import READING_WORDS_PER_MINUTE, count_words
+from tests.curated_editor_fixtures import STANDFIRST, VIDEO_STANDFIRST
 
 PUBLISHED = "2026-11-13T07:00:00+00:00"
 AT = datetime(2026, 11, 13, 7, 0, tzinfo=UTC)
@@ -69,7 +70,7 @@ def youtube(**overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
         "title": "How a plane iron is ground",
         "url": "https://www.youtube.com/watch?v=abc123",
-        "summary": "A quiet half hour at the sharpening bench.",
+        "summary": VIDEO_STANDFIRST,
         "author": "Cutting Board",
         "published_at": PUBLISHED,
         "body": [{"kind": "paragraph", "text": "A quiet half hour at the sharpening bench."}],
@@ -95,7 +96,7 @@ def rss(**overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
         "title": "Ferry adds a sailing | BBC News",
         "url": "https://www.bbc.co.uk/news/ferry",
-        "summary": "A second boat joins the morning run.",
+        "summary": STANDFIRST,
         "author": "Eric Bangeman",
         "published_at": PUBLISHED,
         "body": [
@@ -286,12 +287,9 @@ def test_a_body_of_no_words_has_no_length() -> None:
 
 def test_words_are_counted_per_block_so_a_preview_can_be_priced() -> None:
     facts = build_facts(version("rss", rss()))
-    # The summary paragraph is the deck now, so the body starts after it (round 7).
-    assert facts.deck == "A second boat joins the morning run."
-    assert [block.words for block in facts.body] == [
-        count_words("Tickets stay the same."),
-        0,
-    ]
+    assert facts.deck == STANDFIRST
+    first = count_words("A second boat joins the morning run.")
+    assert [one.words for one in facts.body] == [first, count_words("Tickets stay the same."), 0]
 
 
 def test_a_list_counts_its_items() -> None:
@@ -342,8 +340,9 @@ def test_a_body_paragraph_publishes_the_character_the_source_escaped() -> None:
 
 
 def test_a_deck_publishes_the_character_the_source_escaped() -> None:
-    payload = rss(summary="The board can&#8217;t decide.")
-    assert build_facts(version("rss", payload)).deck == "The board can\u2019t decide."
+    said = "The harbour board can&#8217;t decide where the sailing berths, so it waits a week."
+    payload = rss(summary=said)
+    assert build_facts(version("rss", payload)).deck == said.replace("&#8217;", "\u2019")
 
 
 def test_a_trailing_series_stays_when_the_rest_is_only_a_position() -> None:
@@ -431,7 +430,7 @@ def test_a_control_character_never_reaches_a_fact() -> None:
     """Extracted text is untrusted *characters*: a NUL fails the column, a BOM has no glyph."""
     payload = rss(
         title="The ferry\ufeff can\x00t sail",
-        summary="The board met\u200bon Tuesday.",
+        summary="The board met\u200bon Tuesday and agreed the sailing waits for the spring tide.",
         body=[
             {"kind": "paragraph", "text": "The quay\x0bwas closed\ufeff for repairs."},
             {"kind": "list", "items": ["one\u200e", "two\x00"]},
@@ -439,7 +438,7 @@ def test_a_control_character_never_reaches_a_fact() -> None:
     )
     facts = build_facts(version("rss", payload))
     assert facts.title == "The ferry cant sail"
-    assert facts.deck == "The board meton Tuesday."
+    assert facts.deck == "The board meton Tuesday and agreed the sailing waits for the spring tide."
     assert [block.text for block in facts.body if block.kind == "paragraph"] == [
         "The quaywas closed for repairs."
     ]
@@ -775,7 +774,7 @@ def test_a_picture_with_no_stated_size_has_none() -> None:
 
 def test_a_body_picture_is_a_picture_of_its_own() -> None:
     facts = build_facts(version("rss", rss()))
-    block = facts.body[1]
+    block = next(block for block in facts.body if block.kind == "image")
     assert block.picture is not None
     assert block.picture.url == "https://ichef.bbci.co.uk/news/800/cpsprodpb/abc.jpg"
 
@@ -860,9 +859,11 @@ def test_a_deck_prints_and_the_body_starts_after_it() -> None:
     """The first paragraph is the summary 23 of 27 times, so the deck prints and the copy
     does not say it again (the mixed mockup's rule; DK0402 round 7)."""
     printed = build_facts(version("rss", rss()))
-    assert printed.deck == "A second boat joins the morning run."
+    assert printed.deck == STANDFIRST
     assert printed.body[0].text != printed.deck
-    payload = substack(summary="A one-line standfirst the body never repeats.")
+    payload = substack(
+        summary="A standfirst the body never repeats, and its own copy starts elsewhere."
+    )
     kept = build_facts(version("substack", payload))
     assert kept.deck == payload["summary"]
     assert kept.body[0].text.startswith("The harbour")

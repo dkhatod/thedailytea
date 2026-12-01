@@ -87,7 +87,9 @@ def deck_with_edits(
     first = " ".join((blocks[0].text or "").split()[:8]) if blocks else ""
     honest = honest_deck(text, title=title, first_paragraph=first)
     if honest is None:
-        return None, label_edit or (("chrome", text),)
+        # A summary refused as a standfirst was never printed, so nothing was removed from
+        # the page: only a label the source wrapped it in is a removal (M2, 30 Nov 2026).
+        return None, label_edit
     return honest, label_edit
 
 
