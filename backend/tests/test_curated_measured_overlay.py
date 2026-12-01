@@ -102,7 +102,7 @@ def test_a_measured_day_prefers_its_own_shape_and_falls_back_to_the_capture(
 ) -> None:
     capture = tmp_path / "real" / "day-1.json"
     capture.parent.mkdir()
-    capture.write_text(json.dumps({"name": "day-1"}))
+    capture.write_text(json.dumps({"name": "day-1", "items": []}))
     measured_dir = tmp_path / "measured"
     measured.write(measured_dir, "day-1.json", {"name": "overlay", "items": []})
     assert review.measured_day(capture, measured_dir) == measured_dir / measured.named("day-1.json")

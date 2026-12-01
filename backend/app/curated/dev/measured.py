@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import PictureFacts
 
 
+@cache
 def digest() -> str:
     """The shape an overlay was measured under: the contracts a stored measurement must fit."""
     schemas = [

@@ -569,7 +569,11 @@ def _day_document(path: Path) -> bool:
         document = json.loads(path.read_text())
     except (OSError, ValueError):
         return False
-    return isinstance(document, dict) and isinstance(document.get("items"), list)
+    return (
+        isinstance(document, dict)
+        and isinstance(document.get("name"), str)
+        and isinstance(document.get("items"), list)
+    )
 
 
 def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -> Edition:
