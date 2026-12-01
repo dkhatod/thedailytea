@@ -101,8 +101,41 @@ describe("the numeral's stated edge (L2.2)", () => {
   it("draws the stroke the plan measured, not a reader constant", () => {
     const cut = {
       ...line,
+      form: {
+        ...marks,
+        cross: true,
+        fill_src: "entry.banner" as const,
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("0.55px");
+  });
+
+  it("drops the hairline on a solid ink fill (RULING A2: no sticker outline)", () => {
+    const cut = {
+      ...line,
       src: null,
-      form: { ...marks, cross: true, fill_fallback: { tone: "chalk" as const, edge_px: 0.55 } }
+      form: {
+        ...marks,
+        cross: true,
+        fill_ink: "#cb6427",
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).not.toContain("text-stroke");
+  });
+
+  it("keeps the hairline on an art fill, where it separates image from ground", () => {
+    const cut = {
+      ...line,
+      form: {
+        ...marks,
+        cross: true,
+        fill_src: "entry.banner" as const,
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
     };
     const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
     expect(numeral).toContain("0.55px");

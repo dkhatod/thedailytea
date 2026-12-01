@@ -86,6 +86,8 @@ class FillFallback(CuratedModel):
     edge_px: float = Field(ge=0)
     #: The order a refused fill tries the show's own measured colours in, then paper.
     ink: tuple[InkSource, ...] = ("paper",)
+    #: The contrast a numeral's fallback ink must clear to print as measured (display type).
+    display_floor: float = Field(default=3.0, ge=1.0, le=21.0)
 
 
 class FillRule(CuratedModel):

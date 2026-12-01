@@ -47,9 +47,13 @@ def _fallback_ink(
             continue
         for name in ink_order:
             colour = {
-                "accent": palette.accent,
-                # The same colour, lifted only as far as the floor needs: the capability
-                # the lead's own chord already uses, so a fire orange stays a fire orange.
+                # The show's own colour prints as measured: a numeral is display type, so
+                # its floor is the large-text one, and the true hue beats a corrected hue.
+                "accent": (
+                    palette.accent if contrast_ratio(palette.accent, plane) >= floor else None
+                ),
+                # Under that floor the same hue is lifted only as far as it has to be:
+                # the capability the lead's own chord already uses.
                 "light": chord_for(palette.accent, contrast_floor=floor).accent,
                 "ink": palette.ink,
             }.get(name)
@@ -201,7 +205,7 @@ def compile_effects(
                     ink_order=direction.fill.fallback.ink,
                     page=page,
                     plane=plane,
-                    floor=floor,
+                    floor=direction.fill.fallback.display_floor,
                 )
                 if ink is not None:
                     marks["fill_ink"] = ink

@@ -229,6 +229,7 @@ def _direction(
             "tone": fallback_token.tone,
             "edge_px": fallback_token.edge_px,
             "ink": fallback_token.ink,
+            "display_floor": fallback_token.display_floor,
         }
     )
     fill = FillRule(

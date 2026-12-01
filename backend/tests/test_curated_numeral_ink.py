@@ -149,22 +149,33 @@ def test_a_refused_fill_prints_the_shows_own_colour_that_clears_the_plane() -> N
     assert reason.params["ink_source"] == "picture.accent"
 
 
-def test_a_refused_fill_lifts_the_shows_own_accent_until_it_clears_the_plane() -> None:
-    """Black Clover's fire accent is 4.21:1 on the watch plane — under, not useless.
+def test_a_refused_fill_prints_the_shows_measured_accent_when_it_clears_three() -> None:
+    """RULING A1: a numeral is display type, so its own colour prints as measured at 3:1.
 
-    The row's second entry lifts that same hue only as far as the floor needs (the
-    capability the lead's chord already uses), so the numeral prints a fire orange that
-    clears 4.5:1 instead of a cream slab or a neighbour's blue.
+    Black Clover's fire accent is 4.21:1 on the watch plane. The show's true colour beats
+    a corrected one, so the numeral prints it as measured — lifted only under the floor.
     """
     from app.curated.contracts.common import contrast_ratio
 
     dark = _contrast_picture("https://example.test/fire.jpg", "#262626", 0.15, accent="#cb6427")
     cut = _compile_numeral(dark, None)
     assert cut.form is not None and cut.form.fill_src is None  # type: ignore[union-attr]
+    assert cut.form.fill_ink == "#cb6427"  # type: ignore[union-attr]
+    assert contrast_ratio("#cb6427", "#1b211c") >= 3.0
+    reason = cut.form.fill_reason  # type: ignore[union-attr]
+    assert reason is not None and reason.params["ink_source"] == "picture.accent"
+
+
+def test_a_refused_fill_lifts_the_accent_only_under_the_display_floor() -> None:
+    """Under 3:1 the same hue is lifted only as far as the floor needs (chord_for)."""
+    from app.curated.contracts.common import contrast_ratio
+
+    dark = _contrast_picture("https://example.test/dim.jpg", "#262626", 0.15, accent="#3a3030")
+    cut = _compile_numeral(dark, None)
+    assert cut.form is not None and cut.form.fill_src is None  # type: ignore[union-attr]
     ink = cut.form.fill_ink  # type: ignore[union-attr]
-    assert ink is not None and ink != "#cb6427"
-    assert contrast_ratio(ink, "#1b211c") >= 4.5
-    assert int(ink[1:3], 16) > int(ink[5:7], 16)  # still the show's warm hue
+    assert ink is not None and ink != "#3a3030"
+    assert contrast_ratio(ink, "#1b211c") >= 3.0
     reason = cut.form.fill_reason  # type: ignore[union-attr]
     assert reason is not None and reason.params["ink_source"] == "picture.light"
 
@@ -205,6 +216,7 @@ def test_the_fallback_ink_order_is_style_data() -> None:
     token = STYLE.tokens.form.root["fill.display"]
     assert token.fallback is not None
     assert token.fallback.ink == ("accent", "light", "paper")
+    assert token.fallback.display_floor == 3.0
 
 
 def test_a_bright_fill_keeps_the_art_and_states_its_edge() -> None:

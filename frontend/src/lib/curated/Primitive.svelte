@@ -140,7 +140,11 @@
 	// A numeral's edge is legibility, not a spectacle: the width is the fill's stated
 	// fallback edge (style data), and the colour is the chord's ink over art or the
 	// plane's own ink under fallback type. A row that states no edge draws none.
-	const strokePx = $derived(primitive.role === 'numeral' ? (marks?.fill_fallback?.edge_px ?? 0) : 0);
+	// The stroke separates image from ground, so it is drawn on an art fill only: a
+	// solid ink numeral with a hairline around it reads as a sticker (RULING A2).
+	const strokePx = $derived(
+		primitive.role === 'numeral' && glyphFill ? (marks?.fill_fallback?.edge_px ?? 0) : 0
+	);
 	const strokeColour = $derived(glyphFill ? (marks?.ink ?? palette.accent) : palette.ink);
 	// A picture hardens only the edges its row earned; two plates that meet at a fold
 	// state neither of the two, so the seam draws no second line (RULING-LAND item 5).

@@ -202,6 +202,9 @@ class FormTokenFallback(CuratedModel):
     tone: Tone
     edge_px: float = Field(ge=0)
     ink: tuple[InkSource, ...] = ("paper",)
+    #: The contrast a fallback ink must clear to print the show's colour as measured.
+    #: A numeral is display type (WCAG large text = 3:1); below this the hue is lifted.
+    display_floor: float = Field(default=3.0, ge=1.0, le=21.0)
 
 
 class FormTokenValues(CuratedModel):
