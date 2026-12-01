@@ -3963,7 +3963,7 @@
               "type": "region",
               "id": "wall",
               "height": {
-                "fill": 3
+                "fill": 1
               },
               "children": [
                 {
@@ -4252,7 +4252,8 @@
               "type": "region",
               "id": "billing",
               "height": {
-                "fill": 1
+                "native": true,
+                "max_px": 70
               },
               "children": [
                 {
@@ -4304,6 +4305,7 @@
                               "children": [
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.studio", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4319,6 +4321,7 @@
                                 },
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.episode", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4365,6 +4368,7 @@
                               "children": [
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.studio", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4380,6 +4384,7 @@
                                 },
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.episode", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4835,6 +4840,7 @@
                               "children": [
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.studio", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4850,6 +4856,7 @@
                                 },
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.episode", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4896,6 +4903,7 @@
                               "children": [
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.studio", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",
@@ -4911,6 +4919,7 @@
                                 },
                                 {
                                   "type": "stack",
+                                  "requires": [{"path": "entry.episode", "op": "present"}],
                                   "children": [
                                     {
                                       "type": "text",

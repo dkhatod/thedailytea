@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
+from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
@@ -102,6 +103,29 @@ def leaves(primitives: Sequence[StylePrimitive]) -> Iterator[StylePrimitive]:
             yield primitive
 
 
+def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -> bool:
+    """Whether the node's own `requires` rules pass, in the route's one predicate language.
+
+    The rule is data on the node: a billing cell states the fact it bills, so a billing band
+    never prints a label over nothing (the manager's ruling, 1 Dec). The reason names the
+    cell and the fact, so the page says what it left out and why.
+    """
+    for predicate in node.requires:
+        if not passes_predicate(predicate, ctx.values.get(predicate.path)):
+            findings.append(
+                Reason(
+                    kind="facts",
+                    code="fact.cell.absent",
+                    params={
+                        "cell": str(node.id or node.style or node.type),
+                        "path": predicate.path,
+                    },
+                )
+            )
+            return False
+    return True
+
+
 def _place(
     style: Style,
     primitives: Sequence[StylePrimitive],
@@ -122,6 +146,11 @@ def _place(
     out: list[Part] = []
     advance = 0
     for primitive in primitives:
+        if primitive.requires and not _requires(primitive, ctx, findings):
+            # A node whose fact is absent prints nothing and takes no room (the manager's
+            # ruling, 1 Dec): a billing cell states its own fact, so no label prints over
+            # nothing. The reason names the cell and the fact it wanted.
+            continue
         if primitive.entry is not None and ctx.entry_scope is not None:
             # A row that states `entry: 1` prints the second show, and everything under
             # it: one field instead of a `slot` mode, so a three-show page is three rows.
