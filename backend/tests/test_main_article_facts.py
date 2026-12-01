@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from app.curated.contracts.facts import BodyBlock
-from app.curated.facts.body_chrome import legal_start, strip_citations
 from app.curated.facts.body_summary import deck_with_edits
+from app.curated.facts.body_text import legal_start, strip_citations
 from app.curated.flow.main_article import honest_deck
 
 

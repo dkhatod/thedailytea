@@ -66,8 +66,8 @@ from .body_chrome import (
     person_panel,
     polluted,
     rundown_line,
-    strip_citations,
 )
+from .body_text import strip_citations
 from .chrome_pictures import classify, load_rules
 from .clean import (
     WidgetRule,

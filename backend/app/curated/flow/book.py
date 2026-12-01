@@ -41,7 +41,8 @@ from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
-from .pieces import length_label, pictures_of, src_key
+from .page_names import section_label, section_name
+from .pieces import pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
@@ -593,7 +594,7 @@ def _furnished(
     cover prints no head, because the masthead is its head (ADR §8).
     """
     above: list[Primitive] = []
-    section = _section_name(style, plan, page) if page.role == "body" else ""
+    section = section_name(style, plan, page) if page.role == "body" else ""
     # More and the colophon draw their own heads in their own bodies: a second running
     # head printed the page's name twice (More5's r11 self-review of the first More shot).
     if page.role == "body" and page.section not in ("more", "colophon") and head_fits(style, frame):
@@ -604,7 +605,7 @@ def _furnished(
                 plan,
                 frame,
                 section=section,
-                label=_section_label(style, plan, facts, page),
+                label=section_label(style, plan, facts, page),
                 cuts=cuts,
             )
         ]
@@ -633,70 +634,3 @@ def _furnished(
         cover=page.role == "cover",
     )
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
-
-
-def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
-    """The reading section a page's first feature belongs to, or `The rundown` for its rows.
-
-    `flow.js` takes the section from the first item the page prints: a feature's section is
-    the rundown group that names it (`sectionOf`), and every rundown row is tagged
-    `The rundown`. A page whose first content is a row therefore names the rundown.
-
-    A paper that prints desks names the desk instead (plan §8.0): a page prints rows of the
-    desk it belongs to, and its running head says the section's own name, never "The rundown".
-    """
-    if page.section == "more":
-        return "More"
-    # The page's own section mast is its name: a lead belongs to the desk that prints it,
-    # so `_desk_of` alone put "LONG READS" under a News page (F1/M6, ruling 30 Nov).
-    mast = next(
-        (
-            " ".join(line.text for line in primitive.lines).strip()
-            for primitive in page.primitives
-            if (primitive.group_id or "") == "head:page" and primitive.role == "label"
-        ),
-        "",
-    )
-    if mast:
-        return mast
-    desk = _desk_of(plan, page)
-    if desk is not None:
-        return desk
-    if not page.feats:
-        return style.labels.get("rundown.title", "The rundown") if page.rids else ""
-    feature = page.feats[0]
-    for group in plan.rundown:
-        if feature in group.features or feature in group.item_ids:
-            return style.labels.get(f"sections.{group.group_id}", group.group_id)
-    return ""
-
-
-def _desk_of(plan: EditorialPlan, page: Page) -> str | None:
-    """The name of the desk a page prints for, or None on the legacy path (plan §8.0).
-
-    A desk's rows carry the desk's id in their group (`rundown:desk:<id>:<item>`) and its
-    front carries it in its own (`desk:<id>`), so the running head reads the page and names
-    the section a reader is in.
-    """
-    for primitive in page.primitives:
-        group = primitive.group_id or ""
-        desk_id = ""
-        if group.startswith("rundown:desk:"):
-            desk_id = group.split(":", 3)[2]
-        elif group.startswith("desk:"):
-            desk_id = group.split(":", 1)[1]
-        if desk_id:
-            for desk in plan.desks:
-                if desk.desk_id == desk_id:
-                    return desk.name
-    return None
-
-
-def _section_label(
-    style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts], page: Page
-) -> str:
-    """The length of the feature the page's head names, in the paper's words (§5)."""
-    if not page.feats:
-        return ""
-    item = facts.get(page.feats[0])
-    return str(length_label(style, item, plan.ledger)) if item is not None else ""
