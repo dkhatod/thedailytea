@@ -222,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
         # died on a dump rewritten under it once). `--force` is the owning lane's re-measure.
         target = out_path(out, source.name)
         try:
-            measured.write(out, source.name, day, replace=args.force)
+            measured.write(out, source.name, day, replace=args.replace)
         except FileExistsError as exists:
             print(f"  {exists}; not rewritten", file=sys.stderr)
             continue

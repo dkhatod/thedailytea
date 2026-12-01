@@ -393,7 +393,13 @@ async def _measured(
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
     _state_subject(picture, read.body or b"", subjects)
-    _state_enlargement(picture, read.body or b"", subjects)
+    _state_enlargement(
+        picture,
+        read.body or b"",
+        subjects,
+        width=quality.px_w,
+        height=quality.px_h,
+    )
     if form_url is not None:
         # The probe's form is the file we measured, so it is the address we hold: the payload
         # states one address and one set of measurements, and they are about each other.

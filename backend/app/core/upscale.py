@@ -69,10 +69,18 @@ def available() -> bool:
     return MODEL.is_file()
 
 
-def should_enlarge(width: int | None, height: int | None, *, long_edge: int = 1600) -> bool:
-    """Whether a picture is a poster candidate: smaller than the page it would fill, and not tiny.
+#: The long edge a picture MUST be under to be a poster candidate. A 1280 px plate already fills a
+#: half page, so enlarging it wastes a second and returns a softer plate (measured: a 1280x720 still
+#: enlarged to 5120x2880 scored 0.455 on its print crop, below the key-art floor of 0.45).
+CANDIDATE_LONG_EDGE = 1000
 
-    A picture already at the page's size is not enlarged (an upscaled plate is a worse plate); a
+
+def should_enlarge(
+    width: int | None, height: int | None, *, long_edge: int = CANDIDATE_LONG_EDGE
+) -> bool:
+    """Whether a picture is a poster candidate: smaller than half a page, and not tiny.
+
+    A picture that already fills a half page is not enlarged (an upscaled plate is a worse plate); a
     picture under the smallest rung is not either (a 60 px avatar four times up is still an avatar,
     and the fact would then claim a size the material cannot carry).
     """

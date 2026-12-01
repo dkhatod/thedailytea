@@ -424,9 +424,14 @@ def sized(
     enlargement = _enlargement(enlarged)
     if enlargement is not None:
         # An enlargement replaces the size the source stated, and its sharpness is the one measured
-        # on the crop the poster prints, never the whole file's.
-        pixels = enlargement["px"]
-        stated = pixels
+        # on the crop the poster prints, never the whole file's. A payload whose from-size is not
+        # the size the decode measured is not an enlargement we trust.
+        decoded = (width, height) if isinstance(width, int) and isinstance(height, int) else None
+        if decoded is not None and enlargement["from"] != decoded:
+            enlargement = None
+        else:
+            pixels = enlargement["px"]
+            stated = pixels
     # A larger form a probe measured replaces this address. The stored measurements follow it
     # only when they are already about it (one decode runs after the probe, on the address the
     # page will print); otherwise they describe the file we held and are not attached to another.

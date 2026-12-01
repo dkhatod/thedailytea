@@ -198,7 +198,7 @@ async def served(
     cached = cache.read(url, snapped)
     if cached is not None:
         return cached
-    body = await _fetch(url)
+    body = _derived(url) or await _fetch(url)
     try:
         resized = resize(body, snapped)
     except Exception as error:  # Pillow raises a variety; a broken image is one answer.
@@ -238,6 +238,24 @@ async def served_for(
         url=url,
         width=width,
     )
+
+
+def _derived(url: str) -> bytes | None:
+    """The stored derived plate for this address, when one exists: the bytes the page wants.
+
+    An enlarged or cropped plate is made once at ingest and stored beside the served cache
+    (`services/derived_pictures.py`). Serving it is the whole point: the original is 460 px, and a
+    reader asking for 1600 would otherwise get an upscaled copy of a small file, or a re-enlargement
+    per view.
+    """
+    from app.services.derived_pictures import TRANSFORMS, Store
+
+    store = Store.at()
+    for transform in TRANSFORMS:
+        found = store.read(url, transform)
+        if found is not None:
+            return found
+    return None
 
 
 async def _fetch(url: str) -> bytes:
