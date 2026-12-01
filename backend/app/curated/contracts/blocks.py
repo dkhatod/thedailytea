@@ -31,7 +31,11 @@ from .picture_facts import (
 )
 from .picture_shape import PictureShape
 
-#: What a picture is, which decides how far it may stretch (page kit §5a)
+#: What a picture is, which decides how far it may stretch (page kit §5a). The first six
+#: are stated by a source or an adapter; the last three are measured at ingest from the
+#: file and its own address, so the opener can refuse an avatar as a lead and a title card
+#: can stay away from its own headline. `None` is a picture whose facts cannot say: never
+#: guessed into `photograph`.
 PictureKind = Literal[
     "photograph",
     "key art",
@@ -39,6 +43,9 @@ PictureKind = Literal[
     "sleeve",
     "screenshot",
     "illustration",
+    "avatar_or_logo",
+    "title_card",
+    "animated",
 ]
 
 #: The flat keys a payload or a hand-built fixture may still state. They are lifted into

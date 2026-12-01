@@ -154,6 +154,9 @@ class Quality:
     quiet_cells: tuple[dict[str, float], ...]
     quiet_region: dict[str, object] | None
     value_weight: float
+    #: Whether the file holds more than one frame. Measured from the opened file, before the
+    #: first frame is converted: GIF, APNG and animated WEBP all state it in `n_frames`.
+    animated: bool
 
 
 def measure(body: bytes) -> Quality | None:
@@ -162,6 +165,7 @@ def measure(body: bytes) -> Quality | None:
 
     try:
         with Image.open(BytesIO(body)) as opened:
+            animated = int(getattr(opened, "n_frames", 1) or 1) > 1
             opened.load()
             image = opened.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
@@ -194,6 +198,7 @@ def measure(body: bytes) -> Quality | None:
         quiet_cells=quiet_cells,
         quiet_region=quiet_region,
         value_weight=value_weight,
+        animated=animated,
     )
 
 

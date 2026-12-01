@@ -67,6 +67,22 @@ CARD_FLAT = 0.55
 CARD_INK_MIN = 0.03
 CARD_INK_MAX = 0.25
 
+#: The chrome labels that name a picture's own kind, not merely its chrome. A subset of
+#: `FURNITURE_LABELS` (one rule, read narrowly): a logotype, an avatar and a favicon are
+#: pictures of an identity, and the page may name them as such. A test keeps this a subset.
+AVATAR_OR_LOGO_LABELS = (
+    "avatar/",
+    "/avatar",
+    "avatars.",
+    "identicon",
+    "gravatar",
+    "favicon",
+    "s2/favicons",
+    "logo",
+    "logotype",
+    "wordmark",
+)
+
 #: Addresses that count readers or stand in for a picture that never loaded.
 BEACON_HOSTS = (
     "google-analytics.com",
@@ -115,6 +131,26 @@ FURNITURE_LABELS = (
     "spacer",
 )
 AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
+
+
+def author_image(url: str | None) -> bool:
+    """Whether the address names the writer's own face, the page's most common chrome."""
+    return isinstance(url, str) and AUTHOR_IMAGE.search(url) is not None
+
+
+def is_avatar_or_logo(url: str | None) -> bool:
+    """Whether the address names an identity, not a picture: an avatar, a logotype, a favicon.
+
+    The source's own name for the file is the measure, so nothing is guessed from a square
+    shape: a 400 x 400 photograph is a photograph. The writer's headshot counts: it is the
+    writer's identity mark, and the same address rule (`AUTHOR_IMAGE`) already refuses it.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return False
+    address = url.strip().casefold()
+    if author_image(url):
+        return True
+    return any(label in address for label in AVATAR_OR_LOGO_LABELS)
 
 
 class PictureQuietCell(CuratedModel):
@@ -190,6 +226,16 @@ class PictureCapacity(CuratedModel):
     quiet_region: PictureQuietRegion | None = None
     #: No current source measures a subject. The slot stays typed for a later benchmark.
     subject: PictureSubject | None = None
+    #: Whether the file itself animates (more than one frame), measured from its header by
+    #: the decode. Additive and optional, so no `SCHEMA_VERSION` bump: ADR-0094 amendment
+    #: 01's rule for optional fields. `None` is a payload an older decode measured.
+    animated: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the file holds more than one frame. `None`: not measured, which is "
+            "never the same answer as `False`."
+        ),
+    )
 
 
 class PictureAffordance(CuratedModel):
@@ -336,7 +382,7 @@ def address_refusal(url: str | None) -> PictureRefusal | None:
     The JSON rules repeat it as data for the classifier; both name the same closed code, so a
     picture built from a URL alone and one built by ingest give the same first refusal.
     """
-    return "author_image" if isinstance(url, str) and AUTHOR_IMAGE.search(url) else None
+    return "author_image" if author_image(url) else None
 
 
 def facts_for(

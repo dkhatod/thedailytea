@@ -26,11 +26,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from fractions import Fraction
-from typing import Any
+from typing import Any, cast, get_args
 from urllib.parse import unquote, urlsplit
 
 # The measured predicates and the shape vocabulary live with the contract that states them.
 # This module keeps URL-size parsing, crops, lead/card builders and photograph identity.
+from app.curated.contracts.blocks import PictureKind
 from app.curated.contracts.facts import (
     BodyBlock,
     Picture,
@@ -43,6 +44,7 @@ from app.curated.contracts.picture_facts import (
     PictureFacts,
     PicturePalette,
     facts_for,
+    is_avatar_or_logo,
     of,
     shape_of,
 )
@@ -83,6 +85,42 @@ def shape(picture: Picture) -> PictureShape:
     One classifier lives in the contracts; no layout module measures pixels of its own.
     """
     return shape_of(of(picture).capacity)
+
+
+#: The kinds a payload or an adapter may state: the closed set the contract draws.
+_STATED_KINDS: frozenset[str] = frozenset(get_args(PictureKind))
+
+
+def _kind_word(stated: Any) -> PictureKind | None:
+    """A kind a source states, when it names one the contract draws; else `None`.
+
+    A word the contract does not draw is not a kind: the picture then takes the measured
+    answer, never a new vocabulary entry invented by a payload.
+    """
+    word = _text(stated)
+    return cast("PictureKind", word) if word in _STATED_KINDS else None
+
+
+def kind_of(*, url: str | None, capacity: PictureCapacity) -> PictureKind | None:
+    """What the picture is, from the facts alone, or `None` when they cannot say.
+
+    Three kinds are measured, each by a fact the engine already holds and none by a guess:
+    an animation by the file's own frame count, an avatar or logotype by the source's own
+    name for the file, and a title card by the card rule (`CARD_FLAT`, `CARD_INK_MIN`,
+    `CARD_INK_MAX`) that was calibrated on lettering over a flat ground. `photograph` is
+    never *inferred* from the absence of marks: a foggy landscape and a chart both measure
+    flat. `screenshot` stays unstated until a text measure exists (DESIGN §3 L3).
+
+    A stated kind always wins: this is called only where the payload states none, and
+    `video_still` states its own (`video still`).
+    """
+    if capacity.animated:
+        return "animated"
+    if is_avatar_or_logo(url):
+        return "avatar_or_logo"
+    if shape_of(capacity).card:
+        return "title_card"
+    return None
 
 
 def same_photograph(one: str | None, other: str | None) -> bool:
@@ -186,7 +224,14 @@ def sized(
         if capacity.shape is None:
             capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
             facts = facts.model_copy(update={"capacity": capacity})
-        return Picture(kind=kind, url=url, label=words, credit=attribution, facts=facts)
+        stated_kind = _kind_word(kind)
+        return Picture(
+            kind=stated_kind or kind_of(url=url, capacity=capacity),
+            url=url,
+            label=words,
+            credit=attribution,
+            facts=facts,
+        )
 
     focus_x_value, focus_y_value = _unit(focus_x), _unit(focus_y)
     focus = (
@@ -218,7 +263,13 @@ def sized(
         colour=tint,
         missing=missing is True,
     )
-    return Picture(kind=kind, url=url, label=words, credit=attribution, facts=facts)
+    return Picture(
+        kind=_kind_word(kind) or kind_of(url=url, capacity=capacity),
+        url=url,
+        label=words,
+        credit=attribution,
+        facts=facts,
+    )
 
 
 #: An edition colour as the contract states it: six hex digits behind a hash.
