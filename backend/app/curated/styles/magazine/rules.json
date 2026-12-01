@@ -469,7 +469,7 @@
         {
           "path": "facts.picture.facts.capacity.sharpness",
           "op": "gte",
-          "value": 0.45
+          "value": 0.8
         },
         {
           "path": "facts.picture.facts.capacity.focus",
@@ -514,7 +514,7 @@
         {
           "path": "facts.picture.facts.capacity.sharpness",
           "op": "gte",
-          "value": 0.25
+          "value": 0.75
         }
       ],
       "head_block": "",

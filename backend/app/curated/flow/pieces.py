@@ -73,6 +73,11 @@ POURED: frozenset[BlockKind] = frozenset(
 )
 
 
+#: A quotation mark is not a letter: the reader's first-letter cap would set the quote large
+#: and hang the paragraph. A paragraph that opens on one takes no initial (F3, ruling 5).
+OPENING_QUOTES = frozenset({"\u201c", "\u2018", '"', "'"})
+
+
 def body_items(
     style: Style,
     facts: ItemFacts,
@@ -105,7 +110,10 @@ def body_items(
             (
                 index
                 for index, block in enumerate(facts.body)
-                if index >= start_block and block.kind == "paragraph" and block.text
+                if index >= start_block
+                and block.kind == "paragraph"
+                and block.text
+                and block.text.lstrip()[:1] not in OPENING_QUOTES
             ),
             None,
         )
