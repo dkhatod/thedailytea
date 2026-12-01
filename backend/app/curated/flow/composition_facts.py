@@ -54,6 +54,7 @@ def values_for(
         "label.paper.name": _label(style, PAPER_NAME) or "The Daily Tea",
         "label.also_aired": style.labels.get("label.also_aired", "Also aired"),
         "route.desk": _desk(rows, total, route=route, style=style),
+        "route.flag": style.labels.get("watch.flag", "Watching"),
         "route.kicker": _kicker(direction, style, rows) or "",
         "entry.series": title_of(rows[0]),
         "entry.episode": monument_text(rows[0], route),

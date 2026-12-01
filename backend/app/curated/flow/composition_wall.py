@@ -92,19 +92,27 @@ def wall_sheet(
         if primitive.type == "layer" and primitive.style == "wall.field":
             primitives.extend(place(primitive, scene))
         elif primitive.type == "text" and primitive.style == "masthead":
+            # A later page carries a thin running head, never the paper's masthead: the
+            # masthead stands on the cover alone (docs §13).
             narrow = frame.width_px < 500
             primitives.extend(
                 text_part(
                     scene,
                     role="masthead",
-                    text=str(scene.values["label.paper.name"]),
+                    text=str(
+                        style.labels.get(
+                            "watch.running_head", "The Daily Tea · Watching · continued"
+                        )
+                    ),
                     x=floor_of(floors, "wall_mast_x", narrow, 16 if narrow else 38),
                     y=floor_of(floors, "wall_mast_y", narrow, 10 if narrow else 16),
-                    w=floor_of(floors, "wall_mast_w", narrow, 170 if narrow else 340),
-                    h=floor_of(floors, "wall_mast_h", narrow, 27 if narrow else 48),
-                    size=floor_of(floors, "wall_mast_size", narrow, 23 if narrow else 43),
-                    cut=token_for(scene.style, scene.route).cuts["numeral"],
-                    tracking=token_for(scene.style, scene.route).masthead_tracking_px or 0.0,
+                    w=floor_of(floors, "wall_mast_w", narrow, 260 if narrow else 480),
+                    h=14,
+                    size=10 if narrow else 11,
+                    cut=token_for(scene.style, scene.route).cuts["text"],
+                    tracking=1.1,
+                    caps=True,
+                    tone="chalk",
                 )
             )
         elif primitive.type == "text" and primitive.style == "label":

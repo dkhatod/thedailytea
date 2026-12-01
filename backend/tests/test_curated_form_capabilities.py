@@ -25,7 +25,6 @@ CAPABILITIES = (
     "art.form_plane",
     "art.form_fill",
     "art.form_scale",
-    "art.form_palette",
     "art.form_kicker",
 )
 

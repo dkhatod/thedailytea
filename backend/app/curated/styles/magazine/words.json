@@ -242,7 +242,9 @@
     "watch.list.episode": "Ep {episode:02d}",
     "watch.credit.art": "Art: AniList covers and banners",
     "watch.credit.studios": "Studios: {studios}",
-    "credit.aggregator_sources": "hnrss,reddit"
+    "credit.aggregator_sources": "hnrss,reddit",
+    "watch.flag": "Watching",
+    "watch.running_head": "The Daily Tea · Watching · continued"
   },
   "reason_text": {
     "cover.lead_refused": {

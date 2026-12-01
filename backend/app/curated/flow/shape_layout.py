@@ -560,10 +560,42 @@ def _region_parts(
             ),
         )
         result: RenderResult = render_primitives(
-            scene.style, [child], ctx, w_px, cuts, box=(x_px, y_px, w_px, h_px)
+            scene.style,
+            [child],
+            ctx,
+            w_px,
+            cuts,
+            box=_ground_box((x_px, y_px, w_px, h_px), child, picture, scene),
         )
         results.extend((part, part.source or child, picture) for part in result.parts)
     return results
+
+
+def _ground_box(
+    box: tuple[int, int, int, int],
+    child: StylePrimitive,
+    picture: Picture | None,
+    scene: Scene,
+) -> tuple[int, int, int, int]:
+    """The box a layer's type stands in: one measured ground, never across a boundary.
+
+    A ground picture is cropped to the layer's box, so the cells under the type are the
+    picture's own. The art's quiet region is the first answer; where it does not reach the
+    type's side, the layer's scrim column is the ground (the show's own chord, never a
+    flat black). The picture keeps the layer's full box: its `bleed` claims the frame.
+    """
+    if child.type != "layer" or picture is None or not child.children:
+        return box
+    if not any(one.type != "picture" for one in child.children):
+        return box
+    x, y, w, h = box
+    scrim = int(scene.direction.palette.scrim_px or 0)
+    if scrim <= 0 or scrim >= w:
+        return box
+    side = next((one.scrim_side for one in child.children if one.scrim_side), None)
+    if side == "right":
+        return (x + w - scrim, y, scrim, h)
+    return (x, y, scrim, h)
 
 
 def _inner(

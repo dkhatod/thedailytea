@@ -2214,7 +2214,7 @@
         {
           "type": "text",
           "style": "row-meta",
-          "text": "{desk.name} \u00b7 {desk.empty}",
+          "text": "{desk.name} · {desk.empty}",
           "glue": {
             "min_px": 6,
             "ideal_px": 6,
@@ -2357,7 +2357,7 @@
             {
               "type": "text",
               "style": "group",
-              "text": "{desk.name} \u00b7 {desk.detail}"
+              "text": "{desk.name} · {desk.detail}"
             },
             {
               "type": "rule",
@@ -3760,8 +3760,8 @@
               "children": [
                 {
                   "type": "text",
-                  "style": "marquee.masthead",
-                  "text": "{label.paper.name}",
+                  "style": "marquee.flag",
+                  "text": "{route.flag}",
                   "tone": "paper"
                 },
                 {
@@ -3798,40 +3798,27 @@
                   ],
                   "children": [
                     {
-                      "type": "layer",
-                      "source": "entry.banner",
+                      "type": "row",
+                      "shares": [
+                        0,
+                        300
+                      ],
+                      "gap_px": 16,
                       "pad_px": {
                         "a4": [
                           14,
-                          20,
+                          0,
                           0,
                           16
                         ],
                         "phone": [
                           12,
-                          12,
+                          0,
                           0,
                           12
                         ]
                       },
                       "children": [
-                        {
-                          "type": "picture",
-                          "picture_role": "ground",
-                          "picture_fit": "cover",
-                          "picture_treatment": "scrim",
-                          "scale_step": 0,
-                          "effects": [
-                            "scrim",
-                            "bleed"
-                          ],
-                          "bleed_to": [
-                            "left",
-                            "width"
-                          ],
-                          "scrim_side": "left",
-                          "edge": []
-                        },
                         {
                           "type": "stack",
                           "children": [
@@ -3859,6 +3846,34 @@
                                 "max_px": 4
                               },
                               "group": "franchise:{entry}:meta"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "layer",
+                          "pad_px": {
+                            "a4": [
+                              0,
+                              0,
+                              0,
+                              0
+                            ],
+                            "phone": [
+                              0,
+                              0,
+                              0,
+                              0
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "picture",
+                              "picture_fit": "cover",
+                              "picture_treatment": "scrim",
+                              "scale_step": 0,
+                              "edge": [],
+                              "scrim_side": "left",
+                              "max_px": 120
                             }
                           ]
                         }

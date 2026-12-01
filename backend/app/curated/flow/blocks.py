@@ -51,6 +51,9 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "marquee.desk": "label",
     "marquee.kicker": "label",
     "marquee.masthead": "masthead",
+    # A section's first page carries a flag, not the paper's masthead: same head role,
+    # the shape's own size (docs §13, "masthead on the cover only").
+    "marquee.flag": "masthead",
     "marquee.meta": "body",
     "marquee.numeral": "numeral",
     "marquee.title": "title",

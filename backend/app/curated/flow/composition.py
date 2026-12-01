@@ -20,7 +20,7 @@ from app.curated.contracts.form_route import RouteSelection
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 
-from .composition_checks import check_accessible_layer, with_furniture
+from .composition_checks import with_furniture
 from .composition_facts import entries_for, token_for, values_for
 from .composition_text import furniture_text
 from .composition_types import Scene, Slots, scene_for
@@ -34,8 +34,12 @@ from .plan import palette_for_look
 from .shape_layout import ShapeResult
 
 
-def compose_named(name: str, scene: Scene) -> list[Primitive]:
-    """A named block's page: a `regions` shape is solved, a layer tree is drawn."""
+def compose_named(name: str, scene: Scene, findings: list[Reason] | None = None) -> list[Primitive]:
+    """A named block's page: a `regions` shape is solved, a layer tree is drawn.
+
+    A shape's own reasons (a type run moved to its ground, a scrim measured) join the
+    edition's record through `findings`; nothing is dropped between the shape and the plan.
+    """
     block = scene.style.blocks.get(name)
     if block is None:
         raise FlowError(f"the style has no composition `{name}`")
@@ -48,7 +52,10 @@ def compose_named(name: str, scene: Scene) -> list[Primitive]:
 
         from .book import cuts_for
 
-        return render_shape(scene, block, cuts_for(scene.style), values_for).primitives
+        result = render_shape(scene, block, cuts_for(scene.style), values_for)
+        if findings is not None:
+            findings.extend(result.findings)
+        return result.primitives
     out: list[Primitive] = []
     for primitive in block.primitives:
         if primitive.type == "stack":
@@ -201,6 +208,7 @@ def render_composition(
         lead_h = min(int(room * token.lead_height_share), wanted)
     on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
     sheets: list[tuple[str, list[Primitive]]] = []
+    shape_findings: list[Reason] = []
     if on_lead:
         follower_room = max(0, room - lead_h)
         count = max(1, len(on_lead) - 1)
@@ -256,6 +264,7 @@ def render_composition(
                         right=index % 2 == 1 and not narrow,
                         studio=True,
                     ),
+                    findings=shape_findings,
                 )
             )
         sheets.append(("lead", first))
@@ -283,21 +292,8 @@ def render_composition(
     pages: list[Page] = []
     watch_look = style.look("watch")
     watch_palette = palette_for_look(style, watch_look) if watch_look else None
-    # The accessibility check must read the ink the reader draws. Watching states
-    # its own Look; the base plan's chalk belongs to the paper departments.
-    painted_plan = (
-        plan.model_copy(update={"palette": watch_palette})
-        if watch_palette is not None and route.desk_id == "watching"
-        else plan
-    )
     for number, (_kind, primitives) in enumerate(sheets or [("lead", [])], start=1):
         primitives = with_furniture(primitives, style, route, frame, number, total, entries, floors)
-        findings: list[Reason] = []
-        refused = check_accessible_layer(
-            primitives, style, direction, painted_plan, findings, entries
-        )
-        if refused:
-            primitives = [one for index, one in enumerate(primitives) if index not in refused]
         pages.append(
             Page(
                 n=number,
@@ -308,11 +304,7 @@ def render_composition(
                 slack_px=template.slack_px,
                 primitives=primitives,
                 air=number == 1,
-                finding=(
-                    choice.reason
-                    if number == 1
-                    else (findings[0] if findings else template.finding)
-                ),
+                finding=choice.reason if number == 1 else template.finding,
             )
         )
     marked = []
@@ -330,5 +322,6 @@ def render_composition(
                 for page in marked
                 for index in range(len(page.primitives))
             ],
+            "findings": [*plan.findings, *shape_findings],
         }
     )
