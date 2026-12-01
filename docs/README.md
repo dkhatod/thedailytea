@@ -20,6 +20,7 @@ product is being rebuilt on a new engine. These files define it.
 | [`curated-edition-page-kit.md`](curated-edition-page-kit.md) | The page kit the new direction builds to: the page, its parts, its rules. |
 | [`curated-edition-implementation-plan.md`](curated-edition-implementation-plan.md) | The draft plan to build it: five shaping decisions, the steps, the proofs, the risks. |
 | [`adr/0088-amendment-10-the-edited-paper.md`](adr/0088-amendment-10-the-edited-paper.md) | The edited-paper rules (proposed): one ledger for every number, the front and the back, scored breaks, stories, form, covers, desk fronts. |
+| [`art-direction.md`](art-direction.md) | The one direction every page follows (proposed): the house hand and the material's voice, colour lineage, the signature numeral, the edition in movements, and the checks for each. |
 | [`style-authoring.md`](style-authoring.md) | The guide for the person who adds a section, a subsection, a cover family or a bid term: four worked examples, the error each mistake prints, and the command to see the paper. |
 | [`mockups/curated-edition/README.md`](mockups/curated-edition/README.md) | The browser mockups that test the look and the page structure. **`mixed.html` is the visual target.** |
 | [`mockups/curated-edition/references/README.md`](mockups/curated-edition/references/README.md) | The owner-approved reference pages per section (anime r7, the two-show page, News Board A, More r3): what to keep and what to beat. |

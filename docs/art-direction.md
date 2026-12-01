@@ -1,0 +1,125 @@
+# Art direction: one paper, many voices
+
+| | |
+|---|---|
+| **Status** | Proposed, 30 November 2026 (the art director; the owner approves). |
+| **Source of truth for** | What makes every page of an edition the same paper, and what lets each page be different. The measurable checks for both. |
+| **Builds on** | `curated-edition-design.md` §13 and §15 (the spread grammar), `curated-edition-page-kit.md` §3, §6, §7.7, ADR-0107 (one token sheet is the house style). |
+
+The Daily Tea prints the news, a cinema and a catalogue in one edition. Without one direction
+these become three products stapled together. This file states the one direction. A page that
+breaks a rule here is not the paper, however good it looks alone.
+
+## 1. The house hand and the material's voice
+
+Every page has two layers.
+
+- **The house hand is constant.** The grid and its margins, the baseline, the type pair and its
+  scale, the rule weight, the running head, the folio, the caption style and the reason marks.
+  The house hand never changes with the material. It lives only in the token sheet (ADR-0107).
+- **The material's voice is variable.** The shape family, the picture's scale and crop, the
+  stock (paper or dark), and the colour. The material chooses these from its measured facts, and
+  each choice states its reason.
+
+Two tests follow, and both are measured, not judged:
+
+1. **The ghost test.** Remove every picture and every word. The skeleton that remains (margins,
+   baseline, running head, folio) is the same on every page of the edition, in every section,
+   on the paper stock and on the dark stock. Tolerance: zero.
+2. **The cover test.** Remove the house hand. No two pages in the edition have the same
+   composition. This is "no page feels reused" (§13), measured as the shape fingerprint.
+
+The house hand gives the cohesion. The material gives the variety. Neither borrows the other's
+job: a section never invents a margin, and a page never repeats a composition to look
+consistent.
+
+## 2. The picture lends its colour; the type keeps its own
+
+The paper has no decorative colour. Every colour on a page that is not the house ink or the
+house stock comes from one of two places:
+
+- **a picture on that page**, from its measured palette (the koma field, the scrim, the tint of
+  a poster page, the numeral's fill);
+- **the section's own colour** (§13, per-section colour), used as an accent only.
+
+The type keeps the house ink, or the paper colour on dark stock. A title on art takes the scrim
+from that art's palette, and one page uses one type treatment for all its bands (§13, "Type on
+art").
+
+*Check (colour lineage):* every fill on a composed page traces to a picture palette on the same
+page, a section token or a house token. A colour with no lineage is an error.
+
+## 3. One signature: the numeral
+
+The paper has one signature device: **the numeral as image**. A large numeral in the display
+face, filled with the art of the thing it counts, its foot crossed by the subject. It was born on
+the anime poster (the episode number). It belongs wherever a number *is* the story:
+
+- the episode of tonight's show;
+- the day of a continuing story ("Day 3" of a thread);
+- a finale's last episode, on the black page;
+- the date on the cover of a Sunday magazine.
+
+It is rationed: at most one per spread, and never where the number is only a count. A signature
+used everywhere is a pattern; used once a spread it is a voice.
+
+*Check:* `signature.numeral` at most 1 per spread; each one states the fact it counts.
+
+## 4. The edition is in movements
+
+An edition reads like a piece of music in movements, not a feed with pages.
+
+| Movement | Tempo | Stock | Character |
+|---|---|---|---|
+| Cover | the overture | stock colour | one lead, one picture or the type alone |
+| News | allegro | paper | dense, the shape family chooses by the material |
+| The main article | adagio | paper | long reading, one opener, the column figure |
+| Watching | the cinema | dark | the poster, the koma wall, the filmstrip, the programme |
+| More | the coda | paper | the catalogue, quiet |
+| A finale (when one exists) | the rest | black | one still, one number |
+
+Rules:
+
+- A dark-stock run is one movement. It does not interleave with paper pages. This replaces the
+  page kit §7.7 rule that only the cover, the lead and the back cover take stock.
+- Density alternates: no two consecutive spreads have the same density class (dense, open,
+  picture-led).
+- Each movement opens on a page that states it: the section flag on the first page, a thin
+  running head after (§13, masthead on the cover only).
+
+*Check:* `rhythm.movements` (dark pages contiguous per section) and `rhythm.density_alternates`.
+
+## 5. Every picture earns its size
+
+The picture's scale is set by what it can bear, not by the space it is given:
+
+- **Measured sharpness and pixels set the ceiling.** A picture never prints larger than its
+  pixels hold at print density.
+- **Kind sets the role** (ADR-0094 amendment 02). An avatar or a logo never leads. A title card
+  is framed as an object and never sits beside its own headline. A video still with text baked
+  in is cropped to its clean part or framed as an object.
+- **The subject sets the crop.** The measured subject stays whole; the crop never cuts it at an
+  edge.
+- **Full bleed is earned.** Only a picture that passes the poster floor bleeds. A picture that
+  does not earn its size steps down to a column figure, then to a small mark, then to type.
+
+## 6. The bar
+
+A magazine art director would publish the page unchanged: one curated piece, every picture
+earns its size, no space wasted, the reader wants to read it. A Watching page can hang on a
+wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
+NOT, and the owner's mark wins.
+
+## 7. How this becomes the engine
+
+| Direction | Where it lives | Its check |
+|---|---|---|
+| The house hand | the token sheet only (ADR-0107) | ghost test |
+| The material's voice | shape families as style rows, chosen by facts | cover test, reasons |
+| Colour lineage | palettes as picture facts; section tokens | colour lineage |
+| The signature numeral | one building block | `signature.numeral` |
+| Movements | the edition plan's order and stock per section | `rhythm.movements`, `rhythm.density_alternates` |
+| Picture earns its size | picture facts and kind; per-kind floors | the picture floor rows |
+
+A new section inherits the house hand for free and states only its voice. That is what makes the
+paper extensible without losing its look.
