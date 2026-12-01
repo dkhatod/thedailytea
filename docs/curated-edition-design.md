@@ -806,6 +806,38 @@ list above after the first real mornings. Where they differ, they win.
   is the showstopper, and it aims at a page a reader
   would hang on a wall: the poster, the marquee and the cover wall of the approved anime studies
   are the floor.
+- **The edition's decisions (owner, 30 November 2026, night).**
+  - *The bar.* A page is ready when a magazine art director would publish it unchanged: it reads
+    as one curated piece, every picture earns its size, no space is wasted, and the reader wants to
+    read it, or, for Watching, hang it on a wall. Every lane judges its pages against this sentence
+    before the owner sees them; the owner marks each page PRINT or NOT on the morning review page.
+  - *Length.* A standard edition reads in about 15 minutes as printed; More holds the rest. The
+    reader may choose Short, Standard or Long (about 5, 15 or 30 minutes).
+  - *Surfaces.* A4 and phone are equal: each composes natively and each must pass the bar.
+  - *The cover.* On a day with a strong, sharp picture the cover is a poster with one headline; on
+    a picture-poor day it is a typographic front. The material decides and the reason is stated.
+  - *Colour.* Each section takes its accent from its own loud picture; Watching, per show.
+  - *Reasons.* The back page ("How this paper was made") lists every decision; a page carries at
+    most a small mark where a choice matters.
+  - *Pull quotes.* Only a strong sentence from the story, at most one per page, never on a short
+    page, smaller than the headline.
+  - *Videos.* A video sits in the desk of its topic as a sharp still with a play mark, a title and
+    its length; Watching is for shows and episodes.
+  - *Threads.* A continuing story says so ("Day 3") and prints what is new since the last paper,
+    with one line of context.
+  - *The Watching window.* An edition covers the time until the next one. Watching shows what
+    aired since the last paper ("out now") as its showstopper: the hero show as a poster (the r7
+    marquee) with the other aired shows as koma cells below (colour fields, large numerals). What
+    airs before the next paper, today included, prints as a small timed strip. A show with no
+    episode in either window does not print.
+  - *Sunday.* Sunday is the weekly magazine: a longer main, the week in review, and one calendar
+    of the coming week. The calendar holds the reader's episodes and premieres always, and local
+    events ranked by interest; each day carries as many as stay beautiful and legible (about one to
+    eight), and "+N more" points to More, which lists everything. Items at the same hour share that
+    hour's cell; a busy day takes a wider column; one event from two sources prints once.
+  - *Scope.* The engine perfects the current sources (news and long reads, local events, anime,
+    YouTube) before new ones; Spotify follows when its plugin exists. TV series, films and sport
+    fixtures are later sources, and the composition must accept them as data when they come.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
