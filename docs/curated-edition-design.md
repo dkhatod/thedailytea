@@ -871,6 +871,11 @@ list above after the first real mornings. Where they differ, they win.
     show is a poster, two a diptych, three a triptych, four to six a poster with koma cells, seven
     to twelve a poster on the left page and a koma wall on the right. Shows past twelve print as type
     in the programme strip and are never dropped. The cap is a style row.
+  - *Poster-grade art (owner, 1 December 2026).* AniList's largest cover is 460 by 652 pixels, and a
+    full-page A4 poster needs about 1,600 on its long edge. Anime art is enlarged at ingest by an anime
+    upscaler, and the picture states that its pixels were enlarged and from what size. Full bleed is
+    still earned: the enlarged picture must pass the sharpness floor at the size it prints, or it
+    prints smaller.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
