@@ -2402,6 +2402,7 @@
       "match_code": "quiet",
       "name_key": "cover.name.quiet",
       "picture": false,
+      "precedence": 90,
       "predicates": [
         {
           "path": "plan.lead_present",
@@ -2421,6 +2422,7 @@
       "match_code": "video_lead",
       "name_key": "cover.name.video-lead",
       "picture": true,
+      "precedence": 80,
       "predicates": [
         {
           "path": "plan.lead_kind",
@@ -2440,6 +2442,7 @@
       "match_code": "sections",
       "name_key": "cover.name.sections",
       "contents": true,
+      "precedence": 60,
       "predicates": [
         {
           "path": "plan.desk_count",
@@ -2454,6 +2457,7 @@
       "match_code": "briefing",
       "name_key": "cover.name.briefing",
       "contents": true,
+      "precedence": 50,
       "predicates": [
         {
           "path": "plan.brief_count",
@@ -2468,6 +2472,7 @@
       "match_code": "picture_lead",
       "name_key": "cover.name.picture-lead",
       "picture": true,
+      "precedence": 70,
       "predicates": [
         {
           "path": "plan.lead_picture",
@@ -2482,6 +2487,7 @@
       "match_code": "type_only",
       "name_key": "cover.name.type-only",
       "floor": true,
+      "precedence": 0,
       "predicates": []
     }
   ],

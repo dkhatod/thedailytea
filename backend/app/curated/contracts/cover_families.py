@@ -18,13 +18,18 @@ COVER_FILE = "styles/magazine/covers.json"
 
 
 class CoverFamily(CuratedModel):
-    """One cover the day may draw, in the order the style states it."""
+    """One cover the day may draw, with the floor that admits it and the rank it holds."""
 
     #: Cover ids keep their folio spelling (video-lead); no code branch depends on it.
     family_id: str = Field(pattern=r"^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)*$")
     lead_block: str = Field(min_length=1)
     match_code: str = Field(min_length=1)
     name_key: str = Field(min_length=1)
+    #: The editor's rank among the covers the day admits: the higher value wins. One
+    #: number per row states both its floor and its rank, so adding a family edits no look.
+    precedence: int = Field(
+        default=0, description="Higher wins; a tie falls to the Look's stated order."
+    )
     picture: bool = False
     list_rows: int | None = Field(default=None, ge=1)
     contents: bool = False

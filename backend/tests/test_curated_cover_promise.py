@@ -477,6 +477,8 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
         )
         assert groups & allowed, (name, layout.name, sorted(str(x) for x in groups))
         seen.add(layout.name)
-    # Amendment 13 §4 refuses `articles="preview"`; the -refetched-desks-preview
-    # family was the only type-led day, so only the sections display step remains.
-    assert seen == {"sections"}
+    # Two type-led shapes print a display step, so the fit-chosen headline step is not a
+    # plain-day luxury: the sections cover carries it, and the type-only cover does too
+    # (fullstory-16's opening step). The old pin named only the sections day because the
+    # day it came from was the only type-led one in the corpus then.
+    assert seen == {"sections", "type-only"}

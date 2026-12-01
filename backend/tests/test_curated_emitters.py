@@ -144,12 +144,50 @@ def test_a_narrow_family_emits_only_its_own_admissible_covers() -> None:
 
 
 def test_a_narrow_family_falls_back_to_the_days_own_covers() -> None:
-    """A `full` Look on a briefing day offers the house covers, with that family named."""
+    """A `full` Look on a day it cannot draw offers the house covers, with that family named.
+
+    D36's ruling moved the other half of this fixture: on heavy-14 the lead picture passes
+    its floor, so the picture leads (the next test). The fallback still answers a day whose
+    lead states no still.
+    """
     _, _, _, covers_for = _emitters()
-    plan, pool = _named_day("heavy-2026-11-14")
+    plan, pool = _named_day("live-2026-11-16")
     choices = covers_for(plan, {item.item_id: item for item in pool}, "full", load_style())
     assert next(choice.layout.name for choice in choices) == "briefing"
     assert {choice.reason.params["family"] for choice in choices} == {"cover"}
+
+
+def test_a_picture_that_passes_its_floor_takes_the_cover_from_the_briefing() -> None:
+    """D36/ruling 2: heavy-14 admits both covers; the lead picture wins and says so."""
+    _, _, _, covers_for = _emitters()
+    plan, pool = _named_day("heavy-2026-11-14")
+    choices = covers_for(plan, {item.item_id: item for item in pool}, "cover", load_style())
+    assert next(choice.layout.name for choice in choices) == "picture-lead"
+    assert choices[0].reason.params["family"] == "cover"
+
+
+def test_the_cover_precedence_is_a_row_so_the_picture_lead_outranks_the_briefing() -> None:
+    """Ruling 2: the rank is a row. Give the briefing the higher rank and it takes the cover.
+
+    The heavy day admits the briefing (11 briefs) and the picture lead (its own strong
+    still). The data ranks picture-lead above briefing, so the picture leads. Swap the two
+    numbers and the same plan chooses the briefing: the number decides, never the code's
+    order or the JSON document's.
+    """
+    _, _, _, covers_for = _emitters()
+    style = load_style()
+    plan, pool = _named_day("heavy-2026-11-14")
+    facts = {item.item_id: item for item in pool}
+    assert covers_for(plan, facts, "cover", style)[0].layout.name == "picture-lead"
+    swapped = style.model_copy(
+        update={
+            "cover_families": tuple(
+                one.model_copy(update={"precedence": 100}) if one.family_id == "briefing" else one
+                for one in style.cover_families
+            )
+        }
+    )
+    assert covers_for(plan, facts, "cover", swapped)[0].layout.name == "briefing"
 
 
 def test_a_short_feature_from_any_section_is_eligible_with_its_weight() -> None:

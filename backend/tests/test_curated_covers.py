@@ -91,8 +91,12 @@ def test_a_rundown_edition_gets_the_quiet_cover() -> None:
     assert first_cover(quiet, {}).name == "quiet"
 
 
-def test_a_news_heavy_day_gets_the_briefing_cover() -> None:
-    """A day of many briefs is a briefing: the cover prints the briefs themselves."""
+def test_a_news_heavy_day_with_a_strong_picture_gets_the_picture_cover() -> None:
+    """A day of many briefs whose lead picture passes its floor is led by the picture.
+
+    D36/ruling 2: a lead picture that passes its floor outranks the briefing. The briefing
+    becomes News' mosaic; the cover is not a list of what is inside when the day has art.
+    """
     plan = _with_lead()
     heavy = plan.model_copy(
         update={
@@ -101,11 +105,24 @@ def test_a_news_heavy_day_gets_the_briefing_cover() -> None:
             ]
         }
     )
-    assert first_cover(heavy, _lead(picture=True)).name == "briefing"
+    assert first_cover(heavy, _lead(picture=True)).name == "picture-lead"
+
+
+def test_a_news_heavy_day_without_a_strong_picture_gets_the_briefing_cover() -> None:
+    """The same day with a lead picture under its floor is a briefing: the type leads."""
+    plan = _with_lead()
+    heavy = plan.model_copy(
+        update={
+            "rundown": [
+                RundownGroup.model_construct(group_id="news", item_ids=[f"b{i}" for i in range(9)])
+            ]
+        }
+    )
+    assert first_cover(heavy, _lead()).name == "briefing"
 
 
 def test_a_paper_with_sections_gets_the_contents_cover() -> None:
-    """Desks print as light departments: the cover leads with where things are."""
+    """Desks print as light departments: with no dominating picture the cover lists them."""
     desk = DeskPlan.model_construct(desk_id="news", name="News", format="feature")
     plan = _with_lead().model_copy(
         update={
@@ -115,7 +132,21 @@ def test_a_paper_with_sections_gets_the_contents_cover() -> None:
             ]
         }
     )
-    assert first_cover(plan, _lead(picture=True)).name == "sections"
+    assert first_cover(plan, _lead()).name == "sections"
+
+
+def test_a_sections_day_with_a_dominating_picture_leads_with_the_picture() -> None:
+    """The same paper, its lead picture passing its floor: the picture outranks the list."""
+    desk = DeskPlan.model_construct(desk_id="news", name="News", format="feature")
+    plan = _with_lead().model_copy(
+        update={
+            "desks": [
+                desk,
+                DeskPlan.model_construct(desk_id="watch", name="Watching", format="watch_grid"),
+            ]
+        }
+    )
+    assert first_cover(plan, _lead(picture=True)).name == "picture-lead"
 
 
 _CORPUS_MARK = "the private corpus is not here"

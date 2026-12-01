@@ -1,9 +1,9 @@
 """The cover chooser: one typed rule per family, all of it style data.
 
 The style's `covers.json` states every family: the measured facts that admit it, the
-blocks that draw it and the word the folio prints. This module measures the day, tries
-the families in the Look's stated order and emits one typed reason for each choice.
-It holds no family table and no per-family branch.
+blocks that draw it, the word the folio prints and the rank the editor gives it. This module
+measures the day, keeps the families the day admits, ranks them by their stated precedence
+and emits one typed reason for each choice. It holds no family table and no per-family branch.
 """
 
 from __future__ import annotations
@@ -14,12 +14,11 @@ from dataclasses import dataclass
 from app.curated.contracts.common import Reason
 from app.curated.contracts.cover_families import CoverFamily
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate
+from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate, has_still
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 from app.curated.flow.blocks import aspect_of
-from app.curated.flow.desks import has_still
 
 #: The folio word for a rundown day comes from words.json, never from this module.
 CoverName = str
@@ -66,38 +65,39 @@ def covers_for(
     family: str | None,
     style: Style,
 ) -> tuple[CoverChoice, ...]:
-    """Every cover the day can draw, in the Look's stated order.
+    """Every cover the day can draw, strongest first, from the one group that answers it.
 
-    A narrow Look tries only its group; when none of its families can be drawn, the
-    whole-paper group is the fallback. A floor family is always admissible. Every
-    choice carries `layout.cover_admissible` with the typed code the style stated.
+    A narrow Look tries only its own group; when none of its families can be drawn, the
+    whole-paper group is the fallback. Within a group the rows are ranked by the
+    `precedence` each family states (higher wins), and a tie falls to the Look's own
+    stated order — never to a dict's iteration order and never to the row order of a
+    JSON document. A floor family is always admissible. Every choice carries
+    `layout.cover_admissible` with the typed code the style stated.
     """
     used = family or "cover"
     families = {one.family_id: one for one in style.cover_families}
-    order = style.look_families.get(used, style.look_families["cover"])
     measured = _measured(plan, facts)
-    found: dict[str, CoverChoice] = {}
 
-    def admit(name: str, from_group: str) -> None:
-        if name not in found and name in families:
-            row = families[name]
-            found[name] = CoverChoice(
-                row,
-                Reason(
-                    kind="layout",
-                    code="layout.cover_admissible",
-                    params={"name": name, "family": from_group, "match": row.match_code},
-                ),
+    def ranked(group: str) -> list[CoverChoice]:
+        """One group's admissible covers, by stated precedence then stated order."""
+        out: list[tuple[tuple[int, int], CoverChoice]] = []
+        for position, name in enumerate(style.look_families.get(group, ())):
+            row = families.get(name)
+            if row is None or not (row.floor or _admits(row, measured)):
+                continue
+            reason = Reason(
+                kind="layout",
+                code="layout.cover_admissible",
+                params={"name": name, "family": group, "match": row.match_code},
             )
+            out.append(((-row.precedence, position), CoverChoice(row, reason)))
+        out.sort(key=lambda one: one[0])
+        return [choice for _rank, choice in out]
 
-    for name in order:
-        if families[name].floor or _admits(families[name], measured):
-            admit(name, used)
-    if used != "cover" and not found:
-        for name in style.look_families["cover"]:
-            if families[name].floor or _admits(families[name], measured):
-                admit(name, "cover")
-    return tuple(found.values())
+    choices = ranked(used)
+    if used != "cover" and not choices:
+        choices = ranked("cover")
+    return tuple(choices)
 
 
 def _quiet_floor(style: Style) -> int | None:
