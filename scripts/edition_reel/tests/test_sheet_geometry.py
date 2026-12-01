@@ -19,7 +19,7 @@ SCRIPTS = EDITION_REEL.parent
 sys.path.insert(0, str(EDITION_REEL))
 sys.path.insert(0, str(SCRIPTS / "morning_review"))
 
-import build  # noqa: E402
+import build  # noqa: E402  # pyrefly: ignore[missing-import]  (scripts/morning_review is on sys.path above, not on pyrefly's search path)
 from sheet_geometry import page_crop, page_origins, sheet_pad  # noqa: E402
 
 #: The shooter's own manifest for the A4 sheet (shoot.mjs states no pad: it is measured).
