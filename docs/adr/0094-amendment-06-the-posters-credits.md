@@ -1,6 +1,6 @@
 # ADR-0094 amendment 06: a poster's credits are stated, and the keyless source states none
 
-- **Status:** **draft** from the PICTURE SOURCING lane, sources set S1. Gated: `backend/app/curated/`
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: **draft** from the PICTURE SOURCING lane, sources set S1. Gated: `backend/app/curated/`
   and `backend/app/plugins/` are gated doc triggers; `docs/` is gated. A human merges it with the code.
 - **Date:** 2026-12-01
 - **Deciders:** agent (the measures and their falsifiers); owner for the poster rung (B1), which prints

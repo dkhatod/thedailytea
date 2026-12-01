@@ -1,6 +1,6 @@
 # ADR-0088 amendment 33 — the edition's own Mincho, and the house's furniture hand
 
-**Status:** drafted for a human to merge with the code (gated path `backend/app/curated/`).
+**Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: drafted for a human to merge with the code (gated path `backend/app/curated/`).
 **Amends:** ADR-0088 (§8 type, §1 the house hand), amendment 31 (the faces and the mood).
 **Base:** `3b96bbec` (`lane/integration`), branch `lane/foundations`.
 

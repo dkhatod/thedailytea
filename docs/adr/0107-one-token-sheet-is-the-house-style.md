@@ -1,6 +1,6 @@
 # ADR-0107: one token sheet is the house style
 
-- **Status:** Draft (24 Nov 2026, Craft1b lane, completed by Craft1c for OakNova). The ADR is the
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: Draft (24 Nov 2026, Craft1b lane, completed by Craft1c for OakNova). The ADR is the
   `gated` doc for the `backend/app/curated/` diff; a human merges it with the code.
 - **Date:** 2026-11-24
 - **Deciders:** owner (decisions 74, 77, 91 and 95; ADRs 0088, 0101, 0102)

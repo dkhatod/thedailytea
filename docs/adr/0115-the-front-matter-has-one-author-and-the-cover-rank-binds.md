@@ -1,6 +1,6 @@
 # ADR-0115: the front matter's numbers have one author, and the cover's rank binds
 
-- **Status:** proposed
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed
 - **Date:** 2026-12-01
 - **Deciders:** manager (gate 22), on D36, D40, D45
 - **Related:** ADR-0088 (the curated engine's contracts), ADR-0111 (a grid is a row),

@@ -1,6 +1,6 @@
 # ADR-0010 amendment 02: a figure keeps its caption, and a body picture states where it sits
 
-- **Status:** **draft** from the PICTURE SOURCING build (C1). Gated: `backend/app/plugins/`,
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: **draft** from the PICTURE SOURCING build (C1). Gated: `backend/app/plugins/`,
   `backend/app/curated/` and `docs/` are gated doc triggers (`harness/harness.toml`). A human
   merges it with the code.
 - **Date:** 2026-12-01

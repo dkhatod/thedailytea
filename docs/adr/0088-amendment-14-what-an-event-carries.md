@@ -1,6 +1,6 @@
 # ADR-0088 amendment 14: what an event carries
 
-- **Status:** Proposed (TASK-DK0489, DESIGN APPROVED 28 November 2026; a human merges it with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: Proposed (TASK-DK0489, DESIGN APPROVED 28 November 2026; a human merges it with the code)
 - **Date:** 2026-11-28
 - **Related:** ADR-0037 (event time axis), ADR-0088 §8, ADR-0094 (pictures state their pixels), ADR-0097 (non-article facts and forms), TASK-DK0489
 

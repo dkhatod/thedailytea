@@ -1,6 +1,6 @@
 # ADR-0088 amendment 19: a form contributes pages to the paper
 
-**Status:** draft (S6 READING FRONT). A human merges this with the seam change.
+**Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: draft (S6 READING FRONT). A human merges this with the seam change.
 
 ## Context
 

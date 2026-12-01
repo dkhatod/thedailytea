@@ -1,6 +1,6 @@
 # ADR-0088 amendment 22 — one picture fact family
 
-Status: draft from the PICTURE FACTS build, steps 1–3. Gated: a human merges it with the
+Status: accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: draft from the PICTURE FACTS build, steps 1–3. Gated: a human merges it with the
 code. Does not yet grant a merge of a reserved seam.
 
 ## Decision

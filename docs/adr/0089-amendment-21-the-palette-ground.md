@@ -1,6 +1,6 @@
 # ADR-0089 amendment 21 — the measured picture palette and the ordered ground
 
-Status: proposed with the ANIME LOOK round-2 patch. Supersedes nothing; adds to ADR-0088
+Status: accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed with the ANIME LOOK round-2 patch. Supersedes nothing; adds to ADR-0088
 amendment 18.
 
 ## Decision

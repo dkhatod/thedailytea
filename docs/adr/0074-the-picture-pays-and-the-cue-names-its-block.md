@@ -8,7 +8,7 @@
 > [ADR-0075 amendment 03](0075-amendment-03-image-repeats.md); its implementation is pending.
 > This notice does not change the status of this ADR's other decisions.
 
-- **Status:** proposed — needs the owner's acceptance with the code it describes.
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed — needs the owner's acceptance with the code it describes.
 - **Date:** 2027-01 (S2, after the S1 review's second pass).
 - **Deciders:** the owner (acceptance; Q20 and Q21 in `harness-local/answers.md`), the slice pass
   that found the pair.

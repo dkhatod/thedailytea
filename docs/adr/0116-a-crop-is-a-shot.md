@@ -1,6 +1,6 @@
 # ADR-0116: A crop is a shot the picture offers, not a box the layout forces
 
-- **Status:** proposed by the manager (1 Dec 2026; DECISIONS-LOG D78); for the owner to accept.
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed by the manager (1 Dec 2026; DECISIONS-LOG D78); for the owner to accept.
 - **Date:** 2026-12-01
 - **Deciders:** owner ("crops as a dynamic way to showcase images … with the upscaler … jaw-dropping"), art director
 - **Related:** `docs/art-direction.md` §9 (camera shots from one picture), ADR-0113 (treatments are entries), ADR-0114 (forms

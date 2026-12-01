@@ -1,6 +1,6 @@
 # ADR-0100 amendment 01: section defaults, their prices and their rows are style
 
-- **Status:** proposed (drafted with the code; a human merges it)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (drafted with the code; a human merges it)
 - **Date:** 2026-11-30
 - **Amends:** ADR-0100 (`docs/adr/0100-sections-are-records.md`) §3, §4, §8
 - **Related:** ADR-0088 amendment 23 (one form route seam), ADR-0088 amendment 30 (one row

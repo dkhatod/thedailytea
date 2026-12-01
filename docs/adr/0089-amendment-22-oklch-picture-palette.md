@@ -1,6 +1,6 @@
 # ADR-0089 amendment 22 — the OKLCH picture palette, quiet map and value weight
 
-Status: draft from the PICTURE FACTS build, steps 1–3. Gated: a human merges it with the
+Status: accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: draft from the PICTURE FACTS build, steps 1–3. Gated: a human merges it with the
 code. Supersedes amendment 19/21's four-key palette at the merge point.
 
 ## Decision

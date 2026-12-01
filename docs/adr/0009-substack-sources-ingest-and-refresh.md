@@ -1,6 +1,6 @@
 # ADR-0009: Substack sources, the fetch layer, ingest, and refresh-before-compose
 
-- **Status:** proposed; "a Substack is an `rss` source" is superseded by
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed; "a Substack is an `rss` source" is superseded by
   ADR-0043 (Substack has its own `substack` plugin). The fetch layer, ingest
   and refresh-before-compose decisions stand.
 - **Date:** 2026-10-12

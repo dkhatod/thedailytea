@@ -1,6 +1,6 @@
 # ADR-0088 amendment 17: every placed picture states its scale
 
-- **Status:** Draft (owner approved the design and option A, 2026-11-28; a human merges this with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: Draft (owner approved the design and option A, 2026-11-28; a human merges this with the code)
 - **Date:** 2026-11-28
 - **Deciders:** the owner
 - **Related:** ADR-0088 amendments 11 and 15 (one art authority), ADR-0090 (byte proxy),

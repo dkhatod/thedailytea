@@ -1,6 +1,6 @@
 # ADR-0088 amendment 30: one row language for claims, and what a row may read
 
-- **Status:** proposed (drafted with the code; a human merges it)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (drafted with the code; a human merges it)
 - **Date:** 2026-11-30
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 23
   (one form route seam)

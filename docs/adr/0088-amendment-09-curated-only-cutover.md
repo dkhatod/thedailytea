@@ -1,6 +1,6 @@
 # ADR-0088 amendment 09: make curated the only composition engine
 
-- **Status:** draft; requires owner review and acceptance before implementation
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: draft; requires owner review and acceptance before implementation
 - **Date:** 2026-11-20
 - **Deciders:** the owner
 - **Related:** ADR-0088 amendment 07, ADR-0089, TASK-DK0434, TASK-DK0442

@@ -4,7 +4,7 @@
 > It governs the previous composition direction. A new ADR for the curated-edition engine
 > will supersede it. Its stated status below is historical.
 
-- **Status:** proposed, amended 2026-11-09 (needs owner approval)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed, amended 2026-11-09 (needs owner approval)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** ADR-0051 (ceiling loss), ADR-0064 (a voice is judged by its reasons),

@@ -4,7 +4,7 @@
 > It governs the previous composition direction. A new ADR for the curated-edition engine
 > will supersede it. Its stated status below is historical.
 
-- **Status:** proposed
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed
 - **Date:** 2026-11-02
 - **Task:** TASK-DK0123
 - **Touches:** `backend/app/composition/` (`walk.py`, `plan.py`),

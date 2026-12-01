@@ -1,6 +1,6 @@
 # ADR-0088 amendment 10: the edited paper
 
-- **Status:** proposed (the owner delegated these calls on 21 November 2026; the owner
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (the owner delegated these calls on 21 November 2026; the owner
   merges each part with the code that implements it)
 - **Date:** 2026-11-21
 - **Deciders:** the owner, on the agent's recommendation

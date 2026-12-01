@@ -1,6 +1,6 @@
 # ADR-0094 amendment 04: a picture may be enlarged, and must still earn its size
 
-- **Status:** Draft (owner chose a local upscaler over a new picture source, 1 December 2026; a
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: Draft (owner chose a local upscaler over a new picture source, 1 December 2026; a
   human merges this with the code)
 - **Date:** 2026-12-01
 - **Deciders:** the owner

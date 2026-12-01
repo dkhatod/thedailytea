@@ -1,6 +1,6 @@
 # ADR-0088 amendment 18: the art ground and one franchise identity
 
-- **Status:** Draft (owner approved Q1=A, Q2=A, Q3=A; a human merges this with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: Draft (owner approved Q1=A, Q2=A, Q3=A; a human merges this with the code)
 - **Date:** 2026-11-28
 - **Deciders:** the owner; manager ruling 2026-11-28
 - **Related:** amendment 15 (one art authority), amendment 17 (pictures state their

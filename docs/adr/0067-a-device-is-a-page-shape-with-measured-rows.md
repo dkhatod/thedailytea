@@ -4,7 +4,7 @@
 > It governs the previous composition direction. A new ADR for the curated-edition engine
 > will supersede it. Its stated status below is historical.
 
-- **Status:** proposed (needs owner approval; drafted from the direction study of 2026-11-09).
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (needs owner approval; drafted from the direction study of 2026-11-09).
   **Deliberately unrefined:** it stays at this level until a chosen direction demonstrates
   which measured primitive is actually needed, and how content, background, crop and
   overlap are accounted for. Do not implement from this draft.

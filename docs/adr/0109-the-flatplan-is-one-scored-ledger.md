@@ -1,6 +1,6 @@
 # ADR-0109: The flatplan is one scored ledger
 
-- **Status:** proposed (owner accepted the rule, 2026-11-29; human merges this text)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (owner accepted the rule, 2026-11-29; human merges this text)
 - **Date:** 2026-11-30
 - **Deciders:** Dhruv Khatod (owner), the Score lane
 - **Related:** TASK-DK0503, ADR-0088 amendments 10, 11, 15 and 16 draft, ADR-0101 §5,

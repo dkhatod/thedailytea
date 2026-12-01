@@ -1,5 +1,5 @@
 # ADR-0088 amendment 06: a page is a staged grammar, and the reader's path is law
-- **Status:** proposed (a draft — the owner merges it with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (a draft — the owner merges it with the code)
 - **Deciders:** the owner
 - **Related:** ADR-0088 (the curated engine), ADR-0088 amendment 05 (the crowned cast, and the
   stated-not-failed precedent), `docs/curated-edition-design.md` §12.4 (space and the heft law),

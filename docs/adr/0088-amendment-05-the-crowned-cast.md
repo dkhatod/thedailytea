@@ -1,6 +1,6 @@
 # ADR-0088 amendment 05: a cast of equals is answered by a crown the rank must buy
 
-- **Status:** proposed (a draft — the owner merges it with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (a draft — the owner merges it with the code)
 - **Deciders:** the owner
 - **Related:** ADR-0088 (the curated engine), `docs/curated-edition-design.md` §15 (the spread
   grammar and its judges), `backend/app/curated/critic/piece.py` (`equals`),
