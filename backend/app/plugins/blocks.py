@@ -12,6 +12,11 @@ link is not a verdict, so nothing here scores or excludes a block.
 
 `html.parser` is lenient: real feed bodies are not well-formed XML (a live Substack
 post fails ElementTree on a bare `&`). No network, no database, stdlib only.
+
+A `<figure>` keeps its own picture and its own words: the first `<img>` inside it carries the
+first `<figcaption>`'s text as `figcaption`, and that text is not a paragraph. The SDK decides
+nothing about what the words are (a credit is the facts layer's rule), and `figcaption` is not
+the burned-in band a decode measures (`caption` on a picture).
 """
 
 from __future__ import annotations
@@ -51,14 +56,23 @@ class _BlockBuilder(HTMLParser):
         self._href: str | None = None
         self._link_text: list[str] = []
         self._list_links: list[dict[str, object]] = []
+        # A figure keeps its own picture and its own words: the first image inside it and the
+        # first figcaption's text. The text is the figure's caption, not the burned-in band a
+        # decode measures (`caption` on a picture), so it travels under its own name.
+        self._figures: list[dict[str, object]] = []
+        self._caption: list[str] | None = None
 
     def handle_data(self, data: str) -> None:
-        if not self._skip:
-            self._text.append(data)
-            if self._href is not None:
-                self._link_text.append(data)
-            if self._bold:
-                self._bold_chars += len(data)
+        if self._skip:
+            return
+        if self._caption is not None:
+            self._caption.append(data)
+            return
+        self._text.append(data)
+        if self._href is not None:
+            self._link_text.append(data)
+        if self._bold:
+            self._bold_chars += len(data)
 
     def _close_anchor(self) -> None:
         """Record the open anchor, if any, as evidence for the block being built.
@@ -158,6 +172,23 @@ class _BlockBuilder(HTMLParser):
             return
         self.blocks.append(self._linked({"kind": "paragraph", "text": text}))
 
+    def _close_caption(self) -> None:
+        """Keep the figcaption's words on the figure; they are not a paragraph."""
+        if self._caption is None:
+            return
+        text = " ".join("".join(self._caption).split())
+        self._caption = None
+        if text and self._figures and self._figures[-1]["caption"] is None:
+            self._figures[-1]["caption"] = text
+
+    def _close_figure(self) -> None:
+        """Give the figure's first picture its caption, whichever came first."""
+        frame = self._figures.pop()
+        image = frame["image"]
+        caption = frame["caption"]
+        if isinstance(image, dict) and isinstance(caption, str):
+            image["figcaption"] = caption
+
     @staticmethod
     def _is_subhead(text: str, bold_chars: int) -> bool:
         """Whether a paragraph is really a section title.
@@ -178,6 +209,15 @@ class _BlockBuilder(HTMLParser):
             return
         if self._skip:
             return
+        if tag == "figure":
+            self._flush()
+            self._figures.append({"image": None, "caption": None})
+            return
+        if tag == "figcaption":
+            if self._figures:
+                self._flush()
+                self._caption = []
+            return
         if tag == "img":
             self._flush()
             values = dict(attrs)
@@ -190,6 +230,8 @@ class _BlockBuilder(HTMLParser):
                 if stated is not None:
                     block["width"], block["height"] = stated
                 self.blocks.append(block)
+                if self._figures and self._figures[-1]["image"] is None:
+                    self._figures[-1]["image"] = block
             return
         if tag in ("ul", "ol"):
             self._flush()
@@ -225,13 +267,21 @@ class _BlockBuilder(HTMLParser):
             return
         if tag in ("p", "br"):
             self._flush()
-        # div, section, article, span, figure, ... are transparent.
+        # div, section, article, span, ... are transparent.
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ("script", "style"):
             self._skip = max(0, self._skip - 1)
             return
         if self._skip:
+            return
+        if tag == "figcaption":
+            self._close_caption()
+            return
+        if tag == "figure":
+            self._close_caption()
+            if self._figures:
+                self._close_figure()
             return
         if tag in ("ul", "ol"):
             self._flush()

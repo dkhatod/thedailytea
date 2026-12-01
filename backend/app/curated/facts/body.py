@@ -78,6 +78,7 @@ from .clean import (
     promotion_kind,
     prose,
     rail_tail,
+    readable,
     readme_widget,
     widget_kind,
 )
@@ -924,7 +925,9 @@ def _one_block(entry: object) -> BodyBlock | None:
         picture = _picture(entry)
         if picture is None:
             return None
-        return BodyBlock(kind=kind, picture=picture, words=0)
+        stated = entry.get("figcaption")
+        caption = readable(stated) if isinstance(stated, str) and stated.strip() else None
+        return BodyBlock(kind=kind, picture=picture, words=0, caption=caption)
     text = prose(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
     items = [prose(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)
@@ -940,7 +943,11 @@ def _one_block(entry: object) -> BodyBlock | None:
 
 
 def _picture(entry: dict[str, Any]) -> Picture | None:
-    """A body picture, sized only where its URL states a size, its caption made printable."""
+    """A body picture, sized only where its URL states a size, its caption made printable.
+
+    A body picture is measured like a lead: the decode's record travels with the block
+    (`picture_facts`), so the frame, the subjects and the palette reach the page.
+    """
     return sized(
         url=entry.get("url"),
         credit=entry.get("credit"),
@@ -961,6 +968,7 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         caption=entry.get("caption"),
         caption_top=entry.get("caption_top"),
         subject=entry.get("subject"),
+        picture_facts=entry.get("picture_facts"),
     )
 
 

@@ -439,12 +439,17 @@ def shape_of(capacity: PictureCapacity) -> PictureShape:
     )
 
 
-def _frame_size(capacity: PictureCapacity) -> tuple[int | None, int | None]:
+def content_size(capacity: PictureCapacity) -> tuple[int | None, int | None]:
     """The content's pixel size: the file's own size, trimmed to the frame box a decode measured.
 
     A 320x180 file that is a pillarboxed short holds a 100x180 portrait: the paper's aspect, its
-    band and its crop all come from the frame, never from the file's edges.
+    band, its crop and the rung it earns all come from the frame, never from the file's edges.
     """
+    return _frame_size(capacity)
+
+
+def _frame_size(capacity: PictureCapacity) -> tuple[int | None, int | None]:
+    """The content's pixel size; `content_size` is the reader the size ladder calls."""
     width, height = capacity.px_w, capacity.px_h
     if capacity.frame is None or not width or not height:
         return width, height

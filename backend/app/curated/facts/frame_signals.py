@@ -35,10 +35,16 @@ WIDGET_MAX_WORDS = 24
 _URL = re.compile(r"\S+://\S+")
 
 
+#: The words a page puts before a picture's credit. One list, read by the credit that stands
+#: alone under a picture (`credit_only`) and by the credit a figure's caption states.
+CREDIT_WORDS = (
+    r"(?:image|images|photograph|photographs|photo|photos|illustration|illustrations"
+    r"|credit|credits|video|getty images?)"
+)
+
 #: A credit that stands alone under a picture: the page's attribution, not a sentence.
 _CREDIT = re.compile(
-    r"^(?:image|images|photograph|photographs|photo|photos|illustration|illustrations"
-    r"|credit|credits|video|getty images?)\s*[:\-\u2013\u2014]\s*\S",
+    rf"^{CREDIT_WORDS}\s*[:\-\u2013\u2014]\s*\S",
     re.IGNORECASE,
 )
 

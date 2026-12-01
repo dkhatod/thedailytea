@@ -25,7 +25,9 @@ from .picture_facts import (
     PictureCapacity,
     PictureFacts,
     PicturePalette,
+    UnmeasuredReason,
     facts_for,
+    of,
     shape_of,
     unmeasured,
 )
@@ -251,11 +253,39 @@ class Picture(CuratedModel):
         return MIN_PICTURE_PX
 
 
+class BodyPicture(CuratedModel):
+    """One picture in a story's body, with the words a page prints beside it.
+
+    The record reads the picture's own facts (`of(picture)`); it states no second measurement.
+    A body picture that repeats the lead or an earlier copy, and a refused one, is not here:
+    the body's own edits state that, so one rule decides what prints (`docs/picture-facts.md`).
+    """
+
+    picture: Picture
+    caption: str | None = Field(
+        default=None, description="The figure's words with the credit removed."
+    )
+    credit: str | None = Field(
+        default=None, description="The credit the caption states, without its label."
+    )
+    position: int = Field(ge=0, description="The picture block's index in the story body.")
+    dedupe_key: str = Field(
+        min_length=1,
+        description="One photograph's identity, without its size token (a CDN's two sizes agree).",
+    )
+
+    @property
+    def unmeasured_reason(self) -> UnmeasuredReason | None:
+        """Why the picture states no pixels: a cost decision, a read already spent, or absence."""
+        return of(self.picture).affordance.unmeasured_reason
+
+
 class BodyBlock(CuratedModel):
     """One block of a source's body, in the source's order.
 
     A quote keeps its attribution. A heading keeps its level. A list keeps its
-    items. A picture block keeps its own picture.
+    items. A picture block keeps its own picture and, when the source wrote one,
+    the figure's caption beside it.
     """
 
     kind: BlockKind
@@ -264,6 +294,10 @@ class BodyBlock(CuratedModel):
     level: int | None = Field(default=None, ge=1, le=6)
     items: list[str] = Field(default_factory=list)
     picture: Picture | None = None
+    caption: str | None = Field(
+        default=None,
+        description="A figure's own words beside its picture, as the source wrote them.",
+    )
     words: int | None = Field(
         default=None,
         ge=0,
@@ -294,4 +328,6 @@ class BodyBlock(CuratedModel):
             raise ValueError(f"only a list block carries items, not a {self.kind}")
         if self.kind != "quote" and self.by is not None:
             raise ValueError("only a quote block carries an attribution")
+        if self.kind != "image" and self.caption is not None:
+            raise ValueError(f"only an image block carries a caption, not a {self.kind}")
         return self
