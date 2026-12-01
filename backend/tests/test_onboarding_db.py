@@ -44,13 +44,17 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     assert isinstance(result["job_id"], int)
 
     profile = (
-        await session.execute(
-            text(
-                "SELECT user_id, layout, schedule, next_compose_at FROM profiles WHERE id = :p"
-            ),
-            {"p": profile_id},
+        (
+            await session.execute(
+                text(
+                    "SELECT user_id, layout, schedule, next_compose_at FROM profiles WHERE id = :p"
+                ),
+                {"p": profile_id},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert profile["user_id"] == user_id
     # The scheduler owns the slot from here on (TASK-U0003): the paper starts
     # with its next one, not NULL.
@@ -240,3 +244,40 @@ async def test_a_source_added_during_setup_is_in_the_paper_that_gets_built(
 
 async def test_setup_paper_requires_authentication(api: httpx.AsyncClient) -> None:
     assert (await api.get("/v1/onboarding/paper")).status_code == 401
+
+
+async def test_a_schedule_chosen_during_setup_survives_opening_setup_again(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    """Issue 109: setup has a delivery step, so reopening it must not reset the schedule."""
+    await sign_up(api, users)
+    profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
+    chosen = await api.put(
+        f"/v1/profiles/{profile_id}/schedule", json={"days": [6, 7], "time": "09:30"}
+    )
+    assert chosen.status_code == 200, chosen.text
+
+    assert (await api.get("/v1/onboarding/paper")).status_code == 200
+    assert (await api.post("/v1/onboarding", json={"skip_setup": True})).status_code == 202
+
+    schedule = (await api.get(f"/v1/profiles/{profile_id}/schedule")).json()
+    assert (schedule["days"], schedule["time"]) == ([6, 7], "09:30")
+
+
+async def test_a_bare_paper_made_before_setup_is_still_brought_onto_the_default(
+    api: httpx.AsyncClient, session: AsyncSession, users: list[str]
+) -> None:
+    """A paper the old stand-in made, with no sources yet, is reset once when setup opens."""
+    user_id = await sign_up(api, users)
+    bare = (await api.get("/v1/profiles/default")).json()["id"]
+    await session.execute(
+        text("UPDATE profiles SET name = 'Untitled' WHERE id = :p AND user_id = :u"),
+        {"p": bare, "u": user_id},
+    )
+    await session.commit()
+
+    opened = (await api.get("/v1/onboarding/paper")).json()
+    assert opened["profile_id"] == bare
+    name = await session.execute(text("SELECT name FROM profiles WHERE id = :p"), {"p": bare})
+    assert name.scalar_one() == "My paper"
+    assert len(await _source_names(api, bare)) == 6

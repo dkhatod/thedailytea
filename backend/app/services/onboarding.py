@@ -40,6 +40,10 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
     The starter set is followed once, when the paper has never had a source:
     a source the user later removes stays removed, and a user who already
     follows something is not given the six on top. The caller commits.
+
+    The paper is brought onto the default name, layout and schedule only while
+    it has never had a source, i.e. once. Setup then lets the user change the
+    schedule, and opening setup again must not put it back (issue 109).
     """
     user = await session.execute(
         text("SELECT timezone, onboarded_at FROM users WHERE id = :u FOR UPDATE"),
@@ -50,10 +54,11 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
         raise ValueError("user not found")
 
     profiles = ProfileRepository(session, user_id=user_id)
+    sources = SourceRepository(session, user_id=user_id)
     profile = await profiles.first()
     if profile is None:
         profile = await get_or_create_default(session, user_id=user_id)
-    elif account["onboarded_at"] is None:
+    elif account["onboarded_at"] is None and not await sources.ever_linked(profile.id):
         schedule = default_schedule(account["timezone"])
         # A default paper may have been created by the old stand-in before the
         # user reaches onboarding. Bring that unconfigured paper onto the preset.
@@ -73,7 +78,6 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
             },
         )
 
-    sources = SourceRepository(session, user_id=user_id)
     if account["onboarded_at"] is None and not await sources.ever_linked(profile.id):
         for source in STARTER_SOURCES:
             await add_substack(
