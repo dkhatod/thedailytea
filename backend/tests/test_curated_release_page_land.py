@@ -8,8 +8,8 @@ from app.curated.contracts.facts import Entry, Length
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
 from app.curated.flow.composition_effects import compile_effects
-from app.curated.flow.form_primitives import _credit, _text
 from app.curated.flow.continuation import with_continuation
+from app.curated.flow.form_primitives import _credit, _text
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_form_fixtures import DIRECTION
