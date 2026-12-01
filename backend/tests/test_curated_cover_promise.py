@@ -3,6 +3,11 @@
 The reader's first page is not a contents list in larger type. These tests read the
 primitives the cover actually draws, so a rule that only changes the plan cannot pass.
 Corpus assertions use ids and facts read at run time; no source text is stored here.
+
+Slow, measured 30 November: this module composes captured days from scratch rather than
+reading the station cache, and one warm run costs 133 s (single process, warm corpus).
+It runs under `make verify-full` until its fixtures read `real_cache.build_real_bundles`.
+
 """
 
 from __future__ import annotations
@@ -36,6 +41,8 @@ from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_covers import first_cover
 from tests.test_curated_critic_fixture import editorial_of, facts_of, page, picture, text
+
+pytestmark = pytest.mark.slow
 
 
 def _plan_with_desks() -> EditorialPlan:

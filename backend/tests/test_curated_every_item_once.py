@@ -3,6 +3,11 @@
 The editorial plan names every item the edition holds; the critic's `once` reads the page plan
 and says which one is missing, printed twice or foreign. A lost item is the one thing the
 engine must never do (the owner, 17 November), so this is the guard over the whole corpus.
+
+Slow, measured 30 November: this module composes captured days from scratch rather than
+reading the station cache, and one warm run costs 110 s (single process, warm corpus).
+It runs under `make verify-full` until its fixtures read `real_cache.build_real_bundles`.
+
 """
 
 from __future__ import annotations
@@ -17,6 +22,8 @@ from app.curated.dev.review import CORPUS, _real_days
 from app.curated.flow import compose
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+pytestmark = pytest.mark.slow
 
 STYLE = load_style()
 

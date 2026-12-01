@@ -1,11 +1,12 @@
-"""The fast suite in one pass without `-x`: every failure, one line per test file.
+"""The fast suite in one pass without `-x`: one line per test FILE, as each file ends.
 
-`make verify-fast` stops at the first red test, so a red tree reports one failure and
-hides the rest. This target runs the same pytest command in file chunks, keeps one JUnit
-file per chunk, and prints a tally per test file, so a lane sees the whole list in one run.
+`make verify-fast` stops at the first red test, so a red tree reports one failure and hides
+the rest. This target runs the same pytest command **one process per test file**, several at
+a time, and prints a file's line the moment its process ends: a slow or hanging file costs
+its own line, never the whole report. Each run keeps its JUnit, so the evidence survives.
 
-Usage: `make verify-tally` (optionally `CHUNKS=<n>`), or
-`uv run python scripts/verify_tally.py --chunks 4`.
+Usage: `make verify-tally` (optionally `JOBS=<n>`), or
+`uv run python scripts/verify_tally.py --jobs 6`.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import threading
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +27,9 @@ OUT = ROOT / ".cache" / "verify-tally"
 TREES = ("backend/tests", "harness/tests", "scripts/edition_reel/tests")
 
 #: The verify-fast pytest flags, minus `-x`: the point is to keep going.
-PYTEST_FLAGS = ("-q", "-m", "not slow", "-n", "auto", "--dist", "loadfile", "-p", "no:randomly")
+PYTEST_FLAGS = ("-q", "-m", "not slow", "-p", "no:randomly")
+
+PRINT = threading.Lock()
 
 
 def test_files() -> list[str]:
@@ -37,65 +42,52 @@ def test_files() -> list[str]:
     return found
 
 
-def chunks(items: Sequence[str], size: int) -> Iterable[Sequence[str]]:
-    """Fixed-size slices, so one slow file cannot starve the rest of a chunk."""
-    for start in range(0, len(items), size):
-        yield items[start : start + size]
-
-
-def run(chunk: Sequence[str], index: int) -> Path:
-    """Run one chunk and return its JUnit file; a red chunk is a result, not a stop."""
-    report = OUT / f"chunk-{index}.xml"
-    command = [
-        "uv",
-        "run",
-        "pytest",
-        *chunk,
-        *PYTEST_FLAGS,
-        f"--junitxml={report}",
-    ]
+def run(one: str, index: int) -> Path:
+    """Run one test file in its own process and return its JUnit file."""
+    report = OUT / f"{index:03d}-{Path(one).stem}.xml"
+    command = ["uv", "run", "pytest", one, *PYTEST_FLAGS, f"--junitxml={report}"]
     subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603 - a fixed command
     return report
 
 
-def tally(report: Path) -> dict[str, list[float]]:
-    """`path -> [passed, failed, seconds]`, read from one JUnit file."""
-    counts: dict[str, list[float]] = {}
+def tally(report: Path) -> tuple[float, float, float]:
+    """`(passed, failed, seconds)` from one JUnit file."""
+    passed = failed = seconds = 0.0
     if not report.is_file():
-        return counts
+        return passed, failed, seconds
     # Our own pytest wrote this file a moment ago; it is not untrusted input.
     for case in ET.parse(report).iter("testcase"):  # noqa: S314
-        name = case.get("classname", "").replace(".", "/") + ".py"
-        line = counts.setdefault(name, [0, 0, 0.0])
-        line[2] += float(case.get("time") or 0.0)
+        seconds += float(case.get("time") or 0.0)
         if any(child.tag in ("failure", "error") for child in case):
-            line[1] += 1
+            failed += 1
         elif not any(child.tag == "skipped" for child in case):
-            line[0] += 1
-    return counts
+            passed += 1
+    return passed, failed, seconds
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chunks", type=int, default=4, help="how many pytest runs")
+    parser.add_argument("--jobs", type=int, default=6, help="how many files run at once")
     args = parser.parse_args(argv)
     files = test_files()
     if not files:
         print("verify-tally: no test files found", file=sys.stderr)
         return 2
     OUT.mkdir(parents=True, exist_ok=True)
-    size = -(-len(files) // max(args.chunks, 1))
-    totals = [0, 0, 0.0]
-    for index, chunk in enumerate(chunks(files, size)):
-        for name, (passed, failed, seconds) in sorted(
-            tally(run(chunk, index)).items(), key=lambda pair: -pair[1][2]
-        ):
-            print(f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {name}")
-            totals[0] += passed
-            totals[1] += failed
-            totals[2] += seconds
+    totals = [0.0, 0.0, 0.0]
+    with ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
+        running = {pool.submit(run, one, index): one for index, one in enumerate(files)}
+        for done in as_completed(running):
+            one = running[done]
+            passed, failed, seconds = tally(done.result())
+            with PRINT:
+                print(f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {one}")
+                totals[0] += passed
+                totals[1] += failed
+                totals[2] += seconds
     print(
-        f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  TOTAL ({len(files)} files)"
+        f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  "
+        f"TOTAL ({len(files)} files, {args.jobs} at a time)"
     )
     return 0 if totals[1] == 0 else 1
 

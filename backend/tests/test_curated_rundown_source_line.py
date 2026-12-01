@@ -2,15 +2,24 @@
 
 Moved from `test_curated_furniture.py` (size budget) when r11 Clean changed the source line
 to the stated name or literal domain (ADR-0088 amendment 10 §8).
+
+Slow, measured 30 November: this module composes captured days from scratch rather than
+reading the station cache, and one warm run costs 220 s (single process, warm corpus).
+It runs under `make verify-full` until its fixtures read `real_cache.build_real_bundles`.
+
 """
 
 from __future__ import annotations
+
+import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.flow.book import cuts_for
 from app.curated.flow.source_lines import merged_more_entries
 from app.curated.styles import load_style
+
+pytestmark = pytest.mark.slow
 
 
 def _live_panel() -> tuple[str, EditorialPlan, dict[str, ItemFacts]]:
