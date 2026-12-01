@@ -297,6 +297,11 @@ def page_sentence(text: str) -> bool:
     The stock phrases a feed prints around an article and a rights line convict a sentence
     wherever it stands. A sentence is never convicted by the paragraph-opening rules: the
     writer's own words can open like a menu ("Share is broken") and are still a sentence.
+    Neither is a sentence that reads like the page's pointer (`pointer_line`): that rule is
+    the whole paragraph's, because the page prints its pointer as a line of its own, while
+    a writer teases the reader *inside* a paragraph -- "Read more about both happenings in
+    Prestige Junkie this week" is The Ankler's own sentence, and cutting it lost the
+    writer's words on eight items of the 1 December night.
     """
     flat = " ".join(text.split())
     low = flat.casefold()

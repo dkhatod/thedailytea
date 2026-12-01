@@ -25,6 +25,7 @@ from app.curated.facts.body import (
     without_furniture,
 )
 from app.curated.facts.body_chrome import page_chrome
+from app.curated.facts.body_summary import BRIEF_LABELS
 from tests.curated_editor_fixtures import legacy_picture
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -453,3 +454,117 @@ def test_a_caption_printed_twice_is_not_rescued_by_a_cut() -> None:
     )
     block = f"{caption} Credit: Mercedes-Benz {caption} Credit: Mercedes-Benz Text settings"
     assert _printed_paragraphs([_paragraph(block)]) == []
+
+
+# --- the page's pointer to the rest of the story (BRIEF-FX2 §1) -------------------
+#
+# A feed that carries a teaser prints the last line as the page's own instruction to
+# leave ("Read the full story at The Verge."). It is a whole paragraph, one sentence, so
+# the excising cut (`facts.chrome_cut._page_sentence`) never examined it: it needs a
+# second sentence to have something left. 11 paragraphs a day printed it on each of the
+# four measured nights.
+
+#: The pointer as the four nights state it, one shape.
+POINTER = "Read the full story at The Verge."
+
+#: A writer's paragraph that *mentions* a pointer label inside real prose (substack,
+#: 1 December 2026, verbatim). Every word of it is the writer's.
+MENTIONING = (
+    "On sabbatical, with entire days available, I kept myself busy. I volunteered, "
+    "freelanced, taught, read more than I had in years. On paper, the days were full, but at "
+    "some point I began joking that I missed creating shareholder value. The joke was "
+    "partially absurd and partially true. What I mostly missed was a reliable sense of "
+    "contribution, working with others toward something larger than myself"
+)
+
+#: A writer's paragraph whose second sentence only mentions the label (rss, 1 December).
+MENTIONING_SECOND = (
+    "You can read more about this answer here. But in short, this tool checks that the "
+    "theorem stated in a trusted file and the theorem proved via untrusted imports are "
+    "identical, and that only the axioms of mathematics are used in the proof."
+)
+
+
+def test_a_one_sentence_pointer_paragraph_is_the_page_s() -> None:
+    """The feed's teaser line prints nowhere, and the body says what it dropped."""
+    assert _printed_paragraphs([_paragraph(POINTER)]) == []
+    assert cleaned([_paragraph(POINTER)]).edits == (("chrome", POINTER),)
+
+
+def test_the_page_s_pointer_prints_nowhere_on_a_stored_day() -> None:
+    """The whole stored night, through the engine: not one pointer paragraph survives.
+
+    The rule is a property of the shape, not of the one line: the four measured nights
+    state it 11 times each, and a fifth day tests it without editing this file.
+    """
+    nights = sorted((ROOT / "harness-local" / "corpus" / "nightly").glob("day-*.json"))
+    if not nights:
+        pytest.skip("the private nights are not in this clone")
+    for path in nights:
+        doc = json.loads(path.read_text())
+        printed: list[str] = []
+        for item in doc["items"]:
+            for block in cleaned((item.get("payload") or {}).get("body")).blocks:
+                if block.kind == "paragraph" and block.text and _pointer_shaped(block.text):
+                    printed.append(block.text[:90])
+        assert printed == [], f"{path.stem}: {printed[:2]}"
+
+
+def _pointer_shaped(text: str) -> bool:
+    """A printed paragraph of one sentence that opens with a pointer label and ends.
+
+    Stated as a reader reads the shape, not as the rule reads it: the nights print
+    "Read the full story at The Verge." (one sentence, a full stop, seven words). The
+    colon lines the rule spares ("Read more about US intervention in Venezuela:") end
+    where their list begins, so they are not this shape.
+    """
+    flat = " ".join(text.split())
+    low = flat.casefold()
+    return (
+        any(low.startswith(f"{label} ") for label in BRIEF_LABELS)
+        and len(flat.split()) <= 20
+        and flat.endswith(".")
+    )
+
+
+def test_a_writer_s_paragraph_that_mentions_a_label_keeps_its_words() -> None:
+    """The falsifier: a sentence that merely *says* the words is the writer's, and stays.
+
+    Three real paragraphs, and the line a page prints before a list of links: a pointer
+    ends the sentence it prints, so a colon ("Read more about US intervention in
+    Venezuela:") is a pointer whose content is still to come — the writer's list, not the
+    page's instruction to leave.
+    """
+    for line in (MENTIONING, MENTIONING_SECOND, "Read more about US intervention in Venezuela:"):
+        assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_writer_s_tease_is_not_the_page_s_pointer() -> None:
+    """The falsifier the corpus found: a pointer-shaped *sentence* inside a paragraph stays.
+
+    Measured on the 1 December night, eight items, The Ankler's own paragraph: the
+    newsletter teases its reader with a sentence shaped like the page's pointer, and the
+    first version of this rule cut it (it was read as a page sentence). The pointer is the
+    page's *paragraph*, printed as a line of its own; a writer's sentence is the writer's.
+    """
+    text = (
+        "But heyyy, Hollywood, the shows must go on! And Team Ankler took the stage at two "
+        "standout events this week that were all about great storytelling \u2014 first, on "
+        "Wednesday, our Prestige Junkie Live screening and Q&A with the stars and showrunner "
+        "of Prime Video\u2019s Spider-Noir, hosted by Christopher Rosen; and then, on Friday "
+        "evening, YouTube\u2019s FYC-palooza, where Katey Rich \u2014 introduced by Janice Min "
+        "\u2014 sat down with top creators Brittany Broski, Kareem Rahma, Julian Shapiro-Barnum "
+        "and Cleo Abram. Read more about both happenings in Prestige Junkie this week as Emmy "
+        "campaigning heats up."
+    )
+    assert _printed_paragraphs([_paragraph(text)]) == [text]
+
+
+def test_a_sentence_that_names_where_to_go_is_not_a_pointer() -> None:
+    """The destination is a name: an instruction with no name after it is the writer's.
+
+    "Read more books this year." is advice, not a link; the label names where the story
+    continues and nothing else ("at The Verge", "on example.com", "here").
+    """
+    for line in ("Read more books this year.", "Read more, and think about it."):
+        assert _printed_paragraphs([_paragraph(line)]) == [line]

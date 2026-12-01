@@ -7,7 +7,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from .chrome_vocab import FEED_CHROME_PHRASES, UI_PHRASES
+from .chrome_vocab import FEED_CHROME_PHRASES, POINTER_LABELS, UI_PHRASES
 
 # --- the page's own furniture, on a body that still carries it -------------------
 #
@@ -110,6 +110,8 @@ def page_chrome(text: str) -> bool:
     if low.startswith(SITE_OPENERS):
         return True
     if any(phrase in low for phrase in FEED_CHROME_PHRASES) or _ui_phrase_line(flat, low):
+        return True
+    if pointer_line(flat):
         return True
     if any(phrase in low for phrase in RIGHTS_PHRASES):
         return True
@@ -677,3 +679,68 @@ def not_text(text: str) -> dict[str, Any] | None:
     if letters >= NOT_TEXT_MAX_LETTERS:
         return None
     return {"code": "mostly_non_language", "params": {"letters": round(letters, 3), "words": words}}
+
+
+# --- the page's pointer to the rest of the story -------------------------------------
+#
+# A feed that carries only a teaser prints its last line as the page's own instruction to
+# leave: "Read the full story at The Verge." It is a whole paragraph of one sentence, so
+# the excising cut (`chrome_cut._page_sentence`) never examined it -- that cut needs a
+# second sentence to have something left. 11 paragraphs a day printed it on each of the
+# four measured nights (BRIEF-FX2 §1), always the same shape.
+
+#: The longest a page's pointer can be. A pointer names where the story continues; it does
+#: not argue. The measured shape is 7 words.
+POINTER_MAX_WORDS = 16
+
+#: A determiner opens a description, never an instruction: "The full story is long" is the
+#: writer describing, "Read the full story" is the page pointing.
+_DETERMINERS = frozenset({"the", "a", "an"})
+
+#: The one word a page uses to point at its own link without naming it.
+_LINK_PRONOUNS = frozenset({"here"})
+
+#: Where one sentence stops: a full stop, a question mark or an exclamation mark before a
+#: space or the end. A dot inside a word ("example.com") stops nothing.
+_SENTENCE_STOP = re.compile(r"[.!?](?=\s|$)")
+
+
+def pointer_line(text: str) -> bool:
+    """Whether the whole paragraph is the page's instruction to read the story elsewhere.
+
+    Four facts, and none of them names a site, an outlet or a phrase list of its own:
+
+    - it prints **one sentence** and that sentence ends the paragraph: a second sentence is
+      the article, and a colon says the content it introduces is still to come ("Read more
+      about US intervention in Venezuela:" is a list's introduction, not the page's line);
+    - it is **short** (`POINTER_MAX_WORDS`);
+    - it opens with a **pointer label** (`chrome_vocab.POINTER_LABELS`, the one list a brief
+      already trims a summary with), and that label opens with a verb;
+    - the label is followed by a **destination**: a name, an address, or the word that points
+      at the link. "Read more books this year." is advice and stays.
+    """
+    flat = " ".join(text.split())
+    words = flat.split()
+    if not words or len(words) > POINTER_MAX_WORDS:
+        return False
+    if not flat.endswith((".", "!", "?")):
+        return False
+    if len(_SENTENCE_STOP.findall(flat)) != 1:
+        return False
+    low = flat.casefold()
+    label = next((label for label in POINTER_LABELS if low.startswith(f"{label} ")), None)
+    if label is None or label.split()[0] in _DETERMINERS:
+        return False
+    return _names_a_destination(flat[len(label) :])
+
+
+def _names_a_destination(rest: str) -> bool:
+    """Whether the words after a pointer label name where the story continues."""
+    words = rest.split()
+    if not words:
+        return False
+    if any(word[:1].isupper() for word in words):
+        return True  # a name: "at The Verge", "about Our Man in Havana"
+    if any("." in word.strip(".,;:") or "://" in word for word in words):
+        return True  # an address
+    return words[0].casefold().strip(".,;:") in _LINK_PRONOUNS

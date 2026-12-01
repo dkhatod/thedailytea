@@ -105,3 +105,17 @@ FEED_CHROME_PHRASES: tuple[str, ...] = (
     "text settings",
     "loading comments",
 )
+
+
+#: The words a page puts before its link to the rest of the story, and that a summary the
+#: page wrote ends with ("… Continue reading"). One list, two readers: `body_summary`
+#: trims a trailing one from a brief, `body_chrome.pointer_line` convicts a paragraph that
+#: is only one. It was declared in `body_summary` until the paragraph cut needed it.
+POINTER_LABELS: tuple[str, ...] = (
+    "continue reading",
+    "read more",
+    "read the full story",
+    "read the full article",
+    "read full article",
+    "the full story",
+)

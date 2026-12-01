@@ -39,19 +39,117 @@ def split_credit(caption: str | None) -> tuple[str | None, str | None, CreditLab
     """A figure's words, the credit it states, and the word it put before the credit.
 
     `A street. Photo: AP` -> (`A street.`, `AP`, `photo`). One label table names what a page puts
-    before a credit, so a caption and a credit line under a picture read the same words. Nothing is
-    guessed: a caption that names no credit states none, and its label says which medium the source
-    itself stated.
+    before a credit, so a caption and a credit line under a picture read the same words. A page
+    also states a credit with no label at all, as the caption's last line: the maker and the
+    outlet that prints them, joined by a slash (`… vintage Apple stuff. Eric Bangeman/Ars
+    Technica`). That line is the credit and its medium is unstated, which is the honest answer:
+    the page named no medium, so no shape may claim one. Nothing else is guessed.
     """
     text = " ".join((caption or "").split())
     if not text:
         return None, None, None
     match = _CAPTION_CREDIT.search(text)
     if match is None:
+        tail = _credit_tail(text)
+        if tail is not None:
+            return tail
         return text, None, None
     credit = (match.group("mark") or match.group("after") or "").strip(" \t.;:|\u2013\u2014-")
     words = text[: match.start()].rstrip(" \t,;:|\u2013\u2014-")
     return words or None, credit or None, _label(match)
+
+
+#: The most words a credit's tail line holds. `Eric Bangeman/Ars Technica` is three; one word
+#: of the page's own may lead it (`by sdominick/Getty`).
+CREDIT_TAIL_MAX_WORDS = 5
+
+#: A caption that is *only* its credit is short: a maker, an outlet, and nothing to say.
+CREDIT_ONLY_MAX_WORDS = 4
+
+#: The words a page sets in front of a maker when it names no medium: "Debit card by
+#: sdominick/Getty". Distinct from `CREDIT_WORDS`, which names a medium ("Photo: AP").
+_CREDIT_HEAD_WORDS = frozenset({"by", "via"})
+
+#: What a caption's name may carry at its edge, and what it may not carry at all: a dot is an
+#: address or a file, a digit is a date or a ratio, and `@ : ? = # _` only a link uses.
+_NAME_EDGE = ".,;:!?\"'\u2018\u2019\u201c\u201d()[]"
+_NAME_FORBIDDEN = ".@:?=#_\\"
+
+
+def _credit_tail(text: str) -> tuple[str | None, str | None, None] | None:
+    """The caption's words without a `Name/Outlet` credit line, and that line, or `None`.
+
+    A page sets a credited figure's maker on the caption's last line, with the slash as its
+    own mark that a person stands beside the outlet that prints them. Three facts make the
+    line a credit and not the writer's prose: it ends the caption, it names exactly one maker
+    for one outlet, and it stands on its own -- after a sentence's end, or as the caption's
+    whole words, or led by the one lower-case word a page puts before a name.
+    """
+    words = text.split()
+    run = _credit_run(words)
+    if run is None:
+        return None
+    figure = " ".join(words[:-run]).rstrip(" \t,;:|\u2013\u2014-")
+    return figure or None, " ".join(words[-run:]), None
+
+
+def _credit_run(words: list[str]) -> int | None:
+    """How many of the caption's last words name its maker, or `None` when they do not."""
+    run = 0
+    while run < min(len(words), CREDIT_TAIL_MAX_WORDS):
+        word = words[-1 - run]
+        if _maker_word(word):
+            run += 1
+            continue
+        if run and _leads_credit(word):
+            run += 1  # the page's own word before the name: "by sdominick/Getty"
+        break
+    if run < 2:
+        return None
+    tail = words[-run:]
+    if sum(1 for word in tail if "/" in word) != 1:
+        return None  # one maker per outlet: two slashes are a date, a path or a pair
+    if not any(char.isupper() for word in tail for char in word):
+        return None  # "and/or" names no one
+    whole = run == len(words)
+    if whole:
+        return run if run <= CREDIT_ONLY_MAX_WORDS else None
+    if _ends_a_sentence(words[-run - 1]) or _leads_credit(tail[0]):
+        return run
+    return None  # a name inside a sentence is the sentence's, not a credit line
+
+
+def _maker_word(word: str) -> bool:
+    """Whether one word of a caption's tail can be part of a name.
+
+    A name is a capitalised word ("Eric", "Technica") or the slash pair itself
+    ("Bangeman/Ars", "sdominick/Getty"); a lower-case word of prose is neither, so the run
+    stops at the figure's last sentence and never eats it.
+    """
+    bare = word.strip(_NAME_EDGE)
+    if len(bare) < 2 or not any(char.isalpha() for char in bare):
+        return False
+    if any(char.isdigit() or char in _NAME_FORBIDDEN for char in bare):
+        return False
+    if not all(char.isalpha() or char in "&'\u2019-/" for char in bare):
+        return False
+    return bare[:1].isupper() or "/" in bare
+
+
+def _leads_credit(word: str) -> bool:
+    """Whether one word is the page's own introduction to the name that follows it.
+
+    A page sets a word of its own in front of the maker ("Debit card by sdominick/Getty") and
+    that word is part of the credit line it printed. The words are the ones a page uses to
+    introduce an attribution, never a preposition of prose: "with iOS and/or Android" is a
+    sentence, not a credit.
+    """
+    return word.strip(_NAME_EDGE).casefold() in _CREDIT_HEAD_WORDS
+
+
+def _ends_a_sentence(word: str) -> bool:
+    """Whether a word ends the sentence before the credit line."""
+    return word.endswith((".", "!", "?", "\u2026"))
 
 
 def _label(match: re.Match[str]) -> CreditLabel | None:

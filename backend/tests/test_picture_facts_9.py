@@ -164,3 +164,84 @@ def test_the_native_title_comes_from_the_payload_the_source_stated() -> None:
 def test_a_source_that_states_no_native_title_states_none() -> None:
     version = anilist_version(titles={"english": "Fool Night"})
     assert build_facts(version).native_title is None
+
+
+# --- a caption that names its maker as `Name/Outlet` (BRIEF-FX2 §2) ---------------
+#
+# A page ends a credited figure with the maker and the outlet it prints them for, joined
+# by a slash and with no label word ("…vintage Apple stuff. Eric Bangeman/Ars Technica").
+# Measured on the Ars home-office essay (1 December 2026): 4 of 7 captioned plates end
+# this way and `split_credit` read the credit of none of them (0 of 231 corpus captions).
+
+
+def test_a_caption_that_names_its_maker_with_a_slash_states_the_credit() -> None:
+    figure = "Cycling stuff is starting to overwhelm the vintage Apple stuff."
+    caption, credit, label = split_credit(f"{figure} Eric Bangeman/Ars Technica")
+    assert caption == figure
+    assert credit == "Eric Bangeman/Ars Technica"
+    assert label is None, "the page put no word before the name: its medium is unstated"
+
+
+def test_a_one_word_of_the_page_s_own_can_lead_the_credit() -> None:
+    """`Debit card by sdominick/Getty`: the credit is the tail line the page set, "by" and all."""
+    assert split_credit("Debit card by sdominick/Getty") == (
+        "Debit card",
+        "by sdominick/Getty",
+        None,
+    )
+
+
+def test_a_slash_that_names_no_maker_is_not_a_credit() -> None:
+    """A caption ends where it ends: a slash pair that names no one is the writer's words.
+
+    The falsifier for the rule above — a URL, a stock phrase with `and/or`, a pair of names
+    inside a sentence that goes on: none of them states a credit.
+    """
+    for caption in (
+        "The phone ships with iOS and/or Android.",
+        "The report is at example.com/politics.",
+        "The story the Trump/Vance ticket told in Ohio.",
+        "Protesters gather.",
+    ):
+        assert split_credit(caption) == (caption, None, None)
+
+
+def test_the_captioned_essay_states_every_credit_it_sets() -> None:
+    """The real captions of the essay's day: the four bare tails become credits.
+
+    The captions are the Ars home-office essay's, verbatim from the 1 December night. One
+    of them is the plate whose frame shows no dog (`eric-2.jpg`, the Ralph caption).
+    """
+    captions = {
+        "Aurich builds his own office furniture. Aurich Lawson/Ars Technica": (
+            "Aurich builds his own office furniture.",
+            "Aurich Lawson/Ars Technica",
+        ),
+        (
+            "My office mate is a bull terrier named Ralph who likes to say \u201cwoof\u201d at "
+            "passing dogs and pedestrians. Eric Bangeman/Ars Technica"
+        ): (
+            "My office mate is a bull terrier named Ralph who likes to say \u201cwoof\u201d at "
+            "passing dogs and pedestrians.",
+            "Eric Bangeman/Ars Technica",
+        ),
+        (
+            "There\u2019s Skyrim memorabilia all over my home, but on my desk you\u2019ll just "
+            "find stuff this like Dovakhiin buddy, and my Imperial logo coffee coasters. "
+            "Samuel Axon/Ars Technica"
+        ): (
+            "There\u2019s Skyrim memorabilia all over my home, but on my desk you\u2019ll just "
+            "find stuff this like Dovakhiin buddy, and my Imperial logo coffee coasters.",
+            "Samuel Axon/Ars Technica",
+        ),
+        (
+            "I tend to make fun of people who have way too many pillows on their beds, but my "
+            "gaming couch has the exact same problem at this point. Kyle Orland/Ars Technica"
+        ): (
+            "I tend to make fun of people who have way too many pillows on their beds, but my "
+            "gaming couch has the exact same problem at this point.",
+            "Kyle Orland/Ars Technica",
+        ),
+    }
+    for caption, (figure, credit) in captions.items():
+        assert split_credit(caption) == (figure, credit, None)

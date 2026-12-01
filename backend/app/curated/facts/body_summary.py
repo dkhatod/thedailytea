@@ -11,6 +11,7 @@ from app.curated.contracts.facts import BodyBlock, BodyEditKind
 from .body import comparable_words
 from .body_chrome import crumb_suffix, named_logo_line, page_chrome, polluted
 from .body_text import honest_deck
+from .chrome_vocab import POINTER_LABELS
 from .clean import chrome_kind, promotion_kind, prose
 from .words import block_words
 
@@ -176,14 +177,10 @@ BRIEF_MIN_WORDS = 5
 BRIEF_PARAGRAPHS = 3
 
 
-BRIEF_LABELS: tuple[str, ...] = (
-    "continue reading",
-    "read more",
-    "read the full story",
-    "read the full article",
-    "read full article",
-    "the full story",
-)
+#: The one list of the words a page puts before its link to the rest of the story. It is
+#: declared beside the rest of the page's vocabulary (`chrome_vocab`), because the
+#: paragraph cut reads it too; a brief trims a trailing one and prints no more.
+BRIEF_LABELS: tuple[str, ...] = POINTER_LABELS
 
 
 def brief(summary: str, title: str, blocks: list[BodyBlock]) -> str | None:
