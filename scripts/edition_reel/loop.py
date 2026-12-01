@@ -34,6 +34,7 @@ from compose_days import engine_key, style_sha256  # noqa: E402
 from reel import FRAMES, free_port, reuse_or_compose  # noqa: E402
 from release_checks import release_rows  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
+from sheet_geometry import page_crop, sheet_pad  # noqa: E402
 
 from app.curated.contracts.common import contrast_ratio, luminance  # noqa: E402
 from app.curated.contracts.page_plan import Palette  # noqa: E402
@@ -71,67 +72,6 @@ def targets(plan: dict[str, Any]) -> dict[str, int | None]:
         "watching": find(lambda p: str(p.get("section", "")).startswith("watch")),
         "more": find(lambda p: p.get("section") == "more"),
     }
-
-
-def sheet_pad(
-    grid: dict[str, Any], *, sheet: tuple[int, int], pages: int, height_px: int
-) -> tuple[int, int]:
-    """The shooter's real pad: its manifest value, else measured from the PNG.
-
-    The CSS pad in shoot.mjs is 24 px, but the captured viewport adds 25 px of
-    horizontal chrome; the manifest's `pad` is the authority when it states one.
-    Measuring both axes from the sheet keeps an older manifest honest too.
-    """
-    stated = grid.get("pad")
-    if isinstance(stated, dict):
-        return int(stated["x"]), int(stated["y"])
-    if isinstance(stated, (int, float)):
-        return int(stated), int(stated)
-    columns = max(1, int(grid.get("columns", 1)))
-    width = int(grid["width"])
-    gap = int(grid.get("gap", 0))
-    # The shooter's viewport has a 2560 px floor: its manifest may state more
-    # strips than fit at this frame width. The sheet itself is the authority.
-    columns = min(columns, max(1, sheet[0] // max(1, width + gap)))
-
-    def fitted(total: int, most: int, size: int) -> tuple[int, float]:
-        # A stale manifest can state one more strip than the sheet holds. Pick the
-        # strip count whose pad is a plausible viewport margin, never a negative one.
-        options = [
-            (count, (total - (count * size + (count - 1) * gap)) / 2)
-            for count in range(1, most + 1)
-        ]
-        viable = [(count, pad) for count, pad in options if pad >= 0]
-        if not viable:
-            raise ValueError(f"sheet {total} does not fit the grid {grid}")
-        plausible = [(count, pad) for count, pad in viable if pad <= 80]
-        return (plausible or viable)[-1]
-
-    used_columns, x = fitted(sheet[0], columns, width)
-    rows = max(
-        1,
-        min(
-            (pages + used_columns - 1) // used_columns,
-            sheet[1] // max(1, height_px + gap),
-        ),
-    )
-    _used_rows, y = fitted(sheet[1], rows, height_px)
-    return round(x), round(y)
-
-
-def page_crop(
-    grid: dict[str, Any], height_px: int, index: int, pad: tuple[int, int]
-) -> tuple[int, int, int, int]:
-    """Where a page sits in the shooter's sheet, in native pixels."""
-    columns = max(1, int(grid.get("columns", 1)))
-    width = int(grid["width"])
-    gap = int(grid.get("gap", 0))
-    return (
-        pad[0] + (index % columns) * (width + gap),
-        pad[1] + (index // columns) * (height_px + gap),
-        width,
-        height_px,
-    )
 
 
 def dead_area(plan: dict[str, Any]) -> list[str]:

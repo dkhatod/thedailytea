@@ -13,6 +13,7 @@ import json
 import re
 import struct
 import subprocess
+import sys
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -27,6 +28,10 @@ import nightly  # pyrefly: ignore[missing-import]
 from reason_words import has_words, render  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "edition_reel"))
+
+from sheet_geometry import page_crop, sheet_pad  # noqa: E402
+
 DURABLE = Path("/Users/dkat/Documents/cs/thedailytea/harness-local/evidence/morning-review")
 DEFAULT_WORDS = REPO / "backend" / "app" / "curated" / "styles" / "magazine" / "words.json"
 FONT_NAMES = (
@@ -34,7 +39,6 @@ FONT_NAMES = (
     "fraunces-600-opsz44.woff2",
     "newsreader-400-opsz16.woff2",
 )
-PAD_FALLBACK = 24  # the shooter's constant before shoot-manifest.json carried `pad`
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 CODE = re.compile(r"\b[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*\b")
 SECTION_WORDS = {
@@ -89,23 +93,32 @@ def png_size(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", head[16:24])
 
 
-def geometry(entry: dict[str, Any], frame: dict[str, Any]) -> dict[str, int]:
+def geometry(
+    entry: dict[str, Any], frame: dict[str, Any], sheet: tuple[int, int]
+) -> dict[str, int]:
+    """The sheet's grid and where the sheet itself puts its first page.
+
+    The pad is the sheet's own, measured by its one author (`sheet_geometry.sheet_pad`): the
+    shooter's CSS pad is 24 px and its shot adds 25 px of viewport chrome, so a crop that
+    trusts the CSS constant takes 25 px of the sheet's background down the page's left edge.
+    """
     grid = entry["grid"]
     width = int(grid["width"])
     gap = int(grid["gap"])
     columns = int(grid["columns"])
-    pad = int(grid.get("pad", PAD_FALLBACK))
     height = int(frame["height_px"])
-    if min(width, gap, columns, height) < 1 or pad < 1:
+    if min(width, gap, columns, height) < 1:
         raise ValueError("bad reel geometry")
-    expected_height = 2 * pad + ((entry["pages"] + columns - 1) // columns) * height
+    pad_x, pad_y = sheet_pad(grid, sheet=sheet, pages=int(entry["pages"]), height_px=height)
+    expected_height = 2 * pad_y + ((entry["pages"] + columns - 1) // columns) * height
     expected_height += max(0, (entry["pages"] - 1) // columns) * gap
     return {
         "width": width,
         "height": height,
         "gap": gap,
         "columns": columns,
-        "pad": pad,
+        "pad_x": pad_x,
+        "pad_y": pad_y,
         "expected_height": expected_height,
     }
 
@@ -114,8 +127,7 @@ def crop_pages(source: Path, target_dir: Path, geo: dict[str, int], count: int) 
     target_dir.mkdir(parents=True, exist_ok=True)
     out: list[Path] = []
     for index in range(count):
-        x = geo["pad"] + (index % geo["columns"]) * (geo["width"] + geo["gap"])
-        y = geo["pad"] + (index // geo["columns"]) * (geo["height"] + geo["gap"])
+        x, y, _width, _height = page_crop(geo, geo["height"], index, (geo["pad_x"], geo["pad_y"]))
         if x == 0 or y == 0:  # sips reads (0,0) as centre, never as top-left
             raise ValueError("crop offset must be nonzero")
         target = target_dir / f"page-{index + 1:02d}.png"
@@ -391,8 +403,8 @@ def build(
     frame = next(row["frame"] for row in bundle["frames"] if row["frame"]["frame_id"] == "a4")
     findings = next(row["findings"] for row in bundle["frames"] if row["frame"]["frame_id"] == "a4")
     judged = judge_findings.of(bundle, words)
-    geo = geometry(entry, frame)
     source = reel_dir / f"{stem}-a4.png"
+    geo = geometry(entry, frame, png_size(source))
     if png_size(source)[1] != geo["expected_height"]:
         raise ValueError("reel PNG height does not match manifest geometry")
     crops = crop_pages(source, root / "pages" / morning, geo, entry["pages"])
@@ -413,8 +425,8 @@ def build(
         prior_frame = next(
             row["frame"] for row in prior_bundle["frames"] if row["frame"]["frame_id"] == "a4"
         )
-        prior_geo = geometry(prior_entry, prior_frame)
         prior_png = reel_dir / f"{prior_stem}-a4.png"
+        prior_geo = geometry(prior_entry, prior_frame, png_size(prior_png))
         if png_size(prior_png)[1] == prior_geo["expected_height"]:
             prior_plan = load_json(prior_plan_path)
             prior_crops = crop_pages(
