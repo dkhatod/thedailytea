@@ -225,10 +225,13 @@ def with_watch_list(
         primitives = list(page.primitives)
         remaining = [one for one in primitives if one.role not in FURNITURE]
         has_head = any(one.role == "masthead" for one in remaining)
-        foot_y = min(
+        # The list ends above the flow's own foot: the folio's band is furniture's alone,
+        # so a row or its closing rule never prints into it (A1's boundary).
+        folio_y = min(
             (one.y_px for one in primitives if one.role in FURNITURE),
-            default=frame.height_px - 60,
+            default=frame.height_px - frame.margin_bottom_px,
         )
+        foot_y = min(folio_y, frame.height_px - frame.margin_bottom_px)
         gap = floor_of(floors, "list_gap", narrow, 52)
         if remaining and has_head:
             # The anime already own this plane; the list follows their last pixel.

@@ -9,6 +9,7 @@ from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
 from .exhibit import Exhibit, suite_exhibit
+from .furniture.head import inset
 from .more_entries import _pool
 from .printed import PrintedIds
 from .row import preview_grid
@@ -87,6 +88,7 @@ def stage_exhibits(state: Built) -> None:
                 and item_id in state.facts
                 and not printed.includes(item_id)
             ][: preview.columns * preview.rows]
+        spare_ids: set[str] = set()
         if preview_ids:
             grid = preview_grid(
                 state.style,
@@ -98,10 +100,17 @@ def stage_exhibits(state: Built) -> None:
                 principal=exhibit.item_ids[0],
                 type_scale=state.type_scale,
             )
+            # The grid closes the foot only when it fits the page's own box: a head that
+            # already reaches the foot leaves the stories to the desk flow, which pours
+            # them on the next page (no ink past the folio, A1's own boundary).
             top = height_of(head) + state.style.tokens.spacing_px[3]
-            head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
+            if top + grid.height_px <= _page_room(state):
+                head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
+                spare_ids = set(preview_ids)
+            else:
+                spare_ids = set()
         record_drawn(state, head)
-        spare = set(exhibit.item_ids) | set(preview_ids)
+        spare = set(exhibit.item_ids) | spare_ids
         saved = state.desk_id
         state.desk_id = desk.desk_id
         built: list[Section] = []
@@ -127,6 +136,13 @@ def stage_exhibits(state: Built) -> None:
         state.desk_id = saved
         state.sections[:] = built
         _fill_short_briefing(state, desk, spare)
+
+
+def _page_room(state: Built) -> int:
+    """The room a section head may use on its page: the frame's own box for a body page."""
+    frame = next(one for one in state.style.frames if one.frame_id == state.frame_id)
+    box = inset(state.style, frame, "body")
+    return frame.height_px - box.top_px - box.bottom_px
 
 
 def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
@@ -177,13 +193,9 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
         principal=desk.desk_id,
         type_scale=state.type_scale,
     )
-    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
-    room = (
-        frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame is not None else 0
-    )
     last = state.sections[indices[-1]]
     used_px = height_of(list(last.head)) + sum(item.height_px for item in last.items)
-    if used_px + grid.height_px > room:
+    if used_px + grid.height_px > _page_room(state):
         return
     head = [*last.head, *grid.parts]
     record_drawn(state, grid.parts)
