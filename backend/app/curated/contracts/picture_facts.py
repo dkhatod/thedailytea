@@ -251,6 +251,18 @@ class PicturePalette(CuratedModel):
     accent: HexColour
     ink: HexColour
     chroma: float = Field(ge=0.0, le=1.0)
+    #: The two tones a page may print from this frame (ADR-0113 §1): the vivid swatch as
+    #: printed and the same hue walked down until it clears 4.5:1 on the house paper. Absent
+    #: when no swatch votes (a monochrome frame, or one whose only large colour is sky).
+    vivid: HexColour | None = None
+    deep: HexColour | None = None
+    vivid_source: HexColour | None = None
+    vivid_share: Share | None = None
+    vivid_hue: float | None = Field(default=None, ge=0.0, lt=360.0)
+    #: The share of the frame that is not the picture's colour: a white sweep a page may
+    #: multiply onto the paper, and a sky the accent rule refuses to read as the work's own.
+    white_share: Share | None = None
+    sky_share: Share | None = None
     key_hue: float | None = Field(default=None, ge=0.0, lt=360.0)
     darkest_saturated: PaletteCluster | None = None
     clusters: tuple[PaletteCluster, ...] = Field(default_factory=tuple, max_length=8)

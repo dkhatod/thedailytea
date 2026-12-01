@@ -34,7 +34,6 @@ Nothing here raises for bytes it cannot read: `measure` answers `None`, the way
 
 from __future__ import annotations
 
-import colorsys
 import math
 from collections import Counter
 from dataclasses import dataclass
@@ -42,6 +41,22 @@ from io import BytesIO
 
 from .picture_frame import _bands
 from .picture_text import text_boxes
+
+#: The palette and its two printable tones: colour arithmetic, one responsibility, split out
+#: so this module stays the picture desk's own measurements (ADR-0113 §1). The private names
+#: are re-exported here because callers and tests have always read them from the desk.
+from .picture_tones import (  # noqa: F401
+    PALETTE_FLOOR,
+    PALETTE_MIN_SHARE,
+    PAPER_HEX,
+    _contrast_hex,
+    _hex_rgb,
+    _luminance,
+    _oklch,
+    _palette_of,
+    _ratio,
+    tones_for,
+)
 
 #: The long side a picture is analysed at: smaller is faster and coarser, larger is noise.
 ANALYSIS_PX = 256
@@ -73,8 +88,6 @@ COLOUR_PX = 32
 #: copy of the whole frame, not a crop: a night colour must come from every pixel of the art.
 PALETTE_PX = 64
 PALETTE_BUCKETS = 12
-PALETTE_MIN_SHARE = 0.015
-PALETTE_FLOOR = 4.5
 
 #: OKLCH facts from the same quantised copy. A colour has to carry some chroma and a real
 #: share before it may name the frame's hue; these state what a hue *is*, not how a page
@@ -330,22 +343,6 @@ def _whole(image: object) -> tuple[float, float, float]:
     return ink, (still / blocks if blocks else 0.0), edge
 
 
-def _luminance(rgb: tuple[int, int, int]) -> float:
-    """A colour's WCAG relative luminance, the scale a contrast ratio is stated on."""
-
-    def channel(value: int) -> float:
-        share = value / 255
-        return share / 12.92 if share <= 0.03928 else ((share + 0.055) / 1.055) ** 2.4
-
-    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
-
-
-def _ratio(one: float, other: float) -> float:
-    """The WCAG contrast ratio of two relative luminances, lightest first."""
-    lighter, darker = sorted((one, other), reverse=True)
-    return round((lighter + 0.05) / (darker + 0.05), 2)
-
-
 def _contrast(grey: object) -> float:
     """The grey copy's spread, scaled so an ordinary photograph fills most of the range."""
     values = list(grey.tobytes())  # type: ignore[attr-defined]
@@ -369,54 +366,6 @@ def _palette(image: object) -> dict[str, str | float]:
     return _palette_of(_quantised(image))
 
 
-def _palette_of(quantised: object) -> dict[str, str | float]:
-    """The picture's own night, accent and ink, from the quantised copy.
-
-    This is the palette capability the form reads as a fact. It makes no layout decision:
-    a pastel keeps its hue, a neon keeps its saturation, a monochrome frame stays neutral,
-    and a near-black frame lifts its accent until the printed ink clears the contrast floor.
-    """
-    counts = Counter(quantised.getdata())  # type: ignore[attr-defined]
-    total = sum(counts.values()) or 1
-    buckets = []
-    for (red, green, blue), count in counts.items():
-        share = count / total
-        if share < PALETTE_MIN_SHARE:
-            continue
-        hue, lightness, saturation = colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
-        buckets.append((share, hue, lightness, saturation))
-    if not buckets:
-        return {"night": "#10141c", "accent": "#9aa5b4", "ink": "#f2ecdd", "chroma": 0.0}
-
-    chroma = max(bucket[3] for bucket in buckets)
-    dark = [bucket for bucket in buckets if bucket[3] >= 0.12] or buckets
-    # A nocturne takes its night from the coolest dark hue the work actually has. A warm
-    # sky still has a blue upper register; choosing it keeps the ground a night, not olive.
-    cool = [bucket for bucket in dark if 0.48 <= bucket[1] <= 0.72]
-    night_bucket = min(cool or dark, key=lambda bucket: bucket[2] + 0.08 * bucket[3])
-    loud = [bucket for bucket in buckets if 0.22 < bucket[2] < 0.92] or buckets
-    accent_bucket = max(loud, key=lambda bucket: bucket[0] * (0.25 + bucket[3]))
-
-    night = _hex_palette(
-        night_bucket[1], 0.10 + 0.02 * (1 - chroma), min(1.0, max(night_bucket[3], 0.18) * 0.9)
-    )
-    accent_sat = max(0.30, min(1.0, accent_bucket[3] + 0.06))
-    accent_light = accent_bucket[2]
-    if accent_light < 0.45:
-        accent_light = 0.62
-    for step in range(41):
-        candidate = _hex_palette(accent_bucket[1], min(0.92, accent_light + step / 100), accent_sat)
-        if _contrast_hex(candidate, night) >= PALETTE_FLOOR:
-            accent = candidate
-            break
-    else:
-        accent = "#f2ecdd"
-    ink = _hex_palette(accent_bucket[1], 0.95, min(0.14, max(chroma, 0.04) * 0.2))
-    if _contrast_hex(ink, night) < PALETTE_FLOOR:
-        ink = "#ffffff"
-    return {"night": night, "accent": accent, "ink": ink, "chroma": round(chroma, 3)}
-
-
 #: The sRGB -> Oklab matrices. Three lines of arithmetic, no colour dependency. A hue in
 #: this wheel is not an HLS hue (blue is about 253°, not 209°), so a comparison with the
 #: study's sampled hue must convert the study angle first.
@@ -430,29 +379,6 @@ _OKLAB_FROM_LMS = (
     (1.9779984951, -2.4285922050, 0.4505937099),
     (0.0259040371, 0.7827717662, -0.8086757660),
 )
-
-
-def _oklch(rgb: tuple[int, int, int]) -> tuple[float, float, float]:
-    """OKLCH `(L, C, H)` of one sRGB colour, with L and H in 0..1 and 0..360."""
-    linear = [
-        value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
-        for value in (channel / 255 for channel in rgb)
-    ]
-    lms = [
-        math.pow(
-            max(0.0, sum(weight * value for weight, value in zip(row, linear, strict=True))), 1 / 3
-        )
-        for row in _OKLAB_FROM_LINEAR
-    ]
-    lightness, a, b = (
-        sum(weight * value for weight, value in zip(row, lms, strict=True))
-        for row in _OKLAB_FROM_LMS
-    )
-    return (
-        min(1.0, max(0.0, lightness)),
-        math.hypot(a, b),
-        math.degrees(math.atan2(b, a)) % 360.0,
-    )
 
 
 def _quantised_counts(quantised: object) -> list[tuple[tuple[int, int, int], int]]:
@@ -597,22 +523,6 @@ def _quiet(
             "contrast_dark": dark,
         }
     return tuple(cells), region, round(value_weight, 3)
-
-
-def _hex_palette(hue: float, lightness: float, saturation: float) -> str:
-    red, green, blue = colorsys.hls_to_rgb(hue, min(1.0, max(0.0, lightness)), saturation)
-    channels = (round(max(0, min(255, value * 255))) for value in (red, green, blue))
-    return "#" + "".join(f"{value:02x}" for value in channels)
-
-
-def _contrast_hex(one: str, other: str) -> float:
-    """Two hex colours' WCAG ratio; `_luminance` and `_ratio` state the one rule."""
-    return _ratio(_luminance(_hex_rgb(one)), _luminance(_hex_rgb(other)))
-
-
-def _hex_rgb(colour: str) -> tuple[int, int, int]:
-    """Six hex digits behind a hash, as three channels."""
-    return (int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16))
 
 
 def _dominant_colour(image: object) -> str | None:

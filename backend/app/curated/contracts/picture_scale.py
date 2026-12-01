@@ -25,8 +25,27 @@ PictureFit = Literal["cover", "width", "height"]
 #: What the picture is for. A detail is read as a photograph; a ground is architecture.
 PictureRole = Literal["detail", "ground"]
 
-#: Why a ground may claim more scale than its pixels. `none` is no permission.
-PictureTreatment = Literal["none", "plane_art", "scrim", "numeral_fill"]
+#: How a picture is shown (ADR-0113 §3). `none` prints it plainly; `plane_art`, `scrim` and
+#: `numeral_fill` are the ground treatments the round-3 look earned; the rest are the moves a
+#: page may make with a picture: a column beside the type, a plate across the frame, a bleed
+#: to the trim, a strip for a panorama, a pair of two the author set together, a loupe on a
+#: named detail, a white-sweep product shot multiplied onto the paper, and a duotone in the
+#: article's own deep accent. Each has one renderer; adding one is a name here, a style row
+#: and its drawing, and no desk learns a section's name.
+PictureTreatment = Literal[
+    "none",
+    "plane_art",
+    "scrim",
+    "numeral_fill",
+    "column",
+    "plate",
+    "bleed",
+    "strip",
+    "pair",
+    "loupe",
+    "on_paper",
+    "duotone",
+]
 
 #: What the scale was measured in. A device's DPR changes proxy bytes, not this box.
 PictureBasis = Literal["css_px", "unstated"]

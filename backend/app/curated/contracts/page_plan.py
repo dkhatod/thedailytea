@@ -352,6 +352,10 @@ class Page(CuratedModel):
     )
     stock: bool = False
     palette: Palette | None = None
+    #: The page's shape as one signature: `primitive|columns|opener|detail` (ADR-0113 §4,
+    #: `contracts/page_signature`). Stated on every placed page, so the flatplan can prefer a
+    #: different fitting shape and the judge can find a page printed twice in a row.
+    shape: str | None = None
     slack_px: Px
     primitives: list[Primitive] = Field(default_factory=list)
     fit: list[FitCode] = Field(default_factory=list)
@@ -479,4 +483,24 @@ class PagePlan(CuratedModel):
         numbers = [page.n for page in self.pages]
         if numbers != list(range(1, len(numbers) + 1)):
             raise ValueError("page numbers must run 1..N in order")
+        return self
+
+    @model_validator(mode="after")
+    def _every_page_states_its_shape(self) -> Self:
+        """Stamp the shape signature on every page, from the primitives it already placed.
+
+        ADR-0113 §4: a plan states what each page looks like as one string, so a later page
+        can be chosen to differ and the judge can compare neighbours. A page that already
+        states a shape keeps it.
+        """
+        from .page_signature import signature_of
+
+        stamped = [
+            page
+            if page.shape is not None
+            else page.model_copy(update={"shape": signature_of(page)})
+            for page in self.pages
+        ]
+        if stamped != self.pages:
+            object.__setattr__(self, "pages", stamped)
         return self

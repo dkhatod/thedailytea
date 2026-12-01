@@ -103,6 +103,8 @@ class Reason(CuratedModel):
         "mood",
         # Where a body ends: the page's discussion cut, stated once (`facts.discussion`).
         "body",
+        # The one colour a page takes from its art (ADR-0113 §2, `flow/accent.py`).
+        "accent",
     ]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)

@@ -48,6 +48,12 @@ PICTURE_PATHS = frozenset(
         "facts.picture.facts.capacity.bars",
         "facts.picture.facts.capacity.caption",
         "facts.picture.facts.capacity.caption_top",
+        # The tones a picture lends a page (ADR-0113 §1, §3), for the treatment rows.
+        "facts.picture.facts.palette.chroma",
+        "facts.picture.facts.palette.vivid_share",
+        "facts.picture.facts.palette.white_share",
+        "facts.picture.facts.palette.sky_share",
+        "facts.picture.caption",
     }
 )
 

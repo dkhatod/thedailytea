@@ -55,6 +55,7 @@ from .main_opener import MainOpener
 from .mood import Mood
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
+from .picture_treatment import PictureTreatmentRow
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
 from .style_rows import NamedRungBlocks, check_diptych_floors, check_section_rows
@@ -515,6 +516,10 @@ class Style(CuratedModel):
             "ground": PictureTolerance(max_factor=1.6, treatments=("plane_art",)),
         }
     )
+    #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
+    #: Empty means every picture prints plainly: the field is additive, so the contract's
+    #: version stays at 1.
+    picture_treatments: tuple[PictureTreatmentRow, ...] = Field(default_factory=tuple)
     #: The style's routes, in rule order. Separate from `pages.end.forms`, which
     #: names the end panel's band/stack/back shapes.
     form_routes: NamedRungBlocks = Field(default_factory=tuple)

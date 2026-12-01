@@ -17,8 +17,17 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
 from .. import contrast, fill
-from ..grid import empty_cells_of
-from . import cuts, ledger, length, membership, minute, picture, space, text
+from . import (
+    cuts,
+    ledger,
+    length,
+    membership,
+    minute,
+    picture,
+    rhythm_variety,
+    space,
+    text,
+)
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
@@ -48,7 +57,8 @@ RULES = {
     "balance": space.balance,
     "hole": space.hole,
     "fill": fill.closing_fields,
-    "rhythm": empty_cells_of,
+    # ADR-0113 §4: the grid's empty cell, and two neighbours that are one page.
+    "rhythm": rhythm_variety.rhythm,
     "minute": minute.printed_minute,
     "number_disagrees": ledger.number_disagrees,
     # ADR-0088 §6c and §6d: a word meets its floor, a Look's accent meets it on both
