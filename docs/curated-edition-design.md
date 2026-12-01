@@ -795,6 +795,13 @@ list above after the first real mornings. Where they differ, they win.
   title twice. The paper's picture supply is curated like its words: every item carries the best
   picture its source offers, measured, with its kind known (photograph, title card, avatar or
   logo, screenshot, video still).
+- **No page feels reused (owner, 30 November 2026, night).** A desk is not one layout. Each
+  desk has a family of page shapes, and the day's material chooses among them: one story that
+  earns a spread, a picture-rich day, many short stories, a quote, a number. Two pages in a row do
+  not share a shape unless the material forces it, and the paper states why it chose each shape.
+  No page leaves one side empty while the other carries the text. Watching aims at a page a reader
+  would hang on a wall: the poster, the marquee and the cover wall of the approved anime studies
+  are the floor.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
