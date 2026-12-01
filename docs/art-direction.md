@@ -48,6 +48,25 @@ The type keeps the house ink, or the paper colour on dark stock. A title on art 
 from that art's palette, and one page uses one type treatment for all its bands (§13, "Type on
 art").
 
+Type on art is always readable: text reaches 4.5 to 1 against the pixels under every glyph, and
+display type 3 to 1. White type on a white sky is an error, whatever the page looks like at a
+glance. The engine chooses among the moves poster artists use, in this order, by the measured
+ground under the run:
+
+1. **Negative space.** The title sits in the art's quiet region (the film poster and the
+   Criterion cover).
+2. **Behind the figure.** The title or numeral sits between the sky and the subject (the
+   magazine cover over its masthead).
+3. **A colour block.** A solid band from the art's palette carries the title (the Swiss poster and
+   the Japanese theatre bill).
+4. **A palette scrim.** A gradient from the art's dark tone darkens the ground behind the type and
+   avoids the subject (key art).
+5. **Duotone.** The art is printed in two of its own tones and the type takes a third (the jazz
+   record sleeve).
+6. **Fitted ink.** The ink is chosen from the local ground, the last resort.
+
+One page uses one move for all its titles (§13, "Type on art").
+
 *Check (colour lineage):* every fill on a composed page traces to a picture palette on the same
 page, a section token or a house token. A colour with no lineage is an error.
 
