@@ -196,6 +196,14 @@ def _subject_box(stated: Any) -> Any:
     box = _frame_box(stated.get("box"))
     if box is None:
         return None
+    figures = stated.get("figures")
+    kept = (
+        [figure for figure in figures if isinstance(figure, dict)]
+        if isinstance(figures, (list, tuple))
+        else []
+    )
+    # The count is the number of boxes, always: a count a payload states alone is not a count.
+    stated = {**stated, "figures": kept, "count": len(kept)}
     try:
         return PictureSubject.model_validate({**stated, "box": box, "source": source})
     except ValueError:

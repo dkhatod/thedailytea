@@ -178,6 +178,18 @@ class PictureQuietRegion(CuratedModel):
     box: Box
 
 
+class PictureFigure(CuratedModel):
+    """One figure in a picture: its own box and its share of the frame.
+
+    A cover can hold two characters and the salient-object model answers one; the mask's components
+    are what the fact states, so a crop keeps the union whole, or the dominant whole and a second
+    figure never cut mid-body.
+    """
+
+    box: Box
+    coverage: Share
+
+
 class PictureSubject(CuratedModel):
     """Where the subject is: its box, its share of the frame, and the mask it came from.
 
@@ -195,6 +207,12 @@ class PictureSubject(CuratedModel):
     #: The mask itself, small: `MASK_COLUMNS` wide, PNG, base64. A shape to draw behind, not a
     #: cut-out.
     mask: str | None = Field(default=None, max_length=4096)
+    #: The separate figures, largest first. Empty is a payload from before the plural fact; a page
+    #: then reads `box` alone, which is the union of what was measured.
+    figures: tuple[PictureFigure, ...] = Field(default_factory=tuple, max_length=8)
+    #: How many figures were stated. A count is what a route row compares (one figure is a poster,
+    #: four are a crowd); the boxes are read in code, by the crop.
+    count: int | None = Field(default=None, ge=0, le=8)
 
 
 class PaletteCluster(CuratedModel):

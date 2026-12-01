@@ -38,6 +38,18 @@ MODEL_PX = 320
 #: The mask a picture stores: this many columns, the rows its own shape asks for.
 MASK_COLUMNS = 32
 
+#: How many figures one picture may state. A poster layers type behind *the* figure; more than four
+#: is a crowd, and a crowd is a ground, not a subject.
+MAX_FIGURES = 4
+
+#: A figure's own share of the frame. A component under this is a speck (a button, a logo, a bird),
+#: not a figure the crop must keep whole.
+MIN_FIGURE_SHARE = 0.002
+
+#: The width the components are labelled at. The model answers at 320; labelling at 160 is four
+#: times fewer cells for boxes accurate to a third of a percent, and a pass is a few milliseconds.
+LABEL_PX = 160
+
 #: A subject under this share of the frame is not stated: a speck is not a figure. 0.003, not 1%:
 #: measured on Kusuriya's banner, a 1900x400 landscape whose figure is a real 0.4% of the frame. The
 #: box is right, and a poster must be able to read it to choose the cover for its hero instead.
@@ -49,12 +61,26 @@ _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
 @dataclass(frozen=True)
+class Figure:
+    """One figure in the picture: its own box and its share of the frame."""
+
+    box: tuple[float, float, float, float]
+    coverage: float
+
+
+@dataclass(frozen=True)
 class Subject:
-    """One picture's subject: its box, its share of the frame, and its mask."""
+    """One picture's subjects: the union box, the figures, the share, and the mask.
+
+    `box` is the union of every figure, so a crop that keeps it whole cuts no figure; `figures` are
+    the separate components, largest first, so a poster can layer behind the dominant one and a crop
+    that cannot hold the union can at least keep the dominant whole and not cut a second mid-body.
+    """
 
     box: tuple[float, float, float, float]
     coverage: float
     mask: str
+    figures: tuple[Figure, ...] = ()
 
 
 @lru_cache(maxsize=1)
@@ -122,7 +148,82 @@ def subject_of(body: bytes) -> Subject | None:
         round(float(columns[-1] + 1) / MODEL_PX, 3),
         round(float(rows[-1] + 1) / MODEL_PX, 3),
     )
-    return Subject(box=box, coverage=round(coverage, 3), mask=_compact(covered, (width, height)))
+    figures = _figures(covered)
+    # The union is the figures' union, not the pixels': a page reads one box that is exactly the
+    # envelope of the boxes it can also read, so a crop can never disagree with the fact beside it.
+    if figures:
+        box = (
+            min(figure.box[0] for figure in figures),
+            min(figure.box[1] for figure in figures),
+            max(figure.box[2] for figure in figures),
+            max(figure.box[3] for figure in figures),
+        )
+    return Subject(
+        box=box,
+        coverage=round(coverage, 3),
+        mask=_compact(covered, (width, height)),
+        figures=figures,
+    )
+
+
+def _figures(covered: object) -> tuple[Figure, ...]:
+    """The mask's connected components, largest first, each boxed and above `MIN_FIGURE_SHARE`.
+
+    The salient-object model answers one dominant subject, so a cover with two characters loses the
+    second (Kusuriya: Jinshi, right, missed). The mask itself carries both, so the components are
+    what the fact states: a crop keeps the union when it fits, else the dominant whole and the
+    second uncut. Labelled at `LABEL_PX`; a component under the floor is a speck, not a figure.
+    """
+    from PIL import Image
+
+    grid = np.asarray(covered, dtype=np.uint8)
+    side = max(1, min(grid.shape))
+    height, width = grid.shape
+    scale = LABEL_PX / max(1, side)
+    grid = np.asarray(
+        Image.fromarray(grid * 255, mode="L").resize(
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            Image.Resampling.NEAREST,
+        )
+    )
+    hot = grid > 127
+    rows, columns = hot.shape
+    seen = np.zeros_like(hot, dtype=bool)
+    found: list[Figure] = []
+    for y in range(rows):
+        for x in range(columns):
+            if not hot[y, x] or seen[y, x]:
+                continue
+            stack = [(y, x)]
+            seen[y, x] = True
+            cells = 0
+            y0 = y1 = y
+            x0 = x1 = x
+            while stack:
+                cy, cx = stack.pop()
+                cells += 1
+                y0, y1 = min(y0, cy), max(y1, cy)
+                x0, x1 = min(x0, cx), max(x1, cx)
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if 0 <= ny < rows and 0 <= nx < columns and hot[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            share = cells / (rows * columns)
+            if share < MIN_FIGURE_SHARE:
+                continue
+            found.append(
+                Figure(
+                    box=(
+                        round(x0 / columns, 3),
+                        round(y0 / rows, 3),
+                        round((x1 + 1) / columns, 3),
+                        round((y1 + 1) / rows, 3),
+                    ),
+                    coverage=round(share, 3),
+                )
+            )
+    found.sort(key=lambda figure: figure.coverage, reverse=True)
+    return tuple(found[:MAX_FIGURES])
 
 
 def _compact(mask: object, frame: tuple[int, int], long_side: int = MASK_COLUMNS) -> str:

@@ -435,6 +435,10 @@ def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget
         "box": list(subject.box),
         "coverage": subject.coverage,
         "mask": subject.mask,
+        "figures": [
+            {"box": list(figure.box), "coverage": figure.coverage} for figure in subject.figures
+        ],
+        "count": len(subject.figures),
         "source": "subject.mask.u2netp",
     }
 
