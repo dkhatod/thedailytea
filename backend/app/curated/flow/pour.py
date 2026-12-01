@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.page_plan import BlockRef, Page, Primitive
+from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -32,7 +32,7 @@ from .fits import Growable, grow, share_gaps, share_px
 from .head_split import head_pages
 from .pieces import gap
 from .plan import Edition
-from .pour_membership import _feature_printed, _rows_left, _rundown_row_id
+from .pour_membership import _blocks_on, _feature_printed, _rows_left, _rundown_row_id, own_end
 from .pour_state import (
     FILLER_MAX_ROWS,
     FILLER_MIN_ROOM_PX,
@@ -247,9 +247,8 @@ class _Pour:
                 self._write(filled)
                 index = filled.end
                 if index < len(items):
-                    # The page carries a body's words and the next item belongs to another
-                    # piece: the page ends where the piece's own run ends, and the next page
-                    # opens with the block it could not take (curated-edition-design §13).
+                    # A body's page ends where its piece's run ends; the next page opens
+                    # with the block it could not take (curated-edition-design §13).
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     fresh = True
@@ -571,36 +570,8 @@ class _Pour:
         """Fill both columns of the page from `start`, within `height`."""
         return self._take(items, start, height)
 
-    def _own_end(self, items: Sequence[Item], start: int) -> int:
-        """Where the run of items that belong to this page's own piece ends (§13).
-
-        A page that prints a body's lines belongs to that piece, so the next item of another
-        piece (a pairing line, a member's row, another story's card) does not print here: the
-        run ends where that item begins and the page closes. Notes and gaps carry no item id
-        and are the piece's own furniture, so they travel with it.
-
-        The page is owned either by what it has already printed (`_collect` set `own`) or by
-        the body its stream opens with: a page that starts with a body's first line is that
-        body's page before a primitive is written. A page that opens with another piece's
-        block is not owned by a body, and keeps the older rule.
-        """
-        owner = self.page.own or self._opening_owner(items, start)
-        if not owner:
-            return len(items)
-        end = start
-        while end < len(items) and items[end].item_id in (None, owner):
-            end += 1
-        return end
-
-    @staticmethod
-    def _opening_owner(items: Sequence[Item], start: int) -> str:
-        """The body the stream opens with, or nothing when its first item is another's."""
-        if start >= len(items) or not (items[start].group_id or "").startswith("body:"):
-            return ""
-        return items[start].item_id or ""
-
     def _take(self, items: Sequence[Item], start: int, height: int) -> _Taken:
-        pending = list(items[: self._own_end(items, start)])
+        pending = list(items[: own_end(items, start, self.page.own)])
         placed: list[list[Item]] = []
         index = start
         for column in range(len(self.column_widths)):
@@ -614,7 +585,7 @@ class _Pour:
 
     def _level(self, items: Sequence[Item], start: int, limit: int) -> _Taken | None:
         """Make the two columns a stream ends in level: find a height both fit under."""
-        end = self._own_end(items, start)
+        end = own_end(items, start, self.page.own)
         taken = self._take(items, start, limit)
         if taken.end < end:
             return None
@@ -760,17 +731,3 @@ def pour(
         )
         room = max(frame.height_px - frame.margin_bottom_px - deepest, 0)
     return Poured(pages=pages, end_room_px=room, crowns=state.crowns)
-
-
-def _blocks_on(primitives: Sequence[Primitive], item_id: str) -> list[BlockRef]:
-    """The block groups this page prints, each with its part of the whole (contract §2.2)."""
-    return [
-        BlockRef(
-            group_id=primitive.group_id or f"{item_id}:{primitive.block_index}",
-            item_id=item_id,
-            part=1,
-            of_parts=1,
-        )
-        for primitive in primitives
-        if primitive.block_index is not None and primitive.line_index == 0
-    ]
