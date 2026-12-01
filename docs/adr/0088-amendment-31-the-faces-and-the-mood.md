@@ -1,6 +1,6 @@
 # ADR-0088 amendment 31: a face is a style row, and the mood is a stated contract
 
-- **Status:** proposed (drafted with the code; a human merges it)
+- **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D14)
 - **Date:** 2026-12-01
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 11
   (art direction) and amendment 25 (the style's fragments)
