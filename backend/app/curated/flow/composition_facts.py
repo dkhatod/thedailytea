@@ -60,6 +60,8 @@ def values_for(
         "entry.batch": _meta(rows, studio=studio, style=style),
         "entry.nested": _nested(rows, style=style) or "",
         "entry.native": _native(rows) or "",
+        "entry.studio": rows[0].studio or "",
+        "entry.series_id": rows[0].series_id or rows[0].entry_id,
         "entry.weight": f"{weight_of(rows[0], style):g}",
     }
 

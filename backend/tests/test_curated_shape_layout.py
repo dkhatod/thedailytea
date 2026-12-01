@@ -164,7 +164,8 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     result = render_primitives(style, [repeat], ctx, 300, cuts_for(style))
     printed = [line.text for part in result.parts for line in part.lines]
     assert printed == ["One", "Two"], printed
-    assert [part.y_px for part in result.parts] == [0, 40]
+    # The row pitch is the title role's own line (31 px) plus the band's 10 px row gap.
+    assert [part.y_px for part in result.parts] == [0, 41]
     codes = [reason.code for reason in result.findings]
     assert codes == ["fit.repeat_overflow"], codes
     assert result.findings[0].params == {"rows": 3, "cells": 1, "unplaced": 1}

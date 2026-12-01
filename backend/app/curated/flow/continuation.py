@@ -80,13 +80,18 @@ def _head(
     narrow: bool,
     count: int,
     name: str,
+    start_y: int,
 ) -> list[Primitive]:
-    """The list's own head: the desk's name and how many items it holds."""
+    """The list's own head: the desk's name and how many items it holds.
+
+    The head stands where its list starts, never at a band of its own: a list that follows a
+    page's ink heads just below it, and a head 500 px above its first row names nothing.
+    """
     words = style.labels
     floors = token.floor_px
     cuts = token.cuts
     x = floor_of(floors, "list_x", narrow, 16)
-    y = floor_of(floors, "list_y", narrow, 120)
+    y = start_y
     size = floor_of(floors, "list_head_size", narrow, 20)
     head = _text(
         "masthead",
@@ -266,6 +271,7 @@ def with_continuation(
         narrow = frame.width_px < 500
         gap = floor_of(token.floor_px, "list_gap", narrow, 52)
         cursor = 0
+        head_size = floor_of(token.floor_px, "list_head_size", narrow, 20)
         for index in own:
             if cursor >= len(items):
                 break
@@ -287,13 +293,17 @@ def with_continuation(
                 (one.y_px for one in furniture),
                 default=frame.height_px - frame.margin_bottom_px,
             )
-            # A page that already prints the section's head does not say it twice.
+            # A page that already prints the section's head does not say it twice, and a page
+            # with no room for a row takes no head: an empty list states nothing on the art.
+            needs_head = not any(one.role == "masthead" for one in page.primitives)
+            if needs_head and (foot - start - 8 - head_size - 28) < gap:
+                continue
             head = (
-                []
-                if any(one.role == "masthead" for one in page.primitives)
-                else _head(token, style, frame, narrow, len(items), record.name)
+                _head(token, style, frame, narrow, len(items) - cursor, record.name, start)
+                if needs_head
+                else []
             )
-            start += (floor_of(token.floor_px, "list_head_size", narrow, 20) + 28) if head else 0
+            start += (head_size + 28) if head else 0
             fit = max(0, (foot - start - 8) // gap)
             page_items = items[cursor : cursor + fit]
             cursor += len(page_items)
@@ -317,13 +327,24 @@ def with_continuation(
                     ],
                 }
             )
-        findings.append(
-            Reason(
-                kind="editor",
-                code="continuation.list",
-                params={"desk": desk.desk_id, "items": cursor},
+        if cursor:
+            # The list states what it printed; a desk with no room for a row states the rows
+            # it could not place, so a silent page is never a page that lost its items.
+            findings.append(
+                Reason(
+                    kind="editor",
+                    code="continuation.list",
+                    params={"desk": desk.desk_id, "items": cursor},
+                )
             )
-        )
+        if cursor < len(items):
+            findings.append(
+                Reason(
+                    kind="editor",
+                    code="continuation.unplaced",
+                    params={"desk": desk.desk_id, "unplaced": len(items) - cursor},
+                )
+            )
     if not findings:
         return plan
     return plan.model_copy(

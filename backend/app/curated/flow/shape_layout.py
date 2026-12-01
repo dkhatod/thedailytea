@@ -179,6 +179,25 @@ def solve(
     ]
 
 
+def _row_box(row: Row, frame_id: str) -> tuple[int, int, int, int]:
+    """A region's box for the children it holds: the solved row inset by its padding.
+
+    A region's padding insets its children on all four sides, the way every other branch's
+    does (`pad_px` is one vocabulary). A shape that insets a row's words states it here, not
+    in the row's own vertical arithmetic.
+    """
+    pads = pads_of(row.region, frame_id)
+    if not pads:
+        return row.x_px, row.y_px, row.w_px, row.h_px
+    top, right, bottom, left = pads
+    return (
+        row.x_px + left,
+        row.y_px + top,
+        max(0, row.w_px - left - right),
+        max(0, row.h_px - top - bottom),
+    )
+
+
 def measure_native(
     scene: Scene,
     regions: Sequence[StylePrimitive],
@@ -195,8 +214,11 @@ def measure_native(
         if height is None or not height.native:
             continue
         x_px, w_px = _inner(box, region, frame_id)
-        parts = _region_parts(scene, region, x_px, cursor, w_px, box[3], cuts, values_for)
-        out[index] = max(0, height_of([one for one, _row, _picture, _focal in parts]) - cursor)
+        pads = pads_of(region, frame_id)
+        top, _right, bottom, _left = pads
+        parts = _region_parts(scene, region, x_px, cursor + top, w_px, box[3], cuts, values_for)
+        drawn = height_of([one for one, _row, _picture, _focal in parts])
+        out[index] = max(0, drawn - cursor + bottom)
         cursor += out[index] + glue_of(region, frame_id)
     return out
 
@@ -240,19 +262,20 @@ def render_shape(
     # The fit law: one overrun, the deepest, refuses the whole shape before it is drawn.
     overrun: _Overrun | None = None
     page_room = scene.frame.height_px - scene.frame.folio_bottom_px
+    frame_id = scene.frame.frame_id
     for row in rows:
-        x_px, w_px = _inner(box, row.region, scene.frame.frame_id)
+        inner = _row_box(row, frame_id)
         for part, source, picture, focal in _region_parts(
-            scene, row.region, x_px, row.y_px, w_px, row.h_px, cuts, values_for, findings
+            scene, row.region, *inner, cuts, values_for, findings
         ):
             drawn = _compiled(scene, part, source)[0]
-            if drawn.y_px + drawn.h_px > row.y_px + row.h_px + FIT_TOLERANCE_PX:
+            if drawn.y_px + drawn.h_px > inner[1] + inner[3] + FIT_TOLERANCE_PX:
                 # A row that prints past its own box is a shape that does not fit it: the
                 # page states the refusal instead of letting the ink spill off the paper.
                 overrun = _deepest(
                     overrun,
                     needed_px=drawn.y_px + drawn.h_px - box[1],
-                    room_px=row.y_px + row.h_px - box[1],
+                    room_px=inner[1] + inner[3] - box[1],
                     region=str(row.region.id),
                 )
             if _leaves(drawn, page_room, scene.frame.width_px):
@@ -618,6 +641,7 @@ def _region_parts(
             w_px,
             cuts,
             box=ground_box((x_px, y_px, w_px, h_px), child, picture, scene, side),
+            findings=findings,
         )
         results.extend(
             (part, part.source or child, part.picture or picture, part.focal or focal)

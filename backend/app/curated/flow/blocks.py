@@ -26,6 +26,7 @@ from app.curated.contracts.picture_scale import (
 )
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
+from app.curated.contracts.type_spec import TypeSpec
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
 from app.curated.typeset.lines import Line
 
@@ -129,6 +130,10 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
 #: What a type role this table does not know prints as: the words a block sets are read, so
 #: they draw ink. Never `label` — a label draws the accent, and furniture is not editorial.
 UNKNOWN_ROLE: PrimitiveRole = "body"
+
+#: The smallest a vertical run may step down to before the page states its limit: the
+#: native spine still reads at 6.5 px (the poster study's own floor).
+VERTICAL_FLOOR_PX = 6.5
 
 #: The palette slot a part draws in when the style names none (page kit §6).
 #:
@@ -411,6 +416,20 @@ def _text(
     if spec.caps:
         words = words.upper()
     tracking = spec.tracking_px or 0.0
+    if primitive.writing_mode == "vertical":
+        return _vertical(
+            primitive,
+            words,
+            cuts[cut_id],
+            cut_id,
+            size_px,
+            line_px,
+            tracking,
+            spec,
+            ctx,
+            glue,
+            sink,
+        )
     lines = break_lines(
         words,
         cuts[cut_id],
@@ -462,6 +481,74 @@ def _text(
         finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
         numbers=_distinct(numbers),
+    )
+
+
+def _vertical(
+    primitive: StylePrimitive,
+    words: str,
+    cut: Cut,
+    cut_id: str,
+    size_px: float,
+    line_px: int,
+    tracking: float,
+    spec: TypeSpec,
+    ctx: BlockContext,
+    glue: int,
+    sink: list[Reason],
+) -> Part | None:
+    """A text part set down the box: one glyph per line, fitted to the room it stands in.
+
+    A vertical title is a spine, not a wrapped sentence: every glyph takes its own line, so
+    the part's height is its length and its width is its widest glyph. The size steps down
+    until the column fits the box it was given, and the reason states the room it could not
+    hold. No reader change: a line is already one block span, so the reader draws the lines
+    the composer measured (§8.0, the plan is measured).
+    """
+    glyphs = [char for char in words if not char.isspace()]
+    if not glyphs:
+        # A spine whose fact is absent prints no text and states the absence: a romanised
+        # title standing in for a native one would be a claim the facts do not hold.
+        sink.append(
+            Reason(
+                kind="fact",
+                code="native.absent",
+                params={"series_id": str(ctx.values.get("entry.series_id", ""))},
+            )
+        )
+        return None
+    room = ctx.box_h_px
+    while room and len(glyphs) * line_px > room and size_px > VERTICAL_FLOOR_PX:
+        step = max(VERTICAL_FLOOR_PX, size_px - 0.5)
+        line_px = max(1, int(_half_up(line_px * step / size_px)))
+        size_px = step
+    if room and len(glyphs) * line_px > room:
+        sink.append(
+            Reason(
+                kind="limit",
+                code="typeset.vertical_overflow",
+                params={"glyphs": len(glyphs), "room_px": room, "line_px": line_px},
+            )
+        )
+    widths = [_up(width_px(char, cut, size_px) + tracking) for char in glyphs]
+    role = ROLE_BY_TYPE.get(primitive.style or "body", UNKNOWN_ROLE)
+    return Part(
+        type="text",
+        role=role,
+        tone=primitive.tone or TONE_BY_ROLE[role],
+        cut=cut_id,
+        size_px=size_px,
+        line_px=line_px,
+        caps=spec.caps,
+        tracking_px=spec.tracking_px,
+        group_id=primitive.group,
+        w_px=max(widths),
+        height_px=len(glyphs) * line_px,
+        glue_px=glue,
+        align=primitive.align,
+        lines=tuple(
+            TextLine(text=char, width_px=width) for char, width in zip(glyphs, widths, strict=True)
+        ),
     )
 
 

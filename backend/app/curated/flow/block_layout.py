@@ -44,23 +44,28 @@ def render_primitives(
     cuts: Mapping[str, Cut],
     *,
     box: tuple[int, int, int, int] | None = None,
+    findings: list[Reason] | None = None,
 ) -> RenderResult:
     """Measure a run of primitives, optionally inside a stated box (a page shape's row).
 
     `box` is `(x, y, w, h)`: the row a shape solved. The width is the measure; the height
     is what a native row may take, so a picture or a rule that fills it knows its room.
     No box is the block's own measure at the page origin, which is every caller before L2.
+    `findings` (when the caller collects them) takes every reason the parts stated, so a
+    page shape records an absent fact or a cut word; without it the reasons stay local.
     """
     x_px, y_px, room_px = (box[0], box[1], box[2]) if box is not None else (0, 0, w_px)
     if box is not None and box[3]:
         ctx = replace(ctx, box_h_px=box[3])
-    findings: list[Reason] = []
-    parts, _height = _place(style, primitives, ctx, room_px, cuts, x_px, y_px, findings)
-    if findings and not any(part.finding is not None for part in parts):
+    stated: list[Reason] = []
+    parts, _height = _place(style, primitives, ctx, room_px, cuts, x_px, y_px, stated)
+    if findings is not None:
+        findings.extend(stated)
+    if stated and not any(part.finding is not None for part in parts):
         # The part that could not fill its slot printed nothing (its words were all slots), so
         # the reason rides the block's first part: the page still says what it could not print.
-        parts = [replace(parts[0], finding=findings[0]), *parts[1:]] if parts else parts
-    return RenderResult(parts=parts, findings=tuple(findings))
+        parts = [replace(parts[0], finding=stated[0]), *parts[1:]] if parts else parts
+    return RenderResult(parts=parts, findings=tuple(stated))
 
 
 @fit_lead_head
@@ -471,7 +476,12 @@ def _layer(
     if rest:
         top, right, bottom, _left = pad
         inner_w = max(0, w_px - pad[3] - right)
-        inner_h = max(0, ctx.box_h_px - top - bottom) if ctx.box_h_px else 0
+        # A plate that hangs at its own height (`picture_anchor: top`) is the box its stack
+        # stands on: the numeral lands at the plate's foot, not at the row's (a whole cover
+        # under the row's head, the type on the plate it names).
+        plate_h = max((part.height_px for part in out if part.anchor == "top"), default=0)
+        box_h = plate_h or ctx.box_h_px
+        inner_h = max(0, box_h - top - bottom) if box_h else 0
         stack_y = y_px + top
         if inner_h:
             # The row says where its words stand in the box: `start` is the top (a masthead
@@ -505,18 +515,33 @@ def _row(
     y_px: int,
     findings: list[Reason],
 ) -> tuple[list[Part], int]:
-    """A row's children stand side by side, each at the width its shares give it."""
+    """A row's children stand side by side, each at the width its shares give it.
+
+    `align_items: end` stands every child's foot on the row's own foot (the box it was
+    given, else the tallest child's), so two things of different heights hang from one
+    line: two one-sheets of different aspects, a timetable's columns.
+    """
     gap = primitive.gap_px or 0
-    out: list[Part] = []
+    placed: list[tuple[list[Part], int]] = []
     tallest = 0
     cursor = x_px
     for child, width in zip(
         primitive.children, _widths(style, primitive, ctx, w_px, cuts), strict=True
     ):
         parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px, findings)
-        out.extend(parts)
+        placed.append((parts, height))
         tallest = max(tallest, height)
         cursor += width + gap
+    out = [part for parts, _height in placed for part in parts]
+    if primitive.align_items == "end":
+        # The row's own foot is the baseline: the box it was given, else its tallest child.
+        baseline = ctx.box_h_px or tallest
+        out = [
+            replace(part, y_px=part.y_px + max(0, baseline - height))
+            for parts, height in placed
+            for part in parts
+        ]
+        return out, max(tallest, baseline)
     return out, tallest
 
 
@@ -589,7 +614,8 @@ def _widths(
     count = len(primitive.children)
     gap = primitive.gap_px or 0
     room = max(w_px - gap * (count - 1), 0)
-    if primitive.shares is None:
+    shares = primitive.shares_for(ctx.frame_id)
+    if shares is None:
         fixed = [
             picture_width(style, child, ctx, room) if child.type == "picture" else 0
             for child in primitive.children
@@ -606,13 +632,13 @@ def _widths(
         return [width or rest for width in fixed]
     fitted = [
         _natural_width(style, child, ctx, cuts, room) if share == "fit" else 0
-        for child, share in zip(primitive.children, primitive.shares, strict=True)
+        for child, share in zip(primitive.children, shares, strict=True)
     ]
-    fixed = sum(share for share in primitive.shares if share != "fit" and share != 0)
-    flexible = sum(1 for share in primitive.shares if share == 0)
+    fixed = sum(share for share in shares if share != "fit" and share != 0)
+    flexible = sum(1 for share in shares if share == 0)
     rest = max(room - fixed - sum(fitted), 0) // max(flexible, 1)
     widths: list[int] = []
-    for child, share in zip(primitive.children, primitive.shares, strict=True):
+    for child, share in zip(primitive.children, shares, strict=True):
         if share == "fit":
             widths.append(_natural_width(style, child, ctx, cuts, room))
         elif share == 0:

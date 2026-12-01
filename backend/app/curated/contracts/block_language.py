@@ -121,12 +121,14 @@ class Primitive(CuratedModel):
     tone: Tone | None = Field(
         default=None, description="The palette slot this part draws in; a role's default otherwise."
     )
-    shares: list[Px | Literal["fit"]] | None = Field(
+    shares: list[Px | Literal["fit"]] | dict[str, list[Px | Literal["fit"]]] | None = Field(
         default=None,
         description=(
             "A row's or flow's width for each child, in px. A zero takes a share of what is "
             "left after the others and the gaps, which is how a `1fr` column is written; "
-            "`fit` is the child's own natural width (a picture's slot, a marks row's marks)."
+            "`fit` is the child's own natural width (a picture's slot, a marks row's marks). "
+            "A frame cell states the proportions per frame, the way a type role states its "
+            "size: a hero's share is not the phone's."
         ),
     )
     gap_px: Px | None = Field(
@@ -137,6 +139,24 @@ class Primitive(CuratedModel):
         description=(
             "Which edge of its box a text part stands against (§7.1). `right` is the mockup's "
             "right-hand column: a rundown row's length, a group's count."
+        ),
+    )
+    align_items: Literal["start", "end"] = Field(
+        default="start",
+        description=(
+            "Where a row's children stand against its foot. `start` puts every child's top on "
+            "the row's top; `end` puts every child's foot on the row's foot, so things of "
+            "different heights hang from one line (two plates of different aspects, a "
+            "timetable's columns). A stack, a flow and a leaf have no baseline to share."
+        ),
+    )
+    writing_mode: Literal["horizontal", "vertical"] = Field(
+        default="horizontal",
+        description=(
+            "How a text part sets its words. `horizontal` breaks them into lines across the "
+            "measure; `vertical` stands one glyph per line down the part, as a book's spine "
+            "and a Japanese title do. The composer measures every glyph, so the reader draws "
+            "the lines it is given and no new drawing rule is added."
         ),
     )
     row_gap_px: Px | None = Field(
@@ -236,12 +256,17 @@ class Primitive(CuratedModel):
         if self.shares is not None:
             if self.type not in ("row", "flow"):
                 raise ValueError(f"a {self.type} primitive takes no shares")
-            if len(self.shares) != len(self.children):
-                raise ValueError(
-                    f"shares names {len(self.shares)} widths for {len(self.children)} children"
-                )
+            for cell in self._share_cells():
+                if len(cell) != len(self.children):
+                    raise ValueError(
+                        f"shares names {len(cell)} widths for {len(self.children)} children"
+                    )
         if self.type != "layer" and self.anchor is not None:
             raise ValueError("only a layer can name a picture anchor")
+        if self.align_items != "start" and self.type != "row":
+            raise ValueError("only a row states where its children stand: `align_items`")
+        if self.writing_mode != "horizontal" and self.type != "text":
+            raise ValueError("only a text part states a writing mode")
         if self.type == "layer":
             self._validate_layer()
         if self.type == "regions":
@@ -262,6 +287,18 @@ class Primitive(CuratedModel):
             if cell and len(cell) != 4:
                 raise ValueError("a pad_px states top, right, bottom and left")
         return self
+
+    def _share_cells(self) -> list[list[Px | Literal["fit"]]]:
+        """Every stated proportion row, so the validator checks one rule for all frames."""
+        if isinstance(self.shares, dict):
+            return list(self.shares.values())
+        return [self.shares] if self.shares is not None else []
+
+    def shares_for(self, frame_id: str) -> list[Px | Literal["fit"]] | None:
+        """This row's proportions for one frame: a cell, or one list for every frame."""
+        if isinstance(self.shares, dict):
+            return self.shares.get(frame_id, self.shares.get("a4"))
+        return self.shares
 
     def pads_for(self, frame_id: str) -> tuple[int, int, int, int]:
         """This row's padding for one frame: four ints, or none (the field is validated)."""

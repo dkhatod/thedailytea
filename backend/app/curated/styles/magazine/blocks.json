@@ -3928,125 +3928,545 @@
           "children": [
             {
               "type": "region",
-              "id": "figure",
+              "id": "head",
               "height": {
                 "native": true
+              },
+              "pad_px": {
+                "a4": [
+                  30,
+                  36,
+                  0,
+                  36
+                ],
+                "phone": [
+                  16,
+                  16,
+                  0,
+                  16
+                ]
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "diptych.flag",
+                      "text": "{route.desk}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "region",
+              "id": "wall",
+              "height": {
+                "fill": 3
               },
               "children": [
                 {
                   "type": "row",
+                  "gap_px": 10,
+                  "align_items": "end",
+                  "pad_px": {
+                    "a4": [
+                      0,
+                      36,
+                      0,
+                      36
+                    ],
+                    "phone": [
+                      0,
+                      16,
+                      0,
+                      16
+                    ]
+                  },
                   "shares": [
                     0,
                     0
                   ],
-                  "gap_px": 0,
                   "children": [
                     {
-                      "type": "layer",
-                      "slot": "left",
-                      "source": "entry.picture",
-                      "pad_px": {
-                        "a4": [
-                          18,
-                          44,
-                          0,
-                          36
-                        ],
-                        "phone": [
-                          18,
-                          24,
-                          0,
-                          16
-                        ]
-                      },
+                      "type": "stack",
                       "children": [
                         {
-                          "type": "picture",
-                          "picture_role": "detail",
-                          "scale_step": 0,
-                          "crop": 0,
-                          "group": "franchise:{entry}",
-                          "effects": [
-                            "bleed"
-                          ],
-                          "bleed_to": [
-                            "top",
-                            "left"
-                          ],
-                          "edge": [
-                            "top",
-                            "left",
-                            "bottom"
+                          "type": "layer",
+                          "source": "entry.picture",
+                          "align_anchor": "end",
+                          "pad_px": {
+                            "a4": [
+                              0,
+                              20,
+                              6,
+                              24
+                            ],
+                            "phone": [
+                              0,
+                              12,
+                              4,
+                              12
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "picture",
+                              "picture_role": "ground",
+                              "picture_treatment": "scrim",
+                              "picture_fit": "width",
+                              "picture_anchor": "top",
+                              "scale_step": 0,
+                              "effects": [
+                                "scrim"
+                              ],
+                              "scrim_side": "right",
+                              "scrim_px": 34,
+                              "scrim_core_px": 24,
+                              "group": "franchise:{entry}"
+                            },
+                            {
+                              "type": "text",
+                              "style": "diptych.numeral",
+                              "text": "{entry.episode}",
+                              "tone": "chalk",
+                              "group": "franchise:{entry}:numeral",
+                              "effects": [
+                                "numeral.clip"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "layer",
+                          "pad_px": {
+                            "a4": [
+                              18,
+                              10,
+                              0,
+                              12
+                            ],
+                            "phone": [
+                              10,
+                              7,
+                              0,
+                              8
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.spine",
+                              "text": "{entry.native}",
+                              "tone": "paper",
+                              "align": "right",
+                              "writing_mode": "vertical",
+                              "group": "subject:{entry}:spine"
+                            }
                           ]
                         }
                       ]
                     },
                     {
-                      "type": "layer",
-                      "slot": "right",
-                      "source": "entry.picture",
-                      "entry": 1,
-                      "pad_px": {
-                        "a4": [
-                          18,
-                          44,
-                          0,
-                          18
-                        ],
-                        "phone": [
-                          18,
-                          24,
-                          0,
-                          16
-                        ]
-                      },
+                      "type": "stack",
                       "children": [
                         {
-                          "type": "picture",
-                          "picture_role": "detail",
-                          "scale_step": 0,
-                          "crop": 0,
-                          "group": "franchise:{entry}",
-                          "effects": [
-                            "bleed"
+                          "type": "layer",
+                          "source": "entry.picture",
+                          "align_anchor": "end",
+                          "pad_px": {
+                            "a4": [
+                              0,
+                              20,
+                              6,
+                              24
+                            ],
+                            "phone": [
+                              0,
+                              12,
+                              4,
+                              12
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "picture",
+                              "picture_role": "ground",
+                              "picture_treatment": "scrim",
+                              "picture_fit": "width",
+                              "picture_anchor": "top",
+                              "scale_step": 0,
+                              "effects": [
+                                "scrim"
+                              ],
+                              "scrim_side": "right",
+                              "scrim_px": 34,
+                              "scrim_core_px": 24,
+                              "group": "franchise:{entry}"
+                            },
+                            {
+                              "type": "text",
+                              "style": "diptych.numeral",
+                              "text": "{entry.episode}",
+                              "tone": "chalk",
+                              "group": "franchise:{entry}:numeral",
+                              "effects": [
+                                "numeral.clip"
+                              ]
+                            }
                           ],
-                          "bleed_to": [
-                            "top",
-                            "right"
+                          "entry": 1
+                        },
+                        {
+                          "type": "layer",
+                          "pad_px": {
+                            "a4": [
+                              18,
+                              10,
+                              0,
+                              12
+                            ],
+                            "phone": [
+                              10,
+                              7,
+                              0,
+                              8
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.spine",
+                              "text": "{entry.native}",
+                              "tone": "paper",
+                              "align": "right",
+                              "writing_mode": "vertical",
+                              "group": "subject:{entry}:spine"
+                            }
                           ],
-                          "edge": [
-                            "top",
-                            "right",
-                            "bottom"
-                          ]
+                          "entry": 1
                         }
-                      ]
+                      ],
+                      "entry": 1
                     }
                   ]
-                },
+                }
+              ]
+            },
+            {
+              "type": "region",
+              "id": "words",
+              "height": {
+                "native": true
+              },
+              "pad_px": {
+                "a4": [
+                  16,
+                  36,
+                  0,
+                  36
+                ],
+                "phone": [
+                  10,
+                  16,
+                  0,
+                  16
+                ]
+              },
+              "children": [
+                {
+                  "type": "row",
+                  "gap_px": 10,
+                  "shares": [
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "stack",
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.kicker",
+                          "text": "{entry.batch}"
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.title",
+                          "text": "{entry.series}",
+                          "glue": {
+                            "min_px": 6,
+                            "ideal_px": 6,
+                            "max_px": 6
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.credit",
+                          "text": "{entry.studio}",
+                          "glue": {
+                            "min_px": 8,
+                            "ideal_px": 8,
+                            "max_px": 8
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "stack",
+                      "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.kicker",
+                          "text": "{entry.batch}"
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.title",
+                          "text": "{entry.series}",
+                          "glue": {
+                            "min_px": 6,
+                            "ideal_px": 6,
+                            "max_px": 6
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "style": "diptych.credit",
+                          "text": "{entry.studio}",
+                          "glue": {
+                            "min_px": 8,
+                            "ideal_px": 8,
+                            "max_px": 8
+                          }
+                        }
+                      ],
+                      "entry": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "region",
+              "id": "billing",
+              "height": {
+                "fill": 1
+              },
+              "children": [
                 {
                   "type": "layer",
-                  "source": "entry.picture",
+                  "align_anchor": "end",
                   "pad_px": {
                     "a4": [
-                      18,
-                      441,
                       0,
+                      36,
+                      24,
                       36
                     ],
                     "phone": [
-                      18,
-                      219,
                       0,
+                      16,
+                      16,
                       16
                     ]
                   },
                   "children": [
                     {
+                      "type": "rule",
+                      "tone": "mid"
+                    },
+                    {
+                      "type": "row",
+                      "gap_px": 10,
+                      "shares": [
+                        0,
+                        0
+                      ],
+                      "glue": {
+                        "min_px": 10,
+                        "ideal_px": 10,
+                        "max_px": 10
+                      },
+                      "children": [
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "row",
+                              "shares": [
+                                0,
+                                0,
+                                0
+                              ],
+                              "gap_px": 16,
+                              "children": [
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Studio"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.studio}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Episode"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.episode}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Source"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "AniList"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "row",
+                              "shares": [
+                                0,
+                                0,
+                                0
+                              ],
+                              "gap_px": 16,
+                              "children": [
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Studio"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.studio}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Episode"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.episode}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Source"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "AniList"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "entry": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "watch.hero2": {
+      "needs": [
+        "title",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "regions",
+          "box": "art",
+          "gap_px": 0,
+          "tone": "stock",
+          "effects": [
+            "field.from_palette",
+            "bleed"
+          ],
+          "children": [
+            {
+              "type": "region",
+              "id": "head",
+              "height": {
+                "native": true
+              },
+              "pad_px": {
+                "a4": [
+                  30,
+                  36,
+                  0,
+                  36
+                ],
+                "phone": [
+                  16,
+                  16,
+                  0,
+                  16
+                ]
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "children": [
+                    {
                       "type": "text",
-                      "style": "diptych.masthead",
-                      "text": "{label.paper.name}",
-                      "tone": "chalk"
+                      "style": "diptych.flag",
+                      "text": "{route.desk}"
                     }
                   ]
                 }
@@ -4054,89 +4474,200 @@
             },
             {
               "type": "region",
-              "id": "numeral",
+              "id": "wall",
               "height": {
-                "native": true
-              },
-              "glue": {
-                "a4": {
-                  "min_px": 17,
-                  "ideal_px": 17,
-                  "max_px": 17
-                },
-                "phone": {
-                  "min_px": 24,
-                  "ideal_px": 24,
-                  "max_px": 24
-                }
+                "fill": 3
               },
               "children": [
                 {
                   "type": "row",
-                  "shares": [
-                    0,
-                    0
-                  ],
-                  "gap_px": 0,
+                  "gap_px": 10,
+                  "align_items": "end",
+                  "pad_px": {
+                    "a4": [
+                      0,
+                      36,
+                      0,
+                      36
+                    ],
+                    "phone": [
+                      0,
+                      16,
+                      0,
+                      16
+                    ]
+                  },
+                  "shares": {
+                    "a4": [
+                      444,
+                      0
+                    ],
+                    "phone": [
+                      0,
+                      0
+                    ]
+                  },
                   "children": [
                     {
                       "type": "stack",
-                      "pad_px": {
-                        "a4": [
-                          0,
-                          35,
-                          0,
-                          32
-                        ],
-                        "phone": [
-                          0,
-                          13,
-                          0,
-                          12
-                        ]
-                      },
                       "children": [
                         {
-                          "type": "text",
-                          "style": "diptych.numeral",
-                          "text": "{entry.episode}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:numeral",
-                          "effects": [
-                            "numeral.clip"
+                          "type": "layer",
+                          "source": "entry.picture",
+                          "align_anchor": "end",
+                          "pad_px": {
+                            "a4": [
+                              0,
+                              20,
+                              6,
+                              24
+                            ],
+                            "phone": [
+                              0,
+                              12,
+                              4,
+                              12
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "picture",
+                              "picture_role": "ground",
+                              "picture_treatment": "scrim",
+                              "picture_fit": "width",
+                              "picture_anchor": "top",
+                              "scale_step": 0,
+                              "effects": [
+                                "scrim"
+                              ],
+                              "scrim_side": "right",
+                              "scrim_px": 34,
+                              "scrim_core_px": 24,
+                              "group": "franchise:{entry}"
+                            },
+                            {
+                              "type": "text",
+                              "style": "hero2.numeral",
+                              "text": "{entry.episode}",
+                              "tone": "chalk",
+                              "group": "franchise:{entry}:numeral",
+                              "effects": [
+                                "numeral.clip"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "layer",
+                          "pad_px": {
+                            "a4": [
+                              18,
+                              10,
+                              0,
+                              12
+                            ],
+                            "phone": [
+                              10,
+                              7,
+                              0,
+                              8
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.spine",
+                              "text": "{entry.native}",
+                              "tone": "paper",
+                              "align": "right",
+                              "writing_mode": "vertical",
+                              "group": "subject:{entry}:spine"
+                            }
                           ]
                         }
                       ]
                     },
                     {
                       "type": "stack",
-                      "pad_px": {
-                        "a4": [
-                          0,
-                          35,
-                          0,
-                          32
-                        ],
-                        "phone": [
-                          0,
-                          13,
-                          0,
-                          12
-                        ]
-                      },
-                      "entry": 1,
                       "children": [
                         {
-                          "type": "text",
-                          "style": "diptych.numeral",
-                          "text": "{entry.episode}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:numeral",
-                          "effects": [
-                            "numeral.clip"
-                          ]
+                          "type": "layer",
+                          "source": "entry.picture",
+                          "align_anchor": "end",
+                          "pad_px": {
+                            "a4": [
+                              0,
+                              20,
+                              6,
+                              24
+                            ],
+                            "phone": [
+                              0,
+                              12,
+                              4,
+                              12
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "picture",
+                              "picture_role": "ground",
+                              "picture_treatment": "scrim",
+                              "picture_fit": "width",
+                              "picture_anchor": "top",
+                              "scale_step": 0,
+                              "effects": [
+                                "scrim"
+                              ],
+                              "scrim_side": "right",
+                              "scrim_px": 34,
+                              "scrim_core_px": 24,
+                              "group": "franchise:{entry}"
+                            },
+                            {
+                              "type": "text",
+                              "style": "hero2.small-numeral",
+                              "text": "{entry.episode}",
+                              "tone": "chalk",
+                              "group": "franchise:{entry}:numeral",
+                              "effects": [
+                                "numeral.clip"
+                              ]
+                            }
+                          ],
+                          "entry": 1
+                        },
+                        {
+                          "type": "layer",
+                          "pad_px": {
+                            "a4": [
+                              18,
+                              10,
+                              0,
+                              12
+                            ],
+                            "phone": [
+                              10,
+                              7,
+                              0,
+                              8
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "diptych.spine",
+                              "text": "{entry.native}",
+                              "tone": "paper",
+                              "align": "right",
+                              "writing_mode": "vertical",
+                              "group": "subject:{entry}:spine"
+                            }
+                          ],
+                          "entry": 1
                         }
-                      ]
+                      ],
+                      "entry": 1
                     }
                   ]
                 }
@@ -4144,105 +4675,274 @@
             },
             {
               "type": "region",
-              "id": "title",
+              "id": "words",
               "height": {
                 "native": true
               },
-              "glue": {
-                "a4": {
-                  "min_px": 40,
-                  "ideal_px": 40,
-                  "max_px": 40
-                },
-                "phone": {
-                  "min_px": 20,
-                  "ideal_px": 20,
-                  "max_px": 20
-                }
+              "pad_px": {
+                "a4": [
+                  16,
+                  36,
+                  0,
+                  36
+                ],
+                "phone": [
+                  10,
+                  16,
+                  0,
+                  16
+                ]
               },
               "children": [
                 {
                   "type": "row",
-                  "shares": [
-                    0,
-                    0
-                  ],
-                  "gap_px": 0,
+                  "gap_px": 10,
+                  "shares": {
+                    "a4": [
+                      444,
+                      0
+                    ],
+                    "phone": [
+                      0,
+                      0
+                    ]
+                  },
                   "children": [
                     {
                       "type": "stack",
-                      "pad_px": {
-                        "a4": [
-                          0,
-                          44,
-                          0,
-                          36
-                        ],
-                        "phone": [
-                          0,
-                          24,
-                          0,
-                          16
-                        ]
-                      },
                       "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.kicker",
+                          "text": "{entry.batch}"
+                        },
                         {
                           "type": "text",
                           "style": "diptych.title",
                           "text": "{entry.series}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:title"
+                          "glue": {
+                            "min_px": 6,
+                            "ideal_px": 6,
+                            "max_px": 6
+                          }
                         },
                         {
                           "type": "text",
-                          "style": "diptych.meta",
-                          "text": "{entry.batch}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:meta",
+                          "style": "diptych.credit",
+                          "text": "{entry.studio}",
                           "glue": {
-                            "min_px": 4,
-                            "ideal_px": 4,
-                            "max_px": 4
+                            "min_px": 8,
+                            "ideal_px": 8,
+                            "max_px": 8
                           }
                         }
                       ]
                     },
                     {
                       "type": "stack",
-                      "pad_px": {
-                        "a4": [
-                          0,
-                          44,
-                          0,
-                          36
-                        ],
-                        "phone": [
-                          0,
-                          24,
-                          0,
-                          16
-                        ]
-                      },
-                      "entry": 1,
                       "children": [
+                        {
+                          "type": "text",
+                          "style": "diptych.kicker",
+                          "text": "{entry.batch}"
+                        },
                         {
                           "type": "text",
                           "style": "diptych.title",
                           "text": "{entry.series}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:title"
+                          "glue": {
+                            "min_px": 6,
+                            "ideal_px": 6,
+                            "max_px": 6
+                          }
                         },
                         {
                           "type": "text",
-                          "style": "diptych.meta",
-                          "text": "{entry.batch}",
-                          "tone": "chalk",
-                          "group": "franchise:{entry}:meta",
+                          "style": "diptych.credit",
+                          "text": "{entry.studio}",
                           "glue": {
-                            "min_px": 4,
-                            "ideal_px": 4,
-                            "max_px": 4
+                            "min_px": 8,
+                            "ideal_px": 8,
+                            "max_px": 8
                           }
+                        }
+                      ],
+                      "entry": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "region",
+              "id": "billing",
+              "height": {
+                "fill": 1
+              },
+              "children": [
+                {
+                  "type": "layer",
+                  "align_anchor": "end",
+                  "pad_px": {
+                    "a4": [
+                      0,
+                      36,
+                      24,
+                      36
+                    ],
+                    "phone": [
+                      0,
+                      16,
+                      16,
+                      16
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "rule",
+                      "tone": "mid"
+                    },
+                    {
+                      "type": "row",
+                      "gap_px": 10,
+                      "shares": {
+                        "a4": [
+                          444,
+                          0
+                        ],
+                        "phone": [
+                          0,
+                          0
+                        ]
+                      },
+                      "glue": {
+                        "min_px": 10,
+                        "ideal_px": 10,
+                        "max_px": 10
+                      },
+                      "children": [
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "row",
+                              "shares": [
+                                0,
+                                0,
+                                0
+                              ],
+                              "gap_px": 16,
+                              "children": [
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Studio"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.studio}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Episode"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.episode}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Source"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "AniList"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "row",
+                              "shares": [
+                                0,
+                                0,
+                                0
+                              ],
+                              "gap_px": 16,
+                              "children": [
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Studio"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.studio}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Episode"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "{entry.episode}"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "stack",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-label",
+                                      "text": "Source"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "style": "diptych.bill-value",
+                                      "text": "AniList"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "entry": 1
                         }
                       ]
                     }
