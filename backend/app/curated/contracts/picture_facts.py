@@ -54,7 +54,7 @@ type UnmeasuredReason = Literal["refused", "skipped", "absent"]
 #: Where a pixel size came from, in the order of trust: the decoded file, its header, the
 #: address's own size token, or the payload's claim. A header size is a fact about the file
 #: at a range read's price; a claim is only what a source says.
-type PxSource = Literal["decoded", "header", "address", "stated"]
+type PxSource = Literal["decoded", "header", "address", "stated", "enlarged"]
 
 #: The contrast below which a decoded frame paints nothing. Ingest uses the same number.
 VOID_CONTRAST_AT = 0.28
@@ -307,6 +307,12 @@ class PictureCapacity(CuratedModel):
             "The caption band's top edge, a share of the frame's height. A crop keeps a margin "
             "above it; a share alone rounds a line of text away."
         ),
+    )
+    #: The size an enlargement started from, when `px_source` is `enlarged`: a page can print the
+    #: number it really had, and a critic can tell a 460 px cover from a 1840 px one.
+    enlarged_from: tuple[Px, Px] | None = Field(
+        default=None,
+        description="The width and height the enlargement started from, in pixels.",
     )
     #: Where `px_w`/`px_h` came from. `None` is a hand-built fact that states no source.
     px_source: PxSource | None = Field(

@@ -202,6 +202,36 @@ def _frame_box(stated: Any) -> tuple[float, float, float, float] | None:
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
+def _enlargement(stated: Any) -> dict[str, Any] | None:
+    """An enlargement a payload states, when its sizes are pixels and it beats the original."""
+    if not isinstance(stated, dict):
+        return None
+    px = _pixels(stated.get("px"))
+    source = _pixels(stated.get("from"))
+    if px is None or source is None:
+        return None
+    width, height = round(px[2]), round(px[3])
+    from_width, from_height = round(source[2]), round(source[3])
+    if width <= 0 or height <= 0 or width * height <= from_width * from_height:
+        return None
+    sharpness = stated.get("sharpness")
+    return {
+        "px": (width, height),
+        "from": (from_width, from_height),
+        "sharpness": sharpness if isinstance(sharpness, int | float) else None,
+    }
+
+
+def _pixels(stated: Any) -> tuple[int, int, int, int] | None:
+    """Four whole pixel numbers `(0, 0, width, height)`, when a payload states a size this way."""
+    if not isinstance(stated, (list, tuple)) or len(stated) != 4:
+        return None
+    if not all(isinstance(value, int) and not isinstance(value, bool) for value in stated):
+        return None
+    x0, y0, x1, y1 = stated
+    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+
+
 def _subject_box(stated: Any) -> Any:
     """A measured subject, when its box is four shares and its source names one we draw."""
     from app.curated.contracts.picture_facts import PictureSubject
@@ -376,6 +406,7 @@ def sized(
     caption: Any = None,
     caption_top: Any = None,
     subject: Any = None,
+    enlarged: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -390,6 +421,12 @@ def sized(
     if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
         stated = (width, height)
     pixels = stated or size_in_url(url)
+    enlargement = _enlargement(enlarged)
+    if enlargement is not None:
+        # An enlargement replaces the size the source stated, and its sharpness is the one measured
+        # on the crop the poster prints, never the whole file's.
+        pixels = enlargement["px"]
+        stated = pixels
     # A larger form a probe measured replaces this address. The stored measurements follow it
     # only when they are already about it (one decode runs after the probe, on the address the
     # page will print); otherwise they describe the file we held and are not attached to another.
@@ -437,7 +474,7 @@ def sized(
         px_h=pixels[1] if pixels else None,
         aspect_label=aspect_of(*pixels) if pixels else None,
         focus=focus,
-        sharpness=_unit(sharpness),
+        sharpness=_unit(sharpness) if enlargement is None else _unit(enlargement.get("sharpness")),
         contrast=_unit(contrast),
         ink=_unit(ink),
         flat=_unit(flat),
@@ -447,7 +484,17 @@ def sized(
         caption=_unit(caption),
         caption_top=_unit(caption_top),
         subject=_subject_box(subject),
-        px_source=_px_source(px_source) or ("stated" if stated else "address" if pixels else None),
+        enlarged_from=enlargement["from"] if enlargement is not None else None,
+        px_source=_px_source(px_source)
+        or (
+            "enlarged"
+            if enlargement is not None
+            else "stated"
+            if stated
+            else "address"
+            if pixels
+            else None
+        ),
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
     tones = None
@@ -547,6 +594,7 @@ def lead_picture(payload: Any) -> Picture | None:
         caption=image.get("caption"),
         caption_top=image.get("caption_top"),
         subject=image.get("subject"),
+        enlarged=image.get("enlarged"),
         picture_facts=image.get("picture_facts"),
     )
 
