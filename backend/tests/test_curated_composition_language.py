@@ -141,8 +141,9 @@ def test_the_four_effects_compile_onto_existing_plan_fields() -> None:
         numeral, _part("body"), style=STYLE, direction=direction, frame=frame, entry=_entry()
     )
     assert cut.role == "numeral"
-    assert cut.form is not None and cut.form.cross and cut.form.monumental
-    # The stroke is the fill's stated edge, drawn whatever the fill does (L2.2).
+    # `cross`/`monumental` are the form's one decision, stamped on the page's first numeral
+    # by `compile_form_marks`; the effect cuts the glyphs and states the fill's fallback.
+    assert cut.form is not None and not cut.form.cross and not cut.form.monumental
     assert cut.form.fill_fallback is not None and cut.form.fill_fallback.edge_px > 0
     assert cut.form.effects == ("numeral.clip",)
 

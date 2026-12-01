@@ -201,7 +201,7 @@ class Primitive(CuratedModel):
     #: margin inside its row, or an overlay's stack inset from the plate it stands on.
     #: A frame cell (`{"a4": (...), "phone": (...)}`) states a margin per frame, the way a
     #: type role already states its size per frame; one tuple sets every frame.
-    pad_px: tuple[Px, Px, Px, Px] | dict[str, tuple[Px, Px, Px, Px]] = ()
+    pad_px: tuple[Px, ...] | dict[str, tuple[Px, ...]] = ()
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")

@@ -232,6 +232,13 @@ class BlockContext:
     entry_index: int = 0
     """Which entry this subtree prints: set by the row that states `entry: N`."""
     entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None
+    picture_span_px: int | None = None
+    """The measure a wide opener's picture spans, stated by its style row.
+
+    A wide honest picture spans both columns of a main's opener (§13, "A picture is part of
+    the composition"); a picture too small to span is not in the opener at all. None keeps
+    the block's own slot.
+    """
     """A page shape's words and picture for the i-th entry: a row states `entry: 1` and
     the subtree it holds prints that show, with no mode or slot flag."""
 
