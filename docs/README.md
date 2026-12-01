@@ -58,7 +58,15 @@ calm, memorable read: two comfortable columns, each picture where its author pla
 it, a modest pull quote in the flow, one chapter plate, the article's accent taken
 from its own pictures, and no other story on a reading page. The fit law landed: a
 shape that does not fit is refused before it draws, and the page falls back to the
-next shape that fits and says why. A source's studio and native titles are facts. The scope until the finish line is the
+next shape that fits and says why. A source's studio and native titles are facts.
+
+Edition 1 (owner, 1 December evening) carries the cover, the contents, News, Anime, YouTube, a
+Local agenda page for events, Long reads, More and the colophon. Each section must exist and be
+correct; some will be plain. News pages vary: the material of each article chooses its shape
+(one, two or three columns; a picture opener or a type opener), and the judge reports two
+neighbouring pages with the same shape. The article's accent comes from its story photographs,
+or from a colour its words name. The bold Anime page, the timeline, the photo essay, the thread,
+the mosaic and the collage cover come after Edition 1. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
