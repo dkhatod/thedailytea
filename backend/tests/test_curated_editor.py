@@ -67,13 +67,19 @@ def test_a_feature_with_no_signal_still_says_why_it_fits() -> None:
 
 
 def test_the_budget_stops_at_the_sitting() -> None:
-    """A five-minute sitting reserves each article's stated minutes, so one fits."""
+    """The sitting is spent on the minutes the paper prints, not the source's length.
+
+    Owner, 30 November 2026: "A main costs the minutes of what is printed (its chosen cut),
+    not the full article; the rest is in the reader view and costs nothing." Two four-minute
+    articles whose cuts print 200 words each cost 0.75 min apiece, so a five-minute sitting
+    prints both — and the record says so (`extent.read`), which is the number the ledger and
+    the masthead state.
+    """
     pool = (facts("a", minutes=4), facts("b", minutes=4, source="src2", creator="Bea"))
     preset = Preset(time="short", lean="read", articles="full", medium="screen")
     plan = edit(edition(*pool, preset=preset))
-    # ADR-0088 a10 §1: the ledger prints 0.75 min for a brief, but the selector must
-    # reserve whole stated minutes; one-minute briefs would flood the sitting (DK0405).
-    assert len(plan.features) == 1
+    assert len(plan.features) == 2
+    assert plan.extent.read <= SITTING_MINUTES["short"], plan.extent.read
     others = [i for pairing in plan.pairings for i in pairing.item_ids]
     others += [i for group in plan.rundown for i in group.item_ids]
     assert sorted(featured(plan) + others) == ["a", "b"]

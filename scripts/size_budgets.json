@@ -208,7 +208,7 @@
   "backend/tests/test_composition_versions.py": 144,
   "backend/tests/test_config.py": 307,
   "backend/tests/test_contents_reservation.py": 133,
-  "backend/tests/test_curated_editor.py": 719,
+  "backend/tests/test_curated_editor.py": 721,
   "backend/tests/test_curated_facts.py": 875,
   "backend/tests/test_curated_furniture.py": 1496,
   "backend/tests/test_curated_sections.py": 746,
