@@ -240,9 +240,7 @@ class Primitive(CuratedModel):
                 raise ValueError("a repeat states what it walks")
             if len(self.children) != 1:
                 raise ValueError("a repeat places one block, once per item")
-        for cell in (
-            [self.pad_px] if isinstance(self.pad_px, tuple) else list(self.pad_px.values())
-        ):
+        for cell in [self.pad_px] if isinstance(self.pad_px, tuple) else list(self.pad_px.values()):
             if cell and len(cell) != 4:
                 raise ValueError("a pad_px states top, right, bottom and left")
         return self
