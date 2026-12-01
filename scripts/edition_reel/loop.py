@@ -222,58 +222,49 @@ def _desk_minutes(plan: dict[str, Any]) -> list[str]:
     """Every desk line whose minutes are not the sum of the stories it shows (Q1, ruling 10).
 
     One fact printed once: the main's minutes in its byline, the desk's total in the desk line.
-    The falsifier recomputes the total from the printed reading words of the desk's own items
-    and compares it with the figure the line prints.
+    The desk's stories are the ones that print on the pages carrying its own line; the
+    falsifier recomputes their reading words and compares them with the figure the line states.
     """
     style = load_style()
     wpm = max(1, style.words_per_minute)
     pages = plan.get("pages", [])
-    by_item: dict[str, int] = {}
+    words_by_item: dict[str, int] = {}
+    pages_by_desk: dict[str, set[int]] = {}
+    items_on_page: dict[int, set[str]] = {}
     for page in pages:
+        number = int(page.get("n", 0))
+        items: set[str] = set()
         for primitive in page.get("primitives", []):
             group = str(primitive.get("group_id") or "")
             item = primitive.get("item_id")
-            if not item or not group.startswith(STORY_READING_GROUPS):
-                continue
-            by_item[item] = by_item.get(item, 0) + sum(
-                len(line.get("text", "").split()) for line in primitive.get("lines", [])
-            )
+            if group.startswith("desk:"):
+                pages_by_desk.setdefault(group.split(":", 2)[1], set()).add(number)
+            if item and group.startswith(STORY_READING_GROUPS):
+                items.add(item)
+                words_by_item[item] = words_by_item.get(item, 0) + sum(
+                    len(line.get("text", "").split()) for line in primitive.get("lines", [])
+                )
+        items_on_page[number] = items
     failures: list[str] = []
     for page in pages:
-        desk_ids: dict[str, set[str]] = {}
+        number = int(page.get("n", 0))
         for primitive in page.get("primitives", []):
             group = str(primitive.get("group_id") or "")
-            if group.startswith("desk:"):
-                desk_ids.setdefault(group.split(":", 2)[1], set())
-        if not desk_ids:
-            continue
-        for desk_id in desk_ids:
-            on_pages = {
-                primitive.get("item_id")
-                for one in pages
-                for primitive in one.get("primitives", [])
-                if (str(primitive.get("group_id") or "").startswith(STORY_READING_GROUPS))
-                or str(primitive.get("group_id") or "").startswith(f"desk:{desk_id}")
-            }
-            shown = {item for item in on_pages if item and item in by_item}
-            stated = None
-            for primitive in page.get("primitives", []):
-                if str(primitive.get("group_id") or "") != f"desk:{desk_id}":
-                    continue
-                text = " ".join(line.get("text", "") for line in primitive.get("lines", []))
-                match = re.search(r"·\s*([0-9\u00bc-\u00be\u2150-\u215e/]+)\s*min", text)
-                if match:
-                    stated = match.group(1)
-            if stated is None:
+            if not group.startswith("desk:"):
                 continue
-            total = sum(by_item[item] for item in shown) / wpm
-            try:
-                want = _quarter_of(stated)
-            except ValueError:
+            desk_id = group.split(":", 2)[1]
+            text = " ".join(line.get("text", "") for line in primitive.get("lines", []))
+            match = re.search(r"·\s*([0-9\u00bc-\u00be\u2150-\u215e/]+)\s*min", text)
+            if not match:
                 continue
-            if abs(want - total) > 0.26:
+            shown = set().union(
+                *(items_on_page.get(n, set()) for n in pages_by_desk.get(desk_id, set()))
+            )
+            total = sum(words_by_item.get(item, 0) for item in shown) / wpm
+            stated = _quarter_of(match.group(1))
+            if abs(stated - total) > 0.26:
                 failures.append(
-                    f"p{page.get('n', 0)} {desk_id} says {stated} min, words make {total:.2f}"
+                    f"p{number} {desk_id} says {match.group(1)} min, its {len(shown)} stories make {total:.2f}"
                 )
     return failures
 
