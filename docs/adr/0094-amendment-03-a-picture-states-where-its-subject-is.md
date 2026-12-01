@@ -1,7 +1,6 @@
 # ADR-0094 amendment 03: a picture states where its subject is
 
-- **Status:** Draft (owner approved the subject mask "GO NOW", 2026-12-01; a human merges this with
-  the code)
+- **Status:** Accepted by the owner, 1 December 2026 (the model file is committed to the repo)
 - **Date:** 2026-12-01
 - **Deciders:** the owner
 - **Related:** ADR-0094 (a picture states what its pixels are), amendments 01 (optional fields need no
