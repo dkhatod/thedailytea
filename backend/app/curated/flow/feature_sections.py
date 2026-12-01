@@ -39,6 +39,7 @@ from .openers import (
 )
 from .pairing import pairing_items
 from .pieces import (
+    _image_item,
     block_item,
     box_of,
     column_rule,
@@ -77,6 +78,31 @@ def _ordered(plan: EditorialPlan) -> list[Feature]:
     features = {feature.item_id: feature for feature in plan.features}
     lead = features[plan.lead]
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]
+
+
+def _column_figure(state: Built, item: ItemFacts) -> list[Item]:
+    """The lead's picture as the first item of its stream, at the column's own width.
+
+    A demoted picture (no opener row earned it) is not a half-width block with air beside it:
+    it opens column one and the prose runs under it, exactly as a body image prints
+    (owner's note, 30 Nov 2026). Its file is recorded, so the body never draws it twice.
+    """
+    from app.curated.contracts.facts import BodyBlock
+
+    picture = item.picture
+    if picture is None:
+        return []
+    block = BodyBlock(kind="image", picture=picture, text="")
+    figure = _image_item(
+        state.style,
+        block,
+        0,
+        item,
+        state.cuts,
+        state.column_width,
+        state.type_scale,
+    )
+    return [figure, gap(state.style.tokens.spacing_px[0])]
 
 
 def _plate_refused(state: Built, feature: Feature, item: ItemFacts) -> bool:
@@ -218,6 +244,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             )
         )
         return
+    demoted = _plate_refused(state, feature, item) and item.picture is not None
     head, railed = lead_head(
         style,
         state.cuts,
@@ -228,25 +255,31 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         width_px=state.frame_width,
         gutter_px=state.gutter_px,
         scale=state.scale,
-        opener_picture=state.lead_picture,
-        picture_stated=state.lead_picture_stated,
-        picture_span_px=opener_span_px(state, item),
+        # A demoted picture is a column figure, never a half-width block with air beside it:
+        # the head prints no picture and the stream opens with the picture at column width.
+        opener_picture=None if demoted else state.lead_picture,
+        picture_stated=True if demoted else state.lead_picture_stated,
+        picture_span_px=None if demoted else opener_span_px(state, item),
     )
     # The lead's head prints its picture: note it before the body is built, so the body does
     # not print the same file again (the owner's finding, 17 November: the opener's still was
     # repeated on the page after it).
     record_drawn(state, head)
     # The lead's head already prints its picture and its words, so its stream has no card.
-    items = _stream_of(
-        state,
-        feature,
-        item,
-        () if railed else notes,
-        card=None,
-        tail="cut-tail",
-        notes_first=not railed,
-        pull=pull,
-    )
+    # A demoted picture opens the stream instead, at the column's own width.
+    items = [
+        *(_column_figure(state, item) if demoted else ()),
+        *_stream_of(
+            state,
+            feature,
+            item,
+            () if railed else notes,
+            card=None,
+            tail="cut-tail",
+            notes_first=not railed,
+            pull=pull,
+        ),
+    ]
 
     state.sections.append(
         make_section(

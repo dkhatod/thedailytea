@@ -188,6 +188,46 @@ def cut_body_words(body: dict[str, Any]) -> int:
     )
 
 
+def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
+    """Every picture wider than a column that leaves a readable band of air beside it.
+
+    A demoted picture is a column figure or a small in-flow one, never a half-width block
+    with cream beside it (owner's note, 30 Nov 2026). The falsifier measures the printed
+    plan: the free width to the picture's right inside its own y band, against a gutter plus
+    one line of type.
+    """
+    if frame is None:
+        return []
+    found: list[str] = []
+    right_edge = frame.margin_left_px + frame.content_px
+    one_line = frame.columns_px[0] // 8
+    for page in plan.get("pages", []):
+        ink = [
+            primitive
+            for primitive in page.get("primitives", [])
+            if primitive.get("role") != "folio" and primitive.get("type") in ("text", "rows")
+        ]
+        for picture in page.get("primitives", []):
+            if picture.get("type") != "picture":
+                continue
+            x = picture.get("x_px", 0)
+            width = picture.get("w_px", 0)
+            top = picture.get("y_px", 0)
+            bottom = top + picture.get("h_px", 0)
+            free = right_edge - (x + width)
+            if free <= frame.gutter_px + one_line:
+                continue
+            beside = any(
+                primitive.get("x_px", 0) + primitive.get("w_px", 0) > x + width
+                and primitive.get("y_px", 0) < bottom
+                and primitive.get("y_px", 0) + primitive.get("h_px", 0) > top
+                for primitive in ink
+            )
+            if not beside:
+                found.append(f"p{page.get('n', 0)} {free} px beside a {width} px picture")
+    return found
+
+
 def _main_depth_detail(short_bodies: list[str], bodies: dict[str, Any]) -> str:
     """What the depth row says: the short bodies, or the absence the page hides."""
     if short_bodies:
@@ -308,6 +348,7 @@ def check_rows(
     frame = next(
         (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
     )
+    gaps_beside_pictures = _picture_gaps(plan, frame)
     if frame is not None:
         top = frame.margin_top_px
         foot = frame.height_px - frame.margin_bottom_px
@@ -393,6 +434,12 @@ def check_rows(
             "check": "dev_words",
             "status": "FAIL" if dev else "PASS",
             "detail": f"dev words on pages {sorted(set(dev))}" if dev else "none",
+        },
+        {
+            "check": "empty_beside_picture",
+            "status": "FAIL" if gaps_beside_pictures else "PASS",
+            "detail": ", ".join(gaps_beside_pictures[:4])
+            or "no picture stands beside air wider than a gutter and a line",
         },
         {
             "check": "dead_area",

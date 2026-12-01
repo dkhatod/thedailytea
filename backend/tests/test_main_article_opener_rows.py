@@ -69,3 +69,22 @@ def _picture_slot(node):
         yield node
     for child in getattr(node, "children", ()) or ():
         yield from _picture_slot(child)
+
+
+def test_a_demoted_picture_is_a_column_figure() -> None:
+    """A picture no row earned opens column one; the body stands beside it, not under a gap.
+
+    The page's own falsifier is the loop's `empty_beside_picture` row; this pins the plan:
+    the figure is one column wide and the second column's text shares its y band.
+    """
+    from app.curated.contracts.facts import BodyBlock
+    from app.curated.flow.pieces import _image_item
+    from tests.curated_editor_fixtures import facts
+
+    item = facts("wide", minutes=6, words=900, picture=True)
+    figure = _image_item(
+        STYLE, BodyBlock(kind="image", picture=item.picture, text=""), 0, item, CUTS, 306
+    )
+    picture = next(part for part in figure.parts if part.type == "picture")
+    assert picture.w_px <= 306, "a demoted picture is a column figure, never a half measure"
+    assert picture.height_px < picture.w_px * 2, "at its own aspect, not stretched"

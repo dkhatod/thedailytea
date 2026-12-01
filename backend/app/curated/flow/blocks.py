@@ -667,6 +667,10 @@ def picture_width(
     picture = _context_picture(ctx)
     if picture is None:
         return 0
+    if ctx.picture_span_px:
+        # An opener row states the span; the picture's own pixels bound it (no upscale), so a
+        # span the file cannot fill is refused by the row, not faked here (M4, ruling 4).
+        return max(0, min(ctx.picture_span_px, w_px))
     width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
     width = max(width, primitive.min_px or 0)
     if primitive.ideal_px is not None:
