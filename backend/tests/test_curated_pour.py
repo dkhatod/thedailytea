@@ -576,7 +576,7 @@ def test_a_hollow_section_merges_with_the_next_one() -> None:
             line_px=16,
             w_px=306,
             height_px=16,
-            lines=[TextLine(text="A sentence.", width_px=70)],
+            lines=(TextLine(text="A sentence.", width_px=70),),
         )
         return box_of([part])
 

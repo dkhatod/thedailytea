@@ -47,7 +47,7 @@ def printed_credit(item: ItemFacts) -> str:
     is a submitter, not a byline (F4). A named publisher's creator is the writer.
     """
     source = printed_source_name(item)
-    author = item.creator.strip() if item.creator else ""
+    author = item.creator.name.strip()
     show_author = bool(author) and item.source_name_kind == "stated"
     return " · ".join(part for part in (source, author if show_author else "") if part)
 

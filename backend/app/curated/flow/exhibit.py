@@ -26,6 +26,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
@@ -399,7 +400,7 @@ def story_head(
     feature: Feature | None = None,
     notes: Sequence[Note] = (),
     ledger: Ledger | None = None,
-    cut: object = None,
+    cut: BodyCut | None = None,
     end_block: int | None = None,
 ) -> list[Part]:
     """The story's head: its single headline, deck and byline, then the plate under them.

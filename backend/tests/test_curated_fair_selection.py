@@ -45,6 +45,8 @@ def _best_id(items, penalties: dict[str, int]) -> str:
         penalties=penalties,
         readings=0,
         notices=0,
+        cut_rule=HOUSE_RULE,
+        words_per_minute=238,
     )
     assert chosen is not None
     return chosen[0].item_id

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import (
     EditorialPlan,
     Ledger,
@@ -130,13 +131,13 @@ def item_words(
     }
 
 
-def _cut_prefix_minutes(style: Style, cut: object, end_block: int | None) -> float | None:
+def _cut_prefix_minutes(style: Style, cut: BodyCut | None, end_block: int | None) -> float | None:
     """The minutes of the cut prefix this frame prints, from the one body counter.
 
     Answers None when the item is not a cut body at all (a notice, a watch item), so the
     caller keeps the ledger's own figure for it.
     """
-    if cut is None or getattr(cut, "kind", None) != "at_break":
+    if cut is None or cut.kind != "at_break":
         return None
     from app.curated.contracts.minutes import floor_quarter
 
@@ -149,7 +150,7 @@ def _cut_prefix_minutes(style: Style, cut: object, end_block: int | None) -> flo
 
 
 def printed_length_of_cut(
-    style: Style, cut: object, end_block: int | None = None, *, short: bool = False
+    style: Style, cut: BodyCut | None, end_block: int | None = None, *, short: bool = False
 ) -> Keyed | None:
     """The minutes of the cut prefix this frame prints, or None when it is not a cut body.
 
@@ -171,7 +172,7 @@ def printed_length(
     facts: ItemFacts,
     *,
     short: bool = False,
-    cut: object = None,
+    cut: BodyCut | None = None,
     end_block: int | None = None,
 ) -> Keyed:
     """An item's stated slot, priced by the words this frame prints of it.

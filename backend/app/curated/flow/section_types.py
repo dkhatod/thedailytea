@@ -128,7 +128,7 @@ class Built:
     #: The frame this cut label's numbers are keyed to.
     frame_id: str = "a4"
     #: The frame's current cap for each edited cut, when fit has lowered one (`book.py`).
-    cut_ends: Mapping[str, int] = field(default_factory=dict)
+    cut_ends: dict[str, int] = field(default_factory=dict)
     #: The arrangement each department prints in, by desk id (`arrange.py` chooses it).
     arrangements: Mapping[str, str] = field(default_factory=dict)
     #: The page template each department prints in, by desk id (`arrange.py` searches them).
