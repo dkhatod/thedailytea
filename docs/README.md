@@ -37,7 +37,9 @@ the show's own colour, the two-show page and the marquee's building blocks as st
 an edition is about 5× faster. In progress: the Watching marquee and koma grid, the picture supply
 (the right picture, at full size, with its kind known), filling the main article's last page, and a
 green test suite. The owner's decisions of 30 November (the PRINT bar, length, the Watching window,
-Sunday) are in `curated-edition-design.md` §13. Next: Edition 1. The scope until the finish line is the
+Sunday) are in `curated-edition-design.md` §13. Since then (1 December, night): the art direction (`art-direction.md`, approved), pictures that
+state their kind, true frame, subjects and an anime enlargement stored for print, readable type on
+art under every glyph, pick-and-crop by subject, and the failing tests down from 176 to 94. Next: Edition 1. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until

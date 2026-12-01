@@ -878,6 +878,12 @@ list above after the first real mornings. Where they differ, they win.
     prints smaller.
     The enlargement is chosen per picture: flat cel art takes the anime model, which inks clean lines;
     painted key art takes the general model, which keeps the painting. The picture states which.
+  - *The autonomous run and its last decisions (owner, 1 December 2026).* A4 leads and the phone must
+    still pass; the photo essay is the first News shape the engine builds; display faces may vary by
+    movement while the house hand stays; the day's mood is measured; the paper may write short
+    templated lines; generated pixels are held in tension with the author's intent and never touch
+    journalism. `art-direction.md` §8 states each rule. The paper's picture density target is twice
+    the CSS pixel (about 1,600 pixels on an A4 page's long edge), not print's 300 dpi.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the

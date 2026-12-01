@@ -170,14 +170,37 @@ the material, and it is named in the shape's reason so a reader can see the idea
 A study explores a borrowing first; a borrowing the paper keeps becomes a shape, a block or a
 style row, so every section may use it.
 
-## 8. The bar
+## 8. Frames, type, mood, voice and the author (owner, 1 December 2026)
+
+- **Frames.** Each frame is composed natively, never shrunk from another. When A4 and the phone pull
+  against each other, A4 wins the tie, and the phone must still pass the bar on its own. Later, the
+  reader's context (the frame, the time they have) may become a fact the composition reads.
+- **Type is diverse.** The house hand keeps one type pair for the running head, the folio, captions
+  and body text. A movement may bring its own display faces for titles, numerals and credits (a
+  condensed face for the cinema's billing block, for example). Every face is open-licence and is a
+  style row of that movement.
+- **The day has a mood.** The engine measures the day: the tone of the lead, the density, the events
+  (a premiere, a grave story). It sets a mood row for saturation, density and how playful the moves
+  may be. A grave news day goes quiet; a premiere night gets louder. The mood is stated as a reason.
+- **The paper has a short voice.** The paper may write short lines of its own: an editor's line on the
+  cover, a section's opener, why the order is as it is. Each line is a `words.json` template filled
+  by measured facts. It never states a claim about the content that the facts do not hold.
+- **The author's work is respected.** Cropping, enlarging, tinting and masking are the paper's
+  tools. Generating pixels (removing baked-in text, extending a background) is possible but held in
+  tension with the work's purpose and its author's intent. It is never used on journalism, never
+  changes a subject or its meaning, always keeps the original, and is always stated in the
+  picture's facts. Each such use is decided per kind of picture in a later ADR.
+- **Inspiration is plural.** No single publication is the model. The paper borrows from many art
+  forms (§7), and each study names what it borrows.
+
+## 9. The bar
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
 earns its size, no space wasted, the reader wants to read it. A Watching page can hang on a
 wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
 NOT, and the owner's mark wins.
 
-## 9. How this becomes the engine
+## 10. How this becomes the engine
 
 | Direction | Where it lives | Its check |
 |---|---|---|
