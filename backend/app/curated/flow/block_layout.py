@@ -166,7 +166,10 @@ def _place(
             parts = [replace(part, x_px=x_px, y_px=top, source=primitive, entry=ctx.entry_index)]
             height = part.height_px
         out.extend(parts)
-        advance += glue + height
+        if not overlay:
+            # An overlay stands over the siblings it follows (`top` above) and takes no room:
+            # charging its height pushed every later child past the box it was solved in.
+            advance += glue + height
     return out, advance
 
 
