@@ -18,6 +18,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
 from ..desks import has_still
+from ..keyed import Keyed, joined
 from ..pieces import printed_length
 
 
@@ -28,7 +29,9 @@ class CastRow:
     item_id: str
     number: int
     title: str
-    meta: str
+    #: The desk and the minutes the row prints: `Keyed`, so a printed minute keeps the
+    #: ledger number it states (amendment 10 §1).
+    meta: Keyed
     desk: str | None
     picture: ItemFacts | None
 
@@ -104,7 +107,7 @@ def cast(
         item = facts[item_id]
         desk = next((one for one in plan.desks if one.desk_id == desk_id), None)
         minutes = printed_length(style, plan, item, short=True)
-        meta = " · ".join(part for part in (desk.name if desk else "", str(minutes)) if part)
+        meta = joined(part for part in (desk.name if desk else "", minutes) if str(part))
         rows.append(
             CastRow(
                 item_id=item_id,

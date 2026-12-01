@@ -14,6 +14,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..desks import reading_minutes
+from ..keyed import keyed
 from .cover_cast import cast as cover_cast_rows
 from .desk_contents import Tail
 from .page import render, stack
@@ -71,10 +72,10 @@ def extras(
                 )
             )
     weights = [
-        (desk.name, reading_minutes(plan.ledger, desk.desk_id, desk.given_minutes))
+        (desk, reading_minutes(plan.ledger, desk.desk_id, desk.given_minutes))
         for desk in plan.desks
     ]
-    weights = [(name, value) for name, value in weights if value > 0]
+    weights = [(desk, value) for desk, value in weights if value > 0]
     if weights:
         out.append(
             (
@@ -93,14 +94,21 @@ def extras(
                 ),
             )
         )
-        top = max(value for _name, value in weights)
-        for name, value in weights:
+        top = max(value for _desk, value in weights)
+        for desk, value in weights:
             shown = format_minutes(value)
             shown = shown if "min" in shown else f"{shown} min"
+            # The row states the desk's printed minutes, so it carries the ledger key it
+            # read (amendment 10 §1: a printed minute with no key is a refusal waiting).
+            number = (
+                plan.ledger.numbers.get(f"desk.{desk.desk_id}.printed")
+                if plan.ledger is not None
+                else None
+            )
             parts = render(
                 style,
                 "contents-weight-row",
-                {"weight.name": name, "weight.value": shown},
+                {"weight.name": desk.name, "weight.value": keyed(number, shown)},
                 frame.content_px,
                 cuts,
                 type_scale=frame.type_scale,
