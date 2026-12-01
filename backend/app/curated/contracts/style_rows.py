@@ -16,8 +16,9 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Annotated
 
-from pydantic import AfterValidator, ValidationInfo
+from pydantic import AfterValidator, Field, ValidationInfo
 
+from .common import CuratedModel
 from .cover_families import CoverFamily, validate_cover_families
 from .desk_records import (
     DeskRecord,
@@ -117,3 +118,31 @@ def check_diptych_floors(floors: Mapping[str, object]) -> None:
                     f"tokens.json plane.watch.floor_px.{name} is missing; "
                     "add the diptych value, not a Python default"
                 )
+
+
+class InitialRow(CuratedModel):
+    """The one optional text row a type role adds: the initials a main's opening sets.
+
+    Both fields are the style's to state and both are measured by the composer, so the role
+    stays a row of values: a cap over three lines, and how many words of its own line follow
+    in small caps. They live here, beside the other cross-row checks, because `style.py`
+    states the paper and these are the one responsibility it does not own.
+    """
+
+    initial_lines: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many opening lines the first letter occupies. One role, one initial: the "
+            "composer reserves its measured width and the reader draws `::first-letter`."
+        ),
+    )
+    initial_caps_words: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many words after the initial are set in small caps: the rest of the first "
+            "line, as Board A prints it. Small caps here are capitals at `size_px` (the face "
+            "ships no small-cap cut), so the composer uppercases those words and measures them."
+        ),
+    )

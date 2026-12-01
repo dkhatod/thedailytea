@@ -53,7 +53,7 @@ from .main_opener import MainOpener
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
-from .style_rows import NamedRungBlocks, check_diptych_floors, check_section_rows
+from .style_rows import InitialRow, NamedRungBlocks, check_diptych_floors, check_section_rows
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
 FitStep = Annotated[int, Field(ge=1, le=5)]
@@ -92,7 +92,7 @@ class Font(CuratedModel):
     )
 
 
-class TypeSpec(CuratedModel):
+class TypeSpec(InitialRow):
     """One type role: which cut, at which size, on which line, and how it is spaced.
 
     `caps` and `tracking_px` are the style's to state (plan §8.0, owner's decision of 17
@@ -112,23 +112,6 @@ class TypeSpec(CuratedModel):
         description=(
             "The gap added after each character, in px. `None` is the face's own spacing; "
             "the composer measures every line with it, so a tracked label fits its column."
-        ),
-    )
-    initial_lines: int | None = Field(
-        default=None,
-        ge=1,
-        description=(
-            "How many opening lines the first letter occupies. One role, one initial: the "
-            "composer reserves its measured width and the reader draws `::first-letter`."
-        ),
-    )
-    initial_caps_words: int | None = Field(
-        default=None,
-        ge=1,
-        description=(
-            "How many words after the initial are set in small caps: the rest of the first "
-            "line, as Board A prints it. Small caps here are capitals at `size_px` (the face "
-            "ships no small-cap cut), so the composer uppercases those words and measures them."
         ),
     )
 
