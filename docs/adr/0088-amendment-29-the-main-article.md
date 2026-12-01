@@ -70,6 +70,13 @@ We will treat a main article as one contract with four authorities, each in one 
 - A refused picture can leave a page with no art at all, which the corpus's missing pictures
   (five of six leads) make visible.
 
+### Debt
+
+- The folio is aligned by a **post-pass** (`page_names.align_folios`) that copies the name the
+  page's running head printed, because the head is stamped before the desk's own line lands on
+  the page. The right owner is the stamp order itself; the pass dies when L2.7 gives pages one
+  place to state their head and foot (W4, ruling 10).
+
 ### Neutral
 
 - `main.opener`, `main.no_legal_cut` and `layout.cut.shortened` are structured reasons; their
