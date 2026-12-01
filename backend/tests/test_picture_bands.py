@@ -55,12 +55,12 @@ def _captioned(width: int = 480, height: int = 480) -> Image.Image:
     return image
 
 
-def _bands_of(image: Image.Image) -> tuple[object, object, object]:
+def _bands_of(image: Image.Image) -> tuple[object, object, object, object]:
     return _bands(image)
 
 
 def test_a_pillarboxed_short_states_the_frame_it_really_is() -> None:
-    frame, bars, _caption = _bands_of(_short())
+    frame, bars, _caption, _top = _bands_of(_short())
     assert bars == "pillar"
     assert frame is not None
     assert isinstance(frame, tuple)
@@ -70,7 +70,7 @@ def test_a_pillarboxed_short_states_the_frame_it_really_is() -> None:
 
 
 def test_a_letterboxed_clip_states_its_bands() -> None:
-    frame, bars, _caption = _bands_of(_letterboxed())
+    frame, bars, _caption, _top = _bands_of(_letterboxed())
     assert bars == "letter"
     assert frame is not None
     assert isinstance(frame, tuple)
@@ -79,18 +79,35 @@ def test_a_letterboxed_clip_states_its_bands() -> None:
 
 
 def test_a_photograph_states_no_frame_and_no_bars() -> None:
-    assert _bands_of(_noise(480, 320)) == (None, None, None)
+    assert _bands_of(_noise(480, 320)) == (None, None, None, None)
 
 
 def test_burned_in_captions_are_found_at_the_foot_of_the_frame() -> None:
-    _frame, _bars, caption = _bands_of(_captioned())
-    assert isinstance(caption, float)
+    _frame, _bars, caption, top = _bands_of(_captioned())
+    assert isinstance(caption, float) and isinstance(top, float)
     assert 0.02 <= caption <= 0.4
+    assert 0.6 <= top < 1.0, "the band's top edge is in the frame's bottom half"
+
+
+def test_a_bar_is_flat_not_merely_quiet() -> None:
+    """A vignette over art is quiet and varies: it is not a bar (measured on a 7680x5120 plate)."""
+    from random import Random
+
+    rng = Random(3)  # noqa: S311 - a synthetic frame, not a secret
+    base = _noise(480, 320, seed=5).filter(ImageFilter.GaussianBlur(1))
+    paint = ImageDraw.Draw(base)
+    for row in range(320):
+        for column in range(480):
+            if column < 90 or column > 390:
+                tone = rng.randrange(60, 190)
+                paint.point((column, row), fill=(tone, tone, tone))
+    _frame, bars, _caption, _top = _bands_of(base)
+    assert bars is None, "a quiet margin that varies is art, not a pillarbox"
 
 
 def test_a_quiet_picture_has_no_caption_band() -> None:
-    _frame, _bars, caption = _bands_of(_noise(480, 320))
-    assert caption is None
+    _frame, _bars, caption, top = _bands_of(_noise(480, 320))
+    assert caption is None and top is None
 
 
 def test_the_shape_comes_from_the_frame_not_the_files_edges() -> None:

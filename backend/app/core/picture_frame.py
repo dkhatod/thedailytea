@@ -19,6 +19,8 @@ skipped, because a convolution answers it and it is the loudest column of a pill
 
 from __future__ import annotations
 
+from typing import Any
+
 #: The rim a convolution answers itself: skipped in the search, as the focus measure skips it.
 RIM = 2
 
@@ -30,6 +32,13 @@ BAR_QUIET_RATIO = 0.35
 #: The two margins of one axis differ by no more than this. A pillarbox is symmetric and a letterbox
 #: is symmetric; a photograph's dark rim is not, and that is what keeps a vignette from being cut.
 BAR_BALANCE = 0.06
+
+#: A bar is also FLAT, not merely quiet: its tones barely vary (a blurred copy) or it is near
+#: black (a letterbox). Measured: a vignette over art carries a tone deviation of 25-35 while a
+#: blurred pillarbox carries 10.7-12.4, so quiet alone would cut a photograph (the 7680x5120
+#: Robotaxi plate stated 'both' before this rule). 16 sits between the two, measured on both.
+BAR_FLAT_STD = 16.0
+BAR_DARK_MEAN = 24.0
 
 #: Burned-in captions are a band of text: this much more edge energy than the frame's own median
 #: row, at least this share of the frame's height, and inside the frame's lower half.
@@ -54,12 +63,21 @@ def _profile(edges: object, axis: str) -> list[float]:
     return [value / 255.0 for value in strip.tobytes()]
 
 
-def _content_span(profile: list[float]) -> tuple[int, int] | None:
-    """The first and last index whose energy carries content, or `None` when one side is a bar.
+def _flat(tones: Any, axis: str, lo: int, hi: int) -> bool:
+    """Whether a margin is flat or near black: the two things a bar is, and a vignette is not."""
+    zone = tones[:, lo:hi] if axis == "column" else tones[lo:hi, :]
+    if zone.size == 0:
+        return False
+    return bool(float(zone.std()) <= BAR_FLAT_STD or float(zone.mean()) <= BAR_DARK_MEAN)
 
-    A bar is a border whose detail is a small share of the frame's own loudest column: black for a
-    letterbox, a blurred copy for a pillarbox. Both answer the same rule, so one measurement covers
-    the two shapes a source gives us wrong.
+
+def _content_span(profile: list[float], tones: Any, axis: str) -> tuple[int, int] | None:
+    """The first and last index whose energy carries content, or `None` when a side is a bar.
+
+    A bar is a border whose detail is a small share of the frame's own loudest column, whose two
+    margins match (a pillarbox and a letterbox are symmetric), and which is **flat or near black**.
+    The last rule keeps a photograph's vignette from being cut as if it were letterboxed: a quiet
+    margin over art still varies, and a bar does not.
     """
     # The frame's own rim answers a convolution too, and it is the loudest column in a pillarboxed
     # file: searching it would call every bar content. The rim the focus measure already skips is
@@ -72,27 +90,31 @@ def _content_span(profile: list[float]) -> tuple[int, int] | None:
     if not loud:
         return None
     first, last = loud[0] + RIM, loud[-1] + RIM
-    low = first / len(profile)
-    high = (len(profile) - 1 - last) / len(profile)
-    # A bar is symmetric: the same quiet margin on both sides of one axis. A dark rim or a vignette
-    # is not, so no photograph is cropped as if it were letterboxed.
+    length = len(profile)
+    low = first / length
+    high = (length - 1 - last) / length
     if low < BAR_MIN_SHARE or high < BAR_MIN_SHARE or abs(low - high) > BAR_BALANCE:
+        return None
+    low_edge = 0
+    high_edge = length
+    if not _flat(tones, axis, low_edge, first) or not _flat(tones, axis, last + 1, high_edge):
         return None
     return first, last
 
 
 def _bands(
     picture: object,
-) -> tuple[tuple[float, float, float, float] | None, str | None, float | None]:
-    """`(frame box, bar kind, caption share)`: where the picture really is, and where its text is.
+) -> tuple[tuple[float, float, float, float] | None, str | None, float | None, float | None]:
+    """`(frame box, bar kind, caption share, caption top)`: the picture, and where its text is.
 
     A source hands us a file whose shape is not the picture's: YouTube serves a vertical short
     inside a 16:9 frame, its 9:16 content in the middle third and a blurred copy either side; a
     broadcast clip arrives letterboxed. The frame box is the content's own rectangle, normalised, so
     a crop and an aspect can be taken from it. The caption share is the burned-in band at the foot
-    of that content: text baked into the pixels, which a page may avoid rather than print under a
-    headline.
+    of that content and its **top edge** is where the band starts: a crop keeps clear of the edge,
+    not of a share that rounds a line of text away.
     """
+    import numpy as np
     from PIL import Image, ImageFilter
 
     grey = picture.convert("L")  # type: ignore[attr-defined]
@@ -103,23 +125,22 @@ def _bands(
             (max(1, round(grey.width * ratio)), max(1, round(grey.height * ratio))),
             Image.Resampling.BILINEAR,
         )
+    tones = np.asarray(grey, dtype=np.float32)
     edges = grey.filter(ImageFilter.FIND_EDGES)
     columns = _profile(edges, "column")
     rows = _profile(edges, "row")
     if not columns or not rows:
-        return None, None, None
-    span_x = _content_span(columns)
-    span_y = _content_span(rows)
+        return None, None, None, None
+    span_x = _content_span(columns, tones, "column")
+    span_y = _content_span(rows, tones, "row")
     pillar = span_x is not None
     letter = span_y is not None
     width, height = len(columns), len(rows)
     x0, x1 = span_x if span_x is not None else (0, width - 1)
     y0, y1 = span_y if span_y is not None else (0, height - 1)
-    # Captions are measured whether or not the file carries bars: burned-in text is a fact about a
-    # photograph's foot too, and a page that avoids it needs to know.
-    caption = _caption(rows, y0, y1)
+    caption, caption_top = _caption(rows, y0, y1)
     if not pillar and not letter:
-        return None, None, caption
+        return None, None, caption, caption_top
     frame = (
         round(x0 / width, 3),
         round(y0 / height, 3),
@@ -127,19 +148,19 @@ def _bands(
         round((y1 + 1) / height, 3),
     )
     kind = "both" if pillar and letter else "pillar" if pillar else "letter"
-    return frame, kind, caption
+    return frame, kind, caption, caption_top
 
 
-def _caption(rows: list[float], y0: int, y1: int) -> float | None:
-    """The share of the frame's lower half that reads as one band of burned-in text.
+def _caption(rows: list[float], y0: int, y1: int) -> tuple[float | None, float | None]:
+    """`(share, top)` of the frame's foot that reads as one band of burned-in text.
 
     Lettering is a band, not a row: one stroke gives one bright row and a gap, so the profile is
-    averaged over `CAPTION_WINDOW` rows before it is judged. A band qualifies when it carries this
-    much more edge energy than the frame's own median row and sits in the frame's lower half.
+    averaged over `CAPTION_WINDOW` rows before it is judged. The band's **top** is the row where it
+    starts, as a share of the frame: a crop keeps a margin above it.
     """
     inside = rows[y0 : y1 + 1]
     if len(inside) < 12:
-        return None
+        return None, None
     half = CAPTION_WINDOW // 2
     smooth = [
         sum(inside[max(0, index - half) : index + half + 1])
@@ -148,8 +169,6 @@ def _caption(rows: list[float], y0: int, y1: int) -> float | None:
     ]
     ordered = sorted(inside)
     median = ordered[len(ordered) // 2]
-    # A flat ground (a synthetic frame, a studio sweep) has a zero median; the absolute floor is
-    # then the whole threshold, which is what it is for.
     floor = max(CAPTION_FLOOR, median * CAPTION_EDGE_RATIO)
     runs: list[tuple[int, int]] = []
     start: int | None = None
@@ -164,6 +183,6 @@ def _caption(rows: list[float], y0: int, y1: int) -> float | None:
     frame_height = len(smooth)
     for first, last in reversed(runs):
         share = (last - first + 1) / frame_height
-        if share >= CAPTION_MIN_SHARE and first >= frame_height * 0.35:
-            return round(share, 3)
-    return None
+        if share >= CAPTION_MIN_SHARE and first >= frame_height * 0.62:
+            return round(share, 3), round(first / frame_height, 3)
+    return None, None

@@ -356,6 +356,7 @@ def sized(
     frame: Any = None,
     bars: Any = None,
     caption: Any = None,
+    caption_top: Any = None,
     subject: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
@@ -423,6 +424,7 @@ def sized(
         frame=_frame_box(frame),
         bars=_bar_kind(bars),
         caption=_unit(caption),
+        caption_top=_unit(caption_top),
         subject=_subject_box(subject),
         px_source=_px_source(px_source) or ("stated" if stated else "address" if pixels else None),
     )
@@ -519,6 +521,7 @@ def lead_picture(payload: Any) -> Picture | None:
         frame=image.get("frame"),
         bars=image.get("bars"),
         caption=image.get("caption"),
+        caption_top=image.get("caption_top"),
         subject=image.get("subject"),
         picture_facts=image.get("picture_facts"),
     )

@@ -299,6 +299,15 @@ class PictureCapacity(CuratedModel):
             "its own headline."
         ),
     )
+    #: Where the burned-in caption band starts, as a share of the frame's height. The share above
+    #: says how tall it is; this says where a crop must keep its margin.
+    caption_top: Share | None = Field(
+        default=None,
+        description=(
+            "The caption band's top edge, a share of the frame's height. A crop keeps a margin "
+            "above it; a share alone rounds a line of text away."
+        ),
+    )
     #: Where `px_w`/`px_h` came from. `None` is a hand-built fact that states no source.
     px_source: PxSource | None = Field(
         default=None,

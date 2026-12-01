@@ -163,6 +163,7 @@ class Quality:
     frame: tuple[float, float, float, float] | None
     bars: str | None
     caption: float | None
+    caption_top: float | None
 
 
 def measure(body: bytes) -> Quality | None:
@@ -182,7 +183,7 @@ def measure(body: bytes) -> Quality | None:
     grey = _grey(image)
     sharpness, focus = _sharpness_and_focus(grey)
     ink, flat_fields, edge = _whole(image)
-    frame, bars, caption = _bands(image)
+    frame, bars, caption, caption_top = _bands(image)
     quantised = _quantised(image)
     palette = _palette_of(quantised)
     clusters, key_hue, darkest = _clusters(quantised)
@@ -209,6 +210,7 @@ def measure(body: bytes) -> Quality | None:
         frame=frame,
         bars=bars,
         caption=caption,
+        caption_top=caption_top,
     )
 
 
