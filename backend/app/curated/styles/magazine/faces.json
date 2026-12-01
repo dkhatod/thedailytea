@@ -1,0 +1,158 @@
+{
+  "schema_version": "12",
+  "fonts": {
+    "fraunces-400-opsz44": {
+      "file": "fraunces-400-opsz44.woff2",
+      "metrics_id": "fraunces-400-opsz44",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 26824,
+      "weight": 400,
+      "opsz": 44,
+      "roles": [
+        "display",
+        "billing"
+      ],
+      "scope": "house"
+    },
+    "fraunces-600-opsz44": {
+      "file": "fraunces-600-opsz44.woff2",
+      "metrics_id": "fraunces-600-opsz44",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 26936,
+      "weight": 600,
+      "opsz": 44,
+      "roles": [
+        "display",
+        "billing",
+        "furniture",
+        "numeral"
+      ],
+      "scope": "house"
+    },
+    "fraunces-600-opsz96": {
+      "file": "fraunces-600-opsz96.woff2",
+      "metrics_id": "fraunces-600-opsz96",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 25832,
+      "weight": 600,
+      "opsz": 96,
+      "roles": [
+        "numeral",
+        "display"
+      ],
+      "scope": "house"
+    },
+    "newsreader-400-opsz16": {
+      "file": "newsreader-400-opsz16.woff2",
+      "metrics_id": "newsreader-400-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 35260,
+      "weight": 400,
+      "opsz": 16,
+      "roles": [
+        "body",
+        "furniture"
+      ],
+      "scope": "house"
+    },
+    "newsreader-600-opsz16": {
+      "file": "newsreader-600-opsz16.woff2",
+      "metrics_id": "newsreader-600-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 38188,
+      "weight": 600,
+      "opsz": 16,
+      "roles": [
+        "body",
+        "furniture"
+      ],
+      "scope": "house"
+    },
+    "newsreader-400i-opsz16": {
+      "file": "newsreader-400i-opsz16.woff2",
+      "metrics_id": "newsreader-400i-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 38448,
+      "weight": 400,
+      "opsz": 16,
+      "roles": [
+        "body"
+      ],
+      "scope": "house"
+    },
+    "archivo-narrow-400": {
+      "file": "archivo-narrow-400.woff2",
+      "metrics_id": "archivo-narrow-400",
+      "family": "display",
+      "typeface": "Archivo Narrow",
+      "licence": "OFL-1.1",
+      "bytes": 17432,
+      "weight": 400,
+      "opsz": null,
+      "roles": [
+        "billing"
+      ],
+      "scope": "watching"
+    },
+    "archivo-narrow-600": {
+      "file": "archivo-narrow-600.woff2",
+      "metrics_id": "archivo-narrow-600",
+      "family": "display",
+      "typeface": "Archivo Narrow",
+      "licence": "OFL-1.1",
+      "bytes": 17816,
+      "weight": 600,
+      "opsz": null,
+      "roles": [
+        "display",
+        "numeral"
+      ],
+      "scope": "watching"
+    },
+    "shippori-mincho-kana-400": {
+      "file": "shippori-mincho-kana-400.woff2",
+      "metrics_id": "shippori-mincho-kana-400",
+      "family": "display",
+      "typeface": "Shippori Mincho",
+      "licence": "OFL-1.1",
+      "bytes": 62176,
+      "weight": 400,
+      "opsz": null,
+      "roles": [
+        "native"
+      ],
+      "scope": "watching"
+    }
+  },
+  "faces": {
+    "fallback": "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP', 'Songti SC', 'SimSun', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', 'Microsoft YaHei', serif",
+    "roles": {
+      "house": {
+        "display": "fraunces-600-opsz44",
+        "numeral": "fraunces-600-opsz96",
+        "billing": "fraunces-600-opsz44",
+        "body": "newsreader-400-opsz16",
+        "furniture": "newsreader-400-opsz16",
+        "native": ""
+      },
+      "watching": {
+        "display": "archivo-narrow-600",
+        "numeral": "archivo-narrow-600",
+        "billing": "archivo-narrow-400",
+        "native": "shippori-mincho-kana-400"
+      }
+    }
+  }
+}

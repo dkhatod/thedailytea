@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sys
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -51,7 +52,8 @@ OUT_TABLES = ROOT / "backend" / "app" / "curated" / "typeset" / "metrics"
 GOOGLE = "https://raw.githubusercontent.com/google/fonts/main/ofl"
 
 #: family -> (upright variable font, italic variable font). Both are the full
-#: variable fonts; the axes not named by a cut are pinned at their default.
+#: variable fonts; the axes not named by a cut are pinned at their default. A family
+#: with one file states it twice: a static cut has no axis to pin.
 SOURCE_URLS = {
     "fraunces": (
         f"{GOOGLE}/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf",
@@ -61,16 +63,32 @@ SOURCE_URLS = {
         f"{GOOGLE}/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf",
         f"{GOOGLE}/newsreader/Newsreader-Italic%5Bopsz%2Cwght%5D.ttf",
     ),
+    "archivo-narrow": (f"{GOOGLE}/archivonarrow/ArchivoNarrow%5Bwght%5D.ttf", None),
+    "shippori-mincho": (f"{GOOGLE}/shipporimincho/ShipporiMincho-Regular.ttf", None),
 }
 
-#: (cut id, family, weight, style, optical size). The fixed interface of step 1.
-CUTS: list[tuple[str, str, int, str, float]] = [
-    ("fraunces-400-opsz44", "fraunces", 400, "normal", 44),
-    ("fraunces-600-opsz44", "fraunces", 600, "normal", 44),
-    ("fraunces-600-opsz96", "fraunces", 600, "normal", 96),
-    ("newsreader-400-opsz16", "newsreader", 400, "normal", 16),
-    ("newsreader-600-opsz16", "newsreader", 600, "normal", 16),
-    ("newsreader-400i-opsz16", "newsreader", 400, "italic", 16),
+#: The coverage a cut is subset to. `latin` is Google's `latin` and `latin-ext` ranges;
+#: `kana` is the kana, the Japanese punctuation and ASCII, which is what a Japanese
+#: title's *kana* needs. A kanji is not in it: the JIS X 0208 set measures 2.6 MB as one
+#: file (evidence/foundations/EXIT-F1.md), so a movement that prints kanji needs the
+#: split-by-`unicode-range` or per-edition subset that lane owns.
+COVERAGE = {"latin", "kana"}
+
+#: (cut id, family, weight, style, optical size, coverage). The cut id names the coverage
+#: when it is not latin, so a designer reads the face's reach off the row's own name.
+CUTS: list[tuple[str, str, int, str, float | None, str]] = [
+    ("fraunces-400-opsz44", "fraunces", 400, "normal", 44, "latin"),
+    ("fraunces-600-opsz44", "fraunces", 600, "normal", 44, "latin"),
+    ("fraunces-600-opsz96", "fraunces", 600, "normal", 96, "latin"),
+    ("newsreader-400-opsz16", "newsreader", 400, "normal", 16, "latin"),
+    ("newsreader-600-opsz16", "newsreader", 600, "normal", 16, "latin"),
+    ("newsreader-400i-opsz16", "newsreader", 400, "italic", 16, "latin"),
+    # The Watching movement's own faces (art-direction §8: a movement brings its
+    # display faces). Archivo Narrow sets a title, a numeral and a billing block.
+    ("archivo-narrow-400", "archivo-narrow", 400, "normal", None, "latin"),
+    ("archivo-narrow-600", "archivo-narrow", 600, "normal", None, "latin"),
+    # The native Japanese title's Mincho, cut to the kana it can draw today.
+    ("shippori-mincho-kana-400", "shippori-mincho", 400, "normal", None, "kana"),
 ]
 
 #: Google's `latin` and `latin-ext` unicode ranges, unioned (read off the CDN's
@@ -107,10 +125,26 @@ LATIN_RANGES = [
     (0xFFFD, 0xFFFD),
 ]
 
+#: The `kana` coverage: Japanese punctuation, the two kana blocks, half-width forms and
+#: ASCII. A kanji is deliberately outside it (see `COVERAGE`).
+KANA_RANGES = [
+    (0x0020, 0x007E),
+    (0x3000, 0x303F),
+    (0x3040, 0x309F),
+    (0x30A0, 0x30FF),
+    (0xFF00, 0xFF60),
+    (0xFFE0, 0xFFE6),
+]
 
-def codepoints() -> set[int]:
-    """Every codepoint the two Google latin ranges cover."""
-    out: set[int] = set()
+
+def codepoints(coverage: str = "latin") -> set[int]:
+    """Every codepoint a cut's coverage states."""
+    if coverage == "kana":
+        out: set[int] = set()
+        for low, high in KANA_RANGES:
+            out.update(range(low, high + 1))
+        return out
+    out = set()
     for low, high in LATIN_RANGES:
         out.update(range(low, high + 1))
     return out
@@ -127,19 +161,24 @@ def fetch(url: str, cache: Path) -> Path:
     return path
 
 
-def instance(source: Path, weight: int, opsz: float) -> TTFont:
+def instance(source: Path, weight: int, opsz: float | None) -> TTFont:
     """Pin every axis: the cut is static, so the reader has nothing to interpolate."""
     font = TTFont(source)
+    if "fvar" not in font:
+        return font  # a static family: the file already is the instance
     location = {}
     for axis in font["fvar"].axes:
-        location[axis.axisTag] = {"wght": weight, "opsz": opsz}.get(axis.axisTag, axis.defaultValue)
+        pinned: dict[str, float] = {"wght": float(weight)}
+        if opsz is not None:
+            pinned["opsz"] = opsz
+        location[axis.axisTag] = pinned.get(axis.axisTag, axis.defaultValue)
     static = instancer.instantiateVariableFont(font, location, inplace=False, optimize=True)
     static.flavor = None
     return static
 
 
-def subset(font: TTFont) -> TTFont:
-    """Cut the face down to the latin ranges, keeping every layout feature it has.
+def subset(font: TTFont, coverage: str = "latin") -> TTFont:
+    """Cut the face down to its coverage, keeping every layout feature it has.
 
     Features are kept whole (`*`) so the reader's drawing matches the source: the
     reader turns ligatures off and kerning on, and the table carries no kerning at all.
@@ -154,7 +193,7 @@ def subset(font: TTFont) -> TTFont:
         recalc_bounds=True,
     )
     sub = Subsetter(options=options)
-    sub.populate(unicodes=codepoints())
+    sub.populate(unicodes=codepoints(coverage))
     sub.subset(font)
     return font
 
@@ -175,18 +214,29 @@ def advance_table(font: TTFont) -> tuple[int, dict[int, int]]:
     return upem, advances
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    """Make the cuts named on the command line, or all of them when none is named."""
+    wanted = set(argv) or {cut for cut, *_ in CUTS}
+    unknown = wanted - {cut for cut, *_ in CUTS}
+    if unknown:
+        raise SystemExit(f"no such cut: {', '.join(sorted(unknown))}")
     OUT_FONTS.mkdir(parents=True, exist_ok=True)
     OUT_TABLES.mkdir(parents=True, exist_ok=True)
     cache = Path(tempfile.gettempdir()) / "curated-font-sources"
     cache.mkdir(parents=True, exist_ok=True)
     sources: dict[tuple[str, str], Path] = {}
-    for cut, family, weight, style, opsz in CUTS:
+    made = 0
+    for cut, family, weight, style, opsz, coverage in CUTS:
+        if cut not in wanted:
+            continue
         if (family, style) not in sources:
             upright, italic = SOURCE_URLS[family]
-            sources[(family, style)] = fetch(italic if style == "italic" else upright, cache)
+            source = italic if style == "italic" else upright
+            if source is None:
+                raise SystemExit(f"{family} ships no {style} source")
+            sources[(family, style)] = fetch(source, cache)
         print(f"{cut}")
-        font = subset(instance(sources[(family, style)], weight, opsz))
+        font = subset(instance(sources[(family, style)], weight, opsz), coverage)
         buffer = io.BytesIO()
         font.flavor = "woff2"
         font.save(buffer)
@@ -212,9 +262,10 @@ def main() -> int:
             f"  {woff2.relative_to(ROOT)}: {len(data) / 1024:.1f} KB, upem {upem}, "
             f"{len(advances)} codepoints, sha256 {digest[:12]}…"
         )
-    print(f"wrote {len(CUTS)} cuts and {len(CUTS)} tables")
+        made += 1
+    print(f"wrote {made} cuts and {made} tables")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

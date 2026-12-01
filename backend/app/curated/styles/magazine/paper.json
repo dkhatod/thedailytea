@@ -11,37 +11,5 @@
       "frame_id": "phone",
       "dpi": 96
     }
-  ],
-  "fonts": {
-    "fraunces-400-opsz44": {
-      "file": "fraunces-400-opsz44.woff2",
-      "metrics_id": "fraunces-400-opsz44",
-      "family": "display"
-    },
-    "fraunces-600-opsz44": {
-      "file": "fraunces-600-opsz44.woff2",
-      "metrics_id": "fraunces-600-opsz44",
-      "family": "display"
-    },
-    "fraunces-600-opsz96": {
-      "file": "fraunces-600-opsz96.woff2",
-      "metrics_id": "fraunces-600-opsz96",
-      "family": "display"
-    },
-    "newsreader-400-opsz16": {
-      "file": "newsreader-400-opsz16.woff2",
-      "metrics_id": "newsreader-400-opsz16",
-      "family": "text"
-    },
-    "newsreader-600-opsz16": {
-      "file": "newsreader-600-opsz16.woff2",
-      "metrics_id": "newsreader-600-opsz16",
-      "family": "text"
-    },
-    "newsreader-400i-opsz16": {
-      "file": "newsreader-400i-opsz16.woff2",
-      "metrics_id": "newsreader-400i-opsz16",
-      "family": "text"
-    }
-  }
+  ]
 }

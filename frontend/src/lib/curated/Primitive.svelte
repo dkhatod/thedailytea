@@ -519,7 +519,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-family: 'curated-newsreader-400-opsz16';
+		font-family: var(--curated-face-body);
 		font-size: 10px;
 		line-height: 12px;
 	}
@@ -602,7 +602,7 @@
 		border-radius: 3px;
 		background: color-mix(in srgb, #000 62%, transparent);
 		color: #fff;
-		font-family: 'curated-newsreader-400-opsz16';
+		font-family: var(--curated-face-body);
 		font-size: 11px;
 		line-height: 16px;
 	}
@@ -648,7 +648,7 @@
 	.curated-placeholder {
 		position: absolute;
 		box-sizing: border-box;
-		font-family: 'curated-newsreader-400-opsz16';
+		font-family: var(--curated-face-body);
 		font-size: 10px;
 		line-height: 12px;
 		overflow: hidden;

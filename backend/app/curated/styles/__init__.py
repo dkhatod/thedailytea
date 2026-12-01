@@ -35,11 +35,13 @@ from ..contracts.tokens import sheet_for
 #: Where the styles live: one directory per style, one fragment per concern.
 STYLES = Path(__file__).parent
 
-#: A style ships as these fragments, merged in this order. `covers` comes after
-#: `blocks` because it extends the block map with the cover shapes and the shared
-#: blocks must be in place before it is read. `looks` follows `paper` because a Look's
-#: palette names the same colours the tokens hold.
+#: A style ships as these fragments, merged in this order. `faces` comes first: it states
+#: the cuts every other fragment names, and a role that resolves to one of them. `covers`
+#: comes after `blocks` because it extends the block map with the cover shapes and the
+#: shared blocks must be in place before it is read. `looks` follows `paper` because a
+#: Look's palette names the same colours the tokens hold.
 STYLE_PARTS = (
+    "faces",
     "paper",
     "looks",
     "blocks",
@@ -49,6 +51,7 @@ STYLE_PARTS = (
     "forms",
     "bid_terms",
     "words",
+    "mood",
 )
 
 

@@ -5,6 +5,7 @@
 	 * here is interactive (page kit §2).
 	 */
 	import Primitive from './Primitive.svelte';
+	import { faceVar } from './faces';
 	import {
 		accentOn,
 		matOn,
@@ -64,6 +65,10 @@
 	style:width="{frame.width_px}px"
 	style:height="{frame.height_px}px"
 	style:background={background}
+	style:--curated-face-display={faceVar('display', page.section)}
+	style:--curated-face-numeral={faceVar('numeral', page.section)}
+	style:--curated-face-billing={faceVar('billing', page.section)}
+	style:--curated-face-native={faceVar('native', page.section)}
 	aria-label={`Page ${page.n}`}
 >
 	{#each primitives as primitive, index (index)}
@@ -76,7 +81,8 @@
 		position: relative;
 		flex: none;
 		overflow: hidden;
-		font-family: 'curated-newsreader-400-opsz16';
+		/* The house hand's body face, from the style's own rows (`faces.json`). */
+		font-family: var(--curated-face-body);
 		font-weight: 400;
 		font-style: normal;
 		font-kerning: normal;

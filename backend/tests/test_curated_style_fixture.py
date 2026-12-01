@@ -122,6 +122,18 @@ def test_a_style_that_names_a_cut_with_no_table_is_refused() -> None:
     fonts = dict(document["fonts"])
     del fonts["fraunces-600-opsz96"]
     document["fonts"] = fonts
+    # A face row is named by the roles that resolve to it, so the house hand re-points the
+    # role before the row leaves (`contracts/faces.py`); the refusal under test is the
+    # missing width table, which only a type role that prints the cut can raise.
+    faces = dict(document["faces"])
+    faces["roles"] = {
+        scope: {
+            role: ("fraunces-600-opsz44" if cut == "fraunces-600-opsz96" else cut)
+            for role, cut in mapping.items()
+        }
+        for scope, mapping in faces["roles"].items()
+    }
+    document["faces"] = faces
     broken = Style.model_validate(document)
     with pytest.raises(ContractError, match="fraunces-600-opsz96"):
         check_style_fonts(broken)

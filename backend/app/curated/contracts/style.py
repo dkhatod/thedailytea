@@ -46,10 +46,12 @@ from .common import (
 from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec, SourceClaim
 from .eligibility import EligibilityRules
+from .faces import Faces, Font, check_faces
 from .form_recipe import FormRecipes
 from .form_route import FormIds
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .main_opener import MainOpener
+from .mood import Mood
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
@@ -79,19 +81,6 @@ class Inset(CuratedModel):
 
     top_px: Px
     bottom_px: Px
-
-
-class Font(CuratedModel):
-    """A static cut that ships with the product, and the table that measures it."""
-
-    file: str = Field(min_length=1)
-    family: Literal["text", "display"] = Field(
-        default="text",
-        description="Which of the frame's two scales sets this cut: the text faces or the display.",
-    )
-    metrics_id: str = Field(
-        min_length=1, description="The committed width table's id; empty means unmeasured."
-    )
 
 
 class TypeScale(CuratedModel):
@@ -468,6 +457,13 @@ class Style(CuratedModel):
     version: str = Field(min_length=1)
     frames: list[Frame] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)
+    #: How a face role becomes a cut, in the house hand and in a movement's own scope
+    #: (`contracts/faces.py`). A style that states no row keeps a house hand of nothing,
+    #: and nothing resolves: `faces.json` is where the paper states it.
+    faces: Faces = Field(default_factory=Faces)
+    #: The day's tone as three bounded knobs (`contracts/mood.py`). Absent means neutral,
+    #: which is exactly how the paper composes today, so a shape reads `style.mood` now.
+    mood: Mood = Field(default_factory=Mood)
     types: dict[str, TypeSpec] = Field(min_length=1)
     tokens: Tokens
     blocks: dict[str, Block] = Field(min_length=1)
@@ -561,6 +557,12 @@ class Style(CuratedModel):
         """The ids this paper can place items on, in print order."""
         order = {row.id: row.position for row in self.desks}
         return tuple(sorted(order, key=lambda one: (order[one], one)))
+
+    @model_validator(mode="after")
+    def _faces_hold(self) -> Self:
+        """A role names a stated face, and a movement never remaps the house hand."""
+        check_faces(self.fonts, self.faces)
+        return self
 
     @model_validator(mode="after")
     def _diptych_floors_hold(self) -> Self:

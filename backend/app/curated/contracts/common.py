@@ -87,7 +87,21 @@ class Reason(CuratedModel):
     style (`AGENTS.md`, structured reasons).
     """
 
-    kind: Literal["facts", "signal", "limit", "desk", "room", "layout", "editor", "critic", "art"]
+    kind: Literal[
+        "facts",
+        "signal",
+        "limit",
+        "desk",
+        "room",
+        "layout",
+        "editor",
+        "critic",
+        "art",
+        # The style's own rows: a face role that names nothing, and the day's mood
+        # (`contracts/faces.py`, `contracts/mood.py`).
+        "faces",
+        "mood",
+    ]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)
 
