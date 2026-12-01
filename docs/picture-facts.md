@@ -156,3 +156,14 @@ were measured on a labelled set and all failed to separate a photograph from key
 **The native title.** `ItemFacts.native_title` is the work's own title in its own script, from the
 payload the source stored (AniList `title.native`). It states nothing when the source states none,
 and it costs no read: the adapter already holds the payload.
+
+**The studio.** `ItemFacts.studio` is the maker the source names for the work itself — AniList's
+main animation studio (`studios(isMain: true)`), and nothing when AniList names no maker. A poster's
+credit block prints it; a page with no studio prints no studio label rather than an empty one. The
+same credit travels on a stated row (`Entry.studio`), because a band prints its credits from the row
+and not from the item: `flow/form_primitives._meta` and `_native` read rows, so a row that states no
+title and no studio makes the page print nothing while the facts hold both.
+
+**The studio is not the creator.** `ItemFacts.creator` stays the most specific name the record holds
+— an episode's show, a listing's outlet. AniList states no person maker (0 of 208 stored versions
+carry an author or a channel), so no page may print a studio where a byline belongs.

@@ -100,6 +100,14 @@ manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
   comments, tags, category, live status, captions and channel stats. A feed
   404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
   is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
+  **The category is the one fact only the key states.** The feed's 20 elements
+  (measured on a live channel feed, 2026-12-01) carry no category; the Data API
+  refuses a keyless read (`403 forbidden`); and the watch page does state
+  `playerMicroformatRenderer.category` — at about 1.5 MB a video, which is
+  some 304 MB for the 203 videos of one real night. A keyless source therefore
+  states no category, and the **channel** is the grouping key that costs
+  nothing: every video states its channel (203 of 203), and the paper's facts
+  carry it as the item's creator.
 - `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
   recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
   `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
@@ -201,6 +209,29 @@ facts builder reads them first and falls back to the address (`?episode=N`,
 versions stored before them. `ItemFacts.watched` states the count, bounded by
 `of` where the total is known. Because the keys are inside the payload, an
 already-stored episode gains one version on its next fetch.
+
+### 3.4 The credits AniList states
+
+A one-sheet states its studio and its title in the work's own script, and it states
+nothing it does not know. AniList states both, and the episode item carries them:
+
+``` json
+{"titles": {"english": "Black Clover Season 2", "native": "ブラッククローバー 第2期"},
+ "studio": "Studio Pierrot"}
+```
+
+**`titles`** holds the variants the source gave, in english/romaji/native order; a
+variant it does not give is absent. **`studio`** is the studio AniList itself calls the
+main one — the query asks `studios(isMain: true)` and takes the first node flagged
+`isAnimationStudio` — so the name is the source's statement, not the first name in an
+undocumented list. A producer (`isAnimationStudio: false`) is not a maker and states no
+studio; a co-production states the first main studio the source lists. Both keys are
+absent when the source states nothing, and both reach `ItemFacts.native_title` and
+`ItemFacts.studio`.
+
+The same keys travel on a **coming-up row** (`payload.next[]`) and on a **trending
+title**, so a box's row and a card state the credits a page prints. A version stored
+before this change states neither and gains them on its next fetch.
 
 ### 3.1 Body extraction
 
