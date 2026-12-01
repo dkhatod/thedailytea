@@ -13,15 +13,24 @@ from collections.abc import Collection, Mapping
 from pydantic import Field
 
 from .common import CODE, CuratedModel, Reason
-from .form_route import FACT_PATHS, FormPredicate
+from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
 CLAIM_CODES = ("desk.kind", "desk.length", "desk.claim", "desk.fallback")
 
 
+#: The page shapes a format's items print in. A new format picks one; it never branches.
+BODY_SHAPES = ("program", "rows")
+
+
 class FormatSpec(CuratedModel):
-    """One printed form: the blocks, the words and the cost it uses."""
+    """One printed form: the blocks, the words and the cost it uses.
+
+    A field here replaces a branch the composer used to take on the format's name: the
+    body shape, the module block, whether the rows group under a head and what the head
+    says. A new format is a row, never a new `if`.
+    """
 
     row_block: str = Field(min_length=1)
     group_block: str | None = None
@@ -29,6 +38,18 @@ class FormatSpec(CuratedModel):
     costs_minutes: bool = False
     rows_across: int = Field(default=2, ge=1)
     printed_minutes: bool = False
+    #: The page the format's items print on: the shared row composer, or the programme slate.
+    body_shape: str = Field(default="rows")
+    #: The block that opens a department with its dominant piece, and its narrow-frame form.
+    module_block: str = Field(default="second-module")
+    module_block_narrow: str = Field(default="second-module-narrow")
+    #: A typed fact path the rows group under, with the words its head prints. Absent means
+    #: the rows keep the order the plan already gave them.
+    group_by: str | None = None
+    group_label: str | None = None
+    group_label_none: str | None = None
+    #: Whether a group's head states how many rows it holds.
+    group_count: bool = True
 
 
 class DeskRecordError(ValueError):
@@ -93,8 +114,23 @@ class SourceClaim(CuratedModel):
         )
 
 
-def validate_formats(rows: Collection[str]) -> None:
+def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
     """Refuse a formats map without the form names every existing plan can print."""
+    for run, spec in rows.items():
+        if spec.body_shape not in BODY_SHAPES:
+            raise DeskRecordError(
+                key=f"formats[{run!r}].body_shape",
+                problem=f"body shape {spec.body_shape!r} is not a page shape",
+                allowed=BODY_SHAPES,
+                fix="Name a body shape, or add its drawing with the others.",
+            )
+        if spec.group_by is not None and spec.group_by not in ROW_PATHS:
+            raise DeskRecordError(
+                key=f"formats[{run!r}].group_by",
+                problem=f"unknown fact path {spec.group_by!r}",
+                allowed=sorted(ROW_PATHS),
+                fix="Name a typed fact path the rows may group under.",
+            )
     missing = sorted(set(FORMAT_IDS) - set(rows))
     if missing:
         raise DeskRecordError(

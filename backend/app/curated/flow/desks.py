@@ -13,11 +13,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.form_route import resolve_fact
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -238,10 +239,12 @@ def rows(
     """
     spec = _format(style, desk)
     block = spec.row_block
-    if desk.format == "agenda":
-        return _agenda(style, facts, groups, width=width, cuts=cuts, type_scale=type_scale)
-    items: list[Item] = []
     head_block = spec.group_block
+    if spec.group_by is not None:
+        # The format states the fact its rows group under; the composer groups, it does
+        # not name a department. An item with no value keeps its place at the end.
+        groups = _grouped(style, spec, facts, groups)
+    items: list[Item] = []
     for label, ids in groups:
         present = [item_id for item_id in ids if item_id in facts]
         if not present:
@@ -250,7 +253,16 @@ def rows(
             items.append(gap(GROUP_GAP_PX))
         if head_block is not None:
             items.append(
-                _group_head(style, head_block, label, len(present), width, cuts, type_scale)
+                _group_head(
+                    style,
+                    head_block,
+                    label,
+                    len(present),
+                    width,
+                    cuts,
+                    type_scale,
+                    counted=spec.group_count,
+                )
             )
         for item_id in present:
             items.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
@@ -370,10 +382,10 @@ def format_items(
     """
     spec = _format(style, desk)
     block = spec.row_block
-    if desk.format == "agenda":
-        return _agenda(style, facts, groups, width=width, cuts=cuts, type_scale=type_scale)
-    out: list[Item] = []
     head_block = spec.group_block
+    if spec.group_by is not None:
+        groups = _grouped(style, spec, facts, groups)
+    out: list[Item] = []
     seen: set[str] = set()
     for group_label, group_ids in groups:
         present = [one for one in group_ids if one in facts and one not in seen]
@@ -383,7 +395,16 @@ def format_items(
             out.append(gap(GROUP_GAP_PX))
         if head_block is not None:
             out.append(
-                _group_head(style, head_block, group_label, len(present), width, cuts, type_scale)
+                _group_head(
+                    style,
+                    head_block,
+                    group_label,
+                    len(present),
+                    width,
+                    cuts,
+                    type_scale,
+                    counted=spec.group_count,
+                )
             )
         out.extend(
             _row(style, block, facts[one], width, cuts, type_scale, desk.desk_id) for one in present
@@ -416,54 +437,48 @@ def returned_rows(
     ]
 
 
-def _agenda(
+def _grouped(
     style: Style,
+    spec: FormatSpec,
     facts: Mapping[str, ItemFacts],
     groups: Sequence[tuple[str, Sequence[str]]],
-    *,
-    width: int,
-    cuts: Mapping[str, Cut],
-    type_scale: TypeScale | None = None,
-) -> list[Item]:
-    """The agenda: events in date order, one head a day, a row an event.
+) -> list[tuple[str, list[str]]]:
+    """A format's rows regrouped under the fact its row states, oldest value first.
 
-    An event with no date keeps its place at the end of the desk, under no day: the editor
-    keeps it, so the paper prints it rather than dropping it.
+    An item whose fact is absent keeps its place at the end, under the style's word for it:
+    the editor kept it, so the paper prints it rather than dropping it.
     """
-    dated = sorted(
-        (facts[item_id] for _label, ids in groups for item_id in ids if item_id in facts),
-        key=lambda item: (1, _NO_DATE) if item.when is None else (0, item.when.at),
-    )
-    items: list[Item] = []
-    day: date | None = None
-    for item in dated:
-        when = item.when.at.date() if item.when else None
-        if when != day:
-            day = when
-            if items:
-                items.append(gap(GROUP_GAP_PX))
-            items.append(
-                _group_head(
-                    style,
-                    "agenda-day",
-                    _day_name(style, when),
-                    sum(1 for one in dated if (one.when.at.date() if one.when else None) == when),
-                    width,
-                    cuts,
-                    type_scale,
-                )
-            )
-        items.append(_row(style, "agenda-row", item, width, cuts, type_scale))
-    return items
+    order = [item_id for _label, ids in groups for item_id in ids if item_id in facts]
+    if spec.group_by is None:
+        return [(label, list(ids)) for label, ids in groups]
+    keyed = [(facts[item_id], item_id) for item_id in order]
+
+    def when(pair: tuple[ItemFacts, str]) -> tuple[int, datetime]:
+        value = resolve_fact(spec.group_by or "", [pair[0]], tuple(pair[0].entries))
+        return (1, _NO_DATE) if value is None else (0, value)  # type: ignore[return-value]
+
+    keyed.sort(key=when)
+    out: list[tuple[str, list[str]]] = []
+    current: object = object()
+    for item, item_id in keyed:
+        value = resolve_fact(spec.group_by, [item], tuple(item.entries))
+        if not out or value != current:
+            current = value
+            out.append((_group_name(style, spec, value), []))
+        out[-1][1].append(item_id)
+    return out
 
 
-def _day_name(style: Style, day: date | None) -> str:
-    """The agenda's day head: a weekday, a day and a month, or the paper's word for no date."""
-    if day is None:
-        return _label(style, "agenda.no_date", "No date")
+def _group_name(style: Style, spec: FormatSpec, value: object) -> str:
+    """The head a group prints: the style's words for the fact, filled from the value."""
+    if value is None:
+        return _label(style, spec.group_label_none or "agenda.no_date", "No date")
+    template = _label(style, spec.group_label or "agenda.day", "{weekday} {day} {month}")
+    if not isinstance(value, datetime):
+        return str(value)
+    day = value.date()
     return (
-        _label(style, "agenda.day", "{weekday} {day} {month}")
-        .replace("{weekday}", day.strftime("%A"))
+        template.replace("{weekday}", day.strftime("%A"))
         .replace("{day}", str(day.day))
         .replace("{month}", day.strftime("%B"))
     )
@@ -477,14 +492,12 @@ def _group_head(
     width: int,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None,
+    *,
+    counted: bool = True,
 ) -> Item:
-    """One group's head: its name, and how many rows it holds."""
-    values = {
-        "group.label": label,
-        "group.count": _label(style, "desk.count", "{n}").replace("{n}", str(count)),
-    }
-    if block == "agenda-day":
-        values = {"group.label": label, "group.count": ""}
+    """One group's head: its name, and (when the format states it) how many rows it holds."""
+    total = _label(style, "desk.count", "{n}").replace("{n}", str(count)) if counted else ""
+    values = {"group.label": label, "group.count": total}
     return block_item(style, block, values, width, cuts, type_scale=type_scale)
 
 

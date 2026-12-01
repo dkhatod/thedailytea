@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
+from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
@@ -101,10 +102,10 @@ def build_desks(state: Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            if desk.format == "watch_grid":
-                # The Watching desk is the Screening Room (§14.6, the owner's r10 plan): a
-                # marquee, then the numbered program slate. It pours as one full-measure
-                # column, so no row ever stands beside a hole.
+            if _spec(state, desk).body_shape == "program":
+                # A format that states the programme slate is the Screening Room (§14.6, the
+                # owner's r10 plan): a marquee, then the numbered slate. It pours as one
+                # full-measure column, so no row ever stands beside a hole.
                 _watch_program(state, desk, ids, stage=_stages(state, desk))
             elif ids:
                 # A department prints in rows across the content width: the row is the unit
@@ -243,13 +244,26 @@ def _stages(state: Built, desk: DeskPlan) -> bool:
     return bool(printed) and printed[-1] != desk.desk_id
 
 
+def _spec(state: Built, desk: DeskPlan) -> FormatSpec:
+    """The style's row for this desk's format: the shape, blocks and grouping it prints."""
+    spec = state.style.formats.get(desk.format)
+    if spec is None:
+        raise FlowError(
+            f"styles/magazine/desks.json: desks[{desk.desk_id!r}].format: "
+            f"format {desk.format!r} is not a style format. "
+            f"Allowed: {', '.join(sorted(state.style.formats))}. "
+            "Fix: name a format in the style's formats map, or add that format row."
+        )
+    return spec
+
+
 def _across(state: Built, desk: DeskPlan) -> int:
     """How many cells a row holds in this frame: never more than the page can keep legible.
 
     A phone is one 342 px column: three cells would be 103 px wide and a word would not fit.
     A row of one takes the page, so the phone prints every cell at its own width.
     """
-    wanted = state.style.formats[desk.format].rows_across
+    wanted = _spec(state, desk).rows_across
     if state.frame_width < 520:
         return 1
     return min(wanted, max(len(state.column_widths), 1))
@@ -276,10 +290,8 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
         capacity = of(item.picture).capacity if item.picture is not None else None
         if capacity is None or capacity.px_w is None or capacity.px_h is None:
             continue
-        if desk.format == "watch_grid":
-            block = "watch-hero"
-        else:
-            block = "second-module" if state.frame_width >= 520 else "second-module-narrow"
+        spec = _spec(state, desk)
+        block = spec.module_block if state.frame_width >= 520 else spec.module_block_narrow
         values = {**item_words(state.style, item), "item.meta": meta_words(item)}
         module = block_item(
             state.style,
