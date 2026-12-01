@@ -1,6 +1,6 @@
 # ADR-0094 amendment 02: a picture states what it is, and why it holds no number
 
-- **Status:** Draft (a human merges this with the code; the owner owns the kind vocabulary)
+- **Status:** Accepted by the owner, 30 November 2026
 - **Date:** 2026-11-30
 - **Deciders:** the owner
 - **Related:** ADR-0094 (a picture states what its pixels are), ADR-0094 amendment 01 (an

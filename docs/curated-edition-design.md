@@ -854,6 +854,14 @@ list above after the first real mornings. Where they differ, they win.
     to five, a poster with koma cells; six or more, a koma wall on the next page; a premiere opens
     like an opening night; a finale is a black page with one still and the final episode's number;
     a whole season released at once runs as a filmstrip.
+  - *Type on art, the masthead and the last page (owner, 30 November 2026, late).* A title is set
+    first inside the art's measured quiet region. When no region holds it, the title sits on a scrim
+    tinted from the show's own palette, never a flat black. The page chooses one type treatment for
+    all its bands, so the page reads as one poster and not as a set of patched cards. The masthead
+    prints on the cover only; a section's first page carries the section's flag, and its later pages
+    carry a thin running head. When the main article's last page has room, an earned pull quote
+    fills it first (one per page at most), then a story from the same thread or topic; an unrelated
+    item from the same outlet never fills it, and empty paper is allowed when nothing earns the room.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
