@@ -30,6 +30,9 @@ plugin and no button on the page yet (PRs 2 and 3).
 - Removing `spotify.com` from the "no plugin" list (PR 2, when a plugin exists).
 
 ## Definition
+- **Assumptions and readings:** One Spotify app serves the instance. Scopes are read-only. The existing `SECRETS_KEY`
+  encrypts the tokens.
+- **Questions asked:** none needed before building. ADR-0111 settled the approach and the owner asked to build it.
 - **Beyond the ask:** state is stored only as a hash, single-use, expiring and
   **bound to the user who began it**, so a callback cannot be completed by
   someone else (tested with a second user). The return address is reduced to a

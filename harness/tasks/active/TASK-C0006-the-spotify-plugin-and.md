@@ -29,6 +29,10 @@ against a fake Spotify. There is no button on the page yet (PR 3).
 - A source made from a pasted Spotify link (the fallback in ADR-0111).
 
 ## Definition
+- **Assumptions and readings:** The source reads followed artists and saved shows, over 14-day windows, one source per
+  connected account.
+- **Questions asked:** none before building. After real use the owner confirmed that new music and new podcasts
+  both stay.
 - **Beyond the ask:** a source can only point at **its owner's** connection:
   adding one for someone else's connection is a 404, and a row written that way
   anyway still fails `auth_required` at fetch time without calling Spotify
@@ -76,6 +80,9 @@ against a fake Spotify. There is no button on the page yet (PR 3).
   the account's own list failing ends the run.
 
 ## Recall
+### 2026-12-01T18:19:46+00:00 plugins: none
+### 2026-12-01T18:19:47+00:00 api: none
+### 2026-12-01T18:19:47+00:00 schema: none
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
