@@ -279,4 +279,11 @@ def write_bundle(out_dir: Path, result: dict[str, Any]) -> dict[str, str]:
             continue
         plan = json.dumps(frame["plan"], ensure_ascii=False, separators=(",", ":")) + "\n"
         _atomic_write_text(out_dir / f"{day}-{frame_id}.json", plan)
+    # Stage timings ride beside the bundle, never inside it: `bundle_sha256` is the reel's change
+    # identity, and a timing that moves every run would make every run look changed.
+    timings = result.get("timings")
+    if timings:
+        _atomic_write_text(
+            out_dir / f"{day}-timings.json", json.dumps(timings, indent=1, sort_keys=True) + "\n"
+        )
     return {"bundle_sha256": hashlib.sha256(payload.encode()).hexdigest()}
