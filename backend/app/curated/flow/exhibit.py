@@ -307,6 +307,8 @@ def plate(
             )
             for index, frame in enumerate(frames)
         ],
+        # A numeral names a frame a reader must tell from another: a plate of one picture
+        # prints none (D2, ruling 6). Two or more keep their badges.
         *[
             badge
             for index, frame in enumerate(frames)
@@ -319,6 +321,7 @@ def plate(
                 exhibit,
                 plate_group,
             )
+            if len(frames) > 1
         ],
         _rule(width_px, top_px + plate_h - 1, plate_group),
     ]

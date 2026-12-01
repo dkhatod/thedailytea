@@ -105,21 +105,21 @@ def body_items(
     pull-quote). An `in_place` pull-quote prints where it already stands, and nothing repeats.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
-    cap_index = (
-        next(
-            (
-                index
-                for index, block in enumerate(facts.body)
-                if index >= start_block
-                and block.kind == "paragraph"
-                and block.text
-                and block.text.lstrip()[:1] not in OPENING_QUOTES
-            ),
-            None,
-        )
-        if drop_cap
-        else None
+    # The initial opens the story or prints nowhere: only the first body paragraph may take
+    # one, and a paragraph that opens on a quotation mark takes none (the reader's
+    # first-letter would cap the quote). A later paragraph never carries the cap (D3).
+    first = next(
+        (
+            index
+            for index, block in enumerate(facts.body)
+            if index >= start_block and block.kind == "paragraph" and block.text
+        ),
+        None,
     )
+    cap_index = None
+    if drop_cap and first is not None:
+        opening = (facts.body[first].text or "").lstrip()[:1]
+        cap_index = first if opening not in OPENING_QUOTES else None
     # A story prints its title once on a spread. A source's article repeats its own H1 as the
     # body's first heading — with the publication year dropped and the case folded — so the
     # page would set the title a second time under the card that already printed it (the

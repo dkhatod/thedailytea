@@ -79,6 +79,12 @@ def _ordered(plan: EditorialPlan) -> list[Feature]:
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]
 
 
+def _plate_refused(state: Built, feature: Feature, item: ItemFacts) -> bool:
+    """Whether the opener rows refused this lead's art, so no plate may print it large."""
+    opener = main_opener(state.style, feature, item, used=state.openers_used)
+    return opener is not None and opener.opener_id == "type"
+
+
 def _lead_head_name(state: Built, feature: Feature, item: ItemFacts, fallback: str | None) -> str:
     """The head block a lead prints in: the opener row's, when its head leaves room to read.
 
@@ -159,6 +165,12 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         return
     pull = feature.pull
     exhibit = story_exhibit(item, _lead_drawn(state, item), frames=1 if feature.paced else FRAMES)
+    if exhibit is not None and _plate_refused(state, feature, item):
+        # No opener row earned this item's art (a soft or small picture), so the plate would
+        # print the same file at the measure the rows just refused: the lead keeps its words
+        # and the head's own small slot, and the plan says `plate` (D1, ruling 6).
+        state.opener_refused[item.item_id] = "plate"
+        exhibit = None
     if exhibit is not None:
         # A story with three undrawn pictures prints one plate under its words: the body
         # never stacks the same files down the column (§15 rule 3, the exhibit).
