@@ -67,8 +67,10 @@ ground under the run:
 
 One page uses one move for all its titles (§13, "Type on art").
 
-*Check (colour lineage):* every fill on a composed page traces to a picture palette on the same
-page, a section token or a house token. A colour with no lineage is an error.
+*Check (colour lineage):* `lineage.untraceable` — every fill on a composed page traces to a picture
+palette on the same page, a section token or a house token. A colour with no lineage is an error.
+The readable run is the other half: `legible.below_floor` measures every glyph run on the ground
+actually under it, 4.5 to 1 for text and 3 to 1 at display size.
 
 ## 3. One signature: the numeral
 
@@ -84,7 +86,8 @@ the anime poster (the episode number). It belongs wherever a number *is* the sto
 It is rationed: at most one per spread, and never where the number is only a count. A signature
 used everywhere is a pattern; used once a spread it is a voice.
 
-*Check:* `signature.numeral` at most 1 per spread; each one states the fact it counts.
+*Check:* `numeral.over_ration` (at most 1 per spread) and `numeral.unstated` (a numeral prints
+with no fact it counts).
 
 ## 4. The edition is in movements
 
@@ -108,7 +111,9 @@ Rules:
 - Each movement opens on a page that states it: the section flag on the first page, a thin
   running head after (§13, masthead on the cover only).
 
-*Check:* `rhythm.movements` (dark pages contiguous per section) and `rhythm.density_alternates`.
+*Check:* `movements.stock_breaks` (a page of a movement on another ground) and
+`movements.interrupted` (another movement's page inside the run); `rhythm.density_alternates`
+still measures the pacing.
 
 ## 5. Every picture earns its size
 
@@ -145,8 +150,8 @@ Space is the paper's first material. The model is `mockups/curated-edition/mixed
 - **The eye has one path.** Each page has one entry point (the dominant), then a reading order the
   grid makes plain.
 
-*Check:* `space.unplanned_air` (area of paper no shape states, per page) and the column foot
-baseline.
+*Check:* `ma.unplanned` (one empty region over its share of the page, on a page that declares no
+air) and `dominant.split` (two pieces at one size, so no entry point); the column foot baseline.
 
 ## 7. Borrowed forms
 
@@ -218,13 +223,19 @@ NOT, and the owner's mark wins.
 
 | Direction | Where it lives | Its check |
 |---|---|---|
-| The house hand | the token sheet only (ADR-0107) | ghost test |
+| The house hand | the token sheet only (ADR-0107) | `ghost` (`critic/art/ghost.py`) |
 | The material's voice | shape families as style rows, chosen by facts | cover test, reasons |
-| Colour lineage | palettes as picture facts; section tokens | colour lineage |
-| The signature numeral | one building block | `signature.numeral` |
-| Movements | the edition plan's order and stock per section | `rhythm.movements`, `rhythm.density_alternates` |
-| Picture earns its size | picture facts and kind; per-kind floors; fit scoring across candidates | the picture floor rows, subject-whole |
-| The page is a structure | shape regions on the one grid | `space.unplanned_air`, column foot |
+| Colour lineage | palettes as picture facts; section tokens | `lineage` (`critic/art/lineage.py`) |
+| The readable run | the one sampler, `contracts/type_ground.py` | `legible` (`critic/art/legible.py`) |
+| The signature numeral | one building block | `numeral` (`critic/art/ration.py`) |
+| Movements | the edition plan's order and stock per section | `movements` (`critic/art/movements.py`), `rhythm.density_alternates` |
+| Picture earns its size | picture facts and kind; per-kind floors; fit scoring across candidates | the picture floor rows, `stills`, `hidden` (`critic/art/subject.py`) |
+| The page is a structure | shape regions on the one grid | `ma` (`critic/art/ma.py`), `dominant`, column foot |
+
+Every check above is one rule in `backend/app/curated/critic/art/`, run by the critic and
+stated as a structured reason. Its limits are style rows (`contracts/art.py`,
+`styles/magazine/art.json`) and each rule states a severity, so a finding reports before a
+later ruling decides whether it refuses (ADR-0088 amendment 32).
 
 A new section inherits the house hand for free and states only its voice. That is what makes the
 paper extensible without losing its look.

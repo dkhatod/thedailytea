@@ -230,7 +230,12 @@ def compose_one(
                 # The station's dev wrapper composes the base plan. The reel gives
                 # flow the same variants and judge the production service gives it,
                 # so a route the judge chose is the page the paper actually prints.
-                kwargs["judge"] = RhythmJudge(style.judge_axes)
+                kwargs["judge"] = RhythmJudge(
+                    style.judge_axes,
+                    style=style,
+                    editorial=kwargs.get("plan"),
+                    facts=kwargs.get("facts") or {},
+                )
                 kwargs["variants"] = plan_set.variants if plan_set is not None else ()
                 kwargs.setdefault("sequence_reason", sequence_reason)
                 return original(*args, **kwargs)

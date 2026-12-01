@@ -19,13 +19,16 @@ palette is the style's. This is also why the reader's muted ink had to become a 
 
 from __future__ import annotations
 
+from app.curated.contracts.art import ArtRules
 from app.curated.contracts.common import Reason, contrast_ratio, luminance
 from app.curated.contracts.page_plan import Palette
 from app.curated.contracts.style import Look, Style
 
 from .rules.base import Context, RuleRow
 
-#: WCAG 1.4.3: the floor for text, and the floor a display size may take instead.
+#: WCAG 1.4.3: the floor for text, and the floor a display size may take instead. A style
+#: states the paper's own numbers (`contracts/art.py`); these are the law's defaults, kept for
+#: the Looks, which are judged before a frame exists and so before a style row is read twice.
 TEXT_FLOOR = 4.5
 DISPLAY_FLOOR = 3.0
 
@@ -62,9 +65,13 @@ def _text_colour(palette: Palette, tone: str, background: str, *, stocked: bool)
     return getattr(palette, tone, None)
 
 
-def _floor(size_px: float) -> float:
-    """The floor this size must clear: 3:1 at display size, 4.5:1 below it."""
-    return DISPLAY_FLOOR if size_px >= DISPLAY_PX else TEXT_FLOOR
+def _floor(size_px: float, art: ArtRules) -> float:
+    """The floor this size must clear: 3:1 at display size, 4.5:1 below it.
+
+    The numbers are the style's (`styles/magazine/art.json`): a paper that sets its own floors
+    for its own presses changes a row, and both this rule and the art judge follow it.
+    """
+    return art.display_floor if size_px >= art.display_px else art.text_floor
 
 
 def _look_paper(look: Look, style: Style) -> str:
@@ -85,7 +92,7 @@ def text_contrast(ctx: Context) -> list[RuleRow]:
             if colour is None:
                 continue
             size = primitive.size_px or 0
-            floor = _floor(size)
+            floor = _floor(size, ctx.art)
             ratio = contrast_ratio(colour, background)
             if ratio < floor:
                 rows.append(

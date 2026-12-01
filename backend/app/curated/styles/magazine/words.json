@@ -243,7 +243,19 @@
     "watch.credit.art": "Art: AniList covers and banners",
     "watch.credit.studios": "Studios: {studios}",
     "credit.aggregator_sources": "hnrss,reddit",
-    "watch.running_head": "The Daily Tea · Watching · continued"
+    "watch.running_head": "The Daily Tea · Watching · continued",
+    "colophon.reason.fitted.ellipsis": "{n} stories · a title was stopped with an ellipsis instead of fitting.",
+    "colophon.reason.fitted.ellipsis.one": "one story · a title was stopped with an ellipsis instead of fitting.",
+    "colophon.reason.stills.subject_cut": "{n} stories · a still's crop left out part of its subject.",
+    "colophon.reason.stills.subject_cut.one": "one story · a still's crop left out part of its subject.",
+    "colophon.reason.hidden.over_subject": "{n} stories · type covered part of the measured subject.",
+    "colophon.reason.hidden.over_subject.one": "one story · type covered part of the measured subject.",
+    "colophon.reason.legible.below_floor": "{n} stories · their type fell below the readable floor on the art under it.",
+    "colophon.reason.legible.below_floor.one": "one story · its type fell below the readable floor on the art under it.",
+    "colophon.reason_name.fitted.ellipsis": "TITLES CUT",
+    "colophon.reason_name.stills.subject_cut": "CROPPED STILLS",
+    "colophon.reason_name.hidden.over_subject": "TYPE OVER THE FIGURE",
+    "colophon.reason_name.legible.below_floor": "TYPE TOO FAINT"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -669,6 +681,78 @@
     "route.closing": {
       "says": "Closing page owned by {route_id}",
       "control": "style"
+    },
+    "ghost.moved": {
+      "says": "The page's furniture stands {observed} where the paper's own hand puts it at {expected}.",
+      "control": "The running head and the folio stand in one place on every page (art-direction §1)."
+    },
+    "ghost.face_changed": {
+      "says": "{piece} is set in {observed} here and in {expected} on the paper's other pages.",
+      "control": "faces.roles.house.furniture sets the paper's own marks (art-direction §1)."
+    },
+    "ghost.absent": {
+      "says": "{count} page(s) print no running head, so the reader has to remember which movement they are in.",
+      "control": "Each movement opens on its flag and prints a thin running head after (art-direction §4)."
+    },
+    "ghost.hand_changed": {
+      "says": "The paper's own marks print in {observed}; the house hand's furniture face is {expected}.",
+      "control": "faces.roles.house.furniture is the paper's own hand (art-direction §1, §8)."
+    },
+    "lineage.untraceable": {
+      "says": "The page prints {colour} in {field}, a colour that traces to no picture on the page and no house token.",
+      "control": "Every colour traces to a picture's palette or a section or house token (art-direction §2)."
+    },
+    "lineage.unmeasured": {
+      "says": "{pages} page(s) state a palette this judge cannot trace, because their pictures carry no measured palette.",
+      "control": "A picture states its palette at ingest (contracts/picture_facts.py)."
+    },
+    "legible.below_floor": {
+      "says": "{role} reaches {ratio}:1 on the ground under it; the floor is {floor}:1 at {size_px} px.",
+      "control": "Body type clears 4.5:1 and display type 3:1 on the measured ground (art-direction §2, §8)."
+    },
+    "legible.unmeasured": {
+      "says": "{runs} run(s) on art sit on a picture with no measured cells, so this judge could not read them.",
+      "control": "The picture states its quiet cells at ingest (contracts/picture_facts.py)."
+    },
+    "ma.unplanned": {
+      "says": "One empty region takes {share} of the page and no shape declared it as air.",
+      "control": "Air is designed or it is waste (art-direction §6, design §13)."
+    },
+    "numeral.over_ration": {
+      "says": "{count} numerals print on one spread, where the paper sets at most {allowed}.",
+      "control": "The numeral is the paper's signature, one a spread (art-direction §3)."
+    },
+    "numeral.unstated": {
+      "says": "A numeral prints with no fact it counts.",
+      "control": "Each numeral states the number it counts (art-direction §3)."
+    },
+    "native.over_ration": {
+      "says": "{count} native titles print on one page, where the paper sets at most {allowed}.",
+      "control": "One native title per page is a signature, like the numeral (art-direction §8)."
+    },
+    "dominant.split": {
+      "says": "The page's two largest pieces stand at {largest} and {next_largest} px², so no piece is the entry point.",
+      "control": "One dominant per spread, at {wanted} times the next piece (art-direction §6)."
+    },
+    "fitted.ellipsis": {
+      "says": "A title is stopped with an ellipsis instead of fitting its cell.",
+      "control": "A title fits by size, by wrapping or by the cell's weight, and never ends in an ellipsis (art-direction §8)."
+    },
+    "hidden.over_subject": {
+      "says": "{role} covers {share} of the measured subject, which the page does not draw in front.",
+      "control": "Nothing hides the subject (art-direction §5, §8)."
+    },
+    "stills.subject_cut": {
+      "says": "The crop leaves out {cut} of the measured subject.",
+      "control": "A still shows its subject whole, unless the box is wider than the art (art-direction §5)."
+    },
+    "movements.stock_breaks": {
+      "says": "A page of the {flag} movement prints on {observed}, where the movement's ground is {expected}.",
+      "control": "A dark-stock run is one movement and does not interleave with paper pages (art-direction §4)."
+    },
+    "movements.interrupted": {
+      "says": "Another movement's page stands inside the {flag} movement.",
+      "control": "A dark-stock run is one movement (art-direction §4)."
     }
   },
   "options": [

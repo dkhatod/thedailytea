@@ -1,0 +1,155 @@
+"""The art judge's vocabulary: one finding, its severity, and the reads every rule shares.
+
+`docs/art-direction.md` is the law this package measures. The law names eleven checks
+(ghost, colour lineage, readable type, unplanned air, the numeral's ration, one native
+title, one dominant, a title that fits, a subject never hidden, a still whole, movements
+contiguous). Each is one module here; each returns `RuleRow`s, the critic's own vocabulary,
+so the report, the badness tally and the review page read them without knowing art.
+
+Two additions over the flow rules:
+
+- A finding's `Reason.kind` is `art`, and its `params` carry the page and a `severity`.
+  ORDER.md Layer 2 asks the judge to report what it finds before anything refuses a paper,
+  so the loudness is stated with the finding and `styles/magazine/art.json` owns it.
+- A finding that belongs to one item states `item`, which is what the colophon's "printed
+  here, not hidden" counts (`flow/colophon_facts.py`).
+
+This module holds no rule: only the row helper and the reads two or more rules need.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import TypeGuard
+
+from app.curated.contracts.blocks import Picture
+from app.curated.contracts.common import Reason
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Page, Palette, Primitive
+from app.curated.contracts.picture_facts import PictureFacts, of
+
+from ..geometry import Box, boxes_of
+from ..rules.base import Context, RuleRow
+
+#: The counts the judge states about a reading it could not take. A rule that measures
+#: nothing must say so: a pass over nothing is a lie (checklist 67).
+UNMEASURED = "unmeasured"
+
+
+def row(ctx: Context, code: str, page: int | None = None, **params: object) -> RuleRow:
+    """One finding, with the rule's severity and page, as the contract's reason shape.
+
+    `code` is `<rule>.<what>`, and `<rule>` is the key `ART_RULES` registers, so a row can
+    never say it came from one rule and carry another's code.
+    """
+    stated: dict[str, object] = {**params, "severity": ctx.art.severity_of(rule_of(code))}
+    if page is not None:
+        stated["page"] = page
+    return RuleRow(Reason(kind="art", code=code, params=stated), page)  # type: ignore[arg-type]
+
+
+def rule_of(code: str) -> str:
+    """The rule a finding's code belongs to: the code's first segment."""
+    return code.split(".", 1)[0]
+
+
+def picture_record(ctx: Context, picture: Primitive) -> Picture | None:
+    """The measured picture record a print primitive draws, or `None` when the pool lacks it.
+
+    A print primitive names the item whose picture it is (`picture_item_id`); the record is
+    that item's own. A picture with no item, or an item the pool lacks, is unmeasured: the
+    judge says so and measures nothing, rather than guessing a ground.
+    """
+    item_id = picture.picture_item_id
+    if item_id is None:
+        return None
+    facts: ItemFacts | None = ctx.facts.get(item_id)
+    if facts is None or facts.picture is None:
+        return None
+    return facts.picture
+
+
+def picture_facts(ctx: Context, picture: Primitive) -> PictureFacts | None:
+    """The measured facts of the picture a primitive draws, or `None` when it has none.
+
+    A print primitive names the item whose picture it is (`picture_item_id`); the facts are
+    that item's own record. A picture with no item, or an item the pool lacks, is unmeasured:
+    the judge says so and measures nothing, rather than guessing a ground.
+    """
+    item_id = picture.picture_item_id
+    if item_id is None:
+        return None
+    facts: ItemFacts | None = ctx.facts.get(item_id)
+    if facts is None or facts.picture is None:
+        return None
+    return of(facts.picture)
+
+
+def pictures_under(page: Page, box: Box) -> Iterator[tuple[Primitive, Box]]:
+    """The pictures a box prints over, with their rectangles."""
+    for other in boxes_of(page):
+        primitive = other.primitive
+        if primitive is None or primitive.type != "picture":
+            continue
+        across, down = other.overlap_px(box)
+        if across > 0 and down > 0:
+            yield primitive, other
+
+
+def words_of(primitive: Primitive) -> str:
+    """One text primitive's words, as the reader reads them."""
+    return " ".join(line.text for line in primitive.lines).strip()
+
+
+def palette_values(palette: Palette) -> Iterator[str]:
+    """Every colour one palette states, whatever its slots, as lower-case hex."""
+    for name in Palette.model_fields:
+        value = getattr(palette, name, None)
+        if isinstance(value, str) and value.startswith("#"):
+            yield value.lower()
+
+
+def picture_colours(facts: PictureFacts | None) -> Iterator[str]:
+    """The tones a picture lends a page: its palette's colours and its own lead colour."""
+    if facts is None:
+        return
+    if facts.colour is not None:
+        yield facts.colour.lower()
+    palette = facts.palette
+    if palette is None:
+        return
+    for tone in (palette.night, palette.accent, palette.ink):
+        yield tone.lower()
+    for cluster in palette.clusters:
+        yield cluster.hex.lower()
+    if palette.darkest_saturated is not None:
+        yield palette.darkest_saturated.hex.lower()
+
+
+def is_hex(value: object) -> TypeGuard[str]:
+    """Whether a stated value is a colour the page draws, narrowing it to the hex it is."""
+    return isinstance(value, str) and value.startswith("#")
+
+
+__all__ = [
+    "UNMEASURED",
+    "is_hex",
+    "palette_values",
+    "picture_colours",
+    "picture_facts",
+    "picture_record",
+    "pictures_under",
+    "row",
+    "rule_of",
+    "words_of",
+]
+
+
+def spread_pages(pages: list[Page]) -> list[tuple[Page, ...]]:
+    """The edition's spreads as page pairs: 1-2, 3-4, and a last odd page alone.
+
+    The spread is the unit the numeral's ration and the dominant's rule speak about
+    (art-direction §3 and §6). The critic's rhythm module measures a spread of its own for
+    the pacing chart; this is the paper's mechanical pairing, and it is stated once here.
+    """
+    return [tuple(pages[at : at + 2]) for at in range(0, len(pages), 2)]

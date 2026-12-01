@@ -255,7 +255,10 @@ def compose_plans(
                 plan=editorial,
                 facts=facts,
                 frame_id=frame_id,
-                judge=RhythmJudge(style.judge_axes),
+                # The judge states the art law too (ORDER.md Layer 2): handed the three
+                # documents the critic may read, its `axis_findings` writes every
+                # art-direction finding onto the plan's carrier (C2).
+                judge=RhythmJudge(style.judge_axes, style=style, editorial=editorial, facts=facts),
                 goodbye=goodbye,
                 variants=variants,
                 sequence_reason=sequence_reason,

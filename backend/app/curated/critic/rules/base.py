@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from app.curated.contracts.art import ArtRules
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
@@ -81,6 +82,11 @@ class Context:
         if frame is None:
             raise KeyError(f"the style `{style.name}` has no frame `{plan.frame_id}`")
         return cls(plan, editorial, facts, style, frame)
+
+    @property
+    def art(self) -> ArtRules:
+        """The art judge's limits, as the style states them (`contracts/art.py`)."""
+        return self.style.art
 
     @property
     def content(self) -> Box:

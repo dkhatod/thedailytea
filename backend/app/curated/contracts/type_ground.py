@@ -1,10 +1,14 @@
-"""One sampler for type on art: the engine and the falsifier read the same ground.
+"""One sampler for type on art: the composer and the judge read the same ground.
 
 The rule a page states is measured once — the picture's own quiet cells under the glyph
 run, through the reader's centred `cover` crop of the picture's stated frame, composited
 with the scrim the plan draws (a solid core, then a fade). The composer measures with
-these functions; the dev falsifier imports them, so a box cannot pass one and fail the
-other.
+these functions and the art judge measures with them too (ORDER.md P2, J1), so a box
+cannot pass one and fail the other.
+
+The sampler lives in the contracts layer because both sides read it: `flow` may import
+`contracts`, and the critic may import `contracts` and never the flow
+(`pyproject.toml`, "The curated critic reads only the contracts, never the flow").
 """
 
 from __future__ import annotations

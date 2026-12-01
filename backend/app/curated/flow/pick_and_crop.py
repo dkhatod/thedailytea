@@ -24,8 +24,7 @@ from dataclasses import dataclass
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
-
-from .type_ground import frame_share, visible_share
+from app.curated.contracts.type_ground import frame_share, visible_share
 
 #: Two scores this close are a tie; the day's key picks between them.
 TIE = 0.25

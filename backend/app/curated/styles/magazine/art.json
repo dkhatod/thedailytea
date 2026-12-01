@@ -1,0 +1,30 @@
+{
+  "schema_version": "12",
+  "art": {
+    "text_floor": 4.5,
+    "display_floor": 3.0,
+    "display_px": 24.0,
+    "ghost_tolerance_px": 2,
+    "air_share": 0.2,
+    "air_min_px": 40000,
+    "dominance": 1.8,
+    "dominance_fill": 0.6,
+    "numeral_per_spread": 1,
+    "native_titles_per_page": 1,
+    "subject_cover_share": 0.02,
+    "stills_cut_share": 0.02,
+    "severity": {
+      "ghost": "error",
+      "lineage": "error",
+      "legible": "error",
+      "ma": "error",
+      "numeral": "warn",
+      "native": "warn",
+      "dominant": "warn",
+      "fitted": "error",
+      "hidden": "error",
+      "stills": "error",
+      "movements": "error"
+    }
+  }
+}

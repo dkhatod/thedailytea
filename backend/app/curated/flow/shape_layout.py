@@ -19,6 +19,13 @@ from app.curated.contracts.facts import Picture
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Block, Frame
+from app.curated.contracts.type_ground import (
+    BODY_FLOOR,
+    DISPLAY_FLOOR,
+    DISPLAY_PX,
+    samples_under,
+    worst,
+)
 from app.curated.typeset import Cut
 
 from .block_layout import RenderResult, height_of, render_primitives
@@ -38,7 +45,6 @@ from .type_column import (
     scope_for,
     scoped,
 )
-from .type_ground import BODY_FLOOR, DISPLAY_FLOOR, DISPLAY_PX, samples_under, worst
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
 CREDIT_ROOM_PX = 46

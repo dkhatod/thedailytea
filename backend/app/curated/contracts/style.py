@@ -22,6 +22,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .art import ArtRules
 from .bid_terms import BidTerms
 from .block_language import (  # noqa: F401 - re-exported for existing callers
     Block,
@@ -466,6 +467,9 @@ class Style(CuratedModel):
     #: The day's tone as three bounded knobs (`contracts/mood.py`). Absent means neutral,
     #: which is exactly how the paper composes today, so a shape reads `style.mood` now.
     mood: Mood = Field(default_factory=Mood)
+    #: The art judge's limits, as style rows (`contracts/art.py`): the floors, the shares and
+    #: how loudly each rule speaks. Absent means the law's own numbers (ORDER.md Layer 2).
+    art: ArtRules = Field(default_factory=ArtRules)
     types: dict[str, TypeSpec] = Field(min_length=1)
     tokens: Tokens
     blocks: dict[str, Block] = Field(min_length=1)

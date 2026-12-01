@@ -56,13 +56,30 @@ def check_style_fonts(style: Style) -> None:
 
     A cut with no table would make the server's line count differ from the
     reader's, which is the one thing decision 2.1 forbids.
+
+    A cut is named in two rows, and both print: a **type role** (`types`) and a **face role**
+    (`faces.roles[scope][role]`, `contracts/faces.py`). A movement's display or numeral face
+    prints without passing through `types`, so before this rule read only `types` a role
+    printed directly was unmeasured and nothing refused it (EXTENSIBILITY-GAPS G13). The empty
+    cut id means "no face ships for this role here": the stack's tail sets it, and no table is
+    owed.
     """
     for role, spec in style.types.items():
-        font = style.fonts.get(spec.cut)
-        if font is None:
-            raise ContractError(f"type role `{role}` names cut `{spec.cut}` with no font")
-        if not font.metrics_id.strip():
-            raise ContractError(f"cut `{spec.cut}` has no metrics id")
+        _measured(style, spec.cut, f"type role `{role}`")
+    for scope, mapping in sorted(style.faces.roles.items()):
+        for role, cut in sorted(mapping.items()):
+            if not cut:
+                continue
+            _measured(style, cut, f"face `{scope}.{role}`")
+
+
+def _measured(style: Style, cut: str, named_by: str) -> None:
+    """One cut a row prints must ship with its width table."""
+    font = style.fonts.get(cut)
+    if font is None:
+        raise ContractError(f"{named_by} names cut `{cut}` with no font")
+    if not font.metrics_id.strip():
+        raise ContractError(f"cut `{cut}` has no metrics id")
 
 
 def check_style_body_kinds(style: Style) -> None:

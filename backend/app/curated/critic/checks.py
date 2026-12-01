@@ -8,14 +8,16 @@ style rows; a new fact kind needs a capability, not a branch per department.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import get_args
 
 from app.curated.contracts.common import JsonScalar, Reason
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.judge_axis import CheckPath, CheckPredicate
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import AxisSpec
+from app.curated.contracts.style import AxisSpec, Style
 
 from .piece import TITLE_ROLES, blocks_of
 from .rhythm import DOMINANCE
@@ -151,10 +153,27 @@ def score(plan: PagePlan, predicates: Sequence[CheckPredicate]) -> float:
 
 
 class Judge:
-    """The one judge, with the style's axes bound: rank plus its check findings."""
+    """The one judge, with the style's axes bound: rank plus its check findings.
 
-    def __init__(self, axes: Sequence[AxisSpec]) -> None:
+    The judge is also where the art law reaches the paper: when it is handed the three
+    documents the critic may read (`style`, `editorial`, `facts`), `axis_findings` adds every
+    art-direction finding, so the composer's one carrier (C2, `flow/book.py`) writes them onto
+    the plan beside the composer's own reasons. The review page and the colophon then read
+    them without knowing the judge exists (ORDER.md Layer 2).
+    """
+
+    def __init__(
+        self,
+        axes: Sequence[AxisSpec],
+        *,
+        style: Style | None = None,
+        editorial: EditorialPlan | None = None,
+        facts: Mapping[str, ItemFacts] | None = None,
+    ) -> None:
         self.axes = tuple(axes)
+        self.style = style
+        self.editorial = editorial
+        self.facts = facts
 
     def __call__(self, plan: PagePlan, frame: object) -> tuple[float, ...]:
         from . import rhythm
@@ -163,10 +182,24 @@ class Judge:
 
     def axis_findings(self, plan: PagePlan, frame: object | None = None) -> tuple[Reason, ...]:
         del frame
-        return findings(
+        stated = findings(
             plan,
             tuple((axis, one) for axis in self.axes for one in axis.checks),
         )
+        return (*stated, *self.art_findings(plan))
+
+    def art_findings(self, plan: PagePlan) -> tuple[Reason, ...]:
+        """Every art-direction finding about this paper, or none when the judge lacks its inputs.
+
+        A judge built with axes only (`Judge(style.judge_axes)`) states the checks and nothing
+        more: the art rules read measured picture facts and a style, and a judge without them
+        would report every picture as unmeasured.
+        """
+        if self.style is None or self.editorial is None or self.facts is None:
+            return ()
+        from .art import reasons
+
+        return reasons(plan, self.editorial, self.facts, self.style)
 
     def cast_pages(self, plan: PagePlan, frame: object | None = None) -> tuple[int, ...]:
         """The crown trigger stays on the judge the flow already asks for it."""

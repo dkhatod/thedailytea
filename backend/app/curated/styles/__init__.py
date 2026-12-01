@@ -52,6 +52,7 @@ STYLE_PARTS = (
     "bid_terms",
     "words",
     "mood",
+    "art",
 )
 
 
