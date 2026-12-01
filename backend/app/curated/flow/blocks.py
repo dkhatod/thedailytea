@@ -377,7 +377,11 @@ def _text(
         initial_lines=spec.initial_lines,
         group_id=primitive.group,
         w_px=w_px,
-        height_px=len(lines) * line_px,
+        height_px=(
+            len(lines) * line_px
+            if spec.box_pad_px is None
+            else int(_half_up(len(lines) * size_px + spec.box_pad_px))
+        ),
         glue_px=glue,
         align=primitive.align,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),

@@ -3794,7 +3794,7 @@
                       "children": [
                         {
                           "type": "picture",
-                          "picture_role": "ground",
+                          "picture_role": "detail",
                           "scale_step": 0,
                           "crop": 0,
                           "group": "franchise:{entry}",
@@ -3836,7 +3836,7 @@
                       "children": [
                         {
                           "type": "picture",
-                          "picture_role": "ground",
+                          "picture_role": "detail",
                           "scale_step": 0,
                           "crop": 0,
                           "group": "franchise:{entry}",
@@ -3940,9 +3940,9 @@
                   "max_px": 40
                 },
                 "phone": {
-                  "min_px": 28,
-                  "ideal_px": 28,
-                  "max_px": 28
+                  "min_px": 20,
+                  "ideal_px": 20,
+                  "max_px": 20
                 }
               },
               "children": [

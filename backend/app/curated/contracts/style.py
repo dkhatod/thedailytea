@@ -114,6 +114,15 @@ class TypeSpec(InitialRow):
             "the composer measures every line with it, so a tracked label fits its column."
         ),
     )
+    box_pad_px: float | None = Field(
+        default=None,
+        description=(
+            "The room this role's box keeps beyond its glyphs: the box is "
+            "`size_px * lines + box_pad_px` instead of `line_px * lines`. `None` is the "
+            "line box, which is what a body column wants; a display row that states its own "
+            "box (a page shape's masthead or title) states this instead."
+        ),
+    )
 
     @model_validator(mode="after")
     def _tracking_is_tracking(self) -> Self:
