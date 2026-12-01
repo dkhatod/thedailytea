@@ -1,4 +1,4 @@
-# ADR-0113: the front matter's numbers have one author, and the cover's rank binds
+# ADR-0115: the front matter's numbers have one author, and the cover's rank binds
 
 - **Status:** proposed
 - **Date:** 2026-12-01
