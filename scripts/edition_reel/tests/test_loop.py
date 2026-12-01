@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -375,3 +376,102 @@ def test_a_hollow_page_fails_the_dead_area_check() -> None:
     document["pages"][0]["primitives"][0]["h_px"] = 850
     rows = {row["check"]: row for row in check_rows(document)}
     assert rows["dead_area"]["status"] == "PASS"
+
+
+def _main_last_page(**extra: Any) -> dict:
+    """A paper whose main ends on one page of its own ink, with an optional stranger."""
+    document = _pages_that_print_a_main(plan_document())
+    page = document["pages"][2]
+    page["primitives"][0]["h_px"] = 906
+    if extra.get("stranger"):
+        page["primitives"].append(
+            {
+                "type": "text",
+                "role": "body",
+                "tone": "ink",
+                "item_id": "deal-9",
+                "group_id": "body:0",
+                "size_px": 15.0,
+                "y_px": 900,
+                "h_px": 40,
+                "lines": [{"text": "Two Cyber Monday deals under $100", "width_px": 280}],
+            }
+        )
+    if extra.get("pull"):
+        page["primitives"].append(
+            {
+                "type": "text",
+                "role": "quote",
+                "tone": "ink",
+                "item_id": "story-1",
+                "group_id": "pull:1",
+                "size_px": 34.0,
+                "y_px": 860,
+                "h_px": 120,
+                "lines": [{"text": "A sentence that stands alone", "width_px": 280}],
+            }
+        )
+    if extra.get("short"):
+        page["primitives"][0]["h_px"] = 400
+    return document
+
+
+def test_a_main_last_page_under_the_floor_names_its_own_ink() -> None:
+    """PREDICATE main_fill: the article's own ink reaches 80% of the working area."""
+    rows = {row["check"]: row for row in check_rows(_main_last_page(short=True))}
+    assert rows["main_fill"]["status"] == "FAIL"
+    assert "own ink" in rows["main_fill"]["detail"]
+
+
+def test_a_main_last_page_filled_by_another_item_is_refused() -> None:
+    """The owner, 30 Nov 2026: an unrelated item from the same outlet never fills it."""
+    rows = {row["check"]: row for row in check_rows(_main_last_page(stranger=True))}
+    assert rows["main_fill"]["status"] == "FAIL"
+    assert "filled by another item" in rows["main_fill"]["detail"]
+
+
+def test_a_main_last_page_whose_pull_quote_reaches_the_floor_passes() -> None:
+    """The article's own pull quote is ink the page earned (owner's fill order, first step)."""
+    rows = {row["check"]: row for row in check_rows(_main_last_page(pull=True))}
+    assert rows["main_fill"]["status"] == "PASS"
+
+
+def test_a_paragraphs_last_line_alone_on_a_page_is_a_widow() -> None:
+    """PREDICATE main_widow: a block's last line on a page with none of its other lines."""
+    document = _main_last_page()
+    page = document["pages"][2]
+    page["primitives"].append(
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "item_id": "story-1",
+            "group_id": "body:1",
+            "block_index": 1,
+            "line_index": 4,
+            "size_px": 18.0,
+            "y_px": 700,
+            "h_px": 24,
+            "lines": [{"text": "one line", "width_px": 280}],
+        }
+    )
+    earlier = document["pages"][1]
+    earlier["primitives"] = [
+        {
+            "type": "text",
+            "role": "body",
+            "tone": "ink",
+            "item_id": "story-1",
+            "group_id": "body:1",
+            "block_index": 1,
+            "line_index": line,
+            "size_px": 18.0,
+            "y_px": 107 + 24 * line,
+            "h_px": 24,
+            "lines": [{"text": f"line {line}", "width_px": 280}],
+        }
+        for line in range(4)
+    ]
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["main_widow"]["status"] == "FAIL"
+    assert "block 1 line 4 of 5" in rows["main_widow"]["detail"]

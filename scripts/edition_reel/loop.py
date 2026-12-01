@@ -470,10 +470,12 @@ def check_rows(
         top = frame.margin_top_px
         foot = frame.height_px - frame.margin_bottom_px
         # PREDICATE `main_fill`: for each printed body, take its LAST page that carries a
-        # `body:` primitive of that item, and measure the bottom of every `body:` primitive
-        # on that page (any item's) against the frame's working area
-        # (`margin_top_px` to `height_px - margin_bottom_px`). The row passes when every
-        # such page reaches 80%. A row says which page and what it reached.
+        # `body:` primitive of that item. The page passes when (a) the article's OWN ink —
+        # its `body:` and `pull:` primitives — reaches 80% of the frame's working area
+        # (`margin_top_px` to `height_px - margin_bottom_px`), and (b) no OTHER item's
+        # primitive shares the page. The owner's order of 30 November 2026: a page under
+        # the floor is wasted space, and an unrelated item never fills it. The row names
+        # the page, the share, or the stranger.
         for item_id in sorted(bodies):
             tail_page: tuple[dict[str, Any], list[dict[str, Any]]] | None = None
             for page in plan.get("pages", []):
@@ -491,14 +493,37 @@ def check_rows(
                 continue
             main_pages += 1
             page, body_parts = tail_page
+            own = [
+                primitive
+                for primitive in page.get("primitives", [])
+                if primitive.get("item_id") == item_id
+                and str(primitive.get("group_id") or "").startswith(("body:", "pull:"))
+            ]
+            strangers = sorted(
+                {
+                    str(primitive.get("item_id"))
+                    for primitive in page.get("primitives", [])
+                    if primitive.get("item_id")
+                    and primitive.get("item_id") != item_id
+                    and primitive.get("role") not in FURNITURE_ROLES
+                }
+            )
             bottom = max(
-                primitive.get("y_px", 0) + primitive.get("h_px", 0) for primitive in body_parts
+                (
+                    primitive.get("y_px", 0) + primitive.get("h_px", 0)
+                    for primitive in own or body_parts
+                ),
+                default=top,
             )
             share = (bottom - top) / max(1, foot - top)
             if share < 0.8:
                 fill_fail.append(
-                    f"{item_id[:8]} p{page.get('n', 0)} {share:.0%} "
+                    f"{item_id[:8]} p{page.get('n', 0)} own ink {share:.0%} "
                     f"({bottom:.0f}/{foot - top:.0f} px)"
+                )
+            elif strangers:
+                fill_fail.append(
+                    f"{item_id[:8]} p{page.get('n', 0)} filled by another item {strangers[0][:8]}"
                 )
         # PREDICATE `main_widow`: a paragraph line alone at the top of a page — the block's
         # LAST line prints on a page that carries no other line of that block, while the
@@ -557,8 +582,8 @@ def check_rows(
                 if fill_fail
                 else "no main printed, so no main's last page fills"
                 if not main_pages
-                else f"each of {main_pages} main(s): its last body page reaches 80% "
-                "of the working area (every body primitive on that page)"
+                else f"each of {main_pages} main(s): its last page is filled by the "
+                "article's own ink (body and pull quote) and carries no other item"
             ),
         },
         {
