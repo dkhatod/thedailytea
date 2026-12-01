@@ -17,11 +17,12 @@ Account comes first, on the sign-up card: username, password, timezone
 1. **Sources** ("Pick what goes in your paper"). The starter set, already
    followed, shown as cards that say what each one is: name, "Substack
    newsletter", topic, a one-line description, the site address. Each card has
-   **Remove** (or **Add back**). Below, **Add your own**: a pasted link (a
-   Substack, a feed, a YouTube channel, a Google News topic, an AniList profile,
-   a city on allevents.in), links that open a platform's setup card inside the
-   step, and **Connect Spotify** (ADR-0111). None of the source manager's tools
-   (status, Fetch now, settings) appear here.
+   **Remove** (or **Add back**). Below them, **Other sources** opens the same
+   panel as the Sources page's "Add a source" (`AddSourcePanel`, one component
+   for both): paste a link, or pick a platform tile (Substack, Local events,
+   AniList, Google News, RSS, Spotify, Web recipe, YouTube) and its card. A
+   plugin's setup card and the Spotify sign-in come back to this step. None of
+   the source manager's tools (status, Fetch now, settings) appear here.
 2. **Delivery** ("When should it arrive?"). Days and a time. The timezone is the
    one from sign-up, shown and not asked again. The default is weekdays at 07:00.
 3. **Review** ("Ready to make your first paper"). What the paper is made from

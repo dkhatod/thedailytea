@@ -86,7 +86,7 @@ Points 2 and 5 above had the skip path create nothing until the user confirmed. 
 
 The welcome screen was the full source manager: six pre-followed Substacks with status chips, Fetch now, settings and Remove, and one build button. New users read it as a technical screen of names they did not recognise, with no sense of what they were making. Setup is now three steps over the same paper, `/onboarding?step=sources|delivery|review`:
 
-1. **Sources.** The starters stay followed, shown as cards that say what each is (platform, topic, a one-line description, the site), with Remove or Add back. Adding your own (a pasted link, a platform's setup card, Connect Spotify) happens inside the step. The manager's tools are not shown.
+1. **Sources.** The starters stay followed, shown as cards that say what each is (platform, topic, a one-line description, the site), with Remove or Add back. **Other sources** opens the Sources page's own "Add a source" panel, now one shared component (`AddSourcePanel`), so every platform is a tile there, Spotify included, and the two pages cannot drift apart. Setup cards and the Spotify sign-in come back to the step. The manager's tools are not shown.
 2. **Delivery.** Days and time; the sign-up timezone is shown, not asked again.
 3. **Review.** A summary with Change links, then **Make my paper**.
 

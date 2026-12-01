@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { inputClass, labelClass, linkClass } from '#lib';
-	import ConnectedAccountCard from '../paper/ConnectedAccountCard.svelte';
+	import { labelClass } from '#lib';
+	import AddSourcePanel from '../paper/AddSourcePanel.svelte';
 	import SourceSetupCard from '../settings/SourceSetupCard.svelte';
 	import { asSourceResult, feedHost, isAdded, type ActionResultLike } from '../paper/sources';
 	import type {
@@ -16,12 +16,12 @@
 	/**
 	 * Setup's first step (issue 109): what goes in the paper.
 	 *
-	 * The six starters are shown as cards that say what each one is, with Keep
-	 * or Remove. Below them, adding your own: a pasted link, a platform's own
-	 * setup card, and Connect Spotify. None of the source manager's tools (status,
-	 * Fetch now, settings) appear here; they are on the Sources page afterwards.
-	 * Every control is a plain form posting to this page, so it works without
-	 * JavaScript, and every one comes back to this step.
+	 * The six starters are shown as cards that say what each one is, with Remove
+	 * or Add back. Below them, "Other sources" opens the very panel the Sources
+	 * page's "Add a source" opens (`AddSourcePanel`): paste a link, or pick a
+	 * platform (Substack, YouTube, Google News, Local events, Spotify...) and its
+	 * card. None of the source manager's tools (status, Fetch now, settings)
+	 * appear here. Every action comes back to this step.
 	 */
 	let {
 		catalog,
@@ -49,18 +49,8 @@
 		returnTo: string;
 	} = $props();
 
-	/** Platforms you can add from here, in a plain sentence, when their plugin is loaded. */
-	const PLATFORMS: Record<string, string> = {
-		youtube: 'a YouTube channel',
-		google_news: 'a Google News topic',
-		all_events: 'events in your city',
-		anilist: 'your AniList list'
-	};
-
 	const result = $derived(asSourceResult(form));
-	const addError = $derived(
-		result?.action === 'addSource' && 'message' in result ? result.message : null
-	);
+	const addError = $derived(result?.action === 'addSource' && 'message' in result);
 	const added = $derived(result?.action === 'addSource' && 'added' in result ? result : null);
 	const removed = $derived(
 		result?.action === 'removeSource' && 'removed' in result ? result.removed : null
@@ -79,15 +69,12 @@
 		);
 	/** Sources the reader added themselves: shown with the starters, so the list is the paper. */
 	const own = $derived(sources.filter((source) => !catalog.some((entry) => isAdded(entry, [source]))));
-	const addable = $derived(plugins.filter((plugin) => plugin.id in PLATFORMS));
-	const connectable = $derived(plugins.filter((plugin) => Boolean(plugin.auth_provider)));
-	const setupHref = (id: string) =>
-		`${returnTo}${returnTo.includes('?') ? '&' : '?'}setup=${encodeURIComponent(id)}`;
+	/** "Other sources" starts open when there is something to show in it. */
+	const otherOpen = $derived(Boolean(setupPlugin || notice || addError));
 
 	const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 	const starterCount = $derived(WORDS[catalog.length] ?? String(catalog.length));
 
-	let draft = $state('');
 	let busy = $state<string | null>(null);
 	const enhanced = (key: string) => () => {
 		busy = key;
@@ -104,7 +91,7 @@
 	</h2>
 	<p class="mt-2 leading-relaxed text-(--pp-ink-2)">
 		Your paper is made only from sources you choose. We started you with {starterCount}; keep the
-		ones you like, remove the rest, and add your own below.
+		ones you like, remove the rest, and find more under Other sources.
 	</p>
 
 	{#if added}
@@ -178,11 +165,9 @@
 	</p>
 </section>
 
-<section class="mt-10" aria-labelledby="own-title">
-	<h3 id="own-title" class="font-display text-2xl font-bold">Add your own</h3>
-
+<section class="mt-8" aria-label="Other sources">
 	{#if setupPlugin}
-		<div class="mt-4">
+		<div class="mb-6">
 			<SourceSetupCard
 				plugin={setupPlugin}
 				link={setupLink}
@@ -193,66 +178,46 @@
 			/>
 		</div>
 	{/if}
-
-	<form method="POST" action="?step=sources&/addSource" class="mt-4" use:enhance={enhanced('link')}>
-		<input type="hidden" name="return_to" value={returnTo} />
-		<label for="own-link" class={labelClass}>Paste a link</label>
-		<div class="mt-1 flex items-end gap-3">
-			<input
-				id="own-link"
-				name="source"
-				class={inputClass}
-				required
-				maxlength="2048"
-				autocomplete="off"
-				autocapitalize="none"
-				placeholder="A newsletter, a blog's feed, a YouTube channel…"
-				aria-invalid={addError !== null}
-				aria-describedby="own-link-help{addError ? ' own-link-error' : ''}"
-				bind:value={draft}
-			/>
-			<button class="toggle add shrink-0" disabled={busy === 'link'}>
-				{busy === 'link' ? 'Checking…' : 'Add'}
-			</button>
-		</div>
-		<p id="own-link-help" class="mt-1 text-xs text-(--pp-ink-3)">
-			A Substack, a blog or site with a feed, a YouTube channel, a Google News topic, an AniList
-			profile, or a city on allevents.in.
-		</p>
-		{#if addError}
-			<p id="own-link-error" role="alert" class="mt-2 text-sm font-bold text-(--pp-red)">
-				{addError}
-			</p>
-		{/if}
-	</form>
-
-	{#if addable.length > 0}
-		<p class="mt-5 text-sm">
-			Or add
-			{#each addable as plugin, index (plugin.id)}
-				<a class={linkClass} href={setupHref(plugin.id)} rel="nofollow">{PLATFORMS[plugin.id]}</a
-				>{index < addable.length - 2 ? ', ' : index === addable.length - 2 ? ' or ' : '.'}
-			{/each}
-		</p>
-	{/if}
-
-	{#each connectable as plugin (plugin.id)}
-		<div class="mt-5">
-			<ConnectedAccountCard
-				plugin={{ ...plugin, auth_provider: plugin.auth_provider ?? '' }}
-				genre="Connect an account"
-				blurb="New releases from the artists you follow and new episodes of the podcasts you've saved. Read-only; you can disconnect any time."
-				{providers}
-				{connections}
-				{notice}
-				{form}
-				{returnTo}
-			/>
-		</div>
-	{/each}
+	<details class="add" open={otherOpen}>
+		<summary class="btn">Other sources</summary>
+		<AddSourcePanel
+			{sources}
+			{catalog}
+			{plugins}
+			{providers}
+			{connections}
+			{notice}
+			{form}
+			{returnTo}
+		/>
+	</details>
 </section>
 
 <style>
+	/* The Sources page's "Add a source" button (SourceManager), so the two match. */
+	.btn {
+		display: inline-block;
+		cursor: pointer;
+		border: 0;
+		border-radius: 6px;
+		background: #3f2417;
+		color: #f6f2ea;
+		padding: 13px 18px;
+		font: 600 11px/1 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		transition: background-color 0.2s;
+		list-style: none;
+	}
+	.btn::-webkit-details-marker {
+		display: none;
+	}
+	.btn:hover {
+		background: #8e5f2e;
+	}
+	.add > summary {
+		width: fit-content;
+	}
 	.starter {
 		border: 1px solid var(--pp-edge, #d9cdb9);
 		border-radius: 8px;

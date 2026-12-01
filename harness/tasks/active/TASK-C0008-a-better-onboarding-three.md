@@ -84,6 +84,10 @@ without JavaScript, and never sends the user to `/sources`.
    gates.
 
 ## Progress
+- 2026-12-01: the owner asked for every platform as a small tile behind an
+  "Other sources" button, matching the Sources page as closely as possible. The
+  Sources page's add panel moved into one shared `AddSourcePanel` used by both
+  (SourceManager 1275 -> 703 lines); its tests pass unchanged.
 - 2026-12-01: researched, designed with the owner, built and tested. Found while
   testing: a form action of `?/name` drops `step=` from the address, so a
   rejected save re-rendered on the wrong step; every action now keeps its step.
@@ -94,6 +98,7 @@ without JavaScript, and never sends the user to `/sources`.
 
 ## Artifacts
 - `frontend/src/routes/onboarding/`, `frontend/src/lib/onboarding/{steps.ts,SourcesStep,DeliveryStep,ReviewStep}`
+- `frontend/src/lib/paper/AddSourcePanel.svelte` (shared with the Sources page)
 - `frontend/src/lib/paper/returnTo.ts`; `return_to` in `sourceActions.ts`, `connectionActions.ts`
 - `backend/app/services/onboarding.py`
 - Docs: `docs/onboarding.md`, ADR-0023 (amendment 2026-12-01), `docs/user-flows.md`

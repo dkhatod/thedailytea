@@ -97,8 +97,10 @@ describe('setup, before the first edition', () => {
 		expect(body).not.toContain('href="/sources"');
 	});
 
-	it('takes a pasted link that comes back to this step', () => {
+	it('offers the Sources page’s own add panel behind Other sources, coming back to this step', () => {
 		const body = html(step('sources'));
+		expect(body).toContain('Other sources');
+		expect(body).toContain('class="panel');
 		expect(body).toContain('Paste a link');
 		expect(body).toContain('name="return_to" value="/onboarding?step=sources"');
 	});
