@@ -177,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
         help="measure this day again under the same shape (the job that owns the morning)",
     )
     parser.add_argument(
+        "--json", action="store_true", help="print one JSON object, for a caller that logs it"
+    )
+    parser.add_argument(
         "--enlarge",
         action="store_true",
         help="spend the upscaler on enlarged pictures (it cost a day run 1.5 GB)",
@@ -195,8 +198,22 @@ def main(argv: list[str] | None = None) -> int:
             replace=args.replace,
         )
     except (OSError, ValueError, corpus_measure.Budget) as refusal:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(refusal)}))
         print(f"measured nothing: {refusal}", file=sys.stderr)
         return 1
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "pictures": done.pictures,
+                    "requests": done.requests,
+                    "seconds": round(done.seconds, 1),
+                    "overlay": done.target.name,
+                }
+            )
+        )
     print(
         f"{done.day}: {done.pictures} printed picture(s) measured in "
         f"{done.requests} request(s), {done.seconds:.1f}s -> {done.target.name}"

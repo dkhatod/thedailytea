@@ -235,7 +235,9 @@ class NightlyExportTest(unittest.TestCase):
                 max_bytes=1,
             )
         self.assertFalse(stated["ok"])
-        self.assertIn("no script at", stated["error"])
+        self.assertTrue(stated["error"], "a refusal states a reason")
+        self.assertNotIn("Traceback", stated["error"])
+        self.assertIn("seconds", stated)
 
     def test_status_has_counts_and_no_item_text(self) -> None:
         status = build_status(

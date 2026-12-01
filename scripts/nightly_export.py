@@ -399,38 +399,74 @@ def measure_printed(
     max_requests: int,
     max_bytes: int,
 ) -> dict[str, Any]:
-    """Measure the pictures the day's plan prints. A refusal is stated, never raised.
+    """Measure the pictures the day's plan prints, in the engine's own process.
 
-    The measurement is the one tool (`scripts/measure_printed.py`, in the engine worktree, so the
-    budgets and the overlay's name come from the engine that composed the plan). It is fail-soft on
-    purpose: a morning without measured pictures still prints a paper, and the page says which pass
-    it is.
+    The measurement is the one tool (`scripts/measure_printed.py` in the engine worktree, so the
+    budgets and the overlay's name come from the engine that composed the plan). It runs as its
+    own process on purpose: the pass imports the picture desk and its subject model, and that
+    resident memory must not sit beside the second compose (the dry run reached 1.2 GB when it
+    did). A refusal is stated, never raised: a morning without measured pictures still prints a
+    paper, and the page says which pass it is.
     """
     started = clock.monotonic()
+    script = engine / "scripts" / "measure_printed.py"
+    command = [
+        sys.executable,
+        str(script),
+        "--day",
+        day,
+        "--plan",
+        str(plan),
+        "--corpus",
+        str(corpus),
+        "--out",
+        str(out),
+        "--max-requests",
+        str(max_requests),
+        "--max-bytes",
+        str(max_bytes),
+        "--replace",
+        "--json",
+    ]
     try:
-        module = _load_script(engine / "scripts" / "measure_printed.py", "engine_measure_printed")
-        done = module.measure_day(
-            day,
-            plan_path=plan,
-            corpus_dir=corpus,
-            out_dir=out,
-            max_requests=max_requests,
-            max_bytes=max_bytes,
-            replace=True,
-        )
-    except Exception as refusal:
-        return {
-            "ok": False,
-            "error": brief_error(refusal),
-            "seconds": round(clock.monotonic() - started, 1),
-        }
+        # A fixed argv built here, from the engine path the job chose: nothing is parsed.
+        finished = subprocess.run(command, capture_output=True, text=True, cwd=str(engine))  # noqa: S603
+    except OSError as refusal:
+        return {"ok": False, "error": brief_error(refusal), "seconds": _elapsed(started)}
+    stated = _stated_json(finished.stdout)
+    if finished.returncode != 0 or not stated.get("ok"):
+        reason = str(stated.get("error") or "") or _last_line(finished.stderr) or "no reason stated"
+        return {"ok": False, "error": reason[:160], "seconds": _elapsed(started)}
     return {
         "ok": True,
-        "pictures": done.pictures,
-        "requests": done.requests,
-        "seconds": round(done.seconds, 1),
-        "overlay": done.target.name,
+        "pictures": int(stated.get("pictures") or 0),
+        "requests": int(stated.get("requests") or 0),
+        "seconds": float(stated.get("seconds") or _elapsed(started)),
+        "overlay": str(stated.get("overlay") or ""),
     }
+
+
+def _elapsed(started: float) -> float:
+    """Seconds since a step started, rounded for a page."""
+    return round(clock.monotonic() - started, 1)
+
+
+def _stated_json(stdout: str) -> dict[str, Any]:
+    """The last JSON object a tool printed, or an empty answer (a tool may print more)."""
+    for line in reversed(stdout.strip().splitlines()):
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict):
+            return found
+    return {}
+
+
+def _last_line(text: str) -> str:
+    """The last meaningful line of a tool's error output, without credentials."""
+    lines = [line.strip() for line in (text or "").strip().splitlines() if line.strip()]
+    return USER_IN_ERROR.sub("://", lines[-1]) if lines else ""
 
 
 def _run_reel(
