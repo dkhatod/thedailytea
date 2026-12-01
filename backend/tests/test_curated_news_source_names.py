@@ -47,3 +47,34 @@ def test_an_editors_two_word_deck_survives_the_same_shape() -> None:
     text, edits = deck_with_edits("Paris Revisited", body)
     assert text == "Paris Revisited"
     assert edits == ()
+
+
+def test_an_episode_credits_the_studio_the_source_states_not_its_own_show() -> None:
+    """An AniList episode names the show in the creator slot because the source names no
+    person maker; printing it beside the title says the show twice and the studio never.
+
+    The record does state the work's own studio (`ItemFacts.studio`, S1 1 Dec 2026), so that
+    is the maker the row prints.
+    """
+    item = facts(
+        "i1",
+        kind="episode",
+        episode=1,
+        series="Black Clover Season 2",
+        series_id="anilist:97940",
+        creator="Black Clover Season 2",
+        outlet="AniList",
+    ).model_copy(
+        update={"studio": "Studio Pierrot", "source_name": "AniList", "source_name_kind": "label"}
+    )
+    values = item_words(STYLE, item)
+    assert values["item.creator"] == "AniList · Studio Pierrot"
+    assert "Black Clover" not in str(values["item.creator"])
+
+
+def test_a_channel_that_is_also_its_outlet_is_credited_once() -> None:
+    """A video's source name and its channel are one name: `Vox · Vox` is not a credit."""
+    item = facts("i1", kind="video", creator="Vox", outlet="Vox").model_copy(
+        update={"source_name": "Vox", "source_name_kind": "stated"}
+    )
+    assert item_words(STYLE, item)["item.creator"] == "Vox"

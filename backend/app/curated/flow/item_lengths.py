@@ -76,7 +76,9 @@ def credit_of(style: Style, facts: ItemFacts) -> tuple[str, str]:
 
     An aggregator's item names the site it links to: neither the feed ("Hacker News: Front
     Page") nor the user who posted the link is its author (F4). Every other item keeps its
-    stated source and its creator.
+    stated source and its creator, and a maker the source states for the work itself wins:
+    an episode's creator slot holds its show only because the source names no person, so
+    printing both says the show twice and the studio never.
     """
     aggregators = {
         one.strip()
@@ -88,7 +90,7 @@ def credit_of(style: Style, facts: ItemFacts) -> tuple[str, str]:
     )
     if from_aggregator:
         return _host_of(facts.url) or source_display_name(facts) or "", ""
-    return source_display_name(facts) or "", facts.creator.name
+    return source_display_name(facts) or "", facts.studio or facts.creator.name
 
 
 def item_words(
@@ -100,7 +102,9 @@ def item_words(
     of the features, so the printed row must say what kind of thing it is.
     """
     publisher, author = credit_of(style, facts)
-    creator = " · ".join(part for part in (publisher, author) if part)
+    # One name prints once: a channel that is also its source (`Vox · Vox`) names the
+    # same maker twice, and the reader learns nothing from the second.
+    creator = " · ".join(dict.fromkeys(part for part in (publisher, author) if part))
     source = publisher
     # A handle is not a byline: the style names the shape, so a desk can change it.
     handle = style.labels.get("credit.handle_shape")

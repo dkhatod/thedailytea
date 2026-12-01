@@ -559,6 +559,8 @@ def test_recompose_by_count_is_a_forms_row_not_a_python_branch() -> None:
         (2, 2, "watch.diptych"),
         (3, 5, "watch.p1"),
     ]
+    # The diptych's geometry is its `blocks.json` primitives and `tokens.json` type rows;
+    # the plane's `diptych_*` floors drew the retired drawer and are gone (ruling 3).
     tokens = json.loads((root / "tokens.json").read_text())
     floors = tokens["form"]["plane.watch"]["floor_px"]
-    assert floors["diptych_numeral_y"] and floors["diptych_title_y"]
+    assert not [name for name in floors if name.startswith("diptych_")]

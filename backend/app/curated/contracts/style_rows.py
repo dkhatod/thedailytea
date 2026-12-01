@@ -115,31 +115,6 @@ NamedRungBlocks = Annotated[
 ]
 
 
-#: The floors a diptych drawer reads, on both frames. A drawer never falls back to a number
-#: written in Python, so a style that composes one must state them all.
-DIPTYCH_FLOORS = (
-    "diptych_numeral_x",
-    "diptych_numeral_y",
-    "diptych_numeral_w",
-    "diptych_numeral_h",
-    "diptych_numeral_size",
-    "diptych_title_x",
-    "diptych_title_y",
-    "diptych_title_size",
-)
-
-
-def check_diptych_floors(floors: Mapping[str, object]) -> None:
-    """Every diptych floor the watch plane needs, on both frames, or a named refusal."""
-    for key in DIPTYCH_FLOORS:
-        for name in (key, f"{key}_phone"):
-            if name not in floors:
-                raise ValueError(
-                    f"tokens.json plane.watch.floor_px.{name} is missing; "
-                    "add the diptych value, not a Python default"
-                )
-
-
 class InitialRow(CuratedModel):
     """The one optional text row a type role adds: the initials a main's opening sets.
 

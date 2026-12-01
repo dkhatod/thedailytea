@@ -17,7 +17,6 @@ block, is refused when it loads: `backend/app/curated/contracts/rules.py`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
@@ -58,7 +57,7 @@ from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
-from .style_rows import NamedRungBlocks, check_diptych_floors, check_section_rows
+from .style_rows import NamedRungBlocks, check_section_rows
 from .type_spec import TypeSpec
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
@@ -588,33 +587,6 @@ class Style(CuratedModel):
         """A role names a stated face, and a movement never remaps the house hand."""
         check_faces(self.fonts, self.faces)
         return self
-
-    @model_validator(mode="after")
-    def _diptych_floors_hold(self) -> Self:
-        """A diptych drawer never falls back to a number written in Python.
-
-        Read only when a block draws a `diptych.*` layer (`flow.composition.compose_named`).
-        """
-        if self.draws("diptych."):
-            watch = self.tokens.form.root.get("plane.watch")
-            check_diptych_floors(watch.floor_px if watch is not None else {})
-        return self
-
-    def draws(self, prefix: str) -> bool:
-        """Whether any stated block draws a layer style whose name starts with `prefix`.
-
-        A layout gate reads this so a style states data only for the layouts it uses.
-        """
-
-        def walk(primitives: Sequence[Primitive]) -> bool:
-            for one in primitives:
-                if one.type == "layer" and (one.style or "").startswith(prefix):
-                    return True
-                if walk(one.children):
-                    return True
-            return False
-
-        return any(walk(block.primitives) for block in self.blocks.values())
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
