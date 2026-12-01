@@ -221,7 +221,8 @@
 	.starter {
 		border: 1px solid var(--pp-edge, #d9cdb9);
 		border-radius: 8px;
-		background: #fff;
+		/* Warm paper with a little grain (the desk's, lighter), not flat white. */
+		background: #fdfaf2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 		padding: 12px 14px 14px;
 	}
 	.starter[data-kept='no'] {
