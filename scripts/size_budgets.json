@@ -386,7 +386,7 @@
   "frontend/src/lib/notes/WritingTools.svelte": 43,
   "frontend/src/lib/onboarding/PreparingScene.svelte": 646,
   "frontend/src/lib/onboarding/RevealCurtain.svelte": 29,
-  "frontend/src/lib/paper/SourceManager.svelte": 1232,
+  "frontend/src/lib/paper/SourceManager.svelte": 1275,
   "frontend/src/lib/reader/ArticleReader.svelte": 1907,
   "frontend/src/lib/reader/CommentCard.svelte": 209,
   "frontend/src/lib/reader/CoverPage.svelte": 250,
@@ -459,7 +459,7 @@
   "frontend/src/routes/recipes/+page.svelte": 422,
   "frontend/src/routes/register/+page.svelte": 12,
   "frontend/src/routes/sources/+page.svelte": 221,
-  "frontend/src/routes/sources/HomeOverview.svelte": 257,
+  "frontend/src/routes/sources/HomeOverview.svelte": 260,
   "frontend/src/routes/workbench/+page.svelte": 549,
   "harness/bin/harness.py": 1854
 }
