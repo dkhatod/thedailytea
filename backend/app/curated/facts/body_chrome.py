@@ -700,6 +700,11 @@ _DETERMINERS = frozenset({"the", "a", "an"})
 #: The one word a page uses to point at its own link without naming it.
 _LINK_PRONOUNS = frozenset({"here"})
 
+#: The words a page puts between its pointer label and the name the story continues at: a
+#: place, or the road to it ("read more at The Verge", "read more from Vox"). A
+#: comparison ("read more than I had in years") is the writer's, so it opens nothing.
+_DESTINATION_LEADS = frozenset({"at", "on", "in", "from", "via"})
+
 #: Where one sentence stops: a full stop, a question mark or an exclamation mark before a
 #: space or the end. A dot inside a word ("example.com") stops nothing.
 _SENTENCE_STOP = re.compile(r"[.!?](?=\s|$)")
@@ -717,7 +722,8 @@ def pointer_line(text: str) -> bool:
     - it opens with a **pointer label** (`chrome_vocab.POINTER_LABELS`, the one list a brief
       already trims a summary with), and that label opens with a verb;
     - the label is followed by a **destination**: a name, an address, or the word that points
-      at the link. "Read more books this year." is advice and stays.
+      at the link, introduced by a word of place. "Read more books this year." is advice and
+      stays.
     """
     flat = " ".join(text.split())
     words = flat.split()
@@ -735,12 +741,23 @@ def pointer_line(text: str) -> bool:
 
 
 def _names_a_destination(rest: str) -> bool:
-    """Whether the words after a pointer label name where the story continues."""
+    """Whether the words after a pointer label name where the story continues.
+
+    A destination arrives through a word of place ("at The Verge", "on example.com") or
+    is the pronoun that stands for the link ("here"). A comparison names nothing: "Read
+    more than I had in years." is one sentence, short and capitalised, and every word of
+    it is the writer's. A determiner closes no destination either ("Read more in the
+    appendix."): the page points at a name, not at a description.
+    """
     words = rest.split()
     if not words:
         return False
-    if any(word[:1].isupper() for word in words):
-        return True  # a name: "at The Verge", "about Our Man in Havana"
-    if any("." in word.strip(".,;:") or "://" in word for word in words):
-        return True  # an address
-    return words[0].casefold().strip(".,;:") in _LINK_PRONOUNS
+    lead = words[0].casefold().strip(".,;:!?\"'()[]")
+    if lead in _LINK_PRONOUNS:
+        return True
+    if lead not in _DESTINATION_LEADS or len(words) < 2:
+        return False
+    tail = words[1:]
+    if any("." in word.strip(".,;:!?\"'()[]") or "://" in word for word in tail):
+        return True  # an address: "on example.com"
+    return any(word[:1].isupper() for word in tail)  # a name: "at The Verge"

@@ -568,3 +568,26 @@ def test_a_sentence_that_names_where_to_go_is_not_a_pointer() -> None:
     """
     for line in ("Read more books this year.", "Read more, and think about it."):
         assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_writer_s_one_sentence_that_compares_is_not_a_pointer() -> None:
+    """The falsifier the corpus cannot state: a writer's short paragraph that compares.
+
+    Every mention of a label in the four stored nights sits inside a longer paragraph, so
+    a whole-paragraph rule cuts none of them. This sentence is the shape the rule would
+    still cut: one sentence, seven words, opens with "read more", and names a capital
+    "I". A pointer names where the story continues, so the destination follows a word of
+    place ("at", "on", "here"); "than" compares, and nothing follows it to point at.
+    """
+    line = "Read more than I had in years."
+    assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_page_pointer_names_its_place_with_a_word_of_place() -> None:
+    """The page's own shapes, each convicted: a place, an address, or the link's pronoun."""
+    for line in (
+        "Read more at The Verge.",
+        "Continue reading on example.com.",
+        "Read more here.",
+    ):
+        assert _printed_paragraphs([_paragraph(line)]) == []
