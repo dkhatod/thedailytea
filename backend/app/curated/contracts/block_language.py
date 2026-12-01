@@ -186,6 +186,13 @@ class Primitive(CuratedModel):
     entry: int | None = Field(default=None, ge=0)
     #: How many `repeat` instances stand across one line of the region.
     cells: int | None = Field(default=None, ge=1)
+    #: A repeat's per-column base weights: a double cell states 2, so a premiere takes
+    #: twice the room (docs §13, "Watching is the paper's cinema"). None is every column
+    #: equal; a cell's own fact (a premiere, a finale, a drop) multiplies it.
+    weights: tuple[float, ...] | None = Field(default=None, min_length=1)
+    #: The narrowest a weighted cell may print: a row that cannot give every cell this
+    #: width states its reason instead of printing a sliver (the koma partition, ORDER P3).
+    min_cell_px: Px | None = None
     #: Which frame box a page shape stands on.
     box: Box | None = None
     #: A region's height rule, solved with its siblings' before any block is measured.
@@ -194,8 +201,9 @@ class Primitive(CuratedModel):
     #: numeral starts inside the hero and its ink falls past the hero's foot (r7).
     overlay: bool = False
     #: Which side of a ground this row's scrim covers: a band with its words on the right
-    #: states the right, so its gradient never darkens the art it is not over (r7).
-    scrim_side: Literal["left", "right"] | None = None
+    #: states the right, so its gradient never darkens the art it is not over (r7). A koma
+    #: panel states the bottom, so its art stays whole above the type's solid band.
+    scrim_side: Literal["left", "right", "bottom"] | None = None
     #: How far the scrim reaches, and how much of it is solid before it fades: a shape
     #: states the column its type stands in and the gradient's length, so the words never
     #: sit in the tail and the art past the fade keeps its light (docs §13, "Type on art").

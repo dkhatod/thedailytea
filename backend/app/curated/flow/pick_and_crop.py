@@ -33,7 +33,12 @@ TIE = 0.25
 
 @dataclass(frozen=True)
 class Crop:
-    """The chosen art, the crop's focal share, the side its type takes, and why."""
+    """The chosen art, the crop's focal share, the side its type takes, and why.
+
+    `hold` is the crop's own source pixels when they cannot fill the drawn box: the page
+    then prints the art at that honest size instead of stretching it (the art-led fallback
+    until the upscaler lands, docs §13 "Poster-grade art").
+    """
 
     picture: Picture
     source: str
@@ -41,6 +46,8 @@ class Crop:
     side: str
     score: float
     reason: Reason
+    px_low: bool = False
+    hold: tuple[int, int] | None = None
 
 
 def subject_boxes(picture: Picture) -> list[tuple[float, float, float, float]]:
@@ -138,12 +145,31 @@ def score(
     frame_aspect = ((x1 - x0) * (capacity.px_w or 1)) / max(1e-6, (y1 - y0) * (capacity.px_h or 1))
     box_aspect = box[2] / max(1, box[3])
     aspect = 1.0 / (1.0 + abs(frame_aspect - box_aspect) / max(box_aspect, 1e-6))
-    drawn = box[2]
-    holds = 1.0 if drawn <= (capacity.px_w or drawn) else 0.0
+    # The pixels that must hold are the CROP's source pixels, not the file's: the reader
+    # covers the box from the window `visible_share` names, so a 1900 px banner cropped to
+    # a tall box may show ~500 px stretched to ~800 (the ruling's 1.69x). A picture that
+    # states no size is not refused on a fact it never stated.
+    measured = bool(capacity.px_w and capacity.px_h)
+    source_w = (window[2] - window[0]) * (capacity.px_w or 0)
+    source_h = (window[3] - window[1]) * (capacity.px_h or 0)
+    # The owner's density target is 2x CSS (A4 long edge >= 1600): the served plate is
+    # enlarged to meet it, so `px_w/px_h` are the served pixels. A crop that cannot fill
+    # the box at 2x prints at 1:1 (sharp) as the art-led fallback until it can.
+    density = 2.0
+    holds = (
+        1.0
+        if not measured or (source_w >= box[2] * density and source_h >= box[3] * density)
+        else 0.0
+    )
+    ratio = (
+        max(box[2] / max(1e-9, source_w), box[3] / max(1e-9, source_h))
+        if holds == 0.0 and measured
+        else 1.0
+    )
     # The subject's visible AREA dominates: a big figure mostly shown beats a sliver wholly
     # shown. Pixels hold the size before the upscaler lands (AniList covers are 460 px): a
-    # picture drawn wider than its own pixels loses 1.5, so a banner that holds wins the
-    # full-bleed box and the cover's refusal is stated, not hidden.
+    # crop that cannot fill the box at 1:1 loses 1.5, so the honest plate wins and the
+    # refusal is stated, not hidden.
     total = 3.0 * coverage * shown + 1.5 * clear + 0.5 * on_quiet + 0.5 * aspect + 1.5 * holds
     return Crop(
         picture=picture,
@@ -151,6 +177,8 @@ def score(
         focal=focal,
         side=side,
         score=round(total, 3),
+        px_low=holds == 0.0,
+        hold=(round(source_w), round(source_h)) if holds == 0.0 and measured else None,
         reason=Reason(
             kind="art",
             code="art.crop.picked",
@@ -161,6 +189,7 @@ def score(
                 "side": side,
                 "quiet": on_quiet > 0,
                 "px_low": holds == 0.0,
+                "px_ratio": round(ratio, 2),
                 "score": round(total, 2),
             },
         ),
@@ -199,6 +228,8 @@ def pick(
         focal=chosen.focal,
         side=chosen.side,
         score=chosen.score,
+        px_low=chosen.px_low,
+        hold=chosen.hold,
         reason=chosen.reason.model_copy(
             update={
                 "params": {

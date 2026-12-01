@@ -6,10 +6,13 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.common import Reason
+from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
+from . import koma
 from .blocks import BlockContext, Part, leaf, marks, picture_width
 from .errors import FlowError
 from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
@@ -119,7 +122,10 @@ def _place(
             # it: one field instead of a `slot` mode, so a three-show page is three rows.
             values, picture = ctx.entry_scope(primitive.entry)
             ctx = replace(
-                ctx, values=values, picture=picture or ctx.picture, entry_index=primitive.entry
+                ctx,
+                values=values,
+                picture=picture or ctx.picture,
+                entry_index=primitive.entry,
             )
         glue = _glue(primitive, ctx.frame_id)
         overlay = primitive.type == "layer" and not any(
@@ -181,7 +187,7 @@ def _repeat(
     start = primitive.entry or 0
     count = max(0, (ctx.entry_count or len(ctx.rows)) - start)
     take = count if primitive.max_rows is None else min(count, cells * primitive.max_rows)
-    cell_w = max(1, (w_px - gap * (cells - 1)) // cells)
+    base = primitive.weights or (1.0,) * cells
     # A stated cell height is a row height: `fill` shares the box's room between the rows,
     # `share` takes that fraction. None measures each cell's own content.
     cell_h = 0
@@ -193,6 +199,65 @@ def _repeat(
         elif cell_rule.share is not None:
             cell_h = max(1, round(ctx.box_h_px * cell_rule.share))
     out: list[Part] = []
+    if primitive.weights is not None:
+        # A weighted repeat (a koma): gather each item's words and picture once, so the
+        # generic partition knows every weight and the aspect each cell prefers.
+        facts: list[float] = []
+        aspects: list[float | None] = []
+        for offset in range(take):
+            index = start + offset
+            if ctx.entry_scope is not None:
+                values, picture = ctx.entry_scope(index)
+            else:
+                values, picture = ctx.values, ctx.picture
+            facts.append(_fact_weight(values))
+            aspects.append(_aspect_of(picture))
+        part = koma.partition(
+            (x_px, y_px, w_px, ctx.box_h_px or 0),
+            koma.weights_for(base, facts),
+            columns=cells,
+            gutter_px=gap,
+            row_gap_px=row_gap,
+            min_cell_px=primitive.min_cell_px or 0,
+            aspects=aspects,
+            fill_height=cell_h or None,
+        )
+        if part.reason is not None:
+            findings.append(part.reason)
+        for cell in part.cells:
+            index = start + cell.index
+            cell_box = (cell.x_px, cell.y_px, cell.w_px, cell.h_px)
+            if ctx.cell_scope is not None:
+                values, picture, focal = ctx.cell_scope(index, cell_box)
+            elif ctx.entry_scope is not None:
+                values, picture = ctx.entry_scope(index)
+                focal = None
+            else:
+                values, picture, focal = ctx.values, ctx.picture, None
+            inner = replace(
+                ctx,
+                values=values,
+                picture=picture or ctx.picture,
+                entry_index=index,
+                box_h_px=cell.h_px,
+                focal=focal,
+            )
+            parts, _height = _place(
+                style, primitive.children, inner, cell.w_px, cuts, cell.x_px, cell.y_px, findings
+            )
+            out.extend(parts)
+        bottom = part.cells[-1].y_px + part.cells[-1].h_px if part.cells else y_px
+        if count > take:
+            findings.append(
+                Reason(
+                    kind="limit",
+                    code="fit.repeat_overflow",
+                    params={"rows": count, "cells": cells, "unplaced": count - take},
+                )
+            )
+        return out, max(0, bottom - y_px)
+    # The uniform repeat: every column the same width, each row as tall as its content.
+    cell_w = max(1, (w_px - gap * (cells - 1)) // cells)
     cursor = y_px
     placed = 0
     while placed < take:
@@ -201,25 +266,25 @@ def _repeat(
             if placed >= take:
                 break
             index = start + placed
-            values, picture = (
-                ctx.entry_scope(index) if ctx.entry_scope is not None else (ctx.values, ctx.picture)
-            )
+            cell_h_now = cell_h or ctx.box_h_px
+            cell_x = x_px + column * (cell_w + gap)
+            if ctx.cell_scope is not None:
+                values, picture, focal = ctx.cell_scope(index, (cell_x, cursor, cell_w, cell_h_now))
+            elif ctx.entry_scope is not None:
+                values, picture = ctx.entry_scope(index)
+                focal = None
+            else:
+                values, picture, focal = ctx.values, ctx.picture, None
             inner = replace(
                 ctx,
                 values=values,
                 picture=picture or ctx.picture,
                 entry_index=index,
-                box_h_px=cell_h or ctx.box_h_px,
+                box_h_px=cell_h_now,
+                focal=focal,
             )
             parts, height = _place(
-                style,
-                primitive.children,
-                inner,
-                cell_w,
-                cuts,
-                x_px + column * (cell_w + gap),
-                cursor,
-                findings,
+                style, primitive.children, inner, cell_w, cuts, cell_x, cursor, findings
             )
             out.extend(parts)
             tallest = max(tallest, cell_h or height)
@@ -234,6 +299,29 @@ def _repeat(
             )
         )
     return out, max(0, cursor - row_gap - y_px) if out else 0
+
+
+def _fact_weight(values: Mapping[str, object]) -> float:
+    """A cell's own weight from its words: a double cell is `entry.weight` 2."""
+    raw = values.get("entry.weight", 1)
+    if isinstance(raw, (int, float)):
+        return max(1.0, float(raw))
+    if isinstance(raw, str):
+        try:
+            return max(1.0, float(raw))
+        except ValueError:
+            return 1.0
+    return 1.0
+
+
+def _aspect_of(picture: Picture | None) -> float | None:
+    """A cell's preferred aspect (height / width) from its art's measured pixels."""
+    if picture is None:
+        return None
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
+        return capacity.px_h / capacity.px_w
+    return None
 
 
 def _padded(
@@ -297,15 +385,14 @@ def _layer(
     if pictures and ctx.box_h_px:
         # A ground covers its row: the art is cropped to the box, never drawn at its own
         # aspect and left to overflow the page (the hero's sky is 62% of the frame tall).
+        # When the crop cannot fill the box at 1:1, the honest height caps it (the art-led
+        # fallback) instead of stretching it past its pixels.
         covered: list[Part] = []
         for part in out:
-            covered.append(
-                replace(
-                    part,
-                    w_px=part.w_px,
-                    height_px=max(0, ctx.box_h_px - top - bottom),
-                )
-            )
+            height = max(0, ctx.box_h_px - top - bottom)
+            if ctx.hold_h_px:
+                height = min(height, ctx.hold_h_px)
+            covered.append(replace(part, w_px=part.w_px, height_px=height))
         out = covered
     if rest:
         top, right, bottom, _left = pad

@@ -566,7 +566,7 @@ class Style(CuratedModel):
     def _diptych_floors_hold(self) -> Self:
         """A diptych drawer never falls back to a number written in Python.
 
-        Read only when a block draws a `diptych.*` layer (`flow.composition.layer_of`).
+        Read only when a block draws a `diptych.*` layer (`flow.composition.compose_named`).
         """
         if self.draws("diptych."):
             watch = self.tokens.form.root.get("plane.watch")

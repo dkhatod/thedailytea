@@ -22,9 +22,7 @@ from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import with_furniture
 from .composition_facts import entries_for, token_for, values_for
-from .composition_text import furniture_text
 from .composition_types import Scene, Slots, scene_for
-from .composition_wall import wall_cover, wall_field, wall_sheet
 from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
@@ -35,35 +33,27 @@ from .shape_layout import ShapeResult
 
 
 def compose_named(name: str, scene: Scene, findings: list[Reason] | None = None) -> list[Primitive]:
-    """A named block's page: a `regions` shape is solved, a layer tree is drawn.
+    """A named page shape's page: a `regions` block is solved into plan primitives.
 
-    A shape's own reasons (a type run moved to its ground, a scrim measured) join the
+    A shape's own reasons (a type run moved to its ground, a crop refused) join the
     edition's record through `findings`; nothing is dropped between the shape and the plan.
     """
     block = scene.style.blocks.get(name)
     if block is None:
         raise FlowError(f"the style has no composition `{name}`")
-    if block.primitives[0].type == "regions":
-        from .shape_layout import render_shape
+    if block.primitives[0].type != "regions":
+        raise FlowError(f"`{name}` is not a page shape")
+    from .book import cuts_for
+    from .shape_layout import render_shape
 
-        def values_for(index: int) -> Slots:
-            rows = scene.rows[min(index, len(scene.rows) - 1) :][:1] or scene.rows[:1]
-            return values_for_rows(rows, scene)
+    def values_for(index: int) -> Slots:
+        rows = scene.rows[min(index, len(scene.rows) - 1) :][:1] or scene.rows[:1]
+        return values_for_rows(rows, scene)
 
-        from .book import cuts_for
-
-        result = render_shape(scene, block, cuts_for(scene.style), values_for)
-        if findings is not None:
-            findings.extend(result.findings)
-        return result.primitives
-    out: list[Primitive] = []
-    for primitive in block.primitives:
-        if primitive.type == "stack":
-            for child in primitive.children:
-                out.extend(part_of(child, scene))
-        else:
-            out.extend(part_of(primitive, scene))
-    return out
+    result = render_shape(scene, block, cuts_for(scene.style), values_for)
+    if findings is not None:
+        findings.extend(result.findings)
+    return result.primitives
 
 
 def composed_shape(
@@ -118,33 +108,6 @@ def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
         scene.rows, total, route=scene.route, style=scene.style, episodes=scene.episodes
     )
     return values
-
-
-def part_of(primitive: object, scene: Scene) -> list[Primitive]:
-    """One block primitive becomes its plan primitives, effects included."""
-    from app.curated.contracts.block_language import Primitive as StylePrimitive
-
-    if not isinstance(primitive, StylePrimitive):
-        raise FlowError("a composition holds only typed primitives")
-    if primitive.type == "layer":
-        return layer_of(primitive, scene)
-    if primitive.type == "text":
-        return furniture_text(primitive, scene)
-    if primitive.type == "picture":
-        return wall_cover(primitive, scene)
-    raise FlowError(f"a composition cannot draw a `{primitive.type}` outside a layer")
-
-
-def layer_of(primitive: object, scene: Scene) -> list[Primitive]:
-    """Place one mass on its picture, or on the paper when no region qualifies."""
-    from app.curated.contracts.block_language import Primitive as StylePrimitive
-
-    if not isinstance(primitive, StylePrimitive):
-        raise FlowError("a composition holds only typed primitives")
-    kind = primitive.style or ""
-    if kind == "wall.field":
-        return wall_field(primitive, scene)
-    raise FlowError(f"the composer has no placement for layer style `{kind}`")
 
 
 def admitted_composition(
@@ -241,6 +204,7 @@ def render_composition(
                 lead_h,
                 episodes=day_episodes,
             ),
+            findings=shape_findings,
         )
         if not route.followers:
             rest = []
@@ -282,29 +246,34 @@ def render_composition(
         sheets.append(("lead", first))
     for start in range(0, len(rest), choice.wall_size):
         wall = rest[start : start + choice.wall_size]
+        entries_wall = [(rows[0].series_id or key, rows[0]) for key, rows in wall]
+        wall_scene = scene_for(
+            style,
+            direction,
+            route,
+            frame,
+            [entry for _, entry in entries_wall],
+            "",
+            floors,
+            len(entries_wall),
+            0,
+            slot="index",
+        )
         sheets.append(
             (
                 "wall",
-                wall_sheet(
-                    style,
-                    direction,
-                    route,
-                    frame,
-                    wall,
-                    floors,
-                    len(groups),
-                    recipe.wall_composition or "watch.wall",
-                    layer_of,
-                    continued=bool(sheets),
+                compose_named(
+                    recipe.wall_composition or "watch.wall", wall_scene, findings=shape_findings
                 ),
             )
         )
     template = plan.pages[0]
     total = max(1, len(sheets))
     pages: list[Page] = []
+    sheets = sheets or [("lead", [])]
     watch_look = style.look("watch")
     watch_palette = palette_for_look(style, watch_look) if watch_look else None
-    for number, (_kind, primitives) in enumerate(sheets or [("lead", [])], start=1):
+    for number, (_kind, primitives) in enumerate(sheets, start=1):
         primitives = with_furniture(primitives, style, route, frame, number, total, entries, floors)
         pages.append(
             Page(
@@ -320,9 +289,10 @@ def render_composition(
             )
         )
     marked = []
-    for page in pages:
+    for page, (kind, _primitives) in zip(pages, sheets, strict=True):
+        # Only the hero page carries the one crossing numeral; a koma wall's panels do not.
         primitives = compile_form_marks(
-            direction, page.primitives, facts, ground=plan.palette.paper
+            direction, page.primitives, facts, ground=plan.palette.paper, cross=kind == "lead"
         )
         validate_form_marks(primitives)
         marked.append(page.model_copy(update={"primitives": primitives}))

@@ -26,8 +26,18 @@ from .blocks import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
 from .errors import FlowError
-from .pick_and_crop import pick
 from .plan import palette_for_look
+from .type_column import (
+    crop_findings,
+    entry_of,
+    ground_box,
+    held,
+    pick_for,
+    pick_paths,
+    primitives_under,
+    scope_for,
+    scoped,
+)
 from .type_ground import BODY_FLOOR, DISPLAY_FLOOR, DISPLAY_PX, samples_under, worst
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
@@ -371,6 +381,8 @@ def _readable(
         "chalk": palette.chalk,
         "stock": palette.stock,
         "ink": light if dark_page else dark,
+        # An accent label is measured too: a kicker on a bright band read 1.01:1 before.
+        "accent": palette.accent,
     }.get(part.tone)
     with_scrim = samples_under(
         back.picture,
@@ -407,7 +419,7 @@ def _readable(
 
 def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitive]:
     """One measured part as a plan primitive, with its own row's effects and entry."""
-    entry = _entry_of(scene, part.entry)
+    entry = entry_of(scene, part.entry)
     drawn = compile_effects(
         source,
         part,
@@ -459,32 +471,6 @@ def _resolved(primitive: StylePrimitive, frame_id: str) -> StylePrimitive:
     return primitive.model_copy(update=update) if update else primitive
 
 
-def _scoped(
-    scene: Scene,
-    values_for: Callable[[int], Slots],
-    index: int,
-    source: str | None = None,
-) -> tuple[Slots, Picture | None]:
-    """The words and the picture the i-th entry prints, from the row's own stated source.
-
-    A row that says `entry.banner` stands on the wide sky; one that says `entry.picture`
-    stands on the cover. A row that states neither takes the cover, else the banner.
-    """
-    if not scene.rows:
-        return values_for(index), None
-    entry = scene.rows[min(index, len(scene.rows) - 1)]
-    if source == "entry.banner":
-        return values_for(index), entry.banner or entry.picture
-    if source == "entry.picture":
-        return values_for(index), entry.picture or entry.banner
-    return values_for(index), entry.picture or entry.banner
-
-
-def _entry_of(scene: Scene, index: int):  # type: ignore[no-untyped-def]
-    """The entry a part prints: the row's stated index, else the composition's first."""
-    return scene.rows[min(index, len(scene.rows) - 1)] if scene.rows else None
-
-
 def _token(scene: Scene):  # type: ignore[no-untyped-def]
     from .composition_facts import token_for
 
@@ -506,44 +492,47 @@ def _region_parts(
     results: list[tuple[Part, StylePrimitive, Picture | None, tuple[float, float] | None]] = []
     frame_id = scene.frame.frame_id
     for child in _resolved(region, frame_id).children:
-        values, picture = _scoped(scene, values_for, child.entry or 0, child.source)
+        values, picture, _ = scoped(scene, values_for, child.entry or 0, child.source)
         focal: tuple[float, float] | None = None
         side: str | None = None
-        paths = _pick_paths(child)
-        if paths and scene.rows:
-            entry = _entry_of(scene, child.entry or 0)
-            candidates = [
-                (getattr(entry, path.rpartition(".")[2], None), path)
-                for path in paths
-                if entry is not None
-            ]
-            usable = [(one, path) for one, path in candidates if one is not None]
-            if usable:
-                core = next(
-                    (one.scrim_core_px for one in _primitives_under(child) if one.scrim_core_px),
-                    int(scene.direction.palette.scrim_px or 0),
-                )
-                crop = pick(
-                    usable,
-                    (x_px, y_px, w_px, h_px),
-                    min(1.0, core / max(1, w_px)),
-                    next(
-                        (one.scrim_side for one in _primitives_under(child) if one.scrim_side),
-                        "left",
-                    ),
-                    scene.route.route_id + (entry.entry_id if entry is not None else ""),
-                )
+        hold: tuple[int, int] | None = None
+        paths = pick_paths(child)
+        core = next(
+            (one.scrim_core_px for one in primitives_under(child) if one.scrim_core_px),
+            int(scene.direction.palette.scrim_px or 0),
+        )
+        stated_side = next(
+            (one.scrim_side for one in primitives_under(child) if one.scrim_side), "left"
+        )
+        if paths and scene.rows and child.type != "repeat":
+            # A repeat's cells pick their own art inside `entry_scope`; a region-level
+            # pick would score one box for every cell (the L2.6 bands' wrong focal).
+            crop = pick_for(
+                scene, child.entry or 0, paths, (x_px, y_px, w_px, h_px), core, stated_side
+            )
+            if crop is not None:
                 picture, focal, side = crop.picture, crop.focal, crop.side
+                hold = crop.hold
                 if findings is not None:
-                    findings.append(crop.reason)
+                    findings.extend(crop_findings(crop, w_px, h_px))
+        if hold is not None:
+            # The art-led fallback: the crop cannot fill the box at 1:1, so it prints at
+            # its own pixels and never claims a bleed (docs §13 "Poster-grade art").
+            child = held(child)
         ctx = BlockContext(
             values=values,
             picture=picture,
             entry_count=len(scene.rows),
             frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,
-            entry_scope=lambda index, source=child.source: _scoped(
-                scene, values_for, index, source
+            focal=focal,
+            hold_w_px=hold[0] if hold else 0,
+            hold_h_px=hold[1] if hold else 0,
+            entry_scope=lambda index, source=child.source: scoped(scene, values_for, index, source)[
+                :2
+            ],
+            cell_scope=scope_for(
+                scene, values_for, child.source, paths, core, stated_side, findings
             ),
         )
         result: RenderResult = render_primitives(
@@ -552,64 +541,13 @@ def _region_parts(
             ctx,
             w_px,
             cuts,
-            box=_ground_box((x_px, y_px, w_px, h_px), child, picture, scene, side),
+            box=ground_box((x_px, y_px, w_px, h_px), child, picture, scene, side),
         )
-        results.extend((part, part.source or child, picture, focal) for part in result.parts)
+        results.extend(
+            (part, part.source or child, part.picture or picture, part.focal or focal)
+            for part in result.parts
+        )
     return results
-
-
-def _primitives_under(child: StylePrimitive) -> list[StylePrimitive]:
-    """Every primitive in one row's subtree, the row included (one walk, no modes)."""
-    out = [child]
-    for one in child.children:
-        out.extend(_primitives_under(one))
-    return out
-
-
-def _pick_paths(child: StylePrimitive) -> tuple[str, ...]:
-    """The picture candidates a row states anywhere in its subtree (`pick`)."""
-    return next((one.pick for one in _primitives_under(child) if one.pick), ())
-
-
-def _ground_box(
-    box: tuple[int, int, int, int],
-    child: StylePrimitive,
-    picture: Picture | None,
-    scene: Scene,
-    picked_side: str | None = None,
-) -> tuple[int, int, int, int]:
-    """The box a layer's type stands in: one measured ground, never across a boundary.
-
-    A ground picture is cropped to the layer's box, so the cells under the type are the
-    picture's own. The art's quiet region is the first answer; where it does not reach the
-    type's side, the layer's scrim column is the ground (the show's own chord, never a
-    flat black). The picture keeps the layer's full box: its `bleed` claims the frame.
-    """
-    if picture is None:
-        return box
-    cell = child
-    if child.type == "repeat":
-        # One cell across the row: the cell's own layer states the column. A multi-cell
-        # repeat is a koma, not a column, and keeps its box.
-        if (child.cells or 1) != 1:
-            return box
-        cell = next((one for one in child.children if one.type == "layer"), child)
-    if cell.type != "layer" or not cell.children:
-        return box
-    if not any(one.type != "picture" for one in cell.children):
-        return box
-    x, y, w, h = box
-    scrim = int(scene.direction.palette.scrim_px or 0)
-    # The shape states the column its words stand in (the scrim's solid core); the
-    # gradient's tail is past it, so the type never sits on the fade.
-    core = next((one.scrim_core_px for one in cell.children if one.scrim_core_px), None)
-    column = min(w, int(core or scrim))
-    if column <= 0 or column >= w:
-        return box
-    side = picked_side or next((one.scrim_side for one in cell.children if one.scrim_side), None)
-    if side == "right":
-        return (x + w - column, y, column, h)
-    return (x, y, column, h)
 
 
 def _inner(

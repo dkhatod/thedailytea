@@ -4261,57 +4261,145 @@
       ],
       "primitives": [
         {
-          "type": "text",
-          "style": "masthead",
-          "text": "{label.paper.name}",
-          "tone": "paper"
-        },
-        {
-          "type": "text",
-          "style": "label",
-          "text": "{route.desk}",
-          "tone": "paper"
-        },
-        {
-          "type": "layer",
-          "style": "wall.field",
-          "source": "entry.banner",
-          "anchor": "picture.frame",
-          "group": "wall:",
+          "type": "regions",
+          "box": "art",
+          "gap_px": 0,
+          "tone": "stock",
           "effects": [
             "field.from_palette",
-            "scrim",
             "bleed"
           ],
           "children": [
             {
-              "type": "picture",
-              "picture_role": "ground",
-              "picture_fit": "cover",
-              "picture_treatment": "scrim",
-              "scale_step": 0
-            }
-          ]
-        },
-        {
-          "type": "layer",
-          "style": "wall.cover",
-          "source": "entry.picture",
-          "anchor": "picture.frame",
-          "align_anchor": "start",
-          "group": "wall:",
-          "children": [
+              "type": "region",
+              "id": "head",
+              "height": {
+                "native": true
+              },
+              "pad_px": {
+                "a4": [
+                  18,
+                  0,
+                  0,
+                  38
+                ],
+                "phone": [
+                  10,
+                  0,
+                  0,
+                  16
+                ]
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "style": "marquee.masthead",
+                  "text": "{label.paper.name}",
+                  "tone": "paper"
+                }
+              ]
+            },
             {
-              "type": "picture",
-              "scale_step": 0
+              "type": "region",
+              "id": "wall",
+              "height": {
+                "fill": 1
+              },
+              "children": [
+                {
+                  "type": "repeat",
+                  "entry": 0,
+                  "cells": 2,
+                  "max_rows": 6,
+                  "gap_px": 10,
+                  "row_gap_px": 10,
+                  "cell_height": {
+                    "fill": 1
+                  },
+                  "weights": [
+                    1,
+                    1
+                  ],
+                  "min_cell_px": 150,
+                  "children": [
+                    {
+                      "type": "layer",
+                      "source": "entry.picture",
+                      "align_anchor": "end",
+                      "pad_px": {
+                        "a4": [
+                          12,
+                          12,
+                          12,
+                          12
+                        ],
+                        "phone": [
+                          8,
+                          8,
+                          8,
+                          8
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "picture",
+                          "picture_role": "ground",
+                          "picture_fit": "cover",
+                          "picture_treatment": "scrim",
+                          "scale_step": 0,
+                          "effects": [
+                            "field.from_palette",
+                            "scrim"
+                          ],
+                          "scrim_side": "bottom",
+                          "scrim_core_px": 300,
+                          "scrim_px": 300,
+                          "edge": [
+                            "top",
+                            "left",
+                            "right",
+                            "bottom"
+                          ],
+                          "pick": [
+                            "entry.picture",
+                            "entry.banner"
+                          ]
+                        },
+                        {
+                          "type": "stack",
+                          "children": [
+                            {
+                              "type": "text",
+                              "style": "koma.numeral",
+                              "text": "{entry.episode}",
+                              "tone": "chalk"
+                            },
+                            {
+                              "type": "text",
+                              "style": "koma.title",
+                              "text": "{entry.series}",
+                              "tone": "paper"
+                            },
+                            {
+                              "type": "text",
+                              "style": "koma.meta",
+                              "text": "{entry.batch}",
+                              "tone": "paper",
+                              "glue": {
+                                "min_px": 4,
+                                "ideal_px": 4,
+                                "max_px": 4
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
-        },
-        {
-          "type": "text",
-          "style": "band-title",
-          "text": "{entry.series}",
-          "tone": "paper"
         }
       ]
     },

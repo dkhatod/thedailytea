@@ -92,21 +92,39 @@
 	const feather = $derived(Math.max(0, marks?.feather_px ?? 0));
 	const featherAt = $derived(Math.max(0, 100 - Math.round((feather / Math.max(1, primitive.h_px)) * 100)));
 	const featherMask = $derived(`linear-gradient(to bottom, #000 0%, #000 ${featherAt}%, transparent 100%)`);
-	const scrimWidth = $derived(Math.min(marks?.scrim_px ?? 0, primitive.w_px));
+	const scrimSide = $derived(marks?.scrim_side ?? 'left');
+	const scrimWidth = $derived(
+		Math.min(marks?.scrim_px ?? 0, scrimSide === 'bottom' ? primitive.h_px : primitive.w_px)
+	);
 	// The scrim holds its full strength over the shape's stated core, then fades: the
 	// type stands on one solid ground, and the art past the core keeps its light.
 	const scrimCore = $derived(Math.min(marks?.scrim_core_px ?? 0, scrimWidth));
 	const scrimCorePct = $derived(
 		scrimWidth > 0 ? Math.round((scrimCore / scrimWidth) * 100) : 0
 	);
-	const scrimStyle = $derived({
-		width: `${scrimWidth}px`,
-		[marks?.scrim_side === 'right' ? 'right' : 'left']: '0px',
-		background:
-			marks?.scrim_side === 'right'
-				? `linear-gradient(to left, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
-				: `linear-gradient(to right, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
-	});
+	// A bottom scrim is the koma panel's band: full width, solid to the type, fading up.
+	const scrimStyle = $derived(
+		scrimSide === 'bottom'
+			? {
+					width: '100%',
+					height: `${scrimWidth}px`,
+					left: '0px',
+					right: undefined,
+					bottom: '0px',
+					background: `linear-gradient(to top, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
+				}
+				: {
+						width: `${scrimWidth}px`,
+						height: undefined,
+						left: scrimSide === 'right' ? undefined : '0px',
+						right: scrimSide === 'right' ? '0px' : undefined,
+						bottom: undefined,
+						background:
+							scrimSide === 'right'
+								? `linear-gradient(to left, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
+								: `linear-gradient(to right, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
+				}
+	);
 	// A title uses the one crisp scrim below, never a soft radial smear.
 	// A ground picture is architecture: its fit comes from the plan's scale fact, and
 	// a scrim is drawn on the ground under the words, never as a second image.
@@ -295,8 +313,10 @@
 				<span
 					class="curated-scrim"
 					style:width={scrimStyle.width}
+					style:height={scrimStyle.height}
 					style:left={scrimStyle.left}
 					style:right={scrimStyle.right}
+					style:bottom={scrimStyle.bottom}
 					style:background={scrimStyle.background}
 				></span>
 			{/if}

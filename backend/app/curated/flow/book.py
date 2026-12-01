@@ -458,6 +458,9 @@ def _compose_at(
         *poured.crowns,
         *cover_findings,
         *recipe.findings,
+        # Every reason a composed page added (a crop refused, a type fitted, a row short)
+        # rides the composed plan; rebuild the final list from it, never from scratch.
+        *composed.findings,
         *([reason] if (reason := no_main_reason(built, plan, style)) is not None else []),
     ]
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).

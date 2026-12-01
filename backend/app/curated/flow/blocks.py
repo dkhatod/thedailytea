@@ -150,6 +150,14 @@ TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
 #: The slots a block's text may name, as one flat mapping, so a typo cannot print.
 Slots = Mapping[str, str | Keyed]
 
+#: A page shape's scope: the words and the picture the i-th entry prints.
+EntryScope = Callable[[int], tuple[Slots, Picture | None]]
+#: A repeat cell's scope: the same, plus the crop focal, chosen for the cell's own box.
+CellScope = Callable[
+    [int, tuple[int, int, int, int]],
+    tuple[Slots, Picture | None, tuple[float, float] | None],
+]
+
 
 @dataclass(frozen=True)
 class Part:
@@ -182,6 +190,15 @@ class Part:
     play: bool = False
     badge: str | None = None
     picture_item_id: str | None = None
+    picture: Picture | None = None
+    """The picture this part prints, so the page can sample its ground under the type.
+
+    A repeat cell prints its own art; the page's contrast rule must measure the cells'
+    own tones, not one region-level picture (the L2.6 bands were all measured on one).
+    """
+    focal: tuple[float, float] | None = None
+    """The crop's focal share, when a `pick` chose this part's art (the reader's
+    `background-position`). It rides the part so a repeat cell keeps its own crop."""
     finding: Reason | None = None
     """A limit this part met while it was measured (a word cut at the measure): the page
     that prints the part records it, so a broken word is explained and never refused."""
@@ -247,7 +264,16 @@ class BlockContext:
     """How many items a `repeat` walks: the page's entries, or one item's rows."""
     entry_index: int = 0
     """Which entry this subtree prints: set by the row that states `entry: N`."""
-    entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None
+    focal: tuple[float, float] | None = None
+    """The crop focal the page's `pick` chose for the art this subtree prints."""
+    hold_w_px: int = 0
+    """The widest this subtree's art may draw: its crop's own source pixels, when the
+    crop cannot fill the box at 1:1 (the art-led fallback, docs §13)."""
+    hold_h_px: int = 0
+    """The tallest this subtree's art may draw, for the same reason."""
+    entry_scope: EntryScope | None = None
+    cell_scope: CellScope | None = None
+    """A repeat cell's own words, picture and focal, chosen for the cell's box."""
     picture_span_px: int | None = None
     """The measure a wide opener's picture spans, stated by its style row.
 
@@ -543,6 +569,10 @@ def _picture(
         return None
     shrink = _shrink_for(style, primitive, picture)
     width = picture_width(style, primitive, ctx, w_px, shrink)
+    if ctx.hold_w_px:
+        # The art-led fallback: the crop's own source width is the ceiling, so the
+        # picture prints at 1:1 instead of stretched past its pixels (docs §13).
+        width = min(width, ctx.hold_w_px)
     height = round(width * shrink)
     return Part(
         type="picture",
@@ -559,6 +589,8 @@ def _picture(
         play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
+        picture=picture,
+        focal=ctx.focal,
         grow_to_px=_grow_to(style, primitive, picture, width, shrink),
         picture_scale=_picture_scale(style, primitive, picture, width, height),
     )

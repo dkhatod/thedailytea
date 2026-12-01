@@ -60,8 +60,13 @@ def compile_form_marks(
     facts: Mapping[str, ItemFacts],
     *,
     ground: str = "#ffffff",
+    cross: bool = True,
 ) -> list[Primitive]:
-    """Stamp the five decisions on existing primitives, in document order."""
+    """Stamp the five decisions on existing primitives, in document order.
+
+    `cross` is the hero page's one crossing numeral. A koma wall has no hero, so its
+    cells' numerals are plain: a cut glyph in a panel would read as a broken figure.
+    """
     out = list(primitives)
     hero = next(iter(facts.values()), None)
     picture = _typed_value(direction.fill.source, hero)
@@ -102,7 +107,11 @@ def compile_form_marks(
         out[index] = _stamp(out[index], direction, **values)
 
     element = direction.plane.cross.element if direction.plane.cross is not None else None
-    focal_index = _element_index(element, out) if element is not None else None
+    focal_index = _element_index(element, out) if cross and element is not None else None
+    if focal_index is not None and out[focal_index].slot in ("follower", "index"):
+        # A koma cell's numeral is a panel, not the hero's crossing mark: cutting its foot
+        # would read as a broken figure on the wall.
+        focal_index = None
     if focal_index is not None:
         out[focal_index] = _stamp(
             out[focal_index],
@@ -156,24 +165,25 @@ def compile_form_marks(
 
     # The scrim's width is the SHAPE's own (it states the column its type stands in);
     # the form compiler never overwrites a stated width with the direction's token.
-    palette_values = {
-        "feather_px": direction.palette.feather_px,
-        "scrim_side": direction.palette.scrim_side,
-    }
+    palette_values = {"feather_px": direction.palette.feather_px}
     for index, primitive in enumerate(out):
         entry = by_entry.get(primitive.picture_item_id or "", lead_entry)
         chord = chord_of(entry, direction) if entry is not None else None
         if chord is None:
             continue
-        side = "right" if primitive.slot == "lead" else direction.palette.scrim_side
-        out[index] = _stamp(
-            primitive,
-            direction,
-            night=chord.night,
-            accent=chord.accent,
-            ink=chord.ink,
-            **{**palette_values, "scrim_side": side},
-        )
+        values: dict[str, object] = {
+            "night": chord.night,
+            "accent": chord.accent,
+            "ink": chord.ink,
+            **palette_values,
+        }
+        # The shape states its own scrim side (a koma panel's band is at its foot); the
+        # form never overwrites a stated side with the direction's token (the L2.6 trap).
+        if not (primitive.form is not None and primitive.form.scrim_px):
+            values["scrim_side"] = (
+                "right" if primitive.slot == "lead" else direction.palette.scrim_side
+            )
+        out[index] = _stamp(primitive, direction, **values)
 
     kicker_index = next(
         (

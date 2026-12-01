@@ -82,11 +82,14 @@ def visible_share(
     frame_h = max(1e-6, (y1 - y0) * (capacity.px_h or 1))
     _left, _top, width, height = box
     scale = max(width / frame_w, height / frame_h)
-    span_w = width / scale
-    span_h = height / scale
+    # The window is a share of the picture's frame, so every term stays in shares: the
+    # box span in pixels is `width / scale`, and dividing by the frame's own width gives
+    # the share. (The L2.6 window mixed shares and pixels and returned nonsense.)
+    span_w = (width / scale) / frame_w
+    span_h = (height / scale) / frame_h
     fx, fy = focal if focal is not None else (0.5, 0.5)
-    left = x0 + fx * (frame_w - span_w)
-    top = y0 + fy * (frame_h - span_h)
+    left = x0 + fx * ((x1 - x0) - span_w)
+    top = y0 + fy * ((y1 - y0) - span_h)
     return (max(x0, left), max(y0, top), min(x1, left + span_w), min(y1, top + span_h))
 
 
@@ -105,27 +108,30 @@ def samples_under(
     cells = of(picture).capacity.quiet_cells
     if not cells or len(cells) < 36:
         return []
-    capacity = of(picture).capacity
-    x0, y0, x1, y1 = frame_share(picture)
-    frame_w = max(1e-6, (x1 - x0) * (capacity.px_w or 1))
-    frame_h = max(1e-6, (y1 - y0) * (capacity.px_h or 1))
     left, top, width, height = box
-    scale = max(width / frame_w, height / frame_h)
     vis = visible_share(picture, box, focal)
-    origin_x = left - (vis[0] - x0) * scale
-    origin_y = top - (vis[1] - y0) * scale
+    # The reader's cover crop maps the visible window's shares onto the box: a box pixel
+    # is a share of the window, never a raw frame coordinate (the L2.6 origin was off by
+    # the frame's pixel width).
+    span_x = max(1e-9, vis[2] - vis[0])
+    span_y = max(1e-9, vis[3] - vis[1])
     x, y, w, h = run
     out: list[str] = []
     for fx in (0.0, 0.25, 0.5, 0.75, 1.0):
         for fy in (0.0, 0.5, 1.0):
             px = x + w * fx
             py = y + h * fy
-            share_x = (px - origin_x) / scale / frame_w + x0
-            share_y = (py - origin_y) / scale / frame_h + y0
+            share_x = vis[0] + ((px - left) / max(1e-9, width)) * span_x
+            share_y = vis[1] + ((py - top) / max(1e-9, height)) * span_y
             cell_x = min(5, max(0, int(share_x * 6)))
             cell_y = min(5, max(0, int(share_y * 6)))
             grey = tone_grey(float(cells[cell_y * 6 + cell_x].L))
-            along = left + width - px if side == "right" else px - left
+            if side == "bottom":
+                along = top + height - py
+            elif side == "right":
+                along = left + width - px
+            else:
+                along = px - left
             out.append(blend(grey, night, scrim_alpha(along, scrim_px, core_px)))
     return out
 
