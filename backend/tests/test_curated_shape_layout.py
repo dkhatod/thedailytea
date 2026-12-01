@@ -2,8 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+
 from app.curated.contracts.block_language import Block, Primitive
+from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.facts import Entry
+from app.curated.dev.review import one_day_edition
+from app.curated.editor.plan import make_plan
+from app.curated.flow import compose
 from app.curated.flow.shape_layout import solve
+from app.curated.styles import load_style
+from app.services.curated_compose import compose_plans
+from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 
 def _region(region_id: str, height: dict[str, object], **slots: object) -> Primitive:
@@ -154,3 +168,172 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     codes = [reason.code for reason in result.findings]
     assert codes == ["fit.repeat_overflow"], codes
     assert result.findings[0].params == {"rows": 3, "cells": 1, "unplaced": 1}
+
+
+# --- the fit law -------------------------------------------------------------------------
+#
+# A shape that does not fit is refused before it is drawn, and the material falls to the
+# next rung the style itself orders. These two tests are the law's falsifiers: the first
+# holds the fallback, the second holds the absolute rule on the real two-show day.
+
+
+def _pair() -> tuple[Any, ...]:
+    """Two shows, each its own franchise: the count that selects a two-show rung."""
+    return tuple(
+        Entry(
+            entry_id=f"anilist:{195516 + index}:09",
+            series=f"Show {index + 1}",
+            series_id=f"anilist:{195516 + index}",
+            episode=9,
+            airs_at=datetime(2026, 11, 10 + index, 14, 0, tzinfo=UTC),
+            picture=legacy_picture(
+                url=f"asset://anilist/{195516 + index}-cover.jpg",
+                credit="AniList",
+                px_w=230,
+                px_h=326,
+            ),
+            studio="TOHO",
+        )
+        for index in range(2)
+    )
+
+
+def _two_show_plans(style: Any) -> Any:
+    item = facts("i1", kind="video", title="Two shows", minutes=10, picture=False)
+    item = item.model_copy(update={"shape": "programme", "entries": _pair()})
+    plan = make_plan(
+        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=style
+    )
+    return compose_plans(style=style, editorial=plan, facts={"i1": item}, frames=("a4", "phone"))
+
+
+def _primitives(plans: Any, frame: str) -> list[Any]:
+    return [one for page in plans.page_plans[frame].pages for one in page.primitives]
+
+
+def _too_tall() -> Block:
+    """A page shape that cannot fit any frame: two title lines clamped into 20 px."""
+    return Block.model_validate(
+        {
+            "primitives": [
+                {
+                    "type": "regions",
+                    "box": "art",
+                    "children": [
+                        {
+                            "type": "region",
+                            "id": "words",
+                            "height": {"native": True, "max_px": 20},
+                            "children": [
+                                {
+                                    "type": "stack",
+                                    "children": [
+                                        {
+                                            "type": "text",
+                                            "style": "diptych.title",
+                                            "text": "{entry.series}",
+                                        },
+                                        {
+                                            "type": "text",
+                                            "style": "diptych.title",
+                                            "text": "{entry.series}",
+                                        },
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+
+def _refusing_style() -> Any:
+    """The house style with rung 1 of the two-show route drawing a shape that cannot fit."""
+    style = load_style()
+    routes = tuple(
+        route.model_copy(
+            update={
+                "rungs": tuple(
+                    rung.model_copy(update={"composition": "test.too-tall"}) if index == 1 else rung
+                    for index, rung in enumerate(route.rungs)
+                )
+            }
+        )
+        if route.route_id == "anime.grid"
+        else route
+        for route in style.form_routes
+    )
+    return style.model_copy(
+        update={"form_routes": routes, "blocks": {**style.blocks, "test.too-tall": _too_tall()}}
+    )
+
+
+def test_a_shape_that_cannot_fit_refuses_itself_and_the_desk_falls_to_its_next_rung() -> None:
+    """The law: refused before drawn, then the style's own next shape prints, and says so."""
+    style = load_style()
+    for frame in ("a4", "phone"):
+        # Every refusal the real style states names the rung it refused and the rung it
+        # fell to, so a reader can check the walk (the law's second half).
+        for reason in _two_show_plans(style).page_plans[frame].findings:
+            if reason.code == "fit.shape_refused":
+                assert {"rung", "composition", "next_rung", "next_composition"} <= set(
+                    reason.params
+                ), reason.params
+
+    refused = _two_show_plans(_refusing_style())
+    for frame in ("a4", "phone"):
+        plan = refused.page_plans[frame]
+        reasons = [one for one in plan.findings if one.code == "fit.shape_refused"]
+        assert len(reasons) == 1, [one.code for one in plan.findings]
+        params = reasons[0].params
+        assert params["rung"] == 1 and params["composition"] == "test.too-tall"
+        assert params["next_rung"] == 2 and params["next_composition"] == "watch.p1"
+        assert params["needed_px"] > params["room_px"]
+        # The fallback printed a page, and nothing on it leaves the paper.
+        printed = _primitives(refused, frame)
+        assert printed, f"{frame}: the desk printed nothing after the refusal"
+        width = next(one for one in style.frames if one.frame_id == frame).width_px
+        height = next(one for one in style.frames if one.frame_id == frame).height_px
+        outside = [
+            one
+            for one in printed
+            if one.x_px < 0
+            or one.y_px < 0
+            or one.x_px + one.w_px > width
+            or one.y_px + one.h_px > height
+        ]
+        assert not outside, [(one.role, one.x_px, one.y_px) for one in outside]
+
+
+@requires_corpus
+def test_no_primitive_leaves_the_page_on_the_real_two_show_day() -> None:
+    """The absolute rule, on the day the nightly would print: nothing off the paper.
+
+    The previous tip printed the Anime room's numerals 99 px past the foot and its titles
+    below it; the census then found 36 primitives outside the page over the three real
+    days (evidence/page-shapes/probes/page_census.py). This holds the same rule in CI.
+    """
+    nightly = CORPUS.parent / "nightly"
+    if not nightly.is_dir():
+        pytest.skip("the nightly corpus is not in this clone")
+    day = one_day_edition("day-2026-12-01", directory=nightly, desks=True)
+    style = load_style()
+    facts_by_id = {item.item_id: item for item in day.pool}
+    for frame in style.frames:
+        plan = compose(style=style, plan=day.plan, facts=facts_by_id, frame_id=frame.frame_id)
+        for page in plan.pages:
+            for one in page.primitives:
+                assert one.x_px >= 0 and one.y_px >= 0, (page.n, one.role, one.x_px, one.y_px)
+                assert one.y_px + one.h_px <= frame.height_px, (
+                    page.n,
+                    one.role,
+                    one.y_px + one.h_px,
+                )
+                assert one.x_px + one.w_px <= frame.width_px, (page.n, one.role)
+        for reason in plan.findings:
+            if reason.code == "fit.shape_refused":
+                assert {"rung", "composition", "next_rung", "next_composition"} <= set(
+                    reason.params
+                ), reason.params

@@ -10,6 +10,7 @@ placement, wall sheets and accessibility checks each own one small module.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -26,7 +27,7 @@ from .composition_types import Scene, Slots, scene_for
 from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
-from .form_method import arrange
+from .form_method import Arrangement, arrange
 from .form_primitives import _desk, _floors, _groups, band_height
 from .plan import desk_of_group, palette_for_look
 from .shape_layout import ShapeResult
@@ -38,6 +39,11 @@ def compose_named(name: str, scene: Scene, findings: list[Reason] | None = None)
     A shape's own reasons (a type run moved to its ground, a crop refused) join the
     edition's record through `findings`; nothing is dropped between the shape and the plan.
     """
+    return shape_named(name, scene, findings).primitives
+
+
+def shape_named(name: str, scene: Scene, findings: list[Reason] | None = None) -> ShapeResult:
+    """One named page shape, measured: its primitives, its rows, or its refusal."""
     block = scene.style.blocks.get(name)
     if block is None:
         raise FlowError(f"the style has no composition `{name}`")
@@ -53,7 +59,7 @@ def compose_named(name: str, scene: Scene, findings: list[Reason] | None = None)
     result = render_shape(scene, block, cuts_for(scene.style), values_for)
     if findings is not None:
         findings.extend(result.findings)
-    return result.primitives
+    return result
 
 
 def composed_shape(
@@ -203,123 +209,35 @@ def _draw_desk(
     facts: Mapping[str, ItemFacts],
     style: Style,
 ) -> PagePlan:
-    """One desk's sheets, on the pages it owns: the rest of the paper is untouched."""
+    """One desk's sheets, on the pages it owns: the rest of the paper is untouched.
+
+    The desk tries its route's rungs in the style's own order. A shape whose measured ink
+    leaves its box refuses itself before it is drawn, and the material falls to the next
+    rung that names a shape, with one stated reason. A route whose rungs all refuse keeps
+    the pour's own pages, and the paper states that too: the desk is never half-drawn and
+    nothing it prints ever leaves the paper.
+    """
     route, direction, recipe, frame = admitted
     entries = entries_for(editorial, facts, route)
     groups = _groups(route, entries)
-    floors = _floors(direction, route)
-    choice = arrange(groups, frame, floors)
-    narrow = frame.width_px < 500
-    token = token_for(style, route)
-    if token.lead_height_share is None:
-        raise FlowError(f"{route.plane_token} states no lead height share")
-    room = (
-        frame.height_px
-        - frame.folio_bottom_px
-        - max(floors["folio_room_px"], floors.get("credit_room_px", floors["folio_room_px"]))
-    )
-    wanted = floors.get("phone_banner", floors.get("band", 0))
-    if not narrow:
-        wanted = floors.get("banner", wanted)
-    if len(groups) == 1:
-        lead_h = room
-    elif narrow:
-        lead_h = room - floors.get("follower_phone", floors.get("band", 0))
-    else:
-        lead_h = min(int(room * token.lead_height_share), wanted)
-    on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
-    sheets: list[tuple[str, list[Primitive]]] = []
-    shape_findings: list[Reason] = []
-    day_episodes = sum(1 for _, band_rows in groups for row in band_rows if row.episode is not None)
-    if on_lead:
-        follower_room = max(0, room - lead_h)
-        count = max(1, len(on_lead) - 1)
-        key, _rows = on_lead[0]
-        first = compose_named(
-            route.composition or recipe.composition or "",
-            scene_for(
-                style,
-                direction,
-                route,
-                frame,
-                [
-                    row
-                    for _, band_rows in (groups if not route.followers else on_lead)
-                    for row in band_rows
-                ],
-                key,
-                floors,
-                len(groups),
-                lead_h,
-                episodes=day_episodes,
-            ),
-            findings=shape_findings,
-        )
-        if not route.followers:
-            rest = []
-        lead_is_shape = (
-            style.blocks[route.composition or recipe.composition or ""].primitives[0].type
-            == "regions"
-        )
-        # A page shape draws its own bands (a `repeat` over the entries), so the follower
-        # stamp must not draw a second copy of the same shows.
-        bands = () if lead_is_shape else (on_lead[1:] if route.followers else ())
-        for index, (franchise, band_rows) in enumerate(bands):
-            follower_h = (
-                min(follower_room // count, band_height(band_rows, floors, narrow=narrow))
-                if follower_room
-                else 0
-            )
-            first.extend(
-                compose_named(
-                    recipe.follow_composition or "",
-                    scene_for(
-                        style,
-                        direction,
-                        route,
-                        frame,
-                        band_rows,
-                        franchise,
-                        floors,
-                        len(groups),
-                        follower_h,
-                        episodes=day_episodes,
-                        y=lead_h + index * follower_h,
-                        slot="follower",
-                        right=index % 2 == 1 and not narrow,
-                        studio=True,
-                    ),
-                    findings=shape_findings,
-                )
-            )
-        sheets.append(("lead", first))
-    for start in range(0, len(rest), choice.wall_size):
-        wall = rest[start : start + choice.wall_size]
-        entries_wall = [(rows[0].series_id or key, rows[0]) for key, rows in wall]
-        wall_scene = scene_for(
-            style,
-            direction,
-            route,
-            frame,
-            [entry for _, entry in entries_wall],
-            "",
-            floors,
-            len(entries_wall),
-            0,
-            slot="index",
-        )
-        if not recipe.wall_composition:
-            # The wall's shape is the recipe's row, never a name in code: a desk that
-            # prints more shows than its lead sheet holds states its wall block.
-            raise FlowError(
-                f"the recipe `{recipe.recipe_id}` states no wall_composition for its rest"
-            )
-        sheets.append(
-            (
-                "wall",
-                compose_named(recipe.wall_composition, wall_scene, findings=shape_findings),
-            )
-        )
+    ladder = _shape_ladder(route, style)
+    refusals: list[Reason] = []
+    drawn: _Sheets | None = None
+    drawn_route = route
+    for index, candidate in enumerate(ladder):
+        found = _desk_sheets(candidate, direction, recipe, frame, style, groups)
+        if found.refused is None:
+            drawn, drawn_route = found, candidate
+            break
+        later = ladder[index + 1] if index + 1 < len(ladder) else None
+        refusals.append(_refusal(found.refused, candidate, later, grammar=found))
+    if drawn is None:
+        return _kept(plan, route, refusals)
+    route, choice, floors = drawn_route, drawn.choice, drawn.floors
+    # Every rung that refused states its reason on the page that replaced it.
+    sheets, shape_findings = drawn.sheets, [*refusals, *drawn.findings]
+    if choice is None:
+        raise FlowError("a drawn desk states how its bands were arranged")
     template = plan.pages[0]
     total = max(1, len(sheets))
     pages: list[Page] = []
@@ -352,6 +270,198 @@ def _draw_desk(
         validate_form_marks(primitives)
         marked.append(page.model_copy(update={"primitives": primitives, "desk": route.desk_id}))
     return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings)
+
+
+@dataclass(frozen=True)
+class _Sheets:
+    """One rung's drawn sheets: what it printed, the rows it could not, and its reasons."""
+
+    sheets: list[tuple[str, list[Primitive]]] = field(default_factory=list)
+    findings: list[Reason] = field(default_factory=list)
+    floors: Mapping[str, int] = field(default_factory=dict)
+    choice: Arrangement | None = None
+    refused: Reason | None = None
+    """The shape's own `fit.shape_refused`, or None when every sheet fitted its box."""
+
+
+def _desk_sheets(
+    route: RouteSelection,
+    direction: FormDirection,
+    recipe: FormRecipe,
+    frame: Frame,
+    style: Style,
+    groups: Sequence[tuple[str, list[Entry]]],
+) -> _Sheets:
+    """One rung's sheets, measured: the page shape, its follower bands and its walls."""
+    floors = _floors(direction, route)
+    choice = arrange(groups, frame, floors)
+    narrow = frame.width_px < 500
+    token = token_for(style, route)
+    if token.lead_height_share is None:
+        raise FlowError(f"{route.plane_token} states no lead height share")
+    room = (
+        frame.height_px
+        - frame.folio_bottom_px
+        - max(floors["folio_room_px"], floors.get("credit_room_px", floors["folio_room_px"]))
+    )
+    wanted = floors.get("phone_banner", floors.get("band", 0))
+    if not narrow:
+        wanted = floors.get("banner", wanted)
+    if len(groups) == 1:
+        lead_h = room
+    elif narrow:
+        lead_h = room - floors.get("follower_phone", floors.get("band", 0))
+    else:
+        lead_h = min(int(room * token.lead_height_share), wanted)
+    on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
+    sheets: list[tuple[str, list[Primitive]]] = []
+    findings: list[Reason] = []
+    day_episodes = sum(1 for _, band_rows in groups for row in band_rows if row.episode is not None)
+    if on_lead:
+        follower_room = max(0, room - lead_h)
+        count = max(1, len(on_lead) - 1)
+        key, _rows = on_lead[0]
+        name = route.composition or recipe.composition or ""
+        first = shape_named(
+            name,
+            scene_for(
+                style,
+                direction,
+                route,
+                frame,
+                [
+                    row
+                    for _, band_rows in (groups if not route.followers else on_lead)
+                    for row in band_rows
+                ],
+                key,
+                floors,
+                len(groups),
+                lead_h,
+                episodes=day_episodes,
+            ),
+            findings=findings,
+        )
+        if first.refused is not None:
+            return _Sheets(findings=findings, floors=floors, choice=choice, refused=first.refused)
+        if not route.followers:
+            rest = []
+        lead_is_shape = style.blocks[name].primitives[0].type == "regions"
+        # A page shape draws its own bands (a `repeat` over the entries), so the follower
+        # stamp must not draw a second copy of the same shows.
+        bands = () if lead_is_shape else (on_lead[1:] if route.followers else ())
+        primitives = list(first.primitives)
+        for index, (franchise, band_rows) in enumerate(bands):
+            follower_h = (
+                min(follower_room // count, band_height(band_rows, floors, narrow=narrow))
+                if follower_room
+                else 0
+            )
+            primitives.extend(
+                compose_named(
+                    recipe.follow_composition or "",
+                    scene_for(
+                        style,
+                        direction,
+                        route,
+                        frame,
+                        band_rows,
+                        franchise,
+                        floors,
+                        len(groups),
+                        follower_h,
+                        episodes=day_episodes,
+                        y=lead_h + index * follower_h,
+                        slot="follower",
+                        right=index % 2 == 1 and not narrow,
+                        studio=True,
+                    ),
+                    findings=findings,
+                )
+            )
+        sheets.append(("lead", primitives))
+    for start in range(0, len(rest), choice.wall_size):
+        wall = rest[start : start + choice.wall_size]
+        entries_wall = [(rows[0].series_id or key, rows[0]) for key, rows in wall]
+        wall_scene = scene_for(
+            style,
+            direction,
+            route,
+            frame,
+            [entry for _, entry in entries_wall],
+            "",
+            floors,
+            len(entries_wall),
+            0,
+            slot="index",
+        )
+        if not recipe.wall_composition:
+            # The wall's shape is the recipe's row, never a name in code: a desk that
+            # prints more shows than its lead sheet holds states its wall block.
+            raise FlowError(
+                f"the recipe `{recipe.recipe_id}` states no wall_composition for its rest"
+            )
+        walled = shape_named(recipe.wall_composition, wall_scene, findings=findings)
+        if walled.refused is not None:
+            return _Sheets(findings=findings, floors=floors, choice=choice, refused=walled.refused)
+        sheets.append(("wall", walled.primitives))
+    return _Sheets(sheets=sheets, findings=findings, floors=floors, choice=choice)
+
+
+def _shape_ladder(route: RouteSelection, style: Style) -> list[RouteSelection]:
+    """The selected rung, then the route's own later rungs that name a page shape.
+
+    A rung that names no shape is drawn by the legacy drawer, so the walk stops there: the
+    fallback is the style's own next SHAPE, never a shape invented for one desk.
+    """
+    ladder = [route]
+    record = next((one for one in style.form_routes if one.route_id == route.route_id), None)
+    if record is None:
+        return ladder
+    for index, rung in enumerate(record.rungs[route.rung + 1 :], start=route.rung + 1):
+        if rung.composition is None:
+            break
+        ladder.append(
+            route.model_copy(
+                update={
+                    "rung": index,
+                    "form": rung.form,
+                    "min_entries": rung.min_entries,
+                    "max_entries": rung.max_entries,
+                    "composition": rung.composition,
+                    "followers": rung.followers,
+                    "floor_px": dict(rung.floor_px),
+                    "band_sort": rung.band_sort or route.band_sort,
+                }
+            )
+        )
+    return ladder
+
+
+def _refusal(
+    refused: Reason,
+    tried: RouteSelection,
+    chosen: RouteSelection | None,
+    *,
+    grammar: _Sheets,
+) -> Reason:
+    """The one reason a refused shape states: the box it overran, and the rung that follows."""
+    params = dict(refused.params)
+    params.update(
+        {
+            "rung": tried.rung,
+            "composition": str(tried.composition or ""),
+            "next_rung": chosen.rung if chosen is not None else -1,
+            "next_composition": str(chosen.composition or "") if chosen is not None else "",
+            "region": str(refused.params.get("region", "")),
+        }
+    )
+    return Reason(kind="limit", code="fit.shape_refused", params=params)
+
+
+def _kept(plan: PagePlan, route: RouteSelection, refusals: list[Reason]) -> PagePlan:
+    """No rung fits: the pour's own pages print, and the paper states why it kept them."""
+    return plan.model_copy(update={"findings": [*plan.findings, *refusals]})
 
 
 def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[Reason]) -> PagePlan:

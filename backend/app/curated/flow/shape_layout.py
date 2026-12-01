@@ -50,6 +50,10 @@ from .type_column import (
 CREDIT_ROOM_PX = 46
 FOLIO_ROOM_PX = 26
 
+#: A shape's own fit is measured to the pixel; the one pixel of rounding a row takes is not
+#: an overflow (`_half_up` and the odd measure), two pixels is a shape that does not fit.
+FIT_TOLERANCE_PX = 1
+
 
 @dataclass(frozen=True)
 class Row:
@@ -71,6 +75,13 @@ class ShapeResult:
     findings: tuple[Reason, ...] = ()
     rows: tuple[Row, ...] = ()
     """The solved rows, so a design-time read-out (the shape sheet) prints what was placed."""
+    refused: Reason | None = None
+    """`fit.shape_refused` when the measured shape does not fit its box, and nothing prints.
+
+    A shape that does not fit is refused BEFORE it is drawn: the page falls to its route's
+    next rung that does fit, and the reason states the box, the room and what needed it.
+    A shape that printed past the page and a reason afterwards would be a page that lies.
+    """
 
 
 def box_of(frame: Frame, kind: str | None) -> tuple[int, int, int, int]:
@@ -226,25 +237,32 @@ def render_shape(
     unplaced = 0
     palette = _page_palette(scene)
     backdrops: list[_Backdrop] = []
+    # The fit law: one overrun, the deepest, refuses the whole shape before it is drawn.
+    overrun: _Overrun | None = None
+    page_room = scene.frame.height_px - scene.frame.folio_bottom_px
     for row in rows:
         x_px, w_px = _inner(box, row.region, scene.frame.frame_id)
         for part, source, picture, focal in _region_parts(
             scene, row.region, x_px, row.y_px, w_px, row.h_px, cuts, values_for, findings
         ):
             drawn = _compiled(scene, part, source)[0]
-            if drawn.y_px + drawn.h_px > row.y_px + row.h_px + 1:
-                # A row that prints past its own box is a page that lies about its fit:
-                # the page states the overflow instead of letting it spill silently.
-                findings.append(
-                    Reason(
-                        kind="limit",
-                        code="fit.overflow",
-                        params={
-                            "region": str(row.region.id),
-                            "role": str(drawn.role),
-                            "px": drawn.y_px + drawn.h_px - (row.y_px + row.h_px),
-                        },
-                    )
+            if drawn.y_px + drawn.h_px > row.y_px + row.h_px + FIT_TOLERANCE_PX:
+                # A row that prints past its own box is a shape that does not fit it: the
+                # page states the refusal instead of letting the ink spill off the paper.
+                overrun = _deepest(
+                    overrun,
+                    needed_px=drawn.y_px + drawn.h_px - box[1],
+                    room_px=row.y_px + row.h_px - box[1],
+                    region=str(row.region.id),
+                )
+            if _leaves(drawn, page_room, scene.frame.width_px):
+                # The rows themselves may run past the page (a fixed row taller than the
+                # room it was solved in): every part is still checked against the paper.
+                overrun = _deepest(
+                    overrun,
+                    needed_px=drawn.y_px + drawn.h_px - box[1],
+                    room_px=page_room - box[1],
+                    region=str(row.region.id),
                 )
             if focal is not None and drawn.type == "picture" and drawn.form is not None:
                 # The crop the reader draws: the picture's measured subject at its centre.
@@ -291,6 +309,15 @@ def render_shape(
             values_for,
         ):
             drawn = _compiled(scene, part, source)[0]
+            if _leaves(drawn, page_room, scene.frame.width_px):
+                # A crossing mass stands over the rows, so no row can bound it: the page is
+                # its box, and the folio's own foot is where the ink must stop.
+                overrun = _deepest(
+                    overrun,
+                    needed_px=drawn.y_px + drawn.h_px - box[1],
+                    room_px=page_room - box[1],
+                    region=str(region.id),
+                )
             primitives.append(drawn)
             if drawn.type == "text" and backdrops:
                 back = _backdrop_under(backdrops, drawn)
@@ -298,9 +325,51 @@ def render_shape(
                     primitives[-1], reason = _readable(drawn, back, palette)
                     if reason is not None:
                         findings.append(reason)
+    refused = None if overrun is None else overrun.reason()
     return ShapeResult(
-        primitives=primitives, unplaced=unplaced, findings=tuple(findings), rows=tuple(rows)
+        primitives=[] if refused is not None else primitives,
+        unplaced=unplaced,
+        findings=(*findings, refused) if refused is not None else tuple(findings),
+        rows=tuple(rows),
+        refused=refused,
     )
+
+
+@dataclass(frozen=True)
+class _Overrun:
+    """The deepest place a shape left its own box: the one reason a refusal names."""
+
+    needed_px: int
+    room_px: int
+    region: str
+
+    def reason(self) -> Reason:
+        return Reason(
+            kind="limit",
+            code="fit.shape_refused",
+            params={
+                "region": self.region,
+                "needed_px": self.needed_px,
+                "room_px": self.room_px,
+            },
+        )
+
+
+def _deepest(current: _Overrun | None, *, needed_px: int, room_px: int, region: str) -> _Overrun:
+    """Keep the deepest overrun: a shape refused once states how far past it went."""
+    found = _Overrun(needed_px=needed_px, room_px=room_px, region=region)
+    if current is None or found.needed_px - found.room_px > current.needed_px - current.room_px:
+        return found
+    return current
+
+
+def _leaves(part: Primitive, page_room: int, page_width: int) -> bool:
+    """Whether a drawn part leaves the paper: its foot past the folio's, or its side."""
+    if part.y_px + part.h_px > page_room + FIT_TOLERANCE_PX:
+        return True
+    if part.y_px < -FIT_TOLERANCE_PX:
+        return True
+    return part.x_px < -FIT_TOLERANCE_PX or part.x_px + part.w_px > page_width + FIT_TOLERANCE_PX
 
 
 def _as_part(plan: Primitive, source: StylePrimitive) -> Part:
