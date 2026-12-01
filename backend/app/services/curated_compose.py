@@ -37,7 +37,7 @@ from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, critique
 from app.curated.critic.checks import Judge as RhythmJudge
 from app.curated.critic.sequence import bind as bind_score
@@ -58,7 +58,7 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
-from app.curated.flow.errors import ExhibitPlateTooTall
+from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
@@ -161,7 +161,7 @@ def _refused_at(stage: str) -> Iterator[None]:
 
 def _error_code(error: Exception) -> str:
     """A short, stable code for the engine's error, so a reason holds no prose."""
-    if isinstance(error, ExhibitPlateTooTall):
+    if isinstance(error, (ExhibitPlateTooTall, PageUnsettable)):
         return error.code
     if isinstance(error, FlowError):
         return "flow"
@@ -231,6 +231,28 @@ class CuratedRun:
         return max(1, len(self.plans.lead_frame.pages))
 
 
+def _refuse_unsettable(frame: Frame, page_plan: PagePlan) -> None:
+    """A page never carries a block taller than itself: those words print on no page.
+
+    The general law — no page carries ink below its foot — is a judge finding
+    (`critic/art/off_page.py`), report-only until the page-shapes fit law lands (D40): before
+    that law, a stack that overflows one shape would kill a whole edition over a layout.
+    This boundary refuses only what no rung and no fit can print: one text block whose own
+    measured height exceeds the page's. A 500-word headline set as 250 lines on a cover is
+    that case (the two services reds, 1 December), and no smaller step prints it whole.
+
+    A page whose ink merely overhangs (the form renderer's full-page ground with a numeral
+    past the foot) still composes: that is a layout for the fit law, not a lost paper.
+    """
+    foot = frame.height_px
+    for page in page_plan.pages:
+        for part in page.primitives:
+            if part.type == "text" and part.h_px > foot:
+                raise PageUnsettable(
+                    f"page {page.n} sets {part.role} {round(part.h_px)}px tall in a {foot}px page"
+                )
+
+
 def compose_plans(
     *,
     style: Style,
@@ -265,6 +287,9 @@ def compose_plans(
                 sequence_reason=sequence_reason,
             )
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
+            _refuse_unsettable(
+                next(frame for frame in style.frames if frame.frame_id == frame_id), page_plan
+            )
         if page_plan.score is not None:
             bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
             bound_ok = bound.measured is not None

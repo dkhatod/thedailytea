@@ -1,7 +1,9 @@
 """The art judge: the paper's own law, measured on the plan the reader draws.
 
 `docs/art-direction.md` is the law and `curated-edition-design.md` §13 is the bar. The law
-names eleven checks; each is one module here, in the law's own order:
+names eleven checks; each is one module here, in the law's own order. The page kit's own
+invariant — nothing prints outside the page — is the twelfth, and D40 keeps it report-only
+until the page-shapes fit law lands:
 
 | rule | the law | the page it refuses |
 |---|---|---|
@@ -16,6 +18,7 @@ names eleven checks; each is one module here, in the law's own order:
 | `hidden` | §5 nothing hides the subject | type over an unmasked figure |
 | `stills` | §8 a still shows its subject whole | a crop that cuts the subject |
 | `movements` | §4 the edition is in movements | a dark run interrupted by cream pages |
+| `off_page` | §6 nothing prints outside the page | ink standing below the page's own foot |
 
 ORDER.md Layer 2 puts this judge before the shapes it judges, so a shape is built against the
 law instead of being retrofitted to it. Nothing here refuses a paper yet: every finding states
@@ -36,7 +39,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
 from ..rules.base import Context, RuleRow
-from . import ghost, lineage, ma, movements, ration, subject
+from . import ghost, lineage, ma, movements, off_page, ration, subject
 from .legible import legible
 
 #: Every art rule, keyed by the name its findings carry, in the law's order. A new rule is
@@ -53,6 +56,7 @@ ART_RULES: dict[str, Callable[[Context], list[RuleRow]]] = {
     "hidden": subject.hidden,
     "stills": subject.stills,
     "movements": movements.movements,
+    "off_page": off_page.off_page,
 }
 
 

@@ -32,6 +32,7 @@ from app.curated.critic.art.base import spread_pages
 from app.curated.critic.checks import Judge
 from tests.test_curated_critic_fixture import (
     COLS,
+    FRAME,
     TOP,
     facts_of,
     page,
@@ -401,6 +402,24 @@ def test_movements_fire_when_another_movement_stands_inside_the_run() -> None:
         _flagged(3, "News", stock=False),
     ]
     assert "movements.interrupted" in _codes(world_of(pages), "movements")
+
+
+def test_off_page_reports_ink_below_the_foot_and_is_silent_when_it_fits() -> None:
+    """§6 and D40: a block below the page's own foot is a finding, not a refusal.
+
+    The 1 December overweight cover set a headline 250 lines down a phone page; the two
+    services reds proved the paper must not print it. The general law is reported here
+    while the page-shapes fit law is owed: the finding names the page, the foot and how far
+    past it the ink stands, so the review page and the colophon can show it.
+    """
+    foot = FRAME.height_px
+    spilling = page(1, [text(COLS[0], TOP), text(COLS[0], foot - 10, h=24)])
+    rows = ART_RULES["off_page"](world_of([spilling, plenty(2)]).context)
+    assert [one.finding.code for one in rows] == ["off_page.past_foot"]
+    assert rows[0].finding.params["page"] == 1
+    assert rows[0].finding.params["foot_px"] == foot
+    assert rows[0].finding.params["over_px"] == 14
+    assert ART_RULES["off_page"](world_of([plenty(1)]).context) == []
 
 
 def test_every_rule_states_its_severity_and_page_on_the_reason() -> None:

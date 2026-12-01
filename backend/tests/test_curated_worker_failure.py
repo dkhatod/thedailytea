@@ -50,6 +50,6 @@ async def test_real_oversized_exhibit_fails_job_and_rolls_back(
         "reason": {
             "kind": "composer",
             "code": "curated-failed",
-            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+            "params": {"stage": "compose", "error": "page_unsettable"},
         }
     }

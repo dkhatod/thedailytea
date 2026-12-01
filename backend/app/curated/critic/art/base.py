@@ -3,8 +3,9 @@
 `docs/art-direction.md` is the law this package measures. The law names eleven checks
 (ghost, colour lineage, readable type, unplanned air, the numeral's ration, one native
 title, one dominant, a title that fits, a subject never hidden, a still whole, movements
-contiguous). Each is one module here; each returns `RuleRow`s, the critic's own vocabulary,
-so the report, the badness tally and the review page read them without knowing art.
+contiguous) and the page kit adds the twelfth: nothing prints outside the page. Each is one
+module here; each returns `RuleRow`s, the critic's own vocabulary, so the report, the badness
+tally and the review page read them without knowing art.
 
 Two additions over the flow rules:
 

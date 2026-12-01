@@ -156,6 +156,7 @@ def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
 
 
 def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
+    """A 500-word lead title is words no page can print: the job records the refusal."""
     from app.services.job_failures import failure_result
     from tests.test_curated_exhibit import STYLE, _plan, _story_facts
 
@@ -170,6 +171,21 @@ def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
         "reason": {
             "kind": "composer",
             "code": "curated-failed",
-            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+            "params": {"stage": "compose", "error": "page_unsettable"},
         }
     }
+
+
+def test_a_page_whose_ink_only_overhangs_still_composes() -> None:
+    """The floor's negative control (D40): an overhanging stack is a finding, not a refusal.
+
+    The form renderer's page draws a full-page ground with a numeral standing past the foot:
+    the fit law owns that shape, so the job must print the paper and let the art judge report
+    it (`off_page.past_foot`). Only a block taller than its own page refuses.
+    """
+    from tests.test_curated_form_renderer import _compose
+
+    plans = _compose(2)
+    for frame_id in ("a4", "phone"):
+        codes = [one.code for one in plans.page_plans[frame_id].findings]
+        assert "off_page.past_foot" in codes, (frame_id, codes)

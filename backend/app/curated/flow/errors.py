@@ -13,3 +13,9 @@ class ExhibitPlateTooTall(FlowError):
     """A keyed exhibit cannot fit together on a fresh page."""
 
     code = "exhibit_plate_too_tall"
+
+
+class PageUnsettable(FlowError):
+    """A page carries one block taller than itself: words no rung and no fit can print."""
+
+    code = "page_unsettable"
