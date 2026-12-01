@@ -218,11 +218,12 @@ def render_shape(
     for region in [one for one in root.children if one.overlay]:
         # A crossing mass is drawn after every row, at the page box, so the rows it stands
         # over never paint on it (r7's numeral crosses the hero's foot into the band below).
+        pads = region.pads_for(scene.frame.frame_id)
         for part, source in _region_parts(
             scene,
             region,
-            left + region.pads_for(scene.frame.frame_id)[3],
-            top,
+            left + pads[3],
+            top + pads[0],
             width,
             height,
             cuts,
@@ -299,12 +300,23 @@ def _resolved(primitive: StylePrimitive, frame_id: str) -> StylePrimitive:
 
 
 def _scoped(
-    scene: Scene, values_for: Callable[[int], Slots], index: int
+    scene: Scene,
+    values_for: Callable[[int], Slots],
+    index: int,
+    source: str | None = None,
 ) -> tuple[Slots, Picture | None]:
-    """The words and the picture the i-th entry prints; past the list, the last entry."""
+    """The words and the picture the i-th entry prints, from the row's own stated source.
+
+    A row that says `entry.banner` stands on the wide sky; one that says `entry.picture`
+    stands on the cover. A row that states neither takes the cover, else the banner.
+    """
     if not scene.rows:
         return values_for(index), None
     entry = scene.rows[min(index, len(scene.rows) - 1)]
+    if source == "entry.banner":
+        return values_for(index), entry.banner or entry.picture
+    if source == "entry.picture":
+        return values_for(index), entry.picture or entry.banner
     return values_for(index), entry.picture or entry.banner
 
 
@@ -333,13 +345,14 @@ def _region_parts(
     results: list[tuple[Part, StylePrimitive]] = []
     frame_id = scene.frame.frame_id
     for child in _resolved(region, frame_id).children:
-        values, picture = _scoped(scene, values_for, child.entry or 0)
+        values, picture = _scoped(scene, values_for, child.entry or 0, child.source)
         ctx = BlockContext(
             values=values,
             picture=picture,
+            entry_count=len(scene.rows),
             frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,
-            entry_scope=lambda index: _scoped(scene, values_for, index),
+            entry_scope=lambda index: _scoped(scene, values_for, index, child.source),
         )
         result: RenderResult = render_primitives(
             scene.style, [child], ctx, w_px, cuts, box=(x_px, y_px, w_px, h_px)

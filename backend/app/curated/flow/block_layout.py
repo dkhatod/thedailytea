@@ -49,6 +49,8 @@ def render_primitives(
     No box is the block's own measure at the page origin, which is every caller before L2.
     """
     x_px, y_px, room_px = (box[0], box[1], box[2]) if box is not None else (0, 0, w_px)
+    if box is not None and box[3]:
+        ctx = replace(ctx, box_h_px=box[3])
     findings: list[Reason] = []
     parts, _height = _place(style, primitives, ctx, room_px, cuts, x_px, y_px, findings)
     if findings and not any(part.finding is not None for part in parts):
@@ -180,6 +182,16 @@ def _repeat(
     count = max(0, (ctx.entry_count or len(ctx.rows)) - start)
     take = count if primitive.max_rows is None else min(count, cells * primitive.max_rows)
     cell_w = max(1, (w_px - gap * (cells - 1)) // cells)
+    # A stated cell height is a row height: `fill` shares the box's room between the rows,
+    # `share` takes that fraction. None measures each cell's own content.
+    cell_h = 0
+    cell_rule = primitive.cell_height
+    if cell_rule is not None and ctx.box_h_px:
+        rows = max(1, -(-take // cells))
+        if cell_rule.fill:
+            cell_h = max(1, (ctx.box_h_px - row_gap * (rows - 1)) // rows)
+        elif cell_rule.share is not None:
+            cell_h = max(1, round(ctx.box_h_px * cell_rule.share))
     out: list[Part] = []
     cursor = y_px
     placed = 0
@@ -192,7 +204,13 @@ def _repeat(
             values, picture = (
                 ctx.entry_scope(index) if ctx.entry_scope is not None else (ctx.values, ctx.picture)
             )
-            inner = replace(ctx, values=values, picture=picture or ctx.picture, entry_index=index)
+            inner = replace(
+                ctx,
+                values=values,
+                picture=picture or ctx.picture,
+                entry_index=index,
+                box_h_px=cell_h or ctx.box_h_px,
+            )
             parts, height = _place(
                 style,
                 primitive.children,
@@ -204,7 +222,7 @@ def _repeat(
                 findings,
             )
             out.extend(parts)
-            tallest = max(tallest, height)
+            tallest = max(tallest, cell_h or height)
             placed += 1
         cursor += tallest + row_gap
     if count > take:
@@ -275,6 +293,20 @@ def _layer(
         if part is None:
             continue
         out.append(replace(part, x_px=x_px, y_px=y_px, source=picture, entry=ctx.entry_index))
+    top, right, bottom, _left = pad
+    if pictures and ctx.box_h_px:
+        # A ground covers its row: the art is cropped to the box, never drawn at its own
+        # aspect and left to overflow the page (the hero's sky is 62% of the frame tall).
+        covered: list[Part] = []
+        for part in out:
+            covered.append(
+                replace(
+                    part,
+                    w_px=part.w_px or (part.width_px and part.w_px),
+                    height_px=max(0, ctx.box_h_px - top - bottom),
+                )
+            )
+        out = covered
     if rest:
         top, right, bottom, _left = pad
         inner_w = max(0, w_px - pad[3] - right)

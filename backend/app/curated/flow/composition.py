@@ -22,14 +22,6 @@ from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import check_accessible_layer, with_furniture
 from .composition_facts import entries_for, token_for, values_for
-from .composition_lead import (
-    band_field,
-    band_lockup,
-    lead_lockup,
-    numeral,
-    poster,
-    sky_field,
-)
 from .composition_text import furniture_text
 from .composition_types import Scene, Slots, scene_for
 from .composition_wall import wall_cover, wall_field, wall_sheet
@@ -134,18 +126,6 @@ def layer_of(primitive: object, scene: Scene) -> list[Primitive]:
     if not isinstance(primitive, StylePrimitive):
         raise FlowError("a composition holds only typed primitives")
     kind = primitive.style or ""
-    if kind == "sky.field":
-        return sky_field(primitive, scene)
-    if kind == "poster.plate":
-        return poster(primitive, scene)
-    if kind == "lead.lockup":
-        return lead_lockup(primitive, scene)
-    if kind == "numeral.cut":
-        return numeral(primitive, scene)
-    if kind == "band.field":
-        return band_field(primitive, scene)
-    if kind == "band.lockup":
-        return band_lockup(primitive, scene)
     if kind == "wall.field":
         return wall_field(primitive, scene)
     raise FlowError(f"the composer has no placement for layer style `{kind}`")
@@ -245,7 +225,14 @@ def render_composition(
         )
         if not route.followers:
             rest = []
-        for index, (franchise, band_rows) in enumerate(on_lead[1:] if route.followers else ()):
+        lead_is_shape = (
+            style.blocks[route.composition or recipe.composition or ""].primitives[0].type
+            == "regions"
+        )
+        # A page shape draws its own bands (a `repeat` over the entries), so the follower
+        # stamp must not draw a second copy of the same shows.
+        bands = () if lead_is_shape else (on_lead[1:] if route.followers else ())
+        for index, (franchise, band_rows) in enumerate(bands):
             follower_h = (
                 min(follower_room // count, band_height(band_rows, floors, narrow=narrow))
                 if follower_room

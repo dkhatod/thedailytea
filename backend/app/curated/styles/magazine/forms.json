@@ -131,7 +131,6 @@
       "lead_max_pages": 2,
       "feature_max_pages": 1,
       "composition": "watch.p1",
-      "follow_composition": "watch.follower",
       "wall_composition": "watch.wall",
       "requires": [
         {"path": "entries", "op": "present"}

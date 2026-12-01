@@ -47,6 +47,13 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "masthead-phone": "masthead",
     "lead-title": "title",
     # A page shape's own type cell: the same roles, set at the shape's size.
+    "marquee.band-title": "title",
+    "marquee.desk": "label",
+    "marquee.kicker": "label",
+    "marquee.masthead": "masthead",
+    "marquee.meta": "body",
+    "marquee.numeral": "numeral",
+    "marquee.title": "title",
     "diptych.masthead": "masthead",
     "diptych.title": "title",
     "diptych.meta": "label",
@@ -229,6 +236,8 @@ class BlockContext:
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
     omit_empty_deck_gap: bool = False
     """The lead's optional deck is absent rather than an empty element."""
+    box_h_px: int = 0
+    """The height of the box this render stands in (a page shape's row), 0 when unknown."""
     frame_id: str = "a4"
     """Which frame this render draws: a row's frame cells (padding, glue) resolve on it."""
     entry_count: int = 0
