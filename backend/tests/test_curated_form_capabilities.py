@@ -63,7 +63,13 @@ def _watching(
             "lead_colour": "#e4a128" if art else None,
         }
     )
-    plan = make_plan(edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE)
+    # A desk plan states the paper's style: the editor refuses one without the section
+    # records rather than resolving claims against a guess (ADR-0100, 1 Dec 2026).
+    plan = make_plan(
+        edition(item, source_desks={"src1": "watching"}),
+        cut_rule=HOUSE_RULE,
+        style=load_style(),
+    )
     return plan, {"i1": item}
 
 

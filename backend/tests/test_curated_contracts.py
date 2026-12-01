@@ -16,7 +16,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.curated.contracts import page_plan
-from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import SCHEMA_VERSION, FitCode, Reason
 from app.curated.contracts.editorial import (
     Counts,
@@ -29,28 +28,15 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Length, When
 from app.curated.contracts.page_plan import Page, PagePlan, Palette, Primitive, Provenance
-from app.curated.contracts.release_batches import ReleaseRules
 from app.curated.contracts.style import (
     Block,
-    ColumnItem,
-    Contents,
-    EndPanel,
-    Fit,
-    FitMove,
-    Font,
-    Frame,
-    Notices,
-    Pages,
-    PictureStretch,
-    SectionDef,
-    SectionRule,
     Style,
-    Tokens,
     TypeSpec,
 )
 from app.curated.contracts.style import (
     Primitive as StylePrimitive,
 )
+from tests.curated_minimal_style import magazine_style
 
 #: The colours every plan needs. Six roles, resolved (page kit §6).
 PALETTE = Palette(
@@ -200,77 +186,6 @@ def test_a_rundown_edition_that_prints_nothing_is_refused() -> None:
         )
 
 
-def magazine_style() -> Style:
-    """The smallest true style: one A4 frame, one cut, one section, one block."""
-    return Style(
-        schema_version="1",
-        name="magazine",
-        version="1",
-        frames=[
-            Frame(
-                frame_id="a4",
-                width_px=794,
-                height_px=1123,
-                margin_left_px=74,
-                margin_right_px=74,
-                margin_top_px=136,
-                margin_bottom_px=75,
-                columns_px=[306, 306],
-                gutter_px=34,
-                line_px=24,
-            )
-        ],
-        fonts={"Newsreader": Font(file="newsreader-regular.woff2", metrics_id="newsreader-400")},
-        types={"body": TypeSpec(cut="Newsreader", size_px=15, line_px=24)},
-        tokens=Tokens(colours={"ink": "#1b221f"}, spacing_px=[6, 12, 24, 48]),
-        body_cut=HOUSE_RULE,
-        blocks={
-            "article-head": Block(
-                needs=["title", "creator", "body"],
-                primitives=[
-                    StylePrimitive(type="text", style="body", text="{title}"),
-                ],
-            )
-        },
-        body_blocks={
-            "paragraph": "article-head",
-            "heading": "article-head",
-            "quote": "article-head",
-            "list": "article-head",
-            "image": "article-head",
-            "code": "article-head",
-            "divider": "article-head",
-        },
-        sections={
-            "article": SectionDef(section_id="article", head_block="article-head", stream=True)
-        },
-        section_rules=[SectionRule(item_kind="article", mode="preview", section_id="article")],
-        column_items=[
-            ColumnItem(item="text_line", may_end_column=True),
-            ColumnItem(item="heading", may_end_column=False, keep_with=2),
-        ],
-        notices=Notices(
-            run_by="picture_shape",
-            odd_run_opens_with_feature=True,
-            max_per_row=2,
-            lone_notice_becomes_feature=True,
-            album_stands_alone=True,
-        ),
-        picture_stretch=[
-            PictureStretch(picture_kind="photograph", shrink=0.85, grow=1.15),
-            PictureStretch(picture_kind="sleeve", shrink=0.6, grow=1.6, column_fixed=False),
-        ],
-        release_batches=ReleaseRules(min_count=6, max_hours=48),
-        fit=Fit(
-            moves=[FitMove(step=1, code="fit.gaps")],
-            slack_max_px=152,
-        ),
-        pages=Pages(
-            order=["cover", "body"],
-            contents=Contents(min_features=4),
-            end=EndPanel(forms=["band", "stack", "back"]),
-        ),
-    )
 
 
 def page_plan_document() -> PagePlan:
