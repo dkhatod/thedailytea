@@ -14,6 +14,15 @@ HTML page, one static HTML page (same reading content, no mark controls), one `d
 for sealed scoring, and native page crops under `pages/<morning>/`. `serve.py` serves that root;
 POST `/marks` appends a versioned JSON file and returns the sealed agree/disagree lines.
 
+## The judge's findings
+
+Every page prints the art judge's findings beside its image: the rule's code, its severity
+(`styles/magazine/art.json`), its numbers, and the paper's own sentence from `words.json`
+(`findings.py` reads the bundle's `kind="art"` findings, which the composer wrote through the
+plan — ORDER.md C2). One summary line in the header counts the edition's findings by rule. The
+same rows are sealed into `data/<morning>.json` under `judge`, so a later reading can check what
+the page said. A finding about the edition (page 0) prints in the header line, never on a page.
+
 ## Method notes
 
 - Spread geometry comes from `shoot-manifest.json`: `grid.{columns,width,gap,pad}`. Older reels lack
