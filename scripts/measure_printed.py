@@ -1,0 +1,206 @@
+"""Measure the pictures a composed day prints, through the ingest path, into a blessed overlay.
+
+Why this exists: a day the corpus holds states 588 picture addresses and measures none of them;
+a paper prints ~11. Measuring the whole day is not affordable at 05:30 (`scripts/corpus_measure.py`
+over the 1 December day spent 528 decodes and was killed at 1215 MB), and the art judge can only
+speak about pages whose pictures state what they are. So this tool measures **the pictures the
+plan prints** and nothing else.
+
+What it does not do:
+
+- It does not measure; `corpus_measure.measure_day` does, with the real `record_sizes` +
+  `record_quality` budgets, one per source run, and the same per-item cap ingest uses.
+- It does not name or write an overlay itself: `app.curated.dev.measured.write` is the owner of
+  that name and that file (`dev/measured.py` rule 2), and the pinned day is never rewritten.
+- It does not read a second time: a picture the day already states a measurement for is left
+  alone by the ingest path, so a second run of the same morning costs no request.
+
+The ceilings are the caller's, and a run that would pass one writes nothing and says so:
+
+    uv run python scripts/measure_printed.py --day day-2026-12-01 \
+        --plan <reel>/day-2026-12-01-a4.json \
+        [--corpus <dir>] [--out <dir>] [--max-requests 120] [--max-bytes 40000000] \
+        [--pictures-per-item 1] [--enlarge]
+
+`--enlarge` is off by default: the upscaler cost the 1 December day 1.5 GB and a kill, and a
+picture's subject mask does not need it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(REPO / "scripts"))
+
+import corpus_measure  # noqa: E402  - the one measuring tool, not a copy of it
+
+from app.curated.dev import measured  # noqa: E402
+
+#: What one morning may spend before the run states its ceiling instead of a result.
+MAX_REQUESTS = 120
+MAX_BYTES = 40_000_000
+PICTURES_PER_ITEM = 1
+
+
+@dataclass(frozen=True)
+class Measured:
+    """What one run measured, and where it said so."""
+
+    day: str
+    pictures: int
+    requests: int
+    seconds: float
+    target: Path
+
+
+def already_measured(path: Path, wanted: Iterable[str]) -> bool:
+    """Whether an overlay already states a measurement for every picture this plan prints."""
+    if not path.is_file():
+        return False
+    try:
+        document = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    items = document.get("items")
+    if not isinstance(items, list):
+        return False
+    stated = {
+        str(item.get("item_id"))
+        for item in items
+        if isinstance(item, Mapping)
+        if isinstance((item.get("payload") or {}).get("image"), Mapping)
+        and ((item["payload"]["image"] or {}).get("picture_facts") or {}).get("measured")
+    }
+    return set(wanted) <= stated
+
+
+def printed_items(plan: Mapping[str, Any]) -> tuple[str, ...]:
+    """The items whose pictures the plan draws, in plan order: the set this run measures."""
+    found: list[str] = []
+    for page in plan.get("pages") or []:
+        for primitive in page.get("primitives") or []:
+            item = primitive.get("picture_item_id")
+            if primitive.get("type") == "picture" and item and str(item) not in found:
+                found.append(str(item))
+    return tuple(found)
+
+
+def only_items(day: Mapping[str, Any], wanted: Iterable[str]) -> dict[str, Any]:
+    """The day narrowed to the items a run measures; the document's own shape is kept."""
+    keep = set(wanted)
+    items = [item for item in day.get("items") or [] if str(item["item_id"]) in keep]
+    return {**day, "items": items}
+
+
+def merged(
+    whole: Mapping[str, Any],
+    measured_items: Iterable[Mapping[str, Any]],
+    overlay: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The whole day with the measured payloads folded back in, and what the run spent."""
+    by_id = {str(item["item_id"]): item for item in measured_items}
+    items = [{**item, **by_id.get(str(item["item_id"]), {})} for item in whole.get("items") or []]
+    return {**whole, "items": items, "overlay": dict(overlay)}
+
+
+def measure_day(
+    day: str,
+    *,
+    plan_path: Path,
+    corpus_dir: Path | None = None,
+    out_dir: Path | None = None,
+    max_requests: int = MAX_REQUESTS,
+    max_bytes: int = MAX_BYTES,
+    pictures_per_item: int = PICTURES_PER_ITEM,
+    enlarge: bool = False,
+    replace: bool = False,
+) -> Measured:
+    """Measure the printed pictures of one day and write its overlay; raise on a ceiling.
+
+    Raises `FileNotFoundError` for a day or a plan that is not there and
+    `corpus_measure.Budget` when the run would pass a ceiling (nothing is written then).
+    """
+    corpus = corpus_dir or corpus_measure.CORPUS
+    out = out_dir or Path(corpus) / "measured"
+    source = next((path for path in corpus_measure.days(Path(corpus)) if path.stem == day), None)
+    if source is None:
+        raise FileNotFoundError(f"no corpus day named {day!r} under {corpus}")
+    whole = json.loads(source.read_text())
+    wanted = printed_items(json.loads(plan_path.read_text()))
+    if not wanted:
+        raise ValueError(f"{day}: the plan prints no picture, so there is nothing to measure")
+    existing = measured.overlay(Path(out), source.name)
+    if existing is not None and already_measured(existing, wanted):
+        return Measured(day, len(wanted), 0, 0.0, existing)
+    slim, stats = asyncio.run(
+        corpus_measure.measure_day(
+            only_items(whole, wanted),
+            source_name=source.name,
+            source_label=source.name,
+            pictures_per_item=pictures_per_item,
+            max_requests=max_requests,
+            max_bytes=max_bytes,
+            enlarge=enlarge,
+        )
+    )
+    document = merged(whole, slim["items"], {**slim["overlay"], "items": sorted(wanted)})
+    # The morning owns its own day's measurement: a second pass under the same shape replaces the
+    # file this job wrote. A lane measuring the same day under a new shape keeps its own name.
+    target = measured.write(Path(out), source.name, document, replace=replace)
+    return Measured(day, len(wanted), int(stats["requests"]), float(stats["seconds"]), target)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse, measure, print one line: what a caller needs to log."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--day", required=True, help="a corpus day stem, e.g. day-2026-12-01")
+    parser.add_argument("--plan", type=Path, required=True, help="the composed A4 plan JSON")
+    parser.add_argument("--corpus", type=Path, default=None, help="the corpus root")
+    parser.add_argument("--out", type=Path, default=None, help="where the overlay lands")
+    parser.add_argument("--max-requests", type=int, default=MAX_REQUESTS)
+    parser.add_argument("--max-bytes", type=int, default=MAX_BYTES)
+    parser.add_argument("--pictures-per-item", type=int, default=PICTURES_PER_ITEM)
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="measure this day again under the same shape (the job that owns the morning)",
+    )
+    parser.add_argument(
+        "--enlarge",
+        action="store_true",
+        help="spend the upscaler on enlarged pictures (it cost a day run 1.5 GB)",
+    )
+    args = parser.parse_args(argv)
+    try:
+        done = measure_day(
+            args.day,
+            plan_path=args.plan,
+            corpus_dir=args.corpus,
+            out_dir=args.out,
+            max_requests=args.max_requests,
+            max_bytes=args.max_bytes,
+            pictures_per_item=args.pictures_per_item,
+            enlarge=args.enlarge,
+            replace=args.replace,
+        )
+    except (OSError, ValueError, corpus_measure.Budget) as refusal:
+        print(f"measured nothing: {refusal}", file=sys.stderr)
+        return 1
+    print(
+        f"{done.day}: {done.pictures} printed picture(s) measured in "
+        f"{done.requests} request(s), {done.seconds:.1f}s -> {done.target.name}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

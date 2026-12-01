@@ -13,6 +13,15 @@ pinned `corpus/real` is never touched. Prints counts and file names only.
 The reel warms pictures, then composes with the engine at `--engine` (or
 `TDT_ENGINE_WORKTREE`, default `../integration`) and logs that worktree's HEAD.
 The export itself is unchanged by the engine choice.
+
+The morning composes twice when it can: a plan must exist before the pictures it prints can be
+measured, and the judge can only see pixels once they are measured (`scripts/measure_printed.py`).
+A measure that declines does not cost the reader his paper: the first compose is the page, and the
+page says so (`scripts/morning_review/nightly.py`).
+
+A database that is not answering yet (a DNS or network outage at 05:30) is waited for with
+backoff for about twenty minutes. After that the paper is composed from the days already exported,
+and the page states that too.
 """
 
 from __future__ import annotations
@@ -24,8 +33,15 @@ import os
 import re
 import subprocess
 import sys
+import time as clock
 from collections.abc import Iterable, Mapping
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import (
+    UTC,
+    date,
+    datetime,
+    time,
+    timedelta,
+)
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -48,6 +64,15 @@ TIMEZONE = ZoneInfo("America/New_York")
 MORNING = time(5, 30)
 FIRST_MORNING = date(2026, 11, 28)
 DAY_FILE = re.compile(r"^day-(\d{4}-\d{2}-\d{2})\.json$")
+#: How long a morning waits for a database that is not answering: the waits, in seconds, between
+#: attempts (~20 minutes with the 10 s connect timeout). A wait is stated, never silent.
+RETRY_SCHEDULE: tuple[int, ...] = (5, 10, 20, 40, 80, 160, 300, 300, 300)
+#: What one morning may spend measuring the pictures its paper prints (24 requests, 2.8 s, 922 MB
+#: measured on the 1 December day). A run that would pass one of these writes nothing.
+MEASURE_REQUESTS = 120
+MEASURE_BYTES = 40_000_000
+#: What a night's status may say about itself; the page prints it (`morning_review/nightly.py`).
+USER_IN_ERROR = re.compile(r"://[^/@\s]*@")
 
 
 def as_of(day: date) -> datetime:
@@ -295,7 +320,125 @@ def review_morning(day_stem: str) -> str:
     return date.fromisoformat(day_stem.removeprefix("day-")).isoformat()
 
 
-def _run_reel(engine: Path) -> int:
+def connect_with_retry(
+    url: str,
+    *,
+    schedule: Iterable[int] = RETRY_SCHEDULE,
+    connect: Any = None,
+    pause: Any = None,
+) -> tuple[Any | None, dict[str, Any]]:
+    """A database connection, waiting out an outage; the waits and the outcome are stated.
+
+    A DNS or network failure at 05:30 is not a reason to print no paper: the job waits, and after
+    the schedule it composes from the days already exported and says so on the page. The error
+    this states is the driver's first line, with any address credentials removed.
+    """
+    driver = connect or psycopg.connect
+    sleeper = pause or clock.sleep
+    started = clock.monotonic()
+    attempts = 0
+    last: Exception | None = None
+    for wait in (0, *schedule):
+        if wait:
+            print(f"database: waiting {wait}s before attempt {attempts + 1}")
+            sleeper(wait)
+        attempts += 1
+        try:
+            connection = driver(url, connect_timeout=10)
+        except psycopg.Error as error:
+            last = error
+            print(f"database: attempt {attempts} failed ({brief_error(error)})")
+            continue
+        return connection, {
+            "attempts": attempts,
+            "waited_seconds": round(clock.monotonic() - started, 1),
+            "answered": True,
+        }
+    return None, {
+        "attempts": attempts,
+        "waited_seconds": round(clock.monotonic() - started, 1),
+        "answered": False,
+        "error": brief_error(last),
+    }
+
+
+def brief_error(error: BaseException | None) -> str:
+    """One clause about what failed: the first line, no address, no credentials, no stack."""
+    if error is None:
+        return "no reason stated"
+    text = str(error).strip().splitlines()[0] if str(error).strip() else type(error).__name__
+    text = USER_IN_ERROR.sub("://", text)
+    return text[:160]
+
+
+def _load_script(path: Path, name: str) -> Any:
+    """One of the engine's own scripts, imported so the engine version is the one that runs."""
+    if not path.is_file():
+        raise RuntimeError(f"no script at {path}")
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def measure_printed(
+    engine: Path,
+    day: str,
+    *,
+    plan: Path,
+    corpus: Path,
+    out: Path,
+    max_requests: int,
+    max_bytes: int,
+) -> dict[str, Any]:
+    """Measure the pictures the day's plan prints. A refusal is stated, never raised.
+
+    The measurement is the one tool (`scripts/measure_printed.py`, in the engine worktree, so the
+    budgets and the overlay's name come from the engine that composed the plan). It is fail-soft on
+    purpose: a morning without measured pictures still prints a paper, and the page says which pass
+    it is.
+    """
+    started = clock.monotonic()
+    try:
+        module = _load_script(engine / "scripts" / "measure_printed.py", "engine_measure_printed")
+        done = module.measure_day(
+            day,
+            plan_path=plan,
+            corpus_dir=corpus,
+            out_dir=out,
+            max_requests=max_requests,
+            max_bytes=max_bytes,
+            replace=True,
+        )
+    except Exception as refusal:
+        return {
+            "ok": False,
+            "error": brief_error(refusal),
+            "seconds": round(clock.monotonic() - started, 1),
+        }
+    return {
+        "ok": True,
+        "pictures": done.pictures,
+        "requests": done.requests,
+        "seconds": round(done.seconds, 1),
+        "overlay": done.target.name,
+    }
+
+
+def _run_reel(
+    engine: Path,
+    *,
+    reel_out: Path = REEL_OUT,
+    review_out: Path = REVIEW_OUT,
+    measure: bool = True,
+    night: dict[str, Any] | None = None,
+) -> int:
+    """Reel the newest days, measure the printed pictures, compose again, build the review."""
     exported = sorted(
         (path.stem for path in NIGHTLY.glob("day-*.json") if DAY_FILE.match(path.name)),
         reverse=True,
@@ -303,10 +446,13 @@ def _run_reel(engine: Path) -> int:
     if not exported:
         print("reel skipped: no exported days")
         return 0
-    print(f"engine: {_engine_sha(engine)} at {engine}")
+    status = {} if night is None else night
+    sha = _engine_sha(engine)
+    status["engine"] = {"sha": sha, "worktree": str(engine)}
+    print(f"engine: {sha} at {engine}")
     reel = _load_reel(engine)
     args = argparse.Namespace(
-        out=str(REEL_OUT),
+        out=str(reel_out),
         previous=None,
         corpus=str(NIGHTLY),
         measured=str(PINNED.parent / "measured"),
@@ -321,9 +467,30 @@ def _run_reel(engine: Path) -> int:
     CACHE.mkdir(parents=True, exist_ok=True)
     reel.warm(args)
     reel.run(args)
+    status["compose"] = {"passes": 1}
+    morning = review_morning(exported[0])
+    status["morning"] = morning
+    if measure:
+        status["measure"] = measure_printed(
+            engine,
+            exported[0],
+            plan=reel_out / f"{exported[0]}-a4.json",
+            corpus=NIGHTLY,
+            out=PINNED.parent / "measured",
+            max_requests=MEASURE_REQUESTS,
+            max_bytes=MEASURE_BYTES,
+        )
+        print(f"measure: {status['measure']}")
+        if status["measure"].get("ok"):
+            # The overlay moved the compose key, so this pass composes the paper from the measured
+            # pictures; the shoot follows it, so the page shows the paper that was judged.
+            reel.run(args)
+            status["compose"] = {"passes": 2}
+    else:
+        status["measure"] = {"ok": False, "error": "not run (--no-measure)"}
     review = _load_review()
     built = review.build(
-        review_morning(exported[0]), REEL_OUT, REVIEW_OUT, json.loads(REVIEW_WORDS.read_text())
+        morning, reel_out, review_out, json.loads(REVIEW_WORDS.read_text()), status
     )
     print(f"review: {built.interactive} ({len(built.spreads)} spreads)")
     return len(exported)
@@ -335,40 +502,67 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-reel", action="store_true")
     parser.add_argument("--morning", type=date.fromisoformat)
     parser.add_argument("--engine", help="engine worktree; overrides TDT_ENGINE_WORKTREE")
+    parser.add_argument(
+        "--reel-out", type=Path, default=None, help="where the reel writes (a lane's dry run)"
+    )
+    parser.add_argument(
+        "--review-out", type=Path, default=None, help="where the morning page writes"
+    )
+    parser.add_argument(
+        "--no-measure", action="store_true", help="compose once, without measuring pictures"
+    )
+    parser.add_argument(
+        "--retry-schedule",
+        default=None,
+        help="comma list of waits in seconds, for a dry run that must not wait twenty minutes",
+    )
     args = parser.parse_args(argv)
+    schedule = (
+        tuple(int(part) for part in args.retry_schedule.split(",") if part.strip())
+        if args.retry_schedule
+        else RETRY_SCHEDULE
+    )
 
     profile_id = json.loads(PROFILE_FROM_CORPUS.read_text())["profile_id"]
     url = _database_url()
-    with psycopg.connect(url, connect_timeout=10) as conn:
-        conn.execute("SET TRANSACTION READ ONLY")
-        row = conn.execute(
-            "SELECT id::text FROM users WHERE username = %(reader)s", {"reader": READER}
-        ).fetchone()
-        if row is None:
-            raise RuntimeError(f"no corpus reader named {READER}")
-        user_id = row[0]
-        last = args.morning or last_morning()
-        pending = pending_mornings([path.name for path in NIGHTLY.glob("*.json")], last)
-        if args.dry_run:
-            print(f"dry run: {[day.isoformat() for day in pending]} through {last.isoformat()}")
-            return 0
-        fetched = _fetched_counts(conn, user_id=user_id, profile_id=profile_id, last=last)
-        desks = stated_source_desks(conn, user_id=user_id, profile_id=profile_id)
-
-    os.environ["DATABASE_URL"] = url
-    os.environ["DKT_USER_ID"] = user_id
-    os.environ["DKT_PROFILE_ID"] = profile_id
-    tool = _load_tool()
+    night: dict[str, Any] = {}
+    connection, night["database"] = connect_with_retry(url, schedule=schedule)
+    fetched: dict[str, int] = {}
+    desks: dict[str, str] = {}
     missing: list[str] = []
-    for day in pending:
-        counts = _capture(tool, day, desks)
-        path = NIGHTLY / f"day-{day.isoformat()}.json"
-        if counts["items"] == 0:
-            path.unlink()
-            missing.append(day.isoformat())
-            print(f"{day.isoformat()}: no paper input; no file written")
-            continue
-        print(f"{day.isoformat()}: {counts['items']} items -> {path.name}")
+    if connection is not None:
+        with connection as conn:
+            conn.execute("SET TRANSACTION READ ONLY")
+            row = conn.execute(
+                "SELECT id::text FROM users WHERE username = %(reader)s", {"reader": READER}
+            ).fetchone()
+            if row is None:
+                raise RuntimeError(f"no corpus reader named {READER}")
+            user_id = row[0]
+            last = args.morning or last_morning()
+            pending = pending_mornings([path.name for path in NIGHTLY.glob("*.json")], last)
+            if args.dry_run:
+                print(f"dry run: {[day.isoformat() for day in pending]} through {last.isoformat()}")
+                return 0
+            fetched = _fetched_counts(conn, user_id=user_id, profile_id=profile_id, last=last)
+            desks = stated_source_desks(conn, user_id=user_id, profile_id=profile_id)
+        os.environ["DATABASE_URL"] = url
+        os.environ["DKT_USER_ID"] = user_id
+        os.environ["DKT_PROFILE_ID"] = profile_id
+        tool = _load_tool()
+        for day in pending:
+            counts = _capture(tool, day, desks)
+            path = NIGHTLY / f"day-{day.isoformat()}.json"
+            if counts["items"] == 0:
+                path.unlink()
+                missing.append(day.isoformat())
+                print(f"{day.isoformat()}: no paper input; no file written")
+                continue
+            print(f"{day.isoformat()}: {counts['items']} items -> {path.name}")
+    else:
+        print(
+            "database: no connection after the retries; the paper reels the days already exported"
+        )
 
     documents = [json.loads(path.read_text()) for path in NIGHTLY.glob("day-*.json")]
     days = summarize_days(documents)
@@ -382,7 +576,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not args.no_reel:
         engine = engine_worktree(args.engine, dict(os.environ))
-        print(f"reel: {_run_reel(engine)} newest exported days at {engine.name}")
+        reeled = _run_reel(
+            engine,
+            reel_out=args.reel_out or REEL_OUT,
+            review_out=args.review_out or REVIEW_OUT,
+            measure=not args.no_measure,
+            night=night,
+        )
+        print(f"reel: {reeled} newest exported days at {engine.name}")
     return 0
 
 

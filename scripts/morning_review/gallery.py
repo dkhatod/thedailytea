@@ -17,6 +17,7 @@ STYLE = """
 .sheet{width:min(100%,1600px);min-height:100vh;margin:0 auto;padding:0 32px 20px;background:var(--paper)}
 .truth{display:flex;align-items:baseline;gap:20px;min-height:56px;padding:18px 0 12px;border-bottom:1px solid var(--ink)}
 .wordmark{font:600 21px/1 Fraunces,Georgia,serif;white-space:nowrap}
+.factline.nightly{display:block;flex-basis:100%;padding-top:4px;color:var(--muted);font-size:13px}
 .factline.judgement{display:block;flex-basis:100%;border-top:1px solid var(--hair);padding-top:6px;color:var(--gold)}
 .factline{font-size:14px;line-height:1.4;letter-spacing:.01em;min-width:0}
 .factline b{font-weight:400;color:var(--gold)}
@@ -84,6 +85,7 @@ class Truth:
     engine_sha: str
     change: str
     judgement: str = ""
+    nightly: str = ""
 
 
 @dataclass(frozen=True)
@@ -218,9 +220,17 @@ def render(
 <span class="factline">{escape(truth.date)} · <b>{escape(truth.state)}</b> · ENGINE <span class="sha" title="{escape(truth.engine_sha, quote=True)}">{escape(short)}</span> · {escape(truth.change)}</span>
 <span class="count">{counter} / 3 printable</span>
 <span class="factline judgement">{escape(truth.judgement)}</span>
+{_nightly_html(truth)}
 </header><div class="gallery">{body}</div>
 <footer class="folio"><span>Predictions open when marks are sent.</span><span>One morning, {len(rows)} spreads.</span></footer>
 </main></body></html>"""
+
+
+def _nightly_html(truth: Truth) -> str:
+    """The 05:30 job's own sentence, when it stated one. No sentence, no line."""
+    if not truth.nightly:
+        return ""
+    return f'<span class="factline nightly">{escape(truth.nightly)}</span>'
 
 
 def render_plate_viewer(morning: str, plate: Plate) -> str:

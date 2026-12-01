@@ -23,6 +23,7 @@ from typing import Any
 import findings as judge_findings  # pyrefly: ignore[missing-import]
 import gallery  # pyrefly: ignore[missing-import]
 import marks  # pyrefly: ignore[missing-import]
+import nightly  # pyrefly: ignore[missing-import]
 from reason_words import has_words, render  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
@@ -373,7 +374,14 @@ def prior_sha(root: Path, repo: Path, prior_day: str, engine_sha: str) -> str:
     return parents[0] if parents else ""
 
 
-def build(morning: str, reel_dir: Path, root: Path, words: dict[str, Any]) -> BuiltPage:
+def build(
+    morning: str,
+    reel_dir: Path,
+    root: Path,
+    words: dict[str, Any],
+    status: dict[str, Any] | None = None,
+) -> BuiltPage:
+    """One morning's page. `status` is what the 05:30 job did, stated on the page."""
     date.fromisoformat(morning)
     stem = f"day-{morning}"
     manifest = load_json(reel_dir / "shoot-manifest.json")
@@ -475,7 +483,9 @@ def build(morning: str, reel_dir: Path, root: Path, words: dict[str, Any]) -> Bu
     previous = prior_sha(root, REPO, prior_day, engine_sha)
     subjects = git_lines(REPO, "log", "--first-parent", "--format=%s", f"{previous}..{engine_sha}")
     change = change_sentence(subjects, note)
-    truth = gallery.Truth(header, state, engine_sha, change, judge_findings.summary(judged))
+    nightly = nightly_line(status)
+    judged_line = judge_findings.summary(judged)
+    truth = gallery.Truth(header, state, engine_sha, change, judged_line, nightly)
 
     days = [
         date.fromisoformat(morning) - timedelta(days=2),
@@ -494,6 +504,7 @@ def build(morning: str, reel_dir: Path, root: Path, words: dict[str, Any]) -> Bu
         "spreads": [
             {"index": s.index, "pages": list(s.pages), "critic_flagged": s.flagged} for s in spreads
         ],
+        "nightly": status or {},
         "judge": {
             "summary": judge_findings.summary(judged),
             "findings": [
@@ -548,15 +559,27 @@ def build(morning: str, reel_dir: Path, root: Path, words: dict[str, Any]) -> Bu
     )
 
 
+def nightly_line(status: dict[str, Any] | None) -> str:
+    """The 05:30 job's sentence, from the module that owns its wording."""
+    return nightly.line(status)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--morning", type=date.fromisoformat, required=True)
     parser.add_argument("--reel", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=DURABLE)
     parser.add_argument("--words", type=Path, default=DEFAULT_WORDS)
+    parser.add_argument(
+        "--status", type=Path, default=None, help="the 05:30 job's status JSON, for the page"
+    )
     args = parser.parse_args(argv)
     built = build(
-        args.morning.isoformat(), args.reel.resolve(), args.root.resolve(), load_json(args.words)
+        args.morning.isoformat(),
+        args.reel.resolve(),
+        args.root.resolve(),
+        load_json(args.words),
+        load_json(args.status) if args.status is not None else None,
     )
     print(f"review: {built.interactive} ({len(built.spreads)} spreads, {len(built.crops)} pages)")
     return 0

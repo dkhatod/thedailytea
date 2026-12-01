@@ -20,10 +20,13 @@ import nightly_export as export  # pyrefly: ignore[missing-import]
 from nightly_export import (  # pyrefly: ignore[missing-import]
     _capture,
     as_of,
+    brief_error,
     build_status,
     capture_window,
+    connect_with_retry,
     engine_worktree,
     fetched_range,
+    measure_printed,
     mornings_between,
     pending_mornings,
     review_morning,
@@ -164,6 +167,75 @@ class NightlyExportTest(unittest.TestCase):
                 self.assertEqual(document["source_desks"], {"s1": "news"})
             finally:
                 export.NIGHTLY = previous
+
+    def test_a_database_that_answers_late_is_waited_for_and_reported(self) -> None:
+        """A DNS outage at 05:30 costs waits, not the paper; the page hears how long."""
+        waits: list[int] = []
+        calls: list[int] = []
+
+        def connect(_url: str, **_kw: object) -> object:
+            calls.append(1)
+            if len(calls) < 3:
+                raise export.psycopg.OperationalError("dns lookup failed")
+            return "connection"
+
+        connection, stated = connect_with_retry(
+            "postgresql://reader@localhost/tdt",
+            schedule=(5, 10, 20),
+            connect=connect,
+            pause=waits.append,
+        )
+        self.assertEqual(connection, "connection")
+        self.assertEqual(waits, [5, 10])
+        self.assertEqual(stated["attempts"], 3)
+        self.assertTrue(stated["answered"])
+        self.assertIn("waited_seconds", stated)
+
+    def test_a_database_that_never_answers_states_its_last_error_and_stops(self) -> None:
+        """After the schedule the job says so; it does not hang and it does not lie."""
+        waits: list[int] = []
+
+        def connect(_url: str, **_kw: object) -> object:
+            raise export.psycopg.OperationalError("could not translate host name")
+
+        connection, stated = connect_with_retry(
+            "postgresql://reader@db.internal/tdt",
+            schedule=(1, 2),
+            connect=connect,
+            pause=waits.append,
+        )
+        self.assertIsNone(connection)
+        self.assertFalse(stated["answered"])
+        self.assertEqual(stated["attempts"], 3)
+        self.assertEqual(waits, [1, 2])
+        self.assertIn("could not translate host name", stated["error"])
+
+    def test_an_error_states_no_address_and_no_credential(self) -> None:
+        """The page is printed and shared: a driver error may not carry the connection string."""
+        stated = brief_error(
+            export.psycopg.OperationalError(
+                "connection to postgresql://reader:hunter2@db.internal:5432/tdt failed"
+            )
+        )
+        self.assertNotIn("hunter2", stated)
+        self.assertIn("connection to postgresql://", stated)
+        self.assertLessEqual(len(stated), 160)
+
+    def test_a_measure_that_declines_returns_a_stated_refusal_not_an_exception(self) -> None:
+        """Fail-soft: the morning still prints a paper, and the page says which pass it is."""
+        with tempfile.TemporaryDirectory() as scratch:
+            absent = Path(scratch) / "engine-that-is-not-there"
+            stated = measure_printed(
+                absent,
+                "day-2026-12-01",
+                plan=absent / "plan.json",
+                corpus=absent / "corpus",
+                out=absent / "out",
+                max_requests=1,
+                max_bytes=1,
+            )
+        self.assertFalse(stated["ok"])
+        self.assertIn("no script at", stated["error"])
 
     def test_status_has_counts_and_no_item_text(self) -> None:
         status = build_status(
