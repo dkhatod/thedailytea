@@ -799,7 +799,11 @@ list above after the first real mornings. Where they differ, they win.
   desk has a family of page shapes, and the day's material chooses among them: one story that
   earns a spread, a picture-rich day, many short stories, a quote, a number. Two pages in a row do
   not share a shape unless the material forces it, and the paper states why it chose each shape.
-  No page leaves one side empty while the other carries the text. Watching aims at a page a reader
+  Variety never costs space: a quote or a figure breaks a dense column as a pull quote inside the
+  text, smaller than the headline, not as a page of its own. No page leaves one side empty while
+  the other carries the text. The desk line states how long the desk takes to read as printed; a
+  story whose full text is longer says so after its byline (for example, "9 min more"). Watching
+  is the showstopper, and it aims at a page a reader
   would hang on a wall: the poster, the marquee and the cover wall of the approved anime studies
   are the floor.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
