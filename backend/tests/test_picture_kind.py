@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -130,7 +131,7 @@ def test_the_route_vocabulary_names_the_kind_and_its_animation() -> None:
     assert "facts.picture.kind" in PICTURE_PATHS
     assert "facts.picture.kind" in FACT_PATHS
     assert "facts.picture.facts.capacity.animated" in FACT_PATHS
-    assert set(PictureKind.__args__) >= {"avatar_or_logo", "title_card", "animated"}
+    assert set(get_args(PictureKind)) >= {"avatar_or_logo", "title_card", "animated"}
 
 
 @pytest.mark.skipif(
