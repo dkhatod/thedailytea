@@ -17,6 +17,7 @@ Usage: `make verify-tally` (optionally `JOBS=<n>`), or
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import signal
 import subprocess
@@ -95,6 +96,53 @@ def cause(case: ET.Element) -> str:
     return str(case.get("name"))
 
 
+#: One file's docstrings, parsed once per run: `{function_name: first docstring line}`.
+_DOCSTRINGS: dict[str, dict[str, str]] = {}
+
+
+def _docstrings(one: str) -> dict[str, str]:
+    """Every test function's first docstring line in one file, plus `""` for the module."""
+    cached = _DOCSTRINGS.get(one)
+    if cached is not None:
+        return cached
+    found: dict[str, str] = {}
+    try:
+        tree = ast.parse((ROOT / one).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        _DOCSTRINGS[one] = found
+        return found
+    module = ast.get_docstring(tree) or ""
+    found[""] = first_line(module)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+            "test"
+        ):
+            found[node.name] = first_line(ast.get_docstring(node) or "")
+    _DOCSTRINGS[one] = found
+    return found
+
+
+def first_line(text: str) -> str:
+    """The first non-empty line of a docstring, as one line."""
+    for line in text.splitlines():
+        if line.strip():
+            return " ".join(line.split())
+    return ""
+
+
+def premise(one: str, name: str) -> str:
+    """The premise a red relied on: the test's own first docstring line, else the module's.
+
+    A cause names *what* failed; a premise names the fixture state the assertion assumed, which
+    is where most fixture rot hides ("entries aired in December", "a body of run-on words"). It
+    costs one `ast` parse per red file and needs no change to the tests: the docstring is where
+    a test already states its premise.
+    """
+    found = _docstrings(one)
+    base = name.split("[", 1)[0]
+    return found.get(base) or found.get("") or ""
+
+
 def tally(report: Path) -> tuple[float, float, float, list[str]]:
     """`(passed, failed, seconds, causes)` from one JUnit file."""
     passed = failed = seconds = 0.0
@@ -152,7 +200,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(line)
                 for why in causes:
                     print(f"        {why}")
-                attributed.extend(f"{one}  {why}" for why in causes)
+                    said = premise(one, why.split(":", 1)[0])[:200]
+                    if said:
+                        print(f"          premise: {said}")
+                    attributed.append(f"{one}  {why}" + (f"  | premise: {said}" if said else ""))
                 totals[0] += passed
                 totals[1] += failed
                 totals[2] += seconds

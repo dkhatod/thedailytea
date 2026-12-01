@@ -54,7 +54,12 @@ def test_an_unkeyed_count_is_refused() -> None:
 
 
 def test_a_keyed_count_is_accepted() -> None:
-    assert rows("Briefing · 2 stories · 3 min", [HELD, PRINTED]) == []
+    """The premise: the day's own figures. `desk.news.printed` prices the cut the page shows
+    (2.42 min), so the row states the ledger's digit, never the source's three minutes."""
+    assert (
+        rows(f"Briefing · {HELD.display()} stories · {PRINTED.display()} min", [HELD, PRINTED])
+        == []
+    )
 
 
 def test_a_keyed_count_of_one_that_prints_a_plural_is_refused() -> None:
@@ -65,7 +70,10 @@ def test_a_keyed_count_of_one_that_prints_a_plural_is_refused() -> None:
 
 def test_a_keyed_zero_cell_is_refused() -> None:
     """The owner's rule of 15 November: a zero cell is not printed."""
-    codes = rows("2 stories · 3 min · 0 more", [HELD, PRINTED, LEFT])
+    codes = rows(
+        f"{HELD.display()} stories · {PRINTED.display()} min · {LEFT.display()} more",
+        [HELD, PRINTED, LEFT],
+    )
     assert codes == ["number_zero"], codes
 
 

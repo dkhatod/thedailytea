@@ -100,22 +100,37 @@ def _sentence(words: int) -> str:
     return " ".join(["word"] * words) + "."
 
 
+def body_of(words: int, *, blocks: int = 12) -> list[BodyBlock]:
+    """A body of `words` in `blocks` paragraphs, each closing its thought.
+
+    One body builder for the whole suite: a fixture paragraph that does not end a sentence has
+    no legal cut (`contracts/breaks.py::ends_thought`), so the editor refuses the item and the
+    feature silently becomes a row. That cost six reds in one test file that grew its own
+    builder (1 Dec 2026); this is the one place that decides how a fixture paragraph ends.
+    """
+    share = max(1, words // blocks)
+    made: list[BodyBlock] = []
+    left = words
+    for _ in range(blocks):
+        size = min(share, left)
+        if size <= 0:
+            break
+        made.append(BodyBlock(kind="paragraph", text=_sentence(size), words=size))
+        left -= size
+    return made
+
+
 def _body_blocks(words: int, ways: int | None) -> list[BodyBlock]:
     """A body of `words`, split the way a source prints it.
 
     `ways` states the paragraph count a test needs, with a subhead between; a test that
     states none gets the paragraphs a real article has, so the cut rule can cut it.
     """
+    if ways is None:
+        # The paragraphs a real article has, so the cut rule can cut it.
+        return body_of(words, blocks=max(1, -(-words // PARAGRAPH_WORDS)))
     blocks: list[BodyBlock] = []
     left = words
-    if ways is None:
-        count = max(1, -(-words // PARAGRAPH_WORDS))
-        share = -(-words // count)
-        while left > 0:
-            size = min(share, left)
-            blocks.append(BodyBlock(kind="paragraph", text=_sentence(size), words=size))
-            left -= size
-        return blocks
     while left > 0:
         chunk = max(1, words // max(ways, 1))
         size = min(chunk, left)

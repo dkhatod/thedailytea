@@ -16,14 +16,15 @@ import pytest
 
 from app.curated.contracts import minutes as contract_minutes
 from app.curated.contracts import style as contract_style
-from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.body_cut import HOUSE_RULE, BodyCut
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber, Preset
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import state_breaks
 from app.curated.flow import cut_trace
+from app.curated.styles import load_style
 from app.services.curated_compose import CuratedFailure
 from tests.curated_editor_fixtures import edit, edition, make_plan
 
@@ -282,8 +283,21 @@ def test_head_and_tail_state_the_same_body_minutes() -> None:
     )
     plan = SimpleNamespace(ledger=ledger)
     facts = SimpleNamespace(item_id="i1", length=None, unrecoverable=None)
-    cut = SimpleNamespace(kind="at_break", printed_number=ledger.numbers["item.i1.cut.c1.printed"])
-    got = pieces.printed_length(None, plan, facts, cut=cut)  # type: ignore[arg-type]
+    # A real cut contract, not a namespace: the head reads the cut's own key
+    # (`item.i1.cut.c1.printed`), and a `full` cut is the shape that states one without
+    # inventing a break (an `at_break` cut must state its end and its break,
+    # `contracts/body_cut.py:191-197`).
+    block = BodyBlock(kind="paragraph", text=" ".join(["word"] * 1250), words=1250)
+    cut = BodyCut(
+        kind="full",
+        block_indices=(0,),
+        blocks=(block,),
+        body_words=1250,
+        total_words=1250,
+        reason=Reason(kind="editor", code="cut.full", params={"minutes": 6}),
+    )
+    style = load_style()
+    got = pieces.printed_length(style, plan, facts, cut=cut)  # type: ignore[arg-type]
     assert "5¼" in str(got)
 
 

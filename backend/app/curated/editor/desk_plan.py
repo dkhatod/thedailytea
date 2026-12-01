@@ -393,9 +393,26 @@ def make_desk_plan(
     for item in edition.pool:
         if (item.item_id not in owned and item.item_id not in also_ids) or item.item_id in merged:
             left_by_desk[membership[item.item_id]].append(item.item_id)
+    # One cut per full feature, decided before the ledger prices it: the estimate must price
+    # the words the page prints, not the source's whole body (owner, 30 November 2026). The
+    # same mapping sets each feature's own cut below, so `_with_direction` finds it decided
+    # and the head, the ledger and the page cannot state two lengths.
+    cuts = {
+        placement.item.item_id: printed_cut(
+            placement.item,
+            placement.mode,
+            cut_rule,
+            words_per_minute,
+            lead=placement.item.item_id == lead,
+        )
+        for placement in features
+    }
+    # Every figure a desk states about its minutes prices the same cut: a desk's seat, its
+    # room line, the feature's own cut and the ledger all read `cuts`, so the paper cannot
+    # print one length over the words and another in the index (owner, 30 November 2026).
     printed_by_desk = {
         desk: sum(
-            printed_cost(p.item, p.mode, words_per_minute)
+            printed_cost(p.item, p.mode, words_per_minute, cut=cuts[p.item.item_id])
             for p in features
             if membership[p.item.item_id] == desk
         )
@@ -500,20 +517,6 @@ def make_desk_plan(
     for item_id in owned:
         if item_id not in printed:
             printed[item_id] = "notice"
-    # One cut per full feature, decided before the ledger prices it: the estimate must price
-    # the words the page prints, not the source's whole body (owner, 30 November 2026). The
-    # same mapping sets each feature's own cut below, so `_with_direction` finds it decided
-    # and the head, the ledger and the page cannot state two lengths.
-    cuts = {
-        placement.item.item_id: printed_cut(
-            placement.item,
-            placement.mode,
-            cut_rule,
-            words_per_minute,
-            lead=placement.item.item_id == lead,
-        )
-        for placement in features
-    }
     ledger = build_ledger(
         sitting=sitting,
         words_per_minute=words_per_minute,

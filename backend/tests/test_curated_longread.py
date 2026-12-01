@@ -33,7 +33,7 @@ from app.curated.flow import compose, cuts_for
 from app.curated.flow.exhibit import plate, story_exhibit
 from app.curated.flow.pieces import body_items, src_key
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
+from tests.curated_editor_fixtures import body_of, edit, edition, facts, legacy_picture
 
 FULL = PRESETS["Print"]
 STYLE = load_style()
@@ -48,25 +48,6 @@ SHORT_QUOTE = BodyBlock(
     words=12,
     by="Dr. Ana Ruiz",
 )
-
-
-def body_of(words: int, *, blocks: int = 12) -> list[BodyBlock]:
-    """A body of `blocks` paragraphs setting `words` words in all.
-
-    Every paragraph ends its sentence, because the editor cuts a long article only after a
-    paragraph that ends a thought (`contracts/breaks.py::ends_thought`); a body of run-on
-    words is no article the paper may cut, and the fixture must be one the editor can print.
-    """
-    share = max(1, words // blocks)
-    made: list[BodyBlock] = []
-    left = words
-    for _ in range(blocks):
-        size = min(share, left)
-        if size <= 0:
-            break
-        made.append(BodyBlock(kind="paragraph", text=" ".join(["word"] * size) + ".", words=size))
-        left -= size
-    return made
 
 
 def long_item(

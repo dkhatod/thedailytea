@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+from collections.abc import AsyncIterator
 from pathlib import Path
 from types import ModuleType
 
@@ -58,7 +59,7 @@ class _Stream:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def aiter_bytes(self) -> object:
+    async def aiter_bytes(self) -> AsyncIterator[bytes]:
         yield self._body
 
 
