@@ -894,6 +894,11 @@ list above after the first real mornings. Where they differ, they win.
     morning outranks a show card. Several episodes of one show since the last edition are one entry. A
     show with no aired episode is a listing: it never takes reading minutes and never takes a row of its
     own on the Watching pages; it may appear in a "coming up" strip set in type, or in More.
+  - *The owner's midday answers (1 December 2026).* On a two-show day the Anime room has two rungs: an
+    equal diptych and a hero with a smaller second; the material chooses and states why. The thread (one
+    story across days, as a timeline) is a regular News shape. A circled frame on a contact sheet marks the
+    frame most tied to the story, with a stated reason. The cover carries a picture when one is strong
+    enough. A per-edition art-collage cover is a later idea.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
