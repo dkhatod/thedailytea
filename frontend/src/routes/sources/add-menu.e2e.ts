@@ -11,12 +11,10 @@ test.beforeEach(async ({ page }) => {
 test('the add menu opens on the platforms, and a platform opens its sources', async ({ page }) => {
 	const menu = page.locator('.panel');
 	await expect(menu.getByRole('button', { name: 'Substack' })).toBeVisible();
-	await expect(menu.getByText('Spotify', { exact: true })).toBeVisible();
-	// A platform with no plugin yet cannot be opened, and no source is listed yet.
-	await expect(menu.locator('.platform.soon', { hasText: 'Spotify' })).toHaveAttribute(
-		'aria-disabled',
-		'true'
-	);
+	// Spotify has a plugin now (ADR-0111), so it opens like any other platform;
+	// nothing is listed as coming soon, and no source is listed yet.
+	await expect(menu.getByRole('button', { name: 'Spotify' })).toBeVisible();
+	await expect(menu.locator('.platform.soon')).toHaveCount(0);
 	await expect(menu.locator('.card')).toHaveCount(0);
 	// No count is shown on a platform: the real catalog is far bigger than a number here.
 	await expect(menu.locator('.platforms')).not.toContainText(/\d+ sources?/);
@@ -32,12 +30,12 @@ test('the add menu opens on the platforms, and a platform opens its sources', as
 
 test('a link for a platform with no plugin says so and keeps what was typed', async ({ page }) => {
 	const field = page.getByLabel('Paste a link');
-	await field.fill('https://open.spotify.com/show/1');
+	await field.fill('https://vimeo.com/123');
 	await field.press('Enter');
 	await expect(
-		page.getByRole('alert').filter({ hasText: 'No plugin found for open.spotify.com.' })
+		page.getByRole('alert').filter({ hasText: 'No plugin found for vimeo.com.' })
 	).toBeVisible();
-	await expect(field).toHaveValue('https://open.spotify.com/show/1');
+	await expect(field).toHaveValue('https://vimeo.com/123');
 });
 
 test('the local events platform shows the AllEvents card with an add button', async ({
