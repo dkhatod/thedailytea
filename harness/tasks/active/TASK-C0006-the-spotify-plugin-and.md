@@ -42,7 +42,7 @@ against a fake Spotify. There is no button on the page yet (PR 3).
   threading of `secrets_key`, Spotify's Web API as documented (marked "to
   confirm" in the ADR), PR 1's connections service.
 - **Method and tools:** the manifest gains `[auth] provider`; the host's token
-  step lives in `services/ingest.py` before the run row (getting a token commits
+  step lives in `services/plugin_auth.py` and runs before the run row (getting a token commits
   or rolls back its own transaction); the instance's apps are built in one place
   (`services.connections.provider_apps`) for the API and the worker; the plugin
   imports only the SDK. Fake Spotify Web API for the plugin; the fake account
@@ -81,9 +81,10 @@ against a fake Spotify. There is no button on the page yet (PR 3).
 
 ## Artifacts
 - `plugins/spotify/` (manifest, config schema, plugin).
-- `backend/app/services/ingest.py` (token step), `worker.py` and
+- `backend/app/services/plugin_auth.py` (the token step, called from
+  `services/ingest.py`), `worker.py` and
   `services/refresh.py` (threading), `services/connections.py`
-  (`provider_apps`), `services/sources.py` (ownership), `plugins/manifest.py`
+  (`provider_apps`, `require_own_connection`), `plugins/manifest.py`
   and `sdk.py` (`auth_provider`).
 - Tests: `test_plugin_spotify.py`, `test_spotify_ingest_db.py`,
   `connect_support.py`, `test_plugins_manifest.py`.

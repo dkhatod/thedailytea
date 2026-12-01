@@ -16,17 +16,16 @@ from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources import config_hash, identity_config
 from app.core.sources.feed import normalize_feed
 from app.core.sources.settings import (
-    InvalidConfigError,
     apply_update,
     secret_status,
     validate_create,
 )
 from app.core.sources.substack import normalize_substack
-from app.repositories.connections import ConnectionRepository
 from app.repositories.errors import NotFoundError
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
+from app.services.connections import require_own_connection
 from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
 from app.services.papers import get_or_create_default
 from app.services.plugins import (
@@ -268,7 +267,7 @@ async def add_configured(
     stored = validate_create(schema, config)
     provider = manifest.get("auth_provider")
     if isinstance(provider, str):
-        await _own_connection(session, user_id=user_id, provider=provider, config=stored)
+        await require_own_connection(session, user_id=user_id, provider=provider, config=stored)
     if alias is None:
         alias = (
             "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")[:ALIAS_MAX]
@@ -288,24 +287,6 @@ async def add_configured(
         ],
         feed_url=None,
     )
-
-
-async def _own_connection(
-    session: AsyncSession, *, user_id: uuid.UUID, provider: str, config: dict[str, Any]
-) -> None:
-    """A source that reads a connected account must point at the **adder's own** one.
-
-    The lookup goes through the user-scoped repository, so someone else's
-    connection is a 404, the same as for any record that is not theirs. The
-    connection's provider must be the one the plugin signs in with.
-    """
-    try:
-        connection_id = uuid.UUID(str(config.get("connection_id")))
-    except ValueError:
-        raise InvalidConfigError([{"field": "connection_id", "code": "invalid"}]) from None
-    connection = await ConnectionRepository(session, user_id=user_id).get(connection_id)
-    if connection.provider != provider:
-        raise InvalidConfigError([{"field": "connection_id", "code": "invalid"}])
 
 
 async def _follow(

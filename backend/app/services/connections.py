@@ -45,6 +45,7 @@ from app.core.connections import (
     spotify_authorize_url,
 )
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
+from app.core.sources.settings import InvalidConfigError
 from app.repositories.connections import Connection as Connection
 from app.repositories.connections import ConnectionRepository
 
@@ -319,3 +320,21 @@ def provider_apps(settings: Settings) -> dict[str, ProviderApp]:
             redirect_uri=settings.connection_redirect_uri(SPOTIFY),
         )
     return apps
+
+
+async def require_own_connection(
+    session: AsyncSession, *, user_id: uuid.UUID, provider: str, config: dict[str, Any]
+) -> None:
+    """A source that reads a connected account must point at the **adder's own** one.
+
+    The lookup goes through the user-scoped repository, so someone else's
+    connection is a 404, the same as for any record that is not theirs. The
+    connection's provider must be the one the plugin signs in with.
+    """
+    try:
+        connection_id = uuid.UUID(str(config.get("connection_id")))
+    except ValueError:
+        raise InvalidConfigError([{"field": "connection_id", "code": "invalid"}]) from None
+    connection = await ConnectionRepository(session, user_id=user_id).get(connection_id)
+    if connection.provider != provider:
+        raise InvalidConfigError([{"field": "connection_id", "code": "invalid"}])
