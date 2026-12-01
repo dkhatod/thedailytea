@@ -28,7 +28,7 @@ from .desk_records import (
     validate_format_words,
     validate_formats,
 )
-from .form_route import FormRoute
+from .form_route import FormRoute, form_routes_with_known_tokens
 
 
 def check_section_rows(
@@ -103,9 +103,15 @@ def rungs_name_stated_blocks(
     return routes
 
 
-#: Routes whose rungs name only blocks the style states. The check runs at load, where the
-#: style's own block map is already known (`ValidationInfo.data`).
-NamedRungBlocks = Annotated[tuple[FormRoute, ...], AfterValidator(rungs_name_stated_blocks)]
+#: Routes whose rungs name only blocks the style states, and whose grammar names only tokens
+#: the sheet holds. Both checks run at load, where the style's own block and token maps are
+#: already known (`ValidationInfo.data`); one field type carries both, because a route is
+#: one record and a style that gets either wrong is not loadable (`forms.json`).
+NamedRungBlocks = Annotated[
+    tuple[FormRoute, ...],
+    AfterValidator(rungs_name_stated_blocks),
+    AfterValidator(form_routes_with_known_tokens),
+]
 
 
 #: The floors a diptych drawer reads, on both frames. A drawer never falls back to a number

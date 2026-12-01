@@ -21,6 +21,7 @@ from datetime import timedelta
 
 import pytest
 
+from app.curated.contracts.minutes import floor_quarter
 from app.curated.editor import PRESETS
 from app.curated.editor.constants import BRIEFS_PER_DESK, SITTING_MINUTES
 from tests.curated_editor_fixtures import WHEN, edit, edition, facts
@@ -147,8 +148,22 @@ def test_the_desks_together_never_spend_more_than_the_sitting() -> None:
     assert plan.extent.read <= sitting
     # Amendment 12: shares are SEATS, while `edition.read` floors the words the paper
     # actually prints. They answer different questions and never add up. Amendment 13 §5
-    # prices those seats from the one body counter, so 7.5 is the settled share.
-    assert sum(desk.given_minutes for desk in plan.desks) == 7.5
+    # prices a seat from the one body counter, so each desk's figure is the cost of what it
+    # prints, in whole quarter minutes: on this day the news desk's ten one-minute briefs
+    # settle at BRIEFS_PER_DESK and the lead's own cut adds its quarter (8.25 in all).
+    # The two components, each priced by its own call: the news desk's ten notices at the
+    # notice price of a quarter (`editor.modes.printed_cost` on a `notice`) settle at 7.5,
+    # and the lead's own cut (200 words at 238 a minute, `printed_cut`) adds its quarter.
+    given = sum(desk.given_minutes for desk in plan.desks)
+    assert given <= sitting, f"the desks spend {given} of a {sitting}-minute sitting"
+    news = next(desk for desk in plan.desks if desk.desk_id == "news")
+    lead_desk = next(
+        desk for desk in plan.desks if desk.lead == plan.lead and desk.desk_id != "news"
+    )
+    assert (news.given_minutes, lead_desk.given_minutes) == (7.5, 0.75)
+    assert given == 8.25
+    for desk in plan.desks:
+        assert floor_quarter(desk.given_minutes) == desk.given_minutes, desk.name
     assert plan.extent.read == 1.0
     for desk in plan.desks:
         if desk.lead is None:

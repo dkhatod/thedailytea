@@ -295,9 +295,9 @@
   --type-phone-koma.meta-size: 10px;
   --type-phone-koma.meta-line: 12px;
   --type-koma.numeral-cut: "curated-fraunces-600-opsz96";
-  --type-koma.numeral-size: 152px;
-  --type-koma.numeral-line: 154px;
-  --type-koma.numeral-tracking: -9.5px;
+  --type-koma.numeral-size: 300px;
+  --type-koma.numeral-line: 302px;
+  --type-koma.numeral-tracking: -19.5px;
   --type-phone-koma.numeral-size: 96px;
   --type-phone-koma.numeral-line: 98px;
   --type-phone-koma.numeral-tracking: -6px;
@@ -370,9 +370,9 @@
   --type-marquee.numeral-size: 300px;
   --type-marquee.numeral-line: 302px;
   --type-marquee.numeral-tracking: -19.5px;
-  --type-phone-marquee.numeral-size: 250px;
-  --type-phone-marquee.numeral-line: 252px;
-  --type-phone-marquee.numeral-tracking: -16.3px;
+  --type-phone-marquee.numeral-size: 170px;
+  --type-phone-marquee.numeral-line: 172px;
+  --type-phone-marquee.numeral-tracking: -11px;
   --type-marquee.title-cut: "curated-fraunces-600-opsz44";
   --type-marquee.title-size: 42px;
   --type-marquee.title-line: 46px;

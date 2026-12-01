@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.cover_families import CoverFamily
 from app.curated.contracts.desk_records import DeskRecord, FormatSpec
+from app.curated.contracts.faces import FACE_ROLES, Faces
 from app.curated.contracts.release_batches import ReleaseRules
 from app.curated.contracts.style import (
     Block,
@@ -56,7 +57,16 @@ def magazine_style() -> Style:
                 line_px=24,
             )
         ],
-        fonts={"Newsreader": Font(file="newsreader-regular.woff2", metrics_id="newsreader-400")},
+        # C3/amendment 31: a style states a house cut for every face role, and a cut may
+        # fill only the roles its row declares. One cut fills them all in the smallest style.
+        fonts={
+            "Newsreader": Font(
+                file="newsreader-regular.woff2",
+                metrics_id="newsreader-400",
+                roles=FACE_ROLES,
+            )
+        },
+        faces=Faces(roles={"house": dict.fromkeys(FACE_ROLES, "Newsreader")}),
         types={"body": TypeSpec(cut="Newsreader", size_px=15, line_px=24)},
         tokens=Tokens(colours={"ink": "#1b221f"}, spacing_px=[6, 12, 24, 48]),
         body_cut=HOUSE_RULE,

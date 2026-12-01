@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Annotated, Literal, Self
+from typing import Literal, Self
 
-from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
+from pydantic import Field, RootModel, ValidationInfo, model_validator
 
 from .blocks import BodyBlock
 from .common import CODE, CuratedModel, HexColour, InkSource, JsonScalar, Px, Reason, Tone
@@ -451,8 +451,3 @@ def form_routes_with_known_tokens(
                     f"form route {route.route_id} names unknown {field} token {token_id!r}"
                 )
     return routes
-
-
-type ValidatedFormRoutes = Annotated[
-    tuple[FormRoute, ...], AfterValidator(form_routes_with_known_tokens)
-]

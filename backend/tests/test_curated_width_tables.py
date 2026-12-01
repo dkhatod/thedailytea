@@ -140,20 +140,49 @@ def test_the_conventions_table_measures_an_emoji_and_a_cjk_ideograph() -> None:
         assert run[2] == wide["upem"], f"U+{codepoint:04X} is not one em wide"
 
 
+#: The kana a Japanese title sets: the gojuon in both scripts. A cut whose id names the
+#: `kana` coverage (`typeset/coverage.py`) is the native title's face, so its alphabet is
+#: printable ASCII and these kana — never the curls and accents of an English sentence.
+GOJUON = (
+    "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"
+    + (
+        "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン"
+    )
+)
+KANA_CHARACTERS = "".join(chr(cp) for cp in range(0x20, 0x7F)) + GOJUON
+
+
 def test_each_table_covers_what_the_paper_prints() -> None:
-    """A character with no advance would be measured as zero, not printed."""
+    """A character with no advance would be measured as zero, not printed.
+
+    The alphabet is the cut's own: a `latin` cut sets every character the page kit prints,
+    and a `-kana-` cut (the native title's face, `typeset/coverage.py`) sets printable
+    ASCII and the gojuon. The letters an English page prints must be in the house and the
+    movement's latin cuts, which the first branch holds every one of them to.
+    """
     for cut, table in file_tables().items():
+        wanted = KANA_CHARACTERS if "-kana-" in cut else PAPER_CHARACTERS
         advances = table["advances"]
-        missing = [ch for ch in PAPER_CHARACTERS if str(ord(ch)) not in advances]
+        missing = [ch for ch in wanted if str(ord(ch)) not in advances]
         assert not missing, f"cut {cut} cannot be measured for {missing}"
 
 
 def test_advances_are_font_units_not_thousandths_of_an_em() -> None:
-    """A space is a fifth of an em in both faces; in thousandths it would be half that."""
+    """A space is about a fifth of an em in every face; in thousandths it would be half.
+
+    The band is measured, not guessed: the nine cuts state a space of 0.164 em (the
+    masthead cut at opsz 96) to 0.258 em (the mincho's ideographic cell), and the em
+    itself is the font's own — 2000 units for the house faces, 1000 for Archivo Narrow
+    and Shippori Mincho. A table divided by a thousand sits at 0.10-0.13 and fails the
+    floor, which is the drift this test exists for.
+    """
     for cut, table in file_tables().items():
         upem = table["upem"]
-        assert upem == 2000, f"cut {cut} has an unexpected upem"
-        assert table["advances"]["32"] > upem / 8, f"cut {cut} is not in font units"
+        space = table["advances"]["32"]
+        assert upem >= 1000, f"cut {cut} states no whole em in font units"
+        assert upem / 8 < space < upem / 3, (
+            f"cut {cut}: a space of {space}/{upem} units is not a font-unit advance"
+        )
 
 
 def test_the_masthead_cut_is_the_tighter_optical_size() -> None:
