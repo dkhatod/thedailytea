@@ -39,33 +39,105 @@ function html(data: object, form: object | null = null): string {
 	}).body.replace(/\s+/g, ' ');
 }
 
-const welcome = { stage: 'welcome', paper: PAPER, sources: [SOURCE], catalog: CATALOG };
+const OWN: Source = { ...SOURCE, id: 's-2', alias: 'hn', name: 'Hacker News', feed_url: 'https://hnrss.org/frontpage' };
+const SCHEDULE = { days: [1, 2, 3, 4, 5], time: '07:00', timezone: 'America/New_York', next_compose_at: '2026-12-02T12:00:00Z' };
+const PLACES = {
+	sources: { key: 'sources', label: 'Sources', number: 1, total: 3, back: null, next: 'delivery' },
+	delivery: { key: 'delivery', label: 'Delivery', number: 2, total: 3, back: 'sources', next: 'review' },
+	review: { key: 'review', label: 'Review', number: 3, total: 3, back: 'delivery', next: null }
+} as const;
+
+function step(key: keyof typeof PLACES, over: object = {}) {
+	return {
+		stage: 'welcome',
+		step: key,
+		place: PLACES[key],
+		paper: PAPER,
+		sources: [SOURCE],
+		schedule: SCHEDULE,
+		catalog: CATALOG,
+		plugins: [],
+		providers: null,
+		connections: null,
+		notice: null,
+		setupPlugin: null,
+		setupLink: '',
+		...over
+	};
+}
 
 describe('setup, before the first edition', () => {
-	it('shows the default paper with its sources already listed', () => {
-		const body = html(welcome);
-		expect(body).toContain('Ada Daily Tea');
+	it('opens on the sources step, numbered honestly', () => {
+		const body = html(step('sources'));
+		expect(body).toContain('Setting up Ada Daily Tea · Step 1 of 3');
+		expect(body).toContain('Pick what goes in your paper');
+		expect(body).toContain('aria-current="step"');
+	});
+
+	it('shows each starter as a card that says what it is', () => {
+		const body = html(step('sources'));
 		expect(body).toContain('Platformer');
-		expect(body).toContain('platformer.news');
+		expect(body).toContain('Substack newsletter · platformer.news');
+		expect(body).toContain('Technology and the platforms that shape it.');
+		expect(body).toContain('action="?step=sources&amp;/removeSource"');
 	});
 
-	it('lets the reader add and remove sources, and fetch one now', () => {
-		const body = html(welcome);
-		expect(body).toContain('action="?/addSource"');
-		expect(body).toContain('action="?/removeSource"');
-		expect(body).toContain('action="?/fetchNow"');
+	it('offers a removed starter back, and lists sources the reader added', () => {
+		const body = html(step('sources', { sources: [OWN] }));
+		expect(body).toContain('Add back');
+		expect(body).toContain('Hacker News');
+		expect(body).toContain('Added by you');
+		expect(body).toContain('Your paper has 1 source.');
+	});
+
+	it('has none of the source manager’s tools', () => {
+		const body = html(step('sources'));
+		expect(body).not.toContain('action="?/fetchNow"');
+		expect(body).not.toContain('Not fetched');
+		expect(body).not.toContain('href="/sources"');
+	});
+
+	it('takes a pasted link that comes back to this step', () => {
+		const body = html(step('sources'));
 		expect(body).toContain('Paste a link');
+		expect(body).toContain('name="return_to" value="/onboarding?step=sources"');
 	});
 
-	it('builds the first edition from a single button', () => {
-		const body = html(welcome);
-		expect(body).toContain('action="?/createPaper"');
-		expect(body).toContain('Create my paper');
-		expect(body).toContain('href="/sources"');
+	it('says plainly when the paper has no sources yet', () => {
+		expect(html(step('sources', { sources: [] }))).toContain('Your paper has no sources yet.');
+	});
+
+	it('asks when the paper arrives, with the signup timezone shown and not asked again', () => {
+		const body = html(step('delivery'));
+		expect(body).toContain('When should it arrive?');
+		expect(body).toContain('action="?step=delivery&amp;/saveDelivery"');
+		expect(body).toContain('value="07:00"');
+		expect(body).toContain('America/New_York');
+		expect(body).not.toContain('<select');
+		// Weekdays start checked, the weekend does not.
+		expect(body.match(/name="day" value="\d" checked/g)?.length).toBe(5);
+	});
+
+	it('reviews what the paper will be made from, with a way back to each', () => {
+		const body = html(step('review'));
+		expect(body).toContain('Ready to make your first paper');
+		expect(body).toContain('Weekdays at 7:00 AM');
+		expect(body).toContain('href="/onboarding?step=sources"');
+		expect(body).toContain('href="/onboarding?step=delivery"');
+		expect(body).toContain('Make my paper');
+		expect(body).not.toContain('Skip setup');
+	});
+
+	it('lets every other step skip straight to the paper', () => {
+		for (const key of ['sources', 'delivery'] as const) {
+			const body = html(step(key));
+			expect(body).toContain('Skip setup and make my paper');
+			expect(body).toContain(`action="?step=${key}&amp;/createPaper"`);
+		}
 	});
 
 	it('says so when the first edition could not be started', () => {
-		const body = html(welcome, { action: 'createPaper', message: 'Try again soon.' });
+		const body = html(step('review'), { action: 'createPaper', message: 'Try again soon.' });
 		expect(body).toContain('Try again soon.');
 	});
 

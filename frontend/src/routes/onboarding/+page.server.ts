@@ -1,8 +1,14 @@
 /**
- * Setup: the default paper, already made, with its starter sources followed.
- * The user adds or removes sources as they please (the shared source manager),
- * then builds the first edition. `GET /v1/onboarding/paper` prepares the paper
- * and is safe to open again; `POST /v1/onboarding` builds the edition.
+ * Setup (issue 109): three short steps over the real paper, then the build.
+ *
+ * - `?step=sources`: the six starters as readable cards (keep or remove), plus
+ *   adding your own (a pasted link, a plugin's setup card, Connect Spotify).
+ * - `?step=delivery`: the days and time the paper arrives.
+ * - `?step=review`: a summary, then "Make my paper".
+ *
+ * `GET /v1/onboarding/paper` prepares the paper (starters followed once) and is
+ * safe to open again; `POST /v1/onboarding` builds the first edition, and is
+ * also what "Skip setup" does. Every action here returns to its own step.
  */
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
@@ -10,7 +16,17 @@ import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
 import { sceneFor } from '../../lib/onboarding/work';
-import type { PluginOut, Source, StarterSource } from '../../lib/paper/types';
+import { stepFrom, stepPath, stepPlace } from '../../lib/onboarding/steps';
+import { connectionActions } from '../../lib/server/connectionActions';
+import { noticeFromQuery } from '../../lib/paper/connections';
+import { parseScheduleForm, type PaperSchedule } from '../../lib/paper/schedule';
+import type {
+	Connection,
+	PluginOut,
+	ProviderStatus,
+	Source,
+	StarterSource
+} from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
@@ -53,23 +69,42 @@ export const load: PageServerLoad = async (event) => {
 			if (paper.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
 		}
-		const [sources, catalog, plugins] = await Promise.all([
-			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
+		const id = paper.data.profile_id;
+		const step = stepFrom(event.url.searchParams.get('step'));
+		const [sources, schedule, catalog, plugins, providers, connections] = await Promise.all([
+			apiFetch<Source[]>(event, `/v1/profiles/${id}/sources`),
+			apiFetch<PaperSchedule>(event, `/v1/profiles/${id}/schedule`),
 			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
-			apiFetch<PluginOut[]>(event, '/v1/plugins')
+			apiFetch<PluginOut[]>(event, '/v1/plugins'),
+			apiFetch<ProviderStatus[]>(event, '/v1/connections/providers'),
+			apiFetch<Connection[]>(event, '/v1/connections')
 		]);
 		if (!sources.ok) {
 			if (sources.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(sources.code), ...NO_PAPER };
 		}
+		const loadedPlugins = plugins.ok ? plugins.data : [];
+		// A pasted YouTube, Google News, AllEvents or AniList link (or an Add on a
+		// platform) opens that plugin's setup card here, inside the step.
+		const setupId = step === 'sources' ? event.url.searchParams.get('setup') : null;
 		return {
 			stage: 'welcome' as const,
-			paper: { id: paper.data.profile_id, name: paper.data.name },
+			step,
+			place: stepPlace(step),
+			paper: { id, name: paper.data.name },
 			sources: sources.data,
+			// The schedule is shown on two steps; without it the review says less.
+			schedule: schedule.ok ? schedule.data : null,
 			// Suggestions are a convenience: without them the field still takes a link.
 			catalog: catalog.ok ? catalog.data : [],
 			// The configured-plugin cards; without them the field still works.
-			plugins: plugins.ok ? plugins.data : []
+			plugins: loadedPlugins,
+			// Connect Spotify sits in the sources step; null means "could not be read".
+			providers: providers.ok ? providers.data : null,
+			connections: connections.ok ? connections.data : null,
+			notice: noticeFromQuery(event.url.searchParams),
+			setupPlugin: setupId ? (loadedPlugins.find((plugin) => plugin.id === setupId) ?? null) : null,
+			setupLink: event.url.searchParams.get('link') ?? ''
 		};
 	}
 	if (!profileId || !PROFILE_ID.test(profileId) || !jobId || !/^\d{1,12}$/.test(jobId)) {
@@ -154,6 +189,32 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	...sourceActions,
+	...connectionActions,
+
+	/** The delivery step: the days and time, saved on the paper, then the review. */
+	saveDelivery: async (event) => {
+		const form = await event.request.formData();
+		const profileId = String(form.get('profile_id') ?? '');
+		if (!PROFILE_ID.test(profileId)) {
+			return fail(400, { action: 'saveDelivery' as const, message: 'That paper is not valid.' });
+		}
+		const schedule = parseScheduleForm(form);
+		if (!schedule.ok) {
+			return fail(400, { action: 'saveDelivery' as const, message: schedule.message });
+		}
+		const saved = await apiFetch<PaperSchedule>(event, `/v1/profiles/${profileId}/schedule`, {
+			method: 'PUT',
+			body: { days: schedule.days, time: schedule.time }
+		});
+		if (!saved.ok) {
+			if (saved.status === 401) redirect(303, '/login');
+			return fail(saved.status >= 500 ? 502 : saved.status, {
+				action: 'saveDelivery' as const,
+				message: messageFor(saved.code)
+			});
+		}
+		redirect(303, stepPath('review'));
+	},
 
 	createPaper: async (event) => {
 		const result = await apiFetch<OnboardingCreated>(event, '/v1/onboarding', {
