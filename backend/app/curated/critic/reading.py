@@ -26,7 +26,7 @@ from app.curated.contracts.page_plan import PagePlan, Primitive
 from app.curated.contracts.style import Style
 
 #: The groups that print an item as a row: a rundown row and a Coming up row alike.
-ROW_GROUPS = frozenset({"rundown", "end"})
+ROW_GROUPS = frozenset({"rundown", "end", "more"})
 
 #: The group that prints an item as one line beside its feature (page kit §5, pairing).
 PAIRING_GROUP = "pairing"
