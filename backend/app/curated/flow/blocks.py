@@ -229,6 +229,8 @@ class BlockContext:
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
     omit_empty_deck_gap: bool = False
     """The lead's optional deck is absent rather than an empty element."""
+    frame_id: str = "a4"
+    """Which frame this render draws: a row's frame cells (padding, glue) resolve on it."""
     entry_index: int = 0
     """Which entry this subtree prints: set by the row that states `entry: N`."""
     entry_scope: Callable[[int], tuple[Slots, Picture | None]] | None = None

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.block_language import RegionHeight
 from app.curated.contracts.common import Reason
+from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
@@ -259,15 +260,17 @@ def _resolved(primitive: StylePrimitive, frame_id: str) -> StylePrimitive:
     """The row with its frame cells resolved, so the one compiler reads plain numbers."""
     update: dict[str, object] = {}
     if isinstance(primitive.pad_px, dict):
-        update["pad_px"] = pads_of(primitive, frame_id)
+        update["pad_px"] = primitive.pads_for(frame_id)
     if isinstance(primitive.glue, dict):
-        update["glue"] = primitive.glue.get(frame_id, primitive.glue.get("a4"))
+        update["glue"] = primitive.glue_for(frame_id)
     if primitive.children:
         update["children"] = [_resolved(child, frame_id) for child in primitive.children]
     return primitive.model_copy(update=update) if update else primitive
 
 
-def _scoped(scene: Scene, values_for: Callable[[int], Slots], index: int) -> tuple[Slots, object]:
+def _scoped(
+    scene: Scene, values_for: Callable[[int], Slots], index: int
+) -> tuple[Slots, Picture | None]:
     """The words and the picture the i-th entry prints; past the list, the last entry."""
     if not scene.rows:
         return values_for(index), None
@@ -304,6 +307,7 @@ def _region_parts(
         ctx = BlockContext(
             values=values,
             picture=picture,
+            frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,
             entry_scope=lambda index: _scoped(scene, values_for, index),
         )
@@ -328,22 +332,14 @@ def _inner(
 
 
 def pads_of(primitive: StylePrimitive, frame_id: str) -> tuple[int, int, int, int]:
-    """The padding this frame uses: the row's own tuple, or its cell for this frame."""
-    pads = primitive.pad_px
-    if isinstance(pads, dict):
-        return pads.get(frame_id, pads.get("a4", (0, 0, 0, 0)))  # type: ignore[return-value]
-    return pads
+    """The padding this frame uses, resolved once by the row's own contract."""
+    return primitive.pads_for(frame_id)
 
 
 def glue_of(primitive: StylePrimitive, frame_id: str) -> int:
     """The space a row states above itself, for this frame."""
-    glue = primitive.glue
-    if glue is None:
-        return 0
-    if isinstance(glue, dict):
-        chosen = glue.get(frame_id, glue.get("a4"))
-        return chosen.ideal_px if chosen is not None else 0
-    return glue.ideal_px
+    glue = primitive.glue_for(frame_id)
+    return glue.ideal_px if glue is not None else 0
 
 
 def _clamp(px: int, height: RegionHeight) -> int:

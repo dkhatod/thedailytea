@@ -240,7 +240,26 @@ class Primitive(CuratedModel):
                 raise ValueError("a repeat states what it walks")
             if len(self.children) != 1:
                 raise ValueError("a repeat places one block, once per item")
+        for cell in (
+            [self.pad_px] if isinstance(self.pad_px, tuple) else list(self.pad_px.values())
+        ):
+            if cell and len(cell) != 4:
+                raise ValueError("a pad_px states top, right, bottom and left")
         return self
+
+    def pads_for(self, frame_id: str) -> tuple[int, int, int, int]:
+        """This row's padding for one frame: four ints, or none (the field is validated)."""
+        if isinstance(self.pad_px, dict):
+            cell = self.pad_px.get(frame_id, self.pad_px.get("a4", (0, 0, 0, 0)))
+            return (cell[0], cell[1], cell[2], cell[3]) if cell else (0, 0, 0, 0)
+        cell = self.pad_px
+        return (cell[0], cell[1], cell[2], cell[3]) if cell else (0, 0, 0, 0)
+
+    def glue_for(self, frame_id: str) -> Glue | None:
+        """The space this row states above itself for one frame: a cell, or one value."""
+        if isinstance(self.glue, dict):
+            return self.glue.get(frame_id, self.glue.get("a4"))
+        return self.glue
 
     def _validate_layer(self) -> Self:
         """One layer, one picture mass: two pictures or two sources are refused."""

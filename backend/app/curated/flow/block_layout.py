@@ -119,7 +119,7 @@ def _place(
             ctx = replace(
                 ctx, values=values, picture=picture or ctx.picture, entry_index=primitive.entry
             )
-        glue = _glue(primitive)
+        glue = _glue(primitive, ctx.frame_id)
         overlay = primitive.type == "layer" and not any(
             one.type == "picture" for one in primitive.children
         )
@@ -166,7 +166,7 @@ def _padded(
     findings: list[Reason],
 ) -> tuple[list[Part], int]:
     """A branch's children, measured in the branch's own box inset by its padding."""
-    top, right, bottom, left = primitive.pad_px
+    top, right, bottom, left = primitive.pads_for(ctx.frame_id)
     inner_w = max(0, w_px - left - right)
     inner_x, inner_y = x_px + left, y_px + top
     if primitive.type == "row":
@@ -399,6 +399,7 @@ def _opened(parts: Sequence[Part]) -> list[Part]:
     return [replace(part, y_px=part.y_px - drop) for part in rest]
 
 
-def _glue(primitive: StylePrimitive) -> int:
-    """The space the style puts above a part."""
-    return primitive.glue.ideal_px if primitive.glue is not None else 0
+def _glue(primitive: StylePrimitive, frame_id: str = "a4") -> int:
+    """The space the style puts above a part, for one frame."""
+    glue = primitive.glue_for(frame_id)
+    return glue.ideal_px if glue is not None else 0

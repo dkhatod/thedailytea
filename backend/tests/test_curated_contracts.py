@@ -685,3 +685,16 @@ def test_a_repeat_states_what_it_walks_and_holds_one_cell_block() -> None:
                 ],
             }
         )
+
+
+@pytest.mark.parametrize("pads", ["12", [1, 2], [1, 2, 3], [1, 2, 3, "4"], {"a4": [1, 2]}])
+def test_a_row_states_four_integer_pads_or_none(pads: object) -> None:
+    """A page row's padding is four whole pixels: a string or a short tuple never loads.
+
+    The compiler reads pads as numbers, so the contract proves they are numbers once, at
+    load, with a clear error instead of an arithmetic failure three stages later.
+    """
+    with pytest.raises(ValidationError):
+        StylePrimitive.model_validate(
+            {"type": "stack", "pad_px": pads, "children": [{"type": "text", "style": "title"}]}
+        )
