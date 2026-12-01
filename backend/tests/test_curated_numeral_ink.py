@@ -7,6 +7,8 @@ own effect step, so a rule that only looks right in the model fails here.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
@@ -235,3 +237,85 @@ def test_a_bright_fill_keeps_the_art_and_states_its_edge() -> None:
     assert cut.form.fill_fallback.edge_px > 0
     assert cut.form.fill_reason is not None
     assert cut.form.fill_reason.code == "numeral.art_contrast"
+
+
+def test_every_printed_numeral_and_masthead_shows_ink_on_a_stock_page() -> None:
+    """The falsifier for the L2.3 regression: the page's name and its numerals show ink.
+
+    On 2d7ba6f2 the diptych printed a numeral whose tone was `ink` on a dark stock page —
+    an invisible numeral — while the plan bytes were otherwise identical, so only an ink
+    rule catches it. This is the plan-level stand-in for the pixel sample: every numeral
+    and masthead a composed diptych prints states non-empty words and a tone whose
+    palette colour clears 3:1 against the page's stock.
+    """
+    from app.curated.contracts.common import contrast_ratio
+    from app.curated.flow.plan import palette_for_look
+    from tests.test_curated_anime_look import _compose
+
+    look = STYLE.look("watch")
+    assert look is not None
+    page_palette = palette_for_look(STYLE, look)
+    plans = _compose()
+    for frame in ("a4", "phone"):
+        page = plans.page_plans[frame].pages[0]
+        marks = [one for one in page.primitives if one.role in ("numeral", "masthead")]
+        assert marks, frame
+        for one in marks:
+            assert one.lines and any(line.text.strip() for line in one.lines), (
+                f"{frame}: a {one.role} prints no words"
+            )
+            ink = page_palette.chalk if one.tone in ("chalk", "paper") else page_palette.ink
+            assert contrast_ratio(ink, page_palette.stock) >= 3.0, (
+                f"{frame}: the {one.role} prints {one.tone} — invisible ink on the stock"
+            )
+
+
+def test_the_diptych_shape_states_a_light_tone_on_its_numerals() -> None:
+    """A numeral row states its ink in data; on 2d7ba6f2 it stated none.
+
+    Without a tone the type role's default wins (`body` → `ink`), which on the watch
+    page's dark stock is an invisible numeral — the bug the pixel sample found.
+    """
+    import json
+    from pathlib import Path
+
+    blocks = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/blocks.json"
+        ).read_text()
+    )
+    shape = blocks["blocks"]["watch.diptych"]["primitives"][0]
+
+    def walk(rows: list[dict]) -> list[dict]:
+        out: list[dict] = []
+        for row in rows:
+            out.append(row)
+            out.extend(walk(row.get("children", [])))
+        return out
+
+    numerals = [one for one in walk(shape["children"]) if one.get("style") == "diptych.numeral"]
+    assert len(numerals) == 2, numerals
+    for row in numerals:
+        assert row.get("tone") in ("chalk", "paper"), row
+
+
+def test_the_diptych_masthead_is_a_sibling_of_the_plate_row() -> None:
+    """The overlay rule the regression broke: words stand beside the plates, never inside.
+
+    A masthead nested in a plate's layer is drawn inside the picture's box by the reader
+    (it vanished on phone); a sibling row after the plates draws it on the page itself.
+    """
+    import json
+
+    blocks = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/blocks.json"
+        ).read_text()
+    )
+    shape = blocks["blocks"]["watch.diptych"]["primitives"][0]
+    figure = next(one for one in shape["children"] if one["id"] == "figure")
+    kinds = [one["type"] for one in figure["children"]]
+    assert kinds == ["row", "layer"], kinds
+    for half in figure["children"][0]["children"]:
+        for child in half["children"]:
+            assert child["type"] == "picture", f"a plate's layer holds a {child['type']}"

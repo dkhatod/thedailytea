@@ -243,9 +243,14 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
             changes["group_id"] = drawn.group_id.replace(
                 "{entry}", entry.series_id or entry.entry_id
             )
-    if drawn.slot is None and scene.slot in ("lead", "follower", "index"):
+    if (
+        drawn.slot is None
+        and scene.slot in ("lead", "follower", "index")
+        and drawn.role not in ("ground", "rule")
+    ):
         # The shape's rows are the page's lead (or the band it draws); the drawers said
-        # this in a call argument, the composition states it once on its scene.
+        # this in a call argument, the composition states it once on its scene. A ground
+        # states no slot: its scrim side comes from the page's own palette.
         changes["slot"] = scene.slot
     return [drawn.model_copy(update=changes) if changes else drawn]
 

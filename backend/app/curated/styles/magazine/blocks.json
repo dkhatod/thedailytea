@@ -3810,17 +3810,6 @@
                             "left",
                             "bottom"
                           ]
-                        },
-                        {
-                          "type": "stack",
-                          "children": [
-                            {
-                              "type": "text",
-                              "style": "diptych.masthead",
-                              "text": "{label.paper.name}",
-                              "tone": "chalk"
-                            }
-                          ]
                         }
                       ]
                     },
@@ -3854,6 +3843,32 @@
                           ]
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "type": "layer",
+                  "source": "entry.picture",
+                  "pad_px": {
+                    "a4": [
+                      18,
+                      441,
+                      0,
+                      36
+                    ],
+                    "phone": [
+                      18,
+                      219,
+                      0,
+                      16
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "diptych.masthead",
+                      "text": "{label.paper.name}",
+                      "tone": "chalk"
                     }
                   ]
                 }
@@ -3897,6 +3912,7 @@
                           "type": "text",
                           "style": "diptych.numeral",
                           "text": "{entry.episode}",
+                          "tone": "chalk",
                           "group": "franchise:{entry}:numeral",
                           "effects": [
                             "numeral.clip"
@@ -3916,6 +3932,7 @@
                           "type": "text",
                           "style": "diptych.numeral",
                           "text": "{entry.episode}",
+                          "tone": "chalk",
                           "group": "franchise:{entry}:numeral",
                           "effects": [
                             "numeral.clip"
