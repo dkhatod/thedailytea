@@ -118,8 +118,8 @@ def _subject_box_of(picture: dict[str, Any]) -> tuple[float, float, float, float
 def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget | None) -> None:
     """State the picture's subject, when the run may spend one pass and the model is here.
 
-    The mask goes on the payload with the box and the coverage; `facts.pictures.sized` lifts all
-    three into the typed slot, so a page reads one fact family as it does every other.
+    The fact goes where a reader reads it (`_place`): a page reads one fact family, and the
+    mask, the box and the coverage arrive as the record's own `subject`.
     """
     from app.core.subject_mask import available, subject_of
 
@@ -128,7 +128,42 @@ def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget
     subject = subject_of(body)
     if subject is None:
         return
-    picture["subject"] = {
+    _place(picture, "subject", _subject_payload(subject))
+
+
+def state_poster_facts(picture: dict[str, Any], body: bytes) -> bool:
+    """State what is *in* the picture — its figure and its burned-in lettering — on a payload.
+
+    A payload decoded before these two facts existed states the pixels and neither fact, and a
+    decode is the licensed path to the bytes: this is the same measure the decode runs, for the
+    payloads that already have their other numbers (`core/subject_mask`, `core/picture_text`,
+    BRIEF-FX3 §2). It writes nothing it did not measure: a frame the model reads as no figure
+    states no subject, and the lettering is stated even when it is empty, so a reader can tell
+    "measured, nothing burned in" from "nobody looked".
+
+    Returns whether anything was stated, so a caller can say what it spent.
+    """
+    from app.core.picture_text import boxes_in
+    from app.core.subject_mask import available, subject_of
+    from app.core.text_detect import available as text_available
+
+    stated = False
+    if text_available():
+        # An empty tuple is a measurement here, not a silence: the key's presence is the record
+        # that the detector ran on this file.
+        _place(picture, "baked_text", [list(box) for box in boxes_in(body)])
+        stated = True
+    if available():
+        subject = subject_of(body)
+        if subject is not None:
+            _place(picture, "subject", _subject_payload(subject))
+            stated = True
+    return stated
+
+
+def _subject_payload(subject: Any) -> dict[str, Any]:
+    """One measured subject as the payload spells it: the box, the coverage, the mask."""
+    return {
         "box": list(subject.box),
         "coverage": subject.coverage,
         "mask": subject.mask,
@@ -138,3 +173,19 @@ def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget
         "count": len(subject.figures),
         "source": "subject.mask.u2netp",
     }
+
+
+def _place(picture: dict[str, Any], fact: str, value: Any) -> None:
+    """State one measured fact where `facts.pictures.sized` reads it, and only there.
+
+    A payload that carries the whole record (`picture_facts`) is read from that record alone: a
+    flat key beside it is shadowed, which is how the subject pass left no readable subject on
+    every decoded picture (measured 0 of 10 445, BRIEF-FX3 §2). So the record is written when the
+    payload states one with a capacity, and the flat key when the payload is older than the record.
+    """
+    facts = picture.get("picture_facts")
+    capacity = facts.get("capacity") if isinstance(facts, dict) else None
+    if isinstance(capacity, dict):
+        capacity[fact] = value
+        return
+    picture[fact] = value
