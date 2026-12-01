@@ -836,6 +836,28 @@ list above after the first real mornings. Where they differ, they win.
     marquee) with the other aired shows as koma cells below (colour fields, large numerals). What
     airs before the next paper, today included, prints as a small timed strip. A show with no
     episode in either window does not print.
+  - *Watching is the paper's cinema (approved 30 November 2026).* Watching is a section; anime,
+    each video category and later TV and films are its subsections, and each subsection chooses
+    from a family of shapes by its own material while sharing building blocks (the poster, the koma
+    cell, the filmstrip, the timed strip). The stock is dark and the paper's own type steps back.
+    The day's hero show is a poster: key art full bleed, cropped to its measured subject, the title
+    on the art's measured quiet region, the episode numeral as type filled with the art crossing its
+    foot, the page tinted by the show's palette; with the masthead removed it still holds as a print.
+    The other aired shows are koma cells: a colour field from each show's palette, the art cropped to
+    its subject, a large numeral, the title; a premiere, a finale or a whole-season drop earns a
+    double cell. A video prints as a cinema frame at full size with a fine play mark in the section's
+    colour, its length set like a film credit and its channel as the studio; several videos of one
+    channel or topic run as a filmstrip, and the strongest still of a group gets the large frame. A
+    thumbnail with text or a face baked in is framed as an object or cropped to its clean part, never
+    written on and never larger than the paper's headline. Watching runs as a programme: the poster,
+    the koma wall, then what airs before the next paper. One show is a poster; two, a diptych; three
+    to five, a poster with koma cells; six or more, a koma wall on the next page; a premiere opens
+    like an opening night; a finale is a black page with one still and the final episode's number;
+    a whole season released at once runs as a filmstrip.
+  - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
+    so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
+    is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
+    engine could not draw it.
   - *Sunday.* Sunday is the weekly magazine: a longer main, the week in review, and one calendar
     of the coming week. The calendar holds the reader's episodes and premieres always, and local
     events ranked by interest; each day carries as many as stay beautiful and legible (about one to
