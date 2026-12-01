@@ -107,3 +107,26 @@ No contract field changed for that one.
   the paper's other sources on the same platform* (`build_facts(version, siblings=…)`), which
   the compose service fills from its source list. No site is named in code; a programme of
   another organisation ("The Gray Area") keeps its name.
+
+## Amendment 05 (2026-12-01, proposed by the picture lane, set 10): a local detector states the lettering
+
+`PictureCapacity.baked_text` was measured by a hand stroke rule (rows whose edge response stood
+above the frame's median). It was precise and blind: on a 28-picture labelled set it found 12 of the
+27 boxes that matter, and it missed the named case the poster study opened with, the title drawn on
+busy key art.
+
+- **The measure is a model.** PP-OCR's DB text detector (mobile `ch_PP-OCRv4` detection weights,
+  4 745 517 B, Apache-2.0) runs through onnxruntime on the CPU at 736 px long side: 16 ms a picture,
+  66 ms to load, ~180 MB of working memory. Detection only — no recognition model ships, because a
+  box is a place a crop must clear and never a claim about the words. It is committed beside
+  `u2netp.onnx` and `realesr-general-x4v3.onnx` for the same reason: a decode stays offline.
+- **The DB post-process is re-implemented in numpy**, because this tree holds no cv2, no scipy and
+  no pyclipper: run-based union-find components and a box unclip by area/perimeter.
+- **The fact does not change.** `baked_text` is the same tuple of boxes, the same cap of 8, the same
+  "empty means no lettering measured". Consumers read better boxes and nothing else.
+- **Measured** on the labelled set: 27 of 27 boxes that matter found uncapped, 24 of 27 under the
+  contract's 8-box cap (all three misses on one departures board, whose rows are a texture rather
+  than a title), and no false box among the mattering detections. The hand measure's numbers sit
+  beside them in `docs/picture-facts.md` §7.
+- **Known limitation:** a large soft shape on a perfectly flat gradient can be read as a region of
+  strokes. Measured on one synthetic plate; no photograph in the labelled set did it.
