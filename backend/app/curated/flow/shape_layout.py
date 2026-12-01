@@ -233,11 +233,21 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
         entry=entry,
         token=_token(scene),
     )
-    if drawn.type == "picture" and drawn.picture_item_id is None and entry is not None:
-        # The row's own entry owns the picture it draws, so the desk's list knows this
-        # show's art is already on the page and never prints it twice.
-        drawn = drawn.model_copy(update={"picture_item_id": entry.entry_id})
-    return [drawn]
+    changes: dict[str, object] = {}
+    if entry is not None:
+        if drawn.picture_item_id is None and drawn.type == "picture":
+            # The row's own entry owns the picture it draws, so the desk's list knows this
+            # show's art is already on the page and never prints it twice.
+            changes["picture_item_id"] = entry.entry_id
+        if drawn.group_id is not None and "{entry}" in drawn.group_id:
+            changes["group_id"] = drawn.group_id.replace(
+                "{entry}", entry.series_id or entry.entry_id
+            )
+    if drawn.slot is None and scene.slot in ("lead", "follower", "index"):
+        # The shape's rows are the page's lead (or the band it draws); the drawers said
+        # this in a call argument, the composition states it once on its scene.
+        changes["slot"] = scene.slot
+    return [drawn.model_copy(update=changes) if changes else drawn]
 
 
 def _resolved(primitive: StylePrimitive, frame_id: str) -> StylePrimitive:

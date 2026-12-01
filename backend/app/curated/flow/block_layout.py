@@ -118,7 +118,12 @@ def _place(
             values, picture = ctx.entry_scope(primitive.entry)
             ctx = replace(ctx, values=values, picture=picture or ctx.picture)
         glue = _glue(primitive)
-        top = y_px + advance + glue
+        overlay = primitive.type == "layer" and not any(
+            one.type == "picture" for one in primitive.children
+        )
+        # An overlay stands at its box's top, after the siblings it stands over: a page
+        # shape's masthead is drawn last on the plate it names, never a row of its own.
+        top = (y_px if overlay else y_px + advance) + glue
         if primitive.type in ("stack", "row", "flow", "layer") and primitive.pad_px:
             # A padded branch insets its children's box and keeps its own: a page's margin
             # inside its row, an overlay's stack inset from the plate it stands on.

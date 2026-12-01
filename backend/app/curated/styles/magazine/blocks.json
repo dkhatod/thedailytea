@@ -3797,6 +3797,7 @@
                           "picture_role": "ground",
                           "scale_step": 0,
                           "crop": 0,
+                          "group": "franchise:{entry}",
                           "effects": [
                             "bleed"
                           ],
@@ -3808,17 +3809,6 @@
                             "top",
                             "left",
                             "bottom"
-                          ]
-                        },
-                        {
-                          "type": "stack",
-                          "children": [
-                            {
-                              "type": "text",
-                              "style": "diptych.masthead",
-                              "text": "{label.paper.name}",
-                              "tone": "chalk"
-                            }
                           ]
                         }
                       ]
@@ -3838,6 +3828,7 @@
                           "picture_role": "ground",
                           "scale_step": 0,
                           "crop": 0,
+                          "group": "franchise:{entry}",
                           "effects": [
                             "bleed"
                           ],
@@ -3852,6 +3843,32 @@
                           ]
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "type": "layer",
+                  "source": "entry.picture",
+                  "pad_px": {
+                    "a4": [
+                      18,
+                      44,
+                      0,
+                      36
+                    ],
+                    "phone": [
+                      18,
+                      24,
+                      0,
+                      16
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "diptych.masthead",
+                      "text": "{label.paper.name}",
+                      "tone": "chalk"
                     }
                   ]
                 }
@@ -3895,6 +3912,7 @@
                           "type": "text",
                           "style": "diptych.numeral",
                           "text": "{entry.episode}",
+                          "group": "franchise:{entry}:numeral",
                           "effects": [
                             "numeral.clip"
                           ]
@@ -3913,6 +3931,7 @@
                           "type": "text",
                           "style": "diptych.numeral",
                           "text": "{entry.episode}",
+                          "group": "franchise:{entry}:numeral",
                           "effects": [
                             "numeral.clip"
                           ]
@@ -3961,13 +3980,15 @@
                           "type": "text",
                           "style": "diptych.title",
                           "text": "{entry.series}",
-                          "tone": "chalk"
+                          "tone": "chalk",
+                          "group": "franchise:{entry}:title"
                         },
                         {
                           "type": "text",
                           "style": "diptych.meta",
                           "text": "{entry.batch}",
                           "tone": "chalk",
+                          "group": "franchise:{entry}:meta",
                           "glue": {
                             "min_px": 4,
                             "ideal_px": 4,
@@ -3988,13 +4009,15 @@
                           "type": "text",
                           "style": "diptych.title",
                           "text": "{entry.series}",
-                          "tone": "chalk"
+                          "tone": "chalk",
+                          "group": "franchise:{entry}:title"
                         },
                         {
                           "type": "text",
                           "style": "diptych.meta",
                           "text": "{entry.batch}",
                           "tone": "chalk",
+                          "group": "franchise:{entry}:meta",
                           "glue": {
                             "min_px": 4,
                             "ideal_px": 4,
