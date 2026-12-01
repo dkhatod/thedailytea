@@ -22,7 +22,7 @@ from app.curated.typeset import Cut
 from . import axes, search
 from . import score as score_flow
 from .axes import variant_reasons
-from .choices import Candidate, Variant
+from .choices import Candidate, Composed, Variant
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
 Score = search.Score
@@ -76,6 +76,21 @@ def _candidate_compose(compose_at: OldComposeAt) -> ComposeAt:
     return composed
 
 
+def scored(
+    style: Style, candidate: Candidate, seed: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> Candidate:
+    """The flatplan record a paper carries, bound to the paper it is drawn from.
+
+    A settled plan is a different paper (its figures moved), so its record is predicted again and
+    re-bound: a settling pass that kept the first pass's binding would print a record for a paper
+    the reader does not hold.
+    """
+    if style.score is None:
+        return candidate
+    record = score_flow.predict(seed, facts, style)
+    return replace(candidate, score=record.model_copy(update={"binding": candidate.identity()}))
+
+
 def choose(
     *,
     style: Style,
@@ -95,6 +110,41 @@ def choose(
     The first three axes keep their strict rank order. A new axis wins only under D3: no
     first-tier key worsens, its own key strictly improves and the edition's cost stays within
     +10%. `layout.judge_comparison` names the runner-up and the deciding key.
+    """
+    return walked(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts=cuts,
+        frame=frame,
+        steps=steps,
+        compose_at=compose_at,
+        cost=cost,
+        judge=judge,
+        variants=variants,
+        sequence_reason=sequence_reason,
+    ).paper
+
+
+def walked(
+    *,
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    steps: Sequence[float],
+    compose_at: ComposeAt,
+    cost: Callable[[PagePlan, float, Style, Frame], float],
+    judge: Judge | None = None,
+    variants: tuple[Variant, ...] = (),
+    sequence_reason: SequenceReason | None = None,
+) -> Composed:
+    """`choose`, keeping the choice it made and the reasons it printed.
+
+    The ledger settles by composing the *same* paper again with the figures it printed, so the
+    caller needs the candidate and its step, not only the pages: a second search would decide
+    the same paper a second time.
     """
     base = variants[0] if variants else None
     seed = base.plan if base is not None else plan
@@ -160,11 +210,7 @@ def choose(
 
     costs = step_costs.get(candidate.identity(), {})
     if style.score is not None and candidate.score is None:
-        incumbent_record = score_flow.predict(seed, facts, style)
-        candidate = replace(
-            candidate,
-            score=incumbent_record.model_copy(update={"binding": candidate.identity()}),
-        )
+        candidate = scored(style, candidate, seed, facts)
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
     budget = int(composed_calls * 0.10)
     budgeted, notes = axes.trials(
@@ -218,7 +264,9 @@ def choose(
             },
         )
     )
-    return composed.model_copy(update={"findings": findings, "score": candidate.score})
+    trace = tuple(findings[len(composed.findings) :])
+    paper = composed.model_copy(update={"findings": findings, "score": candidate.score})
+    return Composed(paper=paper, candidate=candidate, step=paper.scale_step, trace=trace)
 
 
 def _comparison(

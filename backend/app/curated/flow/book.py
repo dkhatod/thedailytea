@@ -10,6 +10,7 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -20,7 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace
-from .choices import Candidate, Variant
+from .choices import Candidate, Composed, Variant
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .desk_more_count import restated_details
@@ -95,57 +96,67 @@ def compose(
             return paper
         return paper.model_copy(update={"findings": [*paper.findings, *reader(paper, frame)]})
 
+    def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
+        """The callback the walk calls: one candidate, at one scale, in this edition's frame.
+
+        `run` walks it and `pinned` recomposes it, so the two paths cannot measure a paper two
+        different ways.
+        """
+
+        def composed_at(
+            style: Style,
+            chosen: Candidate,
+            facts: Mapping[str, ItemFacts],
+            cuts: Mapping[str, Cut],
+            frame: Frame,
+            step: float,
+        ) -> PagePlan:
+            paper = _compose_at(
+                style,
+                chosen.plan,
+                facts,
+                cuts,
+                frame,
+                step,
+                chosen.arrangements,
+                chosen.templates,
+                chosen.crowns or None,
+                goodbye=goodbye,
+                already_settled=settled,
+                cut_ends=cut_ends,
+                candidate=chosen,
+                drawer=chosen.treatment("recipe"),
+            )
+            return _with_axis_findings(paper, judge, frame)
+
+        return composed_at
+
     def run(
         candidate: EditorialPlan,
         already_settled: bool,
         caps: Mapping[str, int] | None = None,
         variants: tuple[Variant, ...] = (),
-    ) -> PagePlan:
+    ) -> Composed:
         if candidate.desks:
             from . import arrange
 
-            def composed_at(
-                style: Style,
-                chosen: Candidate,
-                facts: Mapping[str, ItemFacts],
-                cuts: Mapping[str, Cut],
-                frame: Frame,
-                step: float,
-            ) -> PagePlan:
-                paper = _compose_at(
-                    style,
-                    chosen.plan,
-                    facts,
-                    cuts,
-                    frame,
-                    step,
-                    chosen.arrangements,
-                    chosen.templates,
-                    chosen.crowns or None,
-                    goodbye=goodbye,
-                    already_settled=already_settled,
-                    cut_ends=caps,
-                    candidate=chosen,
-                    drawer=chosen.treatment("recipe"),
-                )
-                return _with_axis_findings(paper, judge, frame)
-
-            chosen = arrange.choose(
+            walked = arrange.walked(
                 style=style,
                 plan=candidate,
                 facts=facts,
                 cuts=tables,
                 frame=frame,
                 steps=steps,
-                compose_at=composed_at,
+                compose_at=drawer(already_settled, caps),
                 cost=_cost,
                 judge=judge,
                 variants=variants,
                 sequence_reason=sequence_reason,
             )
             if will_render_composition(candidate, facts, style, frame.frame_id):
-                return chosen  # the drawn form replaces the colophon, as it did before
-            return _with_colophon(style, candidate, facts, tables, frame, chosen)
+                return walked  # the drawn form replaces the colophon, as it did before
+            paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
+            return replace(walked, paper=paper)
         from . import arrange
 
         editorial = variants[0].plan if variants else candidate
@@ -169,13 +180,56 @@ def compose(
                 best = (cost, step, composed)
         if best is None:  # pragma: no cover - `steps` is never empty
             raise FlowError("the style names no scale to compose the edition at")
+        cost, step, composed = best
         if will_render_composition(editorial, facts, style, frame.frame_id):
-            return best[2]
-        return _with_colophon(style, candidate, facts, tables, frame, best[2])
+            return Composed(paper=composed, candidate=None, step=step)
+        paper = _with_colophon(style, candidate, facts, tables, frame, composed)
+        return Composed(paper=paper, candidate=None, step=step)
+
+    def pinned(settled: EditorialPlan, first: Composed, caps: Mapping[str, int] | None) -> PagePlan:
+        """The paper the search chose, composed again at the step it was drawn at.
+
+        A settling pass moves the ledger's figures, not the arrangement: recomposing the choice
+        costs one composition, where searching for it again cost the whole walk (measured 86%
+        of an edition's work). The search's own reasons ride along unchanged.
+        """
+        from . import arrange, search
+
+        chosen = first.settled(settled)
+        if chosen is None:  # pragma: no cover - `again` only calls this when a choice exists
+            raise FlowError("the settled paper has no choice to recompose")
+        chosen = arrange.scored(style, chosen, settled, facts)
+        paper, _at = search.rank(
+            style,
+            settled,
+            facts,
+            tables,
+            frame,
+            steps,
+            drawer(True, caps),
+            _cost,
+            judge,
+            chosen,
+            pinned_step=first.step,
+        )
+        # The search's own reasons and the flatplan record its paper carries travel with the
+        # choice: a settling pass prints what the reader was already given, not a paper without one.
+        paper = paper.model_copy(
+            update={"findings": [*paper.findings, *first.trace], "score": chosen.score}
+        )
+        if will_render_composition(settled, facts, style, frame.frame_id):
+            return paper
+        return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, None, variants)
     return settle_winner(
-        plan=plan, variants=variants, facts=facts, style=style, winner=winner, compose=run
+        plan=plan,
+        variants=variants,
+        facts=facts,
+        style=style,
+        winner=winner,
+        compose=run,
+        pinned=pinned,
     )
 
 

@@ -11,11 +11,12 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.score import EditionScore
 
 from .furniture.covers import CoverName
@@ -96,3 +97,27 @@ class Candidate:
             separators=(",", ":"),
         )
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Composed:
+    """One run's answer: the paper it kept, the choice that made it, and why it was kept.
+
+    The ledger settles by composing again, and a second search would decide the same paper a
+    second time (measured: 86% of every edition's compositions). `settled` moves the *plan* on —
+    the words and their figures — and keeps everything that decides the paper: the step it was
+    drawn at and the reasons the search states are replayed, not re-derived.
+    """
+
+    paper: PagePlan
+    candidate: Candidate | None
+    step: float
+    #: The search's own findings (`judge_comparison`, `arrangement.chosen`), kept in order so a
+    #: settling recomposition prints the reasons the reader was already given.
+    trace: tuple[Reason, ...] = ()
+
+    def settled(self, plan: EditorialPlan) -> Candidate | None:
+        """The same choice on a new editorial plan; None when the walk made no choice at all."""
+        if self.candidate is None:
+            return None
+        return replace(self.candidate, plan=plan)
