@@ -46,7 +46,19 @@ page and prints its findings on the morning review (amendment 32), Watching prin
 (amendment 34), a source declares its own behaviour (ADR-0110), and a picture states its baked text, its quiet
 ground, its credit and its native title (ADR-0094 amendments 02–05). Failing tests: 35. Next: the Anime room
 as the poster study's diptych with a fit check, the other Watching rungs, then News in the engine (columns as
-data, the photo essay, the thread), then Edition 1. The scope until the finish line is the
+data, the photo essay, the thread), then Edition 1.
+
+On 1 December (afternoon) the owner set the art direction for building pages
+(`art-direction.md` §9–§10). A picture is material: the engine may cut, layer, crop
+and tone it (a figure breaks its frame, type stands behind the figure, one picture
+gives several camera shots, banners become strips). Pages are designed by an artist's
+process (references, many thumbnails, an outside critic) before the engine builds
+the blocks that they need. Watching is bold and curated to its source. News is a
+calm, memorable read: two comfortable columns, each picture where its author placed
+it, a modest pull quote in the flow, one chapter plate, the article's accent taken
+from its own pictures, and no other story on a reading page. The fit law landed: a
+shape that does not fit is refused before it draws, and the page falls back to the
+next shape that fits and says why. A source's studio and native titles are facts. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
