@@ -58,9 +58,7 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "marquee.meta": "body",
     "marquee.numeral": "numeral",
     "marquee.title": "title",
-    "diptych.masthead": "masthead",
     "diptych.title": "title",
-    "diptych.meta": "label",
     # A page shape's episode numeral is the display mark the form's monumental decision
     # lands on (`compile_form_marks`). A role this table does not name prints as body, and a
     # body numeral is invisible to that decision: the page then promoted its desk flag.

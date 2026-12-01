@@ -107,7 +107,9 @@ def test_the_diptych_shape_names_type_cells_the_sheet_states() -> None:
     from app.curated.styles import style_document
 
     document = style_document()
-    for role in ("diptych.numeral", "diptych.masthead", "diptych.title", "diptych.meta"):
+    # `diptych.masthead` and `diptych.meta` were deleted with the shape's old masthead row:
+    # the section's flag is `diptych.flag` and no block prints either (B1b-2 ruling 3).
+    for role in ("diptych.numeral", "diptych.title", "diptych.flag", "diptych.spine"):
         assert role in document["types"], role
 
 
