@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed, 30 November 2026. Approved by the owner: §2 colour lineage (strict, for now), §4 movements. Open: §1 the ghost test on poster pages, §3 the signature numeral. |
+| **Status** | Proposed, 30 November 2026. Approved by the owner on 30 November 2026: all of it. §1 is strict for type and furniture; the art is free. |
 | **Source of truth for** | What makes every page of an edition the same paper, and what lets each page be different. The measurable checks for both. |
 | **Builds on** | `curated-edition-design.md` §13 and §15 (the spread grammar), `curated-edition-page-kit.md` §3, §6, §7.7, ADR-0107 (one token sheet is the house style). |
 
@@ -25,7 +25,9 @@ Two tests follow, and both are measured, not judged:
 
 1. **The ghost test.** Remove every picture and every word. The skeleton that remains (margins,
    baseline, running head, folio) is the same on every page of the edition, in every section,
-   on the paper stock and on the dark stock. Tolerance: zero.
+   on the paper stock and on the dark stock. Tolerance: zero. The test reads type and furniture
+   only: a picture may bleed, crop and cross anything, and a poster's title still sits on the
+   grid line nearest the art's quiet region. A grid is what makes a bold crop look intended.
 2. **The cover test.** Remove the house hand. No two pages in the edition have the same
    composition. This is "no page feels reused" (§13), measured as the shape fingerprint.
 
