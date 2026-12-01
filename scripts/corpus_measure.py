@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import sys
 import time
@@ -41,6 +42,7 @@ import httpx
 from app.services.picture_sizes import (
     HeaderBudget,
     QualityBudget,
+    SubjectBudget,
     _headers_from,
     _whole_from,
     record_quality,
@@ -111,17 +113,20 @@ async def measure_day(
         for (name, plugin), batch in sorted(groups(items).items()):
             headers = HeaderBudget(_headers_from(client))
             desk = QualityBudget(_whole_from(client))
+            subjects = SubjectBudget()
             for item in batch:
                 payload, _ = await record_sizes(
                     item["payload"], headers._read, limit=pictures_per_item
                 )
-                payload, _ = await record_quality(payload, desk._read, limit=pictures_per_item)
+                payload, _ = await record_quality(
+                    payload, desk._read, limit=pictures_per_item, subjects=subjects
+                )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads
             print(
                 f"  {name} / {plugin}: {len(batch)} items | "
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
-                f"decodes {desk.reads} (skipped {desk.skipped})"
+                f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {subjects.reads}"
             )
     stats = {
         "requests": spent_requests,
@@ -195,7 +200,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  dry run: {stats['requests']} requests, {stats['seconds']}s, not written")
             continue
         out.mkdir(parents=True, exist_ok=True)
-        target = out / source.name
+        # A NEW file per measurement, versioned by its own digest. Rewriting one path in place
+        # breaks any lane reading it (a gate run died on a dump written under it once), and a
+        # digest names exactly what was measured.
+        digest = hashlib.sha256(json.dumps(day, sort_keys=True).encode()).hexdigest()[:12]
+        target = out / f"{source.stem}-{digest}.json"
         target.write_text(json.dumps(day, indent=1))
         print(f"  wrote {target} ({stats['requests']} requests, {stats['seconds']}s)")
     print(f"\n{totals['requests']} requests, {totals['seconds']:.1f}s, {len(chosen)} day(s)")

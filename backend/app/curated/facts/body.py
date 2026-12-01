@@ -959,6 +959,7 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         frame=entry.get("frame"),
         bars=entry.get("bars"),
         caption=entry.get("caption"),
+        subject=entry.get("subject"),
     )
 
 

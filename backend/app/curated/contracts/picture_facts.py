@@ -179,14 +179,22 @@ class PictureQuietRegion(CuratedModel):
 
 
 class PictureSubject(CuratedModel):
-    """A future subject region. No current source states one; the slot is typed and nullable.
+    """Where the subject is: its box, its share of the frame, and the mask it came from.
 
-    `source` is a closed set so a later detector adds one vocabulary entry, not a new field.
+    Measured once at ingest by a local saliency model (`core/subject_mask.py`, ADR-0094 amendment
+    03). The poster puts the numeral and the title behind the figure and a scrim around it, and a
+    crop keeps the box whole; all three read these facts. `source` is a closed set, so a later
+    detector adds one vocabulary entry, not a new field.
     """
 
     box: Box
-    source: Literal["subject.region.benchmark"]
+    source: Literal["subject.region.benchmark", "subject.mask.u2netp"]
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    #: The share of the frame the subject covers. A wide, empty frame states a small one.
+    coverage: Share | None = Field(default=None)
+    #: The mask itself, small: `MASK_COLUMNS` wide, PNG, base64. A shape to draw behind, not a
+    #: cut-out.
+    mask: str | None = Field(default=None, max_length=4096)
 
 
 class PaletteCluster(CuratedModel):

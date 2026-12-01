@@ -184,6 +184,24 @@ def _frame_box(stated: Any) -> tuple[float, float, float, float] | None:
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
+def _subject_box(stated: Any) -> Any:
+    """A measured subject, when its box is four shares and its source names one we draw."""
+    from app.curated.contracts.picture_facts import PictureSubject
+
+    if not isinstance(stated, dict):
+        return None
+    source = _text(stated.get("source"))
+    if source not in ("subject.region.benchmark", "subject.mask.u2netp"):
+        return None
+    box = _frame_box(stated.get("box"))
+    if box is None:
+        return None
+    try:
+        return PictureSubject.model_validate({**stated, "box": box, "source": source})
+    except ValueError:
+        return None
+
+
 def _bar_kind(stated: Any) -> Any:
     """Which sides a payload says carried a bar, when it names one the contract draws."""
     word = _text(stated)
@@ -330,6 +348,7 @@ def sized(
     frame: Any = None,
     bars: Any = None,
     caption: Any = None,
+    subject: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -396,6 +415,7 @@ def sized(
         frame=_frame_box(frame),
         bars=_bar_kind(bars),
         caption=_unit(caption),
+        subject=_subject_box(subject),
         px_source=_px_source(px_source) or ("stated" if stated else "address" if pixels else None),
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
@@ -491,6 +511,7 @@ def lead_picture(payload: Any) -> Picture | None:
         frame=image.get("frame"),
         bars=image.get("bars"),
         caption=image.get("caption"),
+        subject=image.get("subject"),
         picture_facts=image.get("picture_facts"),
     )
 

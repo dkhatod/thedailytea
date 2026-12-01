@@ -68,6 +68,11 @@ MAX_CONCURRENT = 4
 #: bounded harder than the header reads, and never repeated for one address.
 MAX_QUALITY_PER_RUN = 24
 
+#: How many pictures one run may cost a subject pass. The model is 100 ms a picture on this machine,
+#: so the ceiling is a small fixed slice of a run, not a share of it. A picture past it states no
+#: subject: the slot is nullable, and a poster falls back to its maskless layout.
+MAX_SUBJECTS_PER_RUN = 8
+
 #: The largest file a decode will spend bytes on. A picture past this states its header size
 #: and no sharpness, and the facts record `unmeasured_reason: refused` rather than `missing`.
 #: 8 MB, not 3: the real leads this ceiling used to skip are 3.7-12 MB (measured: one theverge
@@ -194,8 +199,10 @@ class QualityBudget:
         self.reads = 0
         self.skipped = 0
 
-    async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
-        return await record_quality(payload, self._read)
+    async def fill(
+        self, payload: Mapping[str, Any], *, subjects: SubjectBudget | None = None
+    ) -> tuple[dict[str, Any], int]:
+        return await record_quality(payload, self._read, subjects=subjects)
 
     async def _read(self, url: str) -> Decoded:
         if url in self._seen:
@@ -215,6 +222,24 @@ class QualityBudget:
         return {"decodes": self.reads, "skipped": self.skipped}
 
 
+class SubjectBudget:
+    """One run's allowance of subject passes, counted so a run can say what it did not read."""
+
+    def __init__(self, max_reads: int = MAX_SUBJECTS_PER_RUN) -> None:
+        self._max = max(0, max_reads)
+        self.reads = 0
+
+    def admit(self) -> bool:
+        """Whether this run may spend one subject pass."""
+        if self.reads >= self._max:
+            return False
+        self.reads += 1
+        return True
+
+    def stats(self) -> dict[str, int]:
+        return {"subjects": self.reads}
+
+
 def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     """One run's budget over the run's client: the header fetch is this module's business."""
     return HeaderBudget(_headers_from(http))
@@ -230,7 +255,11 @@ def desk_for(http: httpx.AsyncClient) -> QualityBudget:
     return QualityBudget(_whole_from(http))
 
 
-async def measure_changed(rows: list[dict[str, Any]], desk: QualityBudget) -> dict[str, int]:
+async def measure_changed(
+    rows: list[dict[str, Any]],
+    desk: QualityBudget,
+    subjects: SubjectBudget | None = None,
+) -> dict[str, int]:
     """Measure the pictures on the rows a run is about to insert, and only those.
 
     The same rule as `fill_changed`, for the same reason: an unchanged version's payload
@@ -262,7 +291,11 @@ async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict
 
 
 async def record_quality(
-    payload: Mapping[str, Any], fetch: DecodeFetch, *, limit: int = MAX_PICTURES
+    payload: Mapping[str, Any],
+    fetch: DecodeFetch,
+    *,
+    limit: int = MAX_PICTURES,
+    subjects: SubjectBudget | None = None,
 ) -> tuple[dict[str, Any], int]:
     """The payload with each picture measured from its own pixels, and how many it filled.
 
@@ -274,7 +307,7 @@ async def record_quality(
     updated = dict(payload)
     image = updated.get("image")
     if isinstance(image, Mapping):
-        measured, done = await _measured(dict(image), fetch, allowed=limit)
+        measured, done = await _measured(dict(image), fetch, allowed=limit, subjects=subjects)
         # The dict goes back even when nothing was measured: a picture the address cannot
         # paint states `missing`, and this is the only path that carries that fact.
         updated["image"] = measured
@@ -326,7 +359,11 @@ async def record_quality(
 
 
 async def _measured(
-    picture: dict[str, Any], fetch: DecodeFetch, *, allowed: int
+    picture: dict[str, Any],
+    fetch: DecodeFetch,
+    *,
+    allowed: int,
+    subjects: SubjectBudget | None = None,
 ) -> tuple[dict[str, Any], bool]:
     """One picture's dict, with what its pixels state, if it is not measured already."""
     if allowed <= 0 or all(picture.get(number) is not None for number in MEASURED_KEYS):
@@ -371,6 +408,7 @@ async def _measured(
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
+    _state_subject(picture, read.body or b"", subjects)
     if form_url is not None:
         # The probe's form is the file we measured, so it is the address we hold: the payload
         # states one address and one set of measurements, and they are about each other.
@@ -378,6 +416,27 @@ async def _measured(
         picture.pop("best_form", None)
     _state_size(picture, quality, url)
     return picture, True
+
+
+def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget | None) -> None:
+    """State the picture's subject, when the run may spend one pass and the model is here.
+
+    The mask goes on the payload with the box and the coverage; `facts.pictures.sized` lifts all
+    three into the typed slot, so a page reads one fact family as it does every other.
+    """
+    from app.core.subject_mask import available, subject_of
+
+    if subjects is None or not available() or not subjects.admit():
+        return
+    subject = subject_of(body)
+    if subject is None:
+        return
+    picture["subject"] = {
+        "box": list(subject.box),
+        "coverage": subject.coverage,
+        "mask": subject.mask,
+        "source": "subject.mask.u2netp",
+    }
 
 
 def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
@@ -457,7 +516,9 @@ async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[st
     are this module's business, and a failed read leaves the item exactly as it arrived.
     """
     payload, _filled = await record_sizes(raw["payload"], _headers_from(http))
-    payload, _measured_count = await record_quality(payload, _whole_from(http))
+    payload, _measured_count = await record_quality(
+        payload, _whole_from(http), subjects=SubjectBudget()
+    )
     return {**raw, "payload": payload}
 
 

@@ -38,8 +38,10 @@ MODEL_PX = 320
 #: The mask a picture stores: this many columns, the rows its own shape asks for.
 MASK_COLUMNS = 32
 
-#: A subject under this share of the frame is not stated: a speck is not a figure.
-MIN_COVERAGE = 0.01
+#: A subject under this share of the frame is not stated: a speck is not a figure. 0.003, not 1%:
+#: measured on Kusuriya's banner, a 1900x400 landscape whose figure is a real 0.4% of the frame. The
+#: box is right, and a poster must be able to read it to choose the cover for its hero instead.
+MIN_COVERAGE = 0.003
 
 #: The model's normalisation, as U-2-Net's training stated it.
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -75,8 +77,9 @@ def available() -> bool:
 def subject_of(body: bytes) -> Subject | None:
     """The subject of one picture, or `None` when the model cannot read it.
 
-    `body` is the whole file, as the decode already holds it. The mask is measured on the model's own
-    320 px copy and resized back for the box, so the facts do not move with the file's resolution.
+    `body` is the whole file, as the decode already holds it. The mask is measured on the
+    model's own 320 px copy and the box is stated as a share, so the facts do not move with the
+    file's resolution.
     """
     from PIL import Image
 
@@ -95,7 +98,8 @@ def subject_of(body: bytes) -> Subject | None:
     session = _session()
     try:
         output = session.run(  # type: ignore[attr-defined]
-            None, {session.get_inputs()[0].name: tensor}  # type: ignore[attr-defined]
+            None,
+            {session.get_inputs()[0].name: tensor},  # type: ignore[attr-defined]
         )[0]
     except (ValueError, RuntimeError):  # pragma: no cover - a broken model file, not a picture
         return None
