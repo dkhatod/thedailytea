@@ -148,14 +148,36 @@ Space is the paper's first material. The model is `mockups/curated-edition/mixed
 *Check:* `space.unplanned_air` (area of paper no shape states, per page) and the column foot
 baseline.
 
-## 7. The bar
+## 7. Borrowed forms
+
+The paper borrows from every art form, not from newspapers alone. A borrowing is used when it fits
+the material, and it is named in the shape's reason so a reader can see the idea.
+
+| Art form | What we borrow | Where it lives |
+|---|---|---|
+| Cinema | the title card, the letterbox, the opening and closing credits, the intermission | the Watching run, the finale page, the billing block |
+| Manga | the koma panel, the gutter as timing, the panel that breaks its frame, vertical type | the koma wall, the native title |
+| Music | movements, tempo, rest, the record sleeve | the order of the edition, density, duotone |
+| Photography | the photo essay, the contact sheet, the decisive moment, the caption | News picture runs, the filmstrip, the choice of the still |
+| The gallery | the hung print with a wall label, the white cube, one work per wall | a picture page that earns it; the caption as a label |
+| Architecture | the grid, proportion, the rhythm of a facade | the house hand, the spread's proportions |
+| Japanese aesthetics | ma (designed emptiness), restraint, the seasonal motif | designed air; Sunday's seasonal cover |
+| Cartography and timetables | the legend, the railway timetable, the route | the programme strip, the calendar, a continuing story's route |
+| Theatre | the playbill, the cast list, the act break | the contents, the section flag, the movement's opener |
+| Print ephemera | the stamp series, the ticket, the collage strip | numbered threads, the time a show aired, a type strip on art |
+| Science and reference | the figure and its legend, the plate, the index | the column figure, the More catalogue |
+
+A study explores a borrowing first; a borrowing the paper keeps becomes a shape, a block or a
+style row, so every section may use it.
+
+## 8. The bar
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
 earns its size, no space wasted, the reader wants to read it. A Watching page can hang on a
 wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
 NOT, and the owner's mark wins.
 
-## 8. How this becomes the engine
+## 9. How this becomes the engine
 
 | Direction | Where it lives | Its check |
 |---|---|---|
