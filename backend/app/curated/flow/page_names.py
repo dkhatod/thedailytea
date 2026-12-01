@@ -51,7 +51,16 @@ def section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
     for group in plan.rundown:
         if feature in group.features or feature in group.item_ids:
             return style.labels.get(f"sections.{group.group_id}", group.group_id)
-    return ""
+    # A page that names no group still carries a section: a lead whose item prints on no
+    # rundown group wore no name at all and its head drew nothing (F4, day-28 p3).
+    return section_word(style, page.section)
+
+
+def section_word(style: Style, section_id: str) -> str:
+    """The paper's own word for a section id, from its style, with a readable fallback."""
+    if not section_id:
+        return ""
+    return style.labels.get(f"sections.{section_id}", section_id.replace("_", " ").title())
 
 
 def desk_of(plan: EditorialPlan, page: Page) -> str | None:
