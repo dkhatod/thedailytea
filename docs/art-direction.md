@@ -102,17 +102,41 @@ The picture's scale is set by what it can bear, not by the space it is given:
   in is cropped to its clean part or framed as an object.
 - **The subject sets the crop.** The measured subject stays whole; the crop never cuts it at an
   edge.
+- **The best picture for the box is chosen, not taken.** A show or story can offer several
+  pictures (a cover, a banner, a still). The engine scores each against the box: is the subject
+  whole inside the crop, is there a quiet region for the type, do the pixels hold the size. The best
+  fit wins, and across days a near tie varies the choice. A crop that cuts the figure at an edge and
+  keeps the background is refused.
+- **Nothing hides the subject.** A scrim or a vignette avoids the measured subject. It darkens the
+  sky behind the type, never the figure.
 - **Full bleed is earned.** Only a picture that passes the poster floor bleeds. A picture that
   does not earn its size steps down to a column figure, then to a small mark, then to type.
 
-## 6. The bar
+## 6. The page is a structure
+
+Space is the paper's first material. The model is `mockups/curated-edition/mixed.html`.
+
+- **One dominant per spread**, and everything else in two smaller sizes (§15 of the design).
+- **A strict grid with hairline rules.** Columns end on one baseline. A list of previews is a
+  numbered column: the title on the left, the section and the minutes at the right, a hairline
+  between rows.
+- **Air is designed or it is waste.** White space is allowed only where the shape states it (the
+  cover's breath under its list). A column that stops short, a band of empty paper at a page foot
+  or a picture floating in a field is an error, not air.
+- **The eye has one path.** Each page has one entry point (the dominant), then a reading order the
+  grid makes plain.
+
+*Check:* `space.unplanned_air` (area of paper no shape states, per page) and the column foot
+baseline.
+
+## 7. The bar
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
 earns its size, no space wasted, the reader wants to read it. A Watching page can hang on a
 wall. The checks above are necessary, not enough: the morning review marks each page PRINT or
 NOT, and the owner's mark wins.
 
-## 7. How this becomes the engine
+## 8. How this becomes the engine
 
 | Direction | Where it lives | Its check |
 |---|---|---|
@@ -121,7 +145,8 @@ NOT, and the owner's mark wins.
 | Colour lineage | palettes as picture facts; section tokens | colour lineage |
 | The signature numeral | one building block | `signature.numeral` |
 | Movements | the edition plan's order and stock per section | `rhythm.movements`, `rhythm.density_alternates` |
-| Picture earns its size | picture facts and kind; per-kind floors | the picture floor rows |
+| Picture earns its size | picture facts and kind; per-kind floors; fit scoring across candidates | the picture floor rows, subject-whole |
+| The page is a structure | shape regions on the one grid | `space.unplanned_air`, column foot |
 
 A new section inherits the house hand for free and states only its voice. That is what makes the
 paper extensible without losing its look.
