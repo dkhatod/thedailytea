@@ -821,8 +821,14 @@ list above after the first real mornings. Where they differ, they win.
     most a small mark where a choice matters.
   - *Pull quotes.* Only a strong sentence from the story, at most one per page, never on a short
     page, smaller than the headline.
-  - *Videos.* A video sits in the desk of its topic as a sharp still with a play mark, a title and
-    its length; Watching is for shows and episodes.
+  - *Videos.* A news video sits in the desk of its topic as a sharp still with a play mark, a title
+    and its length. The channels the reader follows to watch form Watching's video subsections,
+    grouped by YouTube's own category (the paper's own inference and the reader's tags come later).
+    Every new video from a followed channel prints, across as many pages as it needs. A topic with
+    three or more strong videos, or two or more channels, that day is its own subsection; smaller
+    topics share a page as subsections of it. A subsection does not need a page of its own.
+  - *Sections and themes.* The paper is organized by sections. Themes that run across sections (a
+    story told in News, a video and a long read) are a much later layer.
   - *Threads.* A continuing story says so ("Day 3") and prints what is new since the last paper,
     with one line of context.
   - *The Watching window.* An edition covers the time until the next one. Watching shows what
