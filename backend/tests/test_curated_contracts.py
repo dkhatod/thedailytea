@@ -186,8 +186,6 @@ def test_a_rundown_edition_that_prints_nothing_is_refused() -> None:
         )
 
 
-
-
 def page_plan_document() -> PagePlan:
     """One page holding one resolved text primitive."""
     text = Primitive(
