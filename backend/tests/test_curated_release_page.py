@@ -30,7 +30,7 @@ def test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news() ->
     item = item.model_copy(
         update={"source_name": "AniList", "shape": "ranking", "outlet": "AniList dhawk"}
     )
-    desk, reason = desk_for(item, {"src-AniList dhawk": "news"}, HOUSE_RULE)
+    desk, reason = desk_for(item, {"src-AniList dhawk": "news"}, HOUSE_RULE, STYLE)
     assert desk == "watching"
     assert reason.code == "desk.shape"
     assert reason.params["desk"] == "watching"
@@ -39,7 +39,7 @@ def test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news() ->
 def test_a_generic_source_keeps_its_stated_news_desk() -> None:
     item = facts(kind="article", source="src-bbc", series="A film", series_id="bbc:1")
     item = item.model_copy(update={"source_name": "BBC", "shape": "ranking"})
-    assert desk_for(item, {"src-bbc": "news"}, HOUSE_RULE)[0] == "news"
+    assert desk_for(item, {"src-bbc": "news"}, HOUSE_RULE, STYLE)[0] == "news"
 
 
 def test_the_typed_batch_prints_the_range_and_its_own_air_time() -> None:
