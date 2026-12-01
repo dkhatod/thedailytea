@@ -259,6 +259,13 @@ class Primitive(CuratedModel):
             "reader and a critic never measure the source; they read this fact (amendment 17)."
         ),
     )
+    anchor: Literal["top", "fill"] = Field(
+        default="fill",
+        description=(
+            "Where a ground picture hangs in its box: `top` keeps a whole plate under the "
+            "box's head (its own width, the spare ground below), `fill` covers the box."
+        ),
+    )
     marks_filled: Annotated[int, Field(ge=1)] | None = Field(
         default=None,
         description="A marks part's filled marks: which episode of its series this is (§5).",

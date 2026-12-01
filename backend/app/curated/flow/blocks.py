@@ -225,6 +225,9 @@ class Part:
     align: Literal["left", "right"] = "left"
     """Which edge of its box this text part stands against (§7.1): the style's own choice,
     the mockup's right-hand column in a rundown row."""
+    anchor: Literal["top", "fill"] = "fill"
+    """Where a ground picture hangs in its box (a whole plate under the box's head, or the
+    crop filling the box): the style's own choice, never the reader's guess."""
     numbers: tuple[LedgerNumber, ...] = ()
     """The ledger numbers this part prints, each with its key (ADR amendment 10 §1): the
     builder formatted the value and the key together, so no one re-parses the words."""
@@ -591,6 +594,7 @@ def _picture(
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
         picture=picture,
         focal=ctx.focal,
+        anchor=primitive.picture_anchor,
         grow_to_px=_grow_to(style, primitive, picture, width, shrink),
         picture_scale=_picture_scale(style, primitive, picture, width, height),
     )

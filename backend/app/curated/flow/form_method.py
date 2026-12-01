@@ -135,13 +135,15 @@ def arrange(
     narrow = frame.width_px < 500
     wide = bool(first and ground_of(first).picture is not None)
     if count >= floor_of(floors, "wall_min", 9):
-        code, lead, wall = "art.wall_index", 2 if narrow else 3, 3
+        # A wall sheet holds one row of its own columns: a whole plate, its number and its
+        # name are ~960 px tall on A4, so a second row would print over the first.
+        code, lead, wall = "art.wall_index", 2 if narrow else 3, 2
     elif not wide and count <= floor_of(floors, "poster_max", 4):
         code, lead, wall = "art.poster_field", min(count, 2 if narrow else 3), 2
     elif count <= floor_of(floors, "poster_max", 4):
         code, lead, wall = "art.sky_poster", min(count, 2 if narrow else 3), 2
     else:
-        code, lead, wall = "art.sky_bands", 2 if narrow else 3, 3
+        code, lead, wall = "art.sky_bands", 2 if narrow else 3, 2
     reason = Reason(
         kind="art",
         code=code,

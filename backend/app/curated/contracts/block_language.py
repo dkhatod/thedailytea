@@ -154,6 +154,9 @@ class Primitive(CuratedModel):
     """Read as a photograph (`detail`) or as architecture (`ground`), §15 rule 6."""
     picture_fit: PictureFit = "cover"
     """`cover`, `width` or `height`: the mode the plan's scale fact names."""
+    picture_anchor: Literal["top", "fill"] = "fill"
+    """Where a ground hangs in its box: `top` prints a whole plate under the box's head
+    (the koma panel's cover at its own width), `fill` lets the crop cover the box."""
     picture_treatment: PictureTreatment = "none"
     """The named permission for a ground to claim more than native pixels."""
     #: The typed fact this part reads: a picture's source, or a text's bound value.

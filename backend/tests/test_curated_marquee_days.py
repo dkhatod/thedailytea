@@ -64,3 +64,27 @@ def test_a_marquee_day_selects_the_watch_route_and_its_marquee_rung(shows: int) 
     assert STYLE.blocks[rung.composition].primitives[0].type == "regions", (
         "the marquee rung must name a page shape, not a drawer block"
     )
+
+
+def test_the_wall_page_carries_no_masthead_and_a_whole_plate() -> None:
+    """The masthead is the cover's alone, and a koma panel never crops through a cover.
+
+    The wall page printed "The Daily Tea" over its art (RULING-L2.7 catch 2), and its cells
+    cropped the covers through their baked titles ("RK MACH", catch 4). Both are style
+    data: the wall's rows, not a drawer.
+    """
+    root = STYLE.blocks["watch.wall"].primitives[0]
+    assert root.type == "regions"
+    ids = [one.id for one in root.children]
+    assert "head" not in ids, ids
+    wall = next(one for one in root.children if one.id == "wall")
+    repeat = wall.children[0]
+    assert repeat.cell_height is None, "a wall row is as tall as its own panel, not a share"
+    cell = repeat.children[0]
+    picture = next(one for one in cell.children if one.type == "picture")
+    assert picture.picture_fit == "width", picture.picture_fit
+    assert picture.picture_anchor == "top", picture.picture_anchor
+    assert picture.picture_treatment == "none", picture.picture_treatment
+    # Each part names its franchise, so the desk's list never prints a show twice.
+    groups = [one.group for one in cell.children if one.type == "text"]
+    assert groups and all(one and one.startswith("franchise:") for one in groups), groups

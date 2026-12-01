@@ -129,6 +129,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             badge=part.badge,
             picture_item_id=part.picture_item_id,
             picture_scale=part.picture_scale,
+            anchor=part.anchor,
             **common,
         )
     if part.type == "rule":

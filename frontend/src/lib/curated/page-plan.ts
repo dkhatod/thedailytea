@@ -103,6 +103,8 @@ export interface Primitive {
 		role?: 'detail' | 'ground';
 		treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill';
 	} | null;
+	/** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
+	anchor?: 'top' | 'fill';
 	/** The item whose picture this is: a furniture still names the feature it stands beside. */
 	picture_item_id?: string | null;
 	block_index?: number | null;

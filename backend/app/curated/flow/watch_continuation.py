@@ -226,7 +226,10 @@ def with_watch_list(
         page = pages[index]
         primitives = list(page.primitives)
         remaining = [one for one in primitives if one.role not in FURNITURE]
-        has_head = any(one.role == "masthead" for one in remaining)
+        # The art is the page's own mass: the list follows it. A masthead was the proxy
+        # until the masthead left the wall page (it is the cover's alone), and the proxy
+        # then wiped the wall (RULING-L2.7 catch 2's fix).
+        has_art = any(one.type == "picture" for one in remaining)
         # The list ends above the flow's own foot: the folio's band is furniture's alone,
         # so a row or its closing rule never prints into it (A1's boundary).
         folio_y = min(
@@ -235,7 +238,7 @@ def with_watch_list(
         )
         foot_y = min(folio_y, frame.height_px - frame.margin_bottom_px)
         gap = floor_of(floors, "list_gap", narrow, 52)
-        if remaining and has_head:
+        if remaining and has_art:
             # The anime already own this plane; the list follows their last pixel.
             start = max(
                 one.y_px + one.h_px
@@ -252,11 +255,14 @@ def with_watch_list(
             )
         fit = max(0, (foot_y - start - 8) // gap)
         page_items = items[:fit]
+        # A page that already prints the section's head (a flag, a masthead) does not say it
+        # twice; a page that prints only its art gets the list's own head.
+        has_title_head = any(one.role == "masthead" for one in remaining)
         continued = [
             *remaining,
             *(
                 _head(floors, style, frame, narrow, len(page_items))
-                if not has_head and page_items
+                if not has_title_head and page_items
                 else []
             ),
             *_rows(

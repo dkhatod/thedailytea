@@ -165,6 +165,54 @@ def _place(
     return out, advance
 
 
+def _cell_rows(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    take: int,
+    start: int,
+    cells: int,
+    w_px: int,
+    gap: int,
+    row_gap: int,
+    weights: Sequence[float],
+    cuts: Mapping[str, Cut],
+    findings: list[Reason],
+) -> list[int]:
+    """Each row's own height: its tallest cell, plate and words measured together.
+
+    A wall whose rows share the box equally instead prints a phone's second row over its
+    first: a 268 px cover, a 96 px number and a name need 430 of the 346 it would get.
+    """
+    widths = koma.column_widths(w_px, list(weights)[:cells], gap)
+    rows = max(1, -(-take // cells))
+    out: list[int] = []
+    for row in range(rows):
+        tallest = 0
+        for column in range(cells):
+            index = start + row * cells + column
+            if index >= start + take:
+                break
+            if ctx.entry_scope is not None:
+                values, picture = ctx.entry_scope(index)
+            else:
+                values, picture = ctx.values, ctx.picture
+            inner = replace(
+                ctx,
+                values=values,
+                picture=picture or ctx.picture,
+                entry_index=index,
+                box_h_px=0,
+                focal=None,
+            )
+            _parts, height = _place(
+                style, primitive.children, inner, widths[column], cuts, 0, 0, findings
+            )
+            tallest = max(tallest, height)
+        out.append(max(1, tallest))
+    return out
+
+
 def _repeat(
     style: Style,
     primitive: StylePrimitive,
@@ -212,6 +260,25 @@ def _repeat(
                 values, picture = ctx.values, ctx.picture
             facts.append(_fact_weight(values))
             aspects.append(_aspect_of(picture))
+        measured_rows: list[int] | None = None
+        if cell_rule is None:
+            # A panel's own height: its plate plus its words. A wall that shares the box
+            # between its rows instead prints a phone's second row over its first (a
+            # 268 px cover, a 96 px number and a name need 430 of the 346 it would get).
+            measured_rows = _cell_rows(
+                style,
+                primitive,
+                ctx,
+                take,
+                start,
+                cells,
+                w_px,
+                gap,
+                row_gap,
+                koma.weights_for(base, facts),
+                cuts,
+                findings,
+            )
         part = koma.partition(
             (x_px, y_px, w_px, ctx.box_h_px or 0),
             koma.weights_for(base, facts),
@@ -221,6 +288,8 @@ def _repeat(
             min_cell_px=primitive.min_cell_px or 0,
             aspects=aspects,
             fill_height=cell_h or None,
+            row_heights=measured_rows,
+            template=base,
         )
         if part.reason is not None:
             findings.append(part.reason)
@@ -386,9 +455,14 @@ def _layer(
         # A ground covers its row: the art is cropped to the box, never drawn at its own
         # aspect and left to overflow the page (the hero's sky is 62% of the frame tall).
         # When the crop cannot fill the box at 1:1, the honest height caps it (the art-led
-        # fallback) instead of stretching it past its pixels.
+        # fallback) instead of stretching it past its pixels. A plate that states `anchor:
+        # top` keeps its own measured height: a whole cover under the panel's head, with the
+        # type on the ground below it (the koma panel, RULING-L2.7 catch 4).
         covered: list[Part] = []
         for part in out:
+            if part.anchor == "top":
+                covered.append(part)
+                continue
             height = max(0, ctx.box_h_px - top - bottom)
             if ctx.hold_h_px:
                 height = min(height, ctx.hold_h_px)

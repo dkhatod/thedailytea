@@ -53,6 +53,8 @@ def partition(
     min_cell_px: int = 0,
     aspects: Sequence[float | None] | None = None,
     fill_height: int | None = None,
+    row_heights: Sequence[int] | None = None,
+    template: Sequence[float] | None = None,
 ) -> Partition:
     """Split `rect` into weighted cells: `columns` across, each row as tall as it needs.
 
@@ -63,12 +65,20 @@ def partition(
     """
     x0, y0, width, height = rect
     columns = max(1, columns)
+    # The grid's own column template: a short last row keeps its column's width instead of
+    # stretching its one cell across the page (the phone's third show printed 390 px wide).
+    grid = list(template or weights)[:columns]
+    grid += [1.0] * (columns - len(grid))
     count = len(weights)
     if count == 0:
         return Partition((), 0, None)
     rows = -(-count // columns)
-    row_heights = _row_heights(
-        rows, height, row_gap_px, fill_height, aspects, weights, columns, width, gutter_px
+    row_heights = (
+        list(row_heights)
+        if row_heights is not None
+        else _row_heights(
+            rows, height, row_gap_px, fill_height, aspects, columns, width, gutter_px, grid
+        )
     )
     cells: list[Cell] = []
     index = 0
@@ -79,7 +89,15 @@ def partition(
             list(aspects[row * columns : (row + 1) * columns]) if aspects is not None else None
         )
         columns_x = _columns(
-            x0, width, row_weights, gutter_px, min_cell_px, row_heights[row], row_aspects
+            x0,
+            width,
+            row_weights,
+            gutter_px,
+            min_cell_px,
+            row_heights[row],
+            row_aspects,
+            columns,
+            grid,
         )
         for cx, cw in columns_x:
             if index >= count:
@@ -106,10 +124,10 @@ def _row_heights(
     row_gap_px: int,
     fill_height: int | None,
     aspects: Sequence[float | None] | None,
-    weights: Sequence[float],
     columns: int,
     width: int,
     gutter_px: int,
+    grid: Sequence[float],
 ) -> list[int]:
     """Each row's height: the stated fill, the tallest preferred aspect, or the rect's room."""
     if fill_height is not None:
@@ -120,9 +138,8 @@ def _row_heights(
         return [share for _ in range(rows)]
     heights: list[int] = []
     for row in range(rows):
-        row_weights = list(weights[row * columns : (row + 1) * columns])
         row_aspects = list(aspects[row * columns : (row + 1) * columns])
-        widths = _column_widths(width, row_weights, gutter_px)
+        widths = column_widths(width, grid, gutter_px)
         tallest = 0
         for cell_width, aspect in zip(widths, row_aspects, strict=False):
             if aspect:
@@ -131,7 +148,7 @@ def _row_heights(
     return heights
 
 
-def _column_widths(width: int, weights: Sequence[float], gutter_px: int) -> list[int]:
+def column_widths(width: int, weights: Sequence[float], gutter_px: int) -> list[int]:
     """The row's widths by weight, the last taking the rounding remainder."""
     count = len(weights)
     if count == 0:
@@ -158,9 +175,16 @@ def _columns(
     min_cell_px: int,
     row_height: int,
     aspects: Sequence[float | None] | None,
+    columns: int,
+    template: Sequence[float],
 ) -> list[tuple[int, int]]:
-    """One row's `(x, width)` per cell, widened to `min_cell_px` when a share is too thin."""
-    widths = _column_widths(width, weights, gutter_px)
+    """One row's `(x, width)` per cell, on the grid's own column template.
+
+    The column widths are a property of the grid, not of how many cells this row happens
+    to hold: a wall's last row leaves its empty column empty instead of stretching its one
+    cell across the page (the phone's third show printed 390 px wide).
+    """
+    widths = column_widths(width, list(template)[:columns], gutter_px)[: len(weights)]
     if min_cell_px:
         widths = [max(min_cell_px, one) for one in widths]
     out: list[tuple[int, int]] = []
@@ -171,4 +195,4 @@ def _columns(
     return out
 
 
-__all__ = ["Cell", "Partition", "partition", "weights_for"]
+__all__ = ["Cell", "Partition", "column_widths", "partition", "weights_for"]

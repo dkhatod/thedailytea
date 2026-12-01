@@ -103,9 +103,13 @@
 		scrimWidth > 0 ? Math.round((scrimCore / scrimWidth) * 100) : 0
 	);
 	// A bottom scrim is the koma panel's band: full width, solid to the type, fading up.
+	// A bottom scrim is pinned to the foot of the box: `top: auto` is what keeps it there.
+	// Without it the class's `top: 0` and the stated height win the over-constrained box and
+	// the band prints at the head of the panel, veiling the art (RULING-L2.7 catch 3).
 	const scrimStyle = $derived(
 		scrimSide === 'bottom'
 			? {
+					top: 'auto',
 					width: '100%',
 					height: `${scrimWidth}px`,
 					left: '0px',
@@ -114,6 +118,7 @@
 					background: `linear-gradient(to top, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
 				}
 				: {
+						top: undefined,
 						width: `${scrimWidth}px`,
 						height: undefined,
 						left: scrimSide === 'right' ? undefined : '0px',
@@ -134,8 +139,10 @@
 	// crop centres it instead of the file's middle (art-direction §5).
 	const groundPosition = $derived.by(() => {
 		const focal = marks?.focal ?? marks?.fill_focal ?? null;
-		if (!focal) return '50% 50%';
-		return `${Math.round(focal[0] * 100)}% ${Math.round(focal[1] * 100)}%`;
+		// A plate states where it hangs in its box: `top` keeps a whole picture under the
+		// box's head (the koma panel), `fill` lets the focal place it (the hero's sky).
+		const hang = primitive.anchor === 'top' ? '0%' : focal ? `${Math.round(focal[1] * 100)}%` : '50%';
+		return `${focal ? Math.round(focal[0] * 100) : 50}% ${hang}`;
 	});
 	const groundSize = $derived(
 		groundFit === 'width' ? '100% auto' : groundFit === 'height' ? 'auto 100%' : 'cover'
@@ -312,6 +319,7 @@
 			{#if scrim}
 				<span
 					class="curated-scrim"
+					style:top={scrimStyle.top}
 					style:width={scrimStyle.width}
 					style:height={scrimStyle.height}
 					style:left={scrimStyle.left}

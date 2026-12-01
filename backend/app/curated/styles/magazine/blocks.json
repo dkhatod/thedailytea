@@ -3881,13 +3881,13 @@
               "overlay": true,
               "pad_px": {
                 "a4": [
-                  350,
+                  430,
                   0,
                   0,
                   350
                 ],
                 "phone": [
-                  210,
+                  320,
                   0,
                   0,
                   100
@@ -4272,35 +4272,6 @@
           "children": [
             {
               "type": "region",
-              "id": "head",
-              "height": {
-                "native": true
-              },
-              "pad_px": {
-                "a4": [
-                  18,
-                  0,
-                  0,
-                  38
-                ],
-                "phone": [
-                  10,
-                  0,
-                  0,
-                  16
-                ]
-              },
-              "children": [
-                {
-                  "type": "text",
-                  "style": "marquee.masthead",
-                  "text": "{label.paper.name}",
-                  "tone": "paper"
-                }
-              ]
-            },
-            {
-              "type": "region",
               "id": "wall",
               "height": {
                 "fill": 1
@@ -4310,12 +4281,9 @@
                   "type": "repeat",
                   "entry": 0,
                   "cells": 2,
-                  "max_rows": 6,
+                  "max_rows": 1,
                   "gap_px": 10,
                   "row_gap_px": 10,
-                  "cell_height": {
-                    "fill": 1
-                  },
                   "weights": [
                     1,
                     1
@@ -4323,20 +4291,18 @@
                   "min_cell_px": 150,
                   "children": [
                     {
-                      "type": "layer",
-                      "source": "entry.picture",
-                      "align_anchor": "end",
+                      "type": "stack",
                       "pad_px": {
                         "a4": [
+                          0,
                           12,
-                          12,
-                          12,
+                          0,
                           12
                         ],
                         "phone": [
+                          0,
                           8,
-                          8,
-                          8,
+                          0,
                           8
                         ]
                       },
@@ -4344,16 +4310,12 @@
                         {
                           "type": "picture",
                           "picture_role": "ground",
-                          "picture_fit": "cover",
-                          "picture_treatment": "scrim",
+                          "picture_fit": "width",
+                          "picture_treatment": "none",
                           "scale_step": 0,
                           "effects": [
-                            "field.from_palette",
-                            "scrim"
+                            "field.from_palette"
                           ],
-                          "scrim_side": "bottom",
-                          "scrim_core_px": 300,
-                          "scrim_px": 300,
                           "edge": [
                             "top",
                             "left",
@@ -4363,35 +4325,70 @@
                           "pick": [
                             "entry.picture",
                             "entry.banner"
-                          ]
+                          ],
+                          "picture_anchor": "top",
+                          "glue": {
+                            "a4": {
+                              "min_px": 12,
+                              "ideal_px": 12,
+                              "max_px": 12
+                            },
+                            "phone": {
+                              "min_px": 8,
+                              "ideal_px": 8,
+                              "max_px": 8
+                            }
+                          }
                         },
                         {
-                          "type": "stack",
-                          "children": [
-                            {
-                              "type": "text",
-                              "style": "koma.numeral",
-                              "text": "{entry.episode}",
-                              "tone": "chalk"
+                          "type": "text",
+                          "style": "koma.numeral",
+                          "text": "{entry.episode}",
+                          "tone": "chalk",
+                          "group": "franchise:{entry}:numeral",
+                          "glue": {
+                            "a4": {
+                              "min_px": 8,
+                              "ideal_px": 8,
+                              "max_px": 8
                             },
-                            {
-                              "type": "text",
-                              "style": "koma.title",
-                              "text": "{entry.series}",
-                              "tone": "paper"
-                            },
-                            {
-                              "type": "text",
-                              "style": "koma.meta",
-                              "text": "{entry.batch}",
-                              "tone": "paper",
-                              "glue": {
-                                "min_px": 4,
-                                "ideal_px": 4,
-                                "max_px": 4
-                              }
+                            "phone": {
+                              "min_px": 6,
+                              "ideal_px": 6,
+                              "max_px": 6
                             }
-                          ]
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "style": "koma.title",
+                          "text": "{entry.series}",
+                          "tone": "paper",
+                          "group": "franchise:{entry}:title",
+                          "glue": {
+                            "a4": {
+                              "min_px": 4,
+                              "ideal_px": 4,
+                              "max_px": 4
+                            },
+                            "phone": {
+                              "min_px": 3,
+                              "ideal_px": 3,
+                              "max_px": 3
+                            }
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "style": "koma.meta",
+                          "text": "{entry.batch}",
+                          "tone": "paper",
+                          "glue": {
+                            "min_px": 4,
+                            "ideal_px": 4,
+                            "max_px": 4
+                          },
+                          "group": "franchise:{entry}:meta"
                         }
                       ]
                     }

@@ -108,6 +108,7 @@ def compile_effects(
             badge=part.badge,
             picture_item_id=part.picture_item_id,
             picture_scale=part.picture_scale,
+            anchor=part.anchor,
             tone=part.tone,
             align=part.align,
             group_id=part.group_id or primitive.group,
