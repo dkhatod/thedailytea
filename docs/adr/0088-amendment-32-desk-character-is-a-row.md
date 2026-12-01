@@ -44,7 +44,12 @@ the list had already printed.
    `briefs`. `Style.weights` prices `premiere`, `finale` and `drop` for a page shape's cells,
    replacing the `2.0` in `composition_facts.weight_of`. The plane token prices the arrangement's
    `lead_bands` and `wall_size`, replacing the literals in `form_method.arrange`.
-5. **Refusals stay named.** `check_section_rows` refuses a desk whose `look` names no stated
+5. **A shape that prints no label still carries the desk's kicker.** `compile_form_marks`
+   stamps the kicker on the page's first label; when a shape prints its head as the masthead
+   and no label (the p1 shape with art), the head carries it. Found because a desk that
+   correctly stops reprinting its programme item leaves the page without the label the
+   kicker used to borrow from that row.
+6. **Refusals stay named.** `check_section_rows` refuses a desk whose `look` names no stated
    Look, and a desk that continues with no `plane`; the message states the file, the key, the
    allowed set and the fix, as amendment 30 requires.
 

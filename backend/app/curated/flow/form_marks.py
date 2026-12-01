@@ -194,8 +194,15 @@ def compile_form_marks(
         None,
     )
     if kicker_index is None:
+        # A shape that prints its head as the masthead and no label still carries the
+        # desk's kicker: the page's head is where a kicker stands when it stands anywhere.
         kicker_index = next(
-            (index for index, primitive in enumerate(out) if primitive.role == "label"), None
+            (
+                index
+                for index, primitive in enumerate(out)
+                if primitive.role in ("label", "masthead")
+            ),
+            None,
         )
     if kicker_index is not None:
         out[kicker_index] = _stamp(out[kicker_index], direction, kicker=direction.kicker.code)
