@@ -55,13 +55,12 @@ def stage_exhibits(state: Built) -> None:
             # A judged cast's crown is the arrangement search's choice; the exhibit does not
             # take a crowned item out from under it.
             continue
-        first = state.sections[indices[0]]
-        opener = tuple(
-            part for part in first.head if (part.group_id or "") == f"desk:{desk.desk_id}"
-        )
-        gap = state.style.tokens.spacing_px[2] if opener else 0
+        # The desk's line stays on the page where the desk's reading starts. The plate is a
+        # head of its own: taking the opener moved the count three pages after the reader
+        # opened News (F4, day-28 a4: p3 had no desk line, p6 had it).
+        opener: tuple = ()
+        gap = 0
         head = [
-            *opener,
             *suite_head(
                 state.style,
                 state.cuts,

@@ -12,9 +12,11 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page
-from app.curated.contracts.style import Style
+from app.curated.contracts.page_plan import Page, PagePlan
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset import Cut
 
+from .furniture.head import folio
 from .item_lengths import length_label
 
 
@@ -92,3 +94,35 @@ def section_label(
         return ""
     item = facts.get(page.feats[0])
     return str(length_label(style, item, plan.ledger)) if item is not None else ""
+
+
+def align_folios(
+    style: Style, plan: EditorialPlan, frame: Frame, cuts: Mapping[str, Cut], composed: PagePlan
+) -> PagePlan:
+    """Draw every folio from the name its page's running head actually printed.
+
+    The head and the folio were computed from one variable, yet a page could end up saying
+    "News" at the top and "LONG READS" at the foot: the head is stamped before the desk's own
+    line lands on the page, and `section_name` reads the first desk group it finds. This pass
+    is the last word on the folio and copies the printed name, so the foot repeats the head
+    (W4, ruling 30 Nov 2026). A page with no running head keeps its own folio.
+    """
+    pages: list[Page] = []
+    for page in composed.pages:
+        printed = next(
+            (
+                " ".join(line.text for line in primitive.lines).strip()
+                for primitive in page.primitives
+                if (primitive.group_id or "") == "head:page" and primitive.role == "label"
+            ),
+            "",
+        )
+        if not printed:
+            pages.append(page)
+            continue
+        kept = [primitive for primitive in page.primitives if primitive.role != "folio"]
+        below = folio(
+            style, plan, frame, page.n, cuts=cuts, section=printed, cover=page.role == "cover"
+        )
+        pages.append(page.model_copy(update={"primitives": [*kept, *below]}))
+    return composed.model_copy(update={"pages": pages})

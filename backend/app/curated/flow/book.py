@@ -42,7 +42,7 @@ from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
-from .page_names import section_label, section_name
+from .page_names import align_folios, section_label, section_name
 from .pieces import pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
@@ -443,6 +443,7 @@ def _compose_at(
     from .watch_continuation import with_watch_list
 
     composed = with_watch_list(composed, plan, facts, style, frame)
+    composed = align_folios(style, plan, frame, tables, composed)
     composed = composed.model_copy(
         update={
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)

@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
-from app.curated.contracts.minutes import format_minutes
+from app.curated.contracts.minutes import floor_quarter, format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut, break_lines
@@ -119,11 +119,10 @@ def restated_details(
             for desk_id in desks:
                 ids = tuple(sorted(printed[desk_id]))
                 shown = float(len(ids))
-                minutes = sum(
-                    ledger.numbers[f"item.{item_id}.printed"].value
-                    for item_id in ids
-                    if f"item.{item_id}.printed" in ledger.numbers
-                )
+                # The desk states the minutes its page prints, from the printed body words:
+                # the same counter and rounding the byline over the same story uses, so a
+                # desk line cannot say 3 3/4 min beside a byline that says 3 1/2 (M1b).
+                minutes = _shown_minutes(pages, ids, style.words_per_minute)
                 held = next(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.held"),
                     None,
@@ -187,3 +186,20 @@ def restated_details(
             )
         out.append(page.model_copy(update={"primitives": parts}))
     return out
+
+
+def _shown_minutes(pages: Sequence[Page], ids: Sequence[str], words_per_minute: int) -> float:
+    """The minutes a desk's shown stories print, from the body words on the pages.
+
+    One figure: the byline over a main counts its cut's printed body words, so the desk line
+    counts the same atoms and rounds them the same way (`floor_quarter`).
+    """
+    watching = set(ids)
+    words = sum(
+        len(line.text.split())
+        for page in pages
+        for primitive in page.primitives
+        if primitive.item_id in watching and (primitive.group_id or "").startswith("body:")
+        for line in primitive.lines
+    )
+    return floor_quarter(words / max(1, words_per_minute)) if words else 0.0

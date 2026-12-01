@@ -188,6 +188,32 @@ def cut_body_words(body: dict[str, Any]) -> int:
     )
 
 
+def picture_ink_rows(manifest: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per frame: whether every picture the page asked for was drawn.
+
+    The shooter is offline by design (`reel.py warm` is the one network tier), so a study run
+    without a warm can print empty boxes and every other row still passes. This row states
+    the ink: `broken` images are a FAIL with the count (F2/ruling 9).
+    """
+    rows: list[dict[str, Any]] = []
+    for entry in manifest:
+        pictures = entry.get("pictures") or {}
+        broken = int(pictures.get("broken") or 0)
+        printed = int(pictures.get("printed") or 0)
+        rows.append(
+            {
+                "day": str(entry.get("day", "")),
+                "frame": str(entry.get("frame", "")),
+                "check": "picture_ink",
+                "status": "FAIL" if broken else "PASS",
+                "detail": f"{printed} printed, {broken} broken (offline cache)"
+                if broken
+                else f"{printed} printed, none broken",
+            }
+        )
+    return rows
+
+
 def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
     """Every picture wider than a column that leaves a readable band of air beside it.
 
@@ -831,6 +857,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
                     checks.append({"day": day, "frame": frame, **row})
     shot = [one for one in manifest if one.get("pages")]
     checks.extend(empty_picture_rows(manifest))
+    checks.extend(picture_ink_rows(manifest))
     checks.append(
         {
             "day": "shooter",
