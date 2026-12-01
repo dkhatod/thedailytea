@@ -41,8 +41,8 @@ from .section_types import (
     SECTION_MIXED,
     SECTION_RUNDOWN,
     Built,
-    Section,
     SectionGroup,
+    Sections,
     make_section,
 )
 
@@ -82,7 +82,7 @@ def build(
     crowns: Mapping[int, str] | None = None,
     drawn: set[str] | None = None,
     cut_ends: Mapping[str, int] | None = None,
-) -> list[Section]:
+) -> Sections:
     """The edition's sections, in the reading order the editorial plan gives.
 
     `drawn` is the registry of picture addresses the edition claims before it builds: the cover
@@ -139,15 +139,15 @@ def build(
             or section.pages is not None
             or any(part.item_id for part in section.head)
         ]
-        return arc(state)
+        return Sections(arc(state), state.pairing_returns)
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)
-        return arc(state)
+        return Sections(arc(state), state.pairing_returns)
     print_features(state, _ordered(plan))
     _flush_notices(state)
     _rundown(state)
-    return arc(state)
+    return Sections(arc(state), state.pairing_returns)
 
 
 def _mixed(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:

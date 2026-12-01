@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.curated.contracts.body_cut import BodyCut
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
@@ -180,13 +181,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         items = [one for one in leftovers if not (one.group_id or "").startswith("pairing")]
         if not state.pairing_on_cover:
             state.paired = held
-            state.returned = [
-                item_id
-                for pairing in state.plan.pairings
-                if pairing.feature_id == feature.item_id
-                for item_id in pairing.item_ids
-                if item_id in state.facts
-            ]
+            state.returned = _hand_back(state, feature)
         state.sections.append(
             make_section(
                 state,
@@ -503,10 +498,33 @@ def _return_pairing(state: Built, feature: Feature) -> None:
     prints beside its principal, and these do not print beside it: the desk that owns them, or
     the rundown, prints them.
     """
-    for pairing in state.plan.pairings:
-        if pairing.feature_id != feature.item_id:
-            continue
-        state.returned.extend(one for one in pairing.item_ids if one in state.facts)
+    state.returned.extend(_hand_back(state, feature))
+
+
+def _hand_back(state: Built, feature: Feature) -> list[str]:
+    """A pairing the paper cannot print hands its items to the rundown, and the plan says so.
+
+    One author for the answer (§8.0, set 22). A video lead's cover that cannot hold the line and
+    a main's page that refuses it both come here: the items print as ordinary rows, and the plan
+    states one reason naming the feature and them, so no reader of the plan has to guess which
+    of `plan.pairings` printed (B1b-2's finding: the plan outlived the line).
+    """
+    handed = [
+        item_id
+        for pairing in state.plan.pairings
+        if pairing.feature_id == feature.item_id
+        for item_id in pairing.item_ids
+        if item_id in state.facts
+    ]
+    if handed:
+        state.pairing_returns.append(
+            Reason(
+                kind="layout",
+                code="pairing.returned",
+                params={"feature": feature.item_id, "items": ",".join(handed)},
+            )
+        )
+    return handed
 
 
 def _preview_items(state: Built, feature: Feature) -> list[Item]:

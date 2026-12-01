@@ -263,6 +263,45 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
     assert notices._cell_block(without, item) == head, "an older style still composes"
 
 
+def test_a_pairing_line_that_does_not_print_is_stated_by_the_plan() -> None:
+    """§8.0 and set 22's census: the build says which pairing lines the paper prints.
+
+    The heavy fixture plans six pairing lines and the paper prints three: the lead's cover
+    cannot hold its pairing, so its items return to the rundown (§8.0). Until this set the
+    plan kept all six and said nothing about the three that never printed, so a reader of the
+    plan could not tell a printed line from a returned one (B1b-2's finding,
+    `flow/feature_sections.py:176-200`). The build now states one `pairing.returned` reason per
+    returned pairing -- naming the feature and its items -- and those items print as ordinary
+    rows and never as a pairing line.
+    """
+    plan = _plan("heavy")
+    sections = build("heavy")
+    returned = [one for one in sections.pairing_returns if one.code == "pairing.returned"]
+    assert len(returned) == 3, [one.params for one in returned]
+    said = {str(one.params["feature"]) for one in returned}
+    assert said <= {pairing.feature_id for pairing in plan.pairings}
+    assert len({pairing.feature_id for pairing in plan.pairings} - said) == 3
+    rows = {
+        item.item_id
+        for section in sections
+        for group in (section.groups or ())
+        for item in group.rows
+        if item.item_id
+    }
+    printed_lines = {
+        item.item_id
+        for section in sections
+        for item in section.items
+        if item.item_id and (item.group_id or "").startswith("pairing")
+    }
+    for one in returned:
+        items = str(one.params["items"]).split(",")
+        assert items and items[0], one.params
+        for item_id in items:
+            assert item_id in rows, (item_id, sorted(rows))
+            assert item_id not in printed_lines, (item_id, sorted(printed_lines))
+
+
 @pytest.mark.parametrize("edition", KEYS)
 def test_the_rundown_holds_only_what_nothing_else_prints(edition: str) -> None:
     """§7.3: the rundown rows are the items no feature and no pairing line prints.

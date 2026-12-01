@@ -123,6 +123,8 @@ class Built:
     pairing_on_cover: bool = False
     #: Paired items the cover did not hold: the rundown prints them as ordinary rows.
     returned: list[str] = field(default_factory=list)
+    #: One reason per pairing line the paper does not print, so the plan says where its items go.
+    pairing_returns: list[Reason] = field(default_factory=list)
     #: The frame's column widths, in order: a row spans them (DK0404).
     column_widths: tuple[int, ...] = ()
     #: The frame this cut label's numbers are keyed to.
@@ -165,3 +167,16 @@ def record_drawn(state: Built, parts: Sequence[Part]) -> None:
     for part in parts:
         if part.type == "picture" and part.src:
             state.drawn.add(src_key(part.src))
+
+
+class Sections(list[Section]):
+    """The edition's sections, and the reasons its build learned that belong to no one page.
+
+    A list, because every caller (the pour, the glyph and layout readings, the tests) walks it
+    as one. The reasons ride beside it so the edition can state them on the plan: a pairing line
+    the paper does not print is a fact about the paper, not about the page it left (§8.0).
+    """
+
+    def __init__(self, sections: Sequence[Section], returns: Sequence[Reason] = ()) -> None:
+        super().__init__(sections)
+        self.pairing_returns: tuple[Reason, ...] = tuple(returns)
