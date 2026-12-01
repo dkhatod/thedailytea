@@ -17,7 +17,7 @@ from app.curated.editor.types import Placement
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Built
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts, house_bids
 
 
 def test_a_card_of_an_already_drawn_picture_opens_nothing() -> None:
@@ -46,8 +46,8 @@ def test_a_penalty_keeps_a_feature_s_net_below_zero() -> None:
     """A feature's stored weight stays non-negative; its net says how far it fell."""
     item = facts("f", minutes=8)
     cut = edition(item)
-    points, _ = score(item, cut, remaining=60)
-    placement = select.select(cut, penalties={"f": 50}, cut_rule=HOUSE_RULE)[0]
+    points, _ = score(item, cut, remaining=60, bids=house_bids())
+    placement = select.select(cut, penalties={"f": 50}, cut_rule=HOUSE_RULE, bids=house_bids())[0]
     assert placement.weight == 0
     assert placement.net_weight == points - 50
 

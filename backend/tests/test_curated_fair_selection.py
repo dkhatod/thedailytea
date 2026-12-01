@@ -23,15 +23,13 @@ from app.curated.contracts.common import JsonScalar
 from app.curated.editor import PRESETS
 from app.curated.editor.select import _best, select
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import edit
-
-from .curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts, house_bids
 
 
 def _rarity(item_id: str, pool) -> dict[str, JsonScalar] | None:
     """The rarity reason an item earns from this pool, or `None` when it earns none."""
     item = next(item for item in pool if item.item_id == item_id)
-    _, reasons = score(item, edition(*pool), remaining=60)
+    _, reasons = score(item, edition(*pool), remaining=60, bids=house_bids())
     found = next((reason for reason in reasons if reason.code == "rarity"), None)
     return None if found is None else dict(found.params)
 
@@ -45,6 +43,7 @@ def _best_id(items, penalties: dict[str, int]) -> str:
         penalties=penalties,
         readings=0,
         notices=0,
+        bids=house_bids(),
         cut_rule=HOUSE_RULE,
         words_per_minute=238,
     )
@@ -118,7 +117,7 @@ def test_the_stored_history_refines_the_pool_cadence() -> None:
     ]
     cut = edition(*pool)
     history = replace(cut.history, source_cadence={"src1": 30})
-    _, reasons = score(pool[0], replace(cut, history=history), remaining=60)
+    _, reasons = score(pool[0], replace(cut, history=history), remaining=60, bids=house_bids())
     rarity = next(reason for reason in reasons if reason.code == "rarity")
     assert rarity.params == {"who": "Harbour Notes", "every": "once a month"}
 
@@ -170,7 +169,8 @@ def test_an_equal_reading_tie_prefers_the_substantial_piece() -> None:
         facts("piece", minutes=8, source="src2", creator="Bea"),
     ]
     assert [
-        placement.item.item_id for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+        placement.item.item_id
+        for placement in select(edition(*pool), cut_rule=HOUSE_RULE, bids=house_bids())
     ] == [
         "piece",
         "crumb",
@@ -184,7 +184,8 @@ def test_notices_keep_their_own_tie_break() -> None:
         facts("short", kind="video", minutes=3, source="src2", creator="Bea"),
     ]
     assert [
-        placement.item.item_id for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+        placement.item.item_id
+        for placement in select(edition(*pool), cut_rule=HOUSE_RULE, bids=house_bids())
     ] == [
         "short",
         "long",

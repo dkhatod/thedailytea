@@ -28,7 +28,6 @@ from .crown import CrownedFiller
 from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
-    ROWS_ACROSS,
     DeskPlan,
     has_still,
     returned_rows,
@@ -250,7 +249,7 @@ def _across(state: Built, desk: DeskPlan) -> int:
     A phone is one 342 px column: three cells would be 103 px wide and a word would not fit.
     A row of one takes the page, so the phone prints every cell at its own width.
     """
-    wanted = ROWS_ACROSS.get(desk.format, 2)
+    wanted = state.style.formats[desk.format].rows_across
     if state.frame_width < 520:
         return 1
     return min(wanted, max(len(state.column_widths), 1))

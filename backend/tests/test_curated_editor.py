@@ -37,6 +37,7 @@ from tests.curated_editor_fixtures import (
     edition,
     facts,
     featured,
+    house_bids,
     with_a_stated_break,
 )
 
@@ -711,7 +712,7 @@ def test_a_verdict_for_an_item_the_cut_did_not_feature_is_not_agreement() -> Non
 def test_the_selector_states_one_weight_and_its_reasons_per_item() -> None:
     """The narrow output a decision model must also return."""
     item = facts("a", minutes=3)
-    points, reasons = score(item, edition(facts("a", minutes=3)), remaining=20)
+    points, reasons = score(item, edition(facts("a", minutes=3)), remaining=20, bids=house_bids())
     assert isinstance(points, int) and points >= 0
     assert reasons and all(reason.code for reason in reasons)
 

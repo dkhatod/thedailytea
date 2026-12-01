@@ -18,7 +18,7 @@ from app.curated.dev.review import real_day_plans
 from app.curated.editor.select import select
 from app.curated.editor.signals import pool_cadence
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edition, facts, house_bids
 from tests.curated_form_fixtures import ROUTE
 
 MATCH_CODES = {
@@ -158,7 +158,7 @@ def test_a_short_feature_from_any_section_is_eligible_with_its_weight() -> None:
     short = facts("short", minutes=3, words=200, ways=2, source="src-short", creator="Bea")
     long = facts("long", minutes=9, words=600, ways=1, source="src-long", creator="Ana")
     day = edition(short, long, favourites=([short.creator.creator_id], []))
-    placements = select(day, cadence=pool_cadence(day.pool), cut_rule=HOUSE_RULE)
+    placements = select(day, cadence=pool_cadence(day.pool), cut_rule=HOUSE_RULE, bids=house_bids())
     choices = eligible_leads(placements)
     assert next(choice.item_id for choice in choices) == "short"
     reason = next(choice.reason for choice in choices if choice.item_id == "short")

@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.eligibility import EligibilityRules
@@ -91,6 +92,7 @@ def select(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
+    bids: Sequence[BidTerm],
     eligibility: EligibilityRules | None = None,
     words_per_minute: int = 238,
 ) -> list[Placement]:
@@ -146,6 +148,7 @@ def select(
             notices=notices,
             coverage=coverage,
             cadence=table,
+            bids=bids,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
         )
@@ -175,6 +178,7 @@ def select(
             coverage=coverage,
             cadence=table,
             cut_rule=cut_rule,
+            bids=bids,
             eligibility=eligibility,
         )
     return chosen
@@ -187,6 +191,7 @@ def _one_brief(
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
     cut_rule: CutRule,
+    bids: Sequence[BidTerm],
     eligibility: EligibilityRules | None = None,
     words_per_minute: int = 238,
 ) -> list[Placement]:
@@ -213,7 +218,7 @@ def _one_brief(
     ]
     scored = []
     for item in printable:
-        points, reasons = score(item, edition, remaining=sitting, cadence=cadence)
+        points, reasons = score(item, edition, remaining=sitting, cadence=cadence, bids=bids)
         sources = (coverage or {}).get(item.item_id, 1)
         if extra := coverage_points(sources):
             points += extra
@@ -264,6 +269,7 @@ def _best(
     notices: int,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
+    bids: Sequence[BidTerm],
     cut_rule: CutRule,
     words_per_minute: int,
 ) -> tuple[ItemFacts, int, int, list] | None:
@@ -277,7 +283,7 @@ def _best(
     best: tuple[ItemFacts, int, int, list] | None = None
     best_key: tuple[int, int, int, int, str] | None = None
     for item in candidates:
-        points, reasons = score(item, edition, remaining=remaining, cadence=cadence)
+        points, reasons = score(item, edition, remaining=remaining, cadence=cadence, bids=bids)
         if not reasons:
             continue
         sources = (coverage or {}).get(item.item_id, 1)

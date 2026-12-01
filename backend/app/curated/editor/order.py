@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.eligibility import EligibilityRules
@@ -189,6 +190,7 @@ def capped_rows(
     edition: Edition,
     *,
     cap: int,
+    bids: Sequence[BidTerm],
     cadence: Mapping[str, int] | None = None,
     eligibility: EligibilityRules | None = None,
 ) -> tuple[list[RundownGroup], list[RundownMore]]:
@@ -213,7 +215,7 @@ def capped_rows(
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     sitting = SITTING_MINUTES[edition.preset.time]
     weights = {
-        item_id: score(by_id[item_id], edition, remaining=sitting, cadence=table)[0]
+        item_id: score(by_id[item_id], edition, remaining=sitting, cadence=table, bids=bids)[0]
         for item_id in flat
     }
     order = {item_id: index for index, item_id in enumerate(flat)}

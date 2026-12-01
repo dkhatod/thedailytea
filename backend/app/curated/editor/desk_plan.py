@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
+from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
 from app.curated.contracts.editorial import (
@@ -61,6 +62,7 @@ def _select_desks(
     desk_ids: tuple[str, ...],
     desk_meta: Mapping[str, tuple[str, str]],
     reading_desks: tuple[str, ...],
+    bids: Sequence[BidTerm],
     lead_override: str | None = None,
     eligibility: EligibilityRules | None = None,
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
@@ -72,7 +74,13 @@ def _select_desks(
     sitting = SITTING_MINUTES[edition.preset.time]
     # §14.4: room weights, the clamped day factor and the 60% cap decide the shares.
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
-    all_features = select(edition, coverage=coverage, cut_rule=cut_rule, eligibility=eligibility)
+    all_features = select(
+        edition,
+        coverage=coverage,
+        cut_rule=cut_rule,
+        eligibility=eligibility,
+        bids=bids,
+    )
     if not all_features:
         empty_shares = dict.fromkeys(reading_desks, 0)
         return [], dict.fromkeys(desk_ids, 0), empty_shares, {}, None
@@ -91,6 +99,7 @@ def _select_desks(
                     coverage=coverage,
                     cut_rule=cut_rule,
                     eligibility=eligibility,
+                    bids=bids,
                     words_per_minute=words_per_minute,
                 )
                 if item is not None
@@ -138,6 +147,7 @@ def _select_desks(
             coverage=coverage,
             cut_rule=cut_rule,
             eligibility=eligibility,
+            bids=bids,
             words_per_minute=words_per_minute,
         )
         chosen.extend(selected)
@@ -173,6 +183,7 @@ def _select_desks(
                 coverage=coverage,
                 cut_rule=cut_rule,
                 eligibility=eligibility,
+                bids=bids,
                 words_per_minute=words_per_minute,
             )
             if options and (
@@ -304,6 +315,7 @@ def make_desk_plan(
         desk_ids=desk_ids,
         desk_meta=desk_meta,
         reading_desks=reading_desks,
+        bids=style.bid_terms.priced(),
         lead_override=lead_override,
         eligibility=eligibility,
     )
@@ -324,7 +336,12 @@ def make_desk_plan(
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
     full = rundown(kept_pool, features, pairs, coming)
     groups, raw_more = capped_rows(
-        full, kept_pool, selection, cap=RUNDOWN_ROWS, eligibility=eligibility
+        full,
+        kept_pool,
+        selection,
+        cap=RUNDOWN_ROWS,
+        eligibility=eligibility,
+        bids=style.bid_terms.priced(),
     )
     groups, dropped_briefs, brief_caps = capped_briefs(
         groups, kept_pool, membership, shares, desk_ids=desk_ids, desk_meta=desk_meta

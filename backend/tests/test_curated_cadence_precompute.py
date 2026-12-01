@@ -25,7 +25,7 @@ from app.curated.editor import select as editor_select
 from app.curated.editor import signals
 from app.curated.editor.select import select
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import WHEN, edit, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts, house_bids
 
 #: The plan of `_pool()` before cadence was precomputed. Any change to points,
 #: reason kind/code/params, ordering keys or outputs changes this digest.
@@ -139,7 +139,7 @@ def test_a_table_given_to_score_is_used_without_scanning_the_pool(monkeypatch) -
         pytest.fail(f"the pool was scanned again: {len(pool)} items")
 
     monkeypatch.setattr(signals, "pool_cadence", forbidden)
-    _, reasons = score(item, edition(item), remaining=60, cadence={"src1": 30})
+    _, reasons = score(item, edition(item), remaining=60, cadence={"src1": 30}, bids=house_bids())
     rarity = next(reason for reason in reasons if reason.code == "rarity")
     assert rarity.kind == "signal"
     assert rarity.params == {"who": "Harbour Notes", "every": "once a month"}
@@ -156,7 +156,7 @@ def test_select_forwards_the_table_to_its_scores(monkeypatch) -> None:
         pytest.fail(f"select scanned {len(scanned)} items despite being given a table")
 
     monkeypatch.setattr(editor_select, "pool_cadence", forbidden)
-    placed = select(edition(*pool), cadence={"src1": 30}, cut_rule=HOUSE_RULE)
+    placed = select(edition(*pool), cadence={"src1": 30}, cut_rule=HOUSE_RULE, bids=house_bids())
     assert placed
     assert any(reason.code == "rarity" for reason in placed[0].reasons)
     assert next(r for r in placed[0].reasons if r.code == "rarity").params == {

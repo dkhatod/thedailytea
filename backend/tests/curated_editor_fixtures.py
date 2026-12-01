@@ -30,6 +30,17 @@ DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
 
 
+def house_bids():
+    """The house style's priced terms: what the paper pays for each measured capability.
+
+    A test that scores an item asks the style what a bid is worth, the same way the
+    editor does; no test keeps its own price table.
+    """
+    from app.curated.styles import load_style
+
+    return load_style().bid_terms.priced()
+
+
 def unit_for(kind: str) -> LengthUnit:
     """How the time for this kind is spent, so a length is measured in the right unit."""
     if kind == "video":

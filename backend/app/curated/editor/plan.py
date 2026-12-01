@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
 from app.curated.contracts.editorial import (
@@ -100,6 +101,9 @@ def make_plan(
     if edition.facts_version == SCHEMA_VERSION and edition.preset.articles == "preview":
         raise PreviewPresetRefused("schema 5 refuses articles='preview'")
     rules = style.eligibility if style is not None else EligibilityRules()
+    # A price is a choice, so the style states it: no module-level fallback, and a paper
+    # made without its style records no bid at all.
+    bids = style.bid_terms.priced() if style is not None else ()
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 
@@ -120,7 +124,13 @@ def make_plan(
             eligibility=rules,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
-    features = select(edition, cadence=table, cut_rule=cut_rule, eligibility=rules)
+    features = select(
+        edition,
+        cadence=table,
+        cut_rule=cut_rule,
+        eligibility=rules,
+        bids=bids,
+    )
     # The lead is chosen from pre-cut features: a cut can never elect the item it lengths.
     pre_lead = eligible_leads(features, rules)[0].item_id if features else None
     cuts, refused, kept = _cut_features(
@@ -164,6 +174,7 @@ def make_plan(
                 cadence=table,
                 refused=refused,
                 eligibility=rules,
+                bids=bids,
             ),
             edition,
             cut_rule=cut_rule,
@@ -190,7 +201,13 @@ def make_plan(
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
     groups, more = capped_rows(
-        full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=table, eligibility=rules
+        full,
+        edition.pool,
+        edition,
+        cap=RUNDOWN_ROWS,
+        cadence=table,
+        eligibility=rules,
+        bids=bids,
     )
     sums = totals(features, words_per_minute=words_per_minute)
     row_ids = {item for group in groups for item in group.item_ids}
@@ -451,6 +468,7 @@ def _rundown_edition(
     cadence: Mapping[str, int] | None = None,
     refused: Mapping[str, Reason] | None = None,
     eligibility: EligibilityRules | None = None,
+    bids: Sequence[BidTerm] = (),
 ) -> EditorialPlan:
     """A day with nothing to feature: a cover, and every item as a rundown row.
 
@@ -468,6 +486,7 @@ def _rundown_edition(
         edition,
         cap=RUNDOWN_ROWS,
         cadence=cadence,
+        bids=bids,
         eligibility=eligibility,
     )
     rows = sum(len(group.item_ids) for group in groups)

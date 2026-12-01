@@ -27,13 +27,13 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from itertools import pairwise
 
+from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import (
     FRESHNESS_DAYS,
     FRESHNESS_STEP,
-    POINTS,
     RARITY_BANDS,
     RARITY_SLOWEST,
 )
@@ -45,44 +45,54 @@ def score(
     edition: Edition,
     *,
     remaining: int,
+    bids: Sequence[BidTerm],
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, list[Reason]]:
     """What this item is worth, and every reason the paper may print for it.
 
+    `bids` is the style's priced terms, in the style's order: each row names one measured
+    capability and what it is worth today. The measurement is code; the price is data.
     `cadence`, when given, is the table the edit already measured from its pool
     (ADR-0108). Without one, rarity measures the pool for that call; the edit
     boundary passes the table so this never happens once per candidate.
     """
     found: list[Reason] = []
     total = 0
-    measured = (
-        favourite(item, edition, remaining),
-        continuity(item, edition, remaining),
-        rarity(item, edition, remaining, cadence),
-        freshness(item, edition, remaining),
-        fit(item, edition, remaining),
-    )
-    for points, reason in measured:
+    for term in bids:
+        measured = MEASURES[term.measure](item, edition, remaining, term.weight, cadence)
+        points, reason = measured
         total += points
         if reason is not None:
             found.append(reason)
     return total, found
 
 
-def favourite(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+def favourite(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    weight: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
     """A creator or a series the reader marked (design §6.4)."""
-    del remaining
+    del remaining, cadence
     marks = edition.favourites
     if item.creator.creator_id in marks.creator_ids:
-        return POINTS["favourite"], _signal("favourite", who=item.creator.name)
+        return weight, _signal("favourite", who=item.creator.name)
     if item.series_id is not None and item.series_id in marks.series_ids:
-        return POINTS["favourite"], _signal("favourite", who=item.series or item.series_id)
+        return weight, _signal("favourite", who=item.series or item.series_id)
     return 0, None
 
 
-def continuity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+def continuity(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    weight: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
     """The next part of a series the reader follows, when the paper printed one before."""
-    del remaining
+    del remaining, cadence
     if item.series_id is None or item.episode is None:
         return 0, None
     if item.series_id not in edition.favourites.series_ids:
@@ -90,7 +100,7 @@ def continuity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, 
     printed = edition.history.series_printed.get(item.series_id)
     if printed is None or printed.episode >= item.episode:
         return 0, None
-    return POINTS["continuity"], _signal(
+    return weight, _signal(
         "continuity",
         series=item.series or item.series_id,
         prev=printed.episode,
@@ -102,6 +112,7 @@ def rarity(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
+    weight: int,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """A source that rarely publishes, when the paper has measured how rarely.
@@ -121,7 +132,7 @@ def rarity(
         days = table.get(item.source_id)
     if days is None:
         return 0, None
-    return POINTS["rarity"], _signal(
+    return weight, _signal(
         "rarity", who=item.outlet or item.creator.name, every=cadence_words(days)
     )
 
@@ -151,30 +162,53 @@ def pool_cadence(pool: Sequence[ItemFacts]) -> dict[str, int]:
     return cadence
 
 
-def freshness(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+def freshness(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    weight: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
     """Newer before older. The reason prints the paper's own word for the day."""
-    del remaining
+    del remaining, cadence
     age = age_days(item, edition.date)
     if age is None:
         return 0, None
-    points = POINTS["freshness"] - FRESHNESS_STEP * age
+    points = weight - FRESHNESS_STEP * age
     if points <= 0 or age >= FRESHNESS_DAYS:
         return 0, None
     return points, _signal("freshness", when=day_words(item.when.at.date(), edition.date))  # type: ignore[union-attr]
 
 
-def fit(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+def fit(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    weight: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
     """A length that suits the room left in the sitting.
 
     The floor reason: a feature the sitting has room for can always say so, which
     is what keeps "every feature has a reason" true when nothing else fires.
     """
-    del edition
+    del edition, cadence
     if item.length is None or item.length.unit != "read":
         return 0, None
     if item.length.value > remaining:
         return 0, None
-    return POINTS["fit"], _signal("fit", minutes=item.length.value)
+    return weight, _signal("fit", minutes=item.length.value)
+
+
+#: The measured capabilities a bid term may price, by the name a row states. A capability
+#: is a measurement (code); what it is worth today is a row (data).
+MEASURES = {
+    "favourite": favourite,
+    "continuity": continuity,
+    "rarity": rarity,
+    "freshness": freshness,
+    "fit": fit,
+}
 
 
 def age_days(item: ItemFacts, today: date) -> int | None:

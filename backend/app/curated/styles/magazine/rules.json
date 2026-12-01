@@ -426,8 +426,10 @@
   "eligibility": {
     "rules": [
       {
-        "source_name": "AniList",
-        "requires_episode": true,
+        "predicates": [
+          {"path": "facts.source_name", "op": "eq", "value": "AniList"},
+          {"path": "facts.episode", "op": "absent"}
+        ],
         "code": "eligibility.not_aired",
         "eligible": false,
         "picture_ok": false

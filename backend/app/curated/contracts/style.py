@@ -22,6 +22,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .bid_terms import BidTerms
 from .block_language import (  # noqa: F401 - re-exported for existing callers
     Block,
     FactSlot,
@@ -568,6 +569,8 @@ class Style(CuratedModel):
     release_batches: ReleaseRules
     #: Source-specific lead and hero refusals, stated as style data.
     eligibility: EligibilityRules = Field(default_factory=EligibilityRules)
+    #: What an item is worth: one row per measured capability and its price.
+    bid_terms: BidTerms = Field(default_factory=BidTerms)
     #: The paper's sections and the forms they print, both style data (ADR-0100, design §13).
     desks: tuple[DeskRecord, ...] = Field(default_factory=tuple)
     formats: dict[str, FormatSpec] = Field(default_factory=dict)

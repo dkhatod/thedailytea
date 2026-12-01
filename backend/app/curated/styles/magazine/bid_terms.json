@@ -1,0 +1,32 @@
+{
+  "schema_version": "12",
+  "bid_terms": {
+    "terms": [
+      {
+        "term_id": "favourite",
+        "measure": "favourite",
+        "weight": 40
+      },
+      {
+        "term_id": "continuity",
+        "measure": "continuity",
+        "weight": 35
+      },
+      {
+        "term_id": "rarity",
+        "measure": "rarity",
+        "weight": 12
+      },
+      {
+        "term_id": "freshness",
+        "measure": "freshness",
+        "weight": 20
+      },
+      {
+        "term_id": "fit",
+        "measure": "fit",
+        "weight": 10
+      }
+    ]
+  }
+}

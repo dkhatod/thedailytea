@@ -12,20 +12,9 @@ from collections.abc import Collection
 from pydantic import Field
 
 from .common import CuratedModel
-from .form_route import FormPredicate
+from .form_route import ROW_PATHS, FormPredicate
 
 COVER_FILE = "styles/magazine/covers.json"
-#: Derived from the measures the chooser already computes; no hand-kept branch per family.
-COVER_PATHS = frozenset(
-    {
-        "plan.lead_present",
-        "plan.printed_count",
-        "plan.brief_count",
-        "plan.desk_count",
-        "plan.lead_kind",
-        "plan.lead_picture",
-    }
-)
 
 
 class CoverFamily(CuratedModel):
@@ -95,11 +84,11 @@ def validate_cover_families(
                 fix="State the folio sentence in words.json.",
             )
         for predicate in family.predicates:
-            if predicate.path not in COVER_PATHS:
+            if predicate.path not in ROW_PATHS:
                 raise CoverFamilyError(
                     key=f"{key}.predicates.path",
                     problem=f"unknown measured path {predicate.path!r}",
-                    allowed=sorted(COVER_PATHS),
+                    allowed=sorted(ROW_PATHS),
                     fix="Name a measured plan fact, or add the measurement as a named capability.",
                 )
         if family.floor:

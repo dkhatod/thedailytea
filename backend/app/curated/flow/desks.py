@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
+from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.style import Style, TypeScale
@@ -41,26 +42,27 @@ WATCH_GRID = "grid_rows"
 NEWS_BAND = "brief_band"
 NEWS_COLUMNS = "brief_columns"
 
-#: The block that prints a format's row. A format is a template in the style.
-FORMAT_ROW: dict[str, str] = {
-    "briefing": "brief-row",
-    "agenda": "agenda-row",
-    "watch_grid": "watch-grid-cell",
-    "feature": "digest-row",
-    "digest": "digest-row",
-}
-
-#: The block that prints a format's group head (a day, a source), or `None` for a flat list.
-FORMAT_GROUP: dict[str, str | None] = {
-    "briefing": None,
-    "agenda": "agenda-day",
-    "watch_grid": None,
-    "feature": "rundown-group",
-    "digest": "rundown-group",
-}
-
 #: The space between two groups of a desk's rows, in px (§7.1's 12).
 GROUP_GAP_PX = 12
+
+
+def _format(style: Style, desk: DeskPlan) -> FormatSpec:
+    """The style's row for this desk's format, or a refusal that names the fix."""
+    spec = style.formats.get(desk.format)
+    if spec is None:
+        raise FlowError(
+            f"styles/magazine/desks.json: desks[{desk.desk_id!r}].format: "
+            f"format {desk.format!r} is not a style format. "
+            f"Allowed: {', '.join(sorted(style.formats))}. "
+            "Fix: name a format in the style's formats map, or add that format row."
+        )
+    if spec.row_block not in style.blocks:
+        raise FlowError(
+            f"styles/magazine/desks.json: formats[{desk.format!r}].row_block: "
+            f"the style has no `{spec.row_block}` block in blocks.json. "
+            "Fix: name a row block the style draws, or add it."
+        )
+    return spec
 
 
 def _label(style: Style, key: str, default: str) -> str:
@@ -138,26 +140,12 @@ def detail(
     )
     raw_minutes = reading_minutes(ledger, desk.desk_id, desk.given_minutes)
     minutes = format_minutes(raw_minutes) if raw_minutes is not None else ""
-    key = {
-        "briefing": "desk.detail.briefs",
-        "agenda": "desk.detail.events",
-        "watch_grid": "desk.detail.watch",
-        "digest": "desk.detail.items",
-        "feature": "desk.detail.features",
-    }[desk.format]
-    default = {
-        "briefing": "{n} briefs · {minutes} min",
-        "agenda": "{n} events",
-        "watch_grid": "{n} to watch",
-        "digest": "{n} items",
-        "feature": "{n} features · {minutes} min",
-    }[desk.format]
-    # One of a thing takes the style's own singular (`desk.detail.briefs.one`): a paper that
-    # says "1 stories" is the kind of mistake a reader stops at.
-    if count == 1:
+    key = _format(style, desk).detail_key
+    # One of a thing takes the style's own singular (`desk.detail.briefs.one`): a paper
+    # that says "1 stories" is the kind of mistake a reader stops at.
+    if count == 1 and f"{key}.one" in style.labels:
         key = f"{key}.one"
-        default = default.replace("{n} ", "one ", 1) if "{n} " in default else default
-    template = _label(style, key, default)
+    template = _label(style, key, "")
     # AD cover3 auto-reject (24 Nov): a desk with no printed minutes printed `· min`, a
     # unit with no value. Drop the whole segment here, the one owner of this row's text.
     if not minutes:
@@ -170,7 +158,7 @@ def detail(
         .replace("{in_more}", "")
     )
     numbers: list[str] = [f"desk.{desk.desk_id}.held"]
-    if desk.format in ("feature", "briefing"):
+    if _format(style, desk).printed_minutes:
         numbers.append(f"desk.{desk.desk_id}.printed")
     if left is not None:
         numbers.append(f"desk.{desk.desk_id}.left")
@@ -248,15 +236,12 @@ def rows(
     prints each group's name and the number of rows under it, the other formats print the
     rows alone (a brief is a line, an event states its own day).
     """
-    block = FORMAT_ROW.get(desk.format)
-    if block is None:
-        raise FlowError(f"the desk `{desk.desk_id}` has no format `{desk.format}`")
-    if block not in style.blocks:
-        raise FlowError(f"the style has no `{block}` block for the {desk.format} format")
+    spec = _format(style, desk)
+    block = spec.row_block
     if desk.format == "agenda":
         return _agenda(style, facts, groups, width=width, cuts=cuts, type_scale=type_scale)
     items: list[Item] = []
-    head_block = FORMAT_GROUP[desk.format]
+    head_block = spec.group_block
     for label, ids in groups:
         present = [item_id for item_id in ids if item_id in facts]
         if not present:
@@ -281,11 +266,6 @@ def pictures_in(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> tuple[lis
     drawn = [one for one in ids if one in facts and has_still(facts[one])]
     bare = [one for one in ids if one not in drawn]
     return drawn, bare
-
-
-#: How many cells a row holds, by department: a briefing is 2 across, a watch grid 3, a
-#: digest 2 (mixed.html page 3, the owner's make-up rule of 16 November 2026).
-ROWS_ACROSS: dict[str, int] = {"briefing": 2, "watch_grid": 3, "digest": 2}
 
 
 def cell_widths(content_px: int, across: int, gutter_px: int) -> list[int]:
@@ -388,15 +368,12 @@ def format_items(
     (the rundown's groups, narrowed to this desk); `ids` names the items the groups do not
     (a feature whose group the rundown did not list) and they follow, in plan order.
     """
-    block = FORMAT_ROW.get(desk.format)
-    if block is None:
-        raise FlowError(f"the desk `{desk.desk_id}` has no format `{desk.format}`")
-    if block not in style.blocks:
-        raise FlowError(f"the style has no `{block}` block for the {desk.format} format")
+    spec = _format(style, desk)
+    block = spec.row_block
     if desk.format == "agenda":
         return _agenda(style, facts, groups, width=width, cuts=cuts, type_scale=type_scale)
     out: list[Item] = []
-    head_block = FORMAT_GROUP[desk.format]
+    head_block = spec.group_block
     seen: set[str] = set()
     for group_label, group_ids in groups:
         present = [one for one in group_ids if one in facts and one not in seen]

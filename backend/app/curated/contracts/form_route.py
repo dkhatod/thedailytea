@@ -51,6 +51,24 @@ def _derived_fact_paths() -> frozenset[str]:
 #: Derived, never hand-kept: a newly typed facet is routable on the next load.
 FACT_PATHS = _derived_fact_paths()
 
+#: Paths a consumer measures before a row may name them. A route never reads one;
+#: a section, cover or eligibility record does. The measure is named once, here, so a
+#: typo fails at load and a new measured capability is one row rather than a new branch.
+MEASURED_PATHS: frozenset[str] = frozenset(
+    {
+        # flow/furniture/covers.py measures the day for the cover chooser.
+        "plan.lead_present",
+        "plan.printed_count",
+        "plan.brief_count",
+        "plan.desk_count",
+        "plan.lead_kind",
+        "plan.lead_picture",
+    }
+)
+
+#: Every path a record row may name: a typed field or a measured capability.
+ROW_PATHS = FACT_PATHS | MEASURED_PATHS
+
 #: Every code a form decision may emit. The style owns each sentence; the
 #: editor owns when the code is emitted. No new kind is added.
 FORM_REASON_CODES = frozenset(

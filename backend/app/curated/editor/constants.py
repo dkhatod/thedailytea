@@ -32,18 +32,6 @@ NOTICES_PER_SITTING: Mapping[str, int] = {"short": 1, "medium": 2, "long": 4}
 #: (rounded up, and never below one of each).
 CATCH_UP_FEATURE_SHARE = 0.5
 
-#: What each signal is worth (design §7.2). A favourite outranks everything,
-#: because the owner says it is what they reach for first; continuity is memory
-#: of a series the reader follows; freshness peaks at a today item and decays;
-#: rarity is small, because it says the source is unusual, not the item.
-POINTS: Mapping[str, int] = {
-    "favourite": 40,
-    "continuity": 35,
-    "freshness": 20,
-    "rarity": 12,
-    "fit": 10,
-}
-
 #: Freshness loses this much per day of age, and is worth nothing after
 #: `FRESHNESS_DAYS`, which is the same window the carry-over rule uses.
 FRESHNESS_STEP = 4
