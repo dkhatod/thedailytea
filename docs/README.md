@@ -73,6 +73,7 @@ The first four explain the system. The rest are reference.
 | [`notebook-source-discovery-design.md`](notebook-source-discovery-design.md) | Notebook sources and the notes built from them |
 | [`reading-notebook-design.md`](reading-notebook-design.md) | The reading-led notebook: the `/notes` surface |
 | [`composition.md`](composition.md) | Composition pipeline, ranker interface, reason codes |
+| [`picture-facts.md`](picture-facts.md) | The in-body picture record a page shape reads: caption, credit, position, dedupe key, and the reasons a picture does not print |
 | [`baseline-provenance.md`](baseline-provenance.md) | What a comparison may claim: A, B, A′ and the record every one carries |
 | [`decisions-log.md`](decisions-log.md) | The durable ledger: decided, hypothesis, not proved |
 | [`decisions.md`](decisions.md) | Why each choice was made. Short entries. Read when something seems odd. |
