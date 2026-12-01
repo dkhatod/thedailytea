@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,18 @@ def named(name: str, shape: str | None = None) -> str:
     return f"{Path(stem).stem}@{shape or digest()}{suffix}"
 
 
+#: The picture lane's name: `<day>-<content digest>.json`. Nothing else is an overlay of a day.
+_LEGACY = re.compile(r"^(?P<stem>.+)-(?P<digest>[0-9a-f]{12})\.json$")
+
+
+def _is_overlay_of(path: Path, plain: str, stem: str) -> bool:
+    """Whether a legacy file is this day's overlay: the plain name, or the stem and a digest."""
+    if path.name == plain:
+        return True
+    legacy = _LEGACY.match(path.name)
+    return legacy is not None and legacy.group("stem") == stem
+
+
 def overlay(directory: Path, name: str) -> Path | None:
     """The overlay this build may read: its own shape first, then the newest earlier name.
 
@@ -58,14 +71,17 @@ def overlay(directory: Path, name: str) -> Path | None:
     - `<day>.json` — the original one file per day, rewritten in place.
 
     Both are taken newest first: two legacy files describe one day, and the later run saw more.
-    Nothing here decides validity — the reader of a day validates what it finds (rule 1).
+    A name that only *starts* with the day is another day (`fullstory-…-refetched.json`), so the
+    legacy form is matched exactly: the stem, a dash, twelve hex digits. Nothing here decides
+    validity — the reader of a day validates what it finds (rule 1).
     """
     own = directory / named(name)
     if own.is_file():
         return own
-    stem = Path(name).name.removesuffix(".json")
-    legacy = [directory / Path(name).name, *directory.glob(f"{stem}-*.json")]
-    found = [one for one in legacy if one.is_file()]
+    plain = Path(name).name
+    stem = plain.removesuffix(".json")
+    legacy = [directory / plain, *directory.glob(f"{stem}-*.json")]
+    found = [one for one in legacy if one.is_file() and _is_overlay_of(one, plain, stem)]
     return max(found, key=lambda one: one.stat().st_mtime) if found else None
 
 
