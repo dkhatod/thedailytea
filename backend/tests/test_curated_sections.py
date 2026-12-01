@@ -18,7 +18,7 @@ from app.curated.flow.pieces import body_items
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_editor_fixtures import drawn_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 #: The seven fixture editions, by the baseline's names, in a fixed order.
@@ -468,7 +468,7 @@ def test_every_body_kind_the_facts_can_build_is_poured(kind: BlockKind) -> None:
         text="some words" if kind != "image" else "",
         level=2 if kind == "heading" else None,
         items=["one", "two"] if kind == "list" else [],
-        picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2")
+        picture=drawn_picture(url="https://example.test/a.jpg", aspect="3:2", unsized=True)
         if kind == "image"
         else None,
     )
@@ -519,7 +519,7 @@ def test_a_body_picture_is_poured_at_the_column_width() -> None:
         BodyBlock(kind="paragraph", text="One line of body before the picture." * 3),
         BodyBlock(
             kind="image",
-            picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2", label="a bench"),
+            picture=drawn_picture(url="https://example.test/a.jpg", aspect="3:2", unsized=True),
         ),
         BodyBlock(kind="paragraph", text="And a line after it."),
     ]
@@ -551,18 +551,13 @@ def test_a_body_picture_with_no_aspect_takes_its_kind_s_style_shape() -> None:
             "body": [
                 BodyBlock(
                     kind="image",
-                    picture=legacy_picture(url="https://example.test/b.jpg", px_w=800, px_h=600),
+                    picture=drawn_picture(url="https://example.test/b.jpg", aspect="4:3"),
                 )
             ]
         }
     )
-    unsized = facts.model_copy(
-        update={
-            "body": [
-                BodyBlock(kind="image", picture=legacy_picture(url="https://example.test/c.jpg"))
-            ]
-        }
-    )
+    shapeless = drawn_picture(url="https://example.test/c.jpg", unsized=True, aspect=None)
+    unsized = facts.model_copy(update={"body": [BodyBlock(kind="image", picture=shapeless)]})
     measured = next(one for one in body_items(style, pixels, cuts(), 306) if one.parts)
     assert measured.height_px == round(306 * 600 / 800)
 
@@ -607,7 +602,7 @@ def test_a_body_picture_carries_its_source() -> None:
             "body": [
                 BodyBlock(
                     kind="image",
-                    picture=legacy_picture(url="https://example.test/a.jpg", aspect="3:2"),
+                    picture=drawn_picture(url="https://example.test/a.jpg", aspect="3:2"),
                 )
             ]
         }

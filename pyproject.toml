@@ -132,6 +132,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Tests may print, may use assert, and may use literal passwords as fixtures.
 "backend/tests/**" = ["S101", "S105", "S106", "T20"]
+"scripts/tests/**" = ["S101", "S105", "S106", "T20"]
 # The variety pins are machine-rewritten one literal a line
 # (harness-local/agent-workflow/tools/repin_variety.py); hand-wrapping is
 # destroyed at the next re-pin, so the long literal lines are exempt here,

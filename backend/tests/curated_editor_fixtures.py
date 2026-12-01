@@ -60,6 +60,32 @@ def legacy_picture(**values: Any) -> Picture:
     return Picture.model_validate(values)
 
 
+def drawn_picture(*, unsized: bool = False, aspect: str | None = "3:2", **values: Any) -> Picture:
+    """A stand-in picture the layout will print, measured as a fetched file would be.
+
+    A mockup's stand-in photograph has no file behind it, so the contract's default reads
+    `missing_file`, and a picture the paper does not have is not drawn. A test that asks
+    *where* a picture lands means a picture the paper has: this states the aspect it was drawn
+    at, and one size for it unless `unsized` says the source stated none (a real day's body
+    carries both kinds; 1 Dec 2026, the lead-head family).
+    """
+    wide, tall = (int(part) for part in (aspect or "3:2").split(":"))
+    short = 1000
+    capacity: dict[str, Any] = {"aspect_label": aspect}
+    if not unsized:
+        capacity["px_w"] = short if wide >= tall else short * wide // tall
+        capacity["px_h"] = short * tall // wide if wide >= tall else short
+    return Picture.model_validate(
+        {
+            **values,
+            "facts": {
+                "capacity": capacity,
+                "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
+            },
+        }
+    )
+
+
 #: The words a source prints in one paragraph. The cut rule needs three paragraphs to cut,
 #: so a fixture body at this size is the smallest one a real article's shape allows.
 PARAGRAPH_WORDS = 150

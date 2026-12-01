@@ -20,7 +20,7 @@ from app.curated.flow.blocks import BlockContext
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_editor_fixtures import drawn_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 
@@ -93,7 +93,7 @@ def test_the_composed_lead_head_prints_its_picture_at_the_edition_scale() -> Non
                 *lead.body,
                 BodyBlock(
                     kind="image",
-                    picture=legacy_picture(url="https://example.test/second.jpg", aspect="3:2"),
+                    picture=drawn_picture(url="https://example.test/second.jpg", aspect="3:2"),
                 ),
             ]
         }

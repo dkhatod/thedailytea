@@ -23,10 +23,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "3:2",
         "url": "https://example.test/m-a1.jpg",
-        "colour": "#2b2a28",
-        "label": "the composing room"
+        "label": "the composing room",
+        "facts": {
+          "capacity": {
+            "px_w": 1500,
+            "px_h": 1000,
+            "aspect_label": "3:2"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2b2a28"
+        }
       },
       "body": [
         {
@@ -181,10 +192,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "16:9",
         "url": "https://example.test/m-a3.jpg",
-        "colour": "#23405a",
-        "label": "the slipway at dawn"
+        "label": "the slipway at dawn",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#23405a"
+        }
       },
       "body": [
         {
@@ -223,10 +245,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "4:3",
         "url": "https://example.test/m-a4.jpg",
-        "colour": "#3a3a3a",
-        "label": "a whetstone"
+        "label": "a whetstone",
+        "facts": {
+          "capacity": {
+            "px_w": 1333,
+            "px_h": 1000,
+            "aspect_label": "4:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a3a3a"
+        }
       }
     },
     "m-a5": {
@@ -291,10 +324,21 @@
       },
       "picture": {
         "kind": "screenshot",
-        "aspect": "16:10",
         "url": "https://example.test/m-a7.jpg",
-        "colour": "#1d2330",
-        "label": "the layers panel"
+        "label": "the layers panel",
+        "facts": {
+          "capacity": {
+            "px_w": 1600,
+            "px_h": 1000,
+            "aspect_label": "16:10"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#1d2330"
+        }
       }
     },
     "m-e1": {
@@ -325,10 +369,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/m-e1.jpg",
-        "colour": "#1a1433",
-        "label": "Lantern Season"
+        "label": "Lantern Season",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#1a1433"
+        }
       }
     },
     "m-e2": {
@@ -359,10 +414,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/m-e2.jpg",
-        "colour": "#0f2b33",
-        "label": "Harbour Detectives"
+        "label": "Harbour Detectives",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#0f2b33"
+        }
       }
     },
     "m-v1": {
@@ -389,10 +455,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/m-v1.jpg",
-        "colour": "#3b2a1c",
-        "label": "a desk, half built"
+        "label": "a desk, half built",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3b2a1c"
+        }
       }
     },
     "m-v2": {
@@ -419,10 +496,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/m-v2.jpg",
-        "colour": "#28343f",
-        "label": "a footbridge"
+        "label": "a footbridge",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#28343f"
+        }
       }
     },
     "m-v3": {
@@ -472,10 +560,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/m-v4.jpg",
-        "colour": "#1d2330",
-        "label": "a map with layers"
+        "label": "a map with layers",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#1d2330"
+        }
       }
     },
     "m-v5": {
@@ -502,10 +601,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/m-v5.jpg",
-        "colour": "#2e3a2c",
-        "label": "rope on a cleat"
+        "label": "rope on a cleat",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2e3a2c"
+        }
       }
     },
     "m-m1": {
@@ -543,10 +653,21 @@
       ],
       "picture": {
         "kind": "sleeve",
-        "aspect": "1:1",
         "url": "https://example.test/m-m1.jpg",
-        "colour": "#d9d2c4",
-        "label": "Salt Year"
+        "label": "Salt Year",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#d9d2c4"
+        }
       },
       "synthetic": true
     },
@@ -574,10 +695,21 @@
       },
       "picture": {
         "kind": "sleeve",
-        "aspect": "1:1",
         "url": "https://example.test/m-m2.jpg",
-        "colour": "#f0c75e",
-        "label": "Paper Boats"
+        "label": "Paper Boats",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#f0c75e"
+        }
       },
       "synthetic": true
     },
@@ -663,10 +795,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "3:2",
         "url": "https://example.test/d-reading-r1.jpg",
-        "colour": "#2f3330",
-        "label": "the wheel at slack water"
+        "label": "the wheel at slack water",
+        "facts": {
+          "capacity": {
+            "px_w": 1500,
+            "px_h": 1000,
+            "aspect_label": "3:2"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2f3330"
+        }
       },
       "body": [
         {
@@ -836,10 +979,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "2:3",
         "url": "https://example.test/d-reading-r3.jpg",
-        "colour": "#4a4136",
-        "label": "the ledger, open"
+        "label": "the ledger, open",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#4a4136"
+        }
       },
       "body": [
         {
@@ -925,10 +1079,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "16:9",
         "url": "https://example.test/d-reading-r4.jpg",
-        "colour": "#28323f",
-        "label": "the stand at the station"
+        "label": "the stand at the station",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#28323f"
+        }
       },
       "body": [
         {
@@ -1005,10 +1170,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "1:1",
         "url": "https://example.test/d-reading-r6.jpg",
-        "colour": "#3b3a35",
-        "label": "a core sample on a bench"
+        "label": "a core sample on a bench",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3b3a35"
+        }
       },
       "body": [
         {
@@ -1061,10 +1237,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-reading-r7.jpg",
-        "colour": "#2c3b3e",
-        "label": "the hull, right way up"
+        "label": "the hull, right way up",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2c3b3e"
+        }
       }
     },
     "d-watching-e1": {
@@ -1095,10 +1282,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-watching-e1.jpg",
-        "colour": "#1c2a30",
-        "label": "Tidewater"
+        "label": "Tidewater",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#1c2a30"
+        }
       }
     },
     "d-watching-e2": {
@@ -1129,10 +1327,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-watching-e2.jpg",
-        "colour": "#22303a",
-        "label": "Tidewater"
+        "label": "Tidewater",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#22303a"
+        }
       }
     },
     "d-watching-e3": {
@@ -1163,10 +1372,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-watching-e3.jpg",
-        "colour": "#3a2418",
-        "label": "The Long Kitchen"
+        "label": "The Long Kitchen",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2418"
+        }
       }
     },
     "d-watching-e4": {
@@ -1197,10 +1417,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-watching-e4.jpg",
-        "colour": "#151821",
-        "label": "Night Bus"
+        "label": "Night Bus",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#151821"
+        }
       }
     },
     "d-watching-v1": {
@@ -1227,10 +1458,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v1.jpg",
-        "colour": "#3a2c20",
-        "label": "a chair, half made"
+        "label": "a chair, half made",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2c20"
+        }
       }
     },
     "d-watching-v2": {
@@ -1257,10 +1499,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v2.jpg",
-        "colour": "#2f3628",
-        "label": "the rope walk"
+        "label": "the rope walk",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2f3628"
+        }
       }
     },
     "d-watching-v3": {
@@ -1287,10 +1540,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v3.jpg",
-        "colour": "#332c26",
-        "label": "a workshop door"
+        "label": "a workshop door",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#332c26"
+        }
       }
     },
     "d-watching-v4": {
@@ -1317,10 +1581,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v4.jpg",
-        "colour": "#26333a",
-        "label": "the sea wall"
+        "label": "the sea wall",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#26333a"
+        }
       }
     },
     "d-watching-v5": {
@@ -1347,10 +1622,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v5.jpg",
-        "colour": "#2b2b33",
-        "label": "a kettle on a bench"
+        "label": "a kettle on a bench",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2b2b33"
+        }
       }
     },
     "d-watching-v6": {
@@ -1400,10 +1686,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v7.jpg",
-        "colour": "#26262a",
-        "label": "twenty knives"
+        "label": "twenty knives",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#26262a"
+        }
       }
     },
     "d-watching-v8": {
@@ -1426,10 +1723,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-v8.jpg",
-        "colour": "#3a2c20",
-        "label": "a dovetail"
+        "label": "a dovetail",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2c20"
+        }
       }
     },
     "d-watching-a1": {
@@ -1454,10 +1762,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "16:9",
         "url": "https://example.test/d-watching-a1.jpg",
-        "colour": "#20303c",
-        "label": "the ferry at dusk"
+        "label": "the ferry at dusk",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#20303c"
+        }
       },
       "body": [
         {
@@ -1593,10 +1912,21 @@
       ],
       "picture": {
         "kind": "sleeve",
-        "aspect": "1:1",
         "url": "https://example.test/d-quiet-q2.jpg",
-        "colour": "#dcd6c8",
-        "label": "Low Water"
+        "label": "Low Water",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#dcd6c8"
+        }
       },
       "synthetic": true
     },
@@ -1622,10 +1952,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "3:2",
         "url": "https://example.test/d-heavy-h1.jpg",
-        "colour": "#22333d",
-        "label": "the slip at high water"
+        "label": "the slip at high water",
+        "facts": {
+          "capacity": {
+            "px_w": 1500,
+            "px_h": 1000,
+            "aspect_label": "3:2"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#22333d"
+        }
       },
       "body": [
         {
@@ -1787,10 +2128,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "4:3",
         "url": "https://example.test/d-heavy-h3.jpg",
-        "colour": "#3b3a2f",
-        "label": "a lollipop sign against a wall"
+        "label": "a lollipop sign against a wall",
+        "facts": {
+          "capacity": {
+            "px_w": 1333,
+            "px_h": 1000,
+            "aspect_label": "4:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3b3a2f"
+        }
       },
       "body": [
         {
@@ -1867,10 +2219,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "1:1",
         "url": "https://example.test/d-heavy-h5.jpg",
-        "colour": "#26405a",
-        "label": "the bow, out of water"
+        "label": "the bow, out of water",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#26405a"
+        }
       },
       "body": [
         {
@@ -1913,10 +2276,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "3:2",
         "url": "https://example.test/d-heavy-h6.jpg",
-        "colour": "#2e3528",
-        "label": "the beds in drizzle"
+        "label": "the beds in drizzle",
+        "facts": {
+          "capacity": {
+            "px_w": 1500,
+            "px_h": 1000,
+            "aspect_label": "3:2"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2e3528"
+        }
       }
     },
     "d-heavy-h7": {
@@ -1980,10 +2354,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "4:3",
         "url": "https://example.test/d-heavy-h9.jpg",
-        "colour": "#3a3f45",
-        "label": "a tide table on a nail"
+        "label": "a tide table on a nail",
+        "facts": {
+          "capacity": {
+            "px_w": 1333,
+            "px_h": 1000,
+            "aspect_label": "4:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a3f45"
+        }
       }
     },
     "d-heavy-h10": {
@@ -2008,10 +2393,21 @@
       },
       "picture": {
         "kind": "photograph",
-        "aspect": "3:2",
         "url": "https://example.test/d-heavy-h10.jpg",
-        "colour": "#332b24",
-        "label": "a bench of tools"
+        "label": "a bench of tools",
+        "facts": {
+          "capacity": {
+            "px_w": 1500,
+            "px_h": 1000,
+            "aspect_label": "3:2"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#332b24"
+        }
       }
     },
     "d-heavy-h11": {
@@ -2082,10 +2478,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he1.jpg",
-        "colour": "#3a2418",
-        "label": "The Long Kitchen"
+        "label": "The Long Kitchen",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2418"
+        }
       }
     },
     "d-heavy-he2": {
@@ -2116,10 +2523,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he2.jpg",
-        "colour": "#40261a",
-        "label": "The Long Kitchen"
+        "label": "The Long Kitchen",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#40261a"
+        }
       }
     },
     "d-heavy-he3": {
@@ -2146,10 +2564,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he3.jpg",
-        "colour": "#2c3320",
-        "label": "The Long Kitchen"
+        "label": "The Long Kitchen",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2c3320"
+        }
       }
     },
     "d-heavy-he4": {
@@ -2207,10 +2636,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he5.jpg",
-        "colour": "#16232b",
-        "label": "Harbour Watch"
+        "label": "Harbour Watch",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#16232b"
+        }
       }
     },
     "d-heavy-he6": {
@@ -2241,10 +2681,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he6.jpg",
-        "colour": "#151821",
-        "label": "Night Bus"
+        "label": "Night Bus",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#151821"
+        }
       }
     },
     "d-heavy-he7": {
@@ -2302,10 +2753,21 @@
       },
       "picture": {
         "kind": "key art",
-        "aspect": "2:3",
         "url": "https://example.test/d-heavy-he8.jpg",
-        "colour": "#191c26",
-        "label": "Night Bus"
+        "label": "Night Bus",
+        "facts": {
+          "capacity": {
+            "px_w": 666,
+            "px_h": 1000,
+            "aspect_label": "2:3"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#191c26"
+        }
       }
     },
     "d-heavy-hv1": {
@@ -2332,10 +2794,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv1.jpg",
-        "colour": "#3a2c20",
-        "label": "a chair, half made"
+        "label": "a chair, half made",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2c20"
+        }
       }
     },
     "d-heavy-hv2": {
@@ -2362,10 +2835,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv2.jpg",
-        "colour": "#2f3628",
-        "label": "the rope walk"
+        "label": "the rope walk",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2f3628"
+        }
       }
     },
     "d-heavy-hv3": {
@@ -2388,10 +2872,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv3.jpg",
-        "colour": "#3a2c20",
-        "label": "a dovetail"
+        "label": "a dovetail",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#3a2c20"
+        }
       }
     },
     "d-heavy-hv4": {
@@ -2418,10 +2913,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv4.jpg",
-        "colour": "#2b2b33",
-        "label": "a kettle on a bench"
+        "label": "a kettle on a bench",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2b2b33"
+        }
       }
     },
     "d-heavy-hv5": {
@@ -2494,10 +3000,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv7.jpg",
-        "colour": "#26333a",
-        "label": "the sea wall"
+        "label": "the sea wall",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#26333a"
+        }
       }
     },
     "d-heavy-hv8": {
@@ -2524,10 +3041,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv8.jpg",
-        "colour": "#26262a",
-        "label": "twenty knives"
+        "label": "twenty knives",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#26262a"
+        }
       }
     },
     "d-heavy-hv9": {
@@ -2554,10 +3082,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv9.jpg",
-        "colour": "#22303a",
-        "label": "a bridge from below"
+        "label": "a bridge from below",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#22303a"
+        }
       }
     },
     "d-heavy-hv10": {
@@ -2580,10 +3119,21 @@
       },
       "picture": {
         "kind": "video still",
-        "aspect": "16:9",
         "url": "https://example.test/d-heavy-hv10.jpg",
-        "colour": "#2a3038",
-        "label": "a small light"
+        "label": "a small light",
+        "facts": {
+          "capacity": {
+            "px_w": 1777,
+            "px_h": 1000,
+            "aspect_label": "16:9"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#2a3038"
+        }
       }
     },
     "d-heavy-hm1": {
@@ -2620,10 +3170,21 @@
       ],
       "picture": {
         "kind": "sleeve",
-        "aspect": "1:1",
         "url": "https://example.test/d-heavy-hm1.jpg",
-        "colour": "#dcd6c8",
-        "label": "Low Water"
+        "label": "Low Water",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#dcd6c8"
+        }
       },
       "synthetic": true
     },
@@ -2690,10 +3251,21 @@
       ],
       "picture": {
         "kind": "sleeve",
-        "aspect": "1:1",
         "url": "https://example.test/d-heavy-hm3.jpg",
-        "colour": "#cfd3d8",
-        "label": "Six Winters"
+        "label": "Six Winters",
+        "facts": {
+          "capacity": {
+            "px_w": 1000,
+            "px_h": 1000,
+            "aspect_label": "1:1"
+          },
+          "affordance": {
+            "usable_work_art": true,
+            "refusal": null,
+            "measured": true
+          },
+          "colour": "#cfd3d8"
+        }
       },
       "synthetic": true
     },
