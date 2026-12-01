@@ -14,7 +14,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import verify_tally  # noqa: E402
+import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def test_a_child_that_overruns_is_killed_with_its_whole_group() -> None:
@@ -27,18 +27,22 @@ def test_a_child_that_overruns_is_killed_with_its_whole_group() -> None:
 
 
 def test_a_child_that_finishes_is_not_called_killed() -> None:
-    code, killed = verify_tally.run_command([sys.executable, "-c", "raise SystemExit(0)"], timeout=30)
+    code, killed = verify_tally.run_command(
+        [sys.executable, "-c", "raise SystemExit(0)"], timeout=30
+    )
     assert (code, killed) == (0, False)
 
 
 def test_a_failed_child_is_reported_as_failed_not_killed() -> None:
-    code, killed = verify_tally.run_command([sys.executable, "-c", "raise SystemExit(3)"], timeout=30)
+    code, killed = verify_tally.run_command(
+        [sys.executable, "-c", "raise SystemExit(3)"], timeout=30
+    )
     assert (code, killed) == (3, False)
 
 
-def test_the_grandchild_does_not_survive_the_timeout() -> None:
+def test_the_grandchild_does_not_survive_the_timeout(tmp_path: Path) -> None:
     """The trap itself: a wrapped child that outlives its parent."""
-    marker = f"/tmp/verify-tally-grandchild-{Path(__file__).stem}.pid"
+    marker = str(tmp_path / "grandchild.pid")
     Path(marker).unlink(missing_ok=True)
     program = (
         "import subprocess, sys, time;"
@@ -52,7 +56,9 @@ def test_the_grandchild_does_not_survive_the_timeout() -> None:
     alive = True
     for _ in range(40):
         try:
-            alive = Path(f"/proc/{pid}").exists() if sys.platform.startswith("linux") else _alive(pid)
+            alive = (
+                Path(f"/proc/{pid}").exists() if sys.platform.startswith("linux") else _alive(pid)
+            )
         except OSError:
             alive = False
         if not alive:
