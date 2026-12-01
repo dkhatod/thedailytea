@@ -110,7 +110,7 @@
 	--curated-face-billing: 'curated-fraunces-600-opsz44', var(--curated-fallback);
 	--curated-face-native: var(--curated-fallback);
 	--curated-face-body: 'curated-newsreader-400-opsz16', var(--curated-fallback);
-	--curated-face-furniture: 'curated-newsreader-400-opsz16', var(--curated-fallback);
+	--curated-face-furniture: 'curated-fraunces-600-opsz44', var(--curated-fallback);
 
 	/* a movement's own faces: the roles it states, the house hand for the rest */
 	--curated-face-watching-display: 'curated-archivo-narrow-600', var(--curated-fallback);

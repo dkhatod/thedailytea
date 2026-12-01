@@ -16,12 +16,14 @@ Run by hand (deliberately NOT part of the build; fontTools is not a project depe
 
     uv run python scripts/instance_curated_fonts.py
 
-WHEN TO RERUN
+A BUILD STEP (`make faces`), not a hand run: `make faces-check` proves the committed files
+are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and `verify-fast`
+runs it. Rebuild when
 - A cut id, weight, style or optical size changes (the fixed interface changes).
 - The upstream variable font is updated (Google Fonts `main`; a new version is a new look).
 
 Input is the variable font from the google/fonts repository, over the network, once.
-Output is committed: the six woff2 files and the six tables. Advances are stored in
+Output is committed: the woff2 files and their tables. Advances are stored in
 FONT UNITS, not thousandths of an em: the scout measured that rounding at 0.6-0.7 px
 on a 52-character title line, which is most of step 1's one-pixel budget.
 
@@ -46,6 +48,10 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app.curated.typeset import coverage as coverage_sets  # noqa: E402
+
 OUT_FONTS = ROOT / "frontend" / "static" / "fonts" / "curated"
 OUT_TABLES = ROOT / "backend" / "app" / "curated" / "typeset" / "metrics"
 
@@ -91,63 +97,12 @@ CUTS: list[tuple[str, str, int, str, float | None, str]] = [
     ("shippori-mincho-kana-400", "shippori-mincho", 400, "normal", None, "kana"),
 ]
 
-#: Google's `latin` and `latin-ext` unicode ranges, unioned (read off the CDN's
-#: `css2?family=…` stylesheet, 15 November 2026). One file carries both.
-LATIN_RANGES = [
-    (0x0000, 0x00FF),
-    (0x0100, 0x02BA),
-    (0x02BB, 0x02C5),
-    (0x02C6, 0x02CC),
-    (0x02CE, 0x02D7),
-    (0x02DA, 0x02DC),
-    (0x02DD, 0x02FF),
-    (0x0304, 0x0304),
-    (0x0308, 0x0308),
-    (0x0329, 0x0329),
-    (0x0131, 0x0131),
-    (0x0152, 0x0153),
-    (0x1D00, 0x1DBF),
-    (0x1E00, 0x1E9F),
-    (0x1EF2, 0x1EFF),
-    (0x2000, 0x206F),
-    (0x2020, 0x2021),
-    (0x20A0, 0x20AB),
-    (0x20AD, 0x20C4),
-    (0x2113, 0x2113),
-    (0x2122, 0x2122),
-    (0x2191, 0x2191),
-    (0x2193, 0x2193),
-    (0x2212, 0x2212),
-    (0x2215, 0x2215),
-    (0x2C60, 0x2C7F),
-    (0xA720, 0xA7FF),
-    (0xFEFF, 0xFEFF),
-    (0xFFFD, 0xFFFD),
-]
-
-#: The `kana` coverage: Japanese punctuation, the two kana blocks, half-width forms and
-#: ASCII. A kanji is deliberately outside it (see `COVERAGE`).
-KANA_RANGES = [
-    (0x0020, 0x007E),
-    (0x3000, 0x303F),
-    (0x3040, 0x309F),
-    (0x30A0, 0x30FF),
-    (0xFF00, 0xFF60),
-    (0xFFE0, 0xFFE6),
-]
-
-
-def codepoints(coverage: str = "latin") -> set[int]:
-    """Every codepoint a cut's coverage states."""
-    if coverage == "kana":
-        out: set[int] = set()
-        for low, high in KANA_RANGES:
-            out.update(range(low, high + 1))
-        return out
-    out = set()
-    for low, high in LATIN_RANGES:
-        out.update(range(low, high + 1))
-    return out
+#: The coverage a cut is subset to (`app.curated.typeset.coverage`). `latin` is Google's
+#: `latin` and `latin-ext` ranges; `kana` is the kana, the Japanese punctuation and ASCII,
+#: which is what a Japanese title's *kana* needs. A kanji is not in it: the edition's own
+#: kanji are cut per edition (`app.curated.typeset.native_face`), because a title in two
+#: hands shows a seam (evidence/foundations/EXIT-F1.md).
+COVERAGE = {"latin", "kana"}
 
 
 def fetch(url: str, cache: Path) -> Path:
@@ -193,7 +148,7 @@ def subset(font: TTFont, coverage: str = "latin") -> TTFont:
         recalc_bounds=True,
     )
     sub = Subsetter(options=options)
-    sub.populate(unicodes=codepoints(coverage))
+    sub.populate(unicodes=coverage_sets.codepoints(coverage))
     sub.subset(font)
     return font
 
@@ -214,8 +169,38 @@ def advance_table(font: TTFont) -> tuple[int, dict[int, int]]:
     return upem, advances
 
 
+def check() -> int:
+    """Prove the committed cuts are the files the style's own rows state."""
+    from app.curated.styles import load_style
+
+    style = load_style()
+    problems: list[str] = []
+    for cut, *_rest in CUTS:
+        row = style.fonts.get(cut)
+        if row is None:
+            problems.append(f"{cut}: no row in styles/magazine/faces.json")
+            continue
+        path = OUT_FONTS / row.file
+        if not path.exists():
+            problems.append(f"{cut}: {path.relative_to(ROOT)} is missing")
+            continue
+        data = path.read_bytes()
+        if len(data) != row.bytes:
+            problems.append(f"{cut}: {len(data):,} bytes on disk, {row.bytes:,} in the row")
+        if not row.sha256:
+            problems.append(f"{cut}: the row states no sha256")
+        elif hashlib.sha256(data).hexdigest() != row.sha256:
+            problems.append(f"{cut}: the file is not the one the row's sha256 names")
+    for problem in problems:
+        print(problem)
+    print(f"{len(CUTS) - len(problems)}/{len(CUTS)} cuts match their rows")
+    return 1 if problems else 0
+
+
 def main(argv: list[str]) -> int:
-    """Make the cuts named on the command line, or all of them when none is named."""
+    """Check the committed cuts, or make the ones named, or all of them when none is named."""
+    if "--check" in argv:
+        return check()
     wanted = set(argv) or {cut for cut, *_ in CUTS}
     unknown = wanted - {cut for cut, *_ in CUTS}
     if unknown:

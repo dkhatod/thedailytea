@@ -6,6 +6,7 @@
 	 */
 	import Primitive from './Primitive.svelte';
 	import { faceVar } from './faces';
+	import { ensureNativeFace, nativeStack } from './native-face';
 	import {
 		accentOn,
 		matOn,
@@ -29,6 +30,9 @@
 	let { page, plan, frame, first = false, interactiveItems = [] }: Props = $props();
 
 	const primitives = $derived(orderedPrimitives(plan, page));
+	// The edition's own Mincho, when the plan carries one: a Japanese title is one hand
+	// (art-direction §8). The face is document-wide, so the plan's pages share it.
+	$effect(() => ensureNativeFace(plan.native_face));
 	// A department may state its own Look on a page; the plan still carries every colour.
 	const base = $derived(page.palette ?? plan.palette);
 	const background = $derived(page.stock ? base.stock : base.paper);
@@ -68,7 +72,7 @@
 	style:--curated-face-display={faceVar('display', page.section)}
 	style:--curated-face-numeral={faceVar('numeral', page.section)}
 	style:--curated-face-billing={faceVar('billing', page.section)}
-	style:--curated-face-native={faceVar('native', page.section)}
+	style:--curated-face-native={nativeStack(plan.native_face, page.section)}
 	aria-label={`Page ${page.n}`}
 >
 	{#each primitives as primitive, index (index)}

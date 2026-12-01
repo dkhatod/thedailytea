@@ -23,6 +23,18 @@ dev-web:
 dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
+# --- The faces (§8: every face is a style row) ---
+# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# `faces-check` proves the committed files are the ones the style's rows state, offline.
+.PHONY: faces faces-check
+faces:
+	uv run python scripts/instance_curated_fonts.py
+	uv run python scripts/export_faces.py
+
+faces-check:
+	uv run python scripts/instance_curated_fonts.py --check
+	uv run python scripts/export_faces.py --check
+
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full verify-docs setup-browsers
 setup-browsers:
@@ -48,7 +60,7 @@ export REEL_TESTS := scripts/edition_reel/tests
 warm-compose:
 	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
 
-verify-fast: warm-compose
+verify-fast: warm-compose faces-check
 	uv run ruff check .
 	uv run ruff format --check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml

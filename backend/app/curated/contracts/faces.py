@@ -29,7 +29,9 @@ from .common import CuratedModel, JsonScalar, Reason
 #: The six roles a face fills. `display` is a title or a nameplate, `numeral` a figure set
 #: as an object, `billing` the small credits a poster sets, `native` a title in its own
 #: script (a Japanese title in a Mincho), `body` the text a reader reads, `furniture` the
-#: paper's own marks: running head, folio, caption, rule label.
+#: paper's own marks: running head, folio, section label, rule label. The house prints its
+#: marks in the display serif at the small size (`faces.json`), because a text face's stroke
+#: thins to grey at eleven pixels; a movement may not change either (art-direction §1).
 FACE_ROLES: tuple[FaceRole, ...] = ("display", "numeral", "billing", "native", "body", "furniture")
 
 FaceRole = Literal["display", "numeral", "billing", "native", "body", "furniture"]
@@ -92,6 +94,14 @@ class Font(CuratedModel):
         ge=0,
         description="The shipped file's size. `0` states a row that names no shipped file.",
     )
+    sha256: str = Field(
+        default="",
+        description=(
+            "The shipped file's digest, so the committed cut can be checked against the row "
+            "that names it (`scripts/instance_curated_fonts.py --check`, `make faces-check`). "
+            "Empty on a fixture style, which ships no file."
+        ),
+    )
     weight: int = Field(default=400, ge=100, le=900, description="The cut's design weight.")
     opsz: float | None = Field(
         default=None, description="The optical size the cut was instanced for, when it states one."
@@ -104,6 +114,15 @@ class Font(CuratedModel):
         default=HOUSE_SCOPE,
         pattern=SCOPE,
         description="The scope the cut belongs to: `house`, or a movement's own word.",
+    )
+    source: str = Field(
+        default="",
+        description=(
+            "The file the cut is struck from, under `typeset/sources/`: the build input the "
+            "per-edition native face is cut from (`typeset/native_face.py`). It is not "
+            "served, and `0` bytes means no source ships. Empty on a cut no edition "
+            "extends, which is every face whose role is not `native`."
+        ),
     )
 
 

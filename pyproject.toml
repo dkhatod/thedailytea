@@ -41,6 +41,14 @@ dependencies = [
   "jsonschema>=4.26,<5",
   "pillow>=13.0.0",
   "onnxruntime>=1.32.0",
+  # --- fonts, at compose time (ADR-0088 am.33, art-direction §8) ---------------
+  # The edition's native face is cut to its own titles at compose time
+  # (`app/curated/typeset/native_face.py`), so the subsetter ships in the product image.
+  # fonttools 4.68.0: MIT, 3,067 KiB wheel. Pinned to a minor because a subset is a
+  # committed asset; a new family is a new look, not a routine upgrade.
+  "fonttools>=4.68,<4.69",
+  # fontTools writes woff2 through brotli. brotli 1.2.1: MIT, 841 KiB wheel.
+  "brotli>=1.2,<2",
 ]
 
 [dependency-groups]
@@ -55,10 +63,9 @@ dev = [
   "pytest>=9.1,<10",
   "pytest-asyncio>=1.4,<2",
   "testcontainers>=4.13,<5",
-  # --- fonts, dev time only (ADR-0088 rule 1; never in the product image) ----
-  # scripts/instance_curated_fonts.py cuts the static faces and their tables.
-  "fonttools>=4.55,<5",
-  "brotli>=1.1,<2",
+  # --- fonts, dev time only (ADR-0088 rule 1) ----------------------------------
+  # The cuts and their tables are made by `make faces`. fonttools and brotli also ship in
+  # the product image: the per-edition native face is cut at compose time.
   "pytest-xdist>=3.6,<4",
 ]
 

@@ -218,8 +218,7 @@ export interface PagePlan {
 	schema_version: string;
 	edition_id: string;
 	frame_id: string;
-	palette: Palette;
-	/**
+	palette: Palette;	/**
 	 * The colours print uses: white paper and black ink (page kit §6). The plan states
 	 * them, so a printed sheet resolves no style and a screen reader's colours never
 	 * reach the page.
@@ -230,6 +229,29 @@ export interface PagePlan {
 	/** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
 	badness?: number | null;
 	scale_step?: number;
+	/**
+	 * The Mincho cut to this frame's own native titles (art-direction §8). The composer
+	 * cuts the movement's face to exactly the edition's glyphs so a kanji title is one
+	 * hand; absent when every title is kana, and on every plan stored before the face was
+	 * data, when a page draws the movement's own cut.
+	 */
+	native_face?: NativeFace | null;
+}
+
+/**
+ * The edition's own Mincho, carried by the plan (`contracts/page_plan.py` `NativeFace`).
+ *
+ * `family` is `curated-native-<hash>` and `base` is the shipped cut it extends, so the
+ * reader stacks this face in front of the movement's own Mincho: one design, two files.
+ */
+export interface NativeFace {
+	hash: string;
+	family: string;
+	base: string;
+	glyphs: string;
+	bytes: number;
+	/** The subset woff2, base64: the plan carries the bytes the page draws. */
+	woff2_b64: string;
 }
 
 /** A frame's page box, at 96 dpi. Absent from the plan: the style owns it (§2.7). */

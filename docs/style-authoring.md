@@ -170,8 +170,9 @@ file, and the reader names the cut and nothing else. `faces.json` holds two bloc
 
 The six roles are `display` (a title, a nameplate), `numeral` (a figure set as an object),
 `billing` (the small credits a poster sets), `native` (a title in its own script), `body` (the
-text a reader reads) and `furniture` (running head, folio, caption, rule label). `body` and
-`furniture` are pinned to the `house` scope.
+text a reader reads) and `furniture` (the paper's own marks: running head, folio, section
+label, rule label). `body` and `furniture` are pinned to the `house` scope. A caption is not a
+mark: it prints the text face through its own type role.
 
 To give the Watching movement a condensed display face:
 
@@ -192,13 +193,14 @@ What the paper ships today:
 
 | cut | roles | scope | bytes |
 |---|---|---|---|
-| `fraunces-600-opsz44`, `-400-opsz44` | display, billing | house | 26,936 / 26,824 |
+| `fraunces-600-opsz44`, `-400-opsz44` | display, billing, furniture | house | 26,936 / 26,824 |
 | `fraunces-600-opsz96` | numeral, display | house | 25,832 |
-| `newsreader-400-opsz16`, `-600-opsz16` | body, furniture | house | 35,260 / 38,188 |
+| `newsreader-400-opsz16`, `-600-opsz16` | body | house | 35,260 / 38,188 |
 | `newsreader-400i-opsz16` | body | house | 38,448 |
 | `archivo-narrow-600` | display, numeral | watching | 17,816 |
 | `archivo-narrow-400` | billing | watching | 17,432 |
 | `shippori-mincho-kana-400` | native | watching | 62,176 |
+| `shippori-mincho-regular-400` (source) | — | watching | 3,164,376 |
 
 All are OFL-1.1. The licence text sits beside each file in
 `frontend/static/fonts/curated/`. A row's `bytes` is checked against the file at test time.
