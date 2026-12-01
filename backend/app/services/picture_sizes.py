@@ -44,7 +44,7 @@ from app.curated.contracts.picture_facts import (
     PicturePalette,
     facts_for,
 )
-from app.curated.facts.pictures import size_in_url
+from app.curated.facts.pictures import MAX_FORM_PROBES, larger_forms, size_in_url
 
 #: How many pictures one item may cost a header read each.
 MAX_PICTURES = 4
@@ -334,6 +334,13 @@ async def _measured(
     url = picture.get("url")
     if not isinstance(url, str) or not url.strip():
         return picture, False
+    # Measure the address the page will print, not the thumbnail it came from: a probe that
+    # found a larger form states it here, and one decode then describes the file we hold.
+    form = picture.get("best_form")
+    form_url: str | None = None
+    if isinstance(form, dict) and isinstance(form.get("url"), str) and form["url"].strip():
+        form_url = form["url"]
+        url = form_url
     read = await fetch(url)
     if read.refused or read.skipped:
         # The run would not spend the read (the byte ceiling, the allowance, an address it
@@ -364,6 +371,11 @@ async def _measured(
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
+    if form_url is not None:
+        # The probe's form is the file we measured, so it is the address we hold: the payload
+        # states one address and one set of measurements, and they are about each other.
+        picture["url"] = form_url
+        picture.pop("best_form", None)
     _state_size(picture, quality, url)
     return picture, True
 
@@ -499,15 +511,17 @@ async def record_sizes(
     image = updated.get("image")
     if isinstance(image, Mapping):
         sized, done = await _sized(dict(image), fetch, allowed=limit - filled)
+        # The dict goes back even when no size was filled: a stated size still gains the larger
+        # form a probe measured, and a discarded probe is a read the run paid for and threw away.
+        updated["image"] = sized
         if done:
-            updated["image"] = sized
             filled += 1
 
     extra = updated.get("image_extra_large")
     if isinstance(extra, Mapping) and filled < limit:
         sized_extra, done = await _sized(dict(extra), fetch, allowed=limit - filled)
+        updated["image_extra_large"] = sized_extra
         if done:
-            updated["image_extra_large"] = sized_extra
             filled += 1
 
     body = updated.get("body")
@@ -528,19 +542,61 @@ async def record_sizes(
 async def _sized(
     picture: dict[str, Any], fetch: HeaderFetch, *, allowed: int
 ) -> tuple[dict[str, Any], bool]:
-    """One picture's dict, with `width`/`height` if the file states them and none was set."""
-    if allowed <= 0 or _stated(picture.get("width"), picture.get("height")):
+    """One picture's dict, with `width`/`height` if the file states them and none was set.
+
+    Then the same address family's larger forms are asked for, because a source can state a
+    320 px still and offer a 1 280 px one at the same video id, or state a 50 px thumbnail while
+    its own address asks a CDN for a width. A form is kept only when a range read answered with a
+    size larger than the one we hold, so a probe is a measurement and never a guess.
+    """
+    if allowed <= 0:
         return picture, False
     url = picture.get("url")
     if not isinstance(url, str) or not url.strip():
         return picture, False
-    header = await fetch(url)
-    size = size_of(header) if header is not None else None
-    if size is None:
-        return picture, False
-    picture["width"], picture["height"] = size
-    picture["px_source"] = "header"
-    return picture, True
+    filled = False
+    if not _stated(picture.get("width"), picture.get("height")):
+        header = await fetch(url)
+        size = size_of(header) if header is not None else None
+        if size is not None:
+            picture["width"], picture["height"] = size
+            picture["px_source"] = "header"
+            filled = True
+    await _larger_forms(picture, fetch)
+    return picture, filled
+
+
+async def _larger_forms(picture: dict[str, Any], fetch: HeaderFetch) -> None:
+    """State the largest form of this address that answered, when it beats the current size."""
+    forms = larger_forms(picture.get("url") if isinstance(picture.get("url"), str) else None)
+    if not forms:
+        return
+    own = _area((picture.get("width"), picture.get("height")))
+    best: tuple[int, str, tuple[int, int]] | None = None
+    for form in forms[:MAX_FORM_PROBES]:
+        header = await fetch(form)
+        size = size_of(header) if header is not None else None
+        if size is None:
+            continue
+        area = _area(size)
+        if area is None or (own is not None and area <= own):
+            continue
+        if best is None or area > best[0]:
+            best = (area, form, size)
+    if best is not None:
+        picture["best_form"] = {"url": best[1], "width": best[2][0], "height": best[2][1]}
+
+
+def _area(size: tuple[Any, Any]) -> int | None:
+    """A size's pixel area, when both sides are whole positive numbers."""
+    width, height = size
+    if not _positive(width) or not _positive(height):
+        return None
+    return int(width) * int(height)
+
+
+def _positive(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
 def _stated(width: object, height: object) -> bool:

@@ -80,6 +80,69 @@ SIXTEEN_BY_NINE = Fraction(16, 9)
 #: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
 _SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
 
+#: YouTube's still forms on the host the API states, largest first (`maxresdefault` is 1280x720
+#: and `sddefault` 640x480, both 16:9-in-4:3; `mqdefault` is the 320x180 form we keep today).
+_YT_STILL = re.compile(
+    r"^(?P<base>https?://[^/]*ytimg\.com/vi/[^/]+)/(?P<form>[a-z]+default\.jpg)$"
+)
+_YT_STILL_FORMS = ("maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg", "mqdefault.jpg")
+
+#: A CDN's width directive, which the source reads as a request for a size: `…,w_50`, `?w=480`.
+#: Only the LAST directive decides the copy the CDN returns (a transform chain applies in order),
+#: so a rewrite touches that one and nothing else.
+_WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])(?P<key>[?&,](?:w|width)[_=])(?P<width>\d{1,5})(?![0-9])")
+
+#: The width a rewrite asks for: the paper's widest column, so no page ever upscales a picture.
+ASK_WIDTH_PX = 1600
+
+#: How many larger addresses one picture may cost a range read each (#2's bounded probe).
+MAX_FORM_PROBES = 2
+
+
+def ask_for_width(url: str | None, want_px: int = ASK_WIDTH_PX) -> str | None:
+    """The same address asking its CDN for a larger copy, or `None` when it states no size.
+
+    CNN's lead on heavy-14 is stated **50x50** (`…ps2560x1440.jpg?…c_thumb,g_face,w_50`) while the
+    address itself names a 2 560 px original. The source's own directive is the request: raise the
+    last width it states and let the file answer. Nothing is invented: a picture whose address
+    carries no directive keeps the one address it was given.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return None
+    matches = list(_WIDTH_DIRECTIVE.finditer(url))
+    if not matches:
+        return None
+    last = matches[-1]
+    stated = int(last.group("width"))
+    if stated >= want_px:
+        return None
+    return url[: last.start("width")] + str(want_px) + url[last.end("width") :]
+
+
+def larger_forms(url: str | None) -> tuple[str, ...]:
+    """The addresses the same source offers at a larger size, most promising first.
+
+    Three families, each named by the address itself: YouTube's still forms on a `ytimg.com` video
+    id, AniList's `cover/large` beside its `cover/medium`, and a CDN width directive the source
+    will honour when asked for a bigger copy. A family absent from the address states nothing, so
+    no address is invented and a probe is a measurement, not a guess.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return ()
+    forms: list[str] = []
+    still = _YT_STILL.match(url)
+    if still is not None:
+        held = still.group("form")
+        # Only the forms larger than the one we hold: asking for a smaller copy is not an upgrade.
+        larger = _YT_STILL_FORMS[: _YT_STILL_FORMS.index(held)] if held in _YT_STILL_FORMS else ()
+        forms = [f"{still.group('base')}/{form}" for form in larger]
+    elif "/cover/medium/" in url:
+        forms = [url.replace("/cover/medium/", "/cover/large/")]
+    wider = ask_for_width(url)
+    if wider is not None and wider != url:
+        forms.append(wider)
+    return tuple(forms)
+
 
 def shape(picture: Picture) -> PictureShape:
     """A picture's shape as its fact states it, else as its numbers give it.
@@ -201,6 +264,29 @@ def size_in_url(url: str | None) -> tuple[int, int] | None:
     return width, height
 
 
+def _best_form(stated: Any, *, own: tuple[int, int] | None) -> tuple[str, tuple[int, int]] | None:
+    """The larger address a probe measured, when it is truly larger than the one we hold.
+
+    `best_form` is written by ingest after a range read of a `larger_forms` address, so its size
+    is the file's own. A form no larger than the picture we already have is not an upgrade.
+    """
+    if not isinstance(stated, dict):
+        return None
+    url = _text(stated.get("url"))
+    width, height = stated.get("width"), stated.get("height")
+    if not url or not _positive_int(width) or not _positive_int(height):
+        return None
+    candidate = (cast(int, width), cast(int, height))
+    if own is not None and candidate[0] * candidate[1] <= own[0] * own[1]:
+        return None
+    return url, candidate
+
+
+def _positive_int(value: Any) -> bool:
+    """Whether a payload states a whole positive pixel count (a bool is not a size)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 def sized(
     *,
     kind: Any = None,
@@ -221,6 +307,7 @@ def sized(
     missing: Any = False,
     unmeasured_reason: Any = None,
     px_source: Any = None,
+    best_form: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -235,11 +322,25 @@ def sized(
     if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
         stated = (width, height)
     pixels = stated or size_in_url(url)
+    # A larger form a probe measured replaces this address. The stored measurements follow it
+    # only when they are already about it (one decode runs after the probe, on the address the
+    # page will print); otherwise they describe the file we held and are not attached to another.
+    best = _best_form(best_form, own=pixels)
+    use_facts = isinstance(picture_facts, dict)
+    if best is not None:
+        if use_facts:
+            stored = PictureFacts.model_validate(picture_facts).capacity
+            covers = bool(
+                stored.px_w and stored.px_h and stored.px_w * stored.px_h >= best[1][0] * best[1][1]
+            )
+            use_facts = covers
+        url, pixels = best
+        stated = pixels
     words = readable(label) if label else None
     attribution = readable(credit) if isinstance(credit, str) and credit.strip() else None
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
 
-    if isinstance(picture_facts, dict):
+    if use_facts:
         facts = PictureFacts.model_validate(picture_facts)
         capacity = facts.capacity
         if capacity.shape is None:
@@ -361,6 +462,7 @@ def lead_picture(payload: Any) -> Picture | None:
         missing=image.get("missing"),
         unmeasured_reason=image.get("unmeasured_reason"),
         px_source=image.get("px_source"),
+        best_form=image.get("best_form"),
         picture_facts=image.get("picture_facts"),
     )
 
