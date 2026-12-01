@@ -49,6 +49,8 @@ class ShapeResult:
     primitives: list[Primitive] = field(default_factory=list)
     unplaced: int = 0
     findings: tuple[Reason, ...] = ()
+    rows: tuple[Row, ...] = ()
+    """The solved rows, so a design-time read-out (the shape sheet) prints what was placed."""
 
 
 def box_of(frame: Frame, kind: str | None) -> tuple[int, int, int, int]:
@@ -201,7 +203,9 @@ def render_shape(
             findings.append(
                 Reason(kind="limit", code="fit.region_empty", params={"region": str(row.region.id)})
             )
-    return ShapeResult(primitives=primitives, unplaced=unplaced, findings=tuple(findings))
+    return ShapeResult(
+        primitives=primitives, unplaced=unplaced, findings=tuple(findings), rows=tuple(rows)
+    )
 
 
 def _as_part(plan: Primitive, source: StylePrimitive) -> Part:

@@ -39,6 +39,7 @@ from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import arrange
 from .form_primitives import _floors, _groups, _text, band_height
 from .plan import palette_for_look
+from .shape_layout import ShapeResult
 
 
 def compose_named(name: str, scene: Scene) -> list[Primitive]:
@@ -64,6 +65,46 @@ def compose_named(name: str, scene: Scene) -> list[Primitive]:
         else:
             out.extend(part_of(primitive, scene))
     return out
+
+
+def composed_shape(
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame_id: str,
+    *,
+    drawer: str | None = None,
+) -> tuple[str, ShapeResult]:
+    """The page shape a route draws on this frame, with its solved rows."""
+    from .book import cuts_for
+    from .shape_layout import render_shape
+
+    admitted = admitted_composition(editorial, facts, style, frame_id, drawer=drawer)
+    if admitted is None:
+        raise FlowError("no composed route on this frame")
+    route, direction, recipe, frame = admitted
+    name = route.composition or recipe.composition
+    if name is None:
+        raise FlowError("the route names no composition")
+    block = style.blocks[name]
+    if block.primitives[0].type != "regions":
+        raise FlowError(f"`{name}` is not a page shape")
+    groups = _groups(route, entries_for(editorial, facts, route))
+    floors = _floors(direction, route)
+    choice = arrange(groups, frame, floors)
+    rows = [row for _, band_rows in groups[: choice.lead_bands] for row in band_rows] or groups[0][
+        1
+    ]
+    scene = scene_for(
+        style, direction, route, frame, rows, groups[0][0], floors, len(groups), frame.height_px
+    )
+
+    def values_for_entry(index: int) -> Slots:
+        one = rows[min(index, len(rows) - 1) :][:1] or rows[:1]
+        return values_for(one, style, direction, route, len(groups))
+
+    result: ShapeResult = render_shape(scene, block, cuts_for(style), values_for_entry)
+    return name, result
 
 
 def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
