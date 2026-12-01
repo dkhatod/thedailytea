@@ -18,7 +18,6 @@ from app.curated.contracts.common import Reason, contrast_ratio
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.page_plan import Palette, Primitive
-from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
 
@@ -27,18 +26,13 @@ from .blocks import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
 from .errors import FlowError
+from .pick_and_crop import pick
 from .plan import palette_for_look
+from .type_ground import BODY_FLOOR, DISPLAY_FLOOR, DISPLAY_PX, samples_under, worst
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
 CREDIT_ROOM_PX = 46
 FOLIO_ROOM_PX = 26
-
-#: WCAG AA floors: body type clears 4.5:1, display type (>= 24 px) 3:1.
-BODY_FLOOR = 4.5
-DISPLAY_FLOOR = 3.0
-DISPLAY_PX = 24
-#: The scrim's strongest alpha, as the reader draws it (`Primitive.svelte`).
-SCRIM_ALPHA = 0.94
 
 
 @dataclass(frozen=True)
@@ -175,7 +169,7 @@ def measure_native(
             continue
         x_px, w_px = _inner(box, region, frame_id)
         parts = _region_parts(scene, region, x_px, cursor, w_px, box[3], cuts, values_for)
-        out[index] = max(0, height_of([one for one, _row, _picture in parts]) - cursor)
+        out[index] = max(0, height_of([one for one, _row, _picture, _focal in parts]) - cursor)
         cursor += out[index] + glue_of(region, frame_id)
     return out
 
@@ -218,10 +212,29 @@ def render_shape(
     backdrops: list[_Backdrop] = []
     for row in rows:
         x_px, w_px = _inner(box, row.region, scene.frame.frame_id)
-        for part, source, picture in _region_parts(
-            scene, row.region, x_px, row.y_px, w_px, row.h_px, cuts, values_for
+        for part, source, picture, focal in _region_parts(
+            scene, row.region, x_px, row.y_px, w_px, row.h_px, cuts, values_for, findings
         ):
             drawn = _compiled(scene, part, source)[0]
+            if drawn.y_px + drawn.h_px > row.y_px + row.h_px + 1:
+                # A row that prints past its own box is a page that lies about its fit:
+                # the page states the overflow instead of letting it spill silently.
+                findings.append(
+                    Reason(
+                        kind="limit",
+                        code="fit.overflow",
+                        params={
+                            "region": str(row.region.id),
+                            "role": str(drawn.role),
+                            "px": drawn.y_px + drawn.h_px - (row.y_px + row.h_px),
+                        },
+                    )
+                )
+            if focal is not None and drawn.type == "picture" and drawn.form is not None:
+                # The crop the reader draws: the picture's measured subject at its centre.
+                drawn = drawn.model_copy(
+                    update={"form": drawn.form.model_copy(update={"focal": focal})}
+                )
             primitives.append(drawn)
             if drawn.type == "picture" and drawn.role == "ground" and picture is not None:
                 # The art the rows after it stand on: its measured tones are the backdrop
@@ -233,6 +246,7 @@ def render_shape(
                         scrim_px=(drawn.form.scrim_px if drawn.form else 0),
                         scrim_side=(drawn.form.scrim_side if drawn.form else "left"),
                         scrim_core_px=(drawn.form.scrim_core_px if drawn.form else 0),
+                        focal=(drawn.form.focal if drawn.form else None),
                         night=(drawn.form.night if drawn.form else None),
                     )
                 )
@@ -250,7 +264,7 @@ def render_shape(
         # A crossing mass is drawn after every row, at the page box, so the rows it stands
         # over never paint on it (r7's numeral crosses the hero's foot into the band below).
         pads = region.pads_for(scene.frame.frame_id)
-        for part, source, _picture in _region_parts(
+        for part, source, _picture, _focal in _region_parts(
             scene,
             region,
             left + pads[3],
@@ -300,6 +314,7 @@ class _Backdrop:
     scrim_px: int
     scrim_side: str
     scrim_core_px: int
+    focal: tuple[float, float] | None
     night: str | None
 
 
@@ -324,83 +339,6 @@ def _run_box(part: Primitive) -> tuple[int, int, int, int]:
     """The box the glyphs themselves cover, from the measured lines, not the stated width."""
     width = max((line.width_px for line in part.lines), default=part.w_px)
     return part.x_px, part.y_px, max(1, int(width)), max(1, part.h_px)
-
-
-def _scrim_alpha(x_px: int, back: _Backdrop) -> float:
-    """The scrim's alpha at a point, as the reader's gradient draws it.
-
-    Solid over the shape's stated core, then a fade to the scrim's stated width: the
-    type stands on one ground and the art past the core keeps its light.
-    """
-    if back.scrim_px <= 0:
-        return 0.0
-    left, _top, width, _height = back.box
-    along = left + width - x_px if back.scrim_side == "right" else x_px - left
-    if along <= back.scrim_core_px:
-        return SCRIM_ALPHA
-    if along >= back.scrim_px:
-        return 0.0
-    return SCRIM_ALPHA * (1.0 - (along - back.scrim_core_px) / (back.scrim_px - back.scrim_core_px))
-
-
-def _blend(one: str, other: str, share: float) -> str:
-    """One hex colour laid over another at a share, as the reader composites the scrim."""
-    if share <= 0:
-        return one
-    if share >= 1:
-        return other
-    first = [int(one[at : at + 2], 16) for at in (1, 3, 5)]
-    second = [int(other[at : at + 2], 16) for at in (1, 3, 5)]
-    return "#" + "".join(
-        f"{round(a * (1 - share) + b * share):02x}" for a, b in zip(first, second, strict=True)
-    )
-
-
-def _tone_grey(lightness: float) -> str:
-    """One quiet cell's OKLab lightness as the grey the reader sees.
-
-    OKLab's L is a perceptual lightness: its cube is the linear luminance, which the
-    printer then encodes to sRGB. A grey read straight off L prints far too dark.
-    """
-    luminance = min(1.0, max(0.0, lightness)) ** 3
-    encoded = (
-        12.92 * luminance if luminance <= 0.0031308 else 1.055 * luminance ** (1 / 2.4) - 0.055
-    )
-    value = round(encoded * 255)
-    return f"#{value:02x}{value:02x}{value:02x}"
-
-
-def _backdrops_under(part: Primitive, back: _Backdrop, *, scrim_px: int) -> list[str]:
-    """The backdrop colours under a run's own glyphs, scrim included, one per sample."""
-    cells = of(back.picture).capacity.quiet_cells
-    if not cells or len(cells) < 36:
-        return []
-    capacity = of(back.picture).capacity
-    pixels_w, pixels_h = capacity.px_w or 1, capacity.px_h or 1
-    x, y, w, h = _run_box(part)
-    left, top, width, height = back.box
-    # The reader draws a ground picture `cover`, centred: map the run's points through
-    # that crop, so the cells sampled are the ones under the glyphs, not the whole frame.
-    scale = max(width / pixels_w, height / pixels_h)
-    origin_x = left + (width - pixels_w * scale) / 2
-    origin_y = top + (height - pixels_h * scale) / 2
-    night = back.night or "#121f27"
-    out: list[str] = []
-    for fx in (0.0, 0.25, 0.5, 0.75, 1.0):
-        for fy in (0.0, 0.5, 1.0):
-            px = x + w * fx
-            py = y + h * fy
-            cell_x = min(5, max(0, int((px - origin_x) / scale / pixels_w * 6)))
-            cell_y = min(5, max(0, int((py - origin_y) / scale / pixels_h * 6)))
-            grey = _tone_grey(float(cells[cell_y * 6 + cell_x].L))
-            alpha = _scrim_alpha(int(px), back) if scrim_px else 0.0
-            out.append(_blend(grey, night, alpha))
-    return out
-
-
-def _worst(colour: str, backdrops: Sequence[str]) -> float:
-    """The lowest contrast the ink reaches anywhere under its run."""
-    return min((contrast_ratio(colour, one) for one in backdrops), default=21.0)
 
 
 def _readable(
@@ -434,12 +372,21 @@ def _readable(
         "stock": palette.stock,
         "ink": light if dark_page else dark,
     }.get(part.tone)
-    with_scrim = _backdrops_under(part, back, scrim_px=back.scrim_px)
+    with_scrim = samples_under(
+        back.picture,
+        back.box,
+        _run_box(part),
+        scrim_px=back.scrim_px,
+        core_px=back.scrim_core_px,
+        side=back.scrim_side,
+        night=back.night or "#121f27",
+        focal=back.focal,
+    )
     if not with_scrim or stated is None:
         return part, None
-    if _worst(stated, with_scrim) >= floor:
+    if worst(stated, with_scrim) >= floor:
         return part, None
-    ratio, colour = max(((_worst(light, with_scrim), light), (_worst(dark, with_scrim), dark)))
+    ratio, colour = max(((worst(light, with_scrim), light), (worst(dark, with_scrim), dark)))
     form = part.form
     if form is None:
         return part, None
@@ -553,12 +500,42 @@ def _region_parts(
     h_px: int,
     cuts: Mapping[str, Cut],
     values_for: Callable[[int], Slots],
-) -> list[tuple[Part, StylePrimitive, Picture | None]]:
-    """One row's parts, measured in its box, each with the row that drew it and its art."""
-    results: list[tuple[Part, StylePrimitive, Picture | None]] = []
+    findings: list[Reason] | None = None,
+) -> list[tuple[Part, StylePrimitive, Picture | None, tuple[float, float] | None]]:
+    """One row's parts, measured in its box, each with the row, its art and the crop focal."""
+    results: list[tuple[Part, StylePrimitive, Picture | None, tuple[float, float] | None]] = []
     frame_id = scene.frame.frame_id
     for child in _resolved(region, frame_id).children:
         values, picture = _scoped(scene, values_for, child.entry or 0, child.source)
+        focal: tuple[float, float] | None = None
+        side: str | None = None
+        paths = _pick_paths(child)
+        if paths and scene.rows:
+            entry = _entry_of(scene, child.entry or 0)
+            candidates = [
+                (getattr(entry, path.rpartition(".")[2], None), path)
+                for path in paths
+                if entry is not None
+            ]
+            usable = [(one, path) for one, path in candidates if one is not None]
+            if usable:
+                core = next(
+                    (one.scrim_core_px for one in _primitives_under(child) if one.scrim_core_px),
+                    int(scene.direction.palette.scrim_px or 0),
+                )
+                crop = pick(
+                    usable,
+                    (x_px, y_px, w_px, h_px),
+                    min(1.0, core / max(1, w_px)),
+                    next(
+                        (one.scrim_side for one in _primitives_under(child) if one.scrim_side),
+                        "left",
+                    ),
+                    scene.route.route_id + (entry.entry_id if entry is not None else ""),
+                )
+                picture, focal, side = crop.picture, crop.focal, crop.side
+                if findings is not None:
+                    findings.append(crop.reason)
         ctx = BlockContext(
             values=values,
             picture=picture,
@@ -575,10 +552,23 @@ def _region_parts(
             ctx,
             w_px,
             cuts,
-            box=_ground_box((x_px, y_px, w_px, h_px), child, picture, scene),
+            box=_ground_box((x_px, y_px, w_px, h_px), child, picture, scene, side),
         )
-        results.extend((part, part.source or child, picture) for part in result.parts)
+        results.extend((part, part.source or child, picture, focal) for part in result.parts)
     return results
+
+
+def _primitives_under(child: StylePrimitive) -> list[StylePrimitive]:
+    """Every primitive in one row's subtree, the row included (one walk, no modes)."""
+    out = [child]
+    for one in child.children:
+        out.extend(_primitives_under(one))
+    return out
+
+
+def _pick_paths(child: StylePrimitive) -> tuple[str, ...]:
+    """The picture candidates a row states anywhere in its subtree (`pick`)."""
+    return next((one.pick for one in _primitives_under(child) if one.pick), ())
 
 
 def _ground_box(
@@ -586,6 +576,7 @@ def _ground_box(
     child: StylePrimitive,
     picture: Picture | None,
     scene: Scene,
+    picked_side: str | None = None,
 ) -> tuple[int, int, int, int]:
     """The box a layer's type stands in: one measured ground, never across a boundary.
 
@@ -615,7 +606,7 @@ def _ground_box(
     column = min(w, int(core or scrim))
     if column <= 0 or column >= w:
         return box
-    side = next((one.scrim_side for one in cell.children if one.scrim_side), None)
+    side = picked_side or next((one.scrim_side for one in cell.children if one.scrim_side), None)
     if side == "right":
         return (x + w - column, y, column, h)
     return (x, y, column, h)

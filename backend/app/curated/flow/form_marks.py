@@ -154,9 +154,10 @@ def compile_form_marks(
         if primitive.type == "text" and tint is not None:
             out[index] = _stamp(primitive, direction, tint=tint)
 
+    # The scrim's width is the SHAPE's own (it states the column its type stands in);
+    # the form compiler never overwrites a stated width with the direction's token.
     palette_values = {
         "feather_px": direction.palette.feather_px,
-        "scrim_px": direction.palette.scrim_px,
         "scrim_side": direction.palette.scrim_side,
     }
     for index, primitive in enumerate(out):

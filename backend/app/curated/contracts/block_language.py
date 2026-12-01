@@ -158,6 +158,9 @@ class Primitive(CuratedModel):
     """The named permission for a ground to claim more than native pixels."""
     #: The typed fact this part reads: a picture's source, or a text's bound value.
     source: FactPath | None = None
+    #: The pictures this layer may stand on, best first by `PICK-AND-CROP`: a shape names
+    #: its candidates (`entry.banner`, `entry.picture`) and the rule chooses with a reason.
+    pick: tuple[FactPath, ...] = ()
     #: Where a layer's stack stands over its picture. A leaf states no anchor.
     anchor: Anchor = None
     align_anchor: Align = Field(

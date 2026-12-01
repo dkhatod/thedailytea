@@ -112,6 +112,13 @@
 	// a scrim is drawn on the ground under the words, never as a second image.
 	const ground = $derived(primitive.role === 'ground');
 	const groundFit = $derived(primitive.picture_scale?.fit ?? 'cover');
+	// The crop's focal: PICK-AND-CROP states where the subject sits, so the reader's cover
+	// crop centres it instead of the file's middle (art-direction §5).
+	const groundPosition = $derived.by(() => {
+		const focal = marks?.focal ?? marks?.fill_focal ?? null;
+		if (!focal) return '50% 50%';
+		return `${Math.round(focal[0] * 100)}% ${Math.round(focal[1] * 100)}%`;
+	});
 	const groundSize = $derived(
 		groundFit === 'width' ? '100% auto' : groundFit === 'height' ? 'auto 100%' : 'cover'
 	);
@@ -279,6 +286,7 @@
 					class="curated-ground"
 					style:background-image={`url(${JSON.stringify(pictureSrc(primitive, pictures) ?? '')})`}
 					style:background-size={groundSize}
+					style:background-position={groundPosition}
 					style:-webkit-mask-image={featherMask}
 					style:mask-image={featherMask}
 				></span>

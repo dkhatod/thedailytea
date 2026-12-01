@@ -1,0 +1,216 @@
+"""PICK-AND-CROP: the best picture for a box, chosen and cropped by its measured facts.
+
+The rule is one predicate over the picture's own facts (docs art-direction §5, "The best
+picture for the box is chosen, not taken"):
+
+- **subject whole** — every measured subject box is inside the crop (the mask's coverage
+  weighs it, so a big subject that is mostly shown beats a tiny one that is wholly shown);
+- **nothing hides the subject** — the type's column (the scrim's solid core) does not cover
+  a subject box; if it would, the column takes the other side;
+- **quiet region** — the column stands on the art's measured quiet rectangle when it can;
+- **pixels hold the size** — a picture drawn wider than its own pixels loses the term;
+- **near ties vary** — two candidates within `TIE` are chosen by the day's key, so the same
+  desk does not print the same crop every morning.
+
+The subject fact is a list by design: picture 5b states plural subjects, and a second box
+plugs in with no change here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+from app.curated.contracts.common import Reason
+from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_facts import of
+
+from .type_ground import frame_share, visible_share
+
+#: Two scores this close are a tie; the day's key picks between them.
+TIE = 0.25
+
+
+@dataclass(frozen=True)
+class Crop:
+    """The chosen art, the crop's focal share, the side its type takes, and why."""
+
+    picture: Picture
+    source: str
+    focal: tuple[float, float]
+    side: str
+    score: float
+    reason: Reason
+
+
+def subject_boxes(picture: Picture) -> list[tuple[float, float, float, float]]:
+    """Every measured subject box, in frame shares. One today; a list for picture 5b."""
+    subject = of(picture).capacity.subject
+    return [subject.box] if subject is not None else []
+
+
+def _coverage(picture: Picture) -> float:
+    subject = of(picture).capacity.subject
+    return float(subject.coverage) if subject is not None and subject.coverage is not None else 0.0
+
+
+def _overlap(
+    box: tuple[float, float, float, float], window: tuple[float, float, float, float]
+) -> float:
+    """The share of a subject box the crop window shows."""
+    width = max(1e-9, box[2] - box[0])
+    height = max(1e-9, box[3] - box[1])
+    inside_w = max(0.0, min(box[2], window[2]) - max(box[0], window[0]))
+    inside_h = max(0.0, min(box[3], window[3]) - max(box[1], window[1]))
+    return (inside_w * inside_h) / (width * height)
+
+
+def _column(window: tuple[float, float, float, float], side: str, share: float) -> tuple:
+    """The type's column in frame shares: the crop's window inset to the scrim side."""
+    x0, y0, x1, y1 = window
+    width = (x1 - x0) * share
+    if side == "right":
+        return (x1 - width, y0, x1, y1)
+    return (x0, y0, x0 + width, y1)
+
+
+def _hits(
+    box: tuple[float, float, float, float], column: tuple[float, float, float, float]
+) -> bool:
+    return not (
+        box[2] <= column[0] or box[0] >= column[2] or box[3] <= column[1] or box[1] >= column[3]
+    )
+
+
+def union_box(picture: Picture) -> tuple[float, float, float, float] | None:
+    """The union of every subject box: a plural subject crops as one figure (picture 5b)."""
+    boxes = subject_boxes(picture)
+    if not boxes:
+        return None
+    return (
+        min(one[0] for one in boxes),
+        min(one[1] for one in boxes),
+        max(one[2] for one in boxes),
+        max(one[3] for one in boxes),
+    )
+
+
+def _focal(picture: Picture) -> tuple[float, float]:
+    """The crop's centre: the subject union's middle, else the measured focus, else centre."""
+    union = union_box(picture)
+    if union is not None:
+        return ((union[0] + union[2]) / 2, (union[1] + union[3]) / 2)
+    focus = of(picture).capacity.focus
+    return focus if focus is not None else (0.5, 0.5)
+
+
+def score(
+    picture: Picture,
+    source: str,
+    box: tuple[int, int, int, int],
+    column_share: float,
+    stated_side: str,
+) -> Crop:
+    """One candidate scored against the box, with the crop and the side that serve it."""
+    capacity = of(picture).capacity
+    focal = _focal(picture)
+    window = visible_share(picture, box, focal)
+    boxes = subject_boxes(picture)
+    shown = min((_overlap(one, window) for one in boxes), default=1.0)
+    coverage = _coverage(picture)
+    quiet = capacity.quiet_region
+    sides = (stated_side, "right" if stated_side == "left" else "left")
+    side = next(
+        (
+            one
+            for one in sides
+            if not any(_hits(box, _column(window, one, column_share)) for box in boxes)
+        ),
+        stated_side,
+    )
+    column = _column(window, side, column_share)
+    clear = 0.0 if any(_hits(box, column) for box in boxes) else 1.0
+    on_quiet = 0.0
+    if quiet is not None:
+        qx0, qy0, qx1, qy1 = quiet.box
+        on_quiet = 1.0 if not _hits((qx0, qy0, qx1, qy1), column) else 0.0
+    x0, y0, x1, y1 = frame_share(picture)
+    frame_aspect = ((x1 - x0) * (capacity.px_w or 1)) / max(1e-6, (y1 - y0) * (capacity.px_h or 1))
+    box_aspect = box[2] / max(1, box[3])
+    aspect = 1.0 / (1.0 + abs(frame_aspect - box_aspect) / max(box_aspect, 1e-6))
+    drawn = box[2]
+    holds = 1.0 if drawn <= (capacity.px_w or drawn) else 0.0
+    # The subject's visible AREA dominates: a big figure mostly shown beats a sliver wholly
+    # shown. Pixels hold the size before the upscaler lands (AniList covers are 460 px): a
+    # picture drawn wider than its own pixels loses 1.5, so a banner that holds wins the
+    # full-bleed box and the cover's refusal is stated, not hidden.
+    total = 3.0 * coverage * shown + 1.5 * clear + 0.5 * on_quiet + 0.5 * aspect + 1.5 * holds
+    return Crop(
+        picture=picture,
+        source=source,
+        focal=focal,
+        side=side,
+        score=round(total, 3),
+        reason=Reason(
+            kind="art",
+            code="art.crop.picked",
+            params={
+                "source": source,
+                "shown": round(shown, 2),
+                "coverage": round(coverage, 2),
+                "side": side,
+                "quiet": on_quiet > 0,
+                "px_low": holds == 0.0,
+                "score": round(total, 2),
+            },
+        ),
+    )
+
+
+def pick(
+    candidates: list[tuple[Picture, str]],
+    box: tuple[int, int, int, int],
+    column_share: float,
+    stated_side: str,
+    day_key: str,
+) -> Crop:
+    """The best candidate for the box; near ties vary by the day's key."""
+    usable = [
+        (picture, source)
+        for picture, source in candidates
+        if picture.url and of(picture).affordance.refusal is None
+    ]
+    if not usable:
+        raise ValueError("no usable picture to pick")
+    scored = sorted(
+        (score(picture, source, box, column_share, stated_side) for picture, source in usable),
+        key=lambda one: one.score,
+        reverse=True,
+    )
+    tied = [one for one in scored if one.score >= scored[0].score - TIE]
+    if len(tied) > 1:
+        digest = hashlib.sha256(day_key.encode()).digest()
+        chosen = tied[digest[0] % len(tied)]
+    else:
+        chosen = scored[0]
+    return Crop(
+        picture=chosen.picture,
+        source=chosen.source,
+        focal=chosen.focal,
+        side=chosen.side,
+        score=chosen.score,
+        reason=chosen.reason.model_copy(
+            update={
+                "params": {
+                    **chosen.reason.params,
+                    "others": ",".join(
+                        f"{one.source}:{one.score}" for one in scored if one is not chosen
+                    )
+                    or "none",
+                }
+            }
+        ),
+    )
+
+
+__all__ = ["Crop", "pick", "score", "subject_boxes"]

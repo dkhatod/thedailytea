@@ -3697,7 +3697,11 @@
                       ],
                       "scrim_side": "left",
                       "scrim_core_px": 260,
-                      "scrim_px": 420
+                      "scrim_px": 420,
+                      "pick": [
+                        "entry.banner",
+                        "entry.picture"
+                      ]
                     },
                     {
                       "type": "stack",
@@ -3823,7 +3827,11 @@
                           "scrim_side": "left",
                           "scrim_core_px": 260,
                           "edge": [],
-                          "scrim_px": 420
+                          "scrim_px": 420,
+                          "pick": [
+                            "entry.banner",
+                            "entry.picture"
+                          ]
                         },
                         {
                           "type": "stack",
