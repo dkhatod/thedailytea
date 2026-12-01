@@ -244,7 +244,7 @@ a photograph speaks photography. The house hand (the folio, the running head, th
 author placed it, sized by its role: a picture that a paragraph points at takes the column; a strong
 photograph at a natural break may take both columns as a pause; a minor picture may sit small in the
 margin with its caption. A pull quote comes from the story's own words and stands at a break. A
-figure prints only a number the story states, at most one per spread, and only when that number is the story's point; the text already carries the other numbers. A margin rail is mostly air: a quiet note beside the line it belongs to (a short timeline when time is the story), never a column of display numbers. Boldness lives in the opener (a hero picture, or a
+figure prints only a number the story states, at most one per spread, and only when that number is the story's point; the text already carries the other numbers. A pull quote stands inside the article's own flow, as magazines set it: in the column, or across the columns at a break. A story may be visualized once, as one figure at the moment it happens (a timeline across the columns when time is the story), so the figure adds immersion and does not repeat the text beside it. No page keeps an empty margin rail. Boldness lives in the opener (a hero picture, or a
 type-led opener when no picture is strong) and in at most one chapter plate at a section break. The
 opener may bring a picture forward from later in the article for immersion, and its reason says so.
 A page of all an article's photographs is not a reading page: the photo essay and the contact sheet
