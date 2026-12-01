@@ -12,6 +12,16 @@ second `--tb=line` pass.
 
 Usage: `make verify-tally` (optionally `JOBS=<n>`), or
 `uv run python scripts/verify_tally.py --jobs 6`.
+
+**The diff a lander runs** (checklist 97), on just the modules a branch touched, in about a
+minute, reported at test-NAME level against the last full run:
+
+    uv run python scripts/verify_tally.py --diff --changed lane/integration
+
+It prints `NEW RED` (a red name the baseline did not have — the branch's own), `FIXED`, and
+`STILL RED` (the inherited set), with each new red's premise, and exits 1 on any new red. A
+full `--diff` (no `--changed`) asks whether the whole suite's red set has moved, still at
+name level, so "we cleared five and added one" is measurable without reading two totals.
 """
 
 from __future__ import annotations
@@ -23,6 +33,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -160,6 +171,167 @@ def tally(report: Path) -> tuple[float, float, float, list[str]]:
     return passed, failed, seconds, causes
 
 
+def red_names(report: Path) -> set[str]:
+    """Every red test as `path::name`, so two runs can be compared without counting."""
+    names: set[str] = set()
+    if not report.is_file():
+        return names
+    for case in ET.parse(report).iter("testcase"):  # noqa: S314 - our own pytest wrote it
+        if any(child.tag in ("failure", "error") for child in case):
+            names.add(f"{report.stem.split('-', 1)[-1]}\0{case.get('name')}")
+    return names
+
+
+#: The one separator between a cause's file/name and its message in `causes.txt`.
+_CAUSE_JOIN = "  "
+
+
+def names_from_causes(path: Path) -> set[str]:
+    """The red names a run recorded, read back from its `causes.txt`.
+
+    The line is `<path>  <test>: <message>  | premise: …`; the name is what a diff can
+    compare across runs, where a message's tail is a fixture's or a library's wording.
+    """
+    names: set[str] = set()
+    if not path.is_file():
+        return names
+    for line in path.read_text(encoding="utf-8").splitlines():
+        head = line.split("  | premise:", 1)[0]
+        parts = head.split(_CAUSE_JOIN, 1)
+        if len(parts) != 2:
+            continue
+        name = parts[1].split(":", 1)[0].strip()
+        if name and not name.startswith("KILLED"):
+            names.add(f"{Path(parts[0].strip()).stem}\0{name}")
+    return names
+
+
+def full_baseline() -> Path | None:
+    """The newest run that was not a partial one: the red set a diff is measured against.
+
+    A partial run (one `--changed` selects) writes a `partial` marker, because its own
+    causes.txt covers a few files and would read as "everything else got fixed".
+    """
+    for report in sorted(OUT.parent.glob("2*"), reverse=True):
+        if (report / "partial").is_file() or not (report / "causes.txt").is_file():
+            continue
+        return report
+    return None
+
+
+def changed_paths(rev: str) -> list[str]:
+    """The product files this branch changed against `rev`, committed or not.
+
+    `git diff <rev>` compares the revision to the working tree, so a lander's committed
+    branch and an agent's uncommitted work are both measured — the question is "what did
+    this branch touch", not "what did it commit".
+    """
+    result = subprocess.run(  # noqa: S603 - a fixed git command, no shell
+        ["git", "diff", "--name-only", rev],  # noqa: S607 - git is on PATH
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"verify-tally: cannot diff against {rev!r}: {result.stderr.strip()}")
+    return [line for line in result.stdout.splitlines() if line.endswith(".py")]
+
+
+def tests_for(paths: Sequence[str], files: Sequence[str]) -> list[str]:
+    """The test files that reach any changed module, found by reading them once.
+
+    A test reaches a module by naming it — `app.curated.editor.order`, `editor/order.py`,
+    `from app.curated.editor import order` — or by its own file name carrying the module's
+    stem. Naming is the honest test: an import graph walk would need the tree to import,
+    and a test that patches a module by path (which several do) does not import it.
+    """
+    keys: set[str] = set()
+    stems: set[str] = set()
+    for one in paths:
+        # A module is named from a package root, so `backend/tests/x.py` is
+        # `tests.x` in an import and `backend/tests/x.py` in a patch target.
+        roots = [
+            one,
+            *(
+                one.split("/", 1)[1:]
+                if one.startswith(("backend/", "scripts/", "harness/"))
+                else []
+            ),
+        ]
+        keys.add(one)
+        for root in roots:
+            dotted = root.removesuffix(".py").replace("/", ".")
+            keys.add(dotted)
+            keys.add(dotted.replace(".", "/"))
+        stems.add(Path(one).stem)
+    chosen: list[str] = []
+    for test in files:
+        text = (ROOT / test).read_text(encoding="utf-8", errors="ignore")
+        if any(key in text for key in keys) or any(
+            stem in Path(test).stem and stem != "__init__" for stem in stems
+        ):
+            chosen.append(test)
+    return chosen
+
+
+#: Red names this run added over its baseline; `main` exits 1 when it is not empty.
+NEW_REDS: list[str] = []
+
+
+def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = ()) -> None:
+    """Print this run against a baseline run at test-name level, and record the new reds.
+
+    A count says the suite moved; a name says which test moved and whether it is the
+    branch's. `NEW RED` is the only line that blocks a landing, so it carries the premise
+    the test stated — the reader learns what the red assumed before reading the test.
+    """
+    if baseline is not None:
+        reference = Path(baseline)
+        if not reference.is_absolute():
+            reference = ROOT / baseline
+    else:
+        found = full_baseline()
+        if found is None:
+            print("\nDIFF: no full run to compare against (run the whole tally once)")
+            NEW_REDS.extend(sorted(names_from_causes(OUT / "causes.txt")))
+            return
+        reference = found
+    before = names_from_causes(reference / "causes.txt")
+    after = names_from_causes(OUT / "causes.txt")
+    if stems:
+        # A partial run measured a few files: the rest of the baseline is not "fixed",
+        # it is unmeasured, so it must not appear in any of the three lists.
+        scope = set(stems)
+        before = {name for name in before if name.split("\0", 1)[0] in scope}
+        after = {name for name in after if name.split("\0", 1)[0] in scope}
+    new, fixed = sorted(after - before), sorted(before - after)
+    still = sorted(after & before)
+    scope = "the files this run covered" if partial else "the whole suite"
+    print(
+        f"\nDIFF against {reference.name} ({len(before)} reds there), at test-name level, {scope}:"
+    )
+    print(f"  NEW RED   {len(new)}")
+    for name in new:
+        one, _, test = name.partition("\0")
+        said = premise(f"backend/tests/{one}.py", test)
+        print(f"    {test}  [{one}]" + (f"\n      premise: {said}" if said else ""))
+    print(f"  FIXED     {len(fixed)}")
+    for name in fixed:
+        one, _, test = name.partition("\0")
+        print(f"    {test}  [{one}]")
+    print(
+        f"  STILL RED {len(still)}"
+        + ("" if partial else f"  (the inherited set: {len(still)} names)")
+    )
+    if partial:
+        print(
+            "  note: a --changed run covers the tests that reach the touched modules; a red"
+            " outside them is not measured here. Run the full tally before landing."
+        )
+    NEW_REDS.extend(new)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=6, help="how many files run at once")
@@ -169,15 +341,45 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=600.0,
         help="seconds one file may run before its line says KILLED (default 600)",
     )
+    parser.add_argument(
+        "--diff",
+        action="store_true",
+        help="report NEW / FIXED / STILL RED at test-name level against the last full run",
+    )
+    parser.add_argument(
+        "--changed",
+        nargs="?",
+        const="lane/integration",
+        default=None,
+        metavar="REV",
+        help="only the test files that reach the modules changed since REV "
+        "(default: lane/integration)",
+    )
+    parser.add_argument(
+        "--baseline",
+        default=None,
+        metavar="DIR",
+        help="the run directory whose causes.txt the diff is measured against",
+    )
     args = parser.parse_args(argv)
     files = test_files()
     if not files:
         print("verify-tally: no test files found", file=sys.stderr)
         return 2
+    if args.changed is not None:
+        touched = changed_paths(args.changed)
+        selected = tests_for(touched, files)
+        if not selected:
+            print(f"verify-tally: no test file reaches {len(touched)} changed module(s)")
+            return 0
+        files = selected
+    started = time.perf_counter()
     run_id = datetime.now().strftime("%Y%m%dT%H%M%S")
     global OUT
     OUT = OUT / run_id
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.changed is not None:
+        (OUT / "partial").write_text("\n".join(files) + "\n", encoding="utf-8")
     (OUT.parent / "latest").write_text(run_id + "\n", encoding="utf-8")
     totals = [0.0, 0.0, 0.0]
     killed: list[str] = []
@@ -208,11 +410,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                 totals[1] += failed
                 totals[2] += seconds
     (OUT / "causes.txt").write_text("\n".join(attributed) + "\n", encoding="utf-8")
+    if args.diff:
+        report_diff(
+            args.baseline,
+            partial=args.changed is not None,
+            stems=[Path(one).stem for one in files] if args.changed is not None else (),
+        )
     print(
         f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  "
-        f"TOTAL ({len(files)} files, {args.jobs} at a time, {len(killed)} killed); "
-        f"junit + causes -> {OUT}"
+        f"TOTAL ({len(files)} files, {args.jobs} at a time, {len(killed)} killed, "
+        f"{time.perf_counter() - started:.0f}s wall); junit + causes -> {OUT}"
     )
+    if args.diff and NEW_REDS:
+        return 1
     return 0 if totals[1] == 0 and not killed else 1
 
 

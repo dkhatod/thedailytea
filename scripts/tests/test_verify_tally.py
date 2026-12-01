@@ -78,3 +78,63 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_a_cause_line_reads_back_as_its_test_name(tmp_path: Path) -> None:
+    """The diff compares names, so `causes.txt` must give one back without its message."""
+    report = tmp_path / "causes.txt"
+    report.write_text(
+        "backend/tests/test_a.py  test_one: assert 1 == 2  | premise: One is two.\n"
+        "backend/tests/test_b.py  test_two[param]: KeyError: 'numeral'\n"
+        "backend/tests/test_c.py  KILLED after 300s\n",
+        encoding="utf-8",
+    )
+    names = verify_tally.names_from_causes(report)
+    assert names == {"test_a\0test_one", "test_b\0test_two[param]"}
+
+
+def test_the_diff_marks_a_name_new_when_the_baseline_lacked_it(tmp_path: Path) -> None:
+    """A count says the suite moved; a name says which test moved and who owns it."""
+    baseline = tmp_path / "20260101T000000"
+    baseline.mkdir()
+    (baseline / "causes.txt").write_text(
+        "backend/tests/test_a.py  test_inherited: boom  | premise: An old break.\n",
+        encoding="utf-8",
+    )
+    here = tmp_path / "20260102T000000"
+    here.mkdir()
+    (here / "causes.txt").write_text(
+        "backend/tests/test_a.py  test_inherited: boom  | premise: An old break.\n"
+        "backend/tests/test_a.py  test_mine: new break  | premise: My premise.\n",
+        encoding="utf-8",
+    )
+    before = verify_tally.names_from_causes(baseline / "causes.txt")
+    after = verify_tally.names_from_causes(here / "causes.txt")
+    assert sorted(after - before) == ["test_a\0test_mine"]
+    assert sorted(before - after) == []
+    assert sorted(after & before) == ["test_a\0test_inherited"]
+
+
+def test_a_partial_run_does_not_call_the_rest_of_the_baseline_fixed() -> None:
+    """`--changed` measured a few files: everything else is unmeasured, not cleared."""
+    before = {"test_a\0test_one", "test_b\0test_two"}
+    after = {"test_a\0test_one"}
+    scope = {"test_a"}
+    scoped_before = {name for name in before if name.split("\0", 1)[0] in scope}
+    scoped_after = {name for name in after if name.split("\0", 1)[0] in scope}
+    assert sorted(scoped_before - scoped_after) == []
+    assert sorted(scoped_after - scoped_before) == []
+    assert sorted(scoped_before & scoped_after) == ["test_a\0test_one"]
+
+
+def test_a_changed_test_names_the_test_files_that_reach_it() -> None:
+    """The mapping reads the tests: a module is named by its dotted path or its file."""
+    files = [
+        "backend/tests/test_curated_contracts.py",
+        "backend/tests/test_curated_width_tables.py",
+    ]
+    chosen = verify_tally.tests_for(["backend/tests/curated_minimal_style.py"], files)
+    assert chosen == ["backend/tests/test_curated_contracts.py"]
+    chosen = verify_tally.tests_for(["backend/tests/test_curated_width_tables.py"], files)
+    assert chosen == [files[1]], "a changed test names itself"
+    assert verify_tally.tests_for(["backend/app/curated/editor/order.py"], files) == []

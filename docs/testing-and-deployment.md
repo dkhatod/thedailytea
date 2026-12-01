@@ -16,6 +16,20 @@
   `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
+- **The static five, with the exact commands.** Each line below is copy-pasteable: they are
+  the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
+  `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes
+  'frontend/scripts/**'` (the excludes are CLI flags because pyrefly 1.3 ignores the
+  `pyproject.toml` key, and untracked scratch probes under `harness-local/` are not the
+  gate); `uv run lint-imports`; and `uv run python scripts/check_sizes.py`. On the way to a
+  fast-forward, `cd backend && uv run python -c "import app.services, app.main"` proves a
+  module's import that ruff and the diff cannot.
+- **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
+  --diff --changed lane/integration` runs only the test files that reach the modules a branch
+  touched (about a minute) and prints `NEW RED` / `FIXED` / `STILL RED` at test-name level
+  against the last full run, with each new red's premise; it exits 1 on a new red. `--diff`
+  without `--changed` asks the same question of the whole suite. A `--changed` run writes a
+  `partial` marker, so it can never become the baseline it is measured against.
 - **Where the full Playwright suite runs.** `make verify-full` is the proof, and
   `harness task update --status READY_FOR_REVIEW` refuses without it, so the
   full suite runs on the machine making the change. On CI, pushes and PRs run
