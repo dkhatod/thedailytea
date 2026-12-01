@@ -29,7 +29,6 @@ from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
-from app.curated.editor.signals import score
 from tests.curated_editor_fixtures import (
     DAY,
     WHEN,
@@ -37,7 +36,6 @@ from tests.curated_editor_fixtures import (
     edition,
     facts,
     featured,
-    house_bids,
     with_a_stated_break,
 )
 
@@ -707,14 +705,8 @@ def test_a_verdict_for_an_item_the_cut_did_not_feature_is_not_agreement() -> Non
 
 
 # --- The seam for a later model (design §7.3) ---------------------------------
-
-
-def test_the_selector_states_one_weight_and_its_reasons_per_item() -> None:
-    """The narrow output a decision model must also return."""
-    item = facts("a", minutes=3)
-    points, reasons = score(item, edition(facts("a", minutes=3)), remaining=20, bids=house_bids())
-    assert isinstance(points, int) and points >= 0
-    assert reasons and all(reason.code for reason in reasons)
+# The selector's per-item weight and reasons are asserted in test_curated_fair_selection.py,
+# where every other selector test lives; this file sits at its size budget.
 
 
 def test_every_sitting_has_a_minute_budget() -> None:

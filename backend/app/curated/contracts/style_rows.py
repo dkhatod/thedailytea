@@ -40,7 +40,7 @@ def check_section_rows(
     look_families: Mapping[str, tuple[str, ...]],
     looks: Collection[tuple[str, str]],
     blocks: Collection[str],
-    labels: Collection[str],
+    labels: Mapping[str, str],
 ) -> None:
     """Refuse a desk, format, cover or claim row that no chooser could honour.
 

@@ -216,3 +216,11 @@ def test_a_desk_pass_carries_the_kind_the_paper_just_printed() -> None:
     )
     weights = {feature.item_id: feature.weight for feature in plan.features}
     assert weights["a-lead"] < weights["aa-article"], "the second article carries the lead's kind"
+
+
+def test_the_selector_states_one_weight_and_its_reasons_per_item() -> None:
+    """The narrow output a decision model must also return (design §7.3)."""
+    item = facts("a", minutes=3)
+    points, reasons = score(item, edition(item), remaining=20, bids=house_bids())
+    assert isinstance(points, int) and points >= 0
+    assert reasons and all(reason.code for reason in reasons)
