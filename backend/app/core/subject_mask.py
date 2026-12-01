@@ -122,22 +122,24 @@ def subject_of(body: bytes) -> Subject | None:
         round(float(columns[-1] + 1) / MODEL_PX, 3),
         round(float(rows[-1] + 1) / MODEL_PX, 3),
     )
-    return Subject(box=box, coverage=round(coverage, 3), mask=_compact(covered))
+    return Subject(box=box, coverage=round(coverage, 3), mask=_compact(covered, (width, height)))
 
 
-def _compact(mask: object, columns: int = MASK_COLUMNS) -> str:
+def _compact(mask: object, frame: tuple[int, int], long_side: int = MASK_COLUMNS) -> str:
     """The mask as a small PNG, base64: a shape to draw behind, not a cut-out.
 
-    A 32-column copy is 32 x (32 * h / w), which is 200-600 bytes of PNG for a 460x652 cover: small
-    enough to sit on a payload beside the picture, and enough for a scrim or a layer boundary.
+    The stored copy carries the FILE's shape, and `long_side` is its SHORTER edge: a 460x652 cover
+    states 32x45 and a 1900x400 banner 152x32. The shorter edge is the one that carries vertical
+    detail, and the model answers on a square, so both the aspect resize and this choice were found
+    by looking at the build-5 plate (a 32x32 square first, then a 32x7 dash).
     """
     from PIL import Image
 
     covered = np.asarray(mask, dtype=np.uint8) * 255
-    image = Image.fromarray(covered, mode="L").resize(
-        (columns, max(1, round(columns * covered.shape[0] / max(1, covered.shape[1])))),
-        Image.Resampling.BILINEAR,
-    )
+    file_width, file_height = frame
+    scale = long_side / max(1, min(file_width, file_height))
+    size = (max(1, round(file_width * scale)), max(1, round(file_height * scale)))
+    image = Image.fromarray(covered, mode="L").resize(size, Image.Resampling.BILINEAR)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", optimize=True)
     return base64.b64encode(buffer.getvalue()).decode("ascii")
