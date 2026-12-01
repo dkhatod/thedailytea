@@ -78,9 +78,12 @@ reel-tests:
 # reports every failure, and a slow file costs only its own line. A nonzero exit when
 # anything failed.
 JOBS ?= 6
+# One file may run this many seconds; past it the line says KILLED and its process group dies,
+# so a cold compose can never park the total (measured 1 Dec 2026).
+TIMEOUT ?= 600
 .PHONY: verify-tally
 verify-tally: warm-compose
-	uv run python scripts/verify_tally.py --jobs $(JOBS)
+	uv run python scripts/verify_tally.py --jobs $(JOBS) --timeout $(TIMEOUT)
 
 verify-full: verify-fast
 	uv run pytest backend/tests harness/tests -q -m slow

@@ -17,12 +17,15 @@ Usage: `make verify-tally` (optionally `JOBS=<n>`), or
 from __future__ import annotations
 
 import argparse
+import os
+import signal
 import subprocess
 import sys
 import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,12 +50,39 @@ def test_files() -> list[str]:
     return found
 
 
-def run(one: str, index: int) -> Path:
-    """Run one test file in its own process and return its JUnit file."""
+def run_command(command: Sequence[str], *, timeout: float) -> tuple[int, bool]:
+    """Run one child in its own session; `(returncode, killed)`.
+
+    A file that hangs must cost its own line, not the report: the child gets `timeout`
+    seconds, and its whole process group is killed, because `uv run` is a wrapper and
+    killing it alone leaves pytest working on (measured 1 Dec 2026: one cold file ran
+    20 minutes past its parent's death and wrote no JUnit).
+    """
+    child = subprocess.Popen(  # noqa: S603 - a fixed command
+        command, cwd=ROOT, start_new_session=True
+    )
+    try:
+        return child.wait(timeout=timeout), False
+    except subprocess.TimeoutExpired:
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(child.pid, sig)
+            except ProcessLookupError:
+                break
+            try:
+                child.wait(timeout=5)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        return child.returncode if child.returncode is not None else -1, True
+
+
+def run(one: str, index: int, *, timeout: float) -> tuple[Path, bool]:
+    """Run one test file in its own process; `(junit, killed)`."""
     report = OUT / f"{index:03d}-{Path(one).stem}.xml"
     command = ["uv", "run", "pytest", one, *PYTEST_FLAGS, f"--junitxml={report}"]
-    subprocess.run(command, cwd=ROOT, check=False)  # noqa: S603 - a fixed command
-    return report
+    _, killed = run_command(command, timeout=timeout)
+    return report, killed
 
 
 def cause(case: ET.Element) -> str:
@@ -85,21 +115,41 @@ def tally(report: Path) -> tuple[float, float, float, list[str]]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=6, help="how many files run at once")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=600.0,
+        help="seconds one file may run before its line says KILLED (default 600)",
+    )
     args = parser.parse_args(argv)
     files = test_files()
     if not files:
         print("verify-tally: no test files found", file=sys.stderr)
         return 2
+    run_id = datetime.now().strftime("%Y%m%dT%H%M%S")
+    global OUT
+    OUT = OUT / run_id
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT.parent / "latest").write_text(run_id + "\n", encoding="utf-8")
     totals = [0.0, 0.0, 0.0]
+    killed: list[str] = []
     attributed: list[str] = []
     with ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
-        running = {pool.submit(run, one, index): one for index, one in enumerate(files)}
+        running = {
+            pool.submit(run, one, index, timeout=args.timeout): one
+            for index, one in enumerate(files)
+        }
         for done in as_completed(running):
             one = running[done]
-            passed, failed, seconds, causes = tally(done.result())
+            report, died = done.result()
+            passed, failed, seconds, causes = tally(report)
             with PRINT:
-                print(f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {one}")
+                line = f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {one}"
+                if died:
+                    line += f"  KILLED after {args.timeout:.0f}s"
+                    killed.append(one)
+                    attributed.append(f"{one}  KILLED after {args.timeout:.0f}s")
+                print(line)
                 for why in causes:
                     print(f"        {why}")
                 attributed.extend(f"{one}  {why}" for why in causes)
@@ -109,10 +159,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     (OUT / "causes.txt").write_text("\n".join(attributed) + "\n", encoding="utf-8")
     print(
         f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  "
-        f"TOTAL ({len(files)} files, {args.jobs} at a time); "
-        f"causes -> {OUT / 'causes.txt'}"
+        f"TOTAL ({len(files)} files, {args.jobs} at a time, {len(killed)} killed); "
+        f"junit + causes -> {OUT}"
     )
-    return 0 if totals[1] == 0 else 1
+    return 0 if totals[1] == 0 and not killed else 1
 
 
 if __name__ == "__main__":
