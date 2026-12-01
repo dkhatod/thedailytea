@@ -237,6 +237,56 @@
       "column_fixed": false
     }
   ],
+  "picture_floors": {
+    "kinds": [
+      {
+        "picture_kind": "photograph",
+        "min_sharpness": 0.8,
+        "note": "Five real photographs measure 0.87-0.92; day-30's teaser at 0.639 is refused."
+      },
+      {
+        "picture_kind": "video still",
+        "min_sharpness": 0.5,
+        "note": "1280x720 stills measure 0.52-0.67 (five of thirteen genuinely soft); sharpness is measured on a 256 px copy, so it does not rise with pixels."
+      },
+      {
+        "picture_kind": "key art",
+        "min_sharpness": 0.45,
+        "note": "AniList covers measure 0.50-0.68: poster art is ink on a flat ground, not a photograph."
+      },
+      {
+        "picture_kind": "title_card",
+        "min_sharpness": 0.35,
+        "note": "Lettering over a flat ground: sharpness is not its virtue, and it never sits beside its own head."
+      },
+      {
+        "picture_kind": "screenshot",
+        "min_sharpness": 0.5,
+        "note": "Text is sharp by nature; provisional until the corpus has a measured case."
+      },
+      {
+        "picture_kind": "illustration",
+        "min_sharpness": 0.6,
+        "note": "Between a photograph and key art: no measured corpus case yet."
+      },
+      {
+        "picture_kind": "sleeve",
+        "min_sharpness": 0.6,
+        "note": "Album art: provisional, same as illustration until a measured case lands."
+      },
+      {
+        "picture_kind": "avatar_or_logo",
+        "veto_as_lead": true,
+        "note": "122 identities named on the 13 real days; a lead is refused by kind, never by sharpness."
+      }
+    ],
+    "rungs": [
+      {"rung": "full_bleed", "long_edge_px": 1600, "short_edge_px": 1000},
+      {"rung": "half_page", "long_edge_px": 1000, "short_edge_px": 600},
+      {"rung": "column_figure", "long_edge_px": 600, "short_edge_px": 300},
+      {"rung": "small_mark", "long_edge_px": 300, "short_edge_px": 200}
+    ]
+  },
   "picture_tolerances": {
     "detail": {
       "max_factor": 1.0,
