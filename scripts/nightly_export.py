@@ -475,7 +475,7 @@ def _run_reel(
             engine,
             exported[0],
             plan=reel_out / f"{exported[0]}-a4.json",
-            corpus=NIGHTLY,
+            corpus=PINNED.parent,
             out=PINNED.parent / "measured",
             max_requests=MEASURE_REQUESTS,
             max_bytes=MEASURE_BYTES,

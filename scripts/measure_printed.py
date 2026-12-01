@@ -164,7 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--day", required=True, help="a corpus day stem, e.g. day-2026-12-01")
     parser.add_argument("--plan", type=Path, required=True, help="the composed A4 plan JSON")
-    parser.add_argument("--corpus", type=Path, default=None, help="the corpus root")
+    parser.add_argument(
+        "--corpus", type=Path, default=None, help="the corpus root (it holds real/ and nightly/)"
+    )
     parser.add_argument("--out", type=Path, default=None, help="where the overlay lands")
     parser.add_argument("--max-requests", type=int, default=MAX_REQUESTS)
     parser.add_argument("--max-bytes", type=int, default=MAX_BYTES)
