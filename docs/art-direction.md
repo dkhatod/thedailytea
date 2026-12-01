@@ -240,6 +240,16 @@ a sharp close-up that they cannot hold.
 pages. A layout is curated to its source: a manga's page speaks manga, a film's page speaks cinema,
 a photograph speaks photography. The house hand (the folio, the running head, the body type) stays.
 
+**News is a calm reading experience.** The text is the spine. A picture in an article prints where its
+author placed it, sized by its role: a picture that a paragraph points at takes the column; a strong
+photograph at a natural break may take both columns as a pause; a minor picture may sit small in the
+margin with its caption. A pull quote comes from the story's own words and stands at a break. A
+figure prints only a number the story states. Boldness lives in the opener (a hero picture, or a
+type-led opener when no picture is strong) and in at most one chapter plate at a section break. The
+opener may bring a picture forward from later in the article for immersion, and its reason says so.
+A page of all an article's photographs is not a reading page: the photo essay and the contact sheet
+are for stories that are told in pictures, and they keep the author's order.
+
 **Generated pixels** stay under §8: the moves above cut, layer, crop and tone the author's pixels.
 They do not invent pixels.
 
