@@ -12,6 +12,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from app.curated.contracts.titles import title_key
+
 from .body_chrome import SENTENCE_END, page_chrome
 
 #: Bracketed numeric references are the source's footnote apparatus, not its prose.
@@ -43,20 +45,83 @@ def _signoff(text: str) -> bool:
     )
 
 
-def legal_start(blocks: Sequence[Any]) -> int:
-    """First paragraph of the story after a newsletter's signed preamble.
+#: A summary the source sets as its own first paragraph is a label, not the story's start.
+SUMMARY_LABEL = re.compile(
+    r"^\s*(?:TL;DR|TLDR|Summary|Abstract|In brief|The short version)\b", re.I
+)
 
-    A sign-off is the independent fact: without one, paragraph zero is the story, however
-    short. After one, the next substantial paragraph (40 words or more) is the start; the
-    promo and gift-link lines between are the publisher's frame, not the reader's article.
+#: The first paragraph a reader meets: prose, not a name, a nav line or a one-word label.
+STORY_START_MIN_PROSE_WORDS = 20
+
+
+def _head_chrome(text: str) -> bool:
+    """Whether a block at the head of a body is the page's chrome rather than its story."""
+    flat = " ".join(text.split())
+    if not flat or SUMMARY_LABEL.match(flat):
+        return True
+    # A username, a standfirst label, a nav word: no story opens in fewer words than this.
+    if len(flat.split()) < STORY_START_MIN_PROSE_WORDS:
+        return True
+    return page_chrome(flat)
+
+
+def legal_start(blocks: Sequence[Any]) -> int:
+    """First paragraph of the story: after a newsletter's signed preamble, past its chrome.
+
+    Three readings, in order: a dash-led sign-off ends the publisher's frame, the chrome a
+    page leaves at the head of a body (a username list, a `TL;DR:` summary, a nav word) is
+    not the story, and the story starts at the first real paragraph after both. Without a
+    sign-off the body is the story from its first real paragraph (M2, ruling 30 Nov 2026).
     """
-    signed = False
+    signoff = next(
+        (
+            index
+            for index, block in enumerate(blocks)
+            if _signoff(str(getattr(block, "text", "") or ""))
+        ),
+        None,
+    )
     for index, block in enumerate(blocks):
-        text = str(getattr(block, "text", "") or "")
-        if not signed:
-            signed = _signoff(text)
+        if signoff is not None and index <= signoff:
             continue
-        if len(text.split()) < STORY_START_MIN_WORDS or page_chrome(text):
+        text = str(getattr(block, "text", "") or "")
+        kind = str(getattr(block, "kind", "paragraph") or "paragraph")
+        if kind not in ("paragraph", "list"):
+            continue
+        if _head_chrome(text):
             continue
         return index
     return 0
+
+
+# --- the deck a main may print -----------------------------------------------------
+
+#: A deck is a standfirst, not a scene-setting sentence or a label.
+DECK_LABEL = re.compile(r"^\s*(?:TL;DR|Summary|Abstract|In brief)\s*[:\u2014\u2013-]\s*", re.I)
+DECK_MIN_WORDS = 12
+JUNK_DECK = re.compile(r"^(?:This isn|It isn|Mach \d|\S+ is here\.|Here is )", re.I)
+DEck_ECHO_WORDS = 8
+
+
+def honest_deck(deck: str | None, *, title: str = "", first_paragraph: str = "") -> str | None:
+    """The deck a main may print, or None when the source only offered a label, a junk
+    sentence, the title again or the body's own first paragraph (M2, ruling 30 Nov 2026).
+
+    A deck is a standfirst: it says something the headline and the first paragraph do not.
+    A label ("TL;DR:") is the source's chrome, the title is already set above it, and a deck
+    that opens the body is a duplicate the reader meets twice.
+    """
+    if not deck:
+        return None
+    cleaned = DECK_LABEL.sub("", " ".join(deck.split()))
+    if not cleaned or len(cleaned.split()) < DECK_MIN_WORDS:
+        return None
+    if JUNK_DECK.match(cleaned) or cleaned.endswith(" is here."):
+        return None
+    if title and title_key(cleaned) == title_key(title):
+        return None
+    if first_paragraph:
+        opening = " ".join(first_paragraph.split()[:DEck_ECHO_WORDS]).casefold()
+        if opening and cleaned.casefold().startswith(opening):
+            return None
+    return cleaned

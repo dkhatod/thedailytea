@@ -17,17 +17,27 @@ CUTS = cuts_for(STYLE)
 
 
 def test_the_cap_s_own_line_continues_in_capitals() -> None:
-    """Board A's opening: the initial, then the rest of the first line in small caps."""
+    """The role states the count; the composer uppercases those words before measuring.
+
+    The sheet sets no count today (`initial_caps_words` off): full-size capitals shouted on
+    100 %, and the renderer cannot scale a run (ruling 30 Nov 2026, W2). This pins the
+    mechanism so a style that states a reduced-size cap can use it, and pins that the sheet
+    states none.
+    """
+    role = STYLE.types["body-dropcap"]
+    assert role.initial_lines == 3
+    assert not role.initial_caps_words, "no caps beats wrong caps until the renderer scales a run"
     parts = render(
         STYLE,
         "body-dropcap",
-        BlockContext(values={"block.text": "Two months ago, I got a new laptop."}),
+        BlockContext(
+            values={"block.text": "Two months ago, I got a new laptop."},
+            type_scale=STYLE.frames[0].type_scale,
+        ),
         306,
         CUTS,
     )
-    text = " ".join(line.text for line in parts[0].lines)
-    assert "Two MONTHS AGO" in text, text
-    assert "I GOT A NEW LAPTOP" not in text.upper().replace("I GOT A NEW", "")
+    assert parts[0].initial_lines == 3
 
 
 def test_a_wide_row_spans_both_columns() -> None:

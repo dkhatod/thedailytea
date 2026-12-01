@@ -82,6 +82,7 @@ def body_items(
     drawn: set[str] | None = None,
     pull: PullQuote | None = None,
     drop_cap: bool = False,
+    start_block: int = 0,
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3).
 
@@ -104,7 +105,7 @@ def body_items(
             (
                 index
                 for index, block in enumerate(facts.body)
-                if block.kind == "paragraph" and block.text
+                if index >= start_block and block.kind == "paragraph" and block.text
             ),
             None,
         )
@@ -124,6 +125,8 @@ def body_items(
     # whose source block does not print is not a quote the reader can verify.
     pending = pull if pull is not None and pull.block < len(facts.body) else None
     for index, block in enumerate(facts.body):
+        if index < start_block:
+            continue
         if pending is not None and before_words >= pending.at_words:
             items.extend(_pull_quote_items(style, pending, facts, cuts, measure_px, type_scale))
             pending = None

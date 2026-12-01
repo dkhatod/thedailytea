@@ -21,6 +21,7 @@ from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.main_opener import MainOpener
 from app.curated.contracts.style import Style
+from app.curated.facts.body_text import legal_start
 
 from .block_layout import render
 from .blocks import BlockContext, is_video
@@ -410,6 +411,7 @@ def _stream_of(
                 pull=pull if repeats else None,
                 end_block=end_block,
                 drop_cap=bool(opener and opener.drop_cap),
+                start_block=legal_start(item.body),
             )
         )
         if tailed:

@@ -19,7 +19,7 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
-from app.curated.contracts.titles import title_key
+from app.curated.facts.body_text import honest_deck
 
 from .keyed import Keyed, keyed
 
@@ -110,9 +110,14 @@ def item_words(
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"
-    deck = facts.deck or ""
-    if deck and title_key(deck) == title_key(facts.title):
-        deck = facts.brief or ""
+    deck = (
+        honest_deck(
+            facts.deck,
+            title=facts.title,
+            first_paragraph=(facts.body[0].text if facts.body else "") or "",
+        )
+        or ""
+    )
     return {
         "item.title": facts.title,
         "item.creator": creator,

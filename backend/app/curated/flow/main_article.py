@@ -28,18 +28,6 @@ HONEST_DECK_MIN_WORDS = 12
 JUNK_DECK = re.compile(r"^(?:This isn|It isn|Mach \d|\S+ is here\.|Here is )", re.IGNORECASE)
 
 
-def honest_deck(text: str | None) -> str | None:
-    """The deck a main may print, or none when the source only offered junk."""
-    if not text:
-        return None
-    cleaned = DECK_LABEL.sub("", " ".join(text.split()))
-    if not cleaned or len(cleaned.split()) < HONEST_DECK_MIN_WORDS:
-        return None
-    if JUNK_DECK.match(cleaned) or cleaned.endswith(" is here."):
-        return None
-    return cleaned
-
-
 def printed_credit(item: ItemFacts) -> str:
     """The publisher, and its own author when stated — never an aggregator's submitter.
 
