@@ -2,9 +2,9 @@
 
 The front and the desk heads are composed before More exists, so their detail line states
 the desk's held count and its sitting. This pass reads the pages the reader gets, counts
-the distinct items printed on that desk's pages, prices them from their own ledger keys,
-and re-measures the same words in the same face. One owner, one phrase; the unprinted rest
-is named once from More's own key.
+the distinct items printed on that desk's pages, and adds up their own priced lengths
+(`item.<id>.printed`, the cut each one prints). One authority, one phrase; the words are
+never counted twice; the unprinted rest is named once from More's own key.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
-from app.curated.contracts.minutes import floor_quarter, format_minutes
+from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut, break_lines
@@ -119,10 +119,10 @@ def restated_details(
             for desk_id in desks:
                 ids = tuple(sorted(printed[desk_id]))
                 shown = float(len(ids))
-                # The desk states the minutes its page prints, from the printed body words:
-                # the same counter and rounding the byline over the same story uses, so a
-                # desk line cannot say 3 3/4 min beside a byline that says 3 1/2 (M1b).
-                minutes = _shown_minutes(pages, ids, style.words_per_minute)
+                # The desk states the minutes its page prints by summing the printed items'
+                # own priced lengths. The ledger owns that number (the same one the byline
+                # over each story reads), so the line cannot disagree with its stories.
+                minutes = _printed_minutes(ledger, ids)
                 held = next(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.held"),
                     None,
@@ -188,27 +188,16 @@ def restated_details(
     return out
 
 
-#: The groups a story's own reading prints in: its body, its brief cell, its rundown row.
-#: A head's title, byline and deck, a More line and the page's furniture name the story or
-#: index it and are never its minutes.
-STORY_READING_GROUPS = ("body:", "preview:", "rundown:")
+def _printed_minutes(ledger: Ledger, ids: Sequence[str]) -> float:
+    """The minutes a desk prints: the sum of its printed items' own priced lengths.
 
-
-def _shown_minutes(pages: Sequence[Page], ids: Sequence[str], words_per_minute: int) -> float:
-    """The minutes a desk's shown stories print: every story atom on the desk's pages.
-
-    One fact printed once: a main's minutes are the words its cut prints, and a desk's line is
-    the whole desk's total — the five stories it shows, not the main alone. Both count printed
-    story words and round through the same quarter (`floor_quarter`), so the figures agree
-    because they count the same atoms, never because one counts less (Q1, ruling 10).
+    One fact printed once. Each item's cut is already priced against the reader's speed
+    (`item.<id>.printed`, on the quarter grid), so the desk line reads that number per
+    story. Nothing here counts printed words a second way: a desk line cannot disagree
+    with the stories it totals because it is the same numbers, added (D29, ruling 1).
     """
-    watching = set(ids)
-    words = sum(
-        len(line.text.split())
-        for page in pages
-        for primitive in page.primitives
-        if primitive.item_id in watching
-        and (primitive.group_id or "").startswith(STORY_READING_GROUPS)
-        for line in primitive.lines
+    return sum(
+        ledger.numbers[key].value
+        for item_id in ids
+        if (key := f"item.{item_id}.printed") in ledger.numbers
     )
-    return floor_quarter(words / max(1, words_per_minute)) if words else 0.0
