@@ -98,6 +98,7 @@ def cut_candidates(
             BodyCut(
                 kind="at_break",
                 end_block=end,
+                start_block=start,
                 block_indices=tuple(range(start, end + 1)),
                 blocks=tuple(item.body[start : end + 1]),
                 body_words=words,
@@ -133,6 +134,7 @@ def choose_cut(
         start = legal_start(item.body)
         return BodyCut(
             kind="full",
+            start_block=start,
             block_indices=tuple(range(start, len(item.body))),
             blocks=tuple(item.body),
             body_words=total,

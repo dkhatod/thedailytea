@@ -19,7 +19,6 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
-from app.curated.facts.body_text import honest_deck
 
 from .keyed import Keyed, keyed
 
@@ -110,14 +109,9 @@ def item_words(
     if form_of(facts) == "commerce":
         label = style.labels.get("form.commerce", "Deals")
         creator = f"{label} · {creator}"
-    deck = (
-        honest_deck(
-            facts.deck,
-            title=facts.title,
-            first_paragraph=(facts.body[0].text if facts.body else "") or "",
-        )
-        or ""
-    )
+    # The facts state the deck a main may print: the builder cleans a label, a repeated
+    # title and the body's own first paragraph out of it (M2, ruling 30 Nov 2026).
+    deck = facts.deck or ""
     return {
         "item.title": facts.title,
         "item.creator": creator,

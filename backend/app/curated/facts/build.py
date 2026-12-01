@@ -114,7 +114,7 @@ def build_facts(
     body, furniture_edits = without_furniture(
         draft.body, title=trimmed, url=address or "", names=names
     )
-    deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names)
+    deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names, title=trimmed)
     body, dedeck_edits = dedeck_with_edits(body, deck_text)
     if picture is None and not lead_divider:
         # The card was furniture (a writer's portrait, a rail's listing image) and the story's

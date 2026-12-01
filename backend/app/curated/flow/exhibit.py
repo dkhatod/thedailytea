@@ -402,6 +402,7 @@ def story_head(
     ledger: Ledger | None = None,
     cut: BodyCut | None = None,
     end_block: int | None = None,
+    picture_span_px: int | None = None,
 ) -> list[Part]:
     """The story's head: its single headline, deck and byline, then the plate under them.
 
@@ -435,6 +436,7 @@ def story_head(
             opener_picture=None,
             picture_stated=True,
             type_scale=type_scale,
+            picture_span_px=picture_span_px,
         )
     else:
         words = head_parts(
@@ -449,6 +451,7 @@ def story_head(
             picture=None,
             picture_stated=True,
             type_scale=type_scale,
+            picture_span_px=picture_span_px,
         )
     top = height_of(words) + style.tokens.spacing_px[2]
     room = _page_room_px(style, width_px)

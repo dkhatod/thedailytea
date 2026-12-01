@@ -155,6 +155,14 @@ class BodyCut(CuratedModel):
 
     kind: Literal["full", "at_break"]
     end_block: Index | None = None
+    start_block: Index = Field(
+        default=0,
+        description=(
+            "The story's first real paragraph: the chrome a page leaves at the head of a "
+            "body (a username list, a TL;DR summary) is not the article, so no cut prices "
+            "it and the pour never prints it (M2, ruling 30 Nov 2026)."
+        ),
+    )
     block_indices: tuple[Index, ...] = ()
     blocks: tuple[BodyBlock, ...] = ()
     body_words: int = Field(ge=0)

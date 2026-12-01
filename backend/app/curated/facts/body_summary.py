@@ -10,6 +10,7 @@ from app.curated.contracts.facts import BodyBlock, BodyEditKind
 
 from .body import comparable_words
 from .body_chrome import crumb_suffix, named_logo_line, page_chrome, polluted
+from .body_text import honest_deck
 from .clean import chrome_kind, promotion_kind, prose
 from .words import block_words
 
@@ -42,7 +43,11 @@ def _breadcrumb_deck(text: str, blocks: Sequence[BodyBlock]) -> bool:
 
 
 def deck_with_edits(
-    summary: str, blocks: list[BodyBlock], *, names: tuple[str, ...] = ()
+    summary: str,
+    blocks: list[BodyBlock],
+    *,
+    names: tuple[str, ...] = (),
+    title: str = "",
 ) -> tuple[str | None, DeckEdits]:
     """The source's summary as a deck, and each piece of frame removed from it.
 
@@ -77,7 +82,13 @@ def deck_with_edits(
         if not trimmed:
             return None, label_edit or (("chrome", text),)
         return trimmed, (*label_edit, ("chrome", tail))
-    return text, label_edit
+    # The deck says something the headline and the first paragraph do not (M2, 30 Nov): a
+    # deck that repeats the title, or opens the body, is the same words twice on one page.
+    first = " ".join((blocks[0].text or "").split()[:8]) if blocks else ""
+    honest = honest_deck(text, title=title, first_paragraph=first)
+    if honest is None:
+        return None, label_edit or (("chrome", text),)
+    return honest, label_edit
 
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
