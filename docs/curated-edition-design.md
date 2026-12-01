@@ -876,6 +876,8 @@ list above after the first real mornings. Where they differ, they win.
     upscaler, and the picture states that its pixels were enlarged and from what size. Full bleed is
     still earned: the enlarged picture must pass the sharpness floor at the size it prints, or it
     prints smaller.
+    The enlargement is chosen per picture: flat cel art takes the anime model, which inks clean lines;
+    painted key art takes the general model, which keeps the painting. The picture states which.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
