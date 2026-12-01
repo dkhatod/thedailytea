@@ -94,12 +94,13 @@ def rungs_name_stated_blocks(
     blocks = info.data.get("blocks") or {}
     for route in routes:
         for index, rung in enumerate(route.rungs):
-            name = rung.composition
-            if name is not None and name not in blocks:
-                raise ValueError(
-                    f"forms.json route {route.route_id} rung {index} names no block "
-                    f"`{name}` in blocks.json"
-                )
+            names = [rung.composition, *(rule.composition for rule in rung.shapes)]
+            for name in names:
+                if name is not None and name not in blocks:
+                    raise ValueError(
+                        f"forms.json route {route.route_id} rung {index} names no block "
+                        f"`{name}` in blocks.json"
+                    )
     return routes
 
 

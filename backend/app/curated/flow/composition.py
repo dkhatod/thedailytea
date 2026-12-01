@@ -17,7 +17,13 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_recipe import FormRecipe
-from app.curated.contracts.form_route import RouteSelection
+from app.curated.contracts.form_route import (
+    RouteSelection,
+    RungSpec,
+    ShapeRule,
+    passes_predicate,
+    resolve_fact,
+)
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 
@@ -220,22 +226,31 @@ def _draw_desk(
     route, direction, recipe, frame = admitted
     entries = entries_for(editorial, facts, route)
     groups = _groups(route, entries)
-    ladder = _shape_ladder(route, style)
+    ladder = _shape_ladder(route, style, groups)
     refusals: list[Reason] = []
     drawn: _Sheets | None = None
     drawn_route = route
-    for index, candidate in enumerate(ladder):
+    chosen_reason: Reason | None = None
+    for index, (candidate, reason) in enumerate(ladder):
         found = _desk_sheets(candidate, direction, recipe, frame, style, groups)
         if found.refused is None:
-            drawn, drawn_route = found, candidate
+            drawn, drawn_route, chosen_reason = found, candidate, reason
             break
-        later = ladder[index + 1] if index + 1 < len(ladder) else None
+        later = ladder[index + 1][0] if index + 1 < len(ladder) else None
         refusals.append(_refusal(found.refused, candidate, later, grammar=found))
     if drawn is None:
-        return _kept(plan, route, refusals)
+        return _kept(plan, route, [*refusals, *(r for _c, r in ladder if r is not None)])
     route, choice, floors = drawn_route, drawn.choice, drawn.floors
-    # Every rung that refused states its reason on the page that replaced it.
-    sheets, shape_findings = drawn.sheets, [*refusals, *drawn.findings]
+    # Every rung that refused states its reason on the page that replaced it, and the
+    # drawn shape states the fact that chose it (or that no fact separated the rows).
+    sheets, shape_findings = (
+        drawn.sheets,
+        [
+            *([chosen_reason] if chosen_reason is not None else []),
+            *refusals,
+            *drawn.findings,
+        ],
+    )
     if choice is None:
         raise FlowError("a drawn desk states how its bands were arranged")
     template = plan.pages[0]
@@ -408,34 +423,136 @@ def _desk_sheets(
     return _Sheets(sheets=sheets, findings=findings, floors=floors, choice=choice)
 
 
-def _shape_ladder(route: RouteSelection, style: Style) -> list[RouteSelection]:
-    """The selected rung, then the route's own later rungs that name a page shape.
+def _shape_ladder(
+    route: RouteSelection,
+    style: Style,
+    groups: Sequence[tuple[str, list[Entry]]],
+) -> list[tuple[RouteSelection, Reason | None]]:
+    """The rung's shape, then the route's own later rungs that name a page shape.
+
+    A rung may state several shapes and the fact that earns each one (`RungSpec.shapes`,
+    D34). The chooser runs FIRST, on measured row facts, so a shape that no fact earns is
+    never drawn: equality is a claim, not a fallback. The chosen shape walks the fit law
+    like any other, and the rung's own shape follows it — the material falls to the equal
+    diptych and states why (D43: fall back, never fail the edition).
 
     A rung that names no shape is drawn by the legacy drawer, so the walk stops there: the
     fallback is the style's own next SHAPE, never a shape invented for one desk.
     """
-    ladder = [route]
     record = next((one for one in style.form_routes if one.route_id == route.route_id), None)
     if record is None:
-        return ladder
-    for index, rung in enumerate(record.rungs[route.rung + 1 :], start=route.rung + 1):
-        if rung.composition is None:
+        return [(route, None)]
+    rung = record.rungs[route.rung]
+    ladder: list[tuple[RouteSelection, Reason | None]] = []
+    chosen = _chosen_shape(rung, groups)
+    if chosen is not None:
+        turned, reason, band = chosen
+        ladder.append((_with_bands(route, turned, band), reason))
+    ladder.append((route, _equality_reason(rung, groups) if rung.shapes else None))
+    for index, later in enumerate(record.rungs[route.rung + 1 :], start=route.rung + 1):
+        if later.composition is None:
             break
         ladder.append(
-            route.model_copy(
-                update={
-                    "rung": index,
-                    "form": rung.form,
-                    "min_entries": rung.min_entries,
-                    "max_entries": rung.max_entries,
-                    "composition": rung.composition,
-                    "followers": rung.followers,
-                    "floor_px": dict(rung.floor_px),
-                    "band_sort": rung.band_sort or route.band_sort,
-                }
+            (
+                route.model_copy(
+                    update={
+                        "rung": index,
+                        "form": later.form,
+                        "min_entries": later.min_entries,
+                        "max_entries": later.max_entries,
+                        "composition": later.composition,
+                        "followers": later.followers,
+                        "floor_px": dict(later.floor_px),
+                        "band_sort": later.band_sort or route.band_sort,
+                    }
+                ),
+                None,
             )
         )
     return ladder
+
+
+def _row_values(rule: ShapeRule, rows: Sequence[Entry]) -> list[dict[str, object]]:
+    """The values each band's rows state for the rule's predicates, nothing resolved twice."""
+    out: list[dict[str, object]] = []
+    for entry in rows:
+        stated: dict[str, object] = {}
+        held = True
+        for predicate in rule.when:
+            value = resolve_fact(predicate.path, [], [entry])
+            stated[predicate.path] = value[0] if isinstance(value, list) and value else value
+            held = held and passes_predicate(predicate, value)
+        if held:
+            out.append(stated)
+    return out
+
+
+def _chosen_shape(
+    rung: RungSpec, groups: Sequence[tuple[str, list[Entry]]]
+) -> tuple[ShapeRule, Reason, str] | None:
+    """The first shape rule one band earns alone, and the fact that states it.
+
+    A band earns a shape when ANY of its rows states the fact (a show that premiered this
+    window is a premiere wherever its band starts). Exactly one band must earn it: a fact
+    two bands share separates nothing.
+    """
+    for rule in rung.shapes:
+        earned = [(key, _row_values(rule, rows)) for key, rows in groups if _row_values(rule, rows)]
+        if len(earned) != 1:
+            continue
+        key, stated = earned[0]
+        first = stated[0]
+        return (
+            rule,
+            Reason(
+                kind="art",
+                code="shape.chosen",
+                params={
+                    "composition": rule.composition,
+                    "fact": str(next(iter(first))),
+                    "value": first[next(iter(first))],  # type: ignore[dict-item]
+                    "band": key,
+                },
+            ),
+            key,
+        )
+    return None
+
+
+def _equality_reason(rung: RungSpec, groups: Sequence[tuple[str, list[Entry]]]) -> Reason:
+    """Why the equal shape prints: no fact separated the rung's bands, or more than one did."""
+    path = rung.shapes[0].when[0].path
+    matching = sum(1 for rule in rung.shapes for _key, rows in groups if _row_values(rule, rows))
+    return Reason(
+        kind="art",
+        code="shape.equal",
+        params={
+            "composition": str(rung.composition or ""),
+            "fact": path,
+            "bands": len(groups),
+            "separating": matching,
+        },
+    )
+
+
+def _with_bands(route: RouteSelection, rule: ShapeRule, band: str) -> RouteSelection:
+    """The chosen band prints first, so a hero plate is the show the fact earned.
+
+    The hero shape's lead plate is its first row, so the row order is part of the choice: a
+    premiere takes the hero and the other show hangs smaller. A band order the route states
+    is the editor's; this only moves the band the fact named to the front, and a route that
+    states no bands is left exactly as the editor stated it.
+    """
+    bands = route.franchise_bands
+    if not bands:
+        return route.model_copy(update={"composition": rule.composition})
+    first = next((one for one in bands if one[0] == band), None)
+    if first is None:
+        return route.model_copy(update={"composition": rule.composition})
+    rest = tuple(one for one in bands if one[0] != band)
+    return route.model_copy(
+        update={"composition": rule.composition, "franchise_bands": (first, *rest)}
+    )
 
 
 def _refusal(

@@ -114,6 +114,10 @@ FORM_REASON_CODES = frozenset(
         "form.recipe_page",
         "crop.gave_back",
         "form.next_best_shape_after_photo",
+        # The desk's shape chooser: which shape a separating fact earned, and the equality
+        # default when no fact separated the rung's rows (D34, `RungSpec.shapes`).
+        "shape.chosen",
+        "shape.equal",
         "picture.upscaled_bounded",
         "picture.atmosphere",
         "composition.unaffordable",
@@ -159,6 +163,30 @@ class SlotBinding(CuratedModel):
     facet: str | None = None
 
 
+class ShapeRule(CuratedModel):
+    """A rung's alternative page shape, and the fact that earns it.
+
+    `when` is a **separation**, not a filter: the shape is chosen when exactly one of the
+    rung's bands states the fact. A fact every band states (two premieres, two drops)
+    separates nothing, so the rung's own `composition` prints — when no fact separates two
+    shows, equality is the honest claim (D34). The first rule that separates wins, so the
+    style's own order is the order of preference.
+    """
+
+    composition: str = Field(min_length=1, pattern=CODE)
+    when: tuple[FormPredicate, ...] = ()
+
+    @model_validator(mode="after")
+    def _a_shape_states_what_earns_it(self) -> Self:
+        """A rule with no fact would win always: that shape is the rung's `composition`."""
+        if not self.when:
+            raise ValueError(
+                "a shape rule states the fact that earns it; a shape that is always right "
+                "is the rung's own composition"
+            )
+        return self
+
+
 class RungSpec(CuratedModel):
     """One band of the density ladder, as data the style owns.
 
@@ -176,12 +204,28 @@ class RungSpec(CuratedModel):
     composition: str | None = None
     #: Whether this rung draws follower bands after its lead block.
     followers: bool = True
+    #: The shapes a separating fact may earn this rung, best first (D34: a hero with a
+    #: smaller second, and the equal diptych as the rung's own `composition`).
+    shapes: tuple[ShapeRule, ...] = ()
 
     @model_validator(mode="after")
     def _range_is_possible(self) -> Self:
         """An open range is last; a closed one holds at least one entry."""
         if self.max_entries is not None and self.max_entries < self.min_entries:
             raise ValueError("rung max is below its min")
+        return self
+
+    @model_validator(mode="after")
+    def _shapes_are_distinct(self) -> Self:
+        """One rule per shape: a shape named twice states two different facts earn it."""
+        named = [rule.composition for rule in self.shapes]
+        if len(set(named)) != len(named):
+            raise ValueError("a rung names one rule per shape")
+        if self.composition in named:
+            raise ValueError(
+                "a rung's own `composition` is its equality default; a rule re-naming it "
+                "would state a fact that changes nothing"
+            )
         return self
 
 

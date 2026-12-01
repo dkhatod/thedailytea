@@ -498,6 +498,14 @@
       "says": "The plan marked {count} monumental elements; a form allows one.",
       "control": "Design"
     },
+    "shape.chosen": {
+      "says": "One show states {fact} = {value}: it takes the {composition} plate, and the other hangs smaller.",
+      "control": "Both shows hang as equals."
+    },
+    "shape.equal": {
+      "says": "{bands} shows, and {fact} separates none of them ({separating} of them state it): the pair prints as equals in {composition}.",
+      "control": "The fact that separates them chooses the shape."
+    },
     "form.recipe_page": {
       "says": "A {shape} story owns its page in form {form}.",
       "control": "Design"

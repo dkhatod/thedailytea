@@ -4520,19 +4520,19 @@
                         {
                           "type": "layer",
                           "source": "entry.picture",
-                          "align_anchor": "end",
+                          "align_anchor": "start",
                           "pad_px": {
                             "a4": [
+                              18,
+                              12,
                               0,
-                              20,
-                              6,
-                              24
+                              0
                             ],
                             "phone": [
+                              10,
+                              7,
                               0,
-                              12,
-                              4,
-                              12
+                              0
                             ]
                           },
                           "children": [
@@ -4541,45 +4541,16 @@
                               "picture_role": "ground",
                               "picture_treatment": "scrim",
                               "picture_fit": "width",
-                              "picture_anchor": "top",
+                              "picture_anchor": "fill",
                               "scale_step": 0,
                               "effects": [
                                 "scrim"
                               ],
                               "scrim_side": "right",
-                              "scrim_px": 34,
-                              "scrim_core_px": 24,
+                              "scrim_px": 44,
+                              "scrim_core_px": 32,
                               "group": "franchise:{entry}"
                             },
-                            {
-                              "type": "text",
-                              "style": "hero2.numeral",
-                              "text": "{entry.episode}",
-                              "tone": "chalk",
-                              "group": "franchise:{entry}:numeral",
-                              "effects": [
-                                "numeral.clip"
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "type": "layer",
-                          "pad_px": {
-                            "a4": [
-                              18,
-                              10,
-                              0,
-                              12
-                            ],
-                            "phone": [
-                              10,
-                              7,
-                              0,
-                              8
-                            ]
-                          },
-                          "children": [
                             {
                               "type": "text",
                               "style": "diptych.spine",
@@ -4599,19 +4570,19 @@
                         {
                           "type": "layer",
                           "source": "entry.picture",
-                          "align_anchor": "end",
+                          "align_anchor": "start",
                           "pad_px": {
                             "a4": [
+                              18,
+                              12,
                               0,
-                              20,
-                              6,
-                              24
+                              0
                             ],
                             "phone": [
+                              10,
+                              7,
                               0,
-                              12,
-                              4,
-                              12
+                              0
                             ]
                           },
                           "children": [
@@ -4620,46 +4591,16 @@
                               "picture_role": "ground",
                               "picture_treatment": "scrim",
                               "picture_fit": "width",
-                              "picture_anchor": "top",
+                              "picture_anchor": "fill",
                               "scale_step": 0,
                               "effects": [
                                 "scrim"
                               ],
                               "scrim_side": "right",
-                              "scrim_px": 34,
-                              "scrim_core_px": 24,
+                              "scrim_px": 44,
+                              "scrim_core_px": 32,
                               "group": "franchise:{entry}"
                             },
-                            {
-                              "type": "text",
-                              "style": "hero2.small-numeral",
-                              "text": "{entry.episode}",
-                              "tone": "chalk",
-                              "group": "franchise:{entry}:numeral",
-                              "effects": [
-                                "numeral.clip"
-                              ]
-                            }
-                          ],
-                          "entry": 1
-                        },
-                        {
-                          "type": "layer",
-                          "pad_px": {
-                            "a4": [
-                              18,
-                              10,
-                              0,
-                              12
-                            ],
-                            "phone": [
-                              10,
-                              7,
-                              0,
-                              8
-                            ]
-                          },
-                          "children": [
                             {
                               "type": "text",
                               "style": "diptych.spine",
@@ -4719,8 +4660,28 @@
                       "children": [
                         {
                           "type": "text",
+                          "style": "hero2.numeral",
+                          "text": "{entry.episode}",
+                          "tone": "chalk",
+                          "group": "franchise:{entry}:numeral",
+                          "effects": [
+                            "numeral.clip"
+                          ],
+                          "glue": {
+                            "min_px": 0,
+                            "ideal_px": 0,
+                            "max_px": 0
+                          }
+                        },
+                        {
+                          "type": "text",
                           "style": "diptych.kicker",
-                          "text": "{entry.batch}"
+                          "text": "{entry.batch}",
+                          "glue": {
+                            "min_px": 7,
+                            "ideal_px": 7,
+                            "max_px": 7
+                          }
                         },
                         {
                           "type": "text",
@@ -4749,8 +4710,28 @@
                       "children": [
                         {
                           "type": "text",
+                          "style": "hero2.small-numeral",
+                          "text": "{entry.episode}",
+                          "tone": "chalk",
+                          "group": "franchise:{entry}:numeral",
+                          "effects": [
+                            "numeral.clip"
+                          ],
+                          "glue": {
+                            "min_px": 0,
+                            "ideal_px": 0,
+                            "max_px": 0
+                          }
+                        },
+                        {
+                          "type": "text",
                           "style": "diptych.kicker",
-                          "text": "{entry.batch}"
+                          "text": "{entry.batch}",
+                          "glue": {
+                            "min_px": 7,
+                            "ideal_px": 7,
+                            "max_px": 7
+                          }
                         },
                         {
                           "type": "text",

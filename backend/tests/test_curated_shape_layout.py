@@ -385,3 +385,122 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     # The right edge is the box's right minus the stack's pad; the run's own width is its glyph.
     assert right.x_px == 200 - 12 - right.w_px
     assert right.x_px > left.x_px
+
+
+def _pair_with_a_premiere(episodes: tuple[int, int]) -> Any:
+    """Two shows, each its own franchise, at the episodes the caller states."""
+    rows = tuple(
+        Entry(
+            entry_id=f"anilist:{195516 + index}:{episode:02d}",
+            series=f"Show {index + 1}",
+            series_id=f"anilist:{195516 + index}",
+            episode=episode,
+            of=12,
+            airs_at=datetime(2026, 11, 10 + index, 14, 0, tzinfo=UTC),
+            picture=legacy_picture(
+                url=f"asset://anilist/{195516 + index}-cover.jpg",
+                credit="AniList",
+                px_w=230,
+                px_h=326,
+            ),
+            studio="TOHO",
+        )
+        for index, episode in enumerate(episodes)
+    )
+    item = facts("i1", kind="video", title="Two shows", minutes=10, picture=False)
+    item = item.model_copy(update={"shape": "programme", "entries": rows})
+    plan = make_plan(
+        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=load_style()
+    )
+    return compose_plans(style=load_style(), editorial=plan, facts={"i1": item}, frames=("a4",))
+
+
+def _plate_widths(plans: Any) -> list[int]:
+    """Every printed plate's width on the Watching page, in reading order."""
+    return [
+        one.w_px
+        for page in plans.page_plans["a4"].pages
+        if page.section == "watch_grid"
+        for one in page.primitives
+        if one.type == "picture"
+    ]
+
+
+def _shape_reasons(plans: Any) -> list[Any]:
+    return [
+        reason
+        for reason in plans.page_plans["a4"].findings
+        if reason.code in ("shape.chosen", "shape.equal")
+    ]
+
+
+def test_a_premiere_earns_the_hero_and_two_equals_hang_the_diptych() -> None:
+    """The chooser (D34): a fact that separates two shows picks the hero, and says which.
+
+    A premiere is a fact one show states and the other does not, so it takes the hero plate
+    and the other show hangs smaller. Two shows at the same episode share the fact, so
+    nothing separates them and the pair prints as equals: an unjustified hero would claim one
+    show leads the other, which the material does not say.
+    """
+    premiere = _pair_with_a_premiere((1, 7))
+    chosen = _shape_reasons(premiere)
+    assert [reason.code for reason in chosen] == ["shape.chosen"], chosen
+    assert chosen[0].kind == "art"
+    assert chosen[0].params["composition"] == "watch.hero2"
+    assert chosen[0].params["fact"] == "entry.episode"
+    assert chosen[0].params["value"] == 1
+    assert chosen[0].params["band"] == "anilist:195516"
+    # The hero plate is the wider one, and the premiere's band prints first.
+    widths = _plate_widths(premiere)
+    assert widths and widths[0] > widths[1], widths
+
+    equals = _pair_with_a_premiere((9, 9))
+    flat = _shape_reasons(equals)
+    assert [reason.code for reason in flat] == ["shape.equal"], flat
+    assert flat[0].params["composition"] == "watch.diptych"
+    assert flat[0].params["separating"] == 0
+    widths = _plate_widths(equals)
+    assert len(widths) == 2 and widths[0] == widths[1], widths
+
+
+def test_a_shape_rule_states_the_fact_that_earns_it() -> None:
+    """A rule with no fact would win always: that shape is the rung's own `composition`."""
+    from pydantic import ValidationError
+
+    from app.curated.contracts.form_route import RungSpec, ShapeRule
+
+    with pytest.raises(ValidationError):
+        ShapeRule.model_validate({"composition": "watch.hero2"})
+    # A rung may not name its own equality default again as a rule, nor one shape twice.
+    with pytest.raises(ValidationError):
+        RungSpec.model_validate(
+            {
+                "min_entries": 2,
+                "form": "anime.poster",
+                "composition": "watch.diptych",
+                "shapes": [
+                    {
+                        "composition": "watch.diptych",
+                        "when": [{"path": "entry.episode", "op": "eq", "value": 1}],
+                    }
+                ],
+            }
+        )
+    with pytest.raises(ValidationError):
+        RungSpec.model_validate(
+            {
+                "min_entries": 2,
+                "form": "anime.poster",
+                "composition": "watch.diptych",
+                "shapes": [
+                    {
+                        "composition": "watch.hero2",
+                        "when": [{"path": "entry.episode", "op": "eq", "value": 1}],
+                    },
+                    {
+                        "composition": "watch.hero2",
+                        "when": [{"path": "entry.of", "op": "eq", "value": 1}],
+                    },
+                ],
+            }
+        )

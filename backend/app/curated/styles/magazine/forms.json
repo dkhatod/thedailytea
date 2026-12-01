@@ -32,6 +32,9 @@
           "max_entries": 2,
           "form": "anime.poster",
           "composition": "watch.diptych",
+          "shapes": [
+            {"composition": "watch.hero2", "when": [{"path": "entry.episode", "op": "eq", "value": 1}]}
+          ],
           "followers": false,
           "floor_px": {"band": 210, "title": 19},
           "band_sort": ["entry.episode"]

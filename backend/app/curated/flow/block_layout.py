@@ -111,7 +111,7 @@ def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -
     cell and the fact, so the page says what it left out and why.
     """
     for predicate in node.requires:
-        if not passes_predicate(predicate, ctx.values.get(predicate.path)):
+        if not passes_predicate(predicate, _stated(ctx.values.get(predicate.path))):
             findings.append(
                 Reason(
                     kind="facts",
@@ -124,6 +124,19 @@ def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -
             )
             return False
     return True
+
+
+def _stated(value: object) -> object:
+    """A slot's value, with an empty string read as the absent fact it is.
+
+    A slot that fills a cell is a string, and `values_for` states `""` for a fact the item
+    does not hold (`entry.studio` on a source that names no maker). `present` asks whether
+    the fact is stated, and an empty word is not a statement: without this a billing cell
+    printed its label over nothing (`STUDIO` with no studio under it).
+    """
+    if isinstance(value, str) and not value.strip():
+        return None
+    return value
 
 
 def x_of(part: Part, x_px: int, w_px: int) -> int:
@@ -529,10 +542,13 @@ def _layer(
         out = covered
     if rest:
         top, right, bottom, _left = pad
-        inner_w = max(0, w_px - pad[3] - right)
-        # A plate that hangs at its own height (`picture_anchor: top`) is the box its stack
-        # stands on: the numeral lands at the plate's foot, not at the row's (a whole cover
-        # under the row's head, the type on the plate it names).
+        # A plate that hangs at its own size (`picture_anchor: top`) is the box its stack
+        # stands on, in BOTH directions: the type lands on the plate it names, not on the
+        # column it was solved in. A hero column is wider than the plate its art allows at
+        # the wall's height, and a spine measured to the column floated in the gutter beside
+        # its own picture.
+        plate_w = max((part.w_px for part in out if part.anchor == "top"), default=0)
+        inner_w = max(0, (plate_w or w_px) - pad[3] - right)
         plate_h = max((part.height_px for part in out if part.anchor == "top"), default=0)
         box_h = plate_h or ctx.box_h_px
         inner_h = max(0, box_h - top - bottom) if box_h else 0
