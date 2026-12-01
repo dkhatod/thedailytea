@@ -761,7 +761,7 @@ list above after the first real mornings. Where they differ, they win.
 - **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
   as anime. A show card that is not an aired episode cannot lead the paper or print outside
   More. An episode that aired holds its rundown row ahead of the row cap, and the shows it
-  belongs to are grouped into one band that states its range (ADR-0088 amendment 32).
+  belongs to are grouped into one band that states its range (ADR-0088 amendment 34).
 - **A route seeds its own desk.** The style's routes are decisions per desk, not one decision
   per paper: each desk that prints takes the first route the style offers it, and the edition's
   composed form is the seed of a route that contributes pages — preferring the desk that holds

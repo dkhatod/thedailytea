@@ -1,4 +1,4 @@
-# ADR-0088 amendment 32: Watching prints what aired, and the route seeds per desk
+# ADR-0088 amendment 34: Watching prints what aired, and the route seeds per desk
 
 - **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D17)
 - **Date:** 2026-12-01
