@@ -270,8 +270,7 @@ def sized(
         ink=_unit(ink),
         flat=_unit(flat),
         edge=_unit(edge),
-        px_source=_px_source(px_source)
-        or ("stated" if stated else "address" if pixels else None),
+        px_source=_px_source(px_source) or ("stated" if stated else "address" if pixels else None),
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
     tones = None
