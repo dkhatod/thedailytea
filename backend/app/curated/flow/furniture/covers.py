@@ -44,8 +44,8 @@ def _measured(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, 
     lead = facts.get(plan.lead) if plan.lead is not None else None
     return {
         "plan.lead_present": lead is not None,
-        "plan.printed_count": _printed(plan),
-        "plan.brief_count": _briefs(plan),
+        "plan.printed_count": printed_count(plan),
+        "plan.brief_count": brief_count(plan),
         "plan.desk_count": len(plan.desks),
         "plan.lead_kind": lead.kind if lead is not None else "",
         "plan.lead_picture": lead is not None and _can_dominate(lead),
@@ -113,7 +113,21 @@ def _quiet_floor(style: Style) -> int | None:
 def is_quiet_day(plan: EditorialPlan, style: Style) -> bool:
     """A lead, and no more printed items than the quiet family allows."""
     floor = _quiet_floor(style)
-    return plan.lead is not None and floor is not None and _printed(plan) <= floor
+    return plan.lead is not None and floor is not None and printed_count(plan) <= floor
+
+
+def has_contents(style: Style, plan: EditorialPlan) -> bool:
+    """Whether the day prints a contents page: one author for the front matter's rule.
+
+    A desk paper always prints one, and a day with more features than the style's floor does.
+    A quiet day folds it into the cover (owner, capture 3057aeec), and a short day has nothing
+    to list. The book decides the page from this answer and the cover reads the same answer for
+    its own list, so a feature is never listed twice and never dropped (set 22's census:
+    `book.py` and `page.py` each held half the rule).
+    """
+    return not is_quiet_day(plan, style) and (
+        bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
+    )
 
 
 def family_reason(
@@ -156,13 +170,19 @@ def cover_shape(
     return shape_name(choices[0].layout if choices else floor_family(style), style)
 
 
-def _printed(plan: EditorialPlan) -> int:
-    """Every item the cover promises: its features and the day's briefs."""
-    return len(plan.features) + _briefs(plan)
+def printed_count(plan: EditorialPlan) -> int:
+    """Every item the day prints: its features and its briefs.
+
+    One author for the day's size. The cover's own measures (`plan.printed_count`,
+    `plan.brief_count`), the quiet day's floor and the contents-page rule read these two
+    numbers, so no caller counts the plan a second way (set 22's census: `words.py` kept a
+    second sum, and the two disagreed by every desk brief the day printed).
+    """
+    return len(plan.features) + brief_count(plan)
 
 
-def _briefs(plan: EditorialPlan) -> int:
-    """How many briefs the day holds: its rundown rows and the rows inside its desks."""
+def brief_count(plan: EditorialPlan) -> int:
+    """The briefs the day holds: its rundown rows and the rows inside its desks."""
     return sum(len(group.item_ids) for group in plan.rundown) + sum(
         len(desk.briefs) + len(desk.rows) for desk in plan.desks
     )

@@ -35,7 +35,13 @@ from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
-from .furniture.covers import covers_for, family_reason, floor_family, is_quiet_day, lead_family
+from .furniture.covers import (
+    covers_for,
+    family_reason,
+    floor_family,
+    has_contents,
+    lead_family,
+)
 from .furniture.end import more_ending
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
@@ -312,10 +318,8 @@ def _compose_at(
     plan = cut_trace.bind_numbers(plan, facts, style, frame.frame_id, cut_ends=cut_ends)
     # A quiet day folds its front matter into the cover: no contents page, either frame
     # (owner, capture 3057aeec), so the body begins on page 2.
-    has_contents = not is_quiet_day(plan, style) and (
-        bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
-    )
-    offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if has_contents else 0)
+    prints_contents = has_contents(style, plan)
+    offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if prints_contents else 0)
     opener, stated = _opener_picture(plan, facts)
     # The cover holds a video lead's pairing or hands its items to the rundown; the pour needs
     # the answer first, because a paired item leaves the rundown (§8.0, 16 November).
@@ -386,7 +390,7 @@ def _compose_at(
         layout_name=candidate.cover if candidate else None,
     )
     front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
-    if has_contents:
+    if prints_contents:
         front.extend(
             contents_pages(
                 style,

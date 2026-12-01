@@ -111,9 +111,6 @@ def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str | Keyed]:
     # Only the cover carries the number with its key; the other pages that read
     # `edition_words` print no masthead, so they keep plain words.
     words["edition.sitting"] = sitting_words(plan)
-    items = len(plan.features) + sum(len(group.item_ids) for group in plan.rundown)
-    if not words.get("edition.items"):
-        words["edition.items"] = str(items)
     if plan.desks:
         head = style.labels.get("cover.desks", DEFAULT_DESK_LABEL)
         active: list[Keyed] = []

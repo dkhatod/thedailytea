@@ -22,6 +22,7 @@ from ..block_layout import render as render_block
 from ..blocks import BlockContext, Part
 from ..keyed import Keyed
 from ..write import parts_primitives
+from .covers import has_contents
 
 
 def render(
@@ -119,9 +120,14 @@ def blank(parts: Sequence[Part]) -> list[Owner]:
 
 
 def other_features(style: Style, plan: EditorialPlan) -> list[str]:
-    """The lead is never in the cover's list; a short edition lists every other feature (§5)."""
+    """The lead is never in the cover's list; a contents page caps it at `COVER_LINES` (§5).
+
+    The cap follows the rule that prints the contents page, never a second copy of it: a day
+    whose front matter has no contents page has the cover as its only feature list, so it
+    lists every feature it holds.
+    """
     others = [feature.item_id for feature in plan.features if feature.item_id != plan.lead]
-    if len(plan.features) > style.pages.contents.min_features:
+    if has_contents(style, plan):
         return others[:COVER_LINES]
     return others
 
