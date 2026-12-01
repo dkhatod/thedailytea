@@ -70,6 +70,9 @@ class Cell(CuratedModel):
     tracking_px: float | None = None
     #: The room this role's box keeps beyond its glyphs (`size_px * lines + box_pad_px`).
     box_pad_px: float | None = None
+    #: A display row's ladder and line cap, stated per device with the size.
+    sizes: tuple[float, ...] | None = None
+    lines: int | None = None
 
     @model_validator(mode="after")
     def _tracking_is_bounded(self) -> Cell:
@@ -95,6 +98,9 @@ class PhoneCell(CuratedModel):
     tracking_px: float | None = None
     #: The room the box keeps beyond its glyphs, stated per device with the size.
     box_pad_px: float | None = None
+    #: A display row's fit ladder and its line cap, stated per device with the size.
+    sizes: tuple[float, ...] | None = None
+    lines: int | None = None
     borrow: str | None = Field(default=None, alias="as", min_length=1)
 
     @model_validator(mode="after")
@@ -384,6 +390,8 @@ class TokenSheet(CuratedModel):
                 line_px=phone.line_px or 0.0,
                 tracking_px=phone.tracking_px,
                 box_pad_px=phone.box_pad_px,
+                sizes=phone.sizes,
+                lines=phone.lines,
             )
         return self.type[role].a4
 
@@ -400,6 +408,10 @@ class TokenSheet(CuratedModel):
             spec["tracking_px"] = cell.tracking_px
         if cell.box_pad_px is not None:
             spec["box_pad_px"] = cell.box_pad_px
+        if cell.sizes is not None:
+            spec["sizes"] = cell.sizes
+        if cell.lines is not None:
+            spec["lines"] = cell.lines
         if row.caps:
             spec["caps"] = True
         if row.initial_lines is not None:

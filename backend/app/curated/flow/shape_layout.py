@@ -87,9 +87,13 @@ def solve(
     region is air, and the page states `fit.shape_short`.
     """
     glues = [glue_of(region, frame_id) for region in regions]
+    # An overlay takes no room; the native heights stay keyed by the shape's own order.
+    indexed = [(index, region) for index, region in enumerate(regions) if not region.overlay]
+    regions = [region for _index, region in indexed]
+    glues = [_glue(region, frame_id) for region in regions]
     room = box[3] - sum(glues)
     fixed: list[int] = []
-    for index, region in enumerate(regions):
+    for index, region in indexed:
         height = region.height
         if height is None:
             raise FlowError("a page shape's region states its height")
@@ -203,6 +207,20 @@ def render_shape(
             findings.append(
                 Reason(kind="limit", code="fit.region_empty", params={"region": str(row.region.id)})
             )
+    for region in [one for one in root.children if one.overlay]:
+        # A crossing mass is drawn after every row, at the page box, so the rows it stands
+        # over never paint on it (r7's numeral crosses the hero's foot into the band below).
+        for part, source in _region_parts(
+            scene,
+            region,
+            left + region.pads_for(scene.frame.frame_id)[3],
+            top,
+            width,
+            height,
+            cuts,
+            values_for,
+        ):
+            primitives.extend(_compiled(scene, part, source))
     return ShapeResult(
         primitives=primitives, unplaced=unplaced, findings=tuple(findings), rows=tuple(rows)
     )
@@ -338,6 +356,11 @@ def _inner(
 def pads_of(primitive: StylePrimitive, frame_id: str) -> tuple[int, int, int, int]:
     """The padding this frame uses, resolved once by the row's own contract."""
     return primitive.pads_for(frame_id)
+
+
+def _glue(region: StylePrimitive, frame_id: str) -> int:
+    """The space a row states above itself, for this frame."""
+    return glue_of(region, frame_id)
 
 
 def glue_of(primitive: StylePrimitive, frame_id: str) -> int:

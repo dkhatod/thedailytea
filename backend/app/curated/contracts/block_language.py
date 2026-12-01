@@ -191,6 +191,9 @@ class Primitive(CuratedModel):
     box: Box | None = None
     #: A region's height rule, solved with its siblings' before any block is measured.
     height: RegionHeight | None = None
+    #: This row is drawn LAST, over the page, and takes no room: the marquee's crossing
+    #: numeral starts inside the hero and its ink falls past the hero's foot (r7).
+    overlay: bool = False
     #: A repeat's row height rule: a stated height, or the tallest cell's own.
     cell_height: RegionHeight | None = None
     #: How many `repeat` rows this page takes; the recipe pages the rest.

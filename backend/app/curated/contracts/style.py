@@ -53,7 +53,8 @@ from .main_opener import MainOpener
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
-from .style_rows import InitialRow, NamedRungBlocks, check_diptych_floors, check_section_rows
+from .style_rows import NamedRungBlocks, check_diptych_floors, check_section_rows
+from .type_spec import TypeSpec
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
 FitStep = Annotated[int, Field(ge=1, le=5)]
@@ -90,50 +91,6 @@ class Font(CuratedModel):
     metrics_id: str = Field(
         min_length=1, description="The committed width table's id; empty means unmeasured."
     )
-
-
-class TypeSpec(InitialRow):
-    """One type role: which cut, at which size, on which line, and how it is spaced.
-
-    `caps` and `tracking_px` are the style's to state (plan §8.0, owner's decision of 17
-    November): the cover's date labels and the folio print as tracked small caps because the
-    block says so, not because the reader guesses from the role. Small caps here are capitals
-    at the stated size — the face ships no small-cap variant — and `tracking_px` is the gap the
-    renderer adds after each character. The schema stays minimal: another text property needs
-    the owner's decision first.
-    """
-
-    cut: str = Field(min_length=1)
-    size_px: TypePx
-    line_px: TypePx
-    caps: bool = Field(default=False, description="Set the words as capitals at `size_px`.")
-    tracking_px: float | None = Field(
-        default=None,
-        description=(
-            "The gap added after each character, in px. `None` is the face's own spacing; "
-            "the composer measures every line with it, so a tracked label fits its column."
-        ),
-    )
-    box_pad_px: float | None = Field(
-        default=None,
-        description=(
-            "The room this role's box keeps beyond its glyphs: the box is "
-            "`size_px * lines + box_pad_px` instead of `line_px * lines`. `None` is the "
-            "line box, which is what a body column wants; a display row that states its own "
-            "box (a page shape's masthead or title) states this instead."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _tracking_is_tracking(self) -> Self:
-        """Negative tracking closes the type up; wider than 5% of the type is a gap."""
-        if self.tracking_px is None:
-            return self
-        if abs(self.tracking_px) > self.size_px + 1e-9:
-            raise ValueError(
-                f"tracking_px {self.tracking_px} is wider than the {self.size_px} px type"
-            )
-        return self
 
 
 class TypeScale(CuratedModel):

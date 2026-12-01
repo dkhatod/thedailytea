@@ -369,6 +369,21 @@ def _text(
         tracking_px=tracking,
         findings=limits,
     )
+    if spec.sizes and spec.lines is not None:
+        # A display row's fit ladder (r7's marquee title): the first size whose words fit
+        # the cap at this measure wins, so the title steps down instead of being cut.
+        for trial in spec.sizes:
+            candidate = _half_up(trial * factor)
+            if candidate == size_px:
+                continue
+            measured = break_lines(
+                words, cuts[cut_id], candidate, w_px, tracking_px=tracking, findings=[]
+            )
+            if len(measured) <= spec.lines:
+                size_px = candidate
+                line_px = int(_half_up(candidate + (spec.line_px - spec.size_px)))
+                lines = measured
+                break
     if spec.initial_lines is not None and lines:
         lines = _reserve_initial(
             lines, words, cuts[cut_id], size_px, tracking, w_px, spec.initial_lines
