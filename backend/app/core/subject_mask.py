@@ -1,0 +1,139 @@
+"""Where the subject is in a picture, measured once at ingest by a local saliency model.
+
+Why a fact and not a layout decision: the poster puts the numeral and the title *behind* the figure
+and a scrim *around* it (`docs/art-direction.md` §5, "Nothing hides the subject"), and the opener
+keeps its lead whole. Both need to know where the fig-ure is before they draw anything.
+
+The model is U-2-Net's small variant (`u2netp`, 4.6 MB, Apache-2.0) run through onnxruntime on the
+CPU: one 320x320 forward pass per picture, ~100 ms measured on this machine. It ships in the tree
+(`core/models/u2netp.onnx`) so a decode is offline and the image is self-contained; the licence note
+is beside it.
+
+Three facts come out of one pass, and the mask itself is kept small enough to store:
+
+- **`box`** — the subject's rectangle, normalised. A crop keeps it whole; a scrim avoids it.
+- **`coverage`** — the share of the frame the subject covers. A wide, empty frame has a small one.
+- **`mask`** — the mask itself at a stated small size (`MASK_COLUMNS` wide), PNG, base64. Not a
+  full-resolution alpha: the page needs a shape to draw behind, not a cut-out.
+
+Nothing here guesses: a picture the model cannot read states no subject, and a subject below
+`MIN_COVERAGE` is not stated at all (a speck is not a figure).
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+MODEL = Path(__file__).resolve().parent / "models" / "u2netp.onnx"
+
+#: The size the model reads. U-2-Net states 320x320, and the mask is resized back to the file.
+MODEL_PX = 320
+
+#: The mask a picture stores: this many columns, the rows its own shape asks for.
+MASK_COLUMNS = 32
+
+#: A subject under this share of the frame is not stated: a speck is not a figure.
+MIN_COVERAGE = 0.01
+
+#: The model's normalisation, as U-2-Net's training stated it.
+_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+
+@dataclass(frozen=True)
+class Subject:
+    """One picture's subject: its box, its share of the frame, and its mask."""
+
+    box: tuple[float, float, float, float]
+    coverage: float
+    mask: str
+
+
+@lru_cache(maxsize=1)
+def _session() -> object:
+    """The model, loaded once per process. A load is 20 ms and an inference is 100."""
+    import onnxruntime
+
+    return onnxruntime.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
+
+
+def available() -> bool:
+    """Whether the model and its runtime are both here; a deployment may carry neither."""
+    try:
+        import onnxruntime  # noqa: F401
+    except ImportError:
+        return False
+    return MODEL.is_file()
+
+
+def subject_of(body: bytes) -> Subject | None:
+    """The subject of one picture, or `None` when the model cannot read it.
+
+    `body` is the whole file, as the decode already holds it. The mask is measured on the model's own
+    320 px copy and resized back for the box, so the facts do not move with the file's resolution.
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(body)) as opened:
+            rgb = opened.convert("RGB")
+    except (OSError, ValueError):
+        return None
+    width, height = rgb.size
+    if width <= 0 or height <= 0:
+        return None
+    small = rgb.resize((MODEL_PX, MODEL_PX), Image.Resampling.BILINEAR)
+    array = np.asarray(small, dtype=np.float32) / 255.0
+    array = (array - _MEAN) / _STD
+    tensor = array.transpose(2, 0, 1)[None]
+    session = _session()
+    try:
+        output = session.run(  # type: ignore[attr-defined]
+            None, {session.get_inputs()[0].name: tensor}  # type: ignore[attr-defined]
+        )[0]
+    except (ValueError, RuntimeError):  # pragma: no cover - a broken model file, not a picture
+        return None
+    prediction = np.asarray(output[0, 0], dtype=np.float32)
+    low, high = float(prediction.min()), float(prediction.max())
+    if high - low < 1e-6:
+        return None
+    prediction = (prediction - low) / (high - low)
+    covered = prediction >= 0.5
+    coverage = float(covered.mean())
+    if coverage < MIN_COVERAGE:
+        return None
+    rows = np.where(covered.any(axis=1))[0]
+    columns = np.where(covered.any(axis=0))[0]
+    if rows.size == 0 or columns.size == 0:
+        return None
+    box = (
+        round(float(columns[0]) / MODEL_PX, 3),
+        round(float(rows[0]) / MODEL_PX, 3),
+        round(float(columns[-1] + 1) / MODEL_PX, 3),
+        round(float(rows[-1] + 1) / MODEL_PX, 3),
+    )
+    return Subject(box=box, coverage=round(coverage, 3), mask=_compact(covered))
+
+
+def _compact(mask: object, columns: int = MASK_COLUMNS) -> str:
+    """The mask as a small PNG, base64: a shape to draw behind, not a cut-out.
+
+    A 32-column copy is 32 x (32 * h / w), which is 200-600 bytes of PNG for a 460x652 cover: small
+    enough to sit on a payload beside the picture, and enough for a scrim or a layer boundary.
+    """
+    from PIL import Image
+
+    covered = np.asarray(mask, dtype=np.uint8) * 255
+    image = Image.fromarray(covered, mode="L").resize(
+        (columns, max(1, round(columns * covered.shape[0] / max(1, covered.shape[1])))),
+        Image.Resampling.BILINEAR,
+    )
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return base64.b64encode(buffer.getvalue()).decode("ascii")

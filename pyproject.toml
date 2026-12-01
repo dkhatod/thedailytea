@@ -40,6 +40,7 @@ dependencies = [
   # Validates source config against each plugin's config.schema.json.
   "jsonschema>=4.26,<5",
   "pillow>=13.0.0",
+  "onnxruntime>=1.32.0",
 ]
 
 [dependency-groups]
