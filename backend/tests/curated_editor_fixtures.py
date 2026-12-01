@@ -108,7 +108,9 @@ def body_of(words: int, *, blocks: int = 12) -> list[BodyBlock]:
     feature silently becomes a row. That cost six reds in one test file that grew its own
     builder (1 Dec 2026); this is the one place that decides how a fixture paragraph ends.
     """
-    share = max(1, words // blocks)
+    # Round the share UP and let the last paragraph carry the remainder: a body that silently
+    # drops a few words breaks every `body_words` a test states (14 words cost six arc reds).
+    share = max(1, -(-words // blocks))
     made: list[BodyBlock] = []
     left = words
     for _ in range(blocks):
