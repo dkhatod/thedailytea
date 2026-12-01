@@ -301,9 +301,7 @@ def test_native_ration_counts_subjects_so_a_diptych_keeps_its_two_spines() -> No
     native_cut = "shippori-mincho-kana-400"
 
     def spine(x: int, item_id: str) -> Primitive:
-        return text(x, 100, role="title", item_id=item_id).model_copy(
-            update={"cut": native_cut}
-        )
+        return text(x, 100, role="title", item_id=item_id).model_copy(update={"cut": native_cut})
 
     diptych = page(1, [spine(COLS[0], "show-a"), spine(COLS[1], "show-b")])
     one_show_twice = page(1, [spine(COLS[0], "show-a"), spine(COLS[1], "show-a")])
