@@ -4290,6 +4290,61 @@
           "tone": "soft"
         }
       ]
+    },
+    "lead-head-picture-led": {
+      "needs": [
+        "title",
+        "creator",
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 264,
+              "ideal_px": 430,
+              "max_px": 646,
+              "glue": {
+                "min_px": 24,
+                "ideal_px": 24,
+                "max_px": 24
+              }
+            },
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 18,
+                "ideal_px": 18,
+                "max_px": 18
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            }
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {

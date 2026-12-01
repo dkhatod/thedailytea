@@ -31,6 +31,10 @@ class MainOpener(CuratedModel):
     #: a span: a wide picture that cannot span is not printed in the opener at all (§13).
     picture_span_columns: tuple[int, ...] = ()
     body_columns: tuple[int, ...] = (0, 1)
+    #: The style's head block this row opens in, or "" for the block the item's shape asks
+    #: for (`leadhead.lead_block`). A picture-led opener names a block that prints the
+    #: picture first and the headline beneath it.
+    head_block: str = ""
     head_scale: str = "normal"
     deck_scale: str = "normal"
     measure: str = "columns"

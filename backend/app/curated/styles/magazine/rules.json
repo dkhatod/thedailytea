@@ -431,8 +431,15 @@
     "rules": [
       {
         "predicates": [
-          {"path": "facts.source_name", "op": "eq", "value": "AniList"},
-          {"path": "facts.episode", "op": "absent"}
+          {
+            "path": "facts.source_name",
+            "op": "eq",
+            "value": "AniList"
+          },
+          {
+            "path": "facts.episode",
+            "op": "absent"
+          }
         ],
         "code": "eligibility.not_aired",
         "eligible": false,
@@ -441,6 +448,46 @@
     ]
   },
   "main_openers": [
+    {
+      "opener_id": "picture-led",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.px_w",
+          "op": "gte",
+          "value": 1300
+        }
+      ],
+      "head_block": "lead-head-picture-led",
+      "picture_columns": [
+        0,
+        1
+      ],
+      "picture_span_columns": [
+        0,
+        1
+      ],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2
+    },
     {
       "opener_id": "wide",
       "predicates": [
@@ -455,7 +502,12 @@
           "value": 1.5
         }
       ],
+      "head_block": "",
       "picture_columns": [
+        0,
+        1
+      ],
+      "picture_span_columns": [
         0,
         1
       ],
@@ -469,11 +521,7 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2,
-      "picture_span_columns": [
-        0,
-        1
-      ]
+      "max_pages": 2
     },
     {
       "opener_id": "tall",
@@ -489,9 +537,11 @@
           "value": 1.5
         }
       ],
+      "head_block": "lead-head-tall",
       "picture_columns": [
         0
       ],
+      "picture_span_columns": [],
       "body_columns": [
         1
       ],
@@ -501,13 +551,14 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2,
-      "picture_span_columns": []
+      "max_pages": 2
     },
     {
       "opener_id": "type",
       "predicates": [],
+      "head_block": "",
       "picture_columns": [],
+      "picture_span_columns": [],
       "body_columns": [
         0,
         1
@@ -518,8 +569,7 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2,
-      "picture_span_columns": []
+      "max_pages": 2
     }
   ]
 }

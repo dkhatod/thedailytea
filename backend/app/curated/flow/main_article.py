@@ -159,18 +159,31 @@ def no_main_reason(sections: Sequence[Section], plan: EditorialPlan, style: Styl
     return Reason(kind="editor", code="main.no_legal_cut", params={"min_words": floor})
 
 
-def select_opener(item: ItemFacts, rows: Sequence[MainOpener]) -> MainOpener:
+def select_opener(
+    item: ItemFacts, rows: Sequence[MainOpener], *, used: Sequence[str] = ()
+) -> MainOpener:
     """The first row whose typed predicates all hold; no branch on an opener's name.
 
     One predicate language for the whole engine (`form_route.FormPredicate`): a row reads
     the measured facts through `resolve_fact`, never a second vocabulary of its own.
+
+    `used` is the direction the paper already opened a main in on this spread: a second main
+    takes the next row its facts earn, so one page does not print the same opener twice
+    (AMENDMENT 2). When no other row matches, the repeated row is still the honest answer.
     """
-    for row in rows:
+    matched = [
+        row
+        for row in rows
         if all(
             passes_predicate(predicate, resolve_fact(predicate.path, [item], ()))
             for predicate in row.predicates
-        ):
+        )
+    ]
+    for row in matched:
+        if row.opener_id not in used:
             return row
+    if matched:
+        return matched[0]
     raise ValueError("no main opener row matches these measured facts")
 
 

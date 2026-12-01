@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.curated.contracts.body_cut import BodyCut
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.main_opener import MainOpener
@@ -75,15 +76,18 @@ def _ordered(plan: EditorialPlan) -> list[Feature]:
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]
 
 
-def main_opener(style: Style, feature: Feature, item: ItemFacts) -> MainOpener | None:
+def main_opener(
+    style: Style, feature: Feature, item: ItemFacts, *, used: Sequence[str] = ()
+) -> MainOpener | None:
     """The opener row a main prints in, or None when the item is not a main.
 
     A row applies when the item has an edited cut: a notice or a video has no body to open.
+    `used` is the direction the paper already opened a main in on this spread.
     """
     cut = feature.cut
     if cut is None or cut.end_block is None or not style.main_openers:
         return None
-    return select_opener(item, style.main_openers)
+    return select_opener(item, style.main_openers, used=used)
 
 
 def opener_span_px(state: Built, item: ItemFacts) -> int | None:
@@ -93,7 +97,11 @@ def opener_span_px(state: Built, item: ItemFacts) -> int | None:
     cannot fill it keeps the head's slot, because an upscale is never a span (§13).
     """
     feature = next((one for one in state.plan.features if one.item_id == item.item_id), None)
-    opener = main_opener(state.style, feature, item) if feature is not None else None
+    opener = (
+        main_opener(state.style, feature, item, used=state.openers_used)
+        if feature is not None
+        else None
+    )
     if opener is None or not opener.picture_span_columns:
         return None
     frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
@@ -108,6 +116,39 @@ def opener_span_px(state: Built, item: ItemFacts) -> int | None:
     if capacity is None or not capacity.px_w or capacity.px_w < span:
         return None
     return span
+
+
+def opener_head_name(state: Built, feature: Feature, item: ItemFacts) -> str:
+    """The head block the opener row names, or "" when the item's shape decides."""
+    opener = main_opener(state.style, feature, item, used=state.openers_used)
+    return opener.head_block if opener is not None else ""
+
+
+def opener_reason(state: Built, feature: Feature, item: ItemFacts) -> Reason | None:
+    """The row a main opened in, as a reason: the engine chose it from measured facts.
+
+    The reader may open it (the reason carries the row and the facts that won), and the loop
+    reads the same code, so no page states a direction without saying why (AMENDMENT 2).
+    """
+    opener = main_opener(state.style, feature, item, used=state.openers_used)
+    if opener is None:
+        return None
+    state.openers_used.append(opener.opener_id)
+    picture = item.picture
+    capacity = picture.facts.capacity if picture is not None else None
+    return Reason(
+        kind="layout",
+        code="main.opener",
+        params={
+            "opener": opener.opener_id,
+            "item": item.item_id,
+            "picture_px": (capacity.px_w or 0) if capacity is not None else 0,
+            "aspect": round(
+                (capacity.shape.aspect if capacity is not None and capacity.shape else 0.0) or 0.0,
+                2,
+            ),
+        },
+    )
 
 
 def main_ending(state: Built, feature: Feature, item: ItemFacts) -> int | None:
@@ -152,7 +193,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
     style = state.style
     main_ending(state, feature, item)
     section = lede(style, SECTION_LEAD)
-    name = head_name(style, section, item)
+    name = opener_head_name(state, feature, item) or head_name(style, section, item)
     if name != section.head_block:
         held = set(state.paired)
         leftovers = _stream_of(state, feature, item, notes, card=None, notes_first=True, body=False)
@@ -223,7 +264,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
                 stock=section.starts_page,
                 stream=section.stream,
                 head_below_px=state.style.tokens.spacing_px[2],
-                finding=exhibit.reason(),
+                finding=opener_reason(state, feature, item) or exhibit.reason(),
             )
         )
         return
@@ -270,6 +311,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             stock=section.starts_page,
             stream=section.stream,
             head_below_px=style.tokens.spacing_px[2],
+            finding=opener_reason(state, feature, item),
         )
     )
 
@@ -300,7 +342,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             state.cuts,
             item,
             exhibit,
-            block_name=head_name(style, section, item),
+            block_name=opener_head_name(state, feature, item) or head_name(style, section, item),
             width_px=state.frame_width,
             gutter_px=state.gutter_px,
             scale=state.scale,
@@ -336,7 +378,8 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             label=str(length_label(style, item, state.plan.ledger)),
             stream=section.stream,
             head_below_px=style.tokens.spacing_px[2],
-            finding=exhibit.reason() if exhibit is not None else None,
+            finding=opener_reason(state, feature, item)
+            or (exhibit.reason() if exhibit is not None else None),
         )
     )
 
