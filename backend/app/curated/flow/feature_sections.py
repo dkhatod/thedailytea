@@ -19,6 +19,7 @@ from dataclasses import replace
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
 from .block_layout import height_of, render
@@ -90,18 +91,25 @@ def _column_figure(state: Built, item: ItemFacts) -> list[Item]:
     from app.curated.contracts.facts import BodyBlock
 
     picture = item.picture
-    if picture is None:
+    if picture is None or of(picture).affordance.refusal is not None:
+        # A picture the facts refused (a missing file) draws nothing: no figure, no gap.
         return []
     block = BodyBlock(kind="image", picture=picture, text="")
-    figure = _image_item(
-        state.style,
-        block,
-        0,
-        item,
-        state.cuts,
-        state.column_width,
-        state.type_scale,
-    )
+    try:
+        figure = _image_item(
+            state.style,
+            block,
+            0,
+            item,
+            state.cuts,
+            state.column_width,
+            state.type_scale,
+        )
+    except (FlowError, IndexError):
+        # A block that renders no picture prints no figure rather than refusing the paper.
+        return []
+    if not any(part.type == "picture" for part in figure.parts):
+        return []
     return [figure, gap(state.style.tokens.spacing_px[0])]
 
 
