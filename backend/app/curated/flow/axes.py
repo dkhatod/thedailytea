@@ -107,13 +107,17 @@ def _source(
             if variant.axis == axis.name
         )
     if axis.source == "cover_layout":
+        # The editor's rank binds (D36, set 21 §3b). Only the strongest admissible cover is
+        # offered, so a weaker one never replaces a stronger for a cheaper page: the chooser
+        # names the cover and the fit law decides whether it prints -- inside its own family
+        # (its type steps, its compact block), never by demoting the day to a lesser cover.
         return tuple(
             replace(
                 incumbent,
                 cover=choice.layout.name,
                 reasons=(*without_cover(incumbent.reasons), choice.reason),
             )
-            for choice in covers_for(incumbent.plan, facts, lead_family(style), style)
+            for choice in covers_for(incumbent.plan, facts, lead_family(style), style)[:1]
             if choice.layout.name != incumbent.cover
         )
     if axis.source == "treatment" and axis.domain == "score":

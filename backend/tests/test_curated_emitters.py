@@ -157,6 +157,43 @@ def test_a_narrow_family_falls_back_to_the_days_own_covers() -> None:
     assert {choice.reason.params["family"] for choice in choices} == {"cover"}
 
 
+def test_the_cover_axis_offers_only_the_cover_the_rank_chose() -> None:
+    """D36 and set 21 §3b: the editor's rank binds the printed cover.
+
+    The chooser ranks every admissible cover; the fit search was free to print a weaker one
+    for a cheaper page, which is how 11-30 and 12-01 named the picture lead and printed the
+    contents cover. The axis now offers the strongest admissible cover alone, so the day cannot
+    be demoted to a lesser cover by the search: a cover that cannot fit still falls back inside
+    its own family (its type steps, its compact block). With the fit law landed (d9da2049) this
+    changes no page of the four real nights -- page one is byte-identical -- and it makes the
+    rank the answer rather than the search's preference.
+    """
+    from dataclasses import replace as dataclass_replace
+
+    from app.curated.contracts.style import AxisSpec
+    from app.curated.flow.axes import _source
+    from app.curated.flow.choices import Candidate
+
+    style = load_style()
+    plan, pool = _named_day("quiet-2026-11-10")
+    facts = {item.item_id: item for item in pool}
+    axis = AxisSpec(name="cover", source="cover_layout", reader="cover", slot=9)
+    offered = _source(
+        axis,
+        variants=(),
+        incumbent=Candidate({}, {}, {}, plan),
+        facts=facts,
+        style=style,
+    )
+    assert len(offered) <= 1, [one.cover for one in offered]
+    _, _, _, covers_for = _emitters()
+    ranked = covers_for(plan, facts, None, style)[0].layout.name
+    assert [one.cover for one in offered] == [ranked]
+    # A plan whose cover the incumbent already states offers no trial at all.
+    settled = dataclass_replace(Candidate({}, {}, {}, plan), cover=ranked)
+    assert _source(axis, variants=(), incumbent=settled, facts=facts, style=style) == ()
+
+
 def test_a_picture_that_passes_its_floor_takes_the_cover_from_the_briefing() -> None:
     """D36/ruling 2: heavy-14 admits both covers; the lead picture wins and says so."""
     _, _, _, covers_for = _emitters()
