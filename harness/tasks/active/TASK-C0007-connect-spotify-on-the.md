@@ -28,6 +28,9 @@ Spotify link now says to connect an account.
 - Showing which connection a source row belongs to.
 
 ## Definition
+- **Assumptions and readings:** The card lives on the Sources page, and the setup page points there. The browser goes only
+  to `accounts.spotify.com`.
+- **Questions asked:** none needed. The card's states are ADR-0111 decision 8, which the owner approved.
 - **Beyond the ask:** the browser is only ever sent to `accounts.spotify.com`
   (the Connect action refuses any other address the API returns). The callback
   puts no code, state or token in the address it redirects to, and a return
