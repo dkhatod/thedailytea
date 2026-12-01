@@ -466,7 +466,8 @@
     "lead_desks": [
       "news",
       "long_reads",
-      "watching"
+      "watching",
+      "youtube"
     ],
     "cast_rows": 4,
     "cast_picture": true,

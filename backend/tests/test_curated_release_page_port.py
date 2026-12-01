@@ -468,7 +468,18 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     from tests.test_curated_anime_look import TITLE, _entries
 
     rows = tuple(entry.model_copy(update={"picture": None}) for entry in _entries())
-    item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
+    # The rows are AniList episodes, so the item claims as the adapter states it: `episode`,
+    # with a series and an episode number (B1a: `video` is the YouTube room).
+    item = facts(
+        "i1",
+        kind="episode",
+        title=TITLE,
+        minutes=10,
+        picture=False,
+        series=TITLE,
+        series_id="anilist:195516",
+        episode=9,
+    )
     item = item.model_copy(update={"shape": "programme", "entries": rows, "lead_colour": "#e4a128"})
     editorial = make_plan(
         edition(item, source_desks={"src1": "watching"}),
@@ -476,7 +487,14 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
         style=STYLE,
     )
     plans = compose_plans(style=STYLE, editorial=editorial, facts={"i1": item}, frames=("a4",))
-    primitives = plans.page_plans["a4"].pages[0].primitives
+    # The desk draws its own sheet; the paper keeps the cover (G17), so the band art stands on
+    # the sheet, not on page 1.
+    sheet = next(
+        page
+        for page in plans.page_plans["a4"].pages
+        if any((one.group_id or "").startswith("franchise:") for one in page.primitives)
+    )
+    primitives = sheet.primitives
     hero = [
         primitive
         for primitive in primitives

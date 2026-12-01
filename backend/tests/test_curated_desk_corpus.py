@@ -25,10 +25,13 @@ def test_every_day_is_partitioned_and_fits(name, day, pool, preset) -> None:
     )
     plan = edit(edition)
     assert Counter(_placed(plan)) == Counter(item.item_id for item in pool)
+    # B1a (manager, 1 Dec): Watching is two rooms — Anime (`episode`) and YouTube
+    # (`video`) — so the seats are seven, and the two rooms stand side by side.
     assert [desk.desk_id for desk in plan.desks] == [
         "news",
         "local",
         "watching",
+        "youtube",
         "listening",
         "long_reads",
         "more",

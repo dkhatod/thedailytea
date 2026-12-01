@@ -151,14 +151,26 @@ def test_one_and_thirteen_shows_draw_different_structures() -> None:
 
 
 def test_the_folio_states_the_pages_the_frame_really_printed() -> None:
-    """A folio that lies about the page count is printed furniture with false facts."""
+    """A folio that lies about the page count is printed furniture with false facts.
+
+    B1a: the frame is the paper's cover, then the desk's own sheets, then the back cover
+    (G17), so the desk's folios count the sheets and the cover's foot counts the paper.
+    """
     plans = _compose(13)
     for frame_id, plan in plans.page_plans.items():
-        folios = [p for p in _primitives(plans, frame_id) if p.role == "folio"]
-        assert len(folios) == len(plan.pages)
-        for index, folio in enumerate(folios, start=1):
-            assert folio.lines[0].text.startswith("The Daily Tea")
-            assert f"Watching · Anime · {index} / {len(plan.pages)}" in folio.lines[0].text
+        sheets = [page for page in plan.pages if page.desk]
+        assert sheets, frame_id
+        for index, page in enumerate(sheets, start=1):
+            folios = [part for part in page.primitives if part.role == "folio"]
+            assert len(folios) == 1, (frame_id, page.n, len(folios))
+            line = " ".join(text.text for text in folios[0].lines)
+            assert line.startswith("The Daily Tea")
+            assert f"Watching · Anime · {index} / {len(sheets)}" in line, line
+        # The cover's foot is the paper's own: its name and its page.
+        cover = plan.pages[0]
+        assert cover.role == "cover", (frame_id, cover.n, cover.role)
+        said = [text.text for part in cover.primitives for text in part.lines or ()]
+        assert "THE DAILY TEA" in said and "1" in said, said
 
 
 def test_a_shape_with_routes_but_no_match_states_the_fallback() -> None:

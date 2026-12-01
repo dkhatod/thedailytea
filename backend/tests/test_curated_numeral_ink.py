@@ -260,7 +260,13 @@ def test_every_printed_numeral_and_masthead_shows_ink_on_a_stock_page() -> None:
     page_palette = palette_for_look(STYLE, look)
     plans = _compose()
     for frame in ("a4", "phone"):
-        page = plans.page_plans[frame].pages[0]
+        # The desk's own sheet (found by its franchise band) is the page on the watch plane;
+        # the paper's cover comes first and carries its own paper-tone furniture (G17).
+        page = next(
+            one
+            for one in plans.page_plans[frame].pages
+            if any((part.group_id or "").startswith("franchise:") for part in one.primitives)
+        )
         marks = [one for one in page.primitives if one.role in ("numeral", "masthead")]
         assert marks, frame
         for one in marks:

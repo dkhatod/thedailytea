@@ -223,10 +223,13 @@ def test_the_next_article_s_own_head_is_the_last_printable_form() -> None:
 
 
 def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
-    """The page's ink past its content foot, with margin furniture excluded.
+    """The page's words and rules past its content foot, furniture and art aside.
 
-    The folio and the running head are the frame's furniture: they stand in the margins by
-    design. A cover is a furniture page, not the flow this invariant governs.
+    The credit and the folio stand in the bottom margin by design (the shape's box reserves
+    `credit_room_px` above the folio; `flow/continuation.FURNITURE` names both), and a picture
+    or the stock field may bleed to the trim (art-direction §1: a picture crosses anything).
+    What must not happen is body ink — words and rules — crossing the content foot, or any
+    primitive leaving the paper. A cover is a furniture page, not the flow this governs.
     """
     if page.get("role") != "body":
         return []
@@ -234,7 +237,8 @@ def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
     return [
         (part["role"], part["y_px"] + part["h_px"] - bottom)
         for part in page["primitives"]
-        if part.get("role") != "folio"
+        if part.get("role") not in ("folio", "credit", "ground")
+        and part.get("type") != "picture"
         and part.get("group_id") != RUNNING_HEAD_GROUP
         and part["y_px"] + part["h_px"] > bottom
     ]

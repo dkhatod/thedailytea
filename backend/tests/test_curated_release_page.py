@@ -188,9 +188,14 @@ def test_the_numeral_and_its_art_come_from_the_same_band() -> None:
     from tests.test_curated_anime_look import _compose
 
     plans = _compose()
-    primitives = [
-        primitive for page in plans.page_plans["a4"].pages[:1] for primitive in page.primitives
-    ]
+    # A desk draws its own sheet and the paper keeps the cover (G17), so the sheet is the first
+    # page a franchise band stands on, not the first page of the frame.
+    sheet = next(
+        page
+        for page in plans.page_plans["a4"].pages
+        if any((one.group_id or "").startswith("franchise:") for one in page.primitives)
+    )
+    primitives = list(sheet.primitives)
     numeral = next(primitive for primitive in primitives if primitive.role == "numeral")
     # The page shape marks the lead's title with its franchise; the numeral must name the
     # same one, and borrow that show's own art — never a neighbour's.
@@ -223,7 +228,12 @@ def test_the_watching_title_prints_on_the_dark_plane() -> None:
 
     plans = _compose()
     for frame in plans.page_plans:
-        primitives = plans.page_plans[frame].pages[0].primitives
-        titles = [one for one in primitives if one.role == "title" and one.slot == "lead"]
+        # The desk's own sheet, found by the franchise band it prints (G17: the cover comes first).
+        sheet = next(
+            page
+            for page in plans.page_plans[frame].pages
+            if any((one.group_id or "").startswith("franchise:") for one in page.primitives)
+        )
+        titles = [one for one in sheet.primitives if one.role == "title" and one.slot == "lead"]
         assert titles, f"{frame}: no printed lead title"
         assert any("Apothecary" in line.text for one in titles for line in one.lines or ())

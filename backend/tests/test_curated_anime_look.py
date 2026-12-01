@@ -74,7 +74,19 @@ def _entries() -> tuple[Entry, ...]:
 
 
 def _compose() -> Any:
-    item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
+    # B1a's desk split: `episode` claims the Anime room, `video` claims YouTube. The adapter
+    # makes an AniList airing row an `episode` item (facts/adapters/anilist.py:111), so the
+    # fixture states the series and the episode the real pair carries.
+    item = facts(
+        "i1",
+        kind="episode",
+        title=TITLE,
+        minutes=10,
+        picture=False,
+        series=TITLE,
+        series_id=f"anilist:{PARENT}",
+        episode=9,
+    )
     item = item.model_copy(
         update={
             "shape": "programme",
