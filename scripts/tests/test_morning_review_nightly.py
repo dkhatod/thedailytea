@@ -60,3 +60,36 @@ def test_no_status_means_no_line_rather_than_a_clean_one() -> None:
     """An older page keeps its own silence instead of borrowing a success from nowhere."""
     assert nightly.line(None) == ""
     assert nightly.line({}) == ""
+
+
+def test_a_stale_measured_corpus_is_reported_with_both_shapes() -> None:
+    """A day measured under an earlier shape prints unmeasured; the page must say why (NR1c)."""
+    line = nightly.line(
+        {
+            "measure": {
+                "ok": True,
+                "pictures": 10,
+                "requests": 24,
+                "seconds": 2.8,
+                "stale": {
+                    "kind": "measured",
+                    "code": "measured.stale",
+                    "params": {
+                        "day": "day-2026-12-01",
+                        "overlay_digest": "65f4da8da54c",
+                        "code_digest": "9ed1b0c1027d",
+                    },
+                },
+            }
+        }
+    )
+    assert "measured corpus is stale" in line
+    assert "day-2026-12-01 was measured under 65f4da8da54c" in line
+    assert "this build measures under 9ed1b0c1027d" in line
+    assert "`unmeasured`" in line
+
+
+def test_a_fresh_overlay_is_not_reported_as_stale() -> None:
+    """The positive control: a page that read its own shape says nothing about drift."""
+    line = nightly.line({"measure": {"ok": True, "pictures": 3, "requests": 4, "seconds": 1.0}})
+    assert "stale" not in line

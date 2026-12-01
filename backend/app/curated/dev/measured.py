@@ -51,6 +51,47 @@ def named(name: str, shape: str | None = None) -> str:
 #: The picture lane's name: `<day>-<content digest>.json`. Nothing else is an overlay of a day.
 _LEGACY = re.compile(r"^(?P<stem>.+)-(?P<digest>[0-9a-f]{12})\.json$")
 
+#: This module's own name: `<day>@<shape>.json`, the shape stated after the at-sign.
+_STAMPED = re.compile(r"^(?P<stem>.+)@(?P<digest>[0-9a-f]{12})\.json$")
+
+#: The reason a stale overlay is stated under, when the census or the judge reports the drift.
+STALE = "measured.stale"
+
+
+def _shape_of(path: Path) -> str | None:
+    """The shape a file's name states, or `None` for a name that states none."""
+    match = _STAMPED.match(path.name) or _LEGACY.match(path.name)
+    return match.group("digest") if match else None
+
+
+def stale(directory: Path, name: str) -> dict[str, Any] | None:
+    """State, as a structured reason, that this build reads no overlay of its own shape.
+
+    Rule 1 makes a shape mismatch a miss, and a miss that says nothing is the defect (NR1c):
+    every picture quietly prints unmeasured and no page admits it. The reason names the day,
+    the newest shape on disk for it and the shape this build measures under, so a reader sees
+    the drift. `None` when this build reads its own shape, or no other shape exists at all.
+    """
+    if (directory / named(name)).is_file():
+        return None
+    stem = Path(name).name.removesuffix(".json")
+    candidates = [*directory.glob(f"{stem}@*.json"), *directory.glob(f"{stem}-*.json")]
+    found = [
+        path for path in candidates if path.is_file() and _shape_of(path) not in (None, digest())
+    ]
+    if not found:
+        return None
+    newest = max(found, key=lambda one: one.stat().st_mtime)
+    return {
+        "kind": "facts",
+        "code": STALE,
+        "params": {
+            "day": stem,
+            "overlay_digest": _shape_of(newest),
+            "code_digest": digest(),
+        },
+    }
+
 
 def _is_overlay_of(path: Path, plain: str, stem: str) -> bool:
     """Whether a legacy file is this day's overlay: the plain name, or the stem and a digest."""

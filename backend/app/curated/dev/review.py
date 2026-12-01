@@ -47,7 +47,11 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_facts, bundle_snapshot
-from app.curated.dev import measured as measured_overlay
+from app.curated.dev.day_source import (  # noqa: F401 - `measured_state` is the station's own surface
+    MEASURED,
+    measured_day,
+    measured_state,
+)
 from app.curated.dev.desk_provenance import (
     day_source_desks,
     unstated_reason,
@@ -86,9 +90,7 @@ REFETCHED = ROOT / "harness-local" / "corpus" / "refetched"
 #: Measured copies of the captured days: a capture predates ingest's picture desk, so this
 #: directory holds the same days after a run measured their pictures (`contrast`, the file's
 #: own size). `TDT_MEASURED_CORPUS` points somewhere else. Untracked, and possibly absent.
-MEASURED = Path(
-    os.environ.get("TDT_MEASURED_CORPUS") or ROOT / "harness-local" / "corpus" / "measured"
-)
+#: The day file's own reader lives in `dev/day_source.py` (one responsibility).
 
 #: The owner's answer key, when he has saved one.
 ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"
@@ -165,6 +167,7 @@ def bundle_of(
     answer: Mapping[str, Any] | None = None,
     source_desks: Mapping[str, str] | None = None,
     desks_stated: bool = True,
+    measured_reason: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One edition, composed in every frame the style declares, as the route reads it.
 
@@ -191,6 +194,7 @@ def bundle_of(
         "source_desks_stated": desks_stated,
         "label": plan.label,
         "date": plan.date.isoformat(),
+        "measured": dict(measured_reason) if measured_reason is not None else None,
         "inputs": plan.inputs.model_dump(mode="json"),
         "reason_text": {
             code: {"says": text.says, "control": text.control}
@@ -262,10 +266,16 @@ def index_of(bundles: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
                 },
                 "refusal": _first_refusal(bundle),
                 "badness": bundle["badness"],
+                "measured": bundle.get("measured"),
                 "findings": len(bundle["findings"]),
                 "critic": bundle["critic"]["status"],
             }
             for bundle in sorted(bundles.values(), key=lambda entry: entry["edition_id"])
+        ],
+        "measured_stale": [
+            bundle["measured"]
+            for bundle in sorted(bundles.values(), key=lambda entry: entry["edition_id"])
+            if bundle.get("measured")
         ],
     }
 
@@ -531,37 +541,6 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]
         ),
         paths=(CORPUS, REFETCHED, MEASURED),
         house_style_hash=style_hash(load_style()),
-    )
-
-
-def measured_day(path: Path, measured: Path | None = None) -> Path:
-    """The measured copy of a captured day when this build can read one, else the capture.
-
-    The pinned captures under `harness-local/corpus/real/` are not rewritten (the standing
-    trap): a run that measures a day writes an overlay beside it, named for the shape it was
-    measured under (`dev.measured`), and the build prefers it, so the page composes from facts
-    that state what its pictures are.
-
-    A file this build cannot read is a **miss, not a crash** (manager ruling, 1 Dec 2026): an
-    overlay from another shape leaves the day unmeasured. `_day_document` is the test — a day
-    states a name and a list of items, and anything else is not one.
-    """
-    found = measured_overlay.overlay(measured if measured is not None else MEASURED, path.name)
-    if found is None:
-        return path
-    return found if _day_document(found) else path
-
-
-def _day_document(path: Path) -> bool:
-    """Whether a stored overlay is a day this build can pour; a shape it cannot read is no."""
-    try:
-        document = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return False
-    return (
-        isinstance(document, dict)
-        and isinstance(document.get("name"), str)
-        and isinstance(document.get("items"), list)
     )
 
 

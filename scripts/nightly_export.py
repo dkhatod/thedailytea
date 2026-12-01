@@ -443,6 +443,7 @@ def measure_printed(
         "requests": int(stated.get("requests") or 0),
         "seconds": float(stated.get("seconds") or _elapsed(started)),
         "overlay": str(stated.get("overlay") or ""),
+        "stale": stated.get("stale") or None,
     }
 
 

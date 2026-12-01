@@ -55,7 +55,23 @@ def line(status: Mapping[str, Any] | None) -> str:
     composed = _field(status, "compose").get("passes")
     if composed:
         parts.append(f"{composed} compose(s).")
+    stale = measure.get("stale")
+    if isinstance(stale, Mapping):
+        parts.append(_stale_line(stale))
     return " ".join(parts)
+
+
+def _stale_line(reason: Mapping[str, Any]) -> str:
+    """The drift this build hid: a day measured under an earlier shape, in the reader's words."""
+    params = reason.get("params")
+    stated = params if isinstance(params, Mapping) else {}
+    day = str(stated.get("day") or "a day")
+    found = str(stated.get("overlay_digest") or "an earlier shape")
+    wanted = str(stated.get("code_digest") or "this shape")
+    return (
+        f"The measured corpus is stale: {day} was measured under {found}, this build measures "
+        f"under {wanted}, so its pictures print `unmeasured`."
+    )
 
 
 def _seconds(value: object) -> str:

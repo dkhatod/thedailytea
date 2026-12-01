@@ -121,6 +121,60 @@ def test_a_measured_day_prefers_its_own_shape_and_falls_back_to_the_capture(
     assert review.measured_day(capture, measured_dir) == capture, "no overlay, the capture itself"
 
 
+def test_a_stale_overlay_is_stated_with_both_shapes(tmp_path: Path) -> None:
+    """The corpus's overlaid days are named for an old digest; that miss must be loud (NR1c)."""
+    (tmp_path / "day-1@00000000aaaa.json").write_text(json.dumps({"name": "day-1", "items": []}))
+    reason = measured.stale(tmp_path, "day-1.json")
+    assert reason is not None, "an overlay from another shape is a miss, and a miss is stated"
+    assert reason["kind"] == "facts"
+    assert reason["code"] == "measured.stale"
+    assert reason["params"] == {
+        "day": "day-1",
+        "overlay_digest": "00000000aaaa",
+        "code_digest": measured.digest(),
+    }
+    assert measured.overlay(tmp_path, "day-1.json") is None, "the reader still misses it"
+
+
+def test_a_pre_digest_overlay_from_another_shape_is_stale_too(tmp_path: Path) -> None:
+    """The picture lane's `-<digest>.json` name is evidence, not this build's measurement."""
+    (tmp_path / "day-1-bbbbbbbbbbbb.json").write_text(json.dumps({"name": "day-1", "items": []}))
+    reason = measured.stale(tmp_path, "day-1.json")
+    assert reason is not None
+    assert reason["params"]["overlay_digest"] == "bbbbbbbbbbbb"
+
+
+def test_an_overlay_of_this_shape_is_not_stale(tmp_path: Path) -> None:
+    """The positive control: the rule must not cry stale over a file this build reads."""
+    measured.write(tmp_path, "day-1.json", {"name": "day-1", "items": []})
+    assert measured.stale(tmp_path, "day-1.json") is None
+    assert measured.stale(tmp_path, "day-2.json") is None, "no overlay at all is not stale"
+
+
+def test_the_station_states_the_stale_day_in_its_index(tmp_path: Path) -> None:
+    """The census carries the reason where the owner reads it, not only in a log."""
+    (tmp_path / "day-1@00000000aaaa.json").write_text(json.dumps({"name": "day-1", "items": []}))
+    state = review.measured_state(tmp_path / "day-1.json", tmp_path)
+    assert state is not None and state["code"] == "measured.stale"
+    index = review.index_of(
+        {
+            "day-1": {
+                "edition_id": "day-1",
+                "label": "News",
+                "date": "2026-12-01",
+                "kind": "real",
+                "frames": [],
+                "badness": None,
+                "measured": state,
+                "findings": [],
+                "critic": {"status": "ok"},
+            }
+        }
+    )
+    assert index["measured_stale"] == [state]
+    assert index["editions"][0]["measured"] == state
+
+
 def test_the_measure_tool_writes_the_shape_named_overlay(tmp_path: Path) -> None:
     """One writer, one name: the tool and the reader agree through `measured.py`."""
     import importlib.util

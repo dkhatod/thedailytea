@@ -95,6 +95,8 @@ def cached_bundle(
     from app.curated.dev.review import bundle_of
 
     def compose_bundle() -> dict[str, Any]:
+        from app.curated.dev import measured as measured_overlay
+
         desks, stated = desks_of(name) if desks_of is not None else (None, True)
         return bundle_of(
             kind="real",
@@ -105,6 +107,7 @@ def cached_bundle(
             answer=answers.get(name),
             source_desks=desks,
             desks_stated=stated,
+            measured_reason=measured_overlay.stale(measured, f"{day}.json"),
         )
 
     helper = _compose_days()

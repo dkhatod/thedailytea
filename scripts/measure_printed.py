@@ -53,13 +53,19 @@ PICTURES_PER_ITEM = 1
 
 @dataclass(frozen=True)
 class Measured:
-    """What one run measured, and where it said so."""
+    """What one run measured, and where it said so.
+
+    `stale` states the overlay this build missed before it measured (a day another shape wrote),
+    so a caller can say the first pass printed unmeasured instead of leaving it unsaid. It is
+    `None` when the build read its own shape, or measured a day no other shape had touched.
+    """
 
     day: str
     pictures: int
     requests: int
     seconds: float
     target: Path
+    stale: dict[str, Any] | None = None
 
 
 def already_measured(path: Path, wanted: Iterable[str]) -> bool:
@@ -141,6 +147,7 @@ def measure_day(
     existing = measured.overlay(Path(out), source.name)
     if existing is not None and already_measured(existing, wanted):
         return Measured(day, len(wanted), 0, 0.0, existing)
+    stale = measured.stale(Path(out), source.name)
     slim, stats = asyncio.run(
         corpus_measure.measure_day(
             only_items(whole, wanted),
@@ -156,7 +163,9 @@ def measure_day(
     # The morning owns its own day's measurement: a second pass under the same shape replaces the
     # file this job wrote. A lane measuring the same day under a new shape keeps its own name.
     target = measured.write(Path(out), source.name, document, replace=replace)
-    return Measured(day, len(wanted), int(stats["requests"]), float(stats["seconds"]), target)
+    return Measured(
+        day, len(wanted), int(stats["requests"]), float(stats["seconds"]), target, stale
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -211,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
                     "requests": done.requests,
                     "seconds": round(done.seconds, 1),
                     "overlay": done.target.name,
+                    "stale": done.stale,
                 }
             )
         )
@@ -218,6 +228,12 @@ def main(argv: list[str] | None = None) -> int:
         f"{done.day}: {done.pictures} printed picture(s) measured in "
         f"{done.requests} request(s), {done.seconds:.1f}s -> {done.target.name}"
     )
+    if done.stale:
+        print(
+            f"  stale overlay: {done.stale['params']['day']} was measured under "
+            f"{done.stale['params']['overlay_digest']}, this build measures under "
+            f"{done.stale['params']['code_digest']}"
+        )
     return 0
 
 
