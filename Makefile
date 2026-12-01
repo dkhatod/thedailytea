@@ -43,7 +43,12 @@ verify-docs:
 # future lane cannot change the diff or verdict boundary unnoticed.
 export REEL_TESTS := scripts/edition_reel/tests
 
-verify-fast:
+# The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
+# shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
+warm-compose:
+	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
+
+verify-fast: warm-compose
 	uv run ruff check .
 	uv run ruff format --check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
@@ -73,7 +78,7 @@ reel-tests:
 # every failure. One line per test file, and a nonzero exit when anything failed.
 CHUNKS ?= 4
 .PHONY: verify-tally
-verify-tally:
+verify-tally: warm-compose
 	uv run python scripts/verify_tally.py --chunks $(CHUNKS)
 
 verify-full: verify-fast

@@ -4,6 +4,11 @@ The owner's decision of 16 November (plan §8.0): the paper prints its desks in 
 order, a desk never moves because the day is busy, and a desk with nothing new takes one
 contents line and no page. These tests read the composed page plan, not the sections alone, so
 a red says what a reader would see.
+
+Slow, measured 30 November: each test composes a captured day's desks from scratch rather than
+reading the station's cached bundles, and one file costs over 420 s at 1.8 GB with the compose
+cache warm (memguard killed it). It runs under `make verify-full` until its fixtures read the
+cache (`real_cache.build_real_bundles`), which is the shared road every other reader takes.
 """
 
 from __future__ import annotations
@@ -26,6 +31,8 @@ from app.curated.flow.sections import build
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
+
+pytestmark = pytest.mark.slow
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)

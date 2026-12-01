@@ -58,15 +58,16 @@ def run(chunk: Sequence[str], index: int) -> Path:
     return report
 
 
-def tally(report: Path) -> dict[str, list[int]]:
-    """`path -> [passed, failed]`, read from one JUnit file."""
-    counts: dict[str, list[int]] = {}
+def tally(report: Path) -> dict[str, list[float]]:
+    """`path -> [passed, failed, seconds]`, read from one JUnit file."""
+    counts: dict[str, list[float]] = {}
     if not report.is_file():
         return counts
     # Our own pytest wrote this file a moment ago; it is not untrusted input.
     for case in ET.parse(report).iter("testcase"):  # noqa: S314
         name = case.get("classname", "").replace(".", "/") + ".py"
-        line = counts.setdefault(name, [0, 0])
+        line = counts.setdefault(name, [0, 0, 0.0])
+        line[2] += float(case.get("time") or 0.0)
         if any(child.tag in ("failure", "error") for child in case):
             line[1] += 1
         elif not any(child.tag == "skipped" for child in case):
@@ -84,13 +85,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     OUT.mkdir(parents=True, exist_ok=True)
     size = -(-len(files) // max(args.chunks, 1))
-    totals = [0, 0]
+    totals = [0, 0, 0.0]
     for index, chunk in enumerate(chunks(files, size)):
-        for name, (passed, failed) in sorted(tally(run(chunk, index)).items()):
-            print(f"{passed:5d} pass {failed:4d} fail  {name}")
+        for name, (passed, failed, seconds) in sorted(
+            tally(run(chunk, index)).items(), key=lambda pair: -pair[1][2]
+        ):
+            print(f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {name}")
             totals[0] += passed
             totals[1] += failed
-    print(f"{totals[0]:5d} pass {totals[1]:4d} fail  TOTAL ({len(files)} files)")
+            totals[2] += seconds
+    print(
+        f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  TOTAL ({len(files)} files)"
+    )
     return 0 if totals[1] == 0 else 1
 
 
