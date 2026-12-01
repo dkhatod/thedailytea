@@ -1,6 +1,6 @@
 # ADR-0112: The News shapes are seven primitives, and every one is a fact plus a style row
 
-- **Status:** proposed
+- **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D44). Built in B2 after page-shapes B1b/B1c land.
 - **Date:** 2026-12-01
 - **Deciders:** owner, art director, page-shapes (flow owner), picture-sourcing (facts owner),
   News N2 study
@@ -173,3 +173,16 @@ one story and not a list.
   circled frame; Life's photo essay (dominant plate + supporting frames + a caption a photo editor
   wrote); the newspaper broadsheet front (one dominant, a rail of one-line briefs, a hairline rule
   per row)
+
+## Decisions on the open questions (manager, 1 December 2026, D44)
+1. The circled frame is an editorial pick (`story_axis_end`), stated as a typed fact in the plan. When the editor states no pick,
+   the sheet rings no frame; it never falls back to `largest_printed`.
+2. A contact sheet over mixed aspects uses equal cells, and each picture is fitted whole. The stock strip in a cell reads as the
+   film rebate of a real contact sheet. No cell crops a journalism subject.
+3. A caption must describe what its frame shows. When the caption names a subject that the frame does not show
+   (`plate.subject_absent`), the plate does not take the caption's lead position.
+4. A soft feature may hold the photo essay. The reason states the kind: `essay.placed {kind: "feature"}`.
+5. The band grids need not share one base grid. The frame's grid is the house hand; a band's grid is the shape's own voice,
+   and its edges are checked against the frame.
+6. A callout prints only a fact that the reader would quote: a number from the story's own words, never a count of our own
+   assets ("35 pictures in this story" is not a callout).

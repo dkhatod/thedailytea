@@ -1,6 +1,6 @@
 # ADR-0111: A grid is a row on the region, and the pour reads it
 
-- **Status:** proposed
+- **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D44). Built in B2 after page-shapes B1b/B1c land.
 - **Date:** 2026-12-01
 - **Deciders:** owner, art director, page-shapes (flow owner), News N2 study
 - **Related:** `docs/art-direction.md` §1 (the house hand), §6 (the page is a structure),
