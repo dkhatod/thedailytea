@@ -765,6 +765,10 @@
     "movements.interrupted": {
       "says": "Another movement's page stands inside the {flag} movement.",
       "control": "A dark-stock run is one movement (art-direction §4)."
+    },
+    "desk.listing": {
+      "says": "The next {days} days hold {printed} of the {claimed} dates this desk states, each under its own day.",
+      "control": "The format lists the days its listing_days reaches."
     }
   },
   "options": [

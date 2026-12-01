@@ -13,12 +13,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import ItemFacts, has_still
-from app.curated.contracts.form_route import resolve_fact
+from app.curated.contracts.form_route import resolve_fact, stated_instant
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -342,6 +342,21 @@ def returned_rows(
     ]
 
 
+def listed(
+    style: Style,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+) -> list[tuple[str, list[str]]]:
+    """A listing desk's rows as the days its format states, one group per day, earliest first.
+
+    A day is a page's own unit: the pour keeps a section's head with the rows under it, so a
+    group that begins a section can never print its head alone at a page's foot. The groups come
+    from the format's own fact (`group_by`), never from a format's name.
+    """
+    return _grouped(style, format_spec(style, desk), facts, [("", list(ids))])
+
+
 def _grouped(
     style: Style,
     spec: FormatSpec,
@@ -357,13 +372,16 @@ def _grouped(
     if spec.group_by is None:
         return [(label, list(ids)) for label, ids in groups]
     keyed = [(facts[item_id], item_id) for item_id in order]
+    fact = spec.group_by
 
     def when(pair: tuple[ItemFacts, str]) -> tuple[int, datetime]:
-        value = resolve_fact(spec.group_by or "", [pair[0]], tuple(pair[0].entries))
-        if value is None:
+        # A stated instant is read on the clock its source gave it (`facts.when`'s zone), so a
+        # day head is the event's own day: the day the reader would stand in the queue.
+        moment = stated_instant(fact, pair[0])
+        if moment is not None:
+            return (0, moment)
+        if resolve_fact(fact, [pair[0]], tuple(pair[0].entries)) is None:
             return (1, _NO_DATE)
-        if isinstance(value, datetime):
-            return (0, value)
         # A value that is not a time (a channel, a tag) groups in the order the plan already
         # gave it: the strongest rows keep the page's first group, as the reading order reads.
         return (0, _NO_DATE)
@@ -372,7 +390,12 @@ def _grouped(
     out: list[tuple[str, list[str]]] = []
     current: object = object()
     for item, item_id in keyed:
-        value = resolve_fact(spec.group_by, [item], tuple(item.entries))
+        stated = stated_instant(fact, item)
+        value = stated if stated is not None else resolve_fact(fact, [item], tuple(item.entries))
+        if stated is not None:
+            # One head a day, so every event of a Tuesday stands under Tuesday, not under its
+            # own hour.
+            value = stated.date()
         if not out or value != current:
             current = value
             out.append((_group_name(style, spec, value), []))
@@ -385,10 +408,14 @@ def _group_name(style: Style, spec: FormatSpec, value: object) -> str:
     if value is None:
         return _label(style, spec.group_label_none or "agenda.no_date", "No date")
     template = _label(style, spec.group_label or "agenda.day", "{weekday} {day} {month}")
-    if not isinstance(value, datetime):
+    if isinstance(value, datetime):
+        day = value.date()
+    elif isinstance(value, date):
+        # A stated instant groups by its own day: the head says the day, not the hour.
+        day = value
+    else:
         # A group key that is a typed record prints its own name ("Vox"), never its fields.
         return str(getattr(value, "name", value))
-    day = value.date()
     return (
         template.replace("{weekday}", day.strftime("%A"))
         .replace("{day}", str(day.day))

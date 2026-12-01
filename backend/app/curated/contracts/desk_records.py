@@ -51,6 +51,12 @@ class FormatSpec(CuratedModel):
     group_label_none: str | None = None
     #: Whether a group's head states how many rows it holds.
     group_count: bool = True
+    #: How far a listing reaches, in days from the edition's own day. A format that states it
+    #: prints its desk's claimed items as a listing of its own: the items whose group fact falls
+    #: from the edition's day to this many days after it, in that fact's own clock, and no other.
+    #: An item outside the window stays in More, where the reader still meets it. Absent, the
+    #: format prints no listing and its items reach the paper only as rundown rows.
+    listing_days: int | None = Field(default=None, ge=1)
     #: Where the desk's row ids land in the plan: its briefs (a briefing) or its rows. The
     #: form states it, so a desk's name never chooses which list its items are read from.
     list_form: Literal["briefs", "rows"] = "rows"

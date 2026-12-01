@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Literal, Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, RootModel, ValidationInfo, model_validator
 
 from .blocks import BodyBlock
 from .common import CODE, CuratedModel, HexColour, InkSource, JsonScalar, Px, Reason, Tone
-from .facts import Entry, ItemFacts
+from .facts import Entry, ItemFacts, When
 from .picture_scale import PictureFit, PictureTreatment
 from .shapes import Shape
 
@@ -461,6 +463,30 @@ def resolve_fact(path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
     if root == "body":
         return [getattr(block, field, None) for block in items[0].body] if items else []
     return None
+
+
+def stated_instant(path: str, item: ItemFacts) -> datetime | None:
+    """The instant a group fact states, on the clock the source states.
+
+    `facts.when` is the typed record, not a bare instant: its `at` is when the source says the
+    event starts and its `zone` is the venue's own clock. A day head prints that clock's day, so
+    "doors at 23:30 in London" stays on its own date wherever the paper is composed. A group
+    fact that states no instant (a channel, a tag) answers None and groups as it is.
+    """
+    value = resolve_fact(path, [item], tuple(item.entries))
+    if isinstance(value, When):
+        return _on_its_own_clock(value)
+    return value if isinstance(value, datetime) else None
+
+
+def _on_its_own_clock(when: When) -> datetime:
+    """The instant read on the zone the source stated, or the instant itself when it named none."""
+    if when.zone is None:
+        return when.at
+    try:
+        return when.at.astimezone(ZoneInfo(when.zone))
+    except (ZoneInfoNotFoundError, ValueError):
+        return when.at
 
 
 def _walk(value: object, steps: Sequence[str]) -> object:

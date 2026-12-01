@@ -3,10 +3,12 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import date, datetime, timedelta
 
 from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
+from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import (
     ALSO_PRINT_LIMIT,
     Counts,
@@ -18,6 +20,7 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.form_route import stated_instant
 from app.curated.contracts.minutes import floor_quarter, printed_words
 from app.curated.contracts.style import Style
 
@@ -45,6 +48,95 @@ from .types import EditError, Edition, Placement
 
 #: The seat ledger's reserved row price; not a desk, never printed as a room share.
 ROW_RESERVE = "_printed_rows"
+
+
+def listing_rows(
+    style: Style,
+    edition: Edition,
+    *,
+    pool: Sequence[ItemFacts],
+    membership: Mapping[str, str],
+    desk_ids: Sequence[str],
+    desk_meta: Mapping[str, tuple[str, str]],
+) -> dict[str, list[str]]:
+    """The items each listing desk prints, in the order its group fact gives them.
+
+    A format that states `listing_days` prints a listing of its own: its desk's claimed items
+    whose group fact falls from the edition's day to that many days after it, on the clock the
+    source states. A listing spends no reading minutes and is not a rundown row, so neither the
+    selector nor the rundown cap chooses it (`capped_rows` sends a day of 60 events to More).
+    An item outside the window, or one that states no time at all, stays in More: the reader
+    still meets it, and the desk's reason states how many did.
+
+    The answer holds only the desks that print a listing, and only when they have rows.
+    """
+    out: dict[str, list[str]] = {}
+    for desk, (_name, fmt) in desk_meta.items():
+        if desk not in desk_ids:
+            continue
+        spec: FormatSpec | None = style.formats.get(fmt)
+        if spec is None or spec.listing_days is None or spec.group_by is None:
+            continue
+        first, after = _listing_window(edition.date, spec.listing_days)
+        timed: list[tuple[datetime, str]] = []
+        for item in pool:
+            if membership.get(item.item_id) != desk:
+                continue
+            moment = stated_instant(spec.group_by, item)
+            if moment is None or not first <= moment.date() < after:
+                continue
+            timed.append((moment, item.item_id))
+        if timed:
+            timed.sort()
+            out[desk] = [item_id for _moment, item_id in timed]
+    return out
+
+
+def _listing_spec(style: Style, meta: tuple[str, str]) -> FormatSpec | None:
+    """The format row a desk prints in, when that format prints a listing of its own."""
+    spec = style.formats.get(meta[1])
+    return spec if spec is not None and spec.listing_days is not None else None
+
+
+def _with_listing(
+    groups: Sequence[RundownGroup],
+    full: Sequence[RundownGroup],
+    listed: Sequence[str],
+) -> list[RundownGroup]:
+    """The rundown with a listing desk's own rows added back to the group their kind reads in.
+
+    The cap cut them (an event earns no reading weight), and the desk prints them in the order
+    its group fact gives, so their place in the rundown's own order costs the page nothing. The
+    plan then states what the paper prints, in the one place it states its rows.
+    """
+    if not listed:
+        return list(groups)
+    place = {item_id: group.group_id for group in full for item_id in group.item_ids}
+    # A listing the cap already kept is a row twice if it is added again: the desk prints it
+    # either way, and the plan states an item once (`EditorialPlan` refuses a double print).
+    kept = {item_id for group in groups for item_id in group.item_ids}
+    added: dict[str, list[str]] = defaultdict(list)
+    for item_id in listed:
+        group_id = place.get(item_id)
+        if group_id is not None and item_id not in kept:
+            added[group_id].append(item_id)
+    out = [
+        RundownGroup(
+            group_id=group.group_id,
+            item_ids=[*group.item_ids, *added.pop(group.group_id, [])],
+            features=list(group.features),
+        )
+        for group in groups
+    ]
+    out.extend(
+        RundownGroup(group_id=group_id, item_ids=ids) for group_id, ids in added.items() if ids
+    )
+    return out
+
+
+def _listing_window(day: date, days: int) -> tuple[date, date]:
+    """The days a listing reaches: the edition's own day, and the day it stops before."""
+    return day, day + timedelta(days=days)
 
 
 def _best_offer(offers: Sequence[tuple[str, Placement]]) -> tuple[str, Placement]:
@@ -347,27 +439,71 @@ def make_desk_plan(
         groups, kept_pool, membership, shares, desk_ids=desk_ids, desk_meta=desk_meta
     )
     by_id = {item.item_id: item for item in edition.pool}
+    # A listing desk prints its own rows (the agenda's week), which neither the selector nor the
+    # rundown cap chose: an event costs no minutes and is not the day's reading, so it earns no
+    # weight and the cap of 18 rows sends all 60 of a live Tuesday to More.
+    listing = listing_rows(
+        style,
+        edition,
+        pool=kept_pool,
+        membership=membership,
+        desk_ids=desk_ids,
+        desk_meta=desk_meta,
+    )
+    listed = [item_id for ids in listing.values() for item_id in ids]
+    groups = _with_listing(groups, full, listed)
+    # A listing desk prints the dates its window holds and no others: an event before the
+    # edition's day, one past the window, or one that states no time at all is a line in More,
+    # where the reader still meets it. Without this, a quiet day lets the rundown keep a past
+    # event and the agenda prints it under a day head of its own.
+    listed_ids = set(listed)
+    listing_desks = {
+        desk for desk, meta in desk_meta.items() if _listing_spec(style, meta) is not None
+    }
+    stray = [
+        item_id
+        for group in groups
+        for item_id in group.item_ids
+        if membership.get(item_id) in listing_desks and item_id not in listed_ids
+    ]
+    if stray:
+        left = set(stray)
+        groups = [
+            group.model_copy(
+                update={"item_ids": [one for one in group.item_ids if one not in left]}
+            )
+            for group in groups
+        ]
+        groups = [group for group in groups if group.item_ids]
     row_ids = [item_id for group in groups for item_id in group.item_ids]
     paired_ids = [item_id for pair in pairs for item_id in pair.item_ids]
     printed_ids = set(row_ids + paired_ids + coming + feature_ids + list(also_ids))
     remainder: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for item_id in stray:
+        remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     for entry in raw_more:
         for item_id in entry.item_ids:
+            if item_id in listed_ids:
+                continue
             remainder[(membership[item_id], entry.source_id)].append(item_id)
     # A brief the cap dropped is still reachable: it counts on its own desk's "N more" line.
     for desk, ids in dropped_briefs.items():
         for item_id in ids:
+            if item_id in listed_ids:
+                continue
             remainder[(desk, by_id[item_id].source_id)].append(item_id)
     # So does a story the source sent twice: the paper prints it once, and the second print
     # is counted where every item the page had no room for is counted.
     for item_id in merged:
+        if item_id in listed_ids:
+            continue
         remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     # Members a principal cannot set (the fourth and later, or every member of a story the
     # paper did not feature) stay reachable on their own desk's More line. A member that
     # prints under its principal is already counted there and never appears here.
     counted = {item_id for ids in remainder.values() for item_id in ids}
     for item_id in sorted(story_more):
-        if item_id in printed_ids or item_id in counted:
+        if item_id in printed_ids or item_id in counted or item_id in listed_ids:
             continue
         remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     more = [
@@ -421,11 +557,14 @@ def make_desk_plan(
     sitting = SITTING_MINUTES[edition.preset.time]
     desks = []
     for desk in desk_ids:
-        items = [
+        own = [
             item.item_id
             for item in edition.pool
             if item.item_id in owned and membership[item.item_id] == desk
         ]
+        # A listing desk's own rows lead: the plan states them in the order its group fact gives.
+        listed_here = listing.get(desk, [])
+        items = [*listed_here, *(one for one in own if one not in listed_here)]
         empty = None if items else ("no_room" if desk in membership.values() else "no_new_items")
         usual = shares.get(desk, 0)
         factor = factors.get(desk, 1.0)
@@ -457,6 +596,21 @@ def make_desk_plan(
             )
         if empty:
             reasons.append(Reason(kind="desk", code=empty))
+        if spec := _listing_spec(style, desk_meta[desk]):
+            # A listing states the window it reached and how much of the desk's own material
+            # stands inside it; what did not stays in More, where the reader still meets it.
+            claimed = sum(1 for item in edition.pool if membership.get(item.item_id) == desk)
+            reasons.append(
+                Reason(
+                    kind="desk",
+                    code="desk.listing",
+                    params={
+                        "days": spec.listing_days or 0,
+                        "printed": len(listed_here),
+                        "claimed": claimed,
+                    },
+                )
+            )
         if dropped_briefs.get(desk):
             reasons.append(Reason(kind="desk", code="brief_cap", params={"cap": brief_caps[desk]}))
         merged_here = sorted(item_id for item_id in merged if membership[item_id] == desk)
@@ -480,6 +634,8 @@ def make_desk_plan(
         name, fmt = desk_meta[desk]
         # The form states where a row id lands: a briefing's briefs, or a desk's rows.
         briefs = style.formats[fmt].list_form == "briefs"
+        owned_rows = [i for i in row_ids if i in items]
+        rows = [] if briefs else [*listed_here, *(one for one in owned_rows if one not in listed_here)]
         desks.append(
             DeskPlan(
                 desk_id=desk,
@@ -488,8 +644,8 @@ def make_desk_plan(
                 item_ids=items,
                 lead=lead if lead in items else None,
                 features=[p.item.item_id for p in features if p.item.item_id in items],
-                briefs=[i for i in row_ids if i in items] if briefs else [],
-                rows=[i for i in row_ids if i in items] if not briefs else [],
+                briefs=owned_rows if briefs else [],
+                rows=rows,
                 usual_minutes=usual,
                 given_minutes=printed_by_desk[desk],
                 reasons=reasons,

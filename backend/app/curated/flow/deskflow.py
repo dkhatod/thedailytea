@@ -34,6 +34,7 @@ from .desks import (
     returned_rows,
 )
 from .desks import more as desk_more
+from .desks import listed
 from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
@@ -54,6 +55,7 @@ def build_desks(state: Built) -> None:
     """
     plan = state.plan
     width = min(DESK_BLOCK_PX, state.frame_width)
+    after_listing = False
     for desk in plan.desks:
         state.desk_id = desk.desk_id
         owned = set(desk.item_ids)
@@ -107,6 +109,28 @@ def build_desks(state: Built) -> None:
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one
                 # full-measure column, so no row ever stands beside a hole.
                 _watch_program(state, desk, ids, stage=_stocked(state, desk))
+            elif ids and format_spec(state.style, desk).group_by is not None:
+                # A format that groups its rows under a stated fact is a listing (the agenda's
+                # week): its shape is the day head and the rows under it, not a dominant band
+                # and a cast, so it pours as one row section and the day heads lead each block.
+                # One section, not one a day: a section per day measured 9 events over three
+                # pages of gaps (29 Nov), because the pour closes each section on its own foot.
+                # A day that splits across a page break is the pour's own break; the pour is
+                # NR1's file and a continuation head is not this lane's to add.
+                _append_rows(
+                    state,
+                    desk,
+                    desk_rows(
+                        state.style,
+                        desk,
+                        state.facts,
+                        listed(state.style, desk, state.facts, ids),
+                        width=width,
+                        cuts=state.cuts,
+                        type_scale=state.type_scale,
+                    ),
+                    width,
+                )
             elif ids:
                 # A department prints in rows across the content width: the row is the unit
                 # the pour places, so its cells are level and the page cannot leave a hole
@@ -142,12 +166,18 @@ def build_desks(state: Built) -> None:
         if len(state.sections) == start:
             # Nothing printed: the desk takes one line in the contents and no page (§8.0).
             continue
+        if after_listing:
+            # A listing ends where its last row ends, and the next desk brings its own ground
+            # and its own head. Sharing the listing's page, a Screening Room marquee printed
+            # its title across Local's last rows on a dark ground (1 Dec a4 p10).
+            state.sections[start] = replace(state.sections[start], starts_page=True)
         if _owns_pages(state, desk):
             # A desk the paper draws as a form prints its sheets, not a pour: its section
             # starts its own page, so its rows never stand under another department's
             # (the 1 Dec paper's anime rows on the News page, EXTENSIBILITY-GAPS G17).
             state.sections[start] = replace(state.sections[start], starts_page=True)
         _open_section(state, start, desk)
+        after_listing = format_spec(state.style, desk).group_by is not None
     state.desk_id = None
 
 

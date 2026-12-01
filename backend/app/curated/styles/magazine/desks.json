@@ -24,7 +24,8 @@
       "group_by": "facts.when",
       "group_label": "agenda.day",
       "group_label_none": "agenda.no_date",
-      "group_count": false
+      "group_count": false,
+      "listing_days": 7
     },
     "watch_grid": {
       "row_block": "watch-grid-cell",

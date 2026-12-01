@@ -8,6 +8,7 @@ from dataclasses import replace
 from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
+from .desks import format_spec
 from .exhibit import Exhibit, suite_exhibit
 from .furniture.head import inset
 from .more_entries import _pool
@@ -34,6 +35,11 @@ def stage_exhibits(state: Built) -> None:
         # A Screening Room desk is a program, not a plate: its rank 1 draws a marquee, and a
         # suite staged over it would take that marquee and re-rank the slate.
         if desk.format == "watch_grid":
+            continue
+        # A listing desk is a column of dated rows, not a plate: three of its items share an
+        # aggregator, not a creator or a series, and a plate would set one event's own ticket
+        # title as the page's headline (the 1 Dec paper's "Phoebe Bridgers Tickets").
+        if format_spec(state.style, desk).group_by is not None:
             continue
         indices = [
             index for index, section in enumerate(state.sections) if section.desk_id == desk.desk_id
