@@ -122,3 +122,32 @@ def test_a_real_compose_loads_nothing_outside_the_stages() -> None:
     assert stages.uncovered(new, only=("compose",)) == set(), sorted(
         stages.uncovered(new, only=("compose",))
     )
+
+
+def test_the_composer_s_own_source_moves_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cache trusts a key, so the key must cover the code that writes the bundle.
+
+    `stages.py` walks `backend/app/curated` only, and the reel's composer is not under it: on
+    30 November the compose cache served a bundle for a key that had not moved while the code
+    that wrote it had changed (`main-article` EVIDENCE-13: heavy-14 phone, 12 pages then 13).
+    """
+    import compose_days  # the reel's module, on this file's path
+
+    before = compose_days.engine_key()
+    assert str(compose_days.__file__) in {str(one) for one in compose_days.COMPOSER_FILES}
+
+    same_dir = tmp_path / "same"
+    same_dir.mkdir()
+    same = same_dir / "compose_days.py"
+    same.write_text(Path(str(compose_days.__file__)).read_text())
+    monkeypatch.setattr(compose_days, "COMPOSER_FILES", (same,))
+    assert compose_days.engine_key() == before, "the same code must reuse a cached bundle"
+
+    changed = tmp_path / "changed"
+    changed.mkdir()
+    written = changed / "compose_days.py"
+    written.write_text(Path(str(compose_days.__file__)).read_text() + "\n# a changed composer\n")
+    monkeypatch.setattr(compose_days, "COMPOSER_FILES", (written,))
+    assert compose_days.engine_key() != before, "a changed composer must not reuse a bundle"

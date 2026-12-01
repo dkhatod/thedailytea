@@ -54,13 +54,38 @@ def input_key(
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
-def engine_key() -> str:
-    """The stages one bundle depends on: its plan and its composer, each from its own closure.
+#: The files that do the composing, in the reel rather than in the engine (`stages.py` walks
+#: `backend/app/curated` only). A cached bundle is the output *of this module*: if its source
+#: changes, no cached bundle may answer. The list is stated so a test can point it at a temp file.
+COMPOSER_FILES: tuple[Path, ...] = (Path(__file__).resolve(),)
+
+
+def composer_key(extra: tuple[Path, ...] = ()) -> str:
+    """The content hash of the code that writes a bundle, so a composer edit cannot reuse one.
+
+    `extra` is the caller's own file when its code shapes the bundle: `loop.py` post-processes
+    the plan it composes, so a loop edit changes what prints (`loop12/` 12 pages, `loop13/` 13
+    pages, one unchanged key, 30 Nov).
+    """
+    digest = hashlib.sha256()
+    for path in (*COMPOSER_FILES, *extra):
+        digest.update(path.name.encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def engine_key(*, extra: tuple[Path, ...] = ()) -> str:
+    """The stages one bundle depends on: its plan, its composer, and the composing code itself.
 
     A commit that touches no engine file must not bust the cache, and a commit that touches only
-    `flow/` must not rebill the facts build or the editor (`stages.py`).
+    `flow/` must not rebill the facts build or the editor (`stages.py`). `stages` walks the engine
+    only, so the reel's own composer joins by its own digest: on 30 Nov the compose cache answered
+    a bundle for a key that had not moved while the code that wrote it had (`main-article`
+    EVIDENCE-13's 12-page and 13-page runs).
     """
-    return stages.bundle_key()
+    return f"{stages.bundle_key()}:{composer_key(extra)}"
 
 
 def atomic_write_bytes(path: Path, data: bytes) -> None:

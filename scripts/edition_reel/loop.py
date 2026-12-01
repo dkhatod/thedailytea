@@ -949,7 +949,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
                 previous=out,
                 corpus=corpus,
                 measured=corpus.parent / "measured",
-                engine_key=engine_key(),
+                engine_key=engine_key(extra=(Path(__file__).resolve(),)),
                 style_hash=style_hash,
                 workers=args.workers,
             )
