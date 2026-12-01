@@ -32,15 +32,40 @@ def test_without_the_day_a_silent_item_prints_its_address() -> None:
     assert (facts.source_name, facts.source_name_kind) == ("theverge.com", "domain")
 
 
-def test_an_aggregators_name_is_a_via_not_the_publisher() -> None:
-    """Hacker News states its own title on Wired's story: the story's publisher is Wired's."""
+def test_a_stated_masthead_wins_over_the_derivation() -> None:
+    """D31: the source's own voice outranks our inference — a stated name is never narrowed.
+
+    Hacker News states its masthead on Wired's story. The paper prints what the source
+    states; the derivation fills only an absent name (`facts.build._source_name`).
+    """
     payload = rss(source_name="Hacker News: Front Page", author="Brajeshwar")
     payload["url"] = "https://www.wired.com/story/nvidia-was-in-trouble/"
-    facts = build_facts(version("rss", payload, url="https://www.wired.com/story/nvidia/"))
-    assert (facts.source_name, facts.source_name_kind) == ("wired.com", "domain")
-    from app.curated.flow.main_article import printed_credit
+    facts = build_facts(
+        version("rss", payload, url="https://www.wired.com/story/nvidia/"),
+        named_hosts={"wired.com": "Wired"},
+    )
+    assert (facts.source_name, facts.source_name_kind) == ("Hacker News: Front Page", "stated")
 
-    assert printed_credit(facts) == "wired.com"
+
+def test_the_plugins_name_outranks_the_source_rows_name() -> None:
+    """The item's own payload is the closer voice: a feed title is only what the row learned."""
+    facts = build_facts(
+        version(
+            "rss",
+            rss(source_name="Ars Technica"),
+            url="https://arstechnica.com/a",
+            stated_name="Feed of feeds",
+        )
+    )
+    assert (facts.source_name, facts.source_name_kind) == ("Ars Technica", "stated")
+
+
+def test_the_source_rows_name_prints_when_the_item_states_none() -> None:
+    """Tier 2: a row that learned its feed title names an item that states nothing."""
+    facts = build_facts(
+        version("rss", rss(source_name=None), url="https://ft.com/a", stated_name="Financial Times")
+    )
+    assert (facts.source_name, facts.source_name_kind) == ("Financial Times", "stated")
 
 
 def test_a_stated_publisher_names_its_own_address() -> None:

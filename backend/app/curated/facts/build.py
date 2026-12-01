@@ -49,7 +49,7 @@ from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
-from .source_names import host_of, states_host
+from .source_names import host_of
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -198,6 +198,7 @@ def build_facts(
         source_name_kind=source_name_kind,
         deck=deck_text,
         native_title=draft.native_title,
+        body_end=draft.body_end,
         unrecoverable=short_entry,
         brief=None if refused and not_text(draft.summary) else surviving_brief,
         when=draft.when if draft.kind == "event" else _when(version),
@@ -252,48 +253,51 @@ def _source_name(
     label: str | None = None,
     named: Mapping[str, str] | None = None,
 ) -> tuple[str | None, Literal["stated", "label", "domain", "omitted"]]:
-    """The publisher's name a page prints, and the rule that supplied it.
+    """The publisher's name a page prints, and the rule that supplied it (D31, 1 Dec 2026).
 
-    The order is the owner's (F1, 23 November 2026; ADR-0095): the source's stated name
-    (its feed title, lifted once onto the source row), then the name this item states as
-    `payload.source_name`, then the plugin's own label when the plugin *is* the publisher
-    (AniList), then the address. The owner's stored label ("hnrss", "feeds") never wins.
+    A name the source STATES wins; a derived name fills only an absent one. The source's own
+    voice outranks our inference, so the tiers are ordered once, here, and nothing narrows a
+    stated name later:
 
-    Two readings of a real day's facts (1 December 2026) sit inside that order:
+    1. **the plugin's stated name** — `payload.source_name`, and a channel's own title when the
+       plugin states one (a video's channel is the maker);
+    2. **the source row's stated name** — the feed title ingest lifted once onto the source;
+    3. **the plugin's label** — when the plugin *is* the publisher (AniList);
+    4. **the derived publisher** — an address the day names once is named for all its items
+       (`facts.source_names.names_by_host`), so one publisher cannot print two names on a page;
+    5. **the literal address**, then *omitted*.
 
-    - **a feed's masthead with a section names the feed, not the story.** Hacker News states
-      "Hacker News: Front Page" on Wired's story; when a name with a colon in it names no part
-      of the link, it is an aggregator's, and an aggregator is a via, never a byline
-      (`facts.source_names.states_host`). A publisher's name without a section ("BBC News",
-      "The New York Times") is never refused for a domain that spells it another way.
-    - **an address the day names once is named for all its items.** `named` maps an address
-      to the name an item of this day stated for it (`facts.source_names.names_by_host`),
-      so one publisher cannot print two names on one page, and a silent item keeps its
-      writer's byline.
+    The owner's stored label ("hnrss", "feeds") is never a name: it is an identity (ADR-0095).
+    The plugin tier outranks the source row because the item's own payload is the closer voice:
+    the same feed can carry a story whose publisher it states, and the row holds only the feed's
+    title.
     """
     host = host_of(address)
-    for stated in (version.stated_name, version.payload.get("source_name")):
-        if isinstance(stated, str) and stated.strip():
-            name = prose(stated)
-            # Only a feed's own masthead carries a section ("Hacker News: Front Page"); a
-            # publisher's name is refused only when that masthead names no part of the link.
-            if name and (not host or ":" not in name or states_host(name, host)):
-                return name, "stated"
-    if capabilities(version.plugin_id).own_channel:
-        video = version.payload.get("video")
-        channel = video.get("channel_title") if isinstance(video, dict) else None
-        if isinstance(channel, str) and channel.strip():
-            name = prose(channel)
-            if name:
-                return name, "stated"
-    if isinstance(label, str) and label.strip():
-        name = prose(label)
+    channel = _stated_channel(version)
+    for stated in (version.payload.get("source_name"), channel, version.stated_name):
+        name = _prose_name(stated)
         if name:
-            return name, "label"
+            return name, "stated"
+    if _prose_name(label):
+        return _prose_name(label), "label"
     if host:
         lifted = (named or {}).get(host)
         return (lifted, "stated") if lifted else (host, "domain")
     return None, "omitted"
+
+
+def _prose_name(stated: object) -> str | None:
+    """A stated name as the page prints it, or `None` when nothing is stated."""
+    return prose(stated) if isinstance(stated, str) and stated.strip() else None
+
+
+def _stated_channel(version: StoredVersion) -> str | None:
+    """The channel a video plugin states for its own maker, when it declares one (`own_channel`)."""
+    if not capabilities(version.plugin_id).own_channel:
+        return None
+    video = version.payload.get("video")
+    channel = video.get("channel_title") if isinstance(video, dict) else None
+    return channel if isinstance(channel, str) else None
 
 
 def _image_alt(payload: object) -> str | None:

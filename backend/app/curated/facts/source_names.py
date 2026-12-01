@@ -1,18 +1,15 @@
 """The publisher a printed line may name, from the day's own words (RULING-NEWS 1 Dec 2026).
 
-A byline names a publication, never the owner's plumbing. `facts.build._source_name` decides
-which name an item states; two defects survive that decision on a real day:
+A byline names a publication, never the owner's plumbing, and a stated name outranks a derived
+one (D31, 1 December 2026): `facts.build._source_name` owns that order. This module states the
+one reading that needs more than one item — **one publisher, one name**:
 
-- **one publisher, two names.** A feed states its title on some items and not others (the
-  1 Dec day: 23 The Verge items state "The Verge", 29 state only their address), so the same
-  paper prints "The Verge" and "theverge.com" on one page.
-- **an aggregator's name as the byline.** Hacker News' feed states "Hacker News: Front Page"
-  on every item, and the story it links to is Wired's. The aggregator is a *via*, not the
-  author, and its submitter is not the writer.
-
-Both are facts of the day, not of one item: a name one item states for an address is the
-name of that address, and a name that names no part of the address belongs to whoever
-published the feed, not the story. This module states those two readings once.
+A feed states its title on some items and not others (the 1 Dec day: 23 The Verge items state
+"The Verge", 29 state only their address), so the same paper printed "The Verge" and
+"theverge.com" on one page. An address is one publisher, so a name one item of the day states
+for an address is that address's name, and the derivation fills it for the items that state
+nothing. `states_host` is the guard: a name belongs to an address only when it names part of it,
+so an aggregator's masthead never becomes the name of the sites it links to.
 """
 
 from __future__ import annotations

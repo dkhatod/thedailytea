@@ -101,6 +101,8 @@ class Reason(CuratedModel):
         # (`contracts/faces.py`, `contracts/mood.py`).
         "faces",
         "mood",
+        # Where a body ends: the page's discussion cut, stated once (`facts.discussion`).
+        "body",
     ]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)

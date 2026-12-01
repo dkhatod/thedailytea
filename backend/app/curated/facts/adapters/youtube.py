@@ -37,6 +37,7 @@ def draft(version: StoredVersion) -> Draft:
         metrics=metrics({"metrics": _stated(video.get("stats"))}),
         body=body.blocks,
         body_edits=body.edits,
+        body_end=body.ending,
         creator=text(payload.get("author")) or text(video.get("channel_title")),
         language=text(payload.get("language")) or text(video.get("default_language")),
         text_extent=extent(body, summary, whole=None),

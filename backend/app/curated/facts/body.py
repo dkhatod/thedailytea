@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.curated.contracts.common import BlockKind
+from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
 from .body_chrome import (
@@ -84,6 +84,7 @@ from .clean import (
     readme_widget,
     widget_kind,
 )
+from .discussion import without_discussion
 from .frame_signals import (
     carries_control,
     company_note,
@@ -175,6 +176,7 @@ class Body:
     blocks: list[BodyBlock]
     edits: tuple[tuple[BodyEditKind, str], ...] = ()
     withholds: bool = False
+    ending: Reason | None = None
 
 
 def _picture_marks(raw: list[Any]) -> tuple[Counter[str], set[str]]:
@@ -365,13 +367,14 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     edits.extend(caption_edits)
     blocks_out, bound_edits = bound_captions(blocks_out)
     edits.extend(bound_edits)
+    blocks_out, ending = without_discussion(blocks_out)
     blocks_out, heading_edits = _headings_over_removed(
         blocks_out, kept_at=kept_at, removed=set(modules_at)
     )
     edits.extend(heading_edits)
     blocks_out, frame_edits = _without_frame(_joined_list(blocks_out))
     edits.extend(frame_edits)
-    return Body(blocks=_collapsed_dividers(blocks_out), edits=tuple(edits), withholds=withholds)
+    return Body(_collapsed_dividers(blocks_out), tuple(edits), withholds, ending)
 
 
 def _collapsed_dividers(blocks: list[BodyBlock]) -> list[BodyBlock]:

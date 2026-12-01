@@ -116,6 +116,7 @@ def draft(version: StoredVersion) -> Draft:
         source_label="AniList",
         body=body.blocks,
         body_edits=body.edits,
+        body_end=body.ending,
         creator=series or version.outlet,
         text_extent=extent(body, summary, whole=None),
         summary=summary,

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import (
     BodyBlock,
     BodyEditKind,
@@ -75,6 +76,8 @@ class Draft:
     kind: ItemKind
     body: list[BodyBlock] = field(default_factory=list)
     body_edits: tuple[tuple[BodyEditKind, str], ...] = ()
+    #: Where the page's discussion closed the body, when it did (`facts.discussion`).
+    body_end: Reason | None = None
     creator: str | None = None
     language: str | None = None
     text_extent: TextExtent = "none"

@@ -339,6 +339,14 @@ class ItemFacts(ShapeFacts):
     native_title: str | None = Field(
         default=None, min_length=1, description="The work's title in its own script, as stated."
     )
+    body_end: Reason | None = Field(
+        default=None,
+        description=(
+            "Where a body ended and why, when the builder closed it early: the page's own "
+            "discussion is not the article (`body.comments_cut`). One finding per body, and "
+            "the words removed are counted in `params`."
+        ),
+    )
     unrecoverable: Reason | None = Field(
         default=None,
         description=(

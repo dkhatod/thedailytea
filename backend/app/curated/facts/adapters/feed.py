@@ -29,6 +29,7 @@ def feed_draft(version: StoredVersion, *, whole: bool | None) -> Draft:
         kind="article",
         body=body.blocks,
         body_edits=body.edits,
+        body_end=body.ending,
         creator=text(payload.get("author")),
         language=text(payload.get("language")),
         text_extent=extent(body, summary, whole=whole),
