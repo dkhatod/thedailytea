@@ -27,14 +27,16 @@ product is being rebuilt on a new engine. These files define it.
 Part two of the design, the look and the layout, is drafted in the design's §12, §14 and
 §15 and in the page kit.
 
-**Where the build stands (30 November 2026, evening).** Landed: the house palette, the More
-catalogue, release facts, the Watching release page that recomposes by the count of aired shows,
-the cover with one lead (ADR-0088 amendment 27), a shared compose cache, the main article (News
-opens with a real article: whole paragraphs to a chosen ending, an honest byline, a picture that
-spans the columns), and sections as records (sections, formats, cover families, eligibility and
-bid terms are style rows read through one rule language; see `style-authoring.md`). In progress:
-page shapes as style rows (one layout compiler, six building blocks), opener rows chosen by the
-picture's facts, and engine speed. Next: Edition 1, then the second look as style files only. The scope until the finish line is the
+**Where the build stands (30 November 2026, night).** Landed: the house palette, the More
+catalogue, release facts, the cover with one lead, a shared compose cache keyed per stage, sections
+as records (`style-authoring.md`), the main article (ADR-0088 amendment 29, accepted: a real
+article with an honest byline, desk minutes that count what is printed, openers chosen from the
+picture's facts, a soft picture as a column figure), and page shapes for Watching (the numeral in
+the show's own colour, the two-show page and the marquee's building blocks as style rows). Composing
+an edition is about 5× faster. In progress: the Watching marquee and koma grid, the picture supply
+(the right picture, at full size, with its kind known), filling the main article's last page, and a
+green test suite. The owner's decisions of 30 November (the PRINT bar, length, the Watching window,
+Sunday) are in `curated-edition-design.md` §13. Next: Edition 1. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
