@@ -1,6 +1,6 @@
 # ADR-0110: A source declares its behaviour, and a listing is not a read
 
-- **Status:** proposed (picture sourcing lane, set 10; a human merges this text with the code)
+- **Status:** accepted (manager, under the owner's grant of 1 December 2026; DECISIONS-LOG D20)
 - **Date:** 2026-12-01
 - **Deciders:** Dhruv Khatod (owner), the picture-sourcing lane; the desk selector's side is the
   gate's
