@@ -9,9 +9,8 @@ never re-decides (ADR-0088 amendment 15 §1).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, time
+from datetime import datetime
 from typing import Literal, cast
-from zoneinfo import ZoneInfo
 
 from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -36,7 +35,7 @@ from app.curated.contracts.form_route import (
 )
 from app.curated.contracts.style import Style
 
-from .batches import dropped_together, group_batches
+from .batches import dropped_together, group_batches, morning
 from .route import RouteDecision, passes_predicate, resolve_fact
 
 #: A token may state a plane's crossing value, never the monumental element or kicker.
@@ -80,20 +79,21 @@ def printed_items(
         ]
     )
     items = [facts[item_id] for item_id in printed if item_id in facts]
-    morning = datetime.combine(plan.date, time(6, 30), tzinfo=ZoneInfo("Europe/London"))
 
     def stated_at(entry: Entry) -> datetime | None:
         return entry.batch.aired_to if entry.batch and entry.batch.aired_to else entry.airs_at
 
+    cut = morning(plan.date)
     stated = tuple(
         entry
         for item in items
         for entry in item.entries
-        if (aired := stated_at(entry)) is None or aired <= morning
+        if (aired := stated_at(entry)) is None or aired <= cut
     )
-    # Coming-up rows are More, not a release band; only aired episodes in the
-    # edition's window become batch entries (amendment 25).
-    return items, (*stated, *group_batches(items, day=plan.date))
+    # Coming-up rows are More, not a release band; only aired episodes become batch
+    # entries (amendment 25). The band groups what aired since the last edition, so it
+    # states no release window: an episode the paper prints passed the morning cut.
+    return items, (*stated, *group_batches(items, day=plan.date, window_days=None))
 
 
 def build_forms(

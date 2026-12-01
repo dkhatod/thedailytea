@@ -46,7 +46,7 @@ from .order import (
     rundown,
     totals,
 )
-from .route import RouteDecision, seed_decision, select_routes
+from .route import RouteDecision, seed_decision, seed_decisions, select_routes
 from .select import select
 from .signals import pool_cadence
 from .types import EditError, Edition, Placement, PreviewPresetRefused
@@ -374,19 +374,30 @@ def _with_direction(
         else feature
         for feature in plan.features
     ]
-    # Style order seeds the incumbent; every matching route remains a candidate for
-    # the one judge. Direction stamps the seed it is given and never chooses (ADR 23).
+    # Each desk seeds its own route and the desk that prints the most items owns the
+    # edition's form (D17 (4), 1 December 2026); every matching route remains a
+    # candidate for the one judge. Direction stamps the seed it is given and never
+    # chooses (ADR 23).
     if style is not None and route_override is None:
         items, entries = printed_items(plan, facts)
-        route_override = seed_decision(
-            select_routes(
-                items,
-                entries,
-                style=style,
-                desk_ids=style.desk_ids() if style else (),
-                desks={desk.desk_id for desk in plan.desks if desk.item_ids},
-            )
+        decisions = select_routes(
+            items,
+            entries,
+            style=style,
+            desk_ids=style.desk_ids() if style else (),
+            desks={desk.desk_id for desk in plan.desks if desk.item_ids},
         )
+        printed_by_desk = {desk.desk_id: len(desk.item_ids) for desk in plan.desks}
+        lead_desk = next((desk.desk_id for desk in plan.desks if desk.lead == plan.lead), None)
+        seeds = seed_decisions(decisions, printed_by_desk=printed_by_desk)
+        route_override = seed_decision(
+            decisions,
+            style=style,
+            lead_desk=lead_desk,
+            printed_by_desk=printed_by_desk,
+            departments=sum(1 for desk in plan.desks if desk.item_ids),
+        )
+        plan = _with_route_seeds(plan, seeds, incumbent=route_override)
     return plan.model_copy(
         update={
             "art": build_direction(
@@ -396,6 +407,51 @@ def _with_direction(
             "text_run": run,
         }
     )
+
+
+def _with_route_seeds(
+    plan: EditorialPlan,
+    seeds: Sequence[RouteDecision],
+    *,
+    incumbent: RouteDecision | None,
+) -> EditorialPlan:
+    """State each desk's route seed on that desk, and which seed the paper prints.
+
+    The form the paper composes is one record (`art.route`); the rest of a day's routes
+    are decisions about their own desks, so they ride the desk's reasons. A reader asking
+    "why does Watching print like this?" finds the route there instead of nowhere.
+    """
+    if not seeds:
+        return plan
+    by_desk = {seed.route.desk_id: seed for seed in seeds}
+    desks = []
+    for desk in plan.desks:
+        seed = by_desk.get(desk.desk_id)
+        if seed is None:
+            desks.append(desk)
+            continue
+        seed_reason = Reason(
+            kind="editor",
+            code="route.desk",
+            params={
+                "route_id": seed.route.route_id,
+                "form": seed.selection.form,
+                "rung": seed.rung,
+                "entries": seed.selection.entries,
+                "incumbent": 1 if seed is incumbent else 0,
+            },
+        )
+        desks.append(
+            desk.model_copy(
+                update={
+                    "reasons": [
+                        *(one for one in desk.reasons if one.code != "route.desk"),
+                        seed_reason,
+                    ]
+                }
+            )
+        )
+    return plan.model_copy(update={"desks": desks})
 
 
 def _with_ledger(

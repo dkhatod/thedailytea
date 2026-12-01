@@ -434,6 +434,10 @@
       "says": "This band holds {n} {count_from}, so form {form} was chosen.",
       "control": "Design"
     },
+    "route.desk": {
+      "says": "This desk's own seed is form {form} at rung {rung} for {entries} entries; the paper prints the desk that holds the most items.",
+      "control": "Design"
+    },
     "route.band_full": {
       "says": "This band holds {n} entries at its stated floor.",
       "control": "Design"

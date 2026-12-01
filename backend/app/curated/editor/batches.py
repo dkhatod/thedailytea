@@ -8,7 +8,8 @@ bound, also applied here so an old stored episode cannot reopen a band.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import BatchRange, BatchSubline, Entry, ItemFacts
@@ -19,6 +20,26 @@ from app.curated.facts.franchise import canonical_id
 #: inclusively through the edition day: day-6 … day.
 WINDOW_DAYS = 7
 
+#: The hour the reader's morning paper is made, in the reader's own clock. One home for
+#: the cut every reader of "aired by the morning" uses (editor signals, form direction).
+MORNING = time(6, 30)
+MORNING_ZONE = ZoneInfo("Europe/London")
+
+
+def morning(day: date) -> datetime:
+    """The instant the edition is made on `day`: the reader's 06:30."""
+    return datetime.combine(day, MORNING, tzinfo=MORNING_ZONE)
+
+
+def aired_by(item: ItemFacts, day: date) -> bool:
+    """Whether this episode aired by the edition's morning.
+
+    An episode is itself the aired fact (it states its own instant), so this reads the
+    item's `when` and never an entry: an entry built from a source's *next* airing is
+    future-dated by definition (`facts/adapters/anilist.py`).
+    """
+    return item.kind == "episode" and item.when is not None and item.when.at <= morning(day)
+
 
 def dropped_together(count: int, window: timedelta | None, *, rules: ReleaseRules) -> bool:
     """Whether a band is a binge drop by the style's count and window, never a numeral."""
@@ -26,15 +47,24 @@ def dropped_together(count: int, window: timedelta | None, *, rules: ReleaseRule
     return count >= rules.min_count and hours <= rules.max_hours
 
 
-def _window(day: date) -> tuple[date, date]:
-    return day - timedelta(days=WINDOW_DAYS - 1), day
+def _window(day: date, days: int = WINDOW_DAYS) -> tuple[date, date]:
+    return day - timedelta(days=days - 1), day
 
 
 def group_batches(
-    items: list[ItemFacts] | tuple[ItemFacts, ...], *, day: date
+    items: list[ItemFacts] | tuple[ItemFacts, ...],
+    *,
+    day: date,
+    window_days: int | None = WINDOW_DAYS,
 ) -> tuple[Entry, ...]:
-    """One entry per franchise, in source order, with its stated episode range."""
-    start, end = _window(day)
+    """One entry per franchise, in source order, with its stated episode range.
+
+    `window_days` is the release window a band's own numbering is built from. It is
+    stated (`None`) by the paper's printed band, which groups what aired since the last
+    edition: every episode it prints already passed the morning cut, so no window can
+    hide one of them. A caller that groups a source's whole backlog keeps the default.
+    """
+    start = None if window_days is None else _window(day, window_days)[0]
     groups: dict[str, list[ItemFacts]] = {}
     excluded: dict[str, list[Reason]] = {}
     for item in items:
@@ -42,7 +72,11 @@ def group_batches(
             continue
         franchise = canonical_id(item.series_id, item.relations) or item.series_id
         at = item.when.at.date() if item.when is not None else None
-        if at is None or not start <= at <= end:
+        # The floor is the window a caller states; the ceiling is always the edition's
+        # own day. One granularity for both: a band is a day's release, and whether a
+        # printed episode aired by the morning is `aired_by`, decided where it prints.
+        inside = at is not None and at <= day and (start is None or start <= at)
+        if not inside:
             excluded.setdefault(franchise, []).append(
                 Reason(
                     kind="limit",

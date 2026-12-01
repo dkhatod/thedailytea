@@ -760,7 +760,13 @@ list above after the first real mornings. Where they differ, they win.
   aired shows chooses the composition.
 - **Anime shows what aired.** Only AniList episodes that aired by the edition's morning print
   as anime. A show card that is not an aired episode cannot lead the paper or print outside
-  More.
+  More. An episode that aired holds its rundown row ahead of the row cap, and the shows it
+  belongs to are grouped into one band that states its range (ADR-0088 amendment 32).
+- **A route seeds its own desk.** The style's routes are decisions per desk, not one decision
+  per paper: each desk that prints takes the first route the style offers it, and the edition's
+  composed form is the seed of a route that contributes pages — preferring the desk that holds
+  the lead. A one-department day may give the whole paper to its form. Each seat is stated on
+  its desk as a `route.desk` reason, so a reader can ask why Watching prints the way it does.
 - **Choices are data; procedures are code.** A value, a threshold, an arrangement, a name or
   a rule a designer would change is a style row. An algorithm (measuring, pouring, fitting,
   clipping art into a glyph) is Python: a small set of general building blocks with typed

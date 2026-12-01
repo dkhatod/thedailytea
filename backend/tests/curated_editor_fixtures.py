@@ -282,7 +282,11 @@ def styled_direction(
             style=chosen,
             desk_ids=(style or load_style()).desk_ids(),
             desks={desk.desk_id for desk in plan.desks if desk.item_ids},
-        )
+        ),
+        style=chosen,
+        lead_desk=next((desk.desk_id for desk in plan.desks if desk.lead == plan.lead), None),
+        printed_by_desk={desk.desk_id: len(desk.item_ids) for desk in plan.desks},
+        departments=sum(1 for desk in plan.desks if desk.item_ids),
     )
     return build_direction(plan, by_id, style=chosen, route_override=seed)
 

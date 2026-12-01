@@ -27,6 +27,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
 from app.curated.contracts.score import art_capacity
 
+from .batches import aired_by
 from .constants import (
     COMING_UP_KINDS,
     FAST_MINUTES,
@@ -228,7 +229,14 @@ def capped_rows(
         if (verdict := eligibility_of(by_id[item_id], eligibility)).reason is not None
         and not verdict.eligible
     ][: max(cap, 0)]
-    kept = set(refused)
+    # An episode that aired by the morning holds its row (D17, 1 Dec 2026: Watching
+    # prints what aired). It is the day's own material, and a source line in More is
+    # where a reader loses it: the fact is typed, so no desk is named here. The cap still
+    # binds and the day's material takes its slots first — a refused row keeps its reason
+    # on the row, in the room that is left.
+    aired = [item_id for item_id in flat if aired_by(by_id[item_id], edition.date)][: max(cap, 0)]
+    kept = set(aired)
+    kept.update(refused[: max(cap - len(kept), 0)])
     kept.update(
         sorted(
             (item_id for item_id in flat if item_id not in kept),

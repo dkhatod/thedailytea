@@ -7,7 +7,7 @@ is a `FormRouteError` with a code and `JsonScalar` params, never prose.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import JsonScalar, Reason
@@ -161,13 +161,72 @@ def _route_reason(route: FormRoute, code: str, **params: JsonScalar) -> Reason:
     return Reason(kind="editor", code=code, params={"route_id": route.route_id, **params})
 
 
-def seed_decision(decisions: Sequence[RouteDecision]) -> RouteDecision | None:
-    """The style-order incumbent: a seed for one whole plan, not a winner.
+def seed_decisions(
+    decisions: Sequence[RouteDecision], *, printed_by_desk: Mapping[str, int]
+) -> tuple[RouteDecision, ...]:
+    """One seed per desk: the first matching route the style offers that desk.
 
-    Every matching route stays a candidate for the one judge; this only names the
-    paper the composer starts from when no caller has stated a route.
+    A desk has one shape's worth of material, so two routes on one desk are two answers to
+    the same question and the style's order decides which is the incumbent there. Two
+    desks are two departments, and each keeps its own seed (D17 (4), 1 December 2026).
     """
-    return decisions[0] if decisions else None
+    by_desk: dict[str, RouteDecision] = {}
+    for decision in decisions:
+        by_desk.setdefault(decision.route.desk_id, decision)
+    return tuple(
+        decision
+        for decision in by_desk.values()
+        if printed_by_desk.get(decision.route.desk_id, 0) > 0
+    )
+
+
+def seed_decision(
+    decisions: Sequence[RouteDecision],
+    *,
+    style: Style,
+    lead_desk: str | None,
+    printed_by_desk: Mapping[str, int],
+    departments: int,
+) -> RouteDecision | None:
+    """The edition's incumbent form: a seed of a desk that can draw this paper.
+
+    Not `decisions[0]`. Two facts decide it, and neither names a section:
+
+    - A route whose recipe names a whole composition draws its own department as the whole
+      paper (`flow/form_compose.py`), so an edition of several departments can only be
+      owned by a route that contributes pages. On 1 December 2026 `anime.grid` came first
+      in the style and took the edition's form from `news.front`; the anime form then drew
+      a fifteen-page day on one page and the A4 frame refused (D17 (4)).
+    - Among the routes that remain, the desk that holds the lead owns the paper, and a day
+      with no route on its lead's desk keeps the style's order (the desk that prints most).
+    """
+    per_desk = seed_decisions(decisions, printed_by_desk=printed_by_desk)
+    if not per_desk:
+        return None
+    if departments > 1:
+        contributing = tuple(
+            decision for decision in per_desk if whole_paper(decision, style) is not True
+        )
+        per_desk = contributing or per_desk
+    leading = next((decision for decision in per_desk if decision.route.desk_id == lead_desk), None)
+    if leading is not None:
+        return leading
+    return max(per_desk, key=lambda decision: printed_by_desk.get(decision.route.desk_id, 0))
+
+
+def whole_paper(decision: RouteDecision, style: Style) -> bool | None:
+    """Whether this route's recipe draws its department as the whole paper, or None.
+
+    `None` is a route with no recipe drawer: it owns no pages and composes nothing, so it
+    cannot be refused for the shape of its drawing either.
+    """
+    drawer = decision.route.drawer
+    if drawer is None:
+        return None
+    recipe = style.form_recipes.get(drawer)
+    if recipe is None:
+        return None
+    return recipe.composition is not None
 
 
 def _count(route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]) -> int:
