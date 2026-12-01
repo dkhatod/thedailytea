@@ -31,9 +31,17 @@ def test_a_desk_s_minutes_are_the_words_its_stories_print() -> None:
 
     def text(item: str, group: str, words: int, role: str = "body") -> dict:
         return {
-            "type": "text", "x_px": 0, "y_px": 0, "w_px": 100, "h_px": 20, "role": role,
-            "cut": "newsreader-400-opsz16", "size_px": 18, "line_px": 27,
-            "item_id": item, "group_id": group,
+            "type": "text",
+            "x_px": 0,
+            "y_px": 0,
+            "w_px": 100,
+            "h_px": 20,
+            "role": role,
+            "cut": "newsreader-400-opsz16",
+            "size_px": 18,
+            "line_px": 27,
+            "item_id": item,
+            "group_id": group,
             "lines": [{"text": " ".join(["word"] * words), "width_px": 80}],
         }
 
