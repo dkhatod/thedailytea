@@ -19,7 +19,8 @@ from dataclasses import replace
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.style import MainOpener, Style
+from app.curated.contracts.main_opener import MainOpener
+from app.curated.contracts.style import Style
 
 from .block_layout import render
 from .blocks import BlockContext, is_video

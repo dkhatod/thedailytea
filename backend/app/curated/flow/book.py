@@ -609,14 +609,13 @@ def _furnished(
                 cuts=cuts,
             )
         ]
-    # The page's own running head already names the section a reader is in; the folio repeats
-    # that name, never a second guess. A lead belongs to the desk that prints it, so asking
-    # the desk again put "LONG READS" under a News page (M6, ruling 30 Nov).
+    # The folio repeats the name the running head prints, never a second guess: asking the
+    # desk again put "LONG READS" under a News page (M6, ruling 30 Nov 2026).
     drawn = next(
         (
             " ".join(line.text for line in primitive.lines).strip()
-            for primitive in page.primitives
-            if (primitive.group_id or "") == RUNNING_HEAD_GROUP and primitive.role == "label"
+            for primitive in above
+            if primitive.role == "label"
         ),
         "",
     )

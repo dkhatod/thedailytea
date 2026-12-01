@@ -16,7 +16,8 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, printed_source_name
 from app.curated.contracts.form_route import passes_predicate, resolve_fact
-from app.curated.contracts.style import MainOpener, Style
+from app.curated.contracts.main_opener import MainOpener
+from app.curated.contracts.style import Style
 
 from .pieces import Item
 from .section_types import Section
