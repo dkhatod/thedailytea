@@ -26,12 +26,14 @@ from app.curated.facts.body_chrome import (
 AT = datetime(2026, 11, 16, 7, 0, tzinfo=UTC)
 STORY = "The council approved the budget after a long debate in the old town hall."
 MORE = "The mayor said the vote would be published on Tuesday morning."
+#: A deck the M2 rule keeps: twelve words or more, and nothing the title or opening says.
+STANDFIRST = "A different standfirst about the vote, and what the chamber said before it opened."
 
 
 def version(
     body: list[dict],
     *,
-    summary: str = "A different standfirst about the vote.",
+    summary: str = STANDFIRST,
     url: str = "https://news.example.test/council-vote",
 ) -> StoredVersion:
     payload: dict[str, object] = {

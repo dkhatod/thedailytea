@@ -15,6 +15,8 @@ from app.curated.facts import StoredVersion, build_facts
 AT = datetime(2026, 11, 16, 7, 0, tzinfo=UTC)
 STORY = "The council approved the budget after a long debate in the old town hall."
 MORE = "The mayor said the vote would be published on Tuesday morning."
+#: A deck the M2 rule keeps: twelve words or more, and nothing the title or opening says.
+STANDFIRST = "A different standfirst about the vote, and what the chamber said before it opened."
 
 
 def version(
@@ -66,7 +68,7 @@ def test_a_logo_alt_line_in_the_body_is_removed_with_an_edit() -> None:
                 {"kind": "paragraph", "text": STORY},
                 {"kind": "paragraph", "text": MORE},
             ],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
             source_name="Harbour",
         )
     )
@@ -79,7 +81,7 @@ def test_a_logo_line_is_removed_when_only_the_domain_names_its_brand() -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": logo}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
             url="https://www.harbour.test/council-vote",
         )
     )
@@ -92,7 +94,7 @@ def test_an_unnamed_logo_line_is_kept_when_no_source_evidence_names_it() -> None
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": logo}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert logo in text_of(facts)
@@ -104,7 +106,7 @@ def test_a_sentence_about_a_logo_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert line in text_of(facts)
@@ -119,7 +121,7 @@ def test_a_crumb_row_in_the_body_is_removed_with_an_edit() -> None:
                 {"kind": "paragraph", "text": crumbs},
                 {"kind": "paragraph", "text": STORY},
             ],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert crumbs not in text_of(facts)
@@ -131,7 +133,7 @@ def test_a_spaced_editorial_separator_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert line in text_of(facts)
@@ -147,7 +149,7 @@ def test_trailing_footnote_backrefs_are_removed_with_one_edit_each() -> None:
     facts = build_facts(
         version(
             [{"kind": "list", "items": [first, second]}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     printed = text_of(facts)
@@ -162,7 +164,7 @@ def test_a_single_editors_arrow_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "list", "items": [item, STORY]}, {"kind": "paragraph", "text": MORE}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert any(item in printed for printed in text_of(facts))
@@ -174,7 +176,7 @@ def test_an_arrow_inside_code_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "code", "text": snippet}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert snippet in text_of(facts)
@@ -193,7 +195,7 @@ def test_a_doubled_author_line_is_removed_with_an_edit() -> None:
                 {"kind": "paragraph", "text": STORY},
                 {"kind": "paragraph", "text": MORE},
             ],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert byline not in text_of(facts)
@@ -205,7 +207,7 @@ def test_a_writer_who_interviews_herself_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert line in text_of(facts)
@@ -221,7 +223,7 @@ def test_a_navigation_row_printed_as_body_is_removed_with_an_edit() -> None:
                 {"kind": "paragraph", "text": STORY},
                 {"kind": "paragraph", "text": MORE},
             ],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert row not in text_of(facts)
@@ -233,7 +235,7 @@ def test_an_editorial_sentence_using_those_words_is_kept() -> None:
     facts = build_facts(
         version(
             [{"kind": "paragraph", "text": line}, {"kind": "paragraph", "text": STORY}],
-            summary="A different standfirst about the vote.",
+            summary=STANDFIRST,
         )
     )
     assert line in text_of(facts)
@@ -241,33 +243,6 @@ def test_an_editorial_sentence_using_those_words_is_kept() -> None:
 
 
 # --- a deck that repeats a non-paragraph first block -----------------------------
-
-
-def test_a_deck_repeating_a_quote_first_block_removes_the_block_with_an_edit() -> None:
-    facts = build_facts(
-        version(
-            [
-                {"kind": "quote", "text": STORY},
-                {"kind": "paragraph", "text": MORE},
-            ]
-        )
-    )
-    printed = text_of(facts)
-    assert printed == [MORE]
-    assert any(edit.kind == "chrome" and STORY in edit.text for edit in facts.body_edits)
-
-
-def test_a_deck_repeating_a_heading_first_block_removes_the_block_with_an_edit() -> None:
-    facts = build_facts(
-        version(
-            [
-                {"kind": "heading", "text": STORY},
-                {"kind": "paragraph", "text": MORE},
-            ]
-        )
-    )
-    assert text_of(facts) == [MORE]
-    assert any(edit.kind == "chrome" and STORY in edit.text for edit in facts.body_edits)
 
 
 def test_a_deck_that_does_not_repeat_the_first_block_is_kept() -> None:

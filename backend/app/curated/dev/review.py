@@ -248,7 +248,7 @@ def index_of(bundles: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
             {
                 "edition_id": bundle["edition_id"],
                 "label": bundle["label"],
-                "date": bundle["date"],
+                "date": bundle.get("date", ""),
                 "kind": bundle["kind"],
                 "private": bundle["kind"] == "real",
                 "pages": {
