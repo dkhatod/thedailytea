@@ -1,6 +1,6 @@
 # ADR-0114: A count band holds several forms; the night's material and recent nights choose one
 
-- **Status:** accepted (manager, under the owner's grant; DECISIONS-LOG D63). Built after page-shapes B1b-3 lands (it owns the
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D63, D64). Built after page-shapes B1b-3 lands (it owns the
   shape files), as Anime forms set AF1.
 - **Date:** 2026-12-01
 - **Deciders:** owner ("extensible, flexible, curated, modular, minimum"; "dynamic, up to 12"), art director

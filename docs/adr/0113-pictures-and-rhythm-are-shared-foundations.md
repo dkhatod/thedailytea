@@ -1,6 +1,6 @@
 # ADR-0113: A picture's colour, its treatment and a page's rhythm are shared foundations, not desk features
 
-- **Status:** accepted (manager, under the owner's grant; DECISIONS-LOG D60). Built by NR1, then consumed by EV1, YT1 and the
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D60, D64). Built by NR1, then consumed by EV1, YT1 and the
   post-Edition-1 Anime work.
 - **Date:** 2026-12-01
 - **Deciders:** owner ("build smart: foundations that make the rest easy"), art director
