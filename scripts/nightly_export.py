@@ -485,7 +485,7 @@ def _run_reel(
     if not exported:
         print("reel skipped: no exported days")
         return 0
-    status = {} if night is None else night
+    status: dict[str, Any] = {} if night is None else night
     sha = _engine_sha(engine)
     status["engine"] = {"sha": sha, "worktree": str(engine)}
     print(f"engine: {sha} at {engine}")

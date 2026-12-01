@@ -41,7 +41,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "scripts"))
 
-import corpus_measure  # noqa: E402  - the one measuring tool, not a copy of it
+import corpus_measure  # noqa: E402  # pyrefly: ignore[missing-import] - the one tool
 
 from app.curated.dev import measured  # noqa: E402
 

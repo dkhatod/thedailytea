@@ -60,10 +60,8 @@ def line(status: Mapping[str, Any] | None) -> str:
 
 def _seconds(value: object) -> str:
     """A duration as a reader reads it: one decimal place, seconds."""
-    try:
-        return f"{float(value or 0):.1f} s"
-    except (TypeError, ValueError):
-        return "no time stated"
+    number = float(value) if isinstance(value, (int, float)) else 0.0
+    return f"{number:.1f} s"
 
 
 def _why(measure: Mapping[str, Any]) -> str:
