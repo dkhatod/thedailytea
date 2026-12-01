@@ -60,6 +60,14 @@ class CutRule(CuratedModel):
     min_printed_words: int = Field(ge=1, description="The floor: words left to read.")
     max_continuations: int = Field(ge=0, description="Continuations allowed after the first page.")
     lead_max_continuations: int = Field(ge=0, description="The lead's continuation allowance.")
+    continuation_max_minutes: int = Field(
+        ge=1,
+        description=(
+            "The reading one main may print, in minutes of its own words: the composer's "
+            "patience rule. The two page counts above are the judge's rule on a printed "
+            "sheet; this one holds on every frame (ruling D32, 1 December 2026)."
+        ),
+    )
     candidate_cap: int = Field(ge=1, description="The editor's ordered endings this editor emits.")
     topic_shift_min: float = Field(
         ge=0.0, le=1.0, description="The shared-word change that counts as a new subject."
@@ -140,6 +148,7 @@ HOUSE_RULE = CutRule(
     min_printed_words=250,
     max_continuations=0,
     lead_max_continuations=1,
+    continuation_max_minutes=4,
     candidate_cap=64,
     topic_shift_min=0.02,
 )

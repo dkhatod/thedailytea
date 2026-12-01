@@ -475,3 +475,40 @@ def test_a_paragraphs_last_line_alone_on_a_page_is_a_widow() -> None:
     rows = {row["check"]: row for row in check_rows(document)}
     assert rows["main_widow"]["status"] == "FAIL"
     assert "block 1 line 4 of 5" in rows["main_widow"]["detail"]
+
+
+def test_a_merged_run_of_lines_is_not_a_widow() -> None:
+    """The row counts the lines the runs carry, not `line_index + 1` (measured 1 December).
+
+    The columns merge a run of a paragraph's lines into one primitive that states its first
+    line in `line_index` and its lines in `lines`, so a page that carries three of a block's
+    six lines read as "line 3 of 4" — a widow the paper does not print. The control is the
+    same shape with a genuine one-line run: that one is still a widow.
+    """
+    document = _main_last_page()
+    earlier, page = document["pages"][1], document["pages"][2]
+    earlier["primitives"] = [_run(1, first_line=0, lines=3)]
+    page["primitives"].append(_run(1, first_line=3, lines=3))
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["main_widow"]["status"] == "PASS", rows["main_widow"]["detail"]
+
+    page["primitives"][-1] = _run(1, first_line=3, lines=1)
+    rows = {row["check"]: row for row in check_rows(document)}
+    assert rows["main_widow"]["status"] == "FAIL", "a real one-line run is still a widow"
+
+
+def _run(block: int, *, first_line: int, lines: int) -> dict:
+    """One body primitive for a run of `lines` lines of one block."""
+    return {
+        "type": "text",
+        "role": "body",
+        "tone": "ink",
+        "item_id": "story-1",
+        "group_id": f"body:{block}",
+        "block_index": block,
+        "line_index": first_line,
+        "size_px": 18.0,
+        "y_px": 107 + 24 * first_line,
+        "h_px": 24 * lines,
+        "lines": [{"text": f"line {n}", "width_px": 280} for n in range(lines)],
+    }

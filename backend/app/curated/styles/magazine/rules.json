@@ -16,6 +16,7 @@
     "min_printed_words": 250,
     "max_continuations": 0,
     "lead_max_continuations": 2,
+    "continuation_max_minutes": 4,
     "candidate_cap": 64,
     "topic_shift_min": 0.02,
     "preview": {

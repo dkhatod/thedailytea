@@ -323,13 +323,16 @@ def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
 
 
 def block_line_count(plan: dict[str, Any], item_id: str, block: int) -> int:
-    """How many lines of one body block the paper sets, from the last line it prints.
+    """How many lines of one body block the paper sets, counted from the runs it prints.
 
-    A paragraph prints one `body:` primitive per line, so the highest `line_index` the
-    paper carries for that block is the block's own last line. No text is read and no
-    source is consulted: the count is the printed plan's own.
+    A paragraph prints one `body:` primitive per run of lines, not one per line: the
+    columns merge a run into one primitive that states its first line in `line_index` and
+    its lines in `lines`. So the count is the lines the runs carry, never `line_index + 1`
+    (which read a three-line run as one line, and made this row report a widow that the
+    page does not print). No text is read and no source is consulted: the count is the
+    printed plan's own.
     """
-    highest = -1
+    lines = 0
     for page in plan.get("pages", []):
         for primitive in page.get("primitives", []):
             if (
@@ -339,8 +342,8 @@ def block_line_count(plan: dict[str, Any], item_id: str, block: int) -> int:
                 and int(primitive.get("block_index") or 0) == block
                 and primitive.get("line_index") is not None
             ):
-                highest = max(highest, int(primitive.get("line_index")))
-    return highest + 1
+                lines += len(primitive.get("lines") or []) or 1
+    return lines
 
 
 def _main_depth_detail(short_bodies: list[str], bodies: dict[str, Any]) -> str:

@@ -90,7 +90,7 @@ def settle_winner(
                 stable += 1
             else:
                 stable = 0
-            excess = cut_trace.too_many_pages(plan, style, paper.pages)
+            excess = _over_patience(plan, style, paper.printed_bodies)
             if excess and paper.printed_bodies:
                 # A continuation the house forbids is a fit conflict: move to the next
                 # ending in the editor's order, never to a break the editor did not state.
@@ -116,24 +116,11 @@ def settle_winner(
                 stable = 0
                 continue
             if stable:
-                # A main that ends on a page under the floor wasted the page the reader
-                # paid for: the promise is honest, and now a deeper ending the editor
-                # listed may be preferred when it sets a full page. It runs only on a
-                # settled paper, so the page-fit ratchet cannot undo it afterwards.
-                for item_id, ends in _fill_openings(style, paper, tried).items():
-                    tried.add(item_id)
-                    for end in ends:
-                        filled = again({**caps, item_id: end})
-                        if _fill_kept(paper, filled, {item_id: end}, style):
-                            caps = {**caps, item_id: end}
-                            paper = filled
-                            stable = 0
-                            break
-                    if not stable:
-                        break
-                if stable:
-                    break
-                continue
+                # The caps have settled, so the paper below is the one the reader gets.
+                # The fill ladder measures THAT paper, never this pass's (it used to run
+                # here, where every pass had already been judged before the ratchet moved
+                # the caps, and on a day whose caps cannot move it never ran at all).
+                break
             if paper.printed_bodies and not any(
                 feature.cut is not None and feature.cut.endings for feature in plan.features
             ):
@@ -150,6 +137,10 @@ def settle_winner(
                 raise FlowError(
                     "layout.cut.label_mismatch: the label figures did not settle",
                 )
+        # A main that ends on a page under the floor wasted the page the reader paid for:
+        # the promise is honest, and the editor's own endings may set a full page instead.
+        # The ladder runs once, here, on the SETTLED paper (ruling D32, 1 December 2026).
+        caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
     if plan.ledger is not None and plan.ledger.numbers:
         # A row's length label is a printed atom, but the settled figure can make that
         # label disappear: the first pass prices it, the next paper drops it, and the
@@ -172,6 +163,66 @@ def settle_winner(
 #: a page under it is a printed page the reader paid for and did not get (owner, 30 Nov 2026).
 FILL_FLOOR = 0.80
 
+#: The share the ladder aims at before it stops measuring endings. It is the same target the
+#: editor's own ending choice states (`flow.main_article.choose_ending`, `target_fill`): a page
+#: over the owner's floor but under this one is a page worth one more measured ending.
+FILL_TARGET = 0.90
+
+
+def _over_patience(plan: EditorialPlan, style: Style, bodies: Mapping[str, Any]) -> tuple[str, ...]:
+    """Bodies whose printed reading asks for more time than the house allows one story.
+
+    The continuation allowance is the reader's patience, and patience is time (ruling D32,
+    1 December 2026). It used to count pages, so the same allowance bought an A4 sheet and a
+    third of one on the phone, and a main's own cut changed from frame to frame. Measured
+    here in minutes of the words a body prints, so one story costs the same wherever it lands.
+    """
+    ceiling = style.body_cut.continuation_max_minutes * style.words_per_minute
+    return tuple(
+        feature.item_id
+        for feature in plan.features
+        if feature.item_id in bodies and bodies[feature.item_id].body_words > ceiling
+    )
+
+
+def _fill_settled(
+    plan: EditorialPlan,
+    style: Style,
+    caps: dict[str, int],
+    paper: PagePlan,
+    again: Callable[[Mapping[str, int] | None], PagePlan],
+    tried: set[str],
+) -> tuple[dict[str, int], PagePlan]:
+    """Move each underfilled main to the ending that prints the fullest last page.
+
+    Every rung of a body is measured (one recomposition each), and the best page over the
+    owner's floor is kept: the first rung that reaches `FILL_TARGET` ends the search, so a
+    page that can be full is not left merely acceptable. One move per body, because a body
+    this round measured is in `tried`: the round count is the number of printed bodies, and
+    the settle never hunts.
+    """
+    for _ in range(len(paper.printed_bodies) + 1):
+        moved = False
+        for item_id, ends in _fill_openings(style, paper, tried).items():
+            tried.add(item_id)
+            best: tuple[float, dict[str, int], PagePlan] | None = None
+            for end in ends:
+                filled = again({**caps, item_id: end})
+                share = _fill_kept(plan, paper, filled, {item_id: end}, style)
+                if share is None:
+                    continue
+                if best is None or share > best[0]:
+                    best = (share, {**caps, item_id: end}, filled)
+                if share >= FILL_TARGET:
+                    break
+            if best is not None:
+                _, caps, paper = best
+                moved = True
+                break
+        if not moved:
+            break
+    return caps, paper
+
 
 def _written_back(caps: Mapping[str, int], paper: PagePlan) -> dict[str, int]:
     """The caps with every printed body's end, so no pass prices a cut the page did not reach.
@@ -187,27 +238,30 @@ def _written_back(caps: Mapping[str, int], paper: PagePlan) -> dict[str, int]:
     return out
 
 
-#: How many of the editor's endings one underfilled body may try. Each try is one
-#: settled recomposition of the same choice, never a second search.
-FILL_TRIES = 4
+#: How many of the editor's endings one underfilled body may try on each side of the one
+#: it printed. A cut lists nine or ten endings on the captured days, so a body whose every
+#: nearest ending leaves the page short still reaches the one that ends at a page foot.
+#: Each try is one settled recomposition of the same choice, never a search.
+FILL_TRIES = 8
 
 
 def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, list[int]]:
-    """The endings an underfilled main may try, nearest first and the page break last.
+    """The endings a short main may try, on both sides of the one it printed.
+
+    A page under `FILL_TARGET` is worth measuring, not only one under the owner's floor
+    (`FILL_FLOOR`, the share the art-direction loop fails): the aim is the page the reader
+    gets, and the floor is the least the paper may print.
 
     The move is measured against the end the pages printed (never the cap a pass asked
-    for): the last body page stands under the floor, so the editor's own deeper endings are
-    the first place a full page can come from, and the deepest ending before this page's
-    first paragraph — where the page before already prints full — is the fallback. A body
-    this pass already tried is left alone, and each body tries a bounded list, so the
-    settle makes a measured move and never hunts (ruling 11, 30 November 2026: the promise
-    precedes the preference).
+    for): the last body page stands under the aim, so a later ending may fill it, and an
+    ending one step earlier may end the body on the page before — already full — instead.
+    Both sides run NEAREST first, so the ending the ladder keeps is the smallest change to
+    the editor's own choice, and the later ending wins a tie (owner, 29 November 2026).
 
-    The deeper endings are tried NEAREST first. A style that caps a lead's continuations
-    (`body_cut.lead_max_continuations`) refuses the deepest ends first: on the phone frame
-    of 1 December 2026 the lead's deepest endings each cost a fourth page, so only the ends
-    one step deeper could have filled the page the paper already had, and a deepest-first
-    list never reached them (measured: last page 57% of the working area).
+    A body this pass already tried is left alone, and each side is bounded by
+    `FILL_TRIES`, so the settle makes a measured move and never hunts (ruling 11,
+    30 November 2026: the promise precedes the preference). The page-break end the first
+    version looked for is simply the deepest shallower ending, so one window states both.
     """
     openings: dict[str, list[int]] = {}
     for item_id, body in paper.printed_bodies.items():
@@ -217,42 +271,47 @@ def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, 
         if frame is None:
             continue
         page = _last_body_page(paper, item_id)
-        if page is None or _fill(page, frame, item_id) >= FILL_FLOOR:
+        if page is None or _fill(page, frame, item_id) >= FILL_TARGET:
             continue
-        first = min(
-            (
-                primitive.block_index or 0
-                for primitive in page.primitives
-                if primitive.item_id == item_id and (primitive.group_id or "").startswith("body:")
-            ),
-            default=None,
-        )
-        earlier = [end for end in body.cut.endings if first is not None and end < first]
-        ends = sorted(end for end in body.cut.endings if end > body.end_block)[:FILL_TRIES]
-        if earlier:
-            # The page break already prints the page before this one full: the deepest
-            # ending before it is the last place to look when no deeper ending fills.
-            ends.append(max(earlier))
+        printed = body.end_block
+        later = sorted(end for end in body.cut.endings if end > printed)[:FILL_TRIES]
+        earlier = sorted((end for end in body.cut.endings if end < printed), reverse=True)
+        ends = later + earlier[:FILL_TRIES]
         if ends:
             openings[item_id] = ends
     return openings
 
 
-def _fill_kept(before: PagePlan, after: PagePlan, moves: Mapping[str, int], style: Style) -> bool:
-    """Whether every moved ending prints what it promises and fills more than it replaced."""
+def _fill_kept(
+    plan: EditorialPlan,
+    before: PagePlan,
+    after: PagePlan,
+    moves: Mapping[str, int],
+    style: Style,
+) -> float | None:
+    """The share of the last page the move earns, or None when the move is refused.
+
+    A move is refused when it does not print the ending it promises, when it does not fill
+    more than it replaced, or when it buys reading the house refuses: a full page is never
+    paid for with a story past the style's patience (ruling D32, 1 December 2026).
+    """
+    allowed = set(_over_patience(plan, style, before.printed_bodies))
+    if set(_over_patience(plan, style, after.printed_bodies)) - allowed:
+        return None
+    earned: list[float] = []
     for item_id, end in moves.items():
         body = after.printed_bodies.get(item_id)
         if body is None or body.end_block != end:
-            return False
+            return None
         frame = next((one for one in style.frames if one.frame_id == body.frame_id), None)
         page, old = _last_body_page(after, item_id), _last_body_page(before, item_id)
         if frame is None or page is None or old is None:
-            return False
-        if _fill(page, frame, item_id) < FILL_FLOOR:
-            return False
-        if _fill(page, frame, item_id) <= _fill(old, frame, item_id):
-            return False
-    return True
+            return None
+        share = _fill(page, frame, item_id)
+        if share <= _fill(old, frame, item_id):
+            return None
+        earned.append(share)
+    return min(earned) if earned else None
 
 
 def _last_body_page(paper: PagePlan, item_id: str) -> Any:
