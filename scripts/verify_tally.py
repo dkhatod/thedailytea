@@ -206,13 +206,17 @@ def names_from_causes(path: Path) -> set[str]:
     return names
 
 
-def full_baseline() -> Path | None:
-    """The newest run that was not a partial one: the red set a diff is measured against.
+def full_baseline(*, skip: Path) -> Path | None:
+    """The newest run before this one that was not partial: the red set a diff is measured against.
 
-    A partial run (one `--changed` selects) writes a `partial` marker, because its own
-    causes.txt covers a few files and would read as "everything else got fixed".
+    `skip` is the run that is finishing: its own causes.txt is written before the report, so
+    without this it would compare itself with itself and always print zero new reds. A
+    partial run (a `--changed` selection) writes a `partial` marker, because its causes.txt
+    covers a few files and would read as "everything else got fixed".
     """
     for report in sorted(OUT.parent.glob("2*"), reverse=True):
+        if report.resolve() == skip.resolve():
+            continue
         if (report / "partial").is_file() or not (report / "causes.txt").is_file():
             continue
         return report
@@ -291,7 +295,7 @@ def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = (
         if not reference.is_absolute():
             reference = ROOT / baseline
     else:
-        found = full_baseline()
+        found = full_baseline(skip=OUT)
         if found is None:
             print("\nDIFF: no full run to compare against (run the whole tally once)")
             NEW_REDS.extend(sorted(names_from_causes(OUT / "causes.txt")))
