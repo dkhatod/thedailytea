@@ -286,6 +286,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             tail="cut-tail",
             notes_first=not railed,
             pull=pull,
+            pairing=False,
         ),
     ]
 
@@ -357,7 +358,9 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             values=_values(state, item),
         )
     record_drawn(state, head)
-    items = _stream_of(state, feature, item, notes, card=section.card_block, pull=pull)
+    items = _stream_of(
+        state, feature, item, notes, card=section.card_block, pull=pull, pairing=False
+    )
     state.sections.append(
         make_section(
             state,
@@ -386,6 +389,7 @@ def _stream_of(
     notes_first: bool = False,
     body: bool = True,
     pull: PullQuote | None = None,
+    pairing: bool = True,
 ) -> list[Item]:
     """A feature's own stream: its card, its body (full or preview), its notes, its pairing.
 
@@ -395,6 +399,10 @@ def _stream_of(
     `body=False` is a lead whose page is the cover (§8.0): only what is left of it prints, so
     the video's words are not set a second time. `tail` is the line a preview adds, and a video
     prints none: the length over its still already names the time (plan §8.0).
+
+    `pairing=False` is a main: the pairing block is another item's words, and a main's page
+    takes none (curated-edition-design §13). Its items return to the rundown instead, where
+    they print as rows, so the block is not lost and never shares the piece's page.
     """
     style = state.style
     items: list[Item] = []
@@ -479,8 +487,26 @@ def _stream_of(
     # the furniture, never by this file: they never interrupt a piece's own parts.
     items.extend(also_items(state, feature))
     items.extend(_preview_items(state, feature))
-    items.extend(_pairing_items(state, feature))
+    if pairing:
+        items.extend(_pairing_items(state, feature))
+    else:
+        _return_pairing(state, feature)
     return items
+
+
+def _return_pairing(state: Built, feature: Feature) -> None:
+    """Hand a main's paired items back to the rundown they left (§13, `returned.py`).
+
+    The editor paired them with the feature so they would travel beside it; flow refuses them
+    the main's page, and the same door a video lead's cover uses (`with_returned`) puts them
+    back as ordinary rows. They are not named `paired`, because a paired item is one the paper
+    prints beside its principal, and these do not print beside it: the desk that owns them, or
+    the rundown, prints them.
+    """
+    for pairing in state.plan.pairings:
+        if pairing.feature_id != feature.item_id:
+            continue
+        state.returned.extend(one for one in pairing.item_ids if one in state.facts)
 
 
 def _preview_items(state: Built, feature: Feature) -> list[Item]:

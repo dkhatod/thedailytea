@@ -65,6 +65,10 @@ def test_a_page_that_falls_short_starts_the_rundown_rows_of_its_own_group() -> N
     The page keeps what it printed, then the rule, the group's name and as many of that
     group's rows as fit, leveled in two columns. The rows leave the rundown, so its group head
     counts what is left; a page before the rundown may never take another group's rows.
+
+    The page here is a notice's, not a body's: a page that prints a body's words is that
+    piece's page and takes no rundown row (curated-edition-design §13, pinned in
+    `test_curated_main_fill.py`). The filler's own rule is what this pins.
     """
     read = SectionGroup(
         label="To read",
@@ -84,7 +88,7 @@ def test_a_page_that_falls_short_starts_the_rundown_rows_of_its_own_group() -> N
         head_of=lambda n: (),
         feature_groups={"f1": "To read"},
     )
-    poured = at(section(box(600, item_id="f1", group_id="body:f1")), run)
+    poured = at(section(box(600, item_id="f1", group_id="notice:f1")), run)
     printed = {p.item_id for p in poured.pages[0].primitives if p.item_id is not None}
     taken = sorted(item for item in printed if item.startswith("a"))
     assert taken, "the page that fell short starts its group's rundown rows"
@@ -129,7 +133,10 @@ def test_the_rundown_of_a_fixture_edition_is_one_block() -> None:
 
 
 def test_a_page_that_falls_short_takes_its_rows_in_the_block_s_column() -> None:
-    """A short page's rows are the rundown's block too, so they stand in its one column."""
+    """A short page's rows are the rundown's block too, so they stand in its one column.
+
+    The page is a notice's, not a body's: a body's page takes no rundown row (§13).
+    """
     read = SectionGroup(
         label="To read",
         rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(14)),
@@ -143,7 +150,7 @@ def test_a_page_that_falls_short_takes_its_rows_in_the_block_s_column() -> None:
         head_of=lambda n: (),
         width_px=RUNDOWN_BLOCK_PX,
     )
-    poured = at(section(box(600, item_id="f1", group_id="body:f1")), run)
+    poured = at(section(box(600, item_id="f1", group_id="notice:f1")), run)
     page = poured.pages[0]
     taken = [part for part in page.primitives if (part.item_id or "").startswith("a")]
     assert taken, "the page that fell short starts its group's rows"

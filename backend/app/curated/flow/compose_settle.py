@@ -189,11 +189,11 @@ def _written_back(caps: Mapping[str, int], paper: PagePlan) -> dict[str, int]:
 
 #: How many of the editor's endings one underfilled body may try. Each try is one
 #: settled recomposition of the same choice, never a second search.
-FILL_TRIES = 3
+FILL_TRIES = 4
 
 
 def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, list[int]]:
-    """The endings an underfilled main may try, deepest first and the page break last.
+    """The endings an underfilled main may try, nearest first and the page break last.
 
     The move is measured against the end the pages printed (never the cap a pass asked
     for): the last body page stands under the floor, so the editor's own deeper endings are
@@ -202,6 +202,12 @@ def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, 
     this pass already tried is left alone, and each body tries a bounded list, so the
     settle makes a measured move and never hunts (ruling 11, 30 November 2026: the promise
     precedes the preference).
+
+    The deeper endings are tried NEAREST first. A style that caps a lead's continuations
+    (`body_cut.lead_max_continuations`) refuses the deepest ends first: on the phone frame
+    of 1 December 2026 the lead's deepest endings each cost a fourth page, so only the ends
+    one step deeper could have filled the page the paper already had, and a deepest-first
+    list never reached them (measured: last page 57% of the working area).
     """
     openings: dict[str, list[int]] = {}
     for item_id, body in paper.printed_bodies.items():
@@ -211,7 +217,7 @@ def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, 
         if frame is None:
             continue
         page = _last_body_page(paper, item_id)
-        if page is None or _fill(page, frame) >= FILL_FLOOR:
+        if page is None or _fill(page, frame, item_id) >= FILL_FLOOR:
             continue
         first = min(
             (
@@ -222,7 +228,7 @@ def _fill_openings(style: Style, paper: PagePlan, tried: set[str]) -> dict[str, 
             default=None,
         )
         earlier = [end for end in body.cut.endings if first is not None and end < first]
-        ends = [end for end in body.cut.endings if end > body.end_block][:FILL_TRIES]
+        ends = sorted(end for end in body.cut.endings if end > body.end_block)[:FILL_TRIES]
         if earlier:
             # The page break already prints the page before this one full: the deepest
             # ending before it is the last place to look when no deeper ending fills.
@@ -242,7 +248,9 @@ def _fill_kept(before: PagePlan, after: PagePlan, moves: Mapping[str, int], styl
         page, old = _last_body_page(after, item_id), _last_body_page(before, item_id)
         if frame is None or page is None or old is None:
             return False
-        if _fill(page, frame) < FILL_FLOOR or _fill(page, frame) <= _fill(old, frame):
+        if _fill(page, frame, item_id) < FILL_FLOOR:
+            return False
+        if _fill(page, frame, item_id) <= _fill(old, frame, item_id):
             return False
     return True
 
@@ -259,15 +267,21 @@ def _last_body_page(paper: PagePlan, item_id: str) -> Any:
     return found
 
 
-def _fill(page: Any, frame: Any) -> float:
-    """The share of the working area a page's bodies reach, measured as the loop measures it."""
+def _fill(page: Any, frame: Any, item_id: str | None = None) -> float:
+    """The share of the working area a page's bodies reach, measured as the loop measures it.
+
+    `item_id` measures only that piece's own ink (`body:` and `pull:` primitives), which is
+    the number the art-direction loop's `main_fill` row checks: a page that also carries
+    another story's body would otherwise read as full while the main's own page stands short.
+    """
     top = frame.margin_top_px
     foot = frame.height_px - frame.margin_bottom_px
     bottom = max(
         (
             primitive.y_px + primitive.h_px
             for primitive in page.primitives
-            if (primitive.group_id or "").startswith("body:")
+            if (primitive.group_id or "").startswith(("body:", "pull:"))
+            and (item_id is None or primitive.item_id == item_id)
         ),
         default=top,
     )

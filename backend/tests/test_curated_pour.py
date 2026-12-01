@@ -204,12 +204,17 @@ def test_a_page_that_starts_a_pairing_counts_the_feature_not_the_paired_item() -
     a pairing counts its feature and never the paired item. A paired item is in the pairing
     group, and the edition's features unioned over its pages must stay the feature count
     (`check.mjs`'s features row).
+
+    The pairing no longer shares the feature's own page: a page that prints a body's lines is
+    that piece's page and takes no other item's text (curated-edition-design §13), so the
+    pairing opens the next page. Its page still counts the feature, which is what this pins.
     """
     poured = at(
         section(box(24, item_id="f1", group_id="body:f1")),
         section(box(24, item_id="p1", group_id="pairing:f1")),
     )
-    assert [page.feats for page in poured.pages] == [["f1"]]
+    assert [page.feats for page in poured.pages] == [["f1"], ["f1"]]
+    assert not [p for p in poured.pages[0].primitives if p.item_id == "p1"]
 
 
 def test_a_full_column_shares_its_leftover_room_between_its_gaps() -> None:

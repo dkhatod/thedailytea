@@ -34,6 +34,15 @@ class _PageState:
     finding: Reason | None = None
     grow: Growable | None = None
     closed: bool = False
+    own: str = ""
+    """The item whose body lines this page prints: the page is that piece's own (§13).
+
+    A page that carries a body's words takes no other item's text. The owner's fill order
+    (curated-edition-design §13) gives the main's last page to its own pull quote first, then
+    to a story from the same thread, and to empty paper when nothing earns the room; an
+    unrelated item from the same outlet never fills it. `_collect` sets this when a `body:`
+    item prints, so the pour knows whose page it is holding.
+    """
 
 
 @dataclass(frozen=True)
