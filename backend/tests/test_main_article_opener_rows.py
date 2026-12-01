@@ -50,7 +50,7 @@ def test_a_wide_row_spans_both_columns() -> None:
 
 def test_a_picture_slot_never_caps_a_span() -> None:
     """A head's picture slot is a box; a spanned picture is as wide as the measure."""
-    from app.curated.flow.blocks import picture_width
+    from app.curated.flow.picture_width import picture_width
     from tests.curated_editor_fixtures import facts
 
     item = facts("wide", minutes=6, words=900, picture=True)

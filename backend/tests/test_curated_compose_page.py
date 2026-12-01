@@ -400,7 +400,7 @@ def test_a_notice_never_draws_a_still_the_edition_already_printed() -> None:
 
     A notice head prints its still beside its words. When a page already draws that file, the
     notice prints its words alone: the block is told there is no picture, so it lays out as the
-    notice without one (`blocks._context_picture`) rather than leaving a frame nothing fills.
+    notice without one (`picture_width.context_picture`) rather than leaving a frame nothing fills.
     """
     item = facts("n0", kind="video", picture=True)
     picture = item.picture
@@ -478,7 +478,7 @@ def test_a_notice_never_draws_a_picture_that_will_paint_nothing() -> None:
     missing, not a beacon, not a flat file, not a headshot. A notice that reads only
     `item.picture is not None` draws a frame the file never fills — Terra's r5 shoot found
     those frames empty beside Apple TV and the Tesla lead. The answer must be authoritative
-    (`stated`), or `blocks._context_picture` falls back to the item's own picture.
+    (`stated`), or `picture_width.context_picture` falls back to the item's own picture.
     """
     live = facts("n1", kind="video", picture=True)
     assert live.picture is not None

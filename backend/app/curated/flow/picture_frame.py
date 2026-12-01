@@ -23,7 +23,7 @@ from app.curated.contracts.facts import Picture, PictureBand
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .blocks import aspect_of
+from .picture_width import aspect_of
 
 #: A photograph may lose at most this share of either axis (phase-1 measurement, DK0471).
 CROP_BUDGET = 0.12
@@ -70,9 +70,9 @@ def box(style: Style, picture: Picture, width_px: int) -> tuple[int, int, int]:
 def aspect_and_source(style: Style | None, picture: Picture) -> tuple[float | None, str]:
     """The aspect the composer sees, and where it came from: shape, pixels, style or none.
 
-    A picture that states no size still gets the Look's row for its kind (`blocks.aspect_of`),
-    because that is the shape the page actually draws. Naming the source keeps a probe from
-    calling a style guess a measurement.
+    A picture that states no size still gets the Look's row for its kind
+    (`picture_width.aspect_of`), because that is the shape the page actually draws. Naming the
+    source keeps a probe from calling a style guess a measurement.
     """
     shape = of(picture).capacity.shape
     if shape is not None and shape.aspect:

@@ -23,10 +23,11 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext, Part, Slots, aspect_of
+from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words
+from .picture_width import aspect_of
 from .pieces import block_item
 
 #: A rail narrower than this is no rail: the notes open the stream instead (the phone frame).

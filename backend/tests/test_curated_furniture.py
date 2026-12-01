@@ -862,7 +862,7 @@ def test_a_cover_never_loses_its_closing_line_to_its_list() -> None:
 def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
     """A lead whose facts state no aspect but whose pixels are tall draws the portrait block.
 
-    `blocks.aspect_of` is the one reader of a picture's shape: stated, else its pixels, else
+    `picture_width.aspect_of` is the one reader of a picture's shape: stated, else its pixels, else
     the style's row for its kind. The cover used to read `picture.aspect` itself, so a lead
     measured only in pixels took the wide block and printed square.
     """

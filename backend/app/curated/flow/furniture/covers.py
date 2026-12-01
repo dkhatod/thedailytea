@@ -18,7 +18,7 @@ from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate, ha
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
-from app.curated.flow.blocks import aspect_of
+from app.curated.flow.picture_width import aspect_of
 
 #: The folio word for a rundown day comes from words.json, never from this module.
 CoverName = str

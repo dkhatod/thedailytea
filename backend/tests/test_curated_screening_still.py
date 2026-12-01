@@ -5,7 +5,7 @@ pixels support, framed as a screening still with the running time, so a watching
 with its video. The AD refused a 320 x 180 still blown up to the cover's 646 px plate.
 
 The form is `covers.json`'s `cover-lead-video-still`; the clamp is the `detail` role's style
-tolerance and `flow.blocks.picture_width`. This file is those two things' falsifiers, kept
+tolerance and `flow.picture_width.picture_width`. This file is those two things' falsifiers, kept
 apart from the covers file's own concern (the day's shape chooses the cover).
 """
 
@@ -16,8 +16,9 @@ from typing import Any
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Primitive
 from app.curated.flow.block_layout import render
-from app.curated.flow.blocks import BlockContext, picture_width
+from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
+from app.curated.flow.picture_width import picture_width
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import legacy_picture

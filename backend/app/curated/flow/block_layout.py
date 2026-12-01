@@ -14,13 +14,10 @@ from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from . import koma
-from .blocks import BlockContext, Part, leaf, marks, picture_width
+from .blocks import BlockContext, Part, leaf
+from .column_widths import natural_part, widths_of
 from .errors import FlowError
 from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
-from .marks import marks_width
-
-#: A width no line reaches, so a flow child is measured at the width of its own words.
-_NATURAL_PX = 10_000
 
 
 @dataclass(frozen=True)
@@ -596,7 +593,7 @@ def _row(
     tallest = 0
     cursor = x_px
     for child, width in zip(
-        primitive.children, _widths(style, primitive, ctx, w_px, cuts), strict=True
+        primitive.children, widths_of(style, primitive, ctx, w_px, cuts), strict=True
     ):
         parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px, findings)
         placed.append((parts, height))
@@ -630,7 +627,7 @@ def _flow(
     row_gap = primitive.row_gap_px or 0
     lines: list[list[Part]] = [[]]
     for child in primitive.children:
-        part = _natural(style, child, ctx, cuts)
+        part = natural_part(style, child, ctx, cuts)
         if part is None:
             continue
         if part.w_px > w_px and child.type == "text":
@@ -664,93 +661,6 @@ def _flow(
             cursor += part.w_px + gap
         y += max((part.height_px for part in line), default=0)
     return out, y - y_px
-
-
-def _widths(
-    style: Style,
-    primitive: StylePrimitive,
-    ctx: BlockContext,
-    w_px: int,
-    cuts: Mapping[str, Cut],
-) -> list[int]:
-    """Each child's width: its share, its own drawn width, or an equal part of the rest.
-
-    A share of zero takes a part of what the fixed shares and the gaps leave, which is how a
-    `1fr` column is written: `"shares": [20, 0]` is the note's number column and its words
-    (page kit §5, the margin note). A child that is a picture states its width in the block -
-    `flow.js`'s wide notice is `<w>px minmax(0, 1fr)` where `w` moves with the edition's
-    scale - so a picture is drawn at its own slot's width and the words take what is left.
-    """
-    count = len(primitive.children)
-    gap = primitive.gap_px or 0
-    room = max(w_px - gap * (count - 1), 0)
-    shares = primitive.shares_for(ctx.frame_id)
-    if shares is None:
-        fixed = [
-            picture_width(style, child, ctx, room) if child.type == "picture" else 0
-            for child in primitive.children
-        ]
-        if not any(fixed):
-            return [room // count] * count
-        # A row is a pair: two things beside each other share it, so a picture never takes
-        # more than its half of the room the gap leaves. Art that wants more than its words
-        # stands above them instead (a stack, as `flow.js`'s card draws wide art).
-        sharing = sum(1 for width in fixed if not width)
-        cap = room // (sharing + 1)
-        fixed = [min(width, cap) for width in fixed]
-        rest = max(room - sum(fixed), 0) // max(sharing, 1)
-        return [width or rest for width in fixed]
-    fitted = [
-        _natural_width(style, child, ctx, cuts, room) if share == "fit" else 0
-        for child, share in zip(primitive.children, shares, strict=True)
-    ]
-    fixed = sum(share for share in shares if share != "fit" and share != 0)
-    flexible = sum(1 for share in shares if share == 0)
-    rest = max(room - fixed - sum(fitted), 0) // max(flexible, 1)
-    widths: list[int] = []
-    for child, share in zip(primitive.children, shares, strict=True):
-        if share == "fit":
-            widths.append(_natural_width(style, child, ctx, cuts, room))
-        elif share == 0:
-            widths.append(rest)
-        else:
-            widths.append(share)
-    return widths
-
-
-def _natural_width(
-    style: Style,
-    primitive: StylePrimitive,
-    ctx: BlockContext,
-    cuts: Mapping[str, Cut],
-    room_px: int,
-) -> int:
-    """A child's own width, for a row's `fit` share: a picture's slot, a marks row's marks.
-
-    A text child is measured at its own words (the width its longest line takes), which is
-    what a row's `fit` asks for. Nothing is wider than the room the row has.
-    """
-    if primitive.type == "picture":
-        return min(picture_width(style, primitive, ctx, room_px), room_px)
-    if primitive.type == "marks":
-        _filled, of = marks(ctx)
-        return min(marks_width(of), room_px)
-    part = _natural(style, primitive, ctx, cuts) if primitive.type == "text" else None
-    if part is None:
-        return 0
-    return min(part.w_px, room_px)
-
-
-def _natural(
-    style: Style, primitive: StylePrimitive, ctx: BlockContext, cuts: Mapping[str, Cut]
-) -> Part | None:
-    """One flow child, measured on no line at all: its own width, from its own words."""
-    if primitive.type not in ("text", "marks"):
-        raise FlowError(f"a flow may hold text or marks, not a `{primitive.type}`")
-    part = leaf(style, primitive, ctx, _NATURAL_PX, cuts, 0, [])
-    if part is None:
-        return None
-    return replace(part, w_px=max((line.width_px for line in part.lines), default=0))
 
 
 def _opened(parts: Sequence[Part]) -> list[Part]:
