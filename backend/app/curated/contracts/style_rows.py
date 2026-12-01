@@ -52,6 +52,19 @@ def check_section_rows(
     validate_format_words([one.detail_key for one in formats.values()], labels)
     validate_desk_records(desks, formats=formats, routes=routes)
     ids = tuple(sorted((row.id for row in desks), key=lambda one: one))
+    stated = {look_id for look_id, _ in looks}
+    for row in desks:
+        if row.look is not None and row.look not in stated:
+            raise ValueError(
+                f"styles/magazine/desks.json: desks[{row.id!r}].look: no Look "
+                f"{row.look!r}; allowed: {', '.join(sorted(stated))}; "
+                "Fix: name a stated Look, or add that row in looks.json."
+            )
+        if row.continuation and row.plane is None:
+            raise ValueError(
+                f"styles/magazine/desks.json: desks[{row.id!r}].continuation: the list "
+                "prints with a form plane's floors; Fix: state the plane the desk continues on."
+            )
     validate_cover_families(
         cover_families,
         groups=tuple(look_families.items()),

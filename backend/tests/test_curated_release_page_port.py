@@ -26,7 +26,7 @@ STYLE = load_style()
 
 def test_the_rest_of_the_watching_desk_continues_on_the_dark_plane() -> None:
     from app.curated.contracts.page_plan import Page
-    from app.curated.flow.watch_continuation import with_watch_list
+    from app.curated.flow.continuation import with_continuation
     from tests.test_curated_anime_look import _compose
 
     videos = [
@@ -60,7 +60,7 @@ def test_the_rest_of_the_watching_desk_continues_on_the_dark_plane() -> None:
         }
     )
     frame = next(one for one in STYLE.frames if one.frame_id == "a4")
-    drawn = with_watch_list(plan, editorial, {item.item_id: item for item in videos}, STYLE, frame)
+    drawn = with_continuation(plan, editorial, {item.item_id: item for item in videos}, STYLE, frame)
     page = drawn.pages[0]
     lines = [line.text for part in page.primitives for line in part.lines or ()]
     assert page.stock is True and page.palette is not None

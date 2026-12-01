@@ -36,6 +36,7 @@ def emit(
             frame=scene.frame,
             entry=entry,
             token=token_for(scene.style, scene.route),
+            desk_id=scene.route.desk_id,
         )
     ]
 

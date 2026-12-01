@@ -9,7 +9,8 @@
       "rows_across": 2,
       "printed_minutes": true,
       "module_block": "second-module",
-      "module_block_narrow": "second-module-narrow"
+      "module_block_narrow": "second-module-narrow",
+      "list_form": "briefs"
     },
     "agenda": {
       "row_block": "agenda-row",
@@ -126,7 +127,12 @@
       "templates": [],
       "arrangements": [],
       "form_routes": [],
-      "hidden": false
+      "hidden": false,
+      "stock": true,
+      "look": "watch",
+      "section": "watch_grid",
+      "continuation": true,
+      "plane": "plane.watch"
     },
     {
       "id": "listening",

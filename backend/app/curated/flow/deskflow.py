@@ -18,7 +18,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
@@ -30,6 +29,7 @@ from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
     DeskPlan,
+    format_spec,
     has_still,
     returned_rows,
 )
@@ -102,11 +102,11 @@ def build_desks(state: Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            if _spec(state, desk).body_shape == "program":
+            if format_spec(state.style, desk).body_shape == "program":
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one
                 # full-measure column, so no row ever stands beside a hole.
-                _watch_program(state, desk, ids, stage=_stages(state, desk))
+                _watch_program(state, desk, ids, stage=_stocked(state, desk))
             elif ids:
                 # A department prints in rows across the content width: the row is the unit
                 # the pour places, so its cells are level and the page cannot leave a hole
@@ -146,6 +146,19 @@ def build_desks(state: Built) -> None:
     state.desk_id = None
 
 
+def _character(state: Built, desk: DeskPlan) -> dict[str, object]:
+    """The section a desk's rows print in: its own row states the stock and the section id.
+    A desk that states neither keeps the format's name and the paper's stock (amendment 32).
+    """
+    record = state.style.desk_row(desk.desk_id)
+    if record is None:
+        return {"section_id": desk.format}
+    return {
+        "section_id": record.section or desk.format,
+        "stock": record.stock and _stocked(state, desk),
+    }
+
+
 def _drop_tail(state: Built, desk: DeskPlan, *, lines: int, start: int) -> None:
     """A composed desk's `source, n more` line is not given a page of its own.
 
@@ -160,9 +173,9 @@ def _drop_tail(state: Built, desk: DeskPlan, *, lines: int, start: int) -> None:
         make_section(
             state,
             name=desk.format,
-            section_id=desk.format,
             items=(),
             width_px=state.frame_width,
+            **_character(state, desk),
             finding=Reason(
                 kind="layout",
                 code="layout.rundown_more_dropped",
@@ -200,14 +213,14 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
                 make_section(
                     state,
                     name=desk.format,
-                    section_id=desk.format,
                     items=(lead,),
                     width_px=width,
+                    **_character(state, desk),
                 ),
                 # The stage: the marquee page is drawn on the Look's own ground (House's dark
                 # green stock, Daylight's paper tint), so one law prints two temperatures. It
                 # stands on the desk's first page, which only `starts_page` can promise.
-                stock=stage,
+                stock=stage or bool(_character(state, desk)["stock"]),
                 starts_page=stage,
             )
         )
@@ -231,7 +244,7 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     state.returned = [one for one in state.returned if one not in printed]
 
 
-def _stages(state: Built, desk: DeskPlan) -> bool:
+def _stocked(state: Built, desk: DeskPlan) -> bool:
     """Whether this desk's marquee page carries the edition's one interior stage.
 
     A stage is a page drawn on the Look's ground, so it is never the paper's last page: beside
@@ -244,26 +257,13 @@ def _stages(state: Built, desk: DeskPlan) -> bool:
     return bool(printed) and printed[-1] != desk.desk_id
 
 
-def _spec(state: Built, desk: DeskPlan) -> FormatSpec:
-    """The style's row for this desk's format: the shape, blocks and grouping it prints."""
-    spec = state.style.formats.get(desk.format)
-    if spec is None:
-        raise FlowError(
-            f"styles/magazine/desks.json: desks[{desk.desk_id!r}].format: "
-            f"format {desk.format!r} is not a style format. "
-            f"Allowed: {', '.join(sorted(state.style.formats))}. "
-            "Fix: name a format in the style's formats map, or add that format row."
-        )
-    return spec
-
-
 def _across(state: Built, desk: DeskPlan) -> int:
     """How many cells a row holds in this frame: never more than the page can keep legible.
 
     A phone is one 342 px column: three cells would be 103 px wide and a word would not fit.
     A row of one takes the page, so the phone prints every cell at its own width.
     """
-    wanted = _spec(state, desk).rows_across
+    wanted = format_spec(state.style, desk).rows_across
     if state.frame_width < 520:
         return 1
     return min(wanted, max(len(state.column_widths), 1))
@@ -290,7 +290,7 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
         capacity = of(item.picture).capacity if item.picture is not None else None
         if capacity is None or capacity.px_w is None or capacity.px_h is None:
             continue
-        spec = _spec(state, desk)
+        spec = format_spec(state.style, desk)
         block = spec.module_block if state.frame_width >= 520 else spec.module_block_narrow
         values = {**item_words(state.style, item), "item.meta": meta_words(item)}
         module = block_item(
@@ -328,9 +328,9 @@ def _append_rows(state: Built, desk: DeskPlan, items: list, width_px: int | None
         make_section(
             state,
             name=desk.format,
-            section_id=desk.format,
             items=tuple(items),
             width_px=width_px,
+            **_character(state, desk),
         )
     )
 
@@ -427,10 +427,10 @@ def _append_pages(
         make_section(
             state,
             name=desk.format,
-            section_id=desk.format,
             items=(),
             width_px=width_px,
             pages=filler,
+            **_character(state, desk),
             finding=template_reason(filler.template, opening_px, _body_px(state)),
         )
     )

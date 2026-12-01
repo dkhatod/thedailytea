@@ -9,7 +9,7 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
 from app.curated.flow.composition_effects import compile_effects
 from app.curated.flow.form_primitives import _credit, _text
-from app.curated.flow.watch_continuation import with_watch_list
+from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_form_fixtures import DIRECTION
@@ -61,7 +61,7 @@ def test_a_counted_minute_never_prints_as_an_anime_runtime() -> None:
         }
     )
     frame = next(one for one in STYLE.frames if one.frame_id == "a4")
-    drawn = with_watch_list(plan, editorial, {item.item_id: item for item in items}, STYLE, frame)
+    drawn = with_continuation(plan, editorial, {item.item_id: item for item in items}, STYLE, frame)
     lines = [line.text for part in drawn.pages[0].primitives for line in part.lines or ()]
     assert "1 min" not in lines
     assert "29 min" in lines

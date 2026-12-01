@@ -78,6 +78,7 @@ def compile_effects(
     frame: Frame,
     entry: Entry | None = None,
     token: FormTokenValues | None = None,
+    desk_id: str = "",
 ) -> Primitive:
     """One measured part or drawn picture becomes a plan primitive with its effects."""
     if isinstance(part, Primitive):
@@ -163,7 +164,7 @@ def compile_effects(
                 for picture, path in candidates
                 if picture is not None and picture.url and of(picture).affordance.refusal is None
             ]
-            look = style.look("watch") or (style.looks[0] if style.looks else None)
+            look = style.look_for_desk(desk_id)
             page = palette_for_look(style, look) if look is not None else None
             plane = page.stock if page is not None else None
             scored = [

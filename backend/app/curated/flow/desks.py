@@ -35,19 +35,12 @@ from .source_lines import merged_more_entries, printed_source_name
 #: of words with a count or a time at its right, and a frame column would wrap it.
 DESK_BLOCK_PX = 520
 
-#: The named arrangements a department may print in (DK0404). A department composes the
-#: arrangement that fits today's material and the judge scores best; the name is data, the
-#: blocks are the style's, and `arrange.py` does the choosing.
-WATCH_HERO = "hero_rows"
-WATCH_GRID = "grid_rows"
-NEWS_BAND = "brief_band"
-NEWS_COLUMNS = "brief_columns"
 
 #: The space between two groups of a desk's rows, in px (§7.1's 12).
 GROUP_GAP_PX = 12
 
 
-def _format(style: Style, desk: DeskPlan) -> FormatSpec:
+def format_spec(style: Style, desk: DeskPlan) -> FormatSpec:
     """The style's row for this desk's format, or a refusal that names the fix."""
     spec = style.formats.get(desk.format)
     if spec is None:
@@ -141,7 +134,7 @@ def detail(
     )
     raw_minutes = reading_minutes(ledger, desk.desk_id, desk.given_minutes)
     minutes = format_minutes(raw_minutes) if raw_minutes is not None else ""
-    key = _format(style, desk).detail_key
+    key = format_spec(style, desk).detail_key
     # One of a thing takes the style's own singular (`desk.detail.briefs.one`): a paper
     # that says "1 stories" is the kind of mistake a reader stops at.
     if count == 1 and f"{key}.one" in style.labels:
@@ -159,7 +152,7 @@ def detail(
         .replace("{in_more}", "")
     )
     numbers: list[str] = [f"desk.{desk.desk_id}.held"]
-    if _format(style, desk).printed_minutes:
+    if format_spec(style, desk).printed_minutes:
         numbers.append(f"desk.{desk.desk_id}.printed")
     if left is not None:
         numbers.append(f"desk.{desk.desk_id}.left")
@@ -237,7 +230,7 @@ def rows(
     prints each group's name and the number of rows under it, the other formats print the
     rows alone (a brief is a line, an event states its own day).
     """
-    spec = _format(style, desk)
+    spec = format_spec(style, desk)
     block = spec.row_block
     head_block = spec.group_block
     if spec.group_by is not None:
@@ -325,94 +318,6 @@ def paced_rows(
                 desk_id=desk_id,
             )
         )
-    return out
-
-
-#: `has_still` lives in the contract layer beside `can_dominate` (`contracts.facts`), so every
-#: consumer asks one rule and none states its own; it is imported above with the other facts,
-#: and the name stays here for the flow's own callers.
-
-
-def watch_arrangement(
-    style: Style,
-    facts: Mapping[str, ItemFacts],
-    ids: Sequence[str],
-    *,
-    arrangement: str,
-    width: int,
-    cuts: Mapping[str, Cut],
-    type_scale: TypeScale | None = None,
-    desk_id: str = "",
-) -> list[Item]:
-    """A watching department in one of its two arrangements (DK0404, from mixed.html).
-
-    `hero_rows`: one hero still across the page, its thumbs in the columns under it, and a
-    line for every item that states no picture. `grid_rows`: the thumbs alone, then the lines.
-    Both end in rows, so a department with nothing to show still prints its day.
-    """
-    drawn, bare = pictures_in(facts, ids)
-    out: list[Item] = []
-    if arrangement == WATCH_HERO and drawn:
-        out.append(_row(style, "watch-hero", facts[drawn[0]], width, cuts, type_scale, desk_id))
-        drawn = drawn[1:]
-    for item_id in drawn:
-        out.append(_row(style, "watch-thumb", facts[item_id], width, cuts, type_scale, desk_id))
-    for item_id in bare:
-        out.append(_row(style, "rundown-row", facts[item_id], width, cuts, type_scale, desk_id))
-    return out
-
-
-def format_items(
-    style: Style,
-    desk: DeskPlan,
-    facts: Mapping[str, ItemFacts],
-    groups: Sequence[tuple[str, Sequence[str]]],
-    ids: Sequence[str],
-    *,
-    width: int,
-    cuts: Mapping[str, Cut],
-    type_scale: TypeScale | None = None,
-) -> list[Item]:
-    """Every item a desk owns, printed in the desk's format, in the plan's own order.
-
-    A desk that is a briefing, a watch grid or a digest prints its features as rows too: they
-    are the day's items, and a row is how that format says an item. `groups` gives the order
-    (the rundown's groups, narrowed to this desk); `ids` names the items the groups do not
-    (a feature whose group the rundown did not list) and they follow, in plan order.
-    """
-    spec = _format(style, desk)
-    block = spec.row_block
-    head_block = spec.group_block
-    if spec.group_by is not None:
-        groups = _grouped(style, spec, facts, groups)
-    out: list[Item] = []
-    seen: set[str] = set()
-    for group_label, group_ids in groups:
-        present = [one for one in group_ids if one in facts and one not in seen]
-        if not present:
-            continue
-        if out:
-            out.append(gap(GROUP_GAP_PX))
-        if head_block is not None:
-            out.append(
-                _group_head(
-                    style,
-                    head_block,
-                    group_label,
-                    len(present),
-                    width,
-                    cuts,
-                    type_scale,
-                    counted=spec.group_count,
-                )
-            )
-        out.extend(
-            _row(style, block, facts[one], width, cuts, type_scale, desk.desk_id) for one in present
-        )
-        seen.update(present)
-    rest = [one for one in ids if one not in seen and one in facts]
-    for item_id in rest:
-        out.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
     return out
 
 

@@ -1,0 +1,331 @@
+"""Continue a desk on its own stock: the rest of its items as one calm numbered list.
+
+A desk that states `continuation` in its row prints, after its own art, the items that art
+did not carry: a numbered line of title, channel and stated minutes (amendment 32). The list
+is the desk's, not a section's — its words are the `continuation.*` labels, its floors and
+cuts are the form plane the desk names, and its pages are the ones the desk owns. So a new
+section continues without a line here, and a cream row list is replaced by the dark run.
+
+It never adds a show, a minute or a channel the facts do not state, and it leaves a page
+with no other material to its bands and credit.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from app.curated.contracts.common import Reason
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.form_route import FormTokenValues
+from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef, TextLine
+from app.curated.contracts.style import Frame, Style
+
+from .composition_facts import floor_of
+from .errors import FlowError
+from .form_primitives import _lines, _text
+from .plan import palette_for_look
+
+FURNITURE = frozenset({"credit", "folio"})
+
+
+def _franchises(primitives: list[Primitive]) -> set[str]:
+    """The shows a page's art prints: a band marks `franchise:<id>:title`, a wall `wall:<id>`."""
+    out: set[str] = set()
+    for primitive in primitives:
+        parts = str(primitive.group_id or "").split(":")
+        if len(parts) >= 3 and parts[0] in ("franchise", "wall"):
+            out.add(":".join(parts[1:3]))
+    return out
+
+
+def _owns(page: Page, desk_id: str, section: str) -> bool:
+    """Whether a page prints a desk's own material: its section id, or a row that names it."""
+    if page.section == section:
+        return True
+    marks = (f"page:desk:{desk_id}", f"rundown:desk:{desk_id}:", f"desk:{desk_id}")
+    return any(str(one.group_id or "").startswith(marks) for one in page.primitives)
+
+
+def _channel(item: ItemFacts) -> str:
+    """The channel the source names, never the show's title as a fake channel."""
+    if item.kind == "video" and item.creator is not None:
+        return item.creator.name
+    return item.source_name or item.outlet or ""
+
+
+def _fact_line(item: ItemFacts, words: Mapping[str, str]) -> str | None:
+    """An aired episode or a stated runtime; never a counted fallback minute."""
+    if item.episode is not None:
+        word = words.get("continuation.episode", "")
+        return word.format(episode=item.episode) if word else None
+    if item.length is not None and item.length.source == "stated" and item.length.value > 0:
+        word = words.get("continuation.minutes", "")
+        return word.format(minutes=item.length.value) if word else None
+    return None
+
+
+def _head(
+    token: FormTokenValues,
+    style: Style,
+    frame: Frame,
+    narrow: bool,
+    count: int,
+    name: str,
+) -> list[Primitive]:
+    """The list's own head: the desk's name and how many items it holds."""
+    words = style.labels
+    floors = token.floor_px
+    cuts = token.cuts
+    x = floor_of(floors, "list_x", narrow, 16)
+    y = floor_of(floors, "list_y", narrow, 120)
+    size = floor_of(floors, "list_head_size", narrow, 20)
+    head = _text(
+        "masthead",
+        words.get("continuation.head", "").format(desk=name),
+        x=x,
+        y=y,
+        w=frame.width_px - 2 * x,
+        h=size + 6,
+        size=size,
+        cut=cuts["display"],
+    )
+    desk = _text(
+        "label",
+        words.get("continuation.count", "").format(count=count),
+        x=x,
+        y=y + size + 8,
+        w=frame.width_px - 2 * x,
+        h=12,
+        size=floor_of(floors, "list_meta_size", narrow, 8),
+        cut=cuts["text"],
+        tone="accent",
+    )
+    return [head, desk]
+
+
+def _rows(
+    items: list[ItemFacts],
+    *,
+    token: FormTokenValues,
+    style: Style,
+    frame: Frame,
+    narrow: bool,
+    start_y: int,
+    first: int,
+) -> list[Primitive]:
+    """One numbered line an item: its number, title, channel and stated fact."""
+    words = style.labels
+    floors = token.floor_px
+    cuts = token.cuts
+    x = floor_of(floors, "list_x", narrow, 16)
+    title_x = floor_of(floors, "list_title_x", narrow, 44)
+    gap = floor_of(floors, "list_gap", narrow, 52)
+    title_size = floor_of(floors, "list_title_size", narrow, 14)
+    meta_size = floor_of(floors, "list_meta_size", narrow, 8)
+    minutes_w = floor_of(floors, "list_minutes_w", narrow, 48)
+    title_w = frame.width_px - title_x - minutes_w - x
+    number_word = words.get("continuation.number", "")
+    out: list[Primitive] = []
+    for index, item in enumerate(items, start=first):
+        y = start_y + (index - first) * gap
+        out.append(
+            _text(
+                "label",
+                number_word.format(number=index),
+                x=x,
+                y=y,
+                w=title_x - x - 8,
+                h=12,
+                size=meta_size,
+                cut=cuts["text"],
+                tone="accent",
+            )
+        )
+        title = item.title or ""
+        lines = _lines(title, title_w, title_size, cuts["display"], 0.0, limit=2)
+        out.append(
+            _text(
+                "title",
+                " ".join(line.text for line in lines),
+                x=title_x,
+                y=y,
+                w=title_w,
+                h=title_size * len(lines) + 2,
+                size=title_size,
+                cut=cuts["display"],
+                lines=[TextLine(text=line.text, width_px=line.width_px) for line in lines],
+            )
+        )
+        channel = _channel(item)
+        if channel:
+            out.append(
+                _text(
+                    "label",
+                    channel,
+                    x=title_x,
+                    y=y + title_size * len(lines) + floor_of(floors, "list_channel_gap", narrow, 2),
+                    w=title_w - minutes_w,
+                    h=11,
+                    size=meta_size,
+                    cut=cuts["text"],
+                    tone="soft",
+                )
+            )
+        fact_line = _fact_line(item, words)
+        if fact_line:
+            out.append(
+                _text(
+                    "label",
+                    fact_line,
+                    x=frame.width_px - x - minutes_w,
+                    y=y,
+                    w=minutes_w,
+                    h=11,
+                    size=meta_size,
+                    cut=cuts["text"],
+                    align="right",
+                )
+            )
+        out.append(
+            Primitive(
+                type="rule",
+                role="rule",
+                x_px=x,
+                y_px=y + gap - 6,
+                w_px=frame.width_px - 2 * x,
+                h_px=1,
+                tone="soft",
+            )
+        )
+    return out
+
+
+def _remainder(
+    desk_items: list[str],
+    facts: Mapping[str, ItemFacts],
+    bodies: Mapping[int, list[Primitive]],
+    art: Mapping[int, bool],
+) -> list[ItemFacts]:
+    """The desk's items its own art has not printed: no item and no show prints twice."""
+    shown = {name for index, body in bodies.items() if art[index] for name in _franchises(body)}
+    printed = {one.item_id for body in bodies.values() for one in body if one.item_id}
+    out: list[ItemFacts] = []
+    for item_id in desk_items:
+        item = facts.get(item_id)
+        if item is None or item_id in printed or not item.title:
+            continue
+        shows = {one.series_id or one.entry_id for one in item.entries}
+        if item.series_id:
+            shows.add(item.series_id)
+        if shows & shown:
+            continue
+        out.append(item)
+    return out
+
+
+def with_continuation(
+    plan: PagePlan,
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+) -> PagePlan:
+    """Continue every desk that states one on the pages the desk owns."""
+    pages = list(plan.pages)
+    findings: list[Reason] = []
+    for desk in editorial.desks:
+        record = style.desk_row(desk.desk_id)
+        if record is None or not record.continuation:
+            continue
+        if record.plane is None:
+            raise FlowError(f"desks.json: desks[{desk.desk_id!r}] continues with no plane row")
+        section = record.section or desk.format
+        own = [index for index, page in enumerate(pages) if _owns(page, desk.desk_id, section)]
+        if not own:
+            continue
+        bodies = {
+            index: [one for one in pages[index].primitives if one.role not in FURNITURE]
+            for index in own
+        }
+        art = {index: any(one.type == "picture" for one in body) for index, body in bodies.items()}
+        items = _remainder(desk.item_ids, facts, bodies, art)
+        if not items:
+            continue
+        token = style.tokens.form.root[record.plane]
+        look = style.look(record.look) if record.look is not None else None
+        palette = palette_for_look(style, look) if look is not None else None
+        narrow = frame.width_px < 500
+        gap = floor_of(token.floor_px, "list_gap", narrow, 52)
+        cursor = 0
+        for index in own:
+            if cursor >= len(items):
+                break
+            page = pages[index]
+            body = bodies[index]
+            furniture = [one for one in page.primitives if one.role in FURNITURE]
+            # The list never replaces a page's ink: a page keeps its art and its rows, and
+            # the list follows the last pixel; an empty page opens at its own first line.
+            ink = [one for one in body if one.type != "rule" and one.role != "ground"]
+            start = (
+                max(one.y_px + one.h_px for one in ink)
+                + floor_of(token.floor_px, "band_label_y", narrow, 14)
+                if ink
+                else floor_of(token.floor_px, "list_y", narrow, 120)
+            )
+            # The list ends above the flow's own foot: the folio's band is furniture's alone,
+            # so a row or its closing rule never prints into it.
+            foot = min(
+                (one.y_px for one in furniture),
+                default=frame.height_px - frame.margin_bottom_px,
+            )
+            # A page that already prints the section's head does not say it twice.
+            head = (
+                []
+                if any(one.role == "masthead" for one in page.primitives)
+                else _head(token, style, frame, narrow, len(items), record.name)
+            )
+            start += (floor_of(token.floor_px, "list_head_size", narrow, 20) + 28) if head else 0
+            fit = max(0, (foot - start - 8) // gap)
+            page_items = items[cursor : cursor + fit]
+            cursor += len(page_items)
+            pages[index] = page.model_copy(
+                update={
+                    "stock": record.stock or page.stock,
+                    "palette": page.palette or palette,
+                    "primitives": [
+                        *body,
+                        *head,
+                        *_rows(
+                            page_items,
+                            token=token,
+                            style=style,
+                            frame=frame,
+                            narrow=narrow,
+                            start_y=start,
+                            first=cursor - len(page_items) + 1,
+                        ),
+                        *furniture,
+                    ],
+                }
+            )
+        findings.append(
+            Reason(
+                kind="editor",
+                code="continuation.list",
+                params={"desk": desk.desk_id, "items": cursor},
+            )
+        )
+    if not findings:
+        return plan
+    return plan.model_copy(
+        update={
+            "pages": pages,
+            "reading_order": [
+                PrimitiveRef(page_n=page.n, index=index)
+                for page in pages
+                for index in range(len(page.primitives))
+            ],
+            "findings": [*plan.findings, *findings],
+        }
+    )

@@ -335,8 +335,8 @@ class _Backdrop:
 
 
 def _page_palette(scene: Scene) -> Palette | None:
-    """The colours this page prints in: the watch Look's own, as the composer resolves them."""
-    look = scene.style.look("watch") or (scene.style.looks[0] if scene.style.looks else None)
+    """The colours this page prints in: the Look its desk's row names, as the composer reads it."""
+    look = scene.style.look_for_desk(scene.route.desk_id)
     return palette_for_look(scene.style, look) if look is not None else None
 
 
@@ -434,6 +434,7 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
         frame=scene.frame,
         entry=entry,
         token=_token(scene),
+        desk_id=scene.route.desk_id,
     )
     changes: dict[str, object] = {}
     if entry is not None:

@@ -60,24 +60,25 @@ def values_for(
         "entry.batch": _meta(rows, studio=studio, style=style),
         "entry.nested": _nested(rows, style=style) or "",
         "entry.native": _native(rows) or "",
-        "entry.weight": f"{weight_of(rows[0]):g}",
+        "entry.weight": f"{weight_of(rows[0], style):g}",
     }
 
 
-def weight_of(entry: Entry) -> float:
-    """A koma cell's weight from its own facts: a premiere, finale or drop doubles it.
-
-    The design (§13, "Watching is the paper's cinema") gives a premiere, a finale or a
-    whole-season drop a double cell. The fact is read, never guessed: `batch.count > 1`
-    is a drop, `episode == 1` a premiere, `episode == of` a finale.
+def weight_of(entry: Entry, style: Style) -> float:
+    """A cell's weight from the event its facts state; the style prices the event.
+    `batch.count > 1` is a drop, `episode == 1` a premiere and `episode == of` a finale;
+    the numbers are the style's rows, so a page shape never carries a multiplier in code.
     """
-    if entry.batch is not None and entry.batch.count > 1:
-        return 2.0
-    if entry.episode == 1:
-        return 2.0
-    if entry.of is not None and entry.episode == entry.of:
-        return 2.0
-    return 1.0
+    event = (
+        "drop"
+        if entry.batch is not None and entry.batch.count > 1
+        else "premiere"
+        if entry.episode == 1
+        else "finale"
+        if entry.of is not None and entry.episode == entry.of
+        else ""
+    )
+    return style.weights.get(event, 1.0)
 
 
 def title_of(entry: Entry) -> str:

@@ -260,10 +260,12 @@ def test_the_edition_stages_one_page_and_never_the_back_cover() -> None:
     """
     plan, facts = _paper(_videos())
     staged = [one for one in _built(plan, facts) if one.stock and one.section_id == "watch_grid"]
-    assert len(staged) == 1
-    assert staged[0].starts_page, "the stage does not open a page"
-    assert staged[0].desk_id == "watching"
-    assert [item.item_id for item in staged[0].items] == ["v1"]
+    # L2.9: the desk's row states its stock, so the marquee and the slate that continues it
+    # print on the desk's own ground (the 1 Dec cream continuation pages were the defect).
+    assert len(staged) == 2, "the marquee and its continuation both print on the desk's stock"
+    marquee = [one for one in staged if any(item.item_id == "v1" for item in one.items)]
+    assert len(marquee) == 1 and marquee[0].starts_page, "the marquee does not open a page"
+    assert marquee[0].desk_id == "watching"
 
     closing_plan, closing_facts = _paper(_videos(), after=False)
     closing = _built(closing_plan, closing_facts)

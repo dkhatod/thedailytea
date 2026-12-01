@@ -134,16 +134,17 @@ def arrange(
     first = groups[0][1][0] if groups else None
     narrow = frame.width_px < 500
     wide = bool(first and ground_of(first).picture is not None)
+    # The shape is the day's (a crowded day earns gallery sheets); the numbers it prints are
+    # the plane's rows, so a poster rung or a phone frame is a style value, not a literal.
+    lead = floor_of(floors, "lead_bands", 3)
+    wall = floor_of(floors, "wall_size", 2)
     if count >= floor_of(floors, "wall_min", 9):
-        # A wall sheet holds one row of its own columns: a whole plate, its number and its
-        # name are ~960 px tall on A4, so a second row would print over the first.
-        code, lead, wall = "art.wall_index", 2 if narrow else 3, 2
-    elif not wide and count <= floor_of(floors, "poster_max", 4):
-        code, lead, wall = "art.poster_field", min(count, 2 if narrow else 3), 2
+        code = "art.wall_index"
     elif count <= floor_of(floors, "poster_max", 4):
-        code, lead, wall = "art.sky_poster", min(count, 2 if narrow else 3), 2
+        code = "art.sky_poster" if wide else "art.poster_field"
+        lead = min(count, lead)
     else:
-        code, lead, wall = "art.sky_bands", 2 if narrow else 3, 2
+        code = "art.sky_bands"
     reason = Reason(
         kind="art",
         code=code,

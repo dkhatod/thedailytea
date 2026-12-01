@@ -1,5 +1,10 @@
 {
   "schema_version": "12",
+  "weights": {
+    "premiere": 2,
+    "finale": 2,
+    "drop": 2
+  },
   "form_routes": [
     {
       "route_id": "anime.grid",

@@ -440,9 +440,9 @@ def _compose_at(
             render_composition(composed, plan, facts, style, drawer=drawer), plan.art, facts
         )
     composed = drawn or composed
-    from .watch_continuation import with_watch_list
+    from .continuation import with_continuation
 
-    composed = with_watch_list(composed, plan, facts, style, frame)
+    composed = with_continuation(composed, plan, facts, style, frame)
     composed = align_folios(style, plan, frame, tables, composed)
     composed = composed.model_copy(
         update={

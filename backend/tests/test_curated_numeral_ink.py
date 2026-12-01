@@ -86,6 +86,9 @@ def _compile_numeral(
         direction=FormDirection.model_validate(direction or DIRECTION),
         frame=STYLE.frames[0],
         entry=entry,
+        # The plane the fill is measured against is the desk's Look, read from its row
+        # (L2.9 deleted the `style.look("watch")` literal this fixture used to rely on).
+        desk_id="watching",
     )
 
 

@@ -478,6 +478,8 @@ def make_desk_plan(
                 )
             )
         name, fmt = desk_meta[desk]
+        # The form states where a row id lands: a briefing's briefs, or a desk's rows.
+        briefs = style.formats[fmt].list_form == "briefs"
         desks.append(
             DeskPlan(
                 desk_id=desk,
@@ -486,8 +488,8 @@ def make_desk_plan(
                 item_ids=items,
                 lead=lead if lead in items else None,
                 features=[p.item.item_id for p in features if p.item.item_id in items],
-                briefs=[i for i in row_ids if i in items] if desk == "news" else [],
-                rows=[i for i in row_ids if i in items] if desk != "news" else [],
+                briefs=[i for i in row_ids if i in items] if briefs else [],
+                rows=[i for i in row_ids if i in items] if not briefs else [],
                 usual_minutes=usual,
                 given_minutes=printed_by_desk[desk],
                 reasons=reasons,

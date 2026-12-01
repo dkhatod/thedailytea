@@ -9,6 +9,7 @@ rule and no expression language are part of the contract.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from typing import Literal
 
 from pydantic import Field
 
@@ -50,6 +51,9 @@ class FormatSpec(CuratedModel):
     group_label_none: str | None = None
     #: Whether a group's head states how many rows it holds.
     group_count: bool = True
+    #: Where the desk's row ids land in the plan: its briefs (a briefing) or its rows. The
+    #: form states it, so a desk's name never chooses which list its items are read from.
+    list_form: Literal["briefs", "rows"] = "rows"
 
 
 class DeskRecordError(ValueError):
@@ -85,6 +89,15 @@ class DeskRecord(CuratedModel):
     length_min_minutes: int | None = Field(default=None, ge=1)
     priority: int = 0
     fallback: bool = False
+    #: The desk's character, as its own row (ADR-0088 amendment 32): the stock its pages
+    #: print on, the Look whose palette they take, the section id they state, whether its
+    #: remainder continues as a numbered list, and the form plane that list's floors and
+    #: cuts are read from. A new section states these five values; no compose line names it.
+    stock: bool = False
+    look: str | None = None
+    section: str | None = None
+    continuation: bool = False
+    plane: str | None = None
 
     def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
         """The one structured reason this record owes when it claims an item."""

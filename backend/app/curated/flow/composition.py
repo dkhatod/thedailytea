@@ -275,17 +275,19 @@ def render_composition(
     total = max(1, len(sheets))
     pages: list[Page] = []
     sheets = sheets or [("lead", [])]
-    watch_look = style.look("watch")
-    watch_palette = palette_for_look(style, watch_look) if watch_look else None
+    # The desk's page is its own row: stock, Look palette and section id (amendment 32).
+    record = style.desk_row(route.desk_id)
+    look = style.look(record.look) if record is not None and record.look else None
+    palette = palette_for_look(style, look) if look is not None else None
     for number, (_kind, primitives) in enumerate(sheets, start=1):
         primitives = with_furniture(primitives, style, route, frame, number, total, entries, floors)
         pages.append(
             Page(
                 n=number,
                 role="body",
-                section="watch" if route.desk_id == "watching" else template.section,
-                stock=route.desk_id == "watching" or template.stock,
-                palette=watch_palette if route.desk_id == "watching" else None,
+                section=(record.section if record is not None else None) or template.section,
+                stock=(record.stock if record is not None else False) or template.stock,
+                palette=palette,
                 slack_px=template.slack_px,
                 primitives=primitives,
                 air=number == 1,

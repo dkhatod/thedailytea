@@ -520,6 +520,10 @@ class Style(CuratedModel):
     form_routes: NamedRungBlocks = Field(default_factory=tuple)
     #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
     form_recipes: FormRecipes = Field(default_factory=dict)
+    #: What an event is worth in a page shape's cells: `premiere`, `finale` and `drop`,
+    #: priced by the style (§13, "Watching is the paper's cinema"). One row per event; the
+    #: facts say which event a band is, the style says what it costs.
+    weights: dict[str, float] = Field(default_factory=dict)
     #: The axes the judge may try, in order. New departments add rows here, not branches.
     judge_axes: tuple[AxisSpec, ...] = ()
     #: The edition's flatplan numbers and designed turns. Absent means no Score record.
@@ -558,6 +562,16 @@ class Style(CuratedModel):
     def desk_records(self) -> tuple[DeskRecord, ...]:
         """The section records, under the reader's word for them."""
         return self.desks
+
+    def desk_row(self, desk_id: str) -> DeskRecord | None:
+        """The row a desk id states, or None for a plan composed without one."""
+        return next((row for row in self.desks if row.id == desk_id), None)
+
+    def look_for_desk(self, desk_id: str) -> Look | None:
+        """The Look a desk's row names, else the style's first: one reader for every page."""
+        record = self.desk_row(desk_id)
+        named = self.look(record.look) if record is not None and record.look else None
+        return named or (self.looks[0] if self.looks else None)
 
     def desk_ids(self) -> tuple[str, ...]:
         """The ids this paper can place items on, in print order."""
