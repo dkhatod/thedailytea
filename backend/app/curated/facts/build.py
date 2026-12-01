@@ -191,6 +191,7 @@ def build_facts(
         source_name=source_name,
         source_name_kind=source_name_kind,
         deck=deck_text,
+        native_title=draft.native_title,
         unrecoverable=short_entry,
         brief=None if refused and not_text(draft.summary) else surviving_brief,
         when=draft.when if draft.kind == "event" else _when(version),

@@ -99,6 +99,7 @@ def draft(version: StoredVersion) -> Draft:
         shape = None
     return Draft(
         kind="episode" if episode is not None else "article",
+        native_title=_native_title(payload),
         shape=shape or "story",
         ordinal=ordinal if shape == "ranking" else None,
         score=scaled if shape == "ranking" else None,
@@ -117,6 +118,13 @@ def draft(version: StoredVersion) -> Draft:
         watched=watched,
         picture=picture,
     )
+
+
+def _native_title(payload: Mapping[str, Any]) -> str | None:
+    """The work's own title in its own script, from the variants the plugin stored."""
+    titles = payload.get("titles")
+    native = titles.get("native") if isinstance(titles, Mapping) else None
+    return native.strip() if isinstance(native, str) and native.strip() else None
 
 
 def _series_cover(payload: Mapping[str, Any]) -> Picture | None:

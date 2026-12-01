@@ -434,6 +434,7 @@ def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
         bars=cast(Any, quality.bars),
         caption=quality.caption,
         caption_top=quality.caption_top,
+        baked_text=quality.baked_text,
     )
     palette = PicturePalette.model_validate(
         {

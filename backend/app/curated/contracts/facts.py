@@ -327,6 +327,11 @@ class ItemFacts(ShapeFacts):
         "November 2026): a domain beats nothing.",
     )
     deck: str | None = None
+    #: The title the work states in its own script (AniList `title.native`, a mincho's line on a
+    #: spine). Additive and optional: a source that states none leaves it empty.
+    native_title: str | None = Field(
+        default=None, min_length=1, description="The work's title in its own script, as stated."
+    )
     unrecoverable: Reason | None = Field(
         default=None,
         description=(

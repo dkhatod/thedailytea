@@ -92,3 +92,34 @@ record supplies the facts. The shape states the rule and its reason.
   as before.
 - Never crop a picture through its subject. Never generate pixels on journalism
   (`art-direction.md` §5 and §8).
+
+## 7. The poster's facts (build 9)
+
+The poster rung (B1) needs four facts beyond the first six. They are additive; an older stored
+picture states none of them.
+
+**Baked text.** `of(picture).capacity.baked_text` states the boxes that carry lettering burned into
+the pixels: a drawn title, a logo, a caption. The measure is OCR-free: a line is a run of rows whose
+edge response stands above the frame's median, the words are runs of columns inside it, and a box
+must hold near-extreme tones. The box is a place a crop must keep clear; it is never a claim about
+the words. **Measured precision and recall on the 9-image labelled set: 1.00 and 0.67**
+(`evidence/picture-sourcing/label_9.py`). It finds a caption strip and a departures board; it
+**misses a title drawn on busy art** (DARK MACHINE). The crop rule may read it; it may not rely on
+its absence.
+
+**The quiet region's ground.** `of(picture).capacity.quiet_region` now states `luma` and two
+worst-case WCAG ratios: `contrast_light` (the house paper's ink on the frame's brightest pixel of
+the region) and `contrast_dark` (the house ink on its darkest). A page picks an ink from them; the
+house tones are fixed (art direction §1). A region that clears neither 4.5:1 floor is not stated. A
+dark, edge-free ground is quiet too: paper ink stands there.
+
+**A stated photograph.** A caption's credit states its own medium. `BodyPicture.credit_label` is that
+word as a closed set (`photo`, `photograph`, `image`, `illustration`, `video`, `credit`, `copyright`).
+A shape that needs "a photograph" reads `credit_label in ("photo", "photograph")` — a statement the
+source made, never an inference from pixels. **A pixel measure of `photograph` does not exist**: four
+were measured on a labelled set and all failed to separate a photograph from key art
+(`DESIGN.md`, build 9). Until one lands, `picture.kind` stays `None` for an ordinary photograph.
+
+**The native title.** `ItemFacts.native_title` is the work's own title in its own script, from the
+payload the source stored (AniList `title.native`). It states nothing when the source states none,
+and it costs no read: the adapter already holds the payload.

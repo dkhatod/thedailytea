@@ -50,6 +50,13 @@ PictureKind = Literal[
     "animated",
 ]
 
+#: The word a caption puts before its credit, as a closed set. A source that writes "Photo:" states
+#: the medium; a copyright line states a right. The essay's rule reads `photo` and `photograph` as
+#: a stated photograph, never as an inference from the pixels.
+CreditLabel = Literal[
+    "photo", "photograph", "image", "illustration", "video", "credit", "copyright"
+]
+
 #: The flat keys a payload or a hand-built fixture may still state. They are lifted into
 #: `Picture.facts` once, at construction; the stored model has no second authority.
 LEGACY_FACT_KEYS = (
@@ -267,6 +274,10 @@ class BodyPicture(CuratedModel):
     )
     credit: str | None = Field(
         default=None, description="The credit the caption states, without its label."
+    )
+    credit_label: CreditLabel | None = Field(
+        default=None,
+        description="The word the caption put before the credit: a stated medium, not a guess.",
     )
     position: int = Field(ge=0, description="The picture block's index in the story body.")
     dedupe_key: str = Field(

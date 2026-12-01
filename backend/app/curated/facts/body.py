@@ -968,6 +968,7 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         caption=entry.get("caption"),
         caption_top=entry.get("caption_top"),
         subject=entry.get("subject"),
+        baked_text=entry.get("baked_text"),
         picture_facts=entry.get("picture_facts"),
     )
 

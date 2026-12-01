@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from io import BytesIO
 
 from .picture_frame import _bands
+from .picture_text import text_boxes
 
 #: The long side a picture is analysed at: smaller is faster and coarser, larger is noise.
 ANALYSIS_PX = 256
@@ -93,8 +94,20 @@ VALUE_L_BELOW = 0.35
 QUIET_GRID = 6
 QUIET_EDGE_MAX = 0.20
 QUIET_L_MIN = 0.35
+#: A dark ground is quiet too: paper ink stands on it. The region's `luma` and its two contrasts
+#: say which ink the page may set, so the map does not decide what only the ink can know.
+QUIET_L_MAX_DARK = 0.35
+#: The word's contrast floor (art direction #2): under this, the region is not a place for type.
+TEXT_CONTRAST_FLOOR = 4.5
+
 #: One cell alone is noise, not a place to set type: a region holds at least two cells.
 QUIET_MIN_CELLS = 2
+
+#: The house paper's two tones (art direction #1: the house hand never moves). A quiet region
+#: states its worst-case contrast against each, so a page picks an ink without decoding.
+PAPER_TONE = (242, 238, 228)
+INK_TONE = (27, 34, 31)
+
 
 #: How many quantised colours the dominant-colour search considers.
 COLOUR_LEVELS = 16
@@ -164,6 +177,8 @@ class Quality:
     bars: str | None
     caption: float | None
     caption_top: float | None
+    #: The boxes that carry burned-in lettering (a title, a logo, a caption), top to bottom.
+    baked_text: tuple[tuple[float, float, float, float], ...]
 
 
 def measure(body: bytes) -> Quality | None:
@@ -211,6 +226,7 @@ def measure(body: bytes) -> Quality | None:
         bars=bars,
         caption=caption,
         caption_top=caption_top,
+        baked_text=text_boxes(image, edge=EDGE_TONE, ink_floor=INK_FLOOR, ink_ceiling=INK_CEILING),
     )
 
 
@@ -312,6 +328,22 @@ def _whole(image: object) -> tuple[float, float, float]:
     edges = thumb.filter(ImageFilter.FIND_EDGES).tobytes()
     edge = sum(1 for tone in edges if tone > EDGE_TONE) / max(len(edges), 1)
     return ink, (still / blocks if blocks else 0.0), edge
+
+
+def _luminance(rgb: tuple[int, int, int]) -> float:
+    """A colour's WCAG relative luminance, the scale a contrast ratio is stated on."""
+
+    def channel(value: int) -> float:
+        share = value / 255
+        return share / 12.92 if share <= 0.03928 else ((share + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+
+
+def _ratio(one: float, other: float) -> float:
+    """The WCAG contrast ratio of two relative luminances, lightest first."""
+    lighter, darker = sorted((one, other), reverse=True)
+    return round((lighter + 0.05) / (darker + 0.05), 2)
 
 
 def _contrast(grey: object) -> float:
@@ -488,6 +520,11 @@ def _quiet(
 
     cells: list[dict[str, float]] = []
     quiet: list[bool] = []
+    #: Each cell's own 1st and 99th luminance percentile: a region's worst case is the worst of
+    #: its cells, so a mixed rectangle cannot pass on its average.
+    lows: list[float] = []
+    highs: list[float] = []
+    means: list[float] = []
     for row in range(QUIET_GRID):
         top = row * PALETTE_PX // QUIET_GRID
         bottom = (row + 1) * PALETTE_PX // QUIET_GRID
@@ -499,10 +536,17 @@ def _quiet(
                 len(indexes), 1
             )
             mean = sum(values[index] for index in indexes) / max(len(indexes), 1)
+            lumas = sorted(_luminance(colours[index]) for index in indexes)
+            lows.append(lumas[max(0, round(len(lumas) * 0.01) - 1)])
+            highs.append(lumas[min(len(lumas) - 1, round(len(lumas) * 0.99))])
+            means.append(mean)
             cells.append({"edge": round(density, 3), "L": round(mean, 3)})
-            quiet.append(density < QUIET_EDGE_MAX and mean >= QUIET_L_MIN)
+            quiet.append(
+                density < QUIET_EDGE_MAX and (mean >= QUIET_L_MIN or mean <= QUIET_L_MAX_DARK)
+            )
 
     best: tuple[int, int, int, int] | None = None
+    best_stats: tuple[float, float, float] | None = None
     for top in range(QUIET_GRID):
         for left in range(QUIET_GRID):
             for bottom in range(top, QUIET_GRID):
@@ -516,11 +560,30 @@ def _quiet(
                     area = (bottom - top + 1) * (right - left + 1)
                     if area < QUIET_MIN_CELLS:
                         continue
-                    if best is None or area > (best[2] - best[0] + 1) * (best[3] - best[1] + 1):
-                        best = (top, left, bottom, right)
+                    if best is not None and area <= (best[2] - best[0] + 1) * (
+                        best[3] - best[1] + 1
+                    ):
+                        continue
+                    inside = [
+                        y * QUIET_GRID + x
+                        for y in range(top, bottom + 1)
+                        for x in range(left, right + 1)
+                    ]
+                    low = min(lows[index] for index in inside)
+                    high = max(highs[index] for index in inside)
+                    luma = sum(means[index] for index in inside) / len(inside)
+                    # The two inks' worst case: paper ink meets the brightest pixel, ink the
+                    # darkest. A rectangle that clears neither floor is not a place for type.
+                    light = _ratio(_luminance(PAPER_TONE), high)
+                    dark = _ratio(low, _luminance(INK_TONE))
+                    if max(light, dark) < TEXT_CONTRAST_FLOOR:
+                        continue
+                    best = (top, left, bottom, right)
+                    best_stats = (luma, light, dark)
     region: dict[str, object] | None = None
-    if best is not None:
+    if best is not None and best_stats is not None:
         top, left, bottom, right = best
+        luma, light, dark = best_stats
         region = {
             "share": round((bottom - top + 1) * (right - left + 1) / QUIET_GRID**2, 3),
             "box": (
@@ -529,6 +592,9 @@ def _quiet(
                 (right + 1) / QUIET_GRID,
                 (bottom + 1) / QUIET_GRID,
             ),
+            "luma": round(luma, 3),
+            "contrast_light": light,
+            "contrast_dark": dark,
         }
     return tuple(cells), region, round(value_weight, 3)
 
@@ -540,13 +606,13 @@ def _hex_palette(hue: float, lightness: float, saturation: float) -> str:
 
 
 def _contrast_hex(one: str, other: str) -> float:
-    def lum(colour: str) -> float:
-        channels = [int(colour[at : at + 2], 16) / 255 for at in (1, 3, 5)]
-        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    """Two hex colours' WCAG ratio; `_luminance` and `_ratio` state the one rule."""
+    return _ratio(_luminance(_hex_rgb(one)), _luminance(_hex_rgb(other)))
 
-    first, second = lum(one), lum(other)
-    return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+
+def _hex_rgb(colour: str) -> tuple[int, int, int]:
+    """Six hex digits behind a hash, as three channels."""
+    return (int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16))
 
 
 def _dominant_colour(image: object) -> str | None:

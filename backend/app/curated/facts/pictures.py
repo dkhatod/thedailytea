@@ -202,6 +202,16 @@ def _frame_box(stated: Any) -> tuple[float, float, float, float] | None:
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
+def _baked(
+    stated: Any,
+) -> tuple[tuple[float, float, float, float], ...]:
+    """The burned-in lettering boxes a payload states: four shares each, in frame order."""
+    if not isinstance(stated, (list, tuple)):
+        return ()
+    boxes = (_frame_box(box) for box in stated)
+    return tuple(box for box in boxes if box is not None)
+
+
 def _enlargement(stated: Any) -> dict[str, Any] | None:
     """An enlargement a payload states, when its sizes are pixels and it beats the original."""
     if not isinstance(stated, dict):
@@ -407,6 +417,7 @@ def sized(
     caption_top: Any = None,
     subject: Any = None,
     enlarged: Any = None,
+    baked_text: Any = None,
     picture_facts: Any = None,
 ) -> Picture | None:
     """One picture from its payload, stated at the size the source or its URL gives.
@@ -489,6 +500,7 @@ def sized(
         caption=_unit(caption),
         caption_top=_unit(caption_top),
         subject=_subject_box(subject),
+        baked_text=_baked(baked_text),
         enlarged_from=enlargement["from"] if enlargement is not None else None,
         px_source=_px_source(px_source)
         or (
@@ -600,6 +612,7 @@ def lead_picture(payload: Any) -> Picture | None:
         caption_top=image.get("caption_top"),
         subject=image.get("subject"),
         enlarged=image.get("enlarged"),
+        baked_text=image.get("baked_text"),
         picture_facts=image.get("picture_facts"),
     )
 

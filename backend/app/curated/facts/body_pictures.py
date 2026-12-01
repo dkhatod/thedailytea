@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from app.curated.contracts.blocks import BodyPicture
+from app.curated.contracts.blocks import BodyPicture, CreditLabel
 from app.curated.contracts.facts import BodyBlock, Picture
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_floors import PictureFloors, PictureRung
@@ -27,26 +27,39 @@ from .pictures import photo_key
 #: before an attribution (`Photo: AP`). The label list is `frame_signals`'s one list.
 _CAPTION_CREDIT = re.compile(
     rf"(?:\u00a9|\(c\)|copyright)\s*(?P<mark>[^.;|]+)"
-    rf"|{CREDIT_WORDS}\s*[:\-\u2013\u2014]\s*(?P<label>[^.;|]+)",
+    rf"|(?P<word>{CREDIT_WORDS})\s*[:\-\u2013\u2014]\s*(?P<after>[^.;|]+)",
     re.IGNORECASE,
 )
 
 
-def split_credit(caption: str | None) -> tuple[str | None, str | None]:
-    """A figure's words and the credit it states: `A street. Photo: AP` -> `A street.`, `AP`.
+def split_credit(caption: str | None) -> tuple[str | None, str | None, CreditLabel | None]:
+    """A figure's words, the credit it states, and the word it put before the credit.
 
-    One label table names what a page puts before a credit, so a caption and a credit line under
-    a picture read the same words. Nothing is guessed: a caption that names no credit states none.
+    `A street. Photo: AP` -> (`A street.`, `AP`, `photo`). One label table names what a page puts
+    before a credit, so a caption and a credit line under a picture read the same words. Nothing is
+    guessed: a caption that names no credit states none, and its label says which medium the source
+    itself stated.
     """
     text = " ".join((caption or "").split())
     if not text:
-        return None, None
+        return None, None, None
     match = _CAPTION_CREDIT.search(text)
     if match is None:
-        return text, None
-    credit = (match.group("mark") or match.group("label") or "").strip(" \t.;:|\u2013\u2014-")
+        return text, None, None
+    credit = (match.group("mark") or match.group("after") or "").strip(" \t.;:|\u2013\u2014-")
     words = text[: match.start()].rstrip(" \t,;:|\u2013\u2014-")
-    return words or None, credit or None
+    return words or None, credit or None, _label(match)
+
+
+def _label(match: re.Match[str]) -> CreditLabel | None:
+    """The closed label a caption's credit stated, or `None` when it named another word."""
+    if match.group("mark"):
+        return "copyright"
+    word = (match.group("word") or "").strip().lower()
+    for label in ("photograph", "photo", "illustration", "image", "video", "credit"):
+        if word.startswith(label):
+            return label  # type: ignore[return-value]
+    return None
 
 
 def essay_pictures(blocks: list[BodyBlock], lead: Picture | None = None) -> list[BodyPicture]:
@@ -67,12 +80,13 @@ def essay_pictures(blocks: list[BodyBlock], lead: Picture | None = None) -> list
         if key == lead_key or key in seen:
             continue
         seen.add(key)
-        caption, credit = split_credit(block.caption)
+        caption, credit, credit_label = split_credit(block.caption)
         pictures.append(
             BodyPicture(
                 picture=picture,
                 caption=caption,
                 credit=credit,
+                credit_label=credit_label,
                 position=position,
                 dedupe_key=key,
             )

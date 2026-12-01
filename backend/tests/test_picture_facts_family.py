@@ -127,11 +127,19 @@ def test_quiet_region_on_the_mercedes_band_but_not_the_faa_board() -> None:
     faa = _still("faa.jpg")
     assert len(mercedes.capacity.quiet_cells) == 36
     assert len(faa.capacity.quiet_cells) == 36
-    assert mercedes.capacity.quiet_region is not None
-    assert mercedes.capacity.quiet_region.share >= 2 / 36
-    box = mercedes.capacity.quiet_region.box
+    mercedes_region = mercedes.capacity.quiet_region
+    assert mercedes_region is not None
+    assert mercedes_region.share >= 2 / 36
+    assert mercedes_region.luma is not None
+    assert mercedes_region.contrast_dark is not None
+    box = mercedes_region.box
     assert 0.0 <= box[0] < box[2] <= 1.0 and 0.0 <= box[1] < box[3] <= 1.0
-    assert faa.capacity.quiet_region is None
+    # A dark, edge-free strip is quiet for paper ink (build 9: the region states both inks).
+    # The board's art has no region light enough for ink, and its one region is dark.
+    faa_region = faa.capacity.quiet_region
+    if faa_region is not None:
+        assert faa_region.luma is not None and faa_region.luma < 0.35
+        assert faa_region.contrast_light is not None and faa_region.contrast_light > 4.5
     for facts in (mercedes, faa):
         assert facts.capacity.value_weight is not None
         assert 0.0 <= facts.capacity.value_weight <= 1.0

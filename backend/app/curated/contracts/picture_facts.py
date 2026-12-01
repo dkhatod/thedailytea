@@ -172,10 +172,24 @@ class PictureQuietCell(CuratedModel):
 
 
 class PictureQuietRegion(CuratedModel):
-    """The largest quiet rectangle: its share of the frame and its normalised box."""
+    """The largest quiet rectangle: where type can stand, measured.
+
+    `share` and `box` say where it is. `luma` is its mean OKLCH lightness, and the two contrasts
+    are its worst case against the house paper and the house ink (WCAG ratios, at the region's
+    own 1st and 99th luminance percentiles), so a page picks a light or dark ink without decoding
+    the picture. The three numbers are additive and optional: an older stored fact states the box
+    alone, and a consumer that needs them re-measures or waits for the next decode.
+    """
 
     share: Share
     box: Box
+    luma: Share | None = Field(default=None, description="The region's mean OKLCH lightness.")
+    contrast_light: float | None = Field(
+        default=None, ge=1.0, description="Paper ink on the region: the WCAG ratio, worst case."
+    )
+    contrast_dark: float | None = Field(
+        default=None, ge=1.0, description="Light ink on the region: the WCAG ratio, worst case."
+    )
 
 
 class PictureFigure(CuratedModel):
@@ -320,6 +334,16 @@ class PictureCapacity(CuratedModel):
         description=(
             "The trust behind the pixel size: the decoded file, its header, the address's "
             "size token, or the payload's claim."
+        ),
+    )
+    #: The boxes that carry burned-in lettering (a drawn title, a logo, a caption), top to bottom.
+    #: Additive and optional (`TEXT_MAX_BOXES` at most): an older decode states none.
+    baked_text: tuple[Box, ...] = Field(
+        default_factory=tuple,
+        max_length=8,
+        description=(
+            "Burned-in lettering's boxes. A crop keeps clear of them; a title card may not print "
+            "beside its own head. Empty: no lettering measured, never 'none exists'."
         ),
     )
 
