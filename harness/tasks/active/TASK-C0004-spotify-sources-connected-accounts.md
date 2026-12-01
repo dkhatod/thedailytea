@@ -28,6 +28,11 @@ development uses `127.0.0.1`. **This task writes no code.**
 - The YouTube plugin (ADR-0046, Andy Chang, `feat/youtube-sources`).
 
 ## Definition
+- **Assumptions and readings:** "Spotify sources" means new releases and podcast episodes from what a reader follows. I rejected
+  a source per pasted link and keyless Apple or Deezer data, and kept both as fallbacks. Spotify rules
+  marked "to confirm" are assumed, not tested.
+- **Questions asked:** the owner rejected "each user registers a Spotify app", asked for a Connect Spotify
+  button, and approved that design.
 - **Beyond the ask:** state which facts are verified and which must be
   re-checked before anyone builds on them. Spotify's redirect rules, its
   development-mode account cap and its platform terms are from documentation as
