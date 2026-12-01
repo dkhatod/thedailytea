@@ -35,13 +35,7 @@ from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
-from .furniture.covers import (
-    covers_for,
-    family_reason,
-    floor_family,
-    has_contents,
-    lead_family,
-)
+from .furniture.covers import covers_for, family_reason, floor_family, has_contents, lead_family
 from .furniture.end import more_ending
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue

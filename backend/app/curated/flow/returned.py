@@ -1,11 +1,18 @@
-"""The rundown's groups with the items a video lead's cover could not hold (plan §8.0)."""
+"""The pairing items the paper cannot print beside their feature, and where they go (§8.0).
+
+One author for the hand-back: a video lead's cover that cannot hold its pairing and a main's
+page that refuses it both hand the items to the rundown here, and the plan states the reason.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.editorial import EditorialPlan, RundownGroup
+from app.curated.contracts.common import Reason
+from app.curated.contracts.editorial import EditorialPlan, Feature, RundownGroup
 from app.curated.contracts.facts import ItemFacts
+
+from .section_types import Built
 
 #: The rundown group each item kind sits in (the editor's `RUNDOWN_GROUPS`, which flow may not
 #: import; `test_curated_cover_pairing` holds the two equal).
@@ -43,3 +50,29 @@ def with_returned(
         else RundownGroup(group_id=gid, item_ids=groups[gid])
         for gid in order
     ]
+
+
+def hand_back(state: Built, feature: Feature) -> list[str]:
+    """Hand a feature's paired items to the rundown, and state it on the plan.
+
+    A pairing the paper cannot print beside its feature is not a pairing that printed: its
+    items print as ordinary rows and the plan states one reason naming the feature and them,
+    so a reader of the plan never has to guess which of `plan.pairings` printed (B1b-2's
+    finding: the plan outlived the line).
+    """
+    handed = [
+        item_id
+        for pairing in state.plan.pairings
+        if pairing.feature_id == feature.item_id
+        for item_id in pairing.item_ids
+        if item_id in state.facts
+    ]
+    if handed:
+        state.pairing_returns.append(
+            Reason(
+                kind="layout",
+                code="pairing.returned",
+                params={"feature": feature.item_id, "items": ",".join(handed)},
+            )
+        )
+    return handed
