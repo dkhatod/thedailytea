@@ -193,6 +193,20 @@ style row, so every section may use it.
 - **Inspiration is plural.** No single publication is the model. The paper borrows from many art
   forms (§7), and each study names what it borrows.
 
+### What the poster study proved (1 December 2026)
+
+The poster study (one poster, diptych, triptych, five, nine, twelve, premiere, finale) set these rules:
+
+- **A title fits.** A title fits its cell by size, by wrapping or by the cell's weight. It never ends in an ellipsis.
+- **A still obeys the subject rule.** A banner printed as a still shows its subject whole. A crop that keeps only legs
+  or a corner is refused.
+- **A veil covers only the type's band.** A wall cell keeps its art's light. Only the band under the name is darkened.
+- **One native title per page.** The vertical Japanese title is a signature, like the numeral.
+- **The stock comes from the art.** The page's dark ground is the art's darkest palette tone, mixed toward night, and
+  it keeps 12:1 against the paper colour. An accent colour that carries type has a lightness of at least 0.32.
+- **A move is legal on its real type.** Whether a move (§2) makes type readable depends on the type's size and the
+  measured ground under it, so the judge tests the move on the real run.
+
 ## 9. The bar
 
 A magazine art director would publish the page unchanged: one curated piece, every picture
