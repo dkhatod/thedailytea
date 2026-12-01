@@ -22,6 +22,8 @@ CURATED = REPO / "backend" / "app" / "curated"
 DEFAULT_COMPOSE_CACHE = REPO / "harness-local" / "cache" / "compose"
 sys.path.insert(0, str(REPO / "backend"))
 
+import stages  # noqa: E402
+
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
 from app.curated.critic.sequence import reason as sequence_reason  # noqa: E402
 from app.curated.dev import review  # noqa: E402
@@ -53,17 +55,12 @@ def input_key(
 
 
 def engine_key() -> str:
-    """Hash the files that can change a compose, including uncommitted edits.
+    """The stages one bundle depends on: its plan and its composer, each from its own closure.
 
-    A commit that touches no engine file must not bust the cache.
+    A commit that touches no engine file must not bust the cache, and a commit that touches only
+    `flow/` must not rebill the facts build or the editor (`stages.py`).
     """
-    digest = hashlib.sha256()
-    for path in sorted(p for p in CURATED.rglob("*") if p.suffix in {".py", ".json"}):
-        digest.update(path.relative_to(REPO).as_posix().encode())
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()
+    return stages.bundle_key()
 
 
 def atomic_write_bytes(path: Path, data: bytes) -> None:

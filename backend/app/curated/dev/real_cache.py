@@ -59,7 +59,8 @@ def cached_plans(
         corpus_hash.update(helper.file_sha256(path).encode())
     key = helper.input_key(
         day="__real_day_plans__",
-        engine_sha=helper.engine_key(),
+        # The plan layer's own stage, not the whole engine: a `flow/` edit cannot change a plan.
+        engine_sha=_compose_days().stages.key("plan"),
         corpus_sha256=corpus_hash.hexdigest(),
         overlay_sha256=None,
         style_sha256_value=house_style_hash,
