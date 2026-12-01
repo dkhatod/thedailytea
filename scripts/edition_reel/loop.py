@@ -202,6 +202,13 @@ def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
     right_edge = frame.margin_left_px + frame.content_px
     one_line = frame.columns_px[0] // 8
     for page in plan.get("pages", []):
+        # The owner's note is about reading pages: the cover composes its own air, and the
+        # back rooms are indexes (their plates and rows are lists, not article art).
+        if page.get("role") in ("cover", "contents") or str(page.get("section")) in (
+            "more",
+            "colophon",
+        ):
+            continue
         ink = [
             primitive
             for primitive in page.get("primitives", [])
