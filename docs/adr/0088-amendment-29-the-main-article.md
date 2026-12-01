@@ -1,6 +1,6 @@
 # ADR-0088 amendment 29: the main article
 
-- **Status:** proposed (owner delegated; lands with the code and its crops)
+- **Status:** accepted (owner, 30 November 2026, 22:37 EST: "i approve")
 - **Date:** 2026-11-30
 - **Deciders:** owner (direction), manager (rulings), main-article lane (design)
 - **Related:** TASK-DK0516, ADR-0088 (amendments 10, 12, 13, 26), design §13
@@ -46,6 +46,9 @@ We will treat a main article as one contract with four authorities, each in one 
    the printed plan.
 
 ## Consequences
+
+- **Named debt:** the folio copies the name the running head printed in a last pass. That is a post-pass, which the
+  composition direction forbids; it is removed when page furniture becomes a region of the page's shape (page shapes, step L2.7).
 
 ### Positive
 
