@@ -118,8 +118,10 @@ def test_a_dark_fill_is_refused_and_the_numeral_prints_in_its_fallback_ink() -> 
     dark_cover = _contrast_picture("https://example.test/dark-cover.jpg", "#262626", 0.15)
     dark_banner = _contrast_picture("https://example.test/dark-banner.jpg", "#1d1d1d", 0.1)
     cut = _compile_numeral(dark_cover, dark_banner, direction=direction)
-    assert cut.src is None and cut.form is not None
-    assert cut.form.fill_src is None
+    # The numeral keeps the art it is cut from (the page's own check reads it); the
+    # fill itself is refused, which is what `fill_src` states.
+    assert cut.src == dark_cover.url
+    assert cut.form is not None and cut.form.fill_src is None
     assert cut.tone == "ink"
     assert cut.form.fill_fallback is not None
     assert cut.form.fill_fallback.edge_px == 0.8

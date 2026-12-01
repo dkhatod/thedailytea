@@ -497,9 +497,14 @@ def test_the_two_show_rung_names_a_diptych_block() -> None:
     two = next(one for one in route["rungs"] if one["min_entries"] == 2)
     assert two["composition"] == "watch.diptych"
     blocks = json.loads((root / "blocks.json").read_text())
-    layers = blocks["blocks"]["watch.diptych"]["primitives"][0]["children"]
-    posters = [one for one in layers if one.get("style") == "diptych.poster"]
-    assert {one["slot"] for one in posters} == {"left", "right"}
+    # L2.3: the diptych is a page shape — one `regions` block whose figure row holds the
+    # two halves, one layer per show with its own entry.
+    shape = blocks["blocks"]["watch.diptych"]["primitives"][0]
+    assert shape["type"] == "regions"
+    figure = next(one for one in shape["children"] if one["id"] == "figure")
+    halves = figure["children"][0]["children"]
+    assert [one.get("slot") for one in halves] == ["left", "right"]
+    assert [one.get("entry") for one in halves] == [None, 1]
 
 
 def test_a_bad_rung_block_name_fails_as_a_typed_style_error() -> None:

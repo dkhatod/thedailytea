@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-import pytest
-
 from app.curated.contracts.facts import Entry, Length
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
@@ -100,17 +98,17 @@ def test_a_bleeding_poster_layer_carries_the_reader_bleed_mark() -> None:
     assert drawn.form is not None and drawn.form.bleed is True
 
 
-def test_a_missing_diptych_floor_fails_at_style_load() -> None:
-    from pydantic import ValidationError
+def test_the_diptych_shape_names_type_cells_the_sheet_states() -> None:
+    """L2.3: the diptych's geometry is the shape's rows, so its type cells are load-bearing.
 
-    from app.curated.contracts.style import Style
+    A page shape names `diptych.numeral` and its siblings; a role the sheet does not state
+    is a style that cannot be drawn (`blocks._text` refuses it), so the two files must agree.
+    """
     from app.curated.styles import style_document
 
     document = style_document()
-    token = document["tokens"]["form"].root["plane.watch"]
-    token.floor_px.pop("diptych_numeral_x_phone")
-    with pytest.raises(ValidationError, match=r"tokens\.json.*diptych_numeral_x_phone"):
-        Style.model_validate(document)
+    for role in ("diptych.numeral", "diptych.masthead", "diptych.title", "diptych.meta"):
+        assert role in document["types"], role
 
 
 def test_a_plate_states_the_edges_it_hardens() -> None:
