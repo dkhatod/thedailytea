@@ -313,16 +313,23 @@ def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
     Its content box is the cover's (56..1093), not the flow's, so the critic judges it by
     the box the page really uses (page kit §9 reads `data-inset`, not the margins).
     """
-    # A full 15-minute feature long enough to fill the last body page forces the panel
-    # onto a back cover. Build that case here instead of relying on a fixture day's fit.
+    # A day of briefs leaves the last body page too full for the panel, which is the case
+    # the real corpus reaches (`nopictures-2026-11-13`, `live-2026-11-16-desks`): the pour
+    # reserves the panel's least room, and a page of small rows spends it. Build that case
+    # here instead of relying on a fixture day's fit.
     from app.curated.contracts.body_cut import HOUSE_RULE
     from app.curated.editor import make_plan
     from tests.curated_editor_fixtures import edition
     from tests.curated_editor_fixtures import facts as make_facts
 
-    item = make_facts("back", minutes=15, words=4000)
-    plan = make_plan(edition(item), cut_rule=HOUSE_RULE)
-    composed = compose(style=style(), plan=plan, facts={item.item_id: item}, frame_id="a4")
+    briefs = [make_facts(f"back{index}", minutes=1, words=40) for index in range(14)]
+    plan = make_plan(edition(*briefs), cut_rule=HOUSE_RULE)
+    composed = compose(
+        style=style(),
+        plan=plan,
+        facts={item.item_id: item for item in briefs},
+        frame_id="a4",
+    )
     back = next((p for p in composed.pages if p.section == "end"), None)
     assert back is not None, "a day ends with the panel on a page of its own"
     assert back.role == "back-cover"

@@ -14,7 +14,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, width_px
+from app.curated.typeset import Cut, break_lines, width_px
 
 from ..block_layout import height_of
 from ..blocks import Part
@@ -616,19 +616,21 @@ def point_cue(pages: Sequence[Page], page_n: int, cuts: Mapping[str, Cut]) -> li
             if primitive.cut is None or primitive.size_px is None:
                 primitives.append(primitive)
                 continue
-            line = primitive.lines[0]
-            words = f"{line.text} · p. {page_n}"
+            # The reference goes on the cue's own text, broken again at the width it prints
+            # in: a phone wraps the cue, and reading only its first line dropped the rest.
+            cut, size = cuts[primitive.cut], primitive.size_px
+            words = " ".join(line.text for line in primitive.lines) + f" · p. {page_n}"
+            lines = [
+                TextLine(text=one.text, width_px=round(width_px(one.text, cut, size)))
+                for one in break_lines(
+                    words, cut, size, primitive.w_px, tracking_px=primitive.tracking_px or 0.0
+                )
+            ]
             primitives.append(
                 primitive.model_copy(
                     update={
-                        "lines": [
-                            TextLine(
-                                text=words,
-                                width_px=round(
-                                    width_px(words, cuts[primitive.cut], primitive.size_px)
-                                ),
-                            )
-                        ]
+                        "lines": lines,
+                        "h_px": int(primitive.line_px or 0) * len(lines) or primitive.h_px,
                     }
                 )
             )

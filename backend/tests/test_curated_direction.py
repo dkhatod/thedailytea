@@ -397,13 +397,14 @@ def page_bytes(style: Style, plan) -> dict[str, bytes]:
     }
 
 
-def test_attaching_art_moves_changes_only_the_front_page() -> None:
-    """Cover3 makes the chosen cover rule visible; the body record stays.
+def test_attaching_art_moves_changes_no_body_page() -> None:
+    """The art record is a decision about the paper, never a second composer.
 
-    Re-pinned Merge5: phase 1's byte-identical law was written before the cover
-    printed its `cover:why` line. Attaching art now changes page 1 — the reason
-    line, and on a crowded front two rank rows it displaces (decision 71). Page
-    counts, body pages, body reading order and every printed number stay identical.
+    Re-pinned to the 30 November direction (design §13): "the cover is the arrival ...
+    chosen by the material", so the editor's moves no longer pick the cover family and
+    page 1 may legitimately stay identical. What still binds is the old law's body half:
+    page counts, body pages, body reading order and every printed number are the same
+    with and without the record.
     """
     style = load_style()
     for stored in load_editions():
@@ -423,11 +424,11 @@ def test_attaching_art_moves_changes_only_the_front_page() -> None:
             ], (stored.edition_id, frame)
             for key in set(plain) - {"pages", "reading_order"}:
                 assert plain[key] == moved[key], (stored.edition_id, frame, key)
-            # The reason line takes room on page 1: on a crowded front it can also
-            # replace two rank rows. That is the cover's own art, decision 71; the
-            # law that binds is that no body page or printed number changes.
-            front = moved["pages"][0]["primitives"]
-            assert any(p.get("group_id") == "cover:why" for p in front), (
-                stored.edition_id,
-                frame,
-            )
+            # A cover family that states its rule prints it; the material, not the
+            # record, chose the family, so the record neither adds nor removes it.
+            plain_front = plain["pages"][0]["primitives"]
+            moved_front = moved["pages"][0]["primitives"]
+            for group in ("cover:why",):
+                assert any(p.get("group_id") == group for p in plain_front) == any(
+                    p.get("group_id") == group for p in moved_front
+                ), (stored.edition_id, frame, group)
