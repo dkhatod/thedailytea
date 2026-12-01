@@ -29,7 +29,7 @@ from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import arrange
-from .form_primitives import _floors, _groups, band_height
+from .form_primitives import _desk, _floors, _groups, band_height
 from .plan import palette_for_look
 from .shape_layout import ShapeResult
 
@@ -107,8 +107,17 @@ def composed_shape(
 
 
 def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
-    """The words one row's entries print, from the same resolver every band uses."""
-    return values_for(rows, scene.style, scene.direction, scene.route, len(scene.rows))
+    """The words one row's entries print, from the same resolver every band uses.
+
+    The desk line counts the PAGE's shows and their aired episodes, not the one row's:
+    a five-show page never states "1 episode".
+    """
+    total = scene.total or len(scene.rows)
+    values = dict(values_for(rows, scene.style, scene.direction, scene.route, total))
+    values["route.desk"] = _desk(
+        scene.rows, total, route=scene.route, style=scene.style, episodes=scene.episodes
+    )
+    return values
 
 
 def part_of(primitive: object, scene: Scene) -> list[Primitive]:
@@ -209,6 +218,7 @@ def render_composition(
     on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
     sheets: list[tuple[str, list[Primitive]]] = []
     shape_findings: list[Reason] = []
+    day_episodes = sum(1 for _, band_rows in groups for row in band_rows if row.episode is not None)
     if on_lead:
         follower_room = max(0, room - lead_h)
         count = max(1, len(on_lead) - 1)
@@ -229,6 +239,7 @@ def render_composition(
                 floors,
                 len(groups),
                 lead_h,
+                episodes=day_episodes,
             ),
         )
         if not route.followers:
@@ -259,6 +270,7 @@ def render_composition(
                         floors,
                         len(groups),
                         follower_h,
+                        episodes=day_episodes,
                         y=lead_h + index * follower_h,
                         slot="follower",
                         right=index % 2 == 1 and not narrow,

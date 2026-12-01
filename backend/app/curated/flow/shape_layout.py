@@ -232,6 +232,7 @@ def render_shape(
                         picture=picture,
                         scrim_px=(drawn.form.scrim_px if drawn.form else 0),
                         scrim_side=(drawn.form.scrim_side if drawn.form else "left"),
+                        scrim_core_px=(drawn.form.scrim_core_px if drawn.form else 0),
                         night=(drawn.form.night if drawn.form else None),
                     )
                 )
@@ -298,6 +299,7 @@ class _Backdrop:
     picture: Picture
     scrim_px: int
     scrim_side: str
+    scrim_core_px: int
     night: str | None
 
 
@@ -325,12 +327,20 @@ def _run_box(part: Primitive) -> tuple[int, int, int, int]:
 
 
 def _scrim_alpha(x_px: int, back: _Backdrop) -> float:
-    """The scrim's alpha at a point, as the reader's gradient draws it."""
+    """The scrim's alpha at a point, as the reader's gradient draws it.
+
+    Solid over the shape's stated core, then a fade to the scrim's stated width: the
+    type stands on one ground and the art past the core keeps its light.
+    """
     if back.scrim_px <= 0:
         return 0.0
     left, _top, width, _height = back.box
     along = left + width - x_px if back.scrim_side == "right" else x_px - left
-    return SCRIM_ALPHA * max(0.0, 1.0 - along / back.scrim_px)
+    if along <= back.scrim_core_px:
+        return SCRIM_ALPHA
+    if along >= back.scrim_px:
+        return 0.0
+    return SCRIM_ALPHA * (1.0 - (along - back.scrim_core_px) / (back.scrim_px - back.scrim_core_px))
 
 
 def _blend(one: str, other: str, share: float) -> str:
@@ -376,7 +386,7 @@ def _backdrops_under(part: Primitive, back: _Backdrop, *, scrim_px: int) -> list
     origin_y = top + (height - pixels_h * scale) / 2
     night = back.night or "#121f27"
     out: list[str] = []
-    for fx in (0.0, 0.5, 1.0):
+    for fx in (0.0, 0.25, 0.5, 0.75, 1.0):
         for fy in (0.0, 0.5, 1.0):
             px = x + w * fx
             py = y + h * fy
@@ -584,18 +594,31 @@ def _ground_box(
     type's side, the layer's scrim column is the ground (the show's own chord, never a
     flat black). The picture keeps the layer's full box: its `bleed` claims the frame.
     """
-    if child.type != "layer" or picture is None or not child.children:
+    if picture is None:
         return box
-    if not any(one.type != "picture" for one in child.children):
+    cell = child
+    if child.type == "repeat":
+        # One cell across the row: the cell's own layer states the column. A multi-cell
+        # repeat is a koma, not a column, and keeps its box.
+        if (child.cells or 1) != 1:
+            return box
+        cell = next((one for one in child.children if one.type == "layer"), child)
+    if cell.type != "layer" or not cell.children:
+        return box
+    if not any(one.type != "picture" for one in cell.children):
         return box
     x, y, w, h = box
     scrim = int(scene.direction.palette.scrim_px or 0)
-    if scrim <= 0 or scrim >= w:
+    # The shape states the column its words stand in (the scrim's solid core); the
+    # gradient's tail is past it, so the type never sits on the fade.
+    core = next((one.scrim_core_px for one in cell.children if one.scrim_core_px), None)
+    column = min(w, int(core or scrim))
+    if column <= 0 or column >= w:
         return box
-    side = next((one.scrim_side for one in child.children if one.scrim_side), None)
+    side = next((one.scrim_side for one in cell.children if one.scrim_side), None)
     if side == "right":
-        return (x + w - scrim, y, scrim, h)
-    return (x, y, scrim, h)
+        return (x + w - column, y, column, h)
+    return (x, y, column, h)
 
 
 def _inner(

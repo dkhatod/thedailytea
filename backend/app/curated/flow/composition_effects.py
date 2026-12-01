@@ -133,7 +133,7 @@ def compile_effects(
                 marks.update(night=chord.night, accent=chord.accent, ink=chord.ink)
         elif effect == "scrim":
             marks.update(
-                scrim_px=int(direction.palette.scrim_px or 0),
+                scrim_px=int(primitive.scrim_px or direction.palette.scrim_px or 0),
                 scrim_side=(
                     primitive.scrim_side
                     or (
@@ -143,6 +143,7 @@ def compile_effects(
                     )
                 ),
                 feather_px=int(direction.palette.feather_px or 0),
+                scrim_core_px=int(primitive.scrim_core_px or 0),
             )
         elif effect == "numeral.clip":
             # The fill stays inside this show's own art; measured contrast against

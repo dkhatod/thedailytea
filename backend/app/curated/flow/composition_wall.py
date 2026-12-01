@@ -115,34 +115,6 @@ def wall_sheet(
                     tone="chalk",
                 )
             )
-        elif primitive.type == "text" and primitive.style == "label":
-            narrow = frame.width_px < 500
-            primitives.extend(
-                text_part(
-                    scene,
-                    role="label",
-                    text=str(
-                        style.labels.get("watch.desk.continued", "Watching · Anime · continued")
-                        if continued
-                        else scene.values["route.desk"]
-                    ),
-                    x=floor_of(
-                        floors,
-                        "wall_desk_x",
-                        narrow,
-                        196 if narrow else frame.width_px - floors["wall_desk_right_px"],
-                    ),
-                    y=floor_of(floors, "wall_desk_y", narrow, 13 if narrow else 22),
-                    w=floor_of(floors, "wall_desk_w", narrow, 178 if narrow else 260),
-                    h=14,
-                    size=8 if narrow else 9,
-                    cut=token_for(scene.style, scene.route).cuts["text"],
-                    tracking=0.5 if narrow else 1.1,
-                    caps=True,
-                    align="right" if narrow else "left",
-                    tone="paper",
-                )
-            )
     primitives.extend(wall_covers(style, direction, route, frame, entries, floors, wall_name))
     return primitives
 

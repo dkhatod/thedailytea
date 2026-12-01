@@ -170,13 +170,19 @@ def _desk(
     *,
     route: RouteSelection | None = None,
     style: Style | None = None,
+    episodes: int | None = None,
 ) -> str:
-    """The dept line counts shows and aired episodes from the typed batches."""
-    episodes = sum(
-        entry.batch.count if entry.batch is not None else 1
-        for entry in rows
-        if entry.episode is not None
-    )
+    """The dept line counts shows and aired episodes from the typed batches.
+
+    `episodes` is the whole desk's count when the caller knows it (a page states the
+    paper's true figures, never only its own rows').
+    """
+    if episodes is None:
+        episodes = sum(
+            entry.batch.count if entry.batch is not None else 1
+            for entry in rows
+            if entry.episode is not None
+        )
     label = style.labels.get(route.desk_label) if route and route.desk_label and style else None
     if label:
         words = style.labels if style is not None else {}

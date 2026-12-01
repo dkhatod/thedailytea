@@ -193,6 +193,11 @@ class Primitive(CuratedModel):
     #: Which side of a ground this row's scrim covers: a band with its words on the right
     #: states the right, so its gradient never darkens the art it is not over (r7).
     scrim_side: Literal["left", "right"] | None = None
+    #: How far the scrim reaches, and how much of it is solid before it fades: a shape
+    #: states the column its type stands in and the gradient's length, so the words never
+    #: sit in the tail and the art past the fade keeps its light (docs §13, "Type on art").
+    scrim_px: Px | None = None
+    scrim_core_px: Px | None = None
     #: A repeat's row height rule: a stated height, or the tallest cell's own.
     cell_height: RegionHeight | None = None
     #: How many `repeat` rows this page takes; the recipe pages the rest.

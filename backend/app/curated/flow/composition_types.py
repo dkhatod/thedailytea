@@ -28,6 +28,10 @@ class Scene:
     franchise: str
     floors: Mapping[str, int]
     values: Slots
+    total: int = 0
+    """How many shows the desk's page prints in all, so its head counts the paper."""
+    episodes: int = 0
+    """How many aired episodes the desk prints in all, for the same head."""
     y_px: int = 0
     height_px: int = 0
     slot: str = "lead"
@@ -45,6 +49,7 @@ def scene_for(
     total: int,
     height: int,
     *,
+    episodes: int | None = None,
     y: int = 0,
     slot: str = "lead",
     right: bool = False,
@@ -59,6 +64,8 @@ def scene_for(
         franchise=franchise,
         floors=floors,
         values=values_for(rows, style, direction, route, total, studio=studio or right),
+        total=total,
+        episodes=episodes if episodes is not None else total,
         y_px=y,
         height_px=height,
         slot=slot,

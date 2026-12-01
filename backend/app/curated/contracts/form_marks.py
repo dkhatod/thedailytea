@@ -52,6 +52,8 @@ class FormMarks(CuratedModel):
     #: text's side of a band, over this many pixels. Both are style values.
     feather_px: int = Field(default=0, ge=0, le=120)
     scrim_px: int = Field(default=0, ge=0)
+    #: The solid part of the scrim, before it fades: the type's own column (docs §13).
+    scrim_core_px: int = Field(default=0, ge=0)
     scrim_side: Literal["left", "right"] = "left"
     kicker: str | None = None
     #: The closed effect codes this primitive was compiled from, for the judge's reader.
