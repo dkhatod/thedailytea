@@ -174,13 +174,42 @@ const NEXT_AFTER_PUT = '2026-10-17T13:30:00Z';
 // jobs to poll. Job 1 stays `running` for two polls before it succeeds, so the
 // preparing scene's pour is on screen; job 2 succeeds at once; job 3 fails.
 const ONBOARDING_CATALOG = [
-	{ alias: 'the-verge', name: 'The Verge', genre: 'technology', feed_url: 'https://www.theverge.com/rss/index.xml' },
-	{ alias: 'wired', name: 'Wired', genre: 'technology', feed_url: 'https://www.wired.com/feed/rss' },
-	{ alias: 'nautil-us', name: 'Nautilus', genre: 'science', feed_url: 'https://nautil.us/rss' },
-	{ alias: 'stratechery', name: 'Stratechery', genre: 'business', feed_url: 'https://stratechery.com/feed/' },
-	{ alias: 'hacker-news', name: 'Hacker News', genre: 'technology', feed_url: 'https://hnrss.org/frontpage' },
-	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', feed_url: 'https://www.ft.com/rss/technology' }
+	{ alias: 'the-verge', name: 'The Verge', genre: 'technology', description: 'Technology news and reviews.', feed_url: 'https://www.theverge.com/rss/index.xml' },
+	{ alias: 'wired', name: 'Wired', genre: 'technology', description: 'How technology changes culture, business and politics.', feed_url: 'https://www.wired.com/feed/rss' },
+	{ alias: 'nautil-us', name: 'Nautilus', genre: 'science', description: 'Science, connected to culture.', feed_url: 'https://nautil.us/rss' },
+	{ alias: 'stratechery', name: 'Stratechery', genre: 'business', description: 'The business and strategy of technology.', feed_url: 'https://stratechery.com/feed/' },
+	{ alias: 'hacker-news', name: 'Hacker News', genre: 'technology', description: 'What programmers are reading today.', feed_url: 'https://hnrss.org/frontpage' },
+	{ alias: 'ft-technology', name: 'FT Technology', genre: 'business', description: 'Technology coverage from the Financial Times.', feed_url: 'https://www.ft.com/rss/technology' }
 ];
+
+/**
+ * The setup paper (issue 109), per session so each spec owns its own: the
+ * starters followed, removable and addable again, and its own schedule. Its
+ * id is not PROFILE, so changing its schedule cannot disturb the specs that
+ * read PROFILE's. Building it still answers with PROFILE's job (below).
+ */
+export const SETUP_PROFILE = '00000000-0000-4000-8000-0000000000b0';
+/** The starter catalog this fake serves (the add menu's two cards, and setup's starters). */
+const STARTERS = [
+	{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
+	{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
+];
+const setupStores = new Map();
+const starterSource = (entry, index) => ({
+	id: `ob-${index + 1}`, alias: entry.alias, name: entry.name, plugin_id: 'substack', tags: ['substack'],
+	channels: [], feed_url: entry.feed_url, health: 'unknown', last_run_status: null, last_run_error: null,
+	last_run_error_detail: null, last_run_at: null, last_success_at: null, last_run_items: null
+});
+function setupFor(req) {
+	const key = sessionOf(req) ?? 'none';
+	if (!setupStores.has(key)) {
+		setupStores.set(key, {
+			sources: STARTERS.map(starterSource),
+			schedule: { days: [1, 2, 3, 4, 5], time: '07:00', timezone: 'America/New_York', next_compose_at: '2026-12-02T12:00:00Z' }
+		});
+	}
+	return setupStores.get(key);
+}
 const ONBOARDING_JOB = 7;
 /** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
 let generatedJobId = 500;
@@ -997,6 +1026,46 @@ const server = http.createServer(async (req, res) => {
 		const store = connectionsFor(req);
 		return send(res, 200, { connections: store.connections, sources: store.sources });
 	}
+	// Setup's own paper, per session (see SETUP_PROFILE).
+	if (url.pathname === '/__setup' && req.method === 'POST') {
+		setupStores.delete(sessionOf(req) ?? 'none');
+		return send(res, 200, { ok: true });
+	}
+	if (url.pathname === `/v1/profiles/${SETUP_PROFILE}/sources` && req.method === 'GET') {
+		return send(res, 200, setupFor(req).sources);
+	}
+	if (url.pathname === `/v1/profiles/${SETUP_PROFILE}/schedule`) {
+		const store = setupFor(req);
+		if (req.method === 'GET') return send(res, 200, store.schedule);
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || !Array.isArray(body.days) || !body.days.length || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time ?? '')) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			store.schedule = { ...store.schedule, days: [...new Set(body.days)].sort((a, b) => a - b), time: body.time };
+			return send(res, 200, store.schedule);
+		}
+	}
+	const setupSource = url.pathname.match(/^\/v1\/sources\/(ob-\d+)$/);
+	if (setupSource && req.method === 'DELETE') {
+		const store = setupFor(req);
+		store.sources = store.sources.filter((source) => source.id !== setupSource[1]);
+		res.writeHead(204);
+		return res.end();
+	}
+	if (url.pathname === '/v1/sources/substack' && req.method === 'POST') {
+		const body = (await readJson(req)) ?? {};
+		const index = STARTERS.findIndex((entry) => entry.feed_url === body.handle_or_url);
+		if (index < 0) return send(res, 422, { code: 'invalid_source' });
+		const store = setupFor(req);
+		const already = store.sources.some((source) => source.id === `ob-${index + 1}`);
+		if (!already) store.sources.push(starterSource(STARTERS[index], index));
+		return send(res, 201, {
+			source_id: `ob-${index + 1}`, profile_id: SETUP_PROFILE, alias: STARTERS[index].alias,
+			name: STARTERS[index].name, feed_url: body.handle_or_url, created: !already,
+			already_following: already, checked: false
+		});
+	}
 	if (url.pathname === '/v1/connections/providers') {
 		return send(res, 200, [{ provider: 'spotify', configured: connectionsFor(req).configured }]);
 	}
@@ -1008,6 +1077,7 @@ const server = http.createServer(async (req, res) => {
 		if (!store.configured) return send(res, 404, { code: 'provider_not_configured' });
 		const state = `state-${++store.n}`;
 		store.states.add(state);
+		store.returnTo = ((await readJson(req)) ?? {}).return_to ?? '/sources';
 		const redirect = encodeURIComponent('http://localhost:4173/connect/spotify/callback');
 		return send(res, 200, {
 			authorize_url: `https://accounts.spotify.com/authorize?client_id=fake&response_type=code&redirect_uri=${redirect}&state=${state}`
@@ -1034,7 +1104,7 @@ const server = http.createServer(async (req, res) => {
 		}
 		connection.status = 'connected';
 		const { external, ...shown } = connection;
-		return send(res, 200, { connection: shown, return_to: '/sources' });
+		return send(res, 200, { connection: shown, return_to: store.returnTo ?? '/sources' });
 	}
 	const disconnect = url.pathname.match(/^\/v1\/connections\/([^/]+)\/disconnect$/);
 	if (disconnect && req.method === 'POST') {
@@ -1082,10 +1152,7 @@ const server = http.createServer(async (req, res) => {
 			// Sources a connected Spotify account added in this session (ADR-0111).
 			...(anySources[1] === PROFILE ? connectionsFor(req).sources : [])
 		]);
-	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
-		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
-		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
-	]);
+	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, STARTERS);
 	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
 	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
 	if (url.pathname === '/v1/recipes/inspect' && req.method === 'POST') {
@@ -1446,7 +1513,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (url.pathname === '/v1/onboarding/paper' && req.method === 'GET') {
 		// The setup page's first load: the paper already exists, with starters.
-		return send(res, 200, { profile_id: PROFILE, name: 'The Daily Tea' });
+		return send(res, 200, { profile_id: SETUP_PROFILE, name: 'The Daily Tea' });
 	}
 	if (url.pathname === '/v1/onboarding' && req.method === 'POST') {
 		await readJson(req);

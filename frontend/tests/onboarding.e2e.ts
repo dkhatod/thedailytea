@@ -73,13 +73,15 @@ test.describe('first paper reveal', () => {
 
 	test('the whole journey: build the paper, watch the pour, land in the reader @smoke', async ({ page }) => {
 
-		// The setup page offers its starter sources and one build button (the
-		// source manager rewrote this step on main; the reveal below is this
-		// branch's).
+		// Setup: the sources step, then delivery, then the review's build button
+		// (issue 109). The reveal below is unchanged.
 		await page.goto('/onboarding');
 		await expect(page.locator('.mastbar')).toHaveCount(0);
-		await expect(page.getByText('a starter mix of Substacks already added')).toBeVisible();
-		await page.getByRole('button', { name: 'Create my paper' }).click();
+		await expect(page.getByRole('heading', { name: 'Pick what goes in your paper' })).toBeVisible();
+		await page.getByRole('link', { name: 'Continue' }).click();
+		await page.getByRole('button', { name: 'Continue' }).click();
+		await page.waitForURL(/step=review/);
+		await page.getByRole('button', { name: 'Make my paper' }).click();
 
 		// The build redirects mid-flow, so the scene comes up while the job runs.
 		await expect(page.locator('.preparing-scene')).toBeVisible({ timeout: 15_000 });
