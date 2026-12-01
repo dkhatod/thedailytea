@@ -22,7 +22,15 @@ from itertools import pairwise
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
 
-from .geometry import Box, boxes_of, column_bottoms, head_band, is_mark, page_content
+from .geometry import (
+    Box,
+    boxes_of,
+    column_bottoms,
+    deepest_ink,
+    head_band,
+    is_mark,
+    page_content,
+)
 from .piece import Block
 from .rules.base import Context, RuleRow, _row
 
@@ -90,7 +98,7 @@ def cells_of(page: Page) -> list[Cell]:
         ink = [one for one in primitives if one.type != "rule" and one.role != "folio"]
         if not rules or not ink:
             continue
-        ink_bottom = max(one.y_px + one.h_px for one in ink)
+        ink_bottom = deepest_ink(ink)
         cells.append(
             Cell(
                 group=group,

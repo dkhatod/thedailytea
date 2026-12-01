@@ -33,6 +33,8 @@ from typing import Literal
 
 from app.curated.contracts.page_plan import Page, Primitive
 
+from .geometry import deepest_ink
+
 #: The kinds of piece a spread can carry. The measure's own vocabulary, not a contract's.
 Kind = Literal["article", "tile", "row", "opener", "other"]
 
@@ -221,7 +223,7 @@ def _block(page_n: int, key: tuple[str, str], primitives: Sequence[Primitive]) -
     left = min(one.x_px for one in primitives)
     top = min(one.y_px for one in primitives)
     right = max(one.x_px + one.w_px for one in primitives)
-    bottom = max(one.y_px + one.h_px for one in primitives)
+    bottom = deepest_ink(primitives)
     titles = [
         one.size_px or 0
         for one in primitives

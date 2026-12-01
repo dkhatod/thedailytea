@@ -11,11 +11,32 @@ the constants that go with it.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
+
+
+class Inked(Protocol):
+    """Anything the plan prints at a box: a primitive, or the piece that holds some."""
+
+    @property
+    def y_px(self) -> float: ...
+
+    @property
+    def h_px(self) -> float: ...
+
+
+def deepest_ink(parts: Sequence[Inked], default: int = 0) -> int:
+    """The last pixel row a set of printed things inks: the deepest foot in the set.
+
+    One author for "where does this ink end", because five rules ask it at five scopes -- a
+    page, a cell, a piece, a band, the flow -- and the second copy is how one of them drifts
+    (set 22's census). The scope stays the caller's: only the arithmetic is shared.
+    """
+    return int(max((one.y_px + one.h_px for one in parts), default=default))
 
 
 class Hole(NamedTuple):

@@ -19,6 +19,7 @@ composer's own boundary refuses it (`services/curated_compose.py::_refuse_unsett
 
 from __future__ import annotations
 
+from ..geometry import deepest_ink
 from ..rules.base import Context, RuleRow
 from .base import row
 
@@ -31,7 +32,7 @@ def off_page(ctx: Context) -> list[RuleRow]:
         over = [part for part in page.primitives if part.y_px + part.h_px > foot]
         if not over:
             continue
-        bottom = max(part.y_px + part.h_px for part in over)
+        bottom = deepest_ink(over)
         rows.append(
             row(
                 ctx,

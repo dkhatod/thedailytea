@@ -17,7 +17,7 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame
 
 from .fill import Cell, cells_of
-from .geometry import column_spans
+from .geometry import column_spans, deepest_ink
 from .piece import Block, blocks_of
 from .rules.base import Context, RuleRow, _row
 
@@ -208,7 +208,7 @@ def empty_cells(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
             filled = {_column_of(one, spans) for one in row}
             missing = [index for index in range(columns) if index not in filled]
             band_top = min(one.y_px for one in row)
-            band_bottom = max(one.y_px + one.h_px for one in row)
+            band_bottom = deepest_ink(row)
             empty = [
                 index
                 for index in missing
