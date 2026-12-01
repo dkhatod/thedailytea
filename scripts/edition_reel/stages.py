@@ -146,18 +146,20 @@ def bundle_key() -> str:
     return f"{key('plan')}:{key('compose')}"
 
 
-def bound_modules() -> set[str]:
-    """Every module name a stage binds, with its packages: the set a real compose must not exceed."""
-    named = {_dotted(one) for name in STAGES for one in files(name) if one.suffix == ".py"}
+def bound_modules(only: tuple[str, ...] | None = None) -> set[str]:
+    """Every module name a stage binds, with its packages: the set a real run must not exceed."""
+    named = {
+        _dotted(one) for name in (only or STAGES) for one in files(name) if one.suffix == ".py"
+    }
     packages = {
         one.rsplit(".", depth)[0] for one in named for depth in range(1, one.count(".") + 1)
     }
     return named | packages
 
 
-def uncovered(loaded: Iterable[str]) -> set[str]:
-    """Loaded `app.curated` modules no stage binds: a dynamic import the graph cannot see."""
-    bound = bound_modules()
+def uncovered(loaded: Iterable[str], only: tuple[str, ...] | None = None) -> set[str]:
+    """Loaded `app.curated` modules the named stages do not bind: a dynamic import the graph misses."""
+    bound = bound_modules(only)
     return {
         one
         for one in loaded
@@ -170,3 +172,21 @@ def uncovered(loaded: Iterable[str]) -> set[str]:
 def summarise() -> dict[str, int]:
     """One row per stage: how many files it binds. The evidence and the test read this."""
     return {one: len(files(one)) for one in STAGES}
+
+
+def _report() -> str:
+    """`--key-only`: the digests and file counts, with no build behind them.
+
+    A key change is otherwise paid in cold builds (measured: 133 s to prove a 1.72 s win), so the
+    loop for designing one must not compose anything.
+    """
+    rows = [
+        f"{name:8s} {len(files(name)):4d} files  {key(name)[:16]}  "
+        f"{sorted({one.relative_to(CURATED).parts[0] for one in files(name)})}"
+        for name in STAGES
+    ]
+    return "\n".join([*rows, f"{'bundle':8s} {bundle_key()[:33]}"])
+
+
+if __name__ == "__main__":  # python stages.py [--key-only]
+    print(_report())
