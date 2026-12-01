@@ -115,12 +115,22 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 #: Amendment 13 §2 and §3: a long article's one cut can continue across pages, and
 #: `desk_for` routes a 15-minute medium to news while a cut long read keeps its pacing.
 #: Re-measured on this merged tree; these are baselines, never targets (module docstring).
+#: Gate 21 (1 Dec), measured on lane/integration-health with
+#: `evidence/integration-health/gen_variety_pins.py` (ids, counts and distances only).
+#: Two causes, both older than this set except where named: the cover now prints a `cast`
+#: row in place of the old `why`/`rank`/`list` trio, which moves EVERY cover's `blocks` and
+#: its lead kind; and ruling 2's precedence (D36) hands the cover to the lead picture when
+#: one passes its floor, so days-heavy and material-morning read `cover-lead`. The
+#: consequence is stated where it is measured: the fixture corpus is now four editions
+#: over five cover shapes, not two over six (test_the_sameness_baseline_holds_for_the_fixtures).
+#: Amendment 20's shorter cuts move no fixture label; two fixtures gain the contents page
+#: the paid sitting buys (days-nopix 7 -> 8, material-weekend 10 -> 11 pages).
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         13,
-        "none",
-        False,
-        ("cover:briefing", "cover:rank", "cover:list"),
+        "heading",
+        True,
+        ("cover-lead", "cover:cast"),
         (
             "cover:cover",
             "contents:contents",
@@ -138,12 +148,13 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "days-nopix": (
-        7,
+        8,
         "none",
         False,
-        ("cover-lead-type-opening-big", "cover:opening", "cover:rank", "cover:list"),
+        ("cover-lead-type-opening-big", "cover:opening", "cover:cast"),
         (
             "cover:cover",
+            "contents:contents",
             "contents:contents",
             "body:lead",
             "body:article",
@@ -154,9 +165,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-quiet": (
         4,
-        "title",
-        False,
-        ("cover:quiet",),
+        "heading",
+        True,
+        ("cover-lead-type-compact", "cover:cast"),
         (
             "cover:cover",
             "body:lead",
@@ -177,9 +188,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-reading": (
         10,
-        "none",
+        "heading",
         True,
-        ("cover-lead", "cover:rank", "cover:list"),
+        ("cover-lead", "cover:cast"),
         (
             "cover:cover",
             "contents:contents",
@@ -195,9 +206,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-watching": (
         8,
-        "none",
+        "heading",
         True,
-        ("cover-lead-video", "cover:rank", "cover:list"),
+        ("cover-lead-video", "cover:cast"),
         (
             "cover:cover",
             "contents:contents",
@@ -211,9 +222,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "material-morning": (
         6,
-        "none",
-        False,
-        ("cover:briefing", "cover:rank", "cover:list"),
+        "heading",
+        True,
+        ("cover-lead", "cover:cast"),
         (
             "cover:cover",
             "body:lead",
@@ -224,12 +235,13 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "material-weekend": (
-        10,
-        "none",
+        11,
+        "heading",
         True,
-        ("cover-lead", "cover:rank", "cover:list"),
+        ("cover-lead", "cover:cast"),
         (
             "cover:cover",
+            "contents:contents",
             "contents:contents",
             "body:lead",
             "body",
@@ -286,58 +298,60 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 # Re-measured 29 Nov on the merged tree (lane/integration): ADR-0088 amendment 20 ends
 # leads at 2-3 minutes and featured stories at 1-2, so three captured days print fewer
 # pages. Their picture shares and the distances that read those pages move with them.
+# Re-measured 1 December 2026 on lane/integration-health (gate 21) with
+# `evidence/integration-health/gen_variety_pins.py`. Four causes, in the order they landed:
+# the cover prints a `cast` row instead of `why`/`rank`/`list` (set 18's cover work);
+# amendment 20's one-to-three-minute leads; FX1b's truer body, which moved the 16th's two
+# days; and ruling 2's precedence, which hands heavy-14's cover to its lead picture. The
+# page counts are the paid sitting's: the two 16 November days print 24 and 29 pages where
+# the pins recorded 14 and 16, and the 28 November pair prints 23 where they recorded 35
+# (a shorter cut per lead, not a dropped paper: 3 contents pages and a colophon are printed).
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
-    "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
+    "quiet-2026-11-10": (3, "title", False, ("cover:quiet", "cover:cast"), 0.333333),
+    "nopictures-2026-11-13": (4, "heading", False, ("cover:rundown",), 0.0),
     "heavy-2026-11-14": (
-        9,
-        "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.4444444444444444,
+        11,
+        "heading",
+        True,
+        ("cover-lead", "cover:cast"),
+        0.454545,
     ),
     "watching-2026-11-15": (
         5,
-        "none",
+        "heading",
         True,
-        ("cover:why", "cover-lead-video", "pairing", "cover:rank", "cover:list"),
+        ("cover-lead-video", "pairing", "cover:cast"),
         0.6,
     ),
     "fullstory-2026-11-16": (
-        14,
+        24,
         "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.42857142857142855,
+        True,
+        ("cover-lead-type-opening-big", "cover:opening", "cover:cast"),
+        0.5,
     ),
     "live-2026-11-16": (
-        16,
-        "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.4375,
+        29,
+        "heading",
+        True,
+        ("cover-lead-type-compact", "cover:cast"),
+        0.482759,
     ),
     "live-2026-11-28": (
-        35,
-        "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.14285714285714285,
+        23,
+        "heading",
+        True,
+        ("cover-lead-type", "cover:cast"),
+        0.347826,
     ),
     "live-2026-11-28-events": (
-        35,
-        "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.14285714285714285,
+        23,
+        "heading",
+        True,
+        ("cover-lead-type", "cover:cast"),
+        0.347826,
     ),
-    "watching-2026-11-28": (
-        3,
-        "none",
-        False,
-        ("cover:why", "cover:quiet"),
-        0.0,
-    ),
+    "watching-2026-11-28": (3, "title", False, ("cover:quiet", "cover:cast"), 0.0),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
@@ -346,7 +360,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
 # Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
 # 0.5373 -> 0.5319 on the merged tree.
-FIXTURE_MEAN_PAIR = 0.47047782256652326  # amendment 13 §2/§3/§5 cut shapes
+FIXTURE_MEAN_PAIR = 0.436515086079281  # 1 Dec: cover cast rows, ruling 2's picture covers
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -383,14 +397,17 @@ FIXTURE_MEAN_PAIR = 0.47047782256652326  # amendment 13 §2/§3/§5 cut shapes
 #: The new 28 November capture adds the fullstory-16 -> live-28 pair. Exact values and the
 #: mean are in gate-red-2/logs-variety-exact-b6fd321f.txt.
 # Amendment 20's shorter cuts move four of the five consecutive-day distances.
+#: Gate 21 re-pin (1 Dec): every pair moves with the cover's cast row and with the pages the
+#: 16 November days gained; the mean follows 0.4501 -> 0.4800, so the papers are LESS alike
+#: than the pins recorded, which is §2's direction.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.389,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.551,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.433,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.523,
-    ("fullstory-2026-11-16", "live-2026-11-28"): 0.354,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.459,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.652,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.405,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.598,
+    ("fullstory-2026-11-16", "live-2026-11-28"): 0.286,
 }
-CONSECUTIVE_MEAN = 0.45014025156761905
+CONSECUTIVE_MEAN = 0.48002019705469146
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -422,11 +439,15 @@ CONSECUTIVE_MEAN = 0.45014025156761905
 #: Merged tree: 0.368 / 0.535 / 0.439 / 0.226 (all three causes above).
 #: Amendment 13 re-pin, measured on this merged tree: the cut changes the body
 #: sequence of the two fixture days and of fullstory, so those three distances move.
+#: Gate 21 (1 Dec), measured on lane/integration-health: the cover's cast row and the pages
+#: the 16 November days gained move all four named pairs. heavy-reading 0.36 -> 0.209 (both
+#: fixture papers now open on a picture lead, so their first pages read alike), morning-weekend
+#: 0.468 -> 0.31, quiet-watching 0.439 -> 0.496, fullstory-live 0.072 -> 0.278.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.36,
-    ("material-morning", "material-weekend"): 0.468,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.439,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.072,  # amendment 20
+    ("days-heavy", "days-reading"): 0.209,
+    ("material-morning", "material-weekend"): 0.31,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.496,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.278,  # amendment 20
 }
 
 
@@ -493,19 +514,29 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     it always printed, so the corpus is 45 pages and 4 unnamed body pages. The live day
     loses the chrome its items carried and stands further from the full-story day. The
     pins follow the paper again; the consecutive mean moves 0.692 -> 0.698.
+
+    Re-pinned 1 December (gate 21): the cover prints a cast row in place of the old
+    why/rank/list trio, and ruling 2 hands the cover to a lead picture that passes its
+    floor, so four fixtures now print the picture lead over five distinct shapes where the
+    pin read two over six. That is the cost of the ruling and it is stated, not blessed: a
+    picture day's *content* differs, but its cover SHAPE no longer does. More distinct cover
+    shapes on picture days is a new family in `covers.json`, not a different rank here.
+    The two fixtures that gained the paid sitting's second contents page make 63 pages.
     """
     readings = _signatures(measured, "fixture")
     covers = Counter(reading.cover for reading in readings.values())
-    assert covers.most_common(1)[0][1] == 2, covers
-    assert len(covers) == 6, covers
+    assert covers.most_common(1)[0][1] == 4, covers
+    assert len(covers) == 5, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
     # More6 (25 Nov merge): every paper gains a More page and a colophon page, so the fixture
     # corpus is 54 pages (47 + 7 colophon pages) and the unnamed body pages are unchanged at 5
     # (Direction5's material-weekend reflow).
     # Amendment 13 §2/§3: cut continuations add three fixture body pages. Decision 33's
     # one colophon page per fixture still holds, so the corpus is 61 pages.
+    # Gate 21 (1 Dec): the paid sitting's second contents page on days-nopix and
+    # material-weekend makes 63.
     assert pages.count("body") == 7, pages
-    assert len(pages) == 61
+    assert len(pages) == 63
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(
