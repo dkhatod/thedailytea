@@ -29,7 +29,7 @@ from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import arrange
-from .form_primitives import _floors, _groups, _text, band_height
+from .form_primitives import _floors, _groups, band_height
 from .plan import palette_for_look
 from .shape_layout import ShapeResult
 
@@ -258,22 +258,6 @@ def render_composition(
                     ),
                 )
             )
-        if rest:
-            first.append(
-                _text(
-                    "label",
-                    style.labels.get("label.also_aired", "Also aired"),
-                    x=16 if narrow else 36,
-                    y=frame.height_px - frame.folio_bottom_px - 62,
-                    w=frame.width_px - 32 if narrow else 300,
-                    h=12,
-                    size=9,
-                    cut="newsreader-400-opsz16",
-                    caps=True,
-                    tracking=1.5,
-                    tone="accent",
-                )
-            )
         sheets.append(("lead", first))
     for start in range(0, len(rest), choice.wall_size):
         wall = rest[start : start + choice.wall_size]
@@ -290,6 +274,7 @@ def render_composition(
                     len(groups),
                     recipe.wall_composition or "watch.wall",
                     layer_of,
+                    continued=bool(sheets),
                 ),
             )
         )

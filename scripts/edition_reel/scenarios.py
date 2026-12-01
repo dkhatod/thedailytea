@@ -150,9 +150,13 @@ def _project_episode(
     The banner, cover and colour stay the capture's own.
     """
     cover = show.get("coverImage") or {}
-    title = (
-        (show.get("title") or {}).get("romaji") or (show.get("title") or {}).get("english") or ""
-    )
+    stated = show.get("title") or {}
+    title = stated.get("romaji") or stated.get("english") or ""
+    titles = {
+        key: stated[key]
+        for key in ("english", "romaji", "native")
+        if isinstance(stated.get(key), str) and stated[key].strip()
+    }
     studio = next(
         (
             one["name"]
@@ -184,6 +188,7 @@ def _project_episode(
         "media_id": show["id"],
         "source_name": "AniList",
         "published_at": aired.isoformat(),
+        "titles": titles,
     }
     item["payload"] = {key: value for key, value in payload.items() if value is not None}
     return item

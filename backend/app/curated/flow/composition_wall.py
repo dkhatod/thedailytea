@@ -12,7 +12,7 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
-from .composition_facts import floor_of, token_for
+from .composition_facts import floor_of, title_of, token_for
 from .composition_text import emit, text_part
 from .composition_types import Scene, scene_for
 from .errors import FlowError
@@ -65,6 +65,8 @@ def wall_sheet(
     total: int,
     wall_name: str,
     place: Callable[[object, Scene], list[Primitive]],
+    *,
+    continued: bool = False,
 ) -> list[Primitive]:
     """A gallery sheet: fewer, larger covers, each keeping its own aspect."""
     block = style.blocks.get(wall_name)
@@ -111,7 +113,11 @@ def wall_sheet(
                 text_part(
                     scene,
                     role="label",
-                    text=str(scene.values["route.desk"]),
+                    text=str(
+                        style.labels.get("watch.desk.continued", "Watching · Anime · continued")
+                        if continued
+                        else scene.values["route.desk"]
+                    ),
                     x=floor_of(
                         floors,
                         "wall_desk_x",
@@ -268,7 +274,7 @@ def wall_covers(
                     slot="index",
                 ),
                 role="title",
-                text=entry.series or "",
+                text=title_of(entry),
                 x=x,
                 y=max(y, label_y),
                 w=w,
@@ -279,7 +285,7 @@ def wall_covers(
                 group=f"wall:{key}:label",
                 slot="index",
                 lines=_lines(
-                    entry.series or "",
+                    title_of(entry),
                     w,
                     size,
                     token_for(style, route).cuts["display"],

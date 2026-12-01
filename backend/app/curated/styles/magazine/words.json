@@ -230,6 +230,7 @@
     "cover.name.type-only": "Cover · type only",
     "cover.name.rundown": "Cover · rundown",
     "watch.desk": "Watching · Anime · {shows} {show_word} · {episodes} {episode_word}",
+    "watch.desk.continued": "Watching · Anime · continued",
     "watch.desk.show.one": "show",
     "watch.desk.show.many": "shows",
     "watch.desk.episode.one": "episode",

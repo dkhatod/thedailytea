@@ -29,7 +29,9 @@ def _franchises(primitives: list[Primitive]) -> set[str]:
     for primitive in primitives:
         group = str(primitive.group_id or "")
         parts = group.split(":")
-        if len(parts) >= 3 and parts[0] == "franchise":
+        # A band marks its show `franchise:<id>:title`; a wall cover marks it `wall:<id>`.
+        # Both name the same show, so a wall's own covers count as printed.
+        if len(parts) >= 3 and parts[0] in ("franchise", "wall"):
             out.add(":".join(parts[1:3]))
     return out
 

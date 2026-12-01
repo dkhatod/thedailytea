@@ -14,10 +14,11 @@ from dataclasses import dataclass, field
 
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.block_language import RegionHeight
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Reason, contrast_ratio
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.form_route import passes_predicate
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.page_plan import Palette, Primitive
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
 
@@ -26,10 +27,18 @@ from .blocks import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
 from .errors import FlowError
+from .plan import palette_for_look
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
 CREDIT_ROOM_PX = 46
 FOLIO_ROOM_PX = 26
+
+#: WCAG AA floors: body type clears 4.5:1, display type (>= 24 px) 3:1.
+BODY_FLOOR = 4.5
+DISPLAY_FLOOR = 3.0
+DISPLAY_PX = 24
+#: The scrim's strongest alpha, as the reader draws it (`Primitive.svelte`).
+SCRIM_ALPHA = 0.94
 
 
 @dataclass(frozen=True)
@@ -166,7 +175,7 @@ def measure_native(
             continue
         x_px, w_px = _inner(box, region, frame_id)
         parts = _region_parts(scene, region, x_px, cursor, w_px, box[3], cuts, values_for)
-        out[index] = max(0, height_of([one for one, _row in parts]) - cursor)
+        out[index] = max(0, height_of([one for one, _row, _picture in parts]) - cursor)
         cursor += out[index] + glue_of(region, frame_id)
     return out
 
@@ -205,12 +214,33 @@ def render_shape(
         root.children, box, root.gap_px or 0, native, findings, frame_id=scene.frame.frame_id
     )
     unplaced = 0
+    palette = _page_palette(scene)
+    backdrops: list[_Backdrop] = []
     for row in rows:
         x_px, w_px = _inner(box, row.region, scene.frame.frame_id)
-        for part, source in _region_parts(
+        for part, source, picture in _region_parts(
             scene, row.region, x_px, row.y_px, w_px, row.h_px, cuts, values_for
         ):
-            primitives.extend(_compiled(scene, part, source))
+            drawn = _compiled(scene, part, source)[0]
+            primitives.append(drawn)
+            if drawn.type == "picture" and drawn.role == "ground" and picture is not None:
+                # The art the rows after it stand on: its measured tones are the backdrop
+                # a type row's contrast is measured against.
+                backdrops.append(
+                    _Backdrop(
+                        box=(drawn.x_px, drawn.y_px, drawn.w_px, drawn.h_px),
+                        picture=picture,
+                        scrim_px=(drawn.form.scrim_px if drawn.form else 0),
+                        scrim_side=(drawn.form.scrim_side if drawn.form else "left"),
+                        night=(drawn.form.night if drawn.form else None),
+                    )
+                )
+            elif drawn.type == "text" and backdrops:
+                back = _backdrop_under(backdrops, drawn)
+                if back is not None and palette is not None:
+                    primitives[-1], reason = _readable(drawn, back, palette)
+                    if reason is not None:
+                        findings.append(reason)
         if not row.region.children:
             findings.append(
                 Reason(kind="limit", code="fit.region_empty", params={"region": str(row.region.id)})
@@ -219,7 +249,7 @@ def render_shape(
         # A crossing mass is drawn after every row, at the page box, so the rows it stands
         # over never paint on it (r7's numeral crosses the hero's foot into the band below).
         pads = region.pads_for(scene.frame.frame_id)
-        for part, source in _region_parts(
+        for part, source, _picture in _region_parts(
             scene,
             region,
             left + pads[3],
@@ -229,7 +259,14 @@ def render_shape(
             cuts,
             values_for,
         ):
-            primitives.extend(_compiled(scene, part, source))
+            drawn = _compiled(scene, part, source)[0]
+            primitives.append(drawn)
+            if drawn.type == "text" and backdrops:
+                back = _backdrop_under(backdrops, drawn)
+                if back is not None and palette is not None:
+                    primitives[-1], reason = _readable(drawn, back, palette)
+                    if reason is not None:
+                        findings.append(reason)
     return ShapeResult(
         primitives=primitives, unplaced=unplaced, findings=tuple(findings), rows=tuple(rows)
     )
@@ -250,6 +287,164 @@ def _as_part(plan: Primitive, source: StylePrimitive) -> Part:
         height_px=plan.h_px,
         group_id=plan.group_id,
         source=source,
+    )
+
+
+@dataclass(frozen=True)
+class _Backdrop:
+    """The art a type row stands on: its drawn box, its measured tones, and its scrim."""
+
+    box: tuple[int, int, int, int]
+    picture: Picture
+    scrim_px: int
+    scrim_side: str
+    night: str | None
+
+
+def _page_palette(scene: Scene) -> Palette | None:
+    """The colours this page prints in: the watch Look's own, as the composer resolves them."""
+    look = scene.style.look("watch") or (scene.style.looks[0] if scene.style.looks else None)
+    return palette_for_look(scene.style, look) if look is not None else None
+
+
+def _backdrop_under(backdrops: Sequence[_Backdrop], part: Primitive) -> _Backdrop | None:
+    """The last art drawn under a type part's own run (an overlay stands on the art below)."""
+    cx = part.x_px + max(1, part.w_px) / 2
+    cy = part.y_px + max(1, part.h_px) / 2
+    for back in reversed(backdrops):
+        x, y, w, h = back.box
+        if x <= cx <= x + w and y <= cy <= y + h:
+            return back
+    return None
+
+
+def _run_box(part: Primitive) -> tuple[int, int, int, int]:
+    """The box the glyphs themselves cover, from the measured lines, not the stated width."""
+    width = max((line.width_px for line in part.lines), default=part.w_px)
+    return part.x_px, part.y_px, max(1, int(width)), max(1, part.h_px)
+
+
+def _scrim_alpha(x_px: int, back: _Backdrop) -> float:
+    """The scrim's alpha at a point, as the reader's gradient draws it."""
+    if back.scrim_px <= 0:
+        return 0.0
+    left, _top, width, _height = back.box
+    along = left + width - x_px if back.scrim_side == "right" else x_px - left
+    return SCRIM_ALPHA * max(0.0, 1.0 - along / back.scrim_px)
+
+
+def _blend(one: str, other: str, share: float) -> str:
+    """One hex colour laid over another at a share, as the reader composites the scrim."""
+    if share <= 0:
+        return one
+    if share >= 1:
+        return other
+    first = [int(one[at : at + 2], 16) for at in (1, 3, 5)]
+    second = [int(other[at : at + 2], 16) for at in (1, 3, 5)]
+    return "#" + "".join(
+        f"{round(a * (1 - share) + b * share):02x}" for a, b in zip(first, second, strict=True)
+    )
+
+
+def _tone_grey(lightness: float) -> str:
+    """One quiet cell's OKLab lightness as the grey the reader sees.
+
+    OKLab's L is a perceptual lightness: its cube is the linear luminance, which the
+    printer then encodes to sRGB. A grey read straight off L prints far too dark.
+    """
+    luminance = min(1.0, max(0.0, lightness)) ** 3
+    encoded = (
+        12.92 * luminance if luminance <= 0.0031308 else 1.055 * luminance ** (1 / 2.4) - 0.055
+    )
+    value = round(encoded * 255)
+    return f"#{value:02x}{value:02x}{value:02x}"
+
+
+def _backdrops_under(part: Primitive, back: _Backdrop, *, scrim_px: int) -> list[str]:
+    """The backdrop colours under a run's own glyphs, scrim included, one per sample."""
+    cells = of(back.picture).capacity.quiet_cells
+    if not cells or len(cells) < 36:
+        return []
+    capacity = of(back.picture).capacity
+    pixels_w, pixels_h = capacity.px_w or 1, capacity.px_h or 1
+    x, y, w, h = _run_box(part)
+    left, top, width, height = back.box
+    # The reader draws a ground picture `cover`, centred: map the run's points through
+    # that crop, so the cells sampled are the ones under the glyphs, not the whole frame.
+    scale = max(width / pixels_w, height / pixels_h)
+    origin_x = left + (width - pixels_w * scale) / 2
+    origin_y = top + (height - pixels_h * scale) / 2
+    night = back.night or "#121f27"
+    out: list[str] = []
+    for fx in (0.0, 0.5, 1.0):
+        for fy in (0.0, 0.5, 1.0):
+            px = x + w * fx
+            py = y + h * fy
+            cell_x = min(5, max(0, int((px - origin_x) / scale / pixels_w * 6)))
+            cell_y = min(5, max(0, int((py - origin_y) / scale / pixels_h * 6)))
+            grey = _tone_grey(float(cells[cell_y * 6 + cell_x].L))
+            alpha = _scrim_alpha(int(px), back) if scrim_px else 0.0
+            out.append(_blend(grey, night, alpha))
+    return out
+
+
+def _worst(colour: str, backdrops: Sequence[str]) -> float:
+    """The lowest contrast the ink reaches anywhere under its run."""
+    return min((contrast_ratio(colour, one) for one in backdrops), default=21.0)
+
+
+def _readable(
+    part: Primitive,
+    back: _Backdrop,
+    palette: Palette,
+) -> tuple[Primitive, Reason | None]:
+    """One type row's tone, measured against the art under its own run.
+
+    The numeral got this rule at L2.2; the type did not, so cream stood on cream sky. The
+    stated tone is kept when it clears the WCAG floor under every sampled cell. Otherwise
+    the two inks and the chalk are tried, with the layer's scrim and with it dropped, and
+    the pair that reaches furthest wins. The scrim the page then draws is written on the
+    picture, so the reason and the pixels agree. When no ink clears, the best one prints
+    and the page states the ratio it could not reach.
+    """
+    if part.role == "numeral":
+        # The numeral owns its own fill decision (L2.2): its tone is the fallback the
+        # `numeral.clip` effect already measured, and a later rule must not overwrite it.
+        return part, None
+    floor = DISPLAY_FLOOR if (part.size_px or 0) >= DISPLAY_PX else BODY_FLOOR
+    # The reader resolves a tone against the page's ground, not the art's: on the watch
+    # stock every ink tone prints light (`textColourOn`). The measured rule must draw the
+    # colour it chose, so it writes the existing `fill_ink` slot the reader already reads.
+    dark_page = contrast_ratio(palette.stock, "#ffffff") >= 4.5
+    light = palette.chalk if dark_page else palette.paper
+    dark = palette.stock if dark_page else palette.ink
+    stated = {
+        "paper": palette.paper,
+        "chalk": palette.chalk,
+        "stock": palette.stock,
+        "ink": light if dark_page else dark,
+    }.get(part.tone)
+    with_scrim = _backdrops_under(part, back, scrim_px=back.scrim_px)
+    if not with_scrim or stated is None:
+        return part, None
+    if _worst(stated, with_scrim) >= floor:
+        return part, None
+    ratio, colour = max(((_worst(light, with_scrim), light), (_worst(dark, with_scrim), dark)))
+    form = part.form
+    if form is None:
+        return part, None
+    drawn = part.model_copy(update={"form": form.model_copy(update={"fill_ink": colour})})
+    return drawn, Reason(
+        kind="art",
+        code="type.contrast_low" if ratio < floor else "type.contrast_fitted",
+        params={
+            "role": str(part.role),
+            "stated": str(part.tone),
+            "ink": colour,
+            "ratio": round(ratio, 2),
+            "floor": floor,
+            "scrim_px": back.scrim_px,
+        },
     )
 
 
@@ -348,9 +543,9 @@ def _region_parts(
     h_px: int,
     cuts: Mapping[str, Cut],
     values_for: Callable[[int], Slots],
-) -> list[tuple[Part, StylePrimitive]]:
-    """One row's parts, measured in its box, each with the row that drew it."""
-    results: list[tuple[Part, StylePrimitive]] = []
+) -> list[tuple[Part, StylePrimitive, Picture | None]]:
+    """One row's parts, measured in its box, each with the row that drew it and its art."""
+    results: list[tuple[Part, StylePrimitive, Picture | None]] = []
     frame_id = scene.frame.frame_id
     for child in _resolved(region, frame_id).children:
         values, picture = _scoped(scene, values_for, child.entry or 0, child.source)
@@ -367,7 +562,7 @@ def _region_parts(
         result: RenderResult = render_primitives(
             scene.style, [child], ctx, w_px, cuts, box=(x_px, y_px, w_px, h_px)
         )
-        results.extend((part, part.source or child) for part in result.parts)
+        results.extend((part, part.source or child, picture) for part in result.parts)
     return results
 
 

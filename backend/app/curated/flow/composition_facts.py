@@ -55,12 +55,17 @@ def values_for(
         "label.also_aired": style.labels.get("label.also_aired", "Also aired"),
         "route.desk": _desk(rows, total, route=route, style=style),
         "route.kicker": _kicker(direction, style, rows) or "",
-        "entry.series": rows[0].series or "",
+        "entry.series": title_of(rows[0]),
         "entry.episode": monument_text(rows[0], route),
         "entry.batch": _meta(rows, studio=studio, style=style),
         "entry.nested": _nested(rows, style=style) or "",
         "entry.native": _native(rows) or "",
     }
+
+
+def title_of(entry: Entry) -> str:
+    """The title the reader's own list prints: the source's English, else its romaji."""
+    return entry.titles.english or entry.series or ""
 
 
 def monument_text(entry: Entry, route: RouteSelection) -> str:
