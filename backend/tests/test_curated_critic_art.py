@@ -52,16 +52,23 @@ def _codes(world, rule_name: str) -> list[str]:
     return [one.code for one in ART_RULES[rule_name](world.context)]
 
 
+def _house(primitive: Primitive) -> Primitive:
+    """Furniture in the house furniture hand, the display serif (faces.json house.furniture, F2)."""
+    return primitive.model_copy(update={"cut": "fraunces-600-opsz44"})
+
+
 def _furnished(n: int, primitives: list[Primitive], **kwargs: Any) -> Page:
     """A body page whose head and foot furniture print the paper's own hand."""
     return page(
         n,
         [
-            text(COLS[0], TOP - 40, w=646, role="label", words="News", group_id="head:page"),
+            _house(
+                text(COLS[0], TOP - 40, w=646, role="label", words="News", group_id="head:page")
+            ),
             rule(COLS[0], TOP - 6, group_id="head:page"),
             *primitives,
-            text(COLS[0], FOOT, w=98, role="folio", words="THE DAILY TEA"),
-            text(COLS[0] + 110, FOOT, w=262, role="folio", words=str(n)),
+            _house(text(COLS[0], FOOT, w=98, role="folio", words="THE DAILY TEA")),
+            _house(text(COLS[0] + 110, FOOT, w=262, role="folio", words=str(n))),
         ],
         **kwargs,
     )
@@ -105,10 +112,10 @@ def test_ghost_names_the_hand_when_the_paper_prints_another_furniture_face() -> 
         [
             text(
                 COLS[0], TOP - 40, w=646, role="label", words="News", group_id="head:page"
-            ).model_copy(update={"cut": "fraunces-600-opsz44"}),
+            ).model_copy(update={"cut": "newsreader-400-opsz16"}),
             text(COLS[0], TOP),
             text(COLS[0], FOOT, w=98, role="folio").model_copy(
-                update={"cut": "fraunces-600-opsz44"}
+                update={"cut": "newsreader-400-opsz16"}
             ),
         ],
     )
