@@ -34,11 +34,25 @@ def signature_of(page: Page) -> str:
     column, and that difference is the variety a reader feels.
     """
     primitive = READING if page.role == "body" else FURNITURE
-    columns = len(
-        {one.x_px for one in page.primitives if one.type == "text" and one.role == "body"}
-    )
     opener = "head" if any(one.role == "title" for one in page.primitives) else "none"
-    return f"{primitive}|{max(columns, 1)}|{opener}|{_detail(page)}"
+    return f"{primitive}|{max(_columns(page), 1)}|{opener}|{_detail(page)}"
+
+
+#: ADR-0112's three measures. A page sets its type in one, two or three columns; a list page
+#: whose rows start at a dozen x positions is still read as "three", not as twelve.
+MAX_COLUMNS = 3
+
+
+def _columns(page: Page) -> int:
+    """How many columns the body type is set in, stated on ADR-0112's one-two-three scale.
+
+    The distinct x positions the body type starts at, capped at three. The cap is the
+    design's own vocabulary, not a rounding: a rundown's rows and a band's full-width block
+    are read as the widest measure, and two list pages that are the same page state the same
+    number, so the judge can compare them.
+    """
+    starts = {one.x_px for one in page.primitives if one.type == "text" and one.role == "body"}
+    return min(len(starts), MAX_COLUMNS)
 
 
 def _detail(page: Page) -> str:
