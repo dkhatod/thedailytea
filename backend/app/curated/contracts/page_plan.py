@@ -372,6 +372,14 @@ class Page(CuratedModel):
         default=None,
         description="A page that shows a rule's limit, named as a structured reason.",
     )
+    reasons: list[Reason] = Field(
+        default_factory=list,
+        description=(
+            "The choices this page states about itself, as structured reasons: the accent its "
+            "article's pictures lend it (ADR-0113 §2) and the treatment each picture earned "
+            "(ADR-0113 §3). `finding` is a rule's limit; these are the page's own decisions."
+        ),
+    )
 
 
 class PrimitiveRef(CuratedModel):

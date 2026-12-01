@@ -42,6 +42,7 @@ from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
+from .page_accent import accent_pages
 from .page_names import align_folios, section_label, section_name
 from .pieces import pictures_of, src_key
 from .plan import Edition, page_plan
@@ -444,6 +445,9 @@ def _compose_at(
     from .continuation import with_continuation
 
     composed = with_continuation(composed, plan, facts, style, frame)
+    # The article's accent is its own pictures' colour (ADR-0113 §2); the folio that states it
+    # is drawn after, so one pass has the last word on both the palette and the words.
+    composed = accent_pages(composed, facts, base=composed.palette)
     composed = align_folios(style, plan, frame, tables, composed)
     composed = composed.model_copy(
         update={

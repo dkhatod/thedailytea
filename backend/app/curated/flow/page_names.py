@@ -18,6 +18,7 @@ from app.curated.typeset import Cut
 
 from .furniture.head import folio
 from .item_lengths import length_label
+from .page_accent import folio_note
 
 
 def section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
@@ -105,7 +106,9 @@ def align_folios(
     "News" at the top and "LONG READS" at the foot: the head is stamped before the desk's own
     line lands on the page, and `section_name` reads the first desk group it finds. This pass
     is the last word on the folio and copies the printed name, so the foot repeats the head
-    (W4, ruling 30 Nov 2026). A page with no running head keeps its own folio.
+    (W4, ruling 30 Nov 2026). A page with no running head (the phone frame prints none) keeps
+    the label its folio already states, re-read from the folio itself, and still takes the
+    page's one clause about its accent (ADR-0113 §2).
     """
     pages: list[Page] = []
     for page in composed.pages:
@@ -117,12 +120,50 @@ def align_folios(
             ),
             "",
         )
-        if not printed:
+        note = _accent_note(page)
+        label = printed or _printed_folio_label(page)
+        if not label:
+            pages.append(page)
+            continue
+        if not printed and not note:
             pages.append(page)
             continue
         kept = [primitive for primitive in page.primitives if primitive.role != "folio"]
         below = folio(
-            style, plan, frame, page.n, cuts=cuts, section=printed, cover=page.role == "cover"
+            style,
+            plan,
+            frame,
+            page.n,
+            cuts=cuts,
+            section=label,
+            cover=page.role == "cover",
+            note=note,
         )
         pages.append(page.model_copy(update={"primitives": [*kept, *below]}))
     return composed.model_copy(update={"pages": pages})
+
+
+def _printed_folio_label(page: Page) -> str:
+    """The words a page's own folio already prints at its right, so a re-draw keeps them.
+
+    The folio's three slots are the paper's name, the page's number and the page's label; the
+    label is whichever slot still states words that are neither of the first two (a
+    continuation page prints none, and a re-draw must not turn its own page number into one).
+    """
+    words = [
+        " ".join(line.text for line in primitive.lines).strip()
+        for primitive in page.primitives
+        if primitive.role == "folio" and primitive.type == "text"
+    ][1:]
+    return next(
+        (word for word in reversed(words) if word and word != str(page.n)),
+        "",
+    )
+
+
+def _accent_note(page: Page) -> str:
+    """The folio's one clause for the page's accent, or empty when it prints the house ink."""
+    for reason in page.reasons:
+        if reason.kind == "accent":
+            return folio_note(reason)
+    return ""
