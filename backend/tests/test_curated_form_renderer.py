@@ -13,8 +13,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.blocks import Picture
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
 from app.curated.editor.plan import make_plan
 from app.curated.styles import load_style
