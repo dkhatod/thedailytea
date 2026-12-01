@@ -207,6 +207,10 @@ class RungSpec(CuratedModel):
     #: The shapes a separating fact may earn this rung, best first (D34: a hero with a
     #: smaller second, and the equal diptych as the rung's own `composition`).
     shapes: tuple[ShapeRule, ...] = ()
+    #: The fact a rung's bands are equal in when no rule can separate them (D34, 1 Dec):
+    #: the diptych states `shape.equal` with this fact and `separating: 0` while hero2 waits
+    #: for ADR-0114's candidates. A rung that states `shapes` names the fact on the rule.
+    equal_fact: FactPath | None = None
 
     @model_validator(mode="after")
     def _range_is_possible(self) -> Self:
@@ -225,6 +229,11 @@ class RungSpec(CuratedModel):
             raise ValueError(
                 "a rung's own `composition` is its equality default; a rule re-naming it "
                 "would state a fact that changes nothing"
+            )
+        if self.equal_fact is not None and self.shapes:
+            raise ValueError(
+                "a rung that states shape rules names the separating fact on the rule, "
+                "never twice (`equal_fact` is for a rung that states no rule)"
             )
         return self
 

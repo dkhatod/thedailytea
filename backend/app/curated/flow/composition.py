@@ -448,7 +448,7 @@ def _shape_ladder(
     if chosen is not None:
         turned, reason, band = chosen
         ladder.append((_with_bands(route, turned, band), reason))
-    ladder.append((route, _equality_reason(rung, groups) if rung.shapes else None))
+    ladder.append((route, _equality_reason(rung, groups) if _states_equality(rung) else None))
     for index, later in enumerate(record.rungs[route.rung + 1 :], start=route.rung + 1):
         if later.composition is None:
             break
@@ -519,9 +519,14 @@ def _chosen_shape(
     return None
 
 
+def _states_equality(rung: RungSpec) -> bool:
+    """Whether this rung says what its bands are equal in: a rule's fact, or its own."""
+    return bool(rung.shapes) or rung.equal_fact is not None
+
+
 def _equality_reason(rung: RungSpec, groups: Sequence[tuple[str, list[Entry]]]) -> Reason:
     """Why the equal shape prints: no fact separated the rung's bands, or more than one did."""
-    path = rung.shapes[0].when[0].path
+    path = rung.shapes[0].when[0].path if rung.shapes else str(rung.equal_fact or "")
     matching = sum(1 for rule in rung.shapes for _key, rows in groups if _row_values(rule, rows))
     return Reason(
         kind="art",

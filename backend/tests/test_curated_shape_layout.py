@@ -387,7 +387,7 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     assert right.x_px > left.x_px
 
 
-def _pair_with_a_premiere(episodes: tuple[int, int]) -> Any:
+def _pair_with_a_premiere(episodes: tuple[int, int], style: Any = None) -> Any:
     """Two shows, each its own franchise, at the episodes the caller states."""
     rows = tuple(
         Entry(
@@ -409,10 +409,11 @@ def _pair_with_a_premiere(episodes: tuple[int, int]) -> Any:
     )
     item = facts("i1", kind="video", title="Two shows", minutes=10, picture=False)
     item = item.model_copy(update={"shape": "programme", "entries": rows})
+    loaded = style or load_style()
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=load_style()
+        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=loaded
     )
-    return compose_plans(style=load_style(), editorial=plan, facts={"i1": item}, frames=("a4",))
+    return compose_plans(style=loaded, editorial=plan, facts={"i1": item}, frames=("a4",))
 
 
 def _plate_widths(plans: Any) -> list[int]:
@@ -434,33 +435,55 @@ def _shape_reasons(plans: Any) -> list[Any]:
     ]
 
 
-def test_a_premiere_earns_the_hero_and_two_equals_hang_the_diptych() -> None:
-    """The chooser (D34): a fact that separates two shows picks the hero, and says which.
+def test_a_premiere_night_prints_the_diptych_and_states_the_fact_that_did_not_separate() -> None:
+    """The two-show rung withdrew its hero (manager, 1 Dec): no fact earns it until AF1.
 
-    A premiere is a fact one show states and the other does not, so it takes the hero plate
-    and the other show hangs smaller. Two shows at the same episode share the fact, so
-    nothing separates them and the pair prints as equals: an unjustified hero would claim one
-    show leads the other, which the material does not say.
+    A premiere is the fact that once earned the hero plate. Until ADR-0114's candidates can
+    state what a form needs, the pair prints as equals on every night, including a real
+    premiere, and the page still says which fact separated none of its bands (D34's reason,
+    not a silent fallback).
     """
     premiere = _pair_with_a_premiere((1, 7))
-    chosen = _shape_reasons(premiere)
-    assert [reason.code for reason in chosen] == ["shape.chosen"], chosen
-    assert chosen[0].kind == "art"
-    assert chosen[0].params["composition"] == "watch.hero2"
-    assert chosen[0].params["fact"] == "entry.episode"
-    assert chosen[0].params["value"] == 1
-    assert chosen[0].params["band"] == "anilist:195516"
-    # The hero plate is the wider one, and the premiere's band prints first.
+    reasons = _shape_reasons(premiere)
+    assert [reason.code for reason in reasons] == ["shape.equal"], reasons
+    assert reasons[0].params == {
+        "composition": "watch.diptych",
+        "fact": "entry.episode",
+        "bands": 2,
+        "separating": 0,
+    }
+    widths = _plate_widths(premiere)
+    assert len(widths) == 2 and widths[0] == widths[1], widths
+
+
+def test_a_rung_that_states_a_rule_still_earns_that_shape() -> None:
+    """The chooser is data, still: a style that states a rule with a fact prints that shape.
+
+    The rung withdrew its rule, not the mechanism (ADR-0114 brings the hero back as a
+    candidate). This pins the walk: one band states the fact, so the shape prints and the
+    reason names the band that earned it.
+    """
+    from app.curated.contracts.form_route import ShapeRule
+
+    loaded = load_style()
+    route = next(one for one in loaded.form_routes if one.route_id == "anime.grid")
+    rungs = list(route.rungs)
+    rule = ShapeRule.model_validate(
+        {"composition": "watch.hero2", "when": [{"path": "entry.episode", "op": "eq", "value": 1}]}
+    )
+    rungs[1] = rungs[1].model_copy(update={"shapes": (rule,), "equal_fact": None})
+    routes = [
+        one.model_copy(update={"rungs": tuple(rungs)}) if one.route_id == "anime.grid" else one
+        for one in loaded.form_routes
+    ]
+    style = loaded.model_copy(update={"form_routes": tuple(routes)})
+    premiere = _pair_with_a_premiere((1, 7), style)
+    reasons = _shape_reasons(premiere)
+    assert [reason.code for reason in reasons] == ["shape.chosen"], reasons
+    assert reasons[0].params["composition"] == "watch.hero2"
+    assert reasons[0].params["band"] == "anilist:195516"
     widths = _plate_widths(premiere)
     assert widths and widths[0] > widths[1], widths
-
-    equals = _pair_with_a_premiere((9, 9))
-    flat = _shape_reasons(equals)
-    assert [reason.code for reason in flat] == ["shape.equal"], flat
-    assert flat[0].params["composition"] == "watch.diptych"
-    assert flat[0].params["separating"] == 0
-    widths = _plate_widths(equals)
-    assert len(widths) == 2 and widths[0] == widths[1], widths
 
 
 def test_a_shape_rule_states_the_fact_that_earns_it() -> None:
