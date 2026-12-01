@@ -71,6 +71,9 @@ RETRY_SCHEDULE: tuple[int, ...] = (5, 10, 20, 40, 80, 160, 300, 300, 300)
 #: measured on the 1 December day). A run that would pass one of these writes nothing.
 MEASURE_REQUESTS = 120
 MEASURE_BYTES = 40_000_000
+#: One day composes at a time: two composers beside the shooter took the tree to 1.3 GB on the
+#: 1 December dry run, and a morning has no reason to be quick at that price.
+WORKERS = 1
 #: What a night's status may say about itself; the page prints it (`morning_review/nightly.py`).
 USER_IN_ERROR = re.compile(r"://[^/@\s]*@")
 
@@ -459,7 +462,7 @@ def _run_reel(
         cache=str(CACHE),
         ledger=str(REPO / "harness-local" / "agent-workflow" / "evidence" / "taste-ledger"),
         days=",".join(exported),
-        workers=2,
+        workers=WORKERS,
         port=os.environ.get("PREVIEW_PORT", "4693"),
         id=f"nightly-{exported[0]}",
         allow_missing_pictures=True,
