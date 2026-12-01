@@ -50,6 +50,7 @@ from .form_recipe import FormRecipes
 from .form_route import FormIds
 from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .main_opener import MainOpener
+from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
@@ -457,57 +458,6 @@ class Look(CuratedModel):
     weight: Annotated[int, Field(ge=100, le=900)] = Field(
         default=600, description="The headline weight the Look prints."
     )
-
-
-class PictureRung(CuratedModel):
-    """One size a picture may take, and the pixels that earn it (art direction §5).
-
-    The rungs are a ladder: a picture takes the highest rung its own long (and short) edge earns,
-    and steps down when it does not. Nothing here guesses a measurement; a picture with no stated
-    pixels takes the lowest rung.
-    """
-
-    rung: str = Field(min_length=1)
-    long_edge_px: Px = Field(description="The smallest long edge that earns this rung.")
-    short_edge_px: Px = Field(
-        default=0, description="The smallest short edge; 0 means the long edge alone decides."
-    )
-
-
-class PictureFloor(CuratedModel):
-    """The sharpness floor one kind of picture must reach to be a picture-led gesture.
-
-    Measured, not tasted: a photograph at 0.80, a video still at 0.50 (stills compress to
-    0.52-0.67), key art at 0.45, a title card at 0.35. `veto_as_lead` names a kind refused as a lead
-    at any sharpness.
-    """
-
-    picture_kind: str = Field(min_length=1)
-    min_sharpness: float | None = Field(default=None, ge=0.0, le=1.0)
-    veto_as_lead: bool = Field(
-        default=False, description="Refused as a lead whatever its sharpness (an avatar, a logo)."
-    )
-    note: str | None = Field(default=None, description="The measurement this number came from.")
-
-
-class PictureFloors(CuratedModel):
-    """The floors and the size ladder: style data, read by any gesture that sizes a picture."""
-
-    kinds: list[PictureFloor] = Field(min_length=1)
-    rungs: list[PictureRung] = Field(default_factory=list)
-
-    def floor_for(self, kind: str | None) -> PictureFloor | None:
-        """The row for a kind, or `None` when the style states none (a picture is not refused)."""
-        return next((row for row in self.kinds if row.picture_kind == kind), None)
-
-    def rung_for(self, long_edge: int, short_edge: int = 0) -> PictureRung | None:
-        """The highest rung these pixels earn, or `None` when the picture earns no rung at all."""
-        earned = [
-            row
-            for row in self.rungs
-            if long_edge >= row.long_edge_px and short_edge >= row.short_edge_px
-        ]
-        return max(earned, key=lambda row: row.long_edge_px) if earned else None
 
 
 class Style(CuratedModel):
