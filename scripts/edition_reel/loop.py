@@ -322,6 +322,27 @@ def _picture_gaps(plan: dict[str, Any], frame: Any) -> list[str]:
     return found
 
 
+def block_line_count(plan: dict[str, Any], item_id: str, block: int) -> int:
+    """How many lines of one body block the paper sets, from the last line it prints.
+
+    A paragraph prints one `body:` primitive per line, so the highest `line_index` the
+    paper carries for that block is the block's own last line. No text is read and no
+    source is consulted: the count is the printed plan's own.
+    """
+    highest = -1
+    for page in plan.get("pages", []):
+        for primitive in page.get("primitives", []):
+            if (
+                str(primitive.get("group_id") or "").startswith("body:")
+                and primitive.get("role") == "body"
+                and primitive.get("item_id") == item_id
+                and int(primitive.get("block_index") or 0) == block
+                and primitive.get("line_index") is not None
+            ):
+                highest = max(highest, int(primitive.get("line_index")))
+    return highest + 1
+
+
 def _main_depth_detail(short_bodies: list[str], bodies: dict[str, Any]) -> str:
     """What the depth row says: the short bodies, or the absence the page hides."""
     if short_bodies:
@@ -438,6 +459,7 @@ def check_rows(
     )
     no_cut = any(finding.get("code") == "main.no_legal_cut" for finding in plan.get("findings", []))
     fill_fail: list[str] = []
+    widows: list[str] = []
     main_pages = 0
     frame = next(
         (one for one in load_style().frames if one.frame_id == plan.get("frame_id", "a4")), None
@@ -447,21 +469,64 @@ def check_rows(
     if frame is not None:
         top = frame.margin_top_px
         foot = frame.height_px - frame.margin_bottom_px
-        for page in plan.get("pages", []):
-            body_parts = [
-                primitive
-                for primitive in page.get("primitives", [])
-                if str(primitive.get("group_id") or "").startswith("body:")
-                and primitive.get("role") == "body"
-            ]
-            if not body_parts:
+        # PREDICATE `main_fill`: for each printed body, take its LAST page that carries a
+        # `body:` primitive of that item, and measure the bottom of every `body:` primitive
+        # on that page (any item's) against the frame's working area
+        # (`margin_top_px` to `height_px - margin_bottom_px`). The row passes when every
+        # such page reaches 80%. A row says which page and what it reached.
+        for item_id in sorted(bodies):
+            tail_page: tuple[dict[str, Any], list[dict[str, Any]]] | None = None
+            for page in plan.get("pages", []):
+                body_parts = [
+                    primitive
+                    for primitive in page.get("primitives", [])
+                    if str(primitive.get("group_id") or "").startswith("body:")
+                    and primitive.get("role") == "body"
+                ]
+                if not body_parts:
+                    continue
+                if any(primitive.get("item_id") == item_id for primitive in body_parts):
+                    tail_page = (page, body_parts)
+            if tail_page is None:
                 continue
             main_pages += 1
+            page, body_parts = tail_page
             bottom = max(
                 primitive.get("y_px", 0) + primitive.get("h_px", 0) for primitive in body_parts
             )
-            if (bottom - top) / max(1, foot - top) < 0.8:
-                fill_fail.append(f"p{page.get('n', 0)}")
+            share = (bottom - top) / max(1, foot - top)
+            if share < 0.8:
+                fill_fail.append(
+                    f"{item_id[:8]} p{page.get('n', 0)} {share:.0%} "
+                    f"({bottom:.0f}/{foot - top:.0f} px)"
+                )
+        # PREDICATE `main_widow`: a paragraph line alone at the top of a page — the block's
+        # LAST line prints on a page that carries no other line of that block, while the
+        # block prints more than one line. (A column foot is the same line one column
+        # earlier; the printed plan states pages, not columns, so the page is what is
+        # measured, and the row says the block and its line count.)
+        for page in plan.get("pages", []):
+            per_block: dict[tuple[str, int], list[dict[str, Any]]] = {}
+            for primitive in page.get("primitives", []):
+                if (
+                    str(primitive.get("group_id") or "").startswith("body:")
+                    and primitive.get("role") == "body"
+                    and primitive.get("line_index") is not None
+                ):
+                    per_block.setdefault(
+                        (str(primitive.get("item_id")), int(primitive.get("block_index") or 0)),
+                        [],
+                    ).append(primitive)
+            for (item_id, block), line_prims in per_block.items():
+                if len(line_prims) != 1:
+                    continue
+                only = line_prims[0]
+                lines = block_line_count(plan, item_id, block)
+                if lines > 1 and int(only.get("line_index") or 0) == lines - 1:
+                    widows.append(
+                        f"{item_id[:8]} p{page.get('n', 0)} block {block} line "
+                        f"{only.get('line_index')} of {lines}"
+                    )
     printed_minutes = sum(float(body.get("printed_minutes") or 0) for body in bodies.values())
     read_minutes = float(
         plan.get("ledger", {}).get("numbers", {}).get("edition.read", {}).get("value", 0) or 0
@@ -492,8 +557,16 @@ def check_rows(
                 if fill_fail
                 else "no main printed, so no main's last page fills"
                 if not main_pages
-                else "every main's last page fills 80% or shares"
+                else f"each of {main_pages} main(s): its last body page reaches 80% "
+                "of the working area (every body primitive on that page)"
             ),
+        },
+        {
+            "check": "main_widow",
+            "status": "FAIL" if widows else "PASS",
+            "detail": ", ".join(widows[:5])
+            if widows
+            else "no paragraph leaves its last line alone on a page",
         },
         {
             "check": "minutes_truth",
@@ -859,7 +932,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
         except (ValueError, OSError) as error:
             errors.append(style_error(error, f"corpus/{corpus.name}"))
     manifest_path = out / "shoot-manifest.json"
-    if bundles and style_hash != "invalid":
+    if bundles and style_hash != "invalid" and not args.no_shoot:
         command = [
             "node",
             str(HERE / "shoot.mjs"),
@@ -923,7 +996,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
                     checks.append({"day": day, "frame": frame, **row})
                 for row in release_rows(entry["plan"], day, 1123 if frame == "a4" else 844):
                     checks.append({"day": day, "frame": frame, **row})
-    shot = [one for one in manifest if one.get("pages")]
+    shot = [one for one in manifest if one.get("pages")] if not args.no_shoot else []
     checks.extend(empty_picture_rows(manifest))
     checks.extend(picture_ink_rows(manifest))
     checks.append(
@@ -931,11 +1004,14 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
             "day": "shooter",
             "frame": "a4+phone",
             "check": "fonts_loaded",
-            "status": "PASS"
+            "status": "SKIP"
+            if args.no_shoot
+            else "PASS"
             if shot and all(one.get("shot") == one.get("pages") for one in shot)
             else "FAIL",
-            "detail": "document.fonts.status == 'loaded' gate in shoot.mjs; "
-            f"{len(shot)} frames shot",
+            "detail": "--no-shoot: no browser run, so no font gate and no pixels"
+            if args.no_shoot
+            else f"document.fonts.status == 'loaded' gate in shoot.mjs; {len(shot)} frames shot",
         }
     )
     timings = {
@@ -1011,6 +1087,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", default="4283")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--once", action="store_true", help="build one page and exit")
+    parser.add_argument(
+        "--no-shoot",
+        action="store_true",
+        help="compose and check only: no browser, no pictures, no crops (rows need no pixels)",
+    )
     args = parser.parse_args(argv)
     args.days = [day for day in args.days.split(",") if day]
     args.frames = tuple(frame for frame in args.frames.split(",") if frame)
