@@ -58,9 +58,13 @@ class _BlockBuilder(HTMLParser):
         self._list_links: list[dict[str, object]] = []
         # A figure keeps its own picture and its own words: the first image inside it and the
         # first figcaption's text. The text is the figure's caption, not the burned-in band a
-        # decode measures (`caption` on a picture), so it travels under its own name.
+        # decode measures (`caption` on a picture), so it travels under its own name. A page
+        # may write the figcaption and its `<cite>` credit as siblings, with no figure at all
+        # (theverge.com does), so a caption with no figure belongs to the picture just above it.
         self._figures: list[dict[str, object]] = []
         self._caption: list[str] | None = None
+        self._caption_block: dict[str, object] | None = None
+        self._cite: list[str] | None = None
 
     def handle_data(self, data: str) -> None:
         if self._skip:
@@ -68,6 +72,13 @@ class _BlockBuilder(HTMLParser):
         if self._caption is not None:
             self._caption.append(data)
             return
+        if self._cite is not None:
+            self._cite.append(data)
+            return
+        if data.strip():
+            # The words that follow a caption are prose again: a later `<cite>` is a title, not
+            # this picture's credit.
+            self._caption_block = None
         self._text.append(data)
         if self._href is not None:
             self._link_text.append(data)
@@ -173,13 +184,33 @@ class _BlockBuilder(HTMLParser):
         self.blocks.append(self._linked({"kind": "paragraph", "text": text}))
 
     def _close_caption(self) -> None:
-        """Keep the figcaption's words on the figure; they are not a paragraph."""
+        """Keep the figcaption's words on its picture; they are not a paragraph."""
         if self._caption is None:
             return
         text = " ".join("".join(self._caption).split())
         self._caption = None
-        if text and self._figures and self._figures[-1]["caption"] is None:
-            self._figures[-1]["caption"] = text
+        if not text:
+            return
+        if self._figures:
+            if self._figures[-1]["caption"] is None:
+                self._figures[-1]["caption"] = text
+            return
+        target = self.blocks[-1] if self.blocks else None
+        if target is not None and target.get("kind") == "image" and "figcaption" not in target:
+            target["figcaption"] = text
+            self._caption_block = target
+
+    def _close_cite(self) -> None:
+        """A credit written beside a caption belongs to the same picture, after the words."""
+        if self._cite is None:
+            return
+        text = " ".join("".join(self._cite).split())
+        self._cite = None
+        block = self._caption_block
+        if not text or block is None:
+            return
+        words = block.get("figcaption")
+        block["figcaption"] = f"{words} | {text}" if isinstance(words, str) else text
 
     def _close_figure(self) -> None:
         """Give the figure's first picture its caption, whichever came first."""
@@ -188,6 +219,7 @@ class _BlockBuilder(HTMLParser):
         caption = frame["caption"]
         if isinstance(image, dict) and isinstance(caption, str):
             image["figcaption"] = caption
+            self._caption_block = image
 
     @staticmethod
     def _is_subhead(text: str, bold_chars: int) -> bool:
@@ -211,15 +243,22 @@ class _BlockBuilder(HTMLParser):
             return
         if tag == "figure":
             self._flush()
+            self._caption_block = None
             self._figures.append({"image": None, "caption": None})
             return
         if tag == "figcaption":
-            if self._figures:
+            if self._figures or (self.blocks and self.blocks[-1].get("kind") == "image"):
                 self._flush()
                 self._caption = []
             return
+        if tag == "cite":
+            if self._caption_block is not None:
+                self._flush()
+                self._cite = []
+            return
         if tag == "img":
             self._flush()
+            self._caption_block = None
             values = dict(attrs)
             url = values.get("src")
             if url:
@@ -277,6 +316,9 @@ class _BlockBuilder(HTMLParser):
             return
         if tag == "figcaption":
             self._close_caption()
+            return
+        if tag == "cite":
+            self._close_cite()
             return
         if tag == "figure":
             self._close_caption()

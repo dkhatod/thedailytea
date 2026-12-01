@@ -83,6 +83,22 @@ def test_a_copyright_mark_states_the_credit() -> None:
     assert picture.credit == "2026 Reuters"
 
 
+def test_a_caption_and_its_cite_with_no_figure_belong_to_the_picture_above() -> None:
+    """theverge.com writes the figcaption and its credit as siblings, with no figure element."""
+    body = cleaned(
+        html_to_blocks(
+            '<div><img src="https://cdn.example.test/photos/ground-stop.jpg" '
+            'width="2400" height="1600"></div></div>'
+            '<div class="caption"><figcaption>Flight statuses change at San Diego. </figcaption> '
+            "<cite>| Photo: Luke Johnson / The San Diego Union-Tribune</cite></div>"
+        )
+    )
+    assert [block.kind for block in body.blocks] == ["image"]
+    [picture] = essay_pictures(body.blocks)
+    assert picture.caption == "Flight statuses change at San Diego."
+    assert picture.credit == "Luke Johnson / The San Diego Union-Tribune"
+
+
 def test_a_body_picture_keeps_the_facts_the_decode_measured() -> None:
     """Measured like a lead: the frame, the subject and the decoded pixels arrive with it."""
     measured = {

@@ -76,7 +76,9 @@ record supplies the facts. The shape states the rule and its reason.
 ## 5. Where the facts come from
 
 - The figure harvest is in the plugin SDK (`app/plugins/blocks.py`). A `<figure>` keeps its
-  first `<img>` and its first `<figcaption>` text. The caption is not a paragraph.
+  first `<img>` and its first `<figcaption>` text. A page may write the caption with no figure
+  (theverge.com does): then it belongs to the picture just above it. A `<cite>` beside the caption
+  is the same picture's credit. The caption is not a paragraph.
 - The credit split is `facts/body_pictures.py`. One label table names the words a page puts before a
   credit (`Photo`, `Credit`, `Image`, ...).
 - The dedupe is `photo_key`: the address without its size token, so a CDN's two copies of one
