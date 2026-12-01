@@ -19,6 +19,17 @@ measurement lives in one record, and every reader calls `of(picture)`:
 - `of(picture).affordance` holds the first refusal, whether the picture was measured, and the
   reason it states no numbers.
 - `picture.kind` names what the picture is (`photograph`, `video still`, `key art`, ...).
+- `picture.caption` is the words the page prints beside the picture, its credit removed.
+  `picture.credit` is the credit those words state, and `picture.credit_label` is the word the
+  page put before it (`Photo`, `Credit`, the copyright mark). All three are `None` when the
+  page states none, and an `alt` never supplies any of them: an alt describes the picture, it
+  never credits its maker.
+
+The lead's words come from the figure under the headline. The plugin SDK keeps a figure's
+`<figcaption>` as the picture's `figcaption` (`app/plugins/blocks.py`), the card carries it
+(`app.plugins.feedparse._image_card`), and `lead_picture` splits it with the same label table
+an in-body picture uses (`facts.body_pictures.split_credit`). A stored picture converted
+before the harvest states no caption: the field is additive.
 
 A body picture is the same `Picture` record. This file adds only the words a figure prints
 beside its picture.
@@ -78,7 +89,9 @@ record supplies the facts. The shape states the rule and its reason.
 - The figure harvest is in the plugin SDK (`app/plugins/blocks.py`). A `<figure>` keeps its
   first `<img>` and its first `<figcaption>` text. A page may write the caption with no figure
   (theverge.com does): then it belongs to the picture just above it. A `<cite>` beside the caption
-  is the same picture's credit. The caption is not a paragraph.
+  is the same picture's credit. The caption is not a paragraph. A page that writes one `<div>`
+  per paragraph ends a block at the block-level element, so a page's controls cannot be welded
+  to the writer's sentences.
 - The credit split is `facts/body_pictures.py`. One label table names the words a page puts before a
   credit (`Photo`, `Credit`, `Image`, ...).
 - The dedupe is `photo_key`: the address without its size token, so a CDN's two copies of one

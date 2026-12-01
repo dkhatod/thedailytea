@@ -111,7 +111,15 @@ class Picture(CuratedModel):
     label: str | None = Field(default=None, description="The placeholder's own words.")
     credit: str | None = Field(
         default=None,
-        description="The picture's stated credit. An alt or a caption never supplies one.",
+        description="The picture's stated credit. An alt never supplies one.",
+    )
+    caption: str | None = Field(
+        default=None,
+        description="The page's own words beside the picture, its credit removed (`GAP 10`).",
+    )
+    credit_label: CreditLabel | None = Field(
+        default=None,
+        description="The word the caption put before the credit: a stated medium, not a guess.",
     )
     facts: PictureFacts = Field(default_factory=unmeasured)
 
@@ -156,6 +164,8 @@ class Picture(CuratedModel):
             "url": self.url,
             "label": self.label,
             "credit": self.credit,
+            "caption": self.caption,
+            "credit_label": self.credit_label,
             "facts": self.facts.model_dump(),
         }
         capacity = dict(data["facts"]["capacity"])
@@ -173,7 +183,7 @@ class Picture(CuratedModel):
                     data["missing"] = value
                 elif key in ("palette", "colour"):
                     data["facts"][key] = value
-            elif key in ("kind", "url", "label", "credit", "facts"):
+            elif key in ("kind", "url", "label", "credit", "caption", "credit_label", "facts"):
                 data[key] = value
         data["facts"]["capacity"] = capacity
         facts = PictureFacts.model_validate(data["facts"])
@@ -193,7 +203,10 @@ class Picture(CuratedModel):
         )
         return Picture.model_validate(
             {
-                **{key: data[key] for key in ("kind", "url", "label", "credit")},
+                **{
+                    key: data[key]
+                    for key in ("kind", "url", "label", "credit", "caption", "credit_label")
+                },
                 "facts": stated.model_dump(),
             }
         )

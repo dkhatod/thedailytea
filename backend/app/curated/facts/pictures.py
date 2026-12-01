@@ -414,6 +414,8 @@ def sized(
     frame: Any = None,
     bars: Any = None,
     caption: Any = None,
+    cutline: str | None = None,
+    credit_label: Any = None,
     caption_top: Any = None,
     subject: Any = None,
     enlarged: Any = None,
@@ -462,6 +464,7 @@ def sized(
         stated = pixels
     words = readable(label) if label else None
     attribution = readable(credit) if isinstance(credit, str) and credit.strip() else None
+    stated_caption = readable(cutline) if isinstance(cutline, str) and cutline.strip() else None
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
 
     facts = _stored_facts(picture_facts) if use_facts else None
@@ -476,6 +479,8 @@ def sized(
             url=url,
             label=words,
             credit=attribution,
+            caption=stated_caption,
+            credit_label=credit_label,
             facts=facts,
         )
 
@@ -535,6 +540,8 @@ def sized(
         url=url,
         label=words,
         credit=attribution,
+        caption=stated_caption,
+        credit_label=credit_label,
         facts=facts,
     )
 
@@ -588,9 +595,11 @@ def lead_picture(payload: Any) -> Picture | None:
     image = payload.get("image")
     if not isinstance(image, dict):
         return None
+    from .body_pictures import lead_words  # `photo_key` lives here, so the split is lazy
+
     return sized(
         url=_text(image.get("url")),
-        credit=_text(image.get("credit")),
+        **lead_words(image),
         width=image.get("width"),
         height=image.get("height"),
         sharpness=image.get("sharpness"),

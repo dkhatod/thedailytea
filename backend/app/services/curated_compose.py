@@ -55,6 +55,7 @@ from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
+from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.errors import ExhibitPlateTooTall
@@ -569,12 +570,14 @@ class CuratedComposeService:
             for candidate in candidates
         ]
         source_pictures = source_picture_posts(versions)
+        named = names_by_host(versions)
         for candidate, stored in zip(candidates, versions, strict=True):
             try:
                 facts = build_facts(
                     stored,
                     siblings=tuple(name for name in outlets.values() if name),
                     source_pictures=source_pictures,
+                    named_hosts=named,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))

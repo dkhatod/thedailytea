@@ -143,3 +143,152 @@ def test_the_rung_reads_the_content_pixels_not_the_files_edges() -> None:
     assert half is not None and half.rung == "half_page"
     tiny = sized(url="https://cdn.example.test/photos/tiny.jpg", width=200, height=100)
     assert tiny is not None and rung_of(tiny, floors) is None
+
+
+# --- a figure's words print beside the picture, never again in the text -----------------
+#
+# The page writes the caption twice: once in the figure (the harvest keeps it on the
+# picture) and once as a paragraph of its own, with the credit welded on (the Ars Mercedes
+# page: "The main instrument display ... hands-free mode. Credit: Jonathan Gitlin"). The
+# paper prints the caption under the picture and the paragraph is gone, with its reason.
+
+CAPTION = (
+    "The main instrument display gives you a good idea of what the car perceives around it. "
+    "Note the green wheel icon in the top right\u2014the As on either side mean hands-free mode."
+)
+
+
+def test_a_figure_caption_is_not_printed_again_as_a_paragraph() -> None:
+    body = cleaned(
+        html_to_blocks(
+            f'<figure><img src="https://cdn.example.test/mercedes.jpg" width="1600" height="1000">'
+            f"<figcaption>{CAPTION} Credit: Jonathan Gitlin</figcaption></figure>"
+            f"<p>{CAPTION} Credit: Jonathan Gitlin</p>"
+        )
+    )
+    assert [block.kind for block in body.blocks] == ["image"]
+    (record,) = essay_pictures(body.blocks)
+    assert (record.caption, record.credit) == (CAPTION, "Jonathan Gitlin")
+    assert ("chrome", f"{CAPTION} Credit: Jonathan Gitlin") in body.edits
+
+
+def test_a_paragraph_that_opens_with_the_caption_keeps_its_own_sentence() -> None:
+    """A sentence welded behind the repeated caption is the writer's, and it stays."""
+    body = cleaned(
+        html_to_blocks(
+            f'<figure><img src="https://cdn.example.test/mercedes.jpg" width="1600" height="1000">'
+            f"<figcaption>{CAPTION} Credit: Jonathan Gitlin</figcaption></figure>"
+            f"<p>{CAPTION} Credit: Jonathan Gitlin The system is a joy on surface streets.</p>"
+        )
+    )
+    assert [block.kind for block in body.blocks] == ["image", "paragraph"]
+    assert body.blocks[1].text == "The system is a joy on surface streets."
+
+
+# --- the lead picture states its own words (GAP 10) -------------------------------------
+#
+# The News study's opener printed the day's biggest photograph with no cutline and no
+# credit: the lead record carried neither, and every stored body predates the harvest. The
+# page states both in the figure under the headline, so the card keeps them.
+
+LEAD_HTML = """
+<figure><img src="https://cdn.example.test/vulcan-3970x2778.jpg" width="3970" height="2778">
+<figcaption>A Vulcan rocket lifts off from Cape Canaveral.
+Credit: United Launch Alliance</figcaption>
+</figure>
+<p>The launch failed after 40 satellites were lost.</p>
+"""
+
+
+def test_the_lead_picture_states_the_caption_and_credit_the_page_prints() -> None:
+    from app.curated.facts.pictures import lead_picture
+    from app.plugins.feedparse import _image_card
+
+    card = _image_card(html_to_blocks(LEAD_HTML))
+    assert card is not None
+    assert card.get("caption") == (
+        "A Vulcan rocket lifts off from Cape Canaveral. Credit: United Launch Alliance"
+    )
+    lead = lead_picture({"image": card})
+    assert lead is not None
+    assert (lead.caption, lead.credit, lead.credit_label) == (
+        "A Vulcan rocket lifts off from Cape Canaveral.",
+        "United Launch Alliance",
+        "credit",
+    )
+
+
+def test_an_alt_is_not_a_credit() -> None:
+    """The og:image alt says what the picture is; it never states who made it."""
+    from app.curated.facts.pictures import lead_picture
+
+    lead = lead_picture(
+        {"image": {"url": "https://cdn.example.test/a.jpg", "alt": "Photo: Getty Images"}}
+    )
+    assert lead is not None
+    assert lead.caption is None
+    assert lead.credit is None
+
+
+def test_a_lead_with_no_stated_words_states_none() -> None:
+    """Negative control: no cutline states no caption, and nothing is invented."""
+    from app.curated.facts.pictures import lead_picture
+
+    lead = lead_picture({"image": {"url": "https://cdn.example.test/a.jpg", "alt": ""}})
+    assert lead is not None
+    assert (lead.caption, lead.credit, lead.credit_label) == (None, None, None)
+
+
+def test_a_caption_printed_twice_belongs_to_the_picture_above_it() -> None:
+    """A stored body keeps no figcaption: the caption is the paragraph, its words set twice."""
+    from app.curated.facts.body import cleaned as build_body
+
+    body = build_body(
+        [
+            {
+                "kind": "image",
+                "url": "https://cdn.example.test/mb-adas.jpg",
+                "width": 1600,
+                "height": 1000,
+            },
+            {
+                "kind": "paragraph",
+                "text": (
+                    "The main instrument display shows what the car perceives. "
+                    "Credit: Jonathan Gitlin The main instrument display shows what the car "
+                    "perceives. Credit: Jonathan Gitlin"
+                ),
+            },
+            {"kind": "paragraph", "text": "The driving behavior was cautious."},
+        ]
+    )
+    assert [block.kind for block in body.blocks] == ["image", "paragraph"]
+    (record,) = essay_pictures(body.blocks)
+    assert record.caption == "The main instrument display shows what the car perceives."
+    assert record.credit == "Jonathan Gitlin"
+    assert (
+        "chrome",
+        (
+            "The main instrument display shows what the car perceives. Credit: Jonathan Gitlin "
+            "The main instrument display shows what the car perceives. Credit: Jonathan Gitlin"
+        ),
+    ) in body.edits
+
+
+def test_a_doubled_caption_with_no_picture_above_it_prints_no_twice() -> None:
+    """Negative control for the picture: the words go, and nothing is invented as prose."""
+    from app.curated.facts.body import cleaned as build_body
+
+    body = build_body(
+        [
+            {"kind": "paragraph", "text": "The deck of the story."},
+            {
+                "kind": "paragraph",
+                "text": (
+                    "A launch at dawn over the cape. Credit: ULA A launch at dawn over the "
+                    "cape. Credit: ULA"
+                ),
+            },
+        ]
+    )
+    assert [block.text for block in body.blocks] == ["The deck of the story."]

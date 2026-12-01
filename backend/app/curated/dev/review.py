@@ -59,6 +59,7 @@ from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
+from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError, compose, cuts_for
 from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
@@ -662,7 +663,11 @@ def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:
     """One captured day's items as facts, the same way the corpus's test builds them."""
     versions = [_version(item) for item in items]
     source_pictures = source_picture_posts(versions)
-    return [build_facts(version, source_pictures=source_pictures) for version in versions]
+    named = names_by_host(versions)
+    return [
+        build_facts(version, source_pictures=source_pictures, named_hosts=named)
+        for version in versions
+    ]
 
 
 def _version(item: Mapping[str, Any]) -> StoredVersion:

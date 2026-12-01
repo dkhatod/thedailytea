@@ -67,7 +67,9 @@ from .body_chrome import (
     polluted,
     rundown_line,
 )
+from .body_pictures import bound_captions, without_caption_copies
 from .body_text import strip_citations
+from .chrome_cut import excise_chrome
 from .chrome_pictures import classify, load_rules
 from .clean import (
     WidgetRule,
@@ -340,6 +342,13 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 kept, removed = tail
                 edits.append(("links", removed))
                 block = block.model_copy(update={"text": kept, "words": len(kept.split())})
+            cut = excise_chrome(block.text or "") if not not_text(block.text or "") else None
+            if cut is not None:
+                # The page welded its controls and its digest line to the writer's
+                # sentences: cut the page's words, keep the sentences (`facts.chrome_cut`).
+                kept, removed = cut
+                edits.append(("chrome", removed))
+                block = block.model_copy(update={"text": kept, "words": len(kept.split())})
         kind = _removal(block)
         if kind is None and block.kind == "list":
             kind = _list_removal(block, lists_seen)
@@ -352,6 +361,10 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
     blocks_out, panel_edits = _without_panels(blocks_out, kept_at=kept_at, modules_at=modules_at)
     edits.extend(panel_edits)
+    blocks_out, caption_edits = without_caption_copies(blocks_out)
+    edits.extend(caption_edits)
+    blocks_out, bound_edits = bound_captions(blocks_out)
+    edits.extend(bound_edits)
     blocks_out, heading_edits = _headings_over_removed(
         blocks_out, kept_at=kept_at, removed=set(modules_at)
     )

@@ -313,3 +313,143 @@ def test_a_writer_s_refrain_is_not_a_doubled_caption() -> None:
     )
     assert kept and kept[0].text == text
     assert edits == []
+
+
+# --- the page's words welded to the writer's: cut the words, never the sentence ---------
+#
+# A fetched page writes its controls and its newsletter line inside the article's own
+# paragraph (`<div>` runs, no `<p>`), so the words arrive welded: "...public trust.Posts
+# from this author will be added to your daily email digest...Thirty minutes outside
+# Atlanta". `page_chrome` convicts the whole paragraph, and dropping it takes the writer's
+# sentences with it (measured on the Ars Mercedes body: "Mercedes-Benz provided flights
+# from Washington, DC..." went with a "Learn more Minimize to nav" control).
+
+WELDED_DISCLOSURE = (
+    "Learn more Minimize to nav Mercedes-Benz provided flights from Washington, DC, to San "
+    "Francisco, and accommodation so Ars could try its new driver assistance systems. Ars "
+    "does not accept paid editorial content."
+)
+
+WELDED_NEWSLETTER = (
+    "Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million "
+    "flyers, and the chaotic briefings that fueled conspiracy theories instead of public "
+    "trust.Posts from this author will be added to your daily email digest and your "
+    "homepage feed.Thirty minutes outside Atlanta, the pilot got on the intercom to "
+    "announce that something was wrong."
+)
+
+
+def _paragraph(text: str) -> dict[str, object]:
+    return {"kind": "paragraph", "text": text}
+
+
+def _printed_paragraphs(raw: list[dict[str, object]]) -> list[str]:
+    return [block.text or "" for block in cleaned(raw).blocks if block.kind == "paragraph"]
+
+
+def test_a_welded_page_control_leaves_the_writers_disclosure() -> None:
+    """The control goes; the disclosure it was welded to is the writer's, and stays."""
+    printed = _printed_paragraphs([_paragraph(WELDED_DISCLOSURE)])
+    assert printed == [
+        "Mercedes-Benz provided flights from Washington, DC, to San Francisco, and "
+        "accommodation so Ars could try its new driver assistance systems. Ars does not "
+        "accept paid editorial content."
+    ]
+    body = cleaned([_paragraph(WELDED_DISCLOSURE)])
+    assert body.edits == (("chrome", "Learn more Minimize to nav"),)
+
+
+def test_a_newsletter_line_between_two_sentences_is_cut() -> None:
+    """The Verge's digest line, welded: both author sentences print, the line does not."""
+    printed = _printed_paragraphs([_paragraph(WELDED_NEWSLETTER)])
+    assert len(printed) == 1
+    text = printed[0]
+    assert "fueled conspiracy theories instead of public trust." in text
+    assert "Thirty minutes outside Atlanta, the pilot got on the intercom" in text
+    assert "daily email digest" not in text
+    assert "homepage feed" not in text
+
+
+def test_the_writers_own_sentence_about_subscribing_is_kept() -> None:
+    """A sentence that is *about* the machinery is the writer's own, and it stays."""
+    for line in (
+        "Substack, in particular, pisses me off because it forces authors to write in the "
+        "most strict plaintext I've ever seen.",
+        "This is The Stepback, a weekly newsletter breaking down one essential story from "
+        "the tech world.",
+    ):
+        assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_source_s_sentence_printed_twice_prints_once() -> None:
+    """The page printed the same caption sentence twice; the writer wrote it once."""
+    one = (
+        "The main instrument display gives you a good idea of what the car perceives around "
+        "it. Note the green wheel icon in the top right\u2014the As on either side mean "
+        "hands-free mode."
+    )
+    printed = _printed_paragraphs([_paragraph(f"{one} {one} Credit: Jonathan Gitlin")])
+    assert printed == [f"{one} Credit: Jonathan Gitlin"]
+
+
+def test_a_writers_short_refrain_is_not_a_doubled_sentence() -> None:
+    """A refrain is the writer's: only a whole sentence of eight words or more collapses."""
+    text = "The road goes on. The road goes on. And then it stops."
+    assert _printed_paragraphs([_paragraph(text)]) == [text]
+
+
+def test_a_page_written_in_divs_keeps_its_paragraph_breaks() -> None:
+    """The Verge writes one `<div>` per paragraph with no space between; they are two.
+
+    Before the block-level flush the SDK welded the run into one paragraph, so the page's
+    digest line landed in the middle of the writer's sentences and the whole paragraph
+    was furniture.
+    """
+    from app.plugins.blocks import html_to_blocks
+
+    raw = html_to_blocks(
+        "<div><div>The city woke to sirens, and the airport closed its western runway "
+        "for the morning.</div>"
+        "<div>Posts from this author will be added to your daily email digest and your "
+        "homepage feed.</div>"
+        "<div>Thirty minutes outside Atlanta, the pilot got on the intercom to announce "
+        "that something was wrong.</div></div>"
+    )
+    assert [block["text"] for block in raw] == [
+        "The city woke to sirens, and the airport closed its western runway for the morning.",
+        "Posts from this author will be added to your daily email digest and your homepage feed.",
+        "Thirty minutes outside Atlanta, the pilot got on the intercom to announce that "
+        "something was wrong.",
+    ]
+    printed = _printed_paragraphs(raw)
+    assert printed == [
+        "The city woke to sirens, and the airport closed its western runway for the morning.",
+        "Thirty minutes outside Atlanta, the pilot got on the intercom to announce that "
+        "something was wrong.",
+    ]
+
+
+def test_a_div_inside_a_list_item_does_not_split_the_item() -> None:
+    """A list item is one item whatever divs it holds."""
+    from app.plugins.blocks import html_to_blocks
+
+    raw = html_to_blocks("<ul><li><div>Atlanta</div></li><li><div>Austin</div></li></ul>")
+    assert [(block["kind"], block.get("items")) for block in raw] == [
+        ("list", ["Atlanta", "Austin"])
+    ]
+
+
+def test_a_caption_printed_twice_is_not_rescued_by_a_cut() -> None:
+    """The cut must not turn a page's doubled caption into a paragraph of the paper.
+
+    Measured on the stored Ars Mercedes body: the figure's words twice, then the page's
+    text-size bar. The bar is cut, and the doubled words are still the page's, so the block
+    goes whole — the picture's own caption is the harvest's job (`body_pictures`), not a
+    paragraph's.
+    """
+    caption = (
+        "Mercedes' new point-to-point driving assist was quite at home on the chaotic streets "
+        "of San Francisco."
+    )
+    block = f"{caption} Credit: Mercedes-Benz {caption} Credit: Mercedes-Benz Text settings"
+    assert _printed_paragraphs([_paragraph(block)]) == []

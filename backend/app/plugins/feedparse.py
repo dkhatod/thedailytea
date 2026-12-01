@@ -557,13 +557,21 @@ def _lead_image(blocks: list[dict[str, object]]) -> dict[str, object] | None:
 
 
 def _image_card(body: list[dict[str, object]]) -> dict[str, object] | None:
-    """The item card's picture: the body's lead image, `url` and `alt` only."""
+    """The item card's picture: its address, its alt, and the figure's own words.
+
+    A page prints the cutline and the credit in the figure under the headline, and the
+    harvest keeps them as `figcaption` (`app.plugins.blocks`). The card carries them on so
+    the lead picture states what the page states (`docs/picture-facts.md` §1). The alt is
+    not one of them: an alt describes the picture, it never credits its maker.
+    """
     image = _lead_image(body)
     if image is None:
         return None
     card: dict[str, object] = {"url": image["url"]}
     if image.get("alt"):
         card["alt"] = image["alt"]
+    if image.get("figcaption"):
+        card["caption"] = image["figcaption"]
     return card
 
 

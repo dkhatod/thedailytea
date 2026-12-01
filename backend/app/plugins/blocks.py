@@ -26,6 +26,12 @@ from html.parser import HTMLParser
 
 _HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
 
+#: The elements that end one piece of prose and start the next. A page that writes its
+#: paragraphs as `<div>` runs (theverge.com does) welds them into one block with no space
+#: otherwise: "…public trust.Posts from this author…your homepage feed.Thirty minutes
+#: outside Atlanta…". A list item is one item whatever divs it holds, so a flush waits.
+_BLOCK_TAGS = frozenset({"div", "section", "article", "aside", "header", "footer", "main"})
+
 # A paragraph set entirely in bold and this short is a section title, not copy.
 _SUBHEAD_MAX_CHARS = 90
 _SUBHEAD_LEVEL = 3
@@ -347,7 +353,7 @@ class _BlockBuilder(HTMLParser):
         elif tag == "a":
             self._close_anchor()  # the flush decides `standalone` and `at`
             self._href = None
-        elif tag == "p":
+        elif tag == "p" or (tag in _BLOCK_TAGS and not self._in_item):
             self._flush()
 
 

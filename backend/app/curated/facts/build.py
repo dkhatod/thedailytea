@@ -22,9 +22,9 @@ An adapter answers everything a payload alone can answer (`facts.adapters`).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Literal
-from urllib.parse import urlsplit
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import (
@@ -49,6 +49,7 @@ from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
+from .source_names import host_of, states_host
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -60,6 +61,7 @@ def build_facts(
     *,
     siblings: tuple[str, ...] = (),
     source_pictures: SourcePictures | None = None,
+    named_hosts: Mapping[str, str] | None = None,
 ) -> ItemFacts:
     """The facts of one stored item version, or `FactsError` if they cannot be stated.
 
@@ -96,7 +98,9 @@ def build_facts(
         picture_edit = BodyEdit(kind="author_divider", text=picture.url or "")
         picture = None
     address = version.url or text(version.payload.get("url"))
-    source_name, source_name_kind = _source_name(version, address, label=draft.source_label)
+    source_name, source_name_kind = _source_name(
+        version, address, label=draft.source_label, named=named_hosts
+    )
     # A channel is the maker, not the publication: a title that repeats its name is
     # trimmed as a creator edit, never as an outlet edit.
     declared = capabilities(version.plugin_id)
@@ -242,28 +246,35 @@ def _platform_siblings(version: StoredVersion, siblings: tuple[str, ...]) -> tup
 
 
 def _source_name(
-    version: StoredVersion, address: str | None, *, label: str | None = None
+    version: StoredVersion,
+    address: str | None,
+    *,
+    label: str | None = None,
+    named: Mapping[str, str] | None = None,
 ) -> tuple[str | None, Literal["stated", "label", "domain", "omitted"]]:
     """The publisher's name a page prints, and the rule that supplied it.
 
     The order is the owner's (F1, 23 November 2026; ADR-0095): the source's stated name
     (its feed title, lifted once onto the source row), then the name this item states as
     `payload.source_name`, then the plugin's own label when the plugin *is* the publisher
-    (AniList), then the literal address domain. A domain is provenance, never a publisher:
-    `flow.source_lines.printed_source_name` refuses it, so a page with no publisher name
-    prints no source line rather than a host. The owner's stored label ("hnrss", "feeds")
-    never wins.
+    (AniList), then the address. The owner's stored label ("hnrss", "feeds") never wins.
+
+    Two readings of a real day's facts (1 December 2026) sit inside that order:
+
+    - **a stated name that names no part of the link's address is the feed's, not the
+      story's.** Hacker News states its own title on Wired's story; an aggregator is a via,
+      never a byline (`facts.source_names.states_host`).
+    - **an address the day names once is named for all its items.** `named` maps an address
+      to the name an item of this day stated for it (`facts.source_names.names_by_host`),
+      so one publisher cannot print two names on one page, and a silent item keeps its
+      writer's byline.
     """
-    stated = version.stated_name
-    if isinstance(stated, str) and stated.strip():
-        name = prose(stated)
-        if name:
-            return name, "stated"
-    stated = version.payload.get("source_name")
-    if isinstance(stated, str) and stated.strip():
-        name = prose(stated)
-        if name:
-            return name, "stated"
+    host = host_of(address)
+    for stated in (version.stated_name, version.payload.get("source_name")):
+        if isinstance(stated, str) and stated.strip():
+            name = prose(stated)
+            if name and (not host or states_host(name, host)):
+                return name, "stated"
     if capabilities(version.plugin_id).own_channel:
         video = version.payload.get("video")
         channel = video.get("channel_title") if isinstance(video, dict) else None
@@ -275,9 +286,9 @@ def _source_name(
         name = prose(label)
         if name:
             return name, "label"
-    host = urlsplit(address).hostname if isinstance(address, str) else None
-    if host and "." in host:
-        return host.casefold().removeprefix("www."), "domain"
+    if host:
+        lifted = (named or {}).get(host)
+        return (lifted, "stated") if lifted else (host, "domain")
     return None, "omitted"
 
 
