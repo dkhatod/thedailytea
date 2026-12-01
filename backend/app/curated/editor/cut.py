@@ -14,6 +14,7 @@ from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import WordAtom, printed_atom_words
+from app.curated.facts.body_text import legal_start
 from app.curated.facts.breaks import state_breaks
 from app.curated.facts.words import reading_minutes
 
@@ -35,15 +36,26 @@ def body_atom(item: ItemFacts, index: int) -> WordAtom:
 
 
 def body_words(item: ItemFacts, upto: int | None = None) -> int:
-    """Facts body words through `upto`, from the one counter's body view."""
+    """Facts body words through `upto`, from the one counter's body view.
+
+    From the story's first real paragraph: the chrome a page leaves at the head of a body
+    (a username list, a `TL;DR:` summary) is not the article, so no cut prices it and no
+    byline states its minutes (M2, ruling 30 Nov 2026).
+    """
     end = len(item.body) if upto is None else min(upto + 1, len(item.body))
-    return printed_atom_words([body_atom(item, index) for index in range(end)], body_only=True)
+    start = legal_start(item.body)
+    return printed_atom_words(
+        [body_atom(item, index) for index in range(start, end)], body_only=True
+    )
 
 
 def paragraphs(item: ItemFacts, upto: int | None = None) -> int:
-    """Word-bearing paragraphs in the prefix a cut would print."""
+    """Word-bearing paragraphs in the prefix a cut would print, past the head chrome."""
     end = len(item.body) if upto is None else min(upto + 1, len(item.body))
-    return sum(block.kind == "paragraph" and (block.words or 0) > 0 for block in item.body[:end])
+    start = legal_start(item.body)
+    return sum(
+        block.kind == "paragraph" and (block.words or 0) > 0 for block in item.body[start:end]
+    )
 
 
 def cut_candidates(
@@ -63,6 +75,7 @@ def cut_candidates(
     if item.unrecoverable is not None or not item.body:
         return ()
     total = body_words(item)
+    start = legal_start(item.body)
     out: list[BodyCut] = []
     for break_ in state_breaks(
         item.body,
@@ -70,6 +83,8 @@ def cut_candidates(
         topic_shift_min=rule.topic_shift_min,
     ):
         end = break_.after_block
+        if end < start:
+            continue
         words = body_words(item, end)
         codes = {one.code for one in break_.reasons}
         if words < rule.min_printed_words or paragraphs(item, end) < rule.min_printed_paragraphs:
@@ -115,9 +130,10 @@ def choose_cut(
     length = item.length.value if item.length is not None else 0
     total = body_words(item)
     if length <= rule.full_print_max_minutes or total <= rule.min_printed_words:
+        start = legal_start(item.body)
         return BodyCut(
             kind="full",
-            block_indices=tuple(range(len(item.body))),
+            block_indices=tuple(range(start, len(item.body))),
             blocks=tuple(item.body),
             body_words=total,
             total_words=total,
