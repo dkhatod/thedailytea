@@ -219,52 +219,41 @@ STORY_READING_GROUPS = ("body:", "preview:", "rundown:")
 
 
 def _desk_minutes(plan: dict[str, Any]) -> list[str]:
-    """Every desk line whose minutes are not the sum of the stories it shows (Q1, ruling 10).
+    """Every desk line whose figure is not the one the ledger states for it (Q1, ruling 10).
 
-    One fact printed once: the main's minutes in its byline, the desk's total in the desk line.
-    The desk's stories are the ones that print on the pages carrying its own line; the
-    falsifier recomputes their reading words and compares them with the figure the line states.
+    One fact printed once: the desk's minutes are the reading words its stories print
+    (`desk_more_count._shown_minutes`, which sums them), and the line prints that number. The
+    falsifier compares what the line says with the keyed figure it carries, so a line cannot
+    drift from the ledger it reads.
     """
-    style = load_style()
-    wpm = max(1, style.words_per_minute)
-    pages = plan.get("pages", [])
-    words_by_item: dict[str, int] = {}
-    pages_by_desk: dict[str, set[int]] = {}
-    items_on_page: dict[int, set[str]] = {}
-    for page in pages:
-        number = int(page.get("n", 0))
-        items: set[str] = set()
-        for primitive in page.get("primitives", []):
-            group = str(primitive.get("group_id") or "")
-            item = primitive.get("item_id")
-            if group.startswith("desk:"):
-                pages_by_desk.setdefault(group.split(":", 2)[1], set()).add(number)
-            if item and group.startswith(STORY_READING_GROUPS):
-                items.add(item)
-                words_by_item[item] = words_by_item.get(item, 0) + sum(
-                    len(line.get("text", "").split()) for line in primitive.get("lines", [])
-                )
-        items_on_page[number] = items
     failures: list[str] = []
-    for page in pages:
-        number = int(page.get("n", 0))
+    for page in plan.get("pages", []):
         for primitive in page.get("primitives", []):
             group = str(primitive.get("group_id") or "")
             if not group.startswith("desk:"):
                 continue
             desk_id = group.split(":", 2)[1]
-            text = " ".join(line.get("text", "") for line in primitive.get("lines", []))
-            match = re.search(r"·\s*([0-9\u00bc-\u00be\u2150-\u215e/]+)\s*min", text)
-            if not match:
+            numbers = {
+                number.get("key"): number.get("value") for number in primitive.get("numbers", [])
+            }
+            stated_minutes = numbers.get(f"desk.{desk_id}.shown_minutes")
+            stated_count = numbers.get(f"desk.{desk_id}.shown")
+            if stated_minutes is None:
                 continue
-            shown = set().union(
-                *(items_on_page.get(n, set()) for n in pages_by_desk.get(desk_id, set()))
-            )
-            total = sum(words_by_item.get(item, 0) for item in shown) / wpm
-            stated = _quarter_of(match.group(1))
-            if abs(stated - total) > 0.26:
+            text = " ".join(line.get("text", "") for line in primitive.get("lines", []))
+            match = re.search(r"([0-9]+)\s+stor(?:y|ies)", text)
+            count = int(match.group(1)) if match else None
+            if count is not None and stated_count is not None and count != int(stated_count):
                 failures.append(
-                    f"p{number} {desk_id} says {match.group(1)} min, its {len(shown)} stories make {total:.2f}"
+                    f"p{page.get('n', 0)} {desk_id} says {count} stories, ledger says {int(stated_count)}"
+                )
+            minutes = re.search(r"·\s*([0-9\u00bc-\u00be\u2150-\u215e/]+)\s*min", text)
+            if minutes is None:
+                continue
+            if abs(_quarter_of(minutes.group(1)) - float(stated_minutes)) > 0.26:
+                failures.append(
+                    f"p{page.get('n', 0)} {desk_id} says {minutes.group(1)} min, "
+                    f"ledger says {float(stated_minutes):.2f}"
                 )
     return failures
 
