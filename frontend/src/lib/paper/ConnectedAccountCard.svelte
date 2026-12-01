@@ -20,7 +20,8 @@
 		connections,
 		notice = null,
 		form,
-		actionPath = ''
+		actionPath = '',
+		returnTo
 	}: {
 		plugin: PluginOut & { auth_provider: string };
 		genre: string;
@@ -34,6 +35,8 @@
 		form?: ActionResultLike | null;
 		/** The route that owns the actions: '' for the current page, '/sources' from another. */
 		actionPath?: string;
+		/** Where the browser comes back to after signing in (setup's sources step); default /sources. */
+		returnTo?: string;
 	} = $props();
 
 	const provider = $derived(plugin.auth_provider);
@@ -83,6 +86,7 @@
 			}}
 		>
 			<input type="hidden" name="provider" value={provider} />
+			{#if returnTo}<input type="hidden" name="return_to" value={returnTo} />{/if}
 			<button class="card-add" disabled={acting === `connect:${provider}`}>
 				{acting === `connect:${provider}` ? 'Opening…' : `Connect ${name}`}
 			</button>
@@ -112,6 +116,7 @@
 								}}
 							>
 								<input type="hidden" name="provider" value={provider} />
+								{#if returnTo}<input type="hidden" name="return_to" value={returnTo} />{/if}
 								<input type="hidden" name="connection_id" value={account.id} />
 								<input type="hidden" name="display_name" value={account.display_name} />
 								<button class="card-add" disabled={acting === `add:${account.id}`}>
@@ -155,6 +160,7 @@
 							}}
 						>
 							<input type="hidden" name="provider" value={provider} />
+							{#if returnTo}<input type="hidden" name="return_to" value={returnTo} />{/if}
 							<button class="card-add" disabled={acting === `connect:${provider}`}>
 								{acting === `connect:${provider}` ? 'Opening…' : `Reconnect ${name}`}
 							</button>
@@ -168,7 +174,8 @@
 
 <style>
 	/* The source manager's card look, repeated here because Svelte scopes styles per
-	   component. Colours come from the manager's --sm-* properties, which inherit. */
+	   component. Colours come from the manager's --sm-* properties, which inherit; elsewhere (setup)
+	   they fall back to the app's own --pp-* colours. */
 	.card-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 	.card-name { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 	.genre {
@@ -176,19 +183,19 @@
 		font: 600 9.5px/1.4 'Inter', system-ui, sans-serif;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
-		color: var(--sm-tea);
+		color: var(--sm-tea, var(--pp-tea));
 	}
 	.desc { margin: 6px 0 6px; font-size: 13px; line-height: 1.35; }
-	.err { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--sm-red); }
-	.status { margin: 14px 0 0; color: var(--sm-soft); }
+	.err { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--sm-red, var(--pp-red)); }
+	.status { margin: 14px 0 0; color: var(--sm-soft, var(--pp-ink-2)); }
 	.card-add {
 		margin-top: 6px;
 		align-self: flex-start;
 		cursor: pointer;
-		border: 1.5px solid var(--sm-brown);
+		border: 1.5px solid var(--sm-brown, var(--pp-coffee));
 		border-radius: 5px;
 		background: transparent;
-		color: var(--sm-brown);
+		color: var(--sm-brown, var(--pp-coffee));
 		padding: 7px 12px;
 		font: 600 10px/1 'Inter', system-ui, sans-serif;
 		letter-spacing: 0.14em;
@@ -197,7 +204,7 @@
 			background-color 0.2s,
 			color 0.2s;
 	}
-	.card-add:hover:not(:disabled) { background: var(--sm-brown); color: #f6f2ea; }
+	.card-add:hover:not(:disabled) { background: var(--sm-brown, var(--pp-coffee)); color: #f6f2ea; }
 	.card-add:disabled { opacity: 0.55; cursor: default; }
 	.act {
 		cursor: pointer;
@@ -205,12 +212,12 @@
 		background: none;
 		padding: 0;
 		font: 600 14px 'Source Serif 4', Georgia, serif;
-		color: var(--sm-brown);
+		color: var(--sm-brown, var(--pp-coffee));
 		text-decoration: underline;
-		text-decoration-color: var(--sm-tea);
+		text-decoration-color: var(--sm-tea, var(--pp-tea));
 		text-underline-offset: 4px;
 	}
-	.act:hover { color: var(--sm-tea); }
+	.act:hover { color: var(--sm-tea, var(--pp-tea)); }
 	.act:disabled { opacity: 0.6; cursor: default; }
 
 	/* ---- a connected account's card (Spotify) ---- */
@@ -223,14 +230,14 @@
 		margin-top: 10px;
 		padding: 12px 14px 14px;
 		background: #fff;
-		border: 1px solid var(--sm-line);
+		border: 1px solid var(--sm-line, var(--pp-edge));
 		border-radius: 8px;
 	}
 	.acct-note {
 		margin: 8px 0 0;
 		font-size: 12.5px;
 		line-height: 1.4;
-		color: var(--sm-soft);
+		color: var(--sm-soft, var(--pp-ink-2));
 	}
 	.acct-list {
 		margin: 6px 0 0;
@@ -241,7 +248,7 @@
 	}
 	.acct-row {
 		padding-top: 8px;
-		border-top: 1px solid var(--sm-line);
+		border-top: 1px solid var(--sm-line, var(--pp-edge));
 	}
 	.acct-who {
 		margin: 0;

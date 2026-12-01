@@ -10,6 +10,7 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { connectedSourceName, providerName } from '../paper/connections';
 import { apiFetch, messageFor } from './api';
+import { safeReturnPath } from '../paper/returnTo';
 import type { AddSourceResponse } from '../paper/types';
 
 const PROVIDER = /^[a-z]{1,32}$/;
@@ -39,7 +40,8 @@ export const connectionActions = {
 		const result = await apiFetch<{ authorize_url: string }>(
 			event,
 			`/v1/connections/${provider}/start`,
-			{ method: 'POST', body: { return_to: '/sources' } }
+			// Setup starts the sign-in too, and the browser comes back to that step.
+			{ method: 'POST', body: { return_to: safeReturnPath(form.get('return_to')) ?? '/sources' } }
 		);
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');

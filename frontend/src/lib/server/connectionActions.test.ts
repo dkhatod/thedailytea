@@ -53,6 +53,25 @@ describe('connect', () => {
 		}
 	});
 
+	it('brings the browser back to the page that started the sign-in, if it is on this site', async () => {
+		fetchMock.mockResolvedValue({
+			ok: true,
+			data: { authorize_url: 'https://accounts.spotify.com/authorize?x=1' }
+		});
+		await expect(
+			connectionActions.connectProvider(
+				event({ provider: 'spotify', return_to: '/onboarding?step=sources' })
+			)
+		).rejects.toMatchObject({ status: 303 });
+		expect(fetchMock.mock.calls[0][2].body).toEqual({ return_to: '/onboarding?step=sources' });
+
+		fetchMock.mockClear();
+		await expect(
+			connectionActions.connectProvider(event({ provider: 'spotify', return_to: '//evil.example' }))
+		).rejects.toMatchObject({ status: 303 });
+		expect(fetchMock.mock.calls[0][2].body).toEqual({ return_to: '/sources' });
+	});
+
 	it('refuses a provider name that is not a plain word, without calling the API', async () => {
 		for (const bad of ['', '../x', 'spotify/start?', 'Spotify', 'a b']) {
 			const result = await connectionActions.connectProvider(event({ provider: bad }));

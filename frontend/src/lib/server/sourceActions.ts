@@ -18,6 +18,7 @@ import type {
 	StarterSource
 } from '../paper/types';
 import { apiFetch, messageFor } from './api';
+import { safeReturnPath, withQuery } from '../paper/returnTo';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
@@ -41,6 +42,8 @@ export const sourceActions = {
 		const form = await event.request.formData();
 		const pluginId = String(form.get('plugin_id') ?? '');
 		const typed = String(form.get('identity') ?? '').trim();
+		// Setup posts this card from its own page and wants to stay there.
+		const back = safeReturnPath(form.get('return_to')) ?? '/sources';
 		// Blank leaves the source under the plugin's own id (the service seed).
 		const tags = parseTags(String(form.get('tags') ?? ''));
 
@@ -89,12 +92,15 @@ export const sourceActions = {
 		}
 		// Created: back to the list, which is the visible confirmation and
 		// closes the card (the popup opens from `?setup=`).
-		redirect(303, '/sources');
+		redirect(303, back);
 	},
 
 	addSource: async (event: RequestEvent) => {
 		const form = await event.request.formData();
 		const typed = String(form.get('source') ?? '').trim();
+		// The page the link was pasted on; a plugin link opens its setup card there.
+		const back = safeReturnPath(form.get('return_to')) ?? '/sources';
+		const setupCard = (plugin: string) => withQuery(back, { setup: plugin, link: typed });
 		// Blank leaves the source with its platform's tag (the service seed).
 		const tags = parseTags(String(form.get('tags') ?? ''));
 
@@ -109,16 +115,16 @@ export const sourceActions = {
 		// A pasted allevents link opens the setup card prefilled, like the card's
 		// Add button does: one surface for the city and the options.
 		if (detected.kind === 'allevents') {
-			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupCard('all_events'));
 		}
 		if (detected.kind === 'anilist') {
-			redirect(303, `/sources?setup=anilist&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupCard('anilist'));
 		}
 		if (detected.kind === 'youtube') {
-			redirect(303, `/sources?setup=youtube&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupCard('youtube'));
 		}
 		if (detected.kind === 'google_news') {
-			redirect(303, `/sources?setup=google_news&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupCard('google_news'));
 		}
 		const result =
 			detected.kind === 'feed'

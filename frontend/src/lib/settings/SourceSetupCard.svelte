@@ -33,7 +33,8 @@
 		result = null,
 		action,
 		closeHref,
-		onclose
+		onclose,
+		returnTo
 	}: {
 		plugin: PluginOut;
 		link?: string;
@@ -41,6 +42,8 @@
 		action: string;
 		closeHref: string;
 		onclose?: (event: MouseEvent) => void;
+		/** Where a created source sends the browser (setup's sources step); default /sources. */
+		returnTo?: string;
 	} = $props();
 
 	const input = $derived(setupInputFor(plugin));
@@ -108,6 +111,7 @@
 >
 	<div class="card-content">
 		<input type="hidden" name="plugin_id" value={plugin.id} />
+		{#if returnTo}<input type="hidden" name="return_to" value={returnTo} />{/if}
 		<header class="card-header">
 			<h1 id={`${uid}-name`}>Set up {plugin.name}</h1>
 			<span class="plugin" title={plugin.id}>{plugin.id}</span>
