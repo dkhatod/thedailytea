@@ -884,6 +884,10 @@ list above after the first real mornings. Where they differ, they win.
     templated lines; generated pixels are held in tension with the author's intent and never touch
     journalism. `art-direction.md` §8 states each rule. The paper's picture density target is twice
     the CSS pixel (about 1,600 pixels on an A4 page's long edge), not print's 300 dpi.
+  - *Watching prints what aired (1 December 2026).* On the Watching desk an episode that aired by the
+    morning outranks a show card. Several episodes of one show since the last edition are one entry. A
+    show with no aired episode is a listing: it never takes reading minutes and never takes a row of its
+    own on the Watching pages; it may appear in a "coming up" strip set in type, or in More.
   - *Studies are built in the engine when they can be.* Pages are style rows over building blocks,
     so a showcase is first built directly as shapes on real days. A move the shapes cannot yet say
     is sketched in HTML at once and becomes the engine's next work; it is never dropped because the
