@@ -112,6 +112,10 @@ def item_words(
     # The facts state the deck a main may print: the builder cleans a label, a repeated
     # title and the body's own first paragraph out of it (M2, ruling 30 Nov 2026).
     deck = facts.deck or ""
+    # A short entry's row prints the considered sentence AND its reader-facing pointer, and
+    # `deck` is where facts compose both (`facts/build.py`); its `brief` is the sentence
+    # alone. `short_entry_block` names the row that prints it.
+    brief = (deck or facts.brief) if facts.unrecoverable is not None else (facts.brief or deck)
     return {
         "item.title": facts.title,
         "item.creator": creator,
@@ -125,7 +129,7 @@ def item_words(
         "item.episode": str(facts.episode) if facts.episode is not None else "",
         "item.of": str(facts.of) if facts.of is not None else "",
         "item.place": facts.place or "",
-        "item.brief": facts.brief or deck or _description(facts),
+        "item.brief": brief or _description(facts),
         "item.source": source or facts.creator.name,
     }
 
