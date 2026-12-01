@@ -16,6 +16,7 @@ from app.curated.contracts.style import (
     Block,
     ColumnItem,
     Contents,
+    CoverRules,
     EndPanel,
     Fit,
     FitMove,
@@ -96,6 +97,7 @@ def magazine_style() -> Style:
             PictureStretch(picture_kind="sleeve", shrink=0.6, grow=1.6, column_fixed=False),
         ],
         release_batches=ReleaseRules(min_count=6, max_hours=48),
+        cover=CoverRules(lead_desks=("article",)),
         fit=Fit(
             moves=[FitMove(step=1, code="fit.gaps")],
             slack_max_px=152,

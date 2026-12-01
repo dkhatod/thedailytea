@@ -259,12 +259,16 @@ def render_composition(
             0,
             slot="index",
         )
+        if not recipe.wall_composition:
+            # The wall's shape is the recipe's row, never a name in code: a desk that
+            # prints more shows than its lead sheet holds states its wall block.
+            raise FlowError(
+                f"the recipe `{recipe.recipe_id}` states no wall_composition for its rest"
+            )
         sheets.append(
             (
                 "wall",
-                compose_named(
-                    recipe.wall_composition or "watch.wall", wall_scene, findings=shape_findings
-                ),
+                compose_named(recipe.wall_composition, wall_scene, findings=shape_findings),
             )
         )
     template = plan.pages[0]

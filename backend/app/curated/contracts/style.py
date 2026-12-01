@@ -366,7 +366,9 @@ class CoverRules(CuratedModel):
     must be drawn beside its headline.
     """
 
-    lead_desks: tuple[str, ...] = ("news", "long_reads", "watching")
+    lead_desks: tuple[str, ...]
+    """The desks whose items may stand on the front: style data only, no code default
+    (`news`, `long_reads`, `watching` in code was a section list in the wrong layer)."""
     cast_rows: int = Field(default=4, ge=1, le=4)
     cast_picture: bool = True
     cast_picture_ratio: float = Field(default=0.42, gt=0.0, lt=1.0)
@@ -489,9 +491,9 @@ class Style(CuratedModel):
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",
     )
-    #: The front's cast and picture permissions. A style without this row keeps the
-    #: defaults, so an earlier style document still loads.
-    cover: CoverRules = Field(default_factory=CoverRules)
+    #: The front's cast and picture permissions. A style states this row: the desks allowed
+    #: on the front are style data, so no code default can answer for another style.
+    cover: CoverRules
     reason_text: dict[str, ReasonText] = Field(default_factory=dict)
     pages: Pages
     options: list[StyleOption] = Field(default_factory=list)
