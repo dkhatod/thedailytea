@@ -58,7 +58,7 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
-from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable
+from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
@@ -234,23 +234,17 @@ class CuratedRun:
 def _refuse_unsettable(frame: Frame, page_plan: PagePlan) -> None:
     """A page never carries a block taller than itself: those words print on no page.
 
-    The general law — no page carries ink below its foot — is a judge finding
-    (`critic/art/off_page.py`), report-only until the page-shapes fit law lands (D40): before
-    that law, a stack that overflows one shape would kill a whole edition over a layout.
-    This boundary refuses only what no rung and no fit can print: one text block whose own
-    measured height exceeds the page's. A 500-word headline set as 250 lines on a cover is
-    that case (the two services reds, 1 December), and no smaller step prints it whole.
-
-    A page whose ink merely overhangs (the form renderer's full-page ground with a numeral
-    past the foot) still composes: that is a layout for the fit law, not a lost paper.
+    The general law — no page carries ink below its foot — is the report-only judge finding
+    `critic/art/off_page.py` until the page-shapes fit law lands (D40). This boundary refuses
+    only what no rung and no fit can print, and `unsettable_block` is its one reader.
     """
-    foot = frame.height_px
-    for page in page_plan.pages:
-        for part in page.primitives:
-            if part.type == "text" and part.h_px > foot:
-                raise PageUnsettable(
-                    f"page {page.n} sets {part.role} {round(part.h_px)}px tall in a {foot}px page"
-                )
+    found = unsettable_block(page_plan.pages, frame.height_px)
+    if found is None:
+        return
+    page, role, height = found
+    raise PageUnsettable(
+        f"page {page.n} sets {role} {round(height)}px tall in a {frame.height_px}px page"
+    )
 
 
 def compose_plans(
