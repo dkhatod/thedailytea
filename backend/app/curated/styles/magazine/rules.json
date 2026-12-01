@@ -412,7 +412,11 @@
     "max_hours": 48
   },
   "cover": {
-    "lead_desks": ["news", "long_reads", "watching"],
+    "lead_desks": [
+      "news",
+      "long_reads",
+      "watching"
+    ],
     "cast_rows": 4,
     "cast_picture": true,
     "cast_picture_ratio": 0.42,
@@ -465,7 +469,11 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "picture_span_columns": [
+        0,
+        1
+      ]
     },
     {
       "opener_id": "tall",
@@ -493,7 +501,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "picture_span_columns": []
     },
     {
       "opener_id": "type",
@@ -509,7 +518,8 @@
       "drop_cap": true,
       "gutter_px": 16,
       "target_fill": 0.9,
-      "max_pages": 2
+      "max_pages": 2,
+      "picture_span_columns": []
     }
   ]
 }

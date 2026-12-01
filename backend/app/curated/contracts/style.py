@@ -122,6 +122,15 @@ class TypeSpec(CuratedModel):
             "composer reserves its measured width and the reader draws `::first-letter`."
         ),
     )
+    initial_caps_words: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many words after the initial are set in small caps: the rest of the first "
+            "line, as Board A prints it. Small caps here are capitals at `size_px` (the face "
+            "ships no small-cap cut), so the composer uppercases those words and measures them."
+        ),
+    )
 
     @model_validator(mode="after")
     def _tracking_is_tracking(self) -> Self:

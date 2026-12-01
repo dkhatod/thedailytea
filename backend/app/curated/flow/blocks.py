@@ -218,6 +218,13 @@ class BlockContext:
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
     omit_empty_deck_gap: bool = False
     """The lead's optional deck is absent rather than an empty element."""
+    picture_span_px: int | None = None
+    """The measure a wide opener's picture spans, stated by its style row.
+
+    A wide honest picture spans both columns of a main's opener (§13, "A picture is part of
+    the composition"); a picture too small to span is not in the opener at all. None keeps
+    the block's own slot.
+    """
 
 
 #: What a slot looks like in a block's text: a lower-case name, its parts joined by dots. A
@@ -335,6 +342,10 @@ def _text(
     # reader draws the plan's words as it gets them (plan §8.0, the owner's decision).
     if spec.caps:
         words = words.upper()
+    elif spec.initial_caps_words and spec.initial_lines:
+        # The initial's own line continues in small caps (Board A, §2.1): the words are
+        # capitals before they are measured, so the line breaks around them exactly.
+        words = _caps_opening(words, spec.initial_caps_words)
     tracking = spec.tracking_px or 0.0
     lines = break_lines(
         words,
@@ -369,6 +380,14 @@ def _text(
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
         numbers=_distinct(numbers),
     )
+
+
+def _caps_opening(words: str, count: int) -> str:
+    """The first `count` words as capitals, the initial's letter left to the reader's cap."""
+    head, _, tail = words.partition(" ")
+    parts = tail.split(" ") if tail else []
+    capped = [one.upper() for one in parts[:count]]
+    return " ".join([head, *capped, *parts[count:]]) if parts else head
 
 
 def _reserve_initial(
@@ -619,6 +638,11 @@ def picture_width(
     picture = _context_picture(ctx)
     if picture is None:
         return 0
+    if ctx.picture_span_px:
+        # The opener row states the span; the picture's own pixels still bound it, so an
+        # upscale beyond the style's tolerance refuses the span rather than the frame.
+        span = min(ctx.picture_span_px, w_px)
+        return max(span, 0)
     width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
     width = max(width, primitive.min_px or 0)
     if primitive.ideal_px is not None:

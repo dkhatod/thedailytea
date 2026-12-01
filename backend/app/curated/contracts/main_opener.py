@@ -26,6 +26,10 @@ class MainOpener(CuratedModel):
     #: An empty tuple is the default row: it applies when no earlier row does.
     predicates: tuple[FormPredicate, ...] = ()
     picture_columns: tuple[int, ...] = ()
+    #: The column span a wide opener's picture prints across, at honest size (`(0, 1)` for
+    #: both columns of an A4). Empty keeps the head block's own slot, which is a box, never
+    #: a span: a wide picture that cannot span is not printed in the opener at all (§13).
+    picture_span_columns: tuple[int, ...] = ()
     body_columns: tuple[int, ...] = (0, 1)
     head_scale: str = "normal"
     deck_scale: str = "normal"

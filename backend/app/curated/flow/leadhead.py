@@ -56,6 +56,7 @@ def head_parts(
     picture: Picture | None = None,
     picture_stated: bool = False,
     type_scale: TypeScale | None = None,
+    picture_span_px: int | None = None,
 ) -> list[Part]:
     """A section's head block, rendered at the width it spans.
 
@@ -77,6 +78,7 @@ def head_parts(
             picture=picture,
             picture_stated=picture_stated,
             type_scale=type_scale or TypeScale(),
+            picture_span_px=picture_span_px,
         ),
         width_px,
         cuts,
@@ -97,6 +99,7 @@ def lead_head(
     opener_picture: Picture | None = None,
     picture_stated: bool = False,
     type_scale: TypeScale | None = None,
+    picture_span_px: int | None = None,
 ) -> tuple[list[Part], bool]:
     """The lead's head, with its notes beside the picture when the picture leaves them room.
 
@@ -117,6 +120,7 @@ def lead_head(
         picture=opener_picture,
         picture_stated=picture_stated,
         type_scale=type_scale,
+        picture_span_px=picture_span_px,
     )
     picture = next((part for part in head if part.type == "picture"), None)
     if picture is None or not notes:

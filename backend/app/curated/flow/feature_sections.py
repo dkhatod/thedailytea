@@ -86,6 +86,30 @@ def main_opener(style: Style, feature: Feature, item: ItemFacts) -> MainOpener |
     return select_opener(item, style.main_openers)
 
 
+def opener_span_px(state: Built, item: ItemFacts) -> int | None:
+    """The measure a wide opener's picture spans, from its style row and the frame's columns.
+
+    A row that names every column spans the content measure; a picture whose own pixels
+    cannot fill it keeps the head's slot, because an upscale is never a span (§13).
+    """
+    feature = next((one for one in state.plan.features if one.item_id == item.item_id), None)
+    opener = main_opener(state.style, feature, item) if feature is not None else None
+    if opener is None or not opener.picture_span_columns:
+        return None
+    frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
+    if frame is None:
+        return None
+    columns = opener.picture_span_columns
+    if len(columns) < 2 or set(columns) != set(range(len(frame.columns_px))):
+        return None
+    span = sum(frame.columns_px[index] for index in columns)
+    span += frame.gutter_px * (len(columns) - 1)
+    capacity = item.picture.facts.capacity if item.picture is not None else None
+    if capacity is None or not capacity.px_w or capacity.px_w < span:
+        return None
+    return span
+
+
 def main_ending(state: Built, feature: Feature, item: ItemFacts) -> int | None:
     """The ending this frame prints, decided once, before the head that states its minutes.
 
@@ -215,6 +239,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         scale=state.scale,
         opener_picture=state.lead_picture,
         picture_stated=state.lead_picture_stated,
+        picture_span_px=opener_span_px(state, item),
     )
     # The lead's head prints its picture: note it before the body is built, so the body does
     # not print the same file again (the owner's finding, 17 November: the opener's still was
@@ -283,6 +308,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             mode="article",
             feature=feature,
             ledger=state.plan.ledger,
+            picture_span_px=opener_span_px(state, item),
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )

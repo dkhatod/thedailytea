@@ -116,6 +116,7 @@ class TypeRole(CuratedModel):
     cut: str = Field(min_length=1)
     caps: bool = False
     initial_lines: int | None = Field(default=None, ge=1)
+    initial_caps_words: int | None = Field(default=None, ge=1)
     a4: Cell
     phone: PhoneCell
 
@@ -396,6 +397,8 @@ class TokenSheet(CuratedModel):
             spec["caps"] = True
         if row.initial_lines is not None:
             spec["initial_lines"] = row.initial_lines
+        if row.initial_caps_words is not None:
+            spec["initial_caps_words"] = row.initial_caps_words
         return spec
 
     def roles(self, device: str) -> dict[str, dict[str, Any]]:
