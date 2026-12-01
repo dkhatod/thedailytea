@@ -97,6 +97,14 @@ def test_a_reader_keeps_the_picture_lane_s_newest_measurement_readable(
     assert measured.overlay(tmp_path, "day-1.json") == older, "the other lane's file is still read"
 
 
+def test_a_day_that_only_starts_with_this_day_s_name_is_not_its_overlay(tmp_path: Path) -> None:
+    """`fullstory-2026-11-16-refetched.json` is another day: taking it would pour the wrong one."""
+    (tmp_path / "day-1.json").write_text('{"name": "day-1", "items": []}')
+    (tmp_path / "day-1-refetched.json").write_text('{"name": "day-1", "items": []}')
+    (tmp_path / "day-1-1.json").write_text('{"name": "day-1", "items": []}')
+    assert measured.overlay(tmp_path, "day-1.json") == tmp_path / "day-1.json"
+
+
 def test_a_measured_day_prefers_its_own_shape_and_falls_back_to_the_capture(
     tmp_path: Path,
 ) -> None:
