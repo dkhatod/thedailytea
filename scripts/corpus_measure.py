@@ -88,6 +88,7 @@ async def measure_day(
     pictures_per_item: int,
     max_requests: int,
     max_bytes: int,
+    enlarge: bool = True,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """One day's payloads, measured through the real path, with the run's own counters.
 
@@ -95,25 +96,12 @@ async def measure_day(
     """
     items = day.get("items") or []
     spent_requests = 0
-    spent_bytes = 0
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-
-        async def counted(header: Any) -> Any:
-            nonlocal spent_requests, spent_bytes
-            if spent_requests >= max_requests:
-                raise Budget(f"{spent_requests} requests reached the run's ceiling")
-            body = await header
-            spent_requests += 1
-            spent_bytes += len(body) if body else 0
-            if spent_bytes > max_bytes:
-                raise Budget(f"{spent_bytes} bytes reached the run's ceiling")
-            return body
-
         for (name, plugin), batch in sorted(groups(items).items()):
             headers = HeaderBudget(_headers_from(client))
             desk = QualityBudget(_whole_from(client))
-            subjects = SubjectBudget()
+            subjects = SubjectBudget(max_enlarged=2 if enlarge else 0)
             for item in batch:
                 payload, _ = await record_sizes(
                     item["payload"], headers._read, limit=pictures_per_item
@@ -128,6 +116,8 @@ async def measure_day(
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
                 f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {subjects.reads}"
             )
+    if spent_requests > max_requests:
+        raise Budget(f"{spent_requests} requests passed the run's ceiling of {max_requests}")
     stats = {
         "requests": spent_requests,
         "seconds": round(time.monotonic() - started, 1),
