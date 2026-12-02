@@ -448,26 +448,26 @@ def fill_last_page(
         choice = choices.get(page.n)
         if choice is None and not closing["own"]:  # type: ignore[index]
             # No offer took this page: the coda moves into the calm field it leaves, centred,
-            # so the air is the page's rest and not a hole the reader cannot name.
-            mark = next(
-                (
-                    one
-                    for one in page.primitives
-                    if one.end_mark is not None and one.item_id == closing["story"]
-                ),
-                None,
+            # so the air is the page's rest and not a hole the reader cannot name. The field
+            # is page-wide, so it may begin below the deepest ink on either column, never
+            # below the end mark alone: a mark low in one column with words still printing
+            # under it in the other would set the coda through the other's lines (1 Dec a4
+            # p5). Where the field cannot fit above the foot, the coda stays under its own
+            # mark, in that mark's column, where it cannot cross the other column's ink.
+            kept = [one for one in primitives if (one.group_id or "") != "tail"]
+            deepest = max(
+                (one.y_px + one.h_px for one in kept if one.role not in ("folio", "masthead")),
+                default=top,
             )
-            field_top = (mark.y_px + mark.h_px) if mark is not None else top
-            primitives = [one for one in primitives if (one.group_id or "") != "tail"]
-            primitives.extend(
-                _calm_field(
-                    style,
-                    paper.printed_bodies[str(closing["story"])],
-                    frame,
-                    field_top,
-                    foot,
-                )
+            field = _calm_field(
+                style,
+                paper.printed_bodies[str(closing["story"])],
+                frame,
+                deepest,
+                foot,
             )
+            if field and max(part.y_px + part.h_px for part in field) <= foot:
+                primitives = [*kept, *field]
         if choice is not None:
             parts = [
                 part.model_copy(

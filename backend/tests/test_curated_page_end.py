@@ -8,11 +8,14 @@ handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from pydantic import ValidationError
 
 from app.curated.contracts.blocks import BodyBlock, Picture
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.minutes import LedgerNumber
+from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.flow import page_end
 from app.curated.flow.book import cuts_for
 from app.curated.flow.page_offers import own_picture
@@ -391,3 +394,100 @@ def test_the_blurb_cache_reads_facts_that_cannot_change() -> None:
     with pytest.raises(ValidationError):
         item.title = "Another title"  # type: ignore[misc]
     assert isinstance(item.body, tuple)
+
+
+# --------------------------------------------------------------------------- the read's close
+STORY = "the-read"
+
+#: The a4 grid's own foot (`styles/magazine/tokens.json::grid.a4`, 1123 - 104): the field's floor.
+FOOT = 1019
+
+
+def _line(
+    *, x_px: int, y_px: int, w_px: int, h_px: int, group: str, mark: bool = False
+) -> Primitive:
+    """One printed line of the read, in its column, its ink ending at `y_px + h_px`."""
+    return Primitive(
+        type="text",
+        role="body",
+        x_px=x_px,
+        y_px=y_px,
+        w_px=w_px,
+        h_px=h_px,
+        cut=STYLE.fonts[STYLE.types["body"].cut].metrics_id,
+        size_px=18.0,
+        line_px=27.0,
+        lines=[TextLine(text="the words this line sets", width_px=w_px)],
+        item_id=STORY,
+        group_id=group,
+        end_mark=EndMark(size_px=11.0) if mark else None,
+    )
+
+
+def _closing_paper(mark: Primitive, other: Primitive) -> PagePlan:
+    """A read's closing page: its end mark in the right column, its last words in the left."""
+    page = Page(n=5, role="body", slack_px=18, primitives=[other, mark])
+    printed: LedgerNumber = LedgerNumber(
+        key=f"item.{STORY}.cut.c1.printed", value=1.25, unit="minutes", sitting_minutes=1
+    )
+    total: LedgerNumber = LedgerNumber(
+        key=f"item.{STORY}.cut.c1.total", value=5.0, unit="minutes", sitting_minutes=5
+    )
+    record = SimpleNamespace(item_id=STORY, printed_number=printed, total_number=total, end_block=2)
+    return PagePlan.model_construct(
+        edition_id="closing",
+        frame_id="a4",
+        pages=[page],
+        printed_bodies={STORY: record},
+        findings=[],
+    )
+
+
+def _closes(paper: PagePlan) -> PagePlan:
+    """The page end's own pass on a poured paper, with no band and no picture to spend."""
+    item = facts(STORY, minutes=5, words=600, title="The read's own title")
+    plan = edit(edition(item))
+    return page_end.fill_last_page(paper, plan, STYLE, {}, CUTS)
+
+
+def _overlaps(one: Primitive, other: Primitive) -> bool:
+    return (
+        one.x_px < other.x_px + other.w_px
+        and other.x_px < one.x_px + one.w_px
+        and one.y_px < other.y_px + other.h_px
+        and other.y_px < one.y_px + one.h_px
+    )
+
+
+def test_the_coda_never_crosses_a_line_the_other_column_still_prints() -> None:
+    """1 Dec a4 p5: the mark closes the right column at 929 px, the left still prints to 1001.
+
+    The calm field is page-wide, so its top is the deepest ink on the page, not the end mark's
+    bottom: started from the mark it set the coda at 982 px, through the left column's second
+    line (947-1001). Where that field cannot fit above the foot (1019), the coda stays under
+    its own mark, in its own column, where the other column's ink cannot reach it.
+    """
+    mark = _line(x_px=414, y_px=524, w_px=306, h_px=405, group="body:4", mark=True)
+    other = _line(x_px=74, y_px=947, w_px=306, h_px=54, group="body:2")
+    closed = _closes(_closing_paper(mark, other))
+    page = closed.pages[0]
+    tail = next(one for one in page.primitives if (one.group_id or "") == "tail")
+    body = next(one for one in page.primitives if (one.group_id or "") == "body:2")
+
+    assert not _overlaps(tail, body), (tail.y_px, body.y_px + body.h_px)
+    assert tail.y_px + tail.h_px <= FOOT, "the coda prints above the foot"
+    assert any(one.end_mark is not None for one in page.primitives), "the mark stays"
+
+
+def test_a_page_with_room_keeps_the_coda_in_its_centred_calm_field() -> None:
+    """The valid case: a page whose hole holds the field still sets it page-centred, below ink."""
+    mark = _line(x_px=414, y_px=200, w_px=306, h_px=200, group="body:4", mark=True)
+    other = _line(x_px=74, y_px=440, w_px=306, h_px=60, group="body:2")
+    closed = _closes(_closing_paper(mark, other))
+    page = closed.pages[0]
+    tail = next(one for one in page.primitives if (one.group_id or "") == "tail")
+    body = next(one for one in page.primitives if (one.group_id or "") == "body:2")
+
+    assert tail.y_px >= body.y_px + body.h_px, "the field begins below the deepest ink"
+    assert tail.y_px + tail.h_px <= FOOT, "and inside the foot"
+    assert not _overlaps(tail, body)
