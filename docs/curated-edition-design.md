@@ -957,10 +957,15 @@ list above after the first real mornings. Where they differ, they win.
     title, the poster takes the full width. A page's colour reason prints in the colophon, not the
     folio. Edition 1 ships the plain Anime diptych, the calm News read and the tidy cover; the bold
     forms follow it.
-    The YouTube desk's second page is a proof sheet: the day's videos as strips of film on a light
-    table, with edge print (frame, channel, running time) in place of list numbers, stills without
-    letterbox bars, and the strongest unprinted video pulled as an enlargement. There are no hand
-    marks. A shape the engine finds hard to draw is recorded as a gap, never worked around.
+    The YouTube desk prints on the dark Watching plane: its first page is the night's feature
+    presentation (the strongest video full-bleed, a film title, its running time as an on-screen
+    display), and its second page is a wall of screens where each screen's size is its running time.
+    No screen prints below a legibility floor; a video under it goes to a strip of short clips with a
+    stated reason. The wall is one general form (a wall sized by a fact) that other desks reuse with
+    data only. The proof sheet stays as a candidate form for later film work.
+  - *Extensibility is the backbone (owner, 1 December).* Every change to a form, a style or a contract
+    ships a test that changes only data and shows the paper follows, and a test where a second desk or
+    source uses the same form with data only. A shape the engine finds hard to draw is recorded as a gap, never worked around.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
