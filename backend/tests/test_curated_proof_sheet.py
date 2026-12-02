@@ -233,9 +233,7 @@ def test_a_frame_that_states_only_minutes_keeps_its_minute_line() -> None:
     """A version fetched before the source stated seconds prints the minute it states."""
     style = _style()
     items = _videos(5)
-    film = items[-1].model_copy(
-        update={"length": Length(value=37, unit="watch", source="stated")}
-    )
+    film = items[-1].model_copy(update={"length": Length(value=37, unit="watch", source="stated")})
     items = [*items[:-1], film]
     drawn, _plan = _continued(items, first=2, tail=3, style=style)
     words = " ".join(line.text for one in drawn.pages[1].primitives for line in (one.lines or ()))
