@@ -43,7 +43,13 @@ from .glyphs import glyph_findings
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .page_accent import accent_pages
-from .page_names import align_folios, section_label, section_name
+from .page_names import (
+    _accent_note,
+    _printed_folio_label,
+    align_folios,
+    section_label,
+    section_name,
+)
 from .pieces import pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
@@ -223,7 +229,7 @@ def compose(
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, None, variants)
-    return settle_winner(
+    settled = settle_winner(
         plan=plan,
         variants=variants,
         facts=facts,
@@ -232,6 +238,78 @@ def compose(
         compose=run,
         pinned=pinned,
     )
+    return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables)
+
+
+def refolio(
+    composed: PagePlan,
+    *,
+    plan: EditorialPlan,
+    style: Style,
+    frame: Frame,
+    cuts: Mapping[str, Cut],
+) -> PagePlan:
+    """Redraw a page's folio number from the page's own number, and refuse a contradiction.
+
+    A pass after the folios are stamped can move a page: `composition.py:620-623` replaces a
+    desk's pages and renumbers every one (`n=index+1`) while the folio is *text*, so the print
+    kept the number it was stamped with. On the night of 1-2 December the phone frame printed
+    `18` on its seventeenth page, and every page to 23 was one ahead until the count evened out
+    (duplicate `24`). The number is a fact about the page, so it is redrawn here, after every
+    edit, from `n` — and a page may not leave the book saying another page's number.
+
+    A page that prints no number prints none (a picture page, measured: a4 p11, phone p16 of the
+    same night); that is silence, not a contradiction, so it stays untouched.
+    """
+    pages: list[Page] = []
+    for page in composed.pages:
+        folio_parts = [one for one in page.primitives if one.role == "folio"]
+        numbers = [
+            line.text
+            for one in folio_parts
+            for line in (one.lines or ())
+            if line.text.strip().isdigit()
+        ]
+        if not numbers or numbers == [str(page.n)]:
+            pages.append(page)
+            continue
+        label = _printed_folio_label(page)
+        note = _accent_note(page)
+        kept = [one for one in page.primitives if one.role != "folio"]
+        pages.append(
+            page.model_copy(
+                update={
+                    "primitives": [
+                        *kept,
+                        *folio(
+                            style,
+                            plan,
+                            frame,
+                            page.n,
+                            cuts=cuts,
+                            section=label,
+                            cover=page.role == "cover",
+                            note=note,
+                        ),
+                    ]
+                }
+            )
+        )
+    redrawn = composed.model_copy(update={"pages": pages})
+    for page in redrawn.pages:
+        printed = [
+            line.text.strip()
+            for one in page.primitives
+            if one.role == "folio"
+            for line in (one.lines or ())
+            if line.text.strip().isdigit()
+        ]
+        if printed and printed != [str(page.n)]:
+            raise FlowError(
+                f"page {page.n} prints the folio {printed[0]}: a page may not state "
+                "another page's number"
+            )
+    return redrawn
 
 
 def _with_colophon(
