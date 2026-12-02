@@ -66,6 +66,8 @@ def settle_winner(
     paper = winner.paper
     #: Each body the page cap moved, and the end it printed before the cap bit.
     capped: dict[str, int] = {}
+    #: Each read the empty floor shortened, and the end it printed before the floor bit.
+    shortened: dict[str, int] = {}
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
     if plan.ledger is not None and plan.ledger.numbers:
@@ -132,6 +134,18 @@ def settle_winner(
                         caps = next_caps
                         stable = 0
                         continue
+                empty = _under_floor(plan, style, paper)
+                if empty:
+                    # A last page under the floor: the read ends one page earlier and the paper
+                    # says why (owner, D183). The cap only ever moves earlier.
+                    next_caps = _lower_to_paragraphs(plan, facts, style, caps, empty, paper)
+                    if next_caps != caps:
+                        for item in empty:
+                            if next_caps.get(item) != caps.get(item):
+                                shortened.setdefault(item, paper.printed_bodies[item].end_block)
+                        caps = next_caps
+                        stable = 0
+                        continue
             # The end the page prints is the promise: the record and the byline both read
             # it. Write that end back before any filling end may be preferred, so a pass
             # can never price a cut the paper did not reach.
@@ -190,6 +204,7 @@ def settle_winner(
             paper = again(caps)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
+    paper = _with_floor_findings(style, paper, shortened) if shortened else paper
     return _with_read_findings(plan, style, paper, capped) if capped else paper
 
 
@@ -389,6 +404,23 @@ def _section_end(
 def _depth(plan: EditorialPlan) -> str:
     """The reader's length, as the edition shape names it (`preset.time`)."""
     return plan.inputs.preset.time
+
+
+def _under_floor(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[str, ...]:
+    """Reads whose last page is emptier than design §13 allows (owner, D183).
+
+    A page but the paper's last may not be emptier than `empty_floor`. A read with a page to
+    spare re-cuts one shorter: the cap is a ceiling, not a target, and air on a page the reader
+    paid for is a defect unless it is stated.
+    """
+    floor = 1.0 - style.pages.shape(_depth(plan)).empty_floor
+    return tuple(
+        item_id
+        for item_id in paper.printed_bodies
+        if _desk_page_cap(plan, style, item_id) is not None
+        and _body_pages(paper, item_id) > 1
+        and _fill_share(paper, style, item_id) < floor
+    )
 
 
 def _fill_share(paper: PagePlan, style: Style, item_id: str) -> float:
@@ -625,3 +657,26 @@ def _fill(page: Any, frame: Any, item_id: str | None = None) -> float:
         default=top,
     )
     return (bottom - top) / max(1, foot - top)
+
+
+def _with_floor_findings(style: Style, paper: PagePlan, moved: Mapping[str, int]) -> PagePlan:
+    """State every read the empty floor shortened: the page it kept and the share it fills."""
+    shape = style.pages.default_shape
+    stated = [
+        Reason(
+            kind="layout",
+            code="page_end.floor_shortened",
+            params={
+                "item": item_id,
+                "from_break": before,
+                "to_break": paper.printed_bodies[item_id].end_block
+                if item_id in paper.printed_bodies
+                else before,
+                "empty_floor": style.pages.shapes[shape].empty_floor
+                if shape in style.pages.shapes
+                else 0.25,
+            },
+        )
+        for item_id, before in moved.items()
+    ]
+    return paper.model_copy(update={"findings": [*paper.findings, *stated]}) if stated else paper

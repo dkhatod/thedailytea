@@ -36,6 +36,7 @@ class EditionShape(CuratedModel):
     """
 
     name: str = Field(default="", description="The shape's own label, for the colophon.")
+    default_name: str = ""
     frames: dict[str, FrameShape] = Field(
         default_factory=dict, description="The page target and the reads, per frame id."
     )
@@ -56,6 +57,21 @@ class EditionShape(CuratedModel):
         ge=0,
         le=1,
         description="The hole, as a share of the sheet, a band needs before it bids.",
+    )
+    empty_floor: float = Field(
+        default=0.25,
+        ge=0,
+        le=1,
+        description=(
+            "Design §13: no page but the paper's last may be emptier than this share of its "
+            "working height. A read's last page under it re-cuts one page shorter (D183)."
+        ),
+    )
+    band_max_per_edition: int = Field(
+        default=2, ge=0, description="How many bands one edition may print (owner, D183)."
+    )
+    band_spread_gap: int = Field(
+        default=1, ge=0, description="Pages this close to a band never take another (D183)."
     )
     band_max_share: float = Field(
         default=0.45,
