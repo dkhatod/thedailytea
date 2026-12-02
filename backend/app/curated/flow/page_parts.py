@@ -40,7 +40,7 @@ _ROLE = {
 }
 
 
-def part_of(primitive: Primitive, *, origin_x: int = 0) -> Part:
+def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Part:
     """One page primitive as the part a block renderer would have measured."""
     return Part(
         type="picture"
@@ -57,7 +57,7 @@ def part_of(primitive: Primitive, *, origin_x: int = 0) -> Part:
         tracking_px=primitive.tracking_px,
         group_id=primitive.group_id,
         x_px=primitive.x_px - origin_x,
-        y_px=primitive.y_px,
+        y_px=primitive.y_px - origin_y,
         lines=tuple(primitive.lines),
         alt=primitive.alt,
         src=primitive.src,
@@ -69,9 +69,11 @@ def part_of(primitive: Primitive, *, origin_x: int = 0) -> Part:
     )
 
 
-def parts_of(primitives: Sequence[Primitive], *, origin_x: int = 0) -> tuple[Part, ...]:
+def parts_of(
+    primitives: Sequence[Primitive], *, origin_x: int = 0, origin_y: int = 0
+) -> tuple[Part, ...]:
     """A page procedure's page-space primitives, as parts in the content box."""
-    return tuple(part_of(one, origin_x=origin_x) for one in primitives)
+    return tuple(part_of(one, origin_x=origin_x, origin_y=origin_y) for one in primitives)
 
 
 def items_of(
@@ -79,6 +81,7 @@ def items_of(
     *,
     group_id: str = "page",
     origin_x: int = 0,
+    origin_y: int = 0,
     desk: str = "",
 ) -> tuple[Item, ...]:
     """The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.
@@ -86,7 +89,7 @@ def items_of(
     The item's height is the deepest part it prints, so the section measures the page the way it
     measures every other block, and its parts keep the absolutely placed x the procedure chose.
     """
-    parts = parts_of(primitives, origin_x=origin_x)
+    parts = parts_of(primitives, origin_x=origin_x, origin_y=origin_y)
     if desk:
         # The page states whose it is on every part: a page the pour cannot link to a section
         # still knows its desk, and the pour gives it that desk's ground.

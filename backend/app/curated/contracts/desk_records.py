@@ -111,7 +111,7 @@ class FeatureSpec(CuratedModel):
     #: The share of the measure a film title may fill. The reader's face draws wider than the
     #: committed metrics measure (a cut states advances, a woff2 states outlines), so a title
     #: fitted to 100 % clips at the right edge; the share keeps it inside its box.
-    title_fit_share: float = Field(default=0.86, gt=0.5, le=1.0)
+    title_fit_share: float = Field(default=0.70, gt=0.5, le=1.0)
     #: The smallest a film title may set, and the most lines it may take. Below the floor the
     #: page sets the display smaller than a display reads, so the floor is the style's own.
     title_floor_px: int = Field(default=44, ge=24, le=96)

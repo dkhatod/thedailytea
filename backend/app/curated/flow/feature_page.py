@@ -173,7 +173,7 @@ def feature_page(
     native = capacity.px_w or width
     native_h = capacity.px_h or round(native * 9 / 16)
     # The tape strip takes the page's foot; the title and the still share the room above it.
-    strip_h = int(height * spec.strip_share)
+    strip_h = max(120, min(260, int(height * spec.strip_share)))
     strip_top = frame.height_px - frame.margin_bottom_px - strip_h
     title_cut = (
         style.types["archivo-narrow-600"].cut
@@ -183,15 +183,28 @@ def feature_page(
     usable = max(1, int(width * spec.title_fit_share))
     size = TITLE_CEIL_PX
     lines: list = []
-    while size > spec.title_floor_px:
+    wanted = " ".join((chosen.title or "").split())
+    floor = spec.title_floor_px
+    while size > floor:
         lines = _fitted_lines(
             chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines
         )
-        if lines and all(one.width_px <= usable for one in lines):
+        if (
+            lines
+            and all(one.width_px <= usable for one in lines)
+            and " ".join(one.text for one in lines) == wanted
+        ):
             break
         size -= 2
+    if " ".join(one.text for one in lines) != wanted:
+        # A title never prints a prefix of itself (art-direction poster rule): if the floor and
+        # the line cap cannot hold the whole phrase, the title takes the lines it needs.
+        size = floor
+        lines = _fitted_lines(
+            chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines + 3
+        )
     title_h = int(size * 1.05) * max(1, len(lines))
-    band_h = title_h + KICKER_PX + 26
+    band_h = KICKER_PX + 10 + title_h + 8 + OSD_PX + 20
     band_top = strip_top - band_h
     reasons.append(
         Reason(
@@ -202,15 +215,36 @@ def feature_page(
     )
     # The still: a bleed when the bleed is earned, and otherwise an OBJECT framed whole at its
     # own aspect in the room above the band — never a slice of a card whose words are its art.
+    density = spec.density or _house_density(style)
+    rendition = round(native / density)
+    room_w = max(80, round((band_top - box_top - 24) * native / native_h))
+    share = round(width * spec.card_max_share)
     if type_led:
-        wide = max(80, min(width, native, round((band_top - box_top - 24) * native / native_h)))
+        wide = max(80, min(rendition, room_w, share))
         still_w, still_h = wide, round(wide * native_h / native)
         still_x = box_left + (width - still_w) // 2
-        still_y = box_top
+        still_y = max(box_top, band_top - still_h - 36)
     else:
+        wide = min(rendition, width)
         still_w = width
         still_h = max(int(height * 0.62), round(width * native_h / native))
         still_x, still_y = 0, 0
+    reasons.append(
+        Reason(
+            kind="layout",
+            code="feature.card_fit",
+            params={
+                "px": still_w,
+                "bleed": not type_led,
+                "rendition": native,
+                "density": density,
+                "room": room_w,
+                "share": share,
+                "native_px": native,
+                "native_h_px": native_h,
+            },
+        )
+    )
     out.append(
         Primitive(
             type="picture",
@@ -278,7 +312,7 @@ def feature_page(
             y=cursor,
         )
     )
-    cursor += title_h + 6
+    cursor = band_top + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
     minutes = weight_of(chosen, "facts.length")
     osd_cut = (
@@ -321,8 +355,8 @@ def feature_page(
                 caps=True,
                 tracking=2.0,
             ),
-            x=box_left,
-            y=cursor + 6,
+            x=box_left + OSD_PX * 5,
+            y=cursor + 8,
         )
     )
     # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
@@ -340,7 +374,7 @@ def feature_page(
                     x=box_left + index * (frame_w + 6),
                     y=strip_top,
                     w=frame_w,
-                    h=strip_h - 18,
+                    h=strip_h - 26,
                     weight=weight_of(item, "facts.length"),
                     cut=style.types["row-meta"].cut,
                 )

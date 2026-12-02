@@ -289,6 +289,11 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
     state.sections.extend(_reason_sections(state, desk, page.reasons[1:]))
 
 
+def _frame_of(state: Built) -> object:
+    """The frame this desk is built on: the one whose content box is the build's measure."""
+    return next(one for one in state.style.frames if one.content_px == state.frame_width)
+
+
 def _wall(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
     """The desk's pages as a wall of screens sized by one fact."""
     from .wall import wall as draw_wall
