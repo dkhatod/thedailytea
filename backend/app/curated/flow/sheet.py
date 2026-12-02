@@ -175,12 +175,14 @@ def _board(
             tallest = max(heights)
             shortest = min(heights)
             keeps_floor = 1 if shortest >= size_floor * tallest else 0
+            # A complete layout is judged by what it fills; a layout that cannot seat the tape is
+            # judged by what it does seat, so a page never prefers three tall screens to eight.
             rank = (
                 float(complete),
                 float(keeps_floor),
-                float(fill),
+                float(fill if complete else count),
+                float(count if complete else fill),
                 float(tallest),
-                float(count),
                 float(shortest),
             )
             if best is None or rank > best[0]:

@@ -38,7 +38,7 @@ from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
 from .film_words import total_word, weight_word
-from .form_primitives import _text
+from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
 from .picture_width import offered
 from .screen_furniture import CHANNEL_PX, MIN_TITLE_PX, cut_of, furniture, size_of
@@ -154,6 +154,7 @@ def _strip(
     style: Style,
     items: Sequence[ItemFacts],
     *,
+    foot_px: int,
     channels: Mapping[str, int],
     box: tuple[int, int, int, int],
     top: int,
@@ -181,7 +182,6 @@ def _strip(
     total_aspect = sum(aspects) or 1.0
     # The band's own foot: a frame in the band names its channel under it, as a screen does, so
     # the smallest pictures on the page still say what they are. The words take their room first.
-    foot_px = size_of(style, spec.meta_type, fallback="row-meta") or CHANNEL_PX
     foot = foot_px + 2 if width >= MIN_TITLE_PX * 6 else 0
     size = max(1, min(height_px - foot, int((width - 2 * len(items)) / total_aspect)))
     cursor = x
@@ -216,31 +216,34 @@ def _strip(
                 y=top + size - 14,
             ).model_copy(update={"item_id": item.item_id})
         )
-        if foot:
-            out.append(
-                place_at(
-                    _text(
-                        "label",
-                        spec.channel_word.format(
-                            number=channels.get(
-                                (getattr(item.creator, "name", "") or item.outlet or "").upper(), 1
-                            ),
-                            name=(getattr(item.creator, "name", "") or item.outlet or "").upper(),
+        number = channels.get((getattr(item.creator, "name", "") or item.outlet or "").upper(), 1)
+        name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
+        for word in (
+            spec.channel_word.format(number=number, name=name),
+            name,
+            spec.channel_word.format(number=number, name="").strip(" ·"),
+        ):
+            if foot and word and _fits(style, word, frame_w, foot_px):
+                out.append(
+                    place_at(
+                        _text(
+                            "label",
+                            word,
+                            x=0,
+                            y=0,
+                            w=frame_w,
+                            h=foot_px + 2,
+                            size=foot_px,
+                            cut=cut_of(style, spec.meta_type, fallback="row-meta"),
+                            tone="accent",
+                            caps=True,
+                            group=f"wall.strip:{item.item_id}",
                         ),
-                        x=0,
-                        y=0,
-                        w=frame_w,
-                        h=foot_px + 2,
-                        size=foot_px,
-                        cut=cut_of(style, spec.meta_type, fallback="row-meta"),
-                        tone="accent",
-                        caps=True,
-                        group=f"wall.strip:{item.item_id}",
-                    ),
-                    x=cursor,
-                    y=top + size + 2,
-                ).model_copy(update={"item_id": item.item_id})
-            )
+                        x=cursor,
+                        y=top + size + 2,
+                    ).model_copy(update={"item_id": item.item_id})
+                )
+                break
         cursor += frame_w + 2
         shown += 1
         minutes += weight_of(item, spec.weight)
@@ -253,6 +256,20 @@ def _strip(
         )
     )
     return out, shown, minutes
+
+
+def _fits(style: Style, words: str, width: int, size: int) -> bool:
+    """Whether one line of these words prints inside this width at this size.
+
+    A band's frame can be narrower than the channel it names: measured on 1 Dec's phone page,
+    three 40 px frames carried three 80 px channel words and they printed over each other. The
+    frame then keeps its picture and its timecode and names no channel — a word that does not fit
+    its own frame is not printed (art-direction §5: nothing impossibly small, nothing over what it
+    labels).
+    """
+    cut = cut_of(style, "screen-meta", fallback="label")
+    rows = _lines(words, max(1, width), max(1, size), cut, 0.0, limit=1)
+    return bool(rows) and rows[0].text.strip() == " ".join(words.split())
 
 
 def channel_numbers(items: Sequence[ItemFacts]) -> dict[str, int]:
@@ -391,6 +408,10 @@ def wall(
         )
     aspects = [envelope_aspect(still) if still is not None else 16 / 9 for still in stills]
     caps = [_ceiling(spec, one) for one in items]
+    foot_px = size_of(style, spec.meta_type, fallback="row-meta") or CHANNEL_PX
+    # The band is where a screen prints when no row can hold it, so half the row's floor is its own
+    # floor: enough height for a picture and its channel word, never a 20 px sliver.
+    band_floor = round(screen_floor / 2 / max(1e-6, max(aspects))) + foot_px + 2
     frames, used, band_h = _board(
         aspects,
         caps,
@@ -400,8 +421,29 @@ def wall(
         caption_px=spec.caption_px,
         size_floor=spec.size_floor,
         gap_px=spec.mullion_px,
-        band_floor_px=round((spec.floor_px.get(frame.frame_id, screen_floor)) / 2),
+        band_floor_px=band_floor,
     )
+    seated_bottom = max(
+        (one[1] + one[3] for one in frames if one is not None),
+        default=box[1] - spec.caption_px,
+    )
+    room = box[1] + box[3] - (seated_bottom + spec.caption_px + HAIRLINE_GAP_PX)
+    if any(one is None for one in frames) and room < band_floor:
+        # The band needs a screen's own floor to be a band and not three stamps (1 Dec phone: 40 px
+        # frames under 80 px words). The sheet yields a row so the tape can print: the page never
+        # reports success with a band nobody can read.
+        shorter = (box[0], box[1], box[2], max(1, box[3] - band_floor))
+        frames, used, band_h = _board(
+            aspects,
+            caps,
+            weights,
+            shorter,
+            least_px=screen_floor,
+            caption_px=spec.caption_px,
+            size_floor=spec.size_floor,
+            gap_px=spec.mullion_px,
+            band_floor_px=band_floor,
+        )
     # The sheet stands in the middle of the room it could not fill: a contact sheet printed on
     # a page has a margin above and below it, never a hole under it. The air is stated.
     spare = max(0, box[3] - used)
@@ -498,6 +540,7 @@ def wall(
     band, band_shown, band_minutes = _strip(
         style,
         strip_items,
+        foot_px=foot_px,
         channels=channels,
         box=box,
         top=strip_top,
