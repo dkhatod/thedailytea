@@ -19,6 +19,7 @@ from app.curated.contracts.picture_treatment import (
     PictureTreatmentRow,
     choose_treatment,
 )
+from app.curated.flow import picture_moves
 from app.curated.styles import load_style
 
 ASSETS = (
@@ -123,3 +124,35 @@ def test_the_page_style_chooses_a_move_on_the_real_panorama() -> None:
     assert reason is not None, "a row of the style earns this picture"
     assert treatment == reason.params["treatment"]
     assert reason.kind == "art"
+
+
+def test_edition_one_draws_only_the_column_though_the_style_states_more() -> None:
+    """D80: the vocabulary is wider than this edition; the gate is the build, not the style."""
+    style = load_style()
+    stated = {row.treatment for row in style.picture_treatments}
+    assert {"plate", "strip", "loupe", "pair"} <= stated, "the style still states every move"
+    treatment, reason = picture_moves.picture_treatment(style, item_with(PANORAMA))
+    assert treatment == "column", "a strip-shaped panorama still prints in the column"
+    assert reason is not None and reason.code == "picture.column"
+
+
+def test_a_row_the_page_cannot_draw_is_never_chosen() -> None:
+    """A style row that would pick `strip` is filtered out before the chooser sees it."""
+    item = item_with(PANORAMA)
+    rows = (
+        PictureTreatmentRow(
+            treatment="strip",
+            when=(
+                FormPredicate(
+                    path="facts.picture.facts.capacity.shape.aspect", op="gte", value=1.9
+                ),
+            ),
+            code="picture.strip",
+            rank=99,
+        ),
+        PictureTreatmentRow(treatment="column", code="picture.column"),
+    )
+    gated = load_style().model_copy(update={"picture_treatments": rows})
+    treatment, reason = picture_moves.picture_treatment(gated, item)
+    assert treatment == "column", "the gate keeps a Phase 2 move off the page"
+    assert reason is not None and reason.code == "picture.column"

@@ -47,6 +47,7 @@ from .item_lengths import reader_view_words as reader_view_words
 
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
 # from here, and two in-flight lane patches touch those modules this week (r11 merge).
+from .picture_moves import apply_treatment
 from .pictures import picture_aspect as picture_aspect
 from .pictures import pictures_of as pictures_of
 from .pictures import src_key as src_key
@@ -273,6 +274,16 @@ def _pull_quote_items(
         measure_px,
         type_scale,
         group=f"pull:{pull.block}",
+    )
+    # The pull quote's top rule is the page's one accent (ADR-0113 §2): the block states
+    # `head` for an in-place quote, and this renderer lifts it to the page's token. The
+    # second (hair) rule stays the paper's quiet hairline.
+    item = replace(
+        item,
+        parts=tuple(
+            replace(part, tone="accent") if part.type == "rule" and part.tone == "head" else part
+            for part in item.parts
+        ),
     )
     return [gap(twenty_four), item, gap(twelve)]
 
@@ -545,13 +556,15 @@ def _image_item(
             measure_px,
             cuts,
         )
-    return box_of(
+    item = box_of(
         tuple(replace(part, group_id=f"caption:{index}") for part in parts),
         item_id=facts.item_id,
         group_id=f"caption:{index}",
         block_index=index,
         block_kind="image",
     )
+    assert picture is not None  # noqa: S101 - the caller pours an image block with a picture
+    return apply_treatment(item, style, facts, picture)
 
 
 def _divider_item(
