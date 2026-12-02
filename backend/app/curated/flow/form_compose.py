@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.form_grammar import FormDirection
@@ -26,6 +26,9 @@ from app.curated.contracts.form_route import (
 )
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.plates import body_pictures, printed_picture
+from app.curated.contracts.shots import ShotRules, kept_share
+from app.curated.contracts.type_ground import visible_share
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 

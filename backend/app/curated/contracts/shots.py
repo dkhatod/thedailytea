@@ -216,7 +216,7 @@ def offers(
                 )
         # A band is a strip THROUGH the subject by design (the eye line), so it states what it
         # keeps and never refuses on the keep share: the caller that asks for one says so.
-        band = _band(subject.box, chosen.band_share, frame)
+        band = _band(subject.box, chosen.band_share, frame, chosen.eye_line)
         out.append(
             _shot(
                 "band",
@@ -531,9 +531,14 @@ def _figure(
     return _clamp((middle - width / 2, top, middle + width / 2, top + height), frame)
 
 
-def _band(subject: Frame, share: float, frame: Frame) -> Frame:
-    """A wide strip through the subject's eye line, the frame's own width."""
-    middle = subject[1] + (subject[3] - subject[1]) * 0.33
+def _band(subject: Frame, share: float, frame: Frame, eye_line: float) -> Frame:
+    """A wide strip through the subject's eye line, the frame's own width.
+
+    The centre is the same headroom row a framed figure uses (`eye_line` down from the subject's
+    top), so a band on a standing figure shows its head rather than its waist: a cinema band is
+    the eyes, the frame's width and a strip of the world beside them.
+    """
+    middle = subject[1] + (subject[3] - subject[1]) * eye_line
     top = middle - share / 2
     return _clamp((frame[0], top, frame[2], top + share), frame)
 
