@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
+from sqlalchemy import RowMapping, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +30,7 @@ from app.composition.itemtime import is_current, parse_event_time
 from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
+from app.repositories.edition_summaries import summary_query
 
 
 @dataclass(frozen=True)
@@ -258,33 +259,8 @@ class EditionReadRepo:
         cursor: tuple[datetime, uuid.UUID] | None,
     ) -> list[RowMapping]:
         """One page of the editions list, newest first (keyset cursor)."""
-        item_count = (
-            select(func.count(distinct(edition_items.c.item_version_id)))
-            .where(edition_items.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
-        cut_count = (
-            select(func.count())
-            .where(edition_cuts.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
         stmt = (
-            select(
-                editions.c.id,
-                editions.c.number,
-                editions.c.composed_at,
-                editions.c.status,
-                item_count.label("item_count"),
-                editions.c.cut_window_count,
-                editions.c.cut_seen_count,
-                cut_count.label("cut_count"),
-            )
-            .where(
-                editions.c.profile_id == profile_id,
-                editions.c.user_id == user_id,
-            )
+            summary_query(profile_id, user_id)
             .order_by(editions.c.composed_at.desc(), editions.c.id.desc())
             .limit(limit)
         )

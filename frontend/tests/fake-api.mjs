@@ -1,10 +1,9 @@
 /**
  * A stand-in for the edition endpoints, for the Playwright suite only.
  *
- * It answers like `backend/app/api/v1/editions.py` (PR #28): a newest-first,
- * cursor-paginated list, a detail by edition id, 401 without a session
- * cookie and 404 for anything it does not know. One list page holds one
- * edition on purpose, so the loader's paging is exercised.
+ * It answers like `backend/app/api/v1/editions.py`: a newest-first,
+ * cursor-paginated list, lookup by number, a detail by edition id, 401
+ * without a session cookie and 404 for anything it does not know.
  *
  * It also answers `GET`/`PUT /v1/profiles/{id}/schedule` (TASK-U0003) from
  * in-memory state. It does not compute slots (the backend tests own that): a
@@ -1249,6 +1248,19 @@ const server = http.createServer(async (req, res) => {
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
+	}
+	const byNumber = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/by-number\/(\d+)$/);
+	if (byNumber && req.method === 'GET') {
+		if (byNumber[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
+		const items = Object.values(PAGES).flatMap((page) => page.items);
+		const number = Number(byNumber[2]);
+		const anchor = items.find((item) => item.number === number);
+		const direction = url.searchParams.get('neighbour');
+		const candidates = direction === 'older'
+			? items.filter((item) => item.number < number).sort((a, b) => b.number - a.number)
+			: items.filter((item) => item.number > number).sort((a, b) => a.number - b.number);
+		const found = anchor && (direction ? candidates[0] : anchor);
+		return found ? send(res, 200, found) : send(res, 404, { code: 'not_found' });
 	}
 	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
 	// each case seeds its own without shared state. Anything else is on track.

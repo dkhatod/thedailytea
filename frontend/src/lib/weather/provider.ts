@@ -52,3 +52,41 @@ export async function fetchWeather(location: WeatherLocation, signal: AbortSigna
 	url.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), current: 'temperature_2m,weather_code,wind_speed_10m,is_day', daily: 'sunrise,sunset', temperature_unit: 'celsius', wind_speed_unit: 'kmh', timeformat: 'unixtime', timezone: 'UTC', past_days: '1', forecast_days: '3' }).toString();
 	return parseWeather(await request(url, signal, fetcher));
 }
+
+export interface DailyWeather {
+	date: string;
+	code: number;
+	maxCelsius: number;
+}
+
+/** Fetch one calendar month, using forecast for the recent window and archive for older days. */
+export async function fetchDailyHistory(
+	location: WeatherLocation,
+	month: string,
+	signal: AbortSignal,
+	fetcher: WeatherFetch = fetch,
+	now = new Date()
+): Promise<DailyWeather[]> {
+	const place = locationRecord(location.label, location.latitude, location.longitude);
+	if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Invalid weather month');
+	const start = new Date(`${month}-01T00:00:00Z`);
+	if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 7) !== month) throw new Error('Invalid weather month');
+	const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+	if (last > today) last.setTime(today.getTime());
+	if (start > last) return [];
+	const recent = new Date(today.getTime() - 91 * 86400000);
+	const day = (date: Date) => date.toISOString().slice(0, 10);
+	const ranges: { start: Date; end: Date; archive: boolean }[] = [];
+	if (start < recent) ranges.push({ start, end: new Date(Math.min(last.getTime(), recent.getTime() - 86400000)), archive: true });
+	if (last >= recent) ranges.push({ start: new Date(Math.max(start.getTime(), recent.getTime())), end: last, archive: false });
+	const pages = await Promise.all(ranges.map(async (range) => {
+		const url = new URL(range.archive ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
+		url.search = new URLSearchParams({ latitude: String(place.latitude), longitude: String(place.longitude), start_date: day(range.start), end_date: day(range.end), daily: 'weather_code,temperature_2m_max', temperature_unit: 'celsius', timezone: 'UTC' }).toString();
+		const value = await request(url, signal, fetcher) as { daily?: { time?: unknown; weather_code?: unknown; temperature_2m_max?: unknown } };
+		const dates = value.daily?.time, codes = value.daily?.weather_code, temperatures = value.daily?.temperature_2m_max;
+		if (!Array.isArray(dates) || !Array.isArray(codes) || !Array.isArray(temperatures) || dates.length !== codes.length || dates.length !== temperatures.length) throw new Error('Invalid daily weather response');
+		return dates.flatMap((date, index): DailyWeather[] => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof codes[index] === 'number' && Number.isInteger(codes[index]) && typeof temperatures[index] === 'number' && Number.isFinite(temperatures[index]) ? [{ date, code: codes[index], maxCelsius: temperatures[index] }] : []);
+	}));
+	return pages.flat();
+}

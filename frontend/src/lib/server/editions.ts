@@ -1,9 +1,8 @@
 /**
  * The one place the edition page gets its data (docs/auth-and-api.md §5).
  *
- * Reads the paper's edition list to find the edition by number, then its
- * detail, forwarding the session cookie on the internal network, as `api.ts`
- * does for auth. FastAPI is never reached from the browser.
+ * Looks up the edition by number and reads its detail, forwarding the session
+ * cookie on the internal network. FastAPI is never reached from the browser.
  *
  * `SAMPLE_EDITIONS=1` serves the hand-written editions in `fixtures.ts` for
  * the slugs `demo`, `quiet` and `limited`. It exists for design work and the
@@ -19,7 +18,6 @@ import { FIXTURES } from './fixtures';
 
 const SESSION_COOKIE = 'tdt_session';
 const PAGE_SIZE = 100;
-const MAX_PAGES = 5;
 
 interface Reader {
 	fetch: typeof fetch;
@@ -45,11 +43,6 @@ async function getJson<T>(reader: Reader, token: string, path: string): Promise<
 	return (await response.json()) as T;
 }
 
-/**
- * Page through the newest-first list until the number is found, and read one
- * page further when the match is the last row of its page, so the previous
- * (older) edition is known for the "back" link.
- */
 async function findEdition(
 	reader: Reader,
 	token: string,
@@ -60,44 +53,28 @@ async function findEdition(
 	seen: EditionSummaryDto[];
 	newest: EditionSummaryDto[];
 	hasMore: boolean;
-} | null> {
-	const seen: EditionSummaryDto[] = [];
-	let newest: EditionSummaryDto[] = [];
-	let firstNext: string | null = null;
-	let cursor: string | null = null;
-
-	const readPage = async (at: string | null): Promise<EditionListDto> => {
-		const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
-		if (at) query.set('cursor', at);
-		return getJson<EditionListDto>(
-			reader,
-			token,
-			`/v1/profiles/${encodeURIComponent(profileId)}/editions?${query}`
-		);
+}> {
+	const path = `/v1/profiles/${encodeURIComponent(profileId)}/editions/by-number/${number}`;
+	const match = await getJson<EditionSummaryDto>(reader, token, path);
+	const neighbour = async (direction: 'older' | 'newer'): Promise<EditionSummaryDto | null> => {
+		try {
+			return await getJson<EditionSummaryDto>(reader, token, `${path}?neighbour=${direction}`);
+		} catch (cause) {
+			if (typeof cause === 'object' && cause !== null && 'status' in cause && cause.status === 404) return null;
+			throw cause;
+		}
 	};
-
-	for (let page = 0; page < MAX_PAGES; page += 1) {
-		const list: EditionListDto = await readPage(cursor);
-		// Page one is the reader sidebar: the newest editions, in order.
-		if (page === 0) {
-			newest = list.items;
-			firstNext = list.next_cursor;
-		}
-		seen.push(...list.items);
-		const match = seen.find((s) => s.number === number);
-		if (match) {
-			// The older neighbour is the next row; it may be on the next page.
-			if (seen.at(-1) === match && list.next_cursor) {
-				seen.push(...(await readPage(list.next_cursor)).items);
-			}
-			return { match, seen, newest, hasMore: firstNext !== null };
-		}
-		// Newest first: once we are below the number it cannot appear later.
-		const oldest = list.items.at(-1);
-		if (!list.next_cursor || (oldest && oldest.number < number)) return null;
-		cursor = list.next_cursor;
-	}
-	return null;
+	const [list, older, newer] = await Promise.all([
+		getJson<EditionListDto>(reader, token, `/v1/profiles/${encodeURIComponent(profileId)}/editions?limit=${PAGE_SIZE}`),
+		neighbour('older'),
+		neighbour('newer')
+	]);
+	return {
+		match,
+		seen: [newer, match, older].filter((s): s is EditionSummaryDto => s !== null),
+		newest: list.items,
+		hasMore: list.next_cursor !== null
+	};
 }
 
 export async function loadEdition(
@@ -126,7 +103,6 @@ export async function loadEdition(
 
 	// The URL segment is the paper's id until papers get slugs.
 	const found = await findEdition(reader, token, slug, number);
-	if (!found) error(404, 'Edition not found');
 
 	const [detail, nextEdition] = await Promise.all([
 		getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`),

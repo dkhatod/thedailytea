@@ -27,7 +27,9 @@ from app import db
 from app.api.errors import install_error_handlers
 from app.api.v1.account import router as account_router
 from app.api.v1.appearance_prefs import router as appearance_prefs_router
+from app.api.v1.archive import router as archive_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.item_search import router as item_search_router
@@ -128,10 +130,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(auth_router)
     app.include_router(account_router)
+    app.include_router(archive_router)
     app.include_router(appearance_prefs_router)
     app.include_router(weather_prefs_router)
     app.include_router(sources_router)
     app.include_router(editions_router)
+    app.include_router(edition_lookup_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)
     app.include_router(recipes_router)

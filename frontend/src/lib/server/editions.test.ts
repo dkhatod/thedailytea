@@ -68,6 +68,14 @@ function api(
 		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) {
 			return schedule ? json(schedule) : json({ code: 'error' }, 500);
 		}
+		const lookup = url.pathname.match(new RegExp(`^/v1/profiles/${PROFILE}/editions/by-number/(\\d+)$`));
+		if (lookup) {
+			const all = Object.values(pages).flatMap((page) => page.items);
+			const index = all.findIndex((item) => item.number === Number(lookup[1]));
+			const direction = url.searchParams.get('neighbour');
+			const found = index < 0 ? undefined : all[index + (direction === 'older' ? 1 : direction === 'newer' ? -1 : 0)];
+			return found ? json(found) : json({ code: 'not_found' }, 404);
+		}
 		if (url.pathname === `/v1/profiles/${PROFILE}/editions`) {
 			const page = pages[url.searchParams.get('cursor') ?? ''];
 			return page ? json(page) : json({ code: 'not_found' }, 404);
@@ -96,8 +104,8 @@ describe('loadEdition against the API', () => {
 	it('forwards the session cookie on every request', async () => {		const fetchFn = api({ '': { items: [summary(1)], next_cursor: null } }, { 'edition-1': detail(1) });
 		await loadEdition(reader(fetchFn), PROFILE, 1);
 
-		// the list, the detail and the schedule
-		expect(fetchFn).toHaveBeenCalledTimes(3);
+		// Lookup, sidebar, both neighbours, detail and schedule.
+		expect(fetchFn).toHaveBeenCalledTimes(6);
 		for (const call of fetchFn.mock.calls) {
 			const init = call[1] as RequestInit;
 			expect(init.headers).toEqual({ cookie: 'tdt_session=session-token' });
@@ -153,8 +161,8 @@ describe('loadEdition against the API', () => {
 		expect(data.hasMore).toBe(true);
 	});
 
-	it('reads one page further when the match is the last row of its page', async () => {
-		// Edition 2 ends page 1; its older neighbour, 1, is only on page 2.
+	it('finds the older neighbour across the sidebar page boundary', async () => {
+		// Edition 2 ends page 1; its older neighbour, 1, is on page 2.
 		const fetchFn = api(
 			{
 				'': { items: [summary(3), summary(2)], next_cursor: 'p2' },
@@ -168,52 +176,20 @@ describe('loadEdition against the API', () => {
 		expect(data.next?.number).toBe(3);
 	});
 
-	it('does not read an extra page when the older neighbour is already known', async () => {
+	it('resolves an edition beyond 500 entries without traversing list pages', async () => {
+		const old = summary(2);
 		const fetchFn = api(
 			{
-				'': { items: [summary(3), summary(2), summary(1)], next_cursor: 'p2' },
-				p2: { items: [summary(0)], next_cursor: null }
+				'': { items: [summary(603, '2026-10-20T10:00:00Z')], next_cursor: 'older' },
+				older: { items: [summary(4), old, summary(1)], next_cursor: null }
 			},
 			{ 'edition-2': detail(2) }
 		);
-		await loadEdition(reader(fetchFn), PROFILE, 2);
-		// one list page, one detail and the schedule
-		expect(fetchFn).toHaveBeenCalledTimes(3);
-	});
-
-	it('follows the cursor to find an older edition', async () => {
-		const fetchFn = api(
-			{
-				'': { items: [summary(3)], next_cursor: 'p2' },
-				p2: { items: [summary(2)], next_cursor: 'p3' },
-				p3: { items: [summary(1)], next_cursor: null }
-			},
-			{ 'edition-1': detail(1) }
-		);
-		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
-
-		expect(data.edition.number).toBe(1);
-		// three list pages, one detail and the schedule
-		expect(fetchFn).toHaveBeenCalledTimes(5);
-	});
-
-	it('stops paging once the list is older than the number asked for', async () => {
-		const fetchFn = api(
-			{ '': { items: [summary(9), summary(8)], next_cursor: 'p2' }, p2: { items: [summary(1)], next_cursor: null } },
-			{}
-		);
-		// Number 20 is newer than everything: it can never appear on a later page.
-		await expect(loadEdition(reader(fetchFn), PROFILE, 20)).rejects.toMatchObject({ status: 404 });
-		// It still reads page 1, because the list is newest first and 20 > 9.
-		expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(2);
-	});
-
-	it('gives up after a bounded number of pages', async () => {
-		const endless = vi.fn(async () =>
-			json({ items: [summary(100)], next_cursor: 'again' } satisfies EditionListDto)
-		);
-		await expect(loadEdition(reader(endless), PROFILE, 1)).rejects.toMatchObject({ status: 404 });
-		expect(endless.mock.calls.length).toBeLessThanOrEqual(5);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 2);
+		expect(data.edition.number).toBe(2);
+		expect(data.previous?.number).toBe(1);
+		expect(data.next?.number).toBe(4);
+		expect(fetchFn.mock.calls.filter(([input]) => new URL(String(input)).searchParams.has('cursor'))).toHaveLength(0);
 	});
 
 	it("carries the paper's next scheduled edition", async () => {

@@ -109,6 +109,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/archive/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Papers */
+        get: operations["papers_v1_archive_papers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/archive/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Editions */
+        get: operations["editions_v1_archive_editions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/archive/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Months */
+        get: operations["months_v1_archive_months_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/appearance": {
         parameters: {
             query?: never;
@@ -565,6 +616,23 @@ export interface paths {
         };
         /** Get Edition Cuts */
         get: operations["get_edition_cuts_v1_editions__edition_id__cuts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/editions/by-number/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition By Number */
+        get: operations["get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1284,6 +1352,75 @@ export interface components {
             saved: boolean;
             preferences: components["schemas"]["AppearancePrefsPayload"];
         };
+        /** ArchiveEdition */
+        ArchiveEdition: {
+            /** Id */
+            id: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /**
+             * Archive Date
+             * Format: date
+             */
+            archive_date: string;
+            /** Item Count */
+            item_count: number;
+            /** Headline */
+            headline: string | null;
+            /** Source */
+            source: string | null;
+            /** Reading Minutes */
+            reading_minutes: number | null;
+        };
+        /** ArchiveEditions */
+        ArchiveEditions: {
+            /** Items */
+            items: components["schemas"]["ArchiveEdition"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** ArchiveMonth */
+        ArchiveMonth: {
+            /** Month */
+            month: string;
+            /** Count */
+            count: number;
+        };
+        /** ArchiveMonths */
+        ArchiveMonths: {
+            /** Total */
+            total: number;
+            /** Months */
+            months: components["schemas"]["ArchiveMonth"][];
+        };
+        /** ArchivePaper */
+        ArchivePaper: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Accent */
+            accent: string;
+            /**
+             * Style
+             * @constant
+             */
+            style: "classic";
+        };
+        /** ArchivePapers */
+        ArchivePapers: {
+            /** Items */
+            items: components["schemas"]["ArchivePaper"][];
+        };
         /**
          * AssignTagsRequest
          * @description One channel added and/or removed across many sources, in one request.
@@ -1715,6 +1852,28 @@ export interface components {
              * @default 0
              */
             ceiling_cuts: number;
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Item Count */
+            item_count: number;
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Cut Count */
+            cut_count: number;
         };
         /**
          * FacetArt
@@ -3307,6 +3466,106 @@ export interface operations {
             };
         };
     };
+    papers_v1_archive_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePapers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editions_v1_archive_editions_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                paper_id?: string | null;
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveEditions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    months_v1_archive_months_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveMonths"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_prefs_v1_me_appearance_get: {
         parameters: {
             query?: never;
@@ -4280,6 +4539,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get: {
+        parameters: {
+            query?: {
+                neighbour?: ("older" | "newer") | null;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+                number: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionSummary"];
                 };
             };
             /** @description Validation Error */
