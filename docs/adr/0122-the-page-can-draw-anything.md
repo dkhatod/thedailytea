@@ -1,7 +1,7 @@
 # ADR-0122: The page can draw anything — a small, general drawing vocabulary instead of a closed list of effects
 
-- **Status:** proposed (2 Dec 2026). Touches the page plan contract and the reader, a reserved seam
-  (`docs/extension-seams.md`): it needs the owner's review before any code.
+- **Status:** accepted by the owner (2 Dec 2026, DECISIONS-LOG D201). It touches the page plan contract and the reader,
+  a reserved seam (`docs/extension-seams.md`); the owner reviewed it.
 - **Date:** 2026-12-02
 - **Deciders:** owner ("is it extensible to the point we can build all types of art and render whatever we'd want
   beautifully?"), art director
@@ -51,6 +51,26 @@ engine grows by special cases, which `art-direction.md` §9 and the extensibilit
 9. **Masks hold print size.** The subject mask used for clipping must hold the printed size; a mask that does not
    (today's 4 KB mask) cannot bid for a clip, and the page states why. A better segmentation model is an offer
    (ADR-0121), chosen by the model study.
+
+## The atelier test (owner, 2 Dec 2026)
+
+The owner's reference for this decision is the atelier comp (`harness-local/review/atelier-2026-12-01/comp-a-tachikiri.png`):
+one AniList cover becomes a manga page. The vocabulary must draw every move in it, from data, at print quality:
+
+- **A cut-out that breaks its frame.** The art is clipped to its panel; the panel's frame is drawn; the subject, cut
+  from the same picture by its mask, is drawn again above the frame and is not clipped by the panel, so the head
+  leaves the frame (*tachikiri*). The cut-out may carry a stroke or a soft edge from the palette.
+- **Layered through several pictures.** A cut-out may overlap a neighbouring panel, the gutter, a headline or another
+  picture; the layer order is stated, never implied.
+- **Type in depth.** An outlined numeral (stroke only, no fill) stands between the art and the cut-out.
+- **Camera shots.** One picture gives several crops (ADR-0116), each in its own panel with a heavy frame.
+- **Screentone.** A panel printed as halftone dots in one of the art's tones.
+- **The vertical native title** as the page's spine.
+
+A mask that clips at print size must have clean edges at that size: no halo, no stair steps. Today's masks
+(`core/subject_mask.py`, a small salient-object model, a 4 KB PNG) cannot do this. An anime-trained segmentation model
+and a general high-resolution matting model are offers in the model study (ML1); the picture states which model cut it
+and at what size the mask holds, and a cut-out never prints above that size.
 
 ## Proof
 
