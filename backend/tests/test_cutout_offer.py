@@ -100,7 +100,7 @@ def test_a_cut_out_and_its_absence_are_never_both_stated() -> None:
         )
 
 
-def test_the_crop_rules_read_the_subject_the_matte_states() -> None:
+def test_second_consumer_the_crop_rules_read_the_subject_the_matte_states() -> None:
     """The second consumer, with data only: the same crop law on the matte's own box.
 
     A two-figure cover the salient-object mask read as one figure (its right figure missed): the

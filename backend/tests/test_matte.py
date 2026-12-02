@@ -92,7 +92,7 @@ def test_the_kind_comes_from_the_rows_not_from_the_pixels() -> None:
     assert matte.kind_of(None, None) == matte.tools().default_kind
 
 
-def test_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
+def test_knob_the_row_chooses_the_model_and_the_hold_tolerance(tmp_path: Path) -> None:
     """The knob: another tools file states another model, another tolerance, with zero code."""
     rows = json.loads(matte.TOOLS.read_text())
     assert rows["matte"]["rows"], "the shipped rows must not be empty"
