@@ -7523,6 +7523,40 @@
         "title": "EditionScore",
         "description": "The one ledger a composed frame carries: choice, prediction, measurement, reasons."
       },
+      "EndMark": {
+        "properties": {
+          "size_px": {
+            "$ref": "#/components/schemas/TypePx",
+            "description": "The box's side, from the style's cap height."
+          },
+          "gap_px": {
+            "$ref": "#/components/schemas/Px",
+            "description": "The air after the last word.",
+            "default": 8
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "square",
+              "circle",
+              "diamond"
+            ],
+            "title": "Shape",
+            "default": "square"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone",
+            "default": "accent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "size_px"
+        ],
+        "title": "EndMark",
+        "description": "One story's end mark, as the style states it (owner, D138/D162).\n\nA printer's tombstone is a box of ink after the last word, never a character, so no face is\nasked for a glyph it does not ship. The look is data: the style's shape row states the size\n(from the face's cap height), the ink, the shape and the air after the last word."
+      },
       "FacetArt": {
         "properties": {
           "url": {
@@ -11132,6 +11166,17 @@
               }
             ],
             "description": "The initial's drawn size, from the face's cap-height metric so its ink spans the lines (NR1d item 0b). None on a plan stored before the metric existed."
+          },
+          "end_mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndMark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The story's end mark, drawn after this primitive's last line: one printer's tombstone (owner, D138/D162). None on every page that does not close a cut story."
           },
           "lines": {
             "items": {

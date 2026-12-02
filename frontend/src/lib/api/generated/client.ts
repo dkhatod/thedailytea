@@ -2157,6 +2157,31 @@ export interface components {
             peak_threshold: number;
         };
         /**
+         * EndMark
+         * @description One story's end mark, as the style states it (owner, D138/D162).
+         *
+         *     A printer's tombstone is a box of ink after the last word, never a character, so no face is
+         *     asked for a glyph it does not ship. The look is data: the style's shape row states the size
+         *     (from the face's cap height), the ink, the shape and the air after the last word.
+         */
+        EndMark: {
+            /** @description The box's side, from the style's cap height. */
+            size_px: components["schemas"]["TypePx"];
+            /**
+             * @description The air after the last word.
+             * @default 8
+             */
+            gap_px: components["schemas"]["Px"];
+            /**
+             * Shape
+             * @default square
+             * @enum {string}
+             */
+            shape: "square" | "circle" | "diamond";
+            /** @default accent */
+            tone: components["schemas"]["Tone"];
+        };
+        /**
          * FacetArt
          * @description A picture and the box it reserves, as `[width, height]`.
          */
@@ -3554,6 +3579,8 @@ export interface components {
             initial_w_px?: components["schemas"]["Px"] | null;
             /** @description The initial's drawn size, from the face's cap-height metric so its ink spans the lines (NR1d item 0b). None on a plan stored before the metric existed. */
             initial_font_px?: components["schemas"]["TypePx"] | null;
+            /** @description The story's end mark, drawn after this primitive's last line: one printer's tombstone (owner, D138/D162). None on every page that does not close a cut story. */
+            end_mark?: components["schemas"]["EndMark"] | null;
             /** Lines */
             lines?: components["schemas"]["TextLine"][];
             /** Item Id */
