@@ -154,3 +154,38 @@ def test_a_slow_run_is_marked_as_the_whole_suite(tmp_path: Path) -> None:
     assert verify_tally.mode(one) == "all"
     assert "not slow" in verify_tally.PYTEST_FLAGS
     assert "not slow" not in verify_tally.PYTEST_FLAGS_ALL, "--slow drops the deselection only"
+
+
+def test_the_per_test_alarm_is_the_machine_not_the_code() -> None:
+    """`conftest.py` raises the one TimeoutError a busy machine invents, and says so.
+
+    Measured 1 Dec 2026 (gate 23): three lanes rendering on one machine turned
+    `test_curated_variety`'s fixture into `TimeoutError … timed out after 300s`, which the
+    tally reported as a product red. No commit fixes a machine that was rendering.
+    """
+    alarm = (
+        'test_a_page: failed on setup with "TimeoutError: backend/tests/test_curated_variety.py'
+        '::test_the_fixture_editions_are_the_shape_they_are_today timed out after 300s"'
+    )
+    assert verify_tally.under_load(alarm) is True
+    assert verify_tally.under_load("test_a_row: TimeoutError: httpx.ReadTimeout") is False
+    assert verify_tally.under_load("test_a_row: assert 1 == 2") is False
+
+
+def test_a_timed_out_test_is_reported_in_its_own_column(tmp_path: Path) -> None:
+    """One failed test and one timed out: the column says 1 fail, 1 timeout.under_load."""
+    report = tmp_path / "001-test_a.xml"
+    report.write_text(
+        '<testsuites><testsuite name="pytest">'
+        '<testcase name="test_real" time="0.1">'
+        '<failure message="assert 1 == 2">assert 1 == 2</failure></testcase>'
+        '<testcase name="test_busy" time="300">'
+        "<error message='failed on setup with \"TimeoutError: backend/tests/test_a.py"
+        "::test_busy timed out after 300s\"'>boom</error></testcase>"
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    passed, failed, _seconds, causes, timeouts = verify_tally.tally(report)
+    assert (passed, failed) == (0.0, 1.0), "the alarm is not a failed test"
+    assert [one.split(":", 1)[0] for one in causes] == ["test_real"]
+    assert [one.split(":", 1)[0] for one in timeouts] == ["test_busy"]

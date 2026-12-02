@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import ast
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -159,21 +160,41 @@ def premise(one: str, name: str) -> str:
     return found.get(base) or found.get("") or ""
 
 
-def tally(report: Path) -> tuple[float, float, float, list[str]]:
-    """`(passed, failed, seconds, causes)` from one JUnit file."""
+#: `conftest.py`'s per-test alarm, the one red a busy machine invents: it raises
+#: `TimeoutError(f"{item.nodeid} timed out after {seconds:g}s")`. Reported in its own column
+#: and never as a product red, because no commit fixes a machine that was rendering.
+ALARM = re.compile(r"TimeoutError: \S+::\S+ timed out after \d+(?:\.\d+)?s")
+
+
+def under_load(why: str) -> bool:
+    """Whether a cause line is the per-test alarm rather than a failure of the code."""
+    return bool(ALARM.search(why))
+
+
+def tally(report: Path) -> tuple[float, float, float, list[str], list[str]]:
+    """`(passed, failed, seconds, causes, timeouts)` from one JUnit file.
+
+    A test the alarm killed is unmeasured, not failed: it goes in `timeouts` and says so in
+    its own column, so a red list is a list of things a commit can fix.
+    """
     passed = failed = seconds = 0.0
     causes: list[str] = []
+    timeouts: list[str] = []
     if not report.is_file():
-        return passed, failed, seconds, causes
+        return passed, failed, seconds, causes, timeouts
     # Our own pytest wrote this file a moment ago; it is not untrusted input.
     for case in ET.parse(report).iter("testcase"):  # noqa: S314
         seconds += float(case.get("time") or 0.0)
         if any(child.tag in ("failure", "error") for child in case):
-            failed += 1
-            causes.append(cause(case))
+            why = cause(case)
+            if under_load(why):
+                timeouts.append(why)
+            else:
+                failed += 1
+                causes.append(why)
         elif not any(child.tag == "skipped" for child in case):
             passed += 1
-    return passed, failed, seconds, causes
+    return passed, failed, seconds, causes, timeouts
 
 
 def red_names(report: Path) -> set[str]:
@@ -327,7 +348,13 @@ def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = (
         scope = set(stems)
         before = {name for name in before if name.split("\0", 1)[0] in scope}
         after = {name for name in after if name.split("\0", 1)[0] in scope}
-    new, fixed = sorted(after - before), sorted(before - after)
+    # This run's load class is unmeasured, not fixed: a name the alarm took this time is not
+    # a red the branch closed, so it is removed from FIXED and reported in its own column.
+    timed = names_from_causes(OUT / "timeouts.txt")
+    if stems:
+        scope = set(stems)
+        timed = {name for name in timed if name.split("\0", 1)[0] in scope}
+    new, fixed = sorted(after - before), sorted((before - after) - timed)
     still = sorted(after & before)
     scope = "the files this run covered" if partial else "the whole suite"
     print(
@@ -346,6 +373,11 @@ def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = (
         f"  STILL RED {len(still)}"
         + ("" if partial else f"  (the inherited set: {len(still)} names)")
     )
+    if timed:
+        print(f"  TIMEOUT.UNDER_LOAD {len(timed)}  (unmeasured: the machine, not the code)")
+        for name in sorted(timed):
+            one, _, test = name.partition("\0")
+            print(f"    {test}  [{one}]")
     if partial:
         print(
             "  note: a --changed run covers the tests that reach the touched modules; a red"
@@ -413,6 +445,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     totals = [0.0, 0.0, 0.0]
     killed: list[str] = []
     attributed: list[str] = []
+    timed_out: list[str] = []
     with ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
         running = {
             pool.submit(run, one, index, timeout=args.timeout, flags=flags): one
@@ -421,9 +454,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         for done in as_completed(running):
             one = running[done]
             report, died = done.result()
-            passed, failed, seconds, causes = tally(report)
+            passed, failed, seconds, causes, timeouts = tally(report)
             with PRINT:
                 line = f"{passed:5.0f} pass {failed:4.0f} fail {seconds:7.1f}s  {one}"
+                if timeouts:
+                    line += f"  TIMEOUT {len(timeouts)}"
                 if died:
                     line += f"  KILLED after {args.timeout:.0f}s"
                     killed.append(one)
@@ -435,10 +470,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if said:
                         print(f"          premise: {said}")
                     attributed.append(f"{one}  {why}" + (f"  | premise: {said}" if said else ""))
+                for why in timeouts:
+                    print(f"        under load: {why}")
+                    timed_out.append(f"{one}  {why}")
                 totals[0] += passed
                 totals[1] += failed
                 totals[2] += seconds
     (OUT / "causes.txt").write_text("\n".join(attributed) + "\n", encoding="utf-8")
+    (OUT / "timeouts.txt").write_text("\n".join(timed_out) + "\n", encoding="utf-8")
     if args.diff:
         report_diff(
             args.baseline,
@@ -446,13 +485,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             stems=[Path(one).stem for one in files] if args.changed is not None else (),
         )
     print(
-        f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {totals[2]:7.1f}s  "
+        f"{totals[0]:5.0f} pass {totals[1]:4.0f} fail {len(timed_out):3.0f} timeout.under_load "
+        f"{totals[2]:7.1f}s  "
         f"TOTAL ({len(files)} files, {args.jobs} at a time, {len(killed)} killed, "
         f"{time.perf_counter() - started:.0f}s wall); junit + causes -> {OUT}"
     )
+    if timed_out:
+        print(
+            f"re-run the {len(timed_out)} timed out at 2 jobs alone: the alarm is the machine's,"
+            " not the code's, and this run did not measure them."
+        )
     if args.diff and NEW_REDS:
         return 1
-    return 0 if totals[1] == 0 and not killed else 1
+    return 0 if totals[1] == 0 and not killed and not timed_out else 1
 
 
 if __name__ == "__main__":
