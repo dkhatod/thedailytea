@@ -139,14 +139,19 @@ def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -
 def test_a_stated_day_supplies_its_source_desks_to_the_editor(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The station reads the desk map from the day file, not from the editor's guess."""
+    """The station reads the desk map from the day file, not from the editor's guess.
+
+    The name is one no capture has: `measured_day` prefers a measured overlay with the same
+    file name, and `day-2026-11-30` has one in the shared corpus, which hid this file (a red
+    for every worktree that shares the corpus, green in one that does not).
+    """
     item = facts("a")
     monkeypatch.setattr(review, "_real_pool", lambda _items: [item])
-    path = tmp_path / "day-2026-11-30.json"
+    path = tmp_path / "day-2099-12-31.json"
     path.write_text(
         json.dumps(
             {
-                "name": "day-2026-11-30",
+                "name": "day-2099-12-31",
                 "items": [],
                 "source_desks": {"src1": "news", "src2": "watching"},
             }
@@ -156,7 +161,7 @@ def test_a_stated_day_supplies_its_source_desks_to_the_editor(
     stated = review._edition_from_path(path, desks=True, preset=chosen, label=review.DEFAULT_PRESET)
     assert stated.source_desks == {"src1": "news", "src2": "watching"}
 
-    path.write_text(json.dumps({"name": "day-2026-11-30", "items": []}))
+    path.write_text(json.dumps({"name": "day-2099-12-31", "items": []}))
     unstated = review._edition_from_path(
         path, desks=True, preset=chosen, label=review.DEFAULT_PRESET
     )
