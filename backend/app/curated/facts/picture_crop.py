@@ -50,7 +50,7 @@ from typing import Literal
 
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason
-from app.curated.contracts.picture_crop_rules import PictureCropRules, Trust, Why
+from app.curated.contracts.picture_crop_rules import PictureCropRules, Trust, Why, fits_whole
 from app.curated.contracts.picture_crop_rules import mattering as mattering
 from app.curated.contracts.picture_crop_rules import subject_trust as subject_trust
 from app.curated.contracts.picture_facts import PictureSubject, of
@@ -115,7 +115,7 @@ def crop_of(picture: Picture, aspect: float, *, rules: PictureCropRules | None =
     words = mattering(picture, chosen)
     size = _window(frame_aspect, aspect)
     anchor = _anchor(trust, subject, capacity.focus)
-    if not trust.trusted and words and not _holds(_union(words), size):
+    if fits_whole(picture, aspect, chosen):
         # No placement of this aspect keeps the words: print the picture whole, never half a title.
         why = trust.why if trust.why is not None else "no_subject"
         return Crop(

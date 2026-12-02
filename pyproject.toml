@@ -145,6 +145,7 @@ ignore = [
 # destroyed at the next re-pin, so the long literal lines are exempt here,
 # the same way check_sizes exempts generated code.
 "backend/tests/test_curated_variety.py" = ["E501"]
+"scripts/picture_kit/*.py" = ["E402", "T20"]  # dev probes: the kit imports after a sys.path insert and prints its table
 # The mutation harness runs a small, fixed set of commands — `git`, `uv run pytest`, `node --test` —
 # with arguments it composes itself from its own manifest. No user input reaches them, there is no
 # shell, and the paths are deliberately partial so the run uses the tools the developer's shell does.

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_crop_rules import subject_trust
+from app.curated.contracts.picture_crop_rules import PictureCropRules, fits_whole, subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import frame_share, visible_share
 
@@ -253,3 +253,65 @@ def pick(
 
 
 __all__ = ["Crop", "pick", "score", "subject_boxes"]
+
+
+@dataclass(frozen=True)
+class WholeFit:
+    """The rectangle a picture that cannot be cropped prints in, and the paper it leaves.
+
+    `box` is the picture's own rectangle inside the slot, in the slot's own pixels and in the
+    primitive's own `(x, y, w, h)` order, hung at the slot's optical centre (a little above its
+    middle). `air` is the spare the page states as
+    designed space: the picture is never stretched into it and never letterboxed by a bar, because
+    there is no picture box left to fill.
+    """
+
+    box: tuple[int, int, int, int]
+    air: Reason
+
+
+def whole_fit(
+    picture: Picture,
+    slot: tuple[int, int, int, int],
+    rules: PictureCropRules | None = None,
+) -> WholeFit | None:
+    """The rectangle a whole-fit picture prints in, or `None` when the picture may be cropped.
+
+    The picture's own aspect decides the rectangle: the whole frame of the picture whose words no
+    crop of this slot could keep (`facts.picture_crop.crop_of(...).fit == "whole"`) prints at its
+    own proportion inside the slot, and the page keeps the rest as air. A picture that states no
+    pixels keeps the slot: nobody invents a proportion for a file that states none.
+    """
+    chosen = rules or PictureCropRules()
+    left, top, width, height = slot
+    if width < 1 or height < 1:
+        return None
+    why = subject_trust(picture, chosen).why
+    if not fits_whole(picture, width / height, chosen):
+        return None
+    capacity = of(picture).capacity
+    if not capacity.px_w or not capacity.px_h:
+        return None
+    native = capacity.px_w / capacity.px_h
+    if native >= width / height:
+        drawn_w, drawn_h = width, max(1, round(width / native))
+    else:
+        drawn_w, drawn_h = max(1, round(height * native)), height
+    spare = (height - drawn_h) if drawn_h < height else (width - drawn_w)
+    axis = "height" if drawn_h < height else "width"
+    x = left + (width - drawn_w) // 2
+    y = top + round((height - drawn_h) * chosen.optical_share)
+    return WholeFit(
+        box=(x, y, drawn_w, drawn_h),
+        air=Reason(
+            kind="art",
+            code="art.picture.whole_fit",
+            params={
+                "spare_px": spare,
+                "axis": axis,
+                "aspect": round(native, 3),
+                "optical": chosen.optical_share,
+                "why": str(why or "words"),
+            },
+        ),
+    )

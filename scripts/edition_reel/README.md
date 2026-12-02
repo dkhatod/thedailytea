@@ -25,6 +25,10 @@ The corpus is untracked. In a worktree, link it first:
 ln -s /path/to/main/harness-local/corpus harness-local/corpus
 ```
 
+The reel reads `harness-local/corpus/real/day-*.json` (`reel.py:44`). The four Edition-1 nights are
+not there: they are `harness-local/corpus/measured/day-*.json`, so compose them with
+`--corpus harness-local/corpus/measured --measured harness-local/corpus/measured`.
+
 All commands accept `ARGS="--out DIR --previous DIR --days day,day --workers 3 --port 4193"`.
 Slot 2 owns `PREVIEW_PORT=4193`; the tool moves up to the next free port if it is taken,
 and checks that the server it started serves its own bundle directory. The shooter kills

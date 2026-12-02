@@ -56,6 +56,15 @@ class PictureCropRules(CuratedModel):
     words_share: float = Field(default=0.10, ge=0.0, le=1.0)
     word_min_share: float = Field(default=0.02, ge=0.0, le=1.0)
     speck_share: float = Field(default=0.04, ge=0.0, le=1.0)
+    optical_share: float = Field(
+        default=0.45,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Where a whole-fit picture hangs in its slot, 0 top to 1 bottom: a picture sits a "
+            "little high on the wall, so the paper it leaves pools at its foot."
+        ),
+    )
     note: str | None = Field(
         default=(
             "Measured on 26 real pictures (evidence/crops/sc1/): mattering lettering over 10 % of "
@@ -103,6 +112,33 @@ def words_share(picture: Picture, rules: PictureCropRules | None = None) -> floa
     return round(sum(_area(box) for box in mattering(picture, rules)), 4)
 
 
+def fits_whole(picture: Picture, aspect: float, rules: PictureCropRules | None = None) -> bool:
+    """Whether a picture prints whole inside a box of `aspect`: the one outcome a crop cannot serve.
+
+    True when the subject is untrusted, the picture states mattering lettering, and no placement
+    of the aspect's window inside the frame contains every mattering word box. A trusted subject
+    that is simply too big is *not* whole-fit: a figure is cropped at the knees, a word is not cut.
+    """
+    chosen = rules or PictureCropRules()
+    if subject_trust(picture, chosen).trusted:
+        return False
+    words = mattering(picture, chosen)
+    if not words:
+        return False
+    capacity = of(picture).capacity
+    frame = (capacity.px_w or 1) / (capacity.px_h or 1)
+    if aspect <= 0 or frame <= 0:
+        return True
+    width, height = (1.0, frame / aspect) if aspect >= frame else (aspect / frame, 1.0)
+    union = (
+        min(box[0] for box in words),
+        min(box[1] for box in words),
+        max(box[2] for box in words),
+        max(box[3] for box in words),
+    )
+    return (union[2] - union[0]) > width + 1e-9 or (union[3] - union[1]) > height + 1e-9
+
+
 def _area(box: tuple) -> float:
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
 
@@ -111,6 +147,7 @@ __all__ = [
     "PictureCropRules",
     "Trust",
     "Why",
+    "fits_whole",
     "mattering",
     "subject_trust",
     "words_share",
