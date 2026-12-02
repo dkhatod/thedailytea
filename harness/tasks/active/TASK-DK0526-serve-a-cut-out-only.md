@@ -89,6 +89,22 @@ router disabled.
 6. `docs/auth-and-api.md` gains the route; draft ADR is merged by the owner.
 
 ## Progress
+- 2026-12-02 (later): A′ built. `de491be1` = the provenance record + the key's split formula + the
+  hit-path verify/backfill + `services/cutouts.served_for` + `GET /v1/items/{item_id}/cutout` +
+  the SvelteKit proxy + `cutoutSrc()`. `ed16e297` = the reader-mode plumbing (`PagePlanView` takes
+  the mode, the dev route can ask for `pictures=proxy`) and a formatting correction: a stray
+  `npx prettier --write` from `frontend/` had reformatted two product files to defaults because the
+  repository has NO prettier configuration. Also applied IV1's protected typing handoff
+  (`test_curated_composition_language.py`). Green: provenance 11, hit-path 4, API matrix 14,
+  picture-src 5, svelte-check 0, pyrefly 0, ruff clean.
+- NOT PROVED: the real-browser shot through the reader with the shooter bypass disabled. Attempted;
+  booting the API against a throwaway database is not a documented path here (the app's settings
+  resolution hides which database it uses: a `POST /v1/signup` against a uvicorn started with
+  `DATABASE_URL` overridden wrote a user that appears in NO readable database — local `dailytea`,
+  `dailytea_test`, every `dailytea_test_gw0_*`, and the Supabase production DB whose 101 users do
+  not include it — and the row's absence everywhere is itself unexplained). The server was stopped;
+  the incident window is disclosed to the manager. Do not repeat until the boot path is named by
+  the owner.
 - 2026-12-02: Task created LATE (the manager's audit). Disclosed: FD1b worked the atelier and the
   two engine fixes under the lane's existing evidence files with no harness task of its own; this
   task covers the cut-out delivery (A′) only. ADR-0125 committed alone at 4c442a4c; the formula
@@ -104,7 +120,10 @@ router disabled.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- ADR: `docs/adr/0125-a-cut-out-is-served-only-where-the-server-proves-its-original.md` (4c442a4c).
+- Commits: `4c442a4c` (ADR), `de491be1` (the build), `ed16e297` (reader plumbing + formatting fix).
+- Evidence: `harness-local/agent-workflow/evidence/foundation/DESIGN-FD1b-cutout-delivery.md`
+  (REVISION 1), `HANDOFF-FD1b.md`, `review/fd1-showcases/atelier-real-p17-a4.png`.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -114,7 +133,11 @@ router disabled.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| a plate's key is unchanged by the formula's split | `uv run --project backend pytest backend/tests/test_cutout_provenance.py -q` | 11 passed | only the three bodies and two models sampled |
+| a cache hit verifies and backfills without inference | `uv run --project backend pytest backend/tests/test_cutout_hit_provenance.py -q` | 4 passed | the real model path (stubbed out by design) |
+| the route serves the owner and refuses everything else | `uv run --project backend pytest backend/tests/test_api_cutouts_db.py -q` | 14 passed | not exercised in a browser |
+| a reader resolves a store cut-out through its own scoped route | `cd frontend && npx vitest run src/lib/curated/picture-src.test.ts` | 5 passed | no browser; the proxy's 401 path unproven |
+| the reader still draws the atelier's cut-out in raw mode | `uv run python scripts/page_png.py --day 2026-12-01-refetched --pages 17 --frames a4 --no-cache` | 5/5 pictures drawn | the shooter's route is diagnostic, not a reader |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -130,11 +153,17 @@ router disabled.
 -->
 
 ## Blockers
-- none
+- The real-browser acceptance cannot be run here until the owner names how to boot the API against
+  a throwaway database: the app's effective database is not discoverable from outside, and one
+  attempt produced a signup row that exists in no database I can read (disclosed). No reader-ready
+  claim is made without that shot.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** IN_PROGRESS — A′ built and proved at the endpoint/service/unit level; the
+  real-browser shot is not proved and is blocked on the boot path.
+- **Next action:** the owner names the throwaway-DB boot recipe; then one Playwright run (real
+  SvelteKit + real FastAPI + disposable DB, shooter bypass disabled, screenshot + network 200 +
+  second-user 404), then `harness task update TASK-DK0526 --status READY_FOR_REVIEW`.
 - **PR:**
 - **Merge commit:**
 
