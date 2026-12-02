@@ -362,31 +362,28 @@ def test_the_wall_reaches_a_page_of_the_paper() -> None:
     assert walls, "a desk that states a wall prints no page of screens"
 
 
-def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> None:
-    """The sheet and the desk page share one strength measure; the sheet states its own weights.
+def _sharpened(count: int) -> list[Any]:
+    """`count` videos whose stills measure a different sharpness, so rank and art disagree."""
+    sharpness = {0: 0.6, 1: 1.0, 2: 0.2}
+    sharpness.update({index: 0.5 for index in range(3, count)})
+    items = _videos(count)
+    return [
+        one.model_copy(
+            update={
+                "picture": legacy_picture(**{**STILL, "sharpness": sharpness.get(index, 0.5)}),
+            }
+        )
+        for index, one in enumerate(items)
+    ]
 
-    `flow.feature_page.strongest` defaults to sharpness 0.6 against rank 0.4, and the desk page's
-    row may one day set other weights. The proof sheet's print must not move when that happens, so
-    its call states `sharpness_weight=0.6, rank_weight=0.4` explicitly. (The composer always pulls
-    the roll's first frame as the print, so this branch runs only for a sheet asked to pull its
-    own — which is why the fixture calls `proof_sheet` with `pulled=None`.)
-    """
+
+def _direct_sheet(items: list[Any], style: Style):
+    """The sheet's own print, pulled by its own strength: the branch a `pulled` roll skips."""
     from app.curated.contracts.form_route import FormTokenValues
-    from app.curated.flow import proof_sheet as sheet_module
     from app.curated.flow.proof_sheet import proof_sheet
 
-    seen: list[dict[str, float]] = []
-    original = sheet_module.strongest
-
-    def spy(items, **kwargs):
-        seen.append(kwargs)
-        return original(items, **kwargs)
-
-    monkeypatch.setattr(sheet_module, "strongest", spy)
-    style = _style()
-    items = _videos(3)
     frame = next(one for one in style.frames if one.frame_id == "a4")
-    sheet = proof_sheet(
+    return proof_sheet(
         style,
         {one.item_id: one for one in items},
         [one.item_id for one in items],
@@ -399,6 +396,52 @@ def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> Non
         foot=frame.height_px - frame.margin_bottom_px,
         first_number=1,
     )
+
+
+def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> None:
+    """The sheet and the desk page share one strength measure; the sheet states its own weights.
+
+    Two facts, both needed. First the fixture is sensitive: called with the desk's *defaults*
+    changed to 0.5/0.5, the shared measure picks `v0` where 0.6/0.4 picks `v1` — so a sheet that
+    trusted the defaults would move. Second, with those defaults changed, the sheet's own print
+    (the direct, non-pulled branch) still picks `v1` at 0.8, because its call states both weights.
+    Neither the composer's roll nor any live crown uses this branch today (the page always passes
+    `pulled`): this pins the call, not a printed page.
+    """
+    from app.curated.flow import feature_page, proof_sheet as sheet_module
+
+    items = _sharpened(3)
+    style = _style()
+    # The fixture states the disagreement before anything is patched.
+    winner, fields = feature_page.strongest(items)
+    assert (winner.item_id, fields["score"]) == ("v1", 0.8)
+    # The desk's defaults move the shared measure: the fixture can see the difference.
+    monkeypatch.setattr(
+        feature_page.strongest,
+        "__kwdefaults__",
+        {"sharpness_weight": 0.5, "rank_weight": 0.5},
+    )
+    moved, moved_fields = feature_page.strongest(items)
+    assert (moved.item_id, moved_fields["score"]) == ("v0", 0.8), "the defaults decide here"
+
+    # The sheet's call states its own weights, and `proof_sheet` holds its own binding: wrap the
+    # binding as a page would see it, so the alias cannot hide the change (a monkeypatch of
+    # `feature_page.strongest` alone would leave the sheet's imported name untouched).
+    def with_defaults(items, **kwargs):
+        return feature_page.strongest(items, **kwargs)
+
+    monkeypatch.setattr(sheet_module, "strongest", with_defaults)
+    seen: list[dict[str, float]] = []
+    plain = feature_page.strongest
+
+    def spy(items, **kwargs):
+        seen.append(kwargs)
+        return plain(items, **kwargs)
+
+    monkeypatch.setattr(sheet_module, "strongest", spy)
+    sheet = _direct_sheet(items, style)
     assert sheet is not None and sheet.printed
-    assert seen, "the sheet's print asked the shared measure"
-    assert seen[0] == {"sharpness_weight": 0.6, "rank_weight": 0.4}, seen[0]
+    printed = next(one for one in sheet.reasons if one.code == "sheet.print")
+    assert printed.params.get("item") == "v1", "the sheet's own weights still choose the art"
+    assert printed.params.get("score") == 0.8
+    assert seen and seen[0] == {"sharpness_weight": 0.6, "rank_weight": 0.4}, seen
