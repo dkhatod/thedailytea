@@ -20,11 +20,16 @@ from compose_days import measured_overlay  # pyrefly: ignore[missing-import]
 
 class MeasuredOverlayTest(unittest.TestCase):
     def test_the_stamped_overlay_the_engine_writes_is_the_one_read(self) -> None:
+        from app.curated.dev.measured import digest
+
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
             plain = directory / "day-2026-12-01.json"
             plain.write_text("{}")
-            stamped = directory / "day-2026-12-01@9ed1b0c1027d.json"
+            # The stamp is the build's own shape, never a digest written down in a test: a
+            # remembered one stops matching the moment the engine changes, and the test then
+            # measures the wrong thing (it did, on 2 December).
+            stamped = directory / f"day-2026-12-01@{digest()}.json"
             stamped.write_text('{"measured": 1}')
 
             self.assertEqual(measured_overlay(directory, "day-2026-12-01"), stamped)
