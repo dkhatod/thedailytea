@@ -48,7 +48,6 @@ from .section_types import (
 )
 
 #: The name a dropped section's finding carrier takes: never a desk, never a format.
-SECTION_DROPPED = "dropped"
 
 
 #: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
@@ -146,27 +145,20 @@ def build(
         ]
         # A section the paper drops says so: a desk's page whose shape prints nothing (a
         # procedure that measured no material, a page built from parts the pour could not
-        # take) must not vanish silently. The next desk reads the reason, not a screenshot.
+        # take) must not vanish silently. The reason is the report — a *section* would be a
+        # head with no story, and the paper's own truth test refuses one (§15 rule 3).
         dropped = len(state.sections) - len(kept)
+        state.sections[:] = kept
+        gone: list[Reason] = []
         if dropped:
-            state.sections[:] = kept
-            state.sections.append(
-                make_section(
-                    state,
-                    name=SECTION_DROPPED,
-                    section_id=SECTION_DROPPED,
-                    items=(),
-                    width_px=state.frame_width,
-                    finding=Reason(
-                        kind="layout",
-                        code="flow.section_dropped",
-                        params={"count": dropped, "reason": "no items, no pages, no item head"},
-                    ),
+            gone.append(
+                Reason(
+                    kind="layout",
+                    code="flow.section_dropped",
+                    params={"count": dropped, "reason": "no items, no pages, no item head"},
                 )
             )
-            kept.append(state.sections[-1])
-        state.sections[:] = kept
-        return Sections(arc(state), [*state.pairing_returns, *state.read_demoted])
+        return Sections(arc(state), [*state.pairing_returns, *state.read_demoted, *gone])
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)

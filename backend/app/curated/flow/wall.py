@@ -542,12 +542,13 @@ def wall(
     # The sheet stands in the middle of the room it could not fill: a contact sheet printed on
     # a page has a margin above and below it, never a hole under it. The air is stated.
     spare = max(0, box[3] - used)
-    if spare > 8:
-        shift = spare // 2
+    shift = spare // 2 if spare > 8 else 0
+    if shift:
+        # The head travels with the sheet: a running head stands over its own frames, never
+        # stranded at the top of a page whose sheet begins further down.
         frames = [
             None if one is None else (one[0], one[1] + shift, one[2], one[3]) for one in frames
         ]
-        used += shift
     # The negotiation: a frame is one screen, and a picture takes the largest frame its crop
     # envelope survives. A picture no frame can hold prints whole on that frame's mat
     # (`crop.fit_whole`), never a crop that cuts a face or a word.
@@ -653,7 +654,7 @@ def wall(
     head, _room = _head(
         style,
         frame,
-        (box[0], box[1] - head_px, box[2], box[3]),
+        (box[0], box[1] - head_px + shift, box[2], box[3]),
         spec=spec,
         screens=len(placed),
         minutes=sum(weight_of(facts[one], spec.weight) for one in placed),
