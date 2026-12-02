@@ -23,7 +23,7 @@ from app.curated.typeset import Cut, load_cut
 from . import cut_trace
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
-from .colophon_facts import ColophonInk
+from .colophon_facts import accents_of, inks_of
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .desk_more_count import restated_details
@@ -45,7 +45,7 @@ from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
-from .page_accent import accent_pages, accent_words
+from .page_accent import accent_pages
 from .page_names import (
     align_folios,
     section_label,
@@ -274,27 +274,13 @@ def _with_colophon(
     """
     last = composed.pages[-1].n
     closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
-    # Every page's accent and why, for the colophon's one list (D132): the reason rides the
-    # page (`accent_pages` ran before this pass), and the colophon is its only writer.
-    accents = tuple(
-        (page.n, reason)
-        for page in composed.pages
-        for reason in page.reasons
-        if reason.kind == "accent"
-    )
-    # The colour bar is every ink in page order: a page that took its article's colour states
-    # its own palette; a page that kept the house ink states the edition's (D138).
-    house_ink = str(composed.palette.accent) if composed.palette is not None else ""
-    inks = tuple(
-        ColophonInk(
-            page_n=page.n,
-            ink=str(page.palette.accent) if page.palette is not None else house_ink,
-            word=words[0],
-            why=style.labels[f"colophon.accent.{words[1]}"] if words[1] else "",
-        )
-        for page in composed.pages
-        for reason in [next((one for one in page.reasons if one.kind == "accent"), None)]
-        for words in [accent_words(reason) if reason is not None else ("", "")]
+    # Every page's accent and its ink, in page order: `colophon_facts` owns both lists, so
+    # the strip and the colour band cannot disagree (D132, D138).
+    accents = accents_of(composed.pages)
+    inks = inks_of(
+        composed.pages,
+        house_ink=str(composed.palette.accent) if composed.palette is not None else "",
+        labels=style.labels,
     )
     colophon, figures = colophon_pages(
         style,

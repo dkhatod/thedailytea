@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_minutes
@@ -194,6 +195,37 @@ def colophon_facts(
         memory_note=label["colophon.memory_note"],
         quiet_note=label["colophon.quiet"],
         back=label["colophon.back"].replace("{n}", str(more_page or "—")),
+    )
+
+
+def inks_of(
+    pages: Sequence[Any], *, house_ink: str, labels: Mapping[str, str]
+) -> tuple[ColophonInk, ...]:
+    """Every page's ink in page order, with the words of the reason that chose it.
+
+    A page that took its article's colour states its own palette; a page that kept the house
+    ink states the edition's. The strip is this list, so the two can never disagree.
+    """
+    inks: list[ColophonInk] = []
+    for page in pages:
+        reason = next((one for one in page.reasons if one.kind == "accent"), None)
+        word, how = accent_words(reason) if reason is not None else ("", "")
+        palette = page.palette
+        inks.append(
+            ColophonInk(
+                page_n=page.n,
+                ink=str(palette.accent) if palette is not None else house_ink,
+                word=word,
+                why=labels[f"colophon.accent.{how}"] if how else "",
+            )
+        )
+    return tuple(inks)
+
+
+def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
+    """Every page's accent reason, with its page number: the colophon's one list (D132)."""
+    return tuple(
+        (page.n, reason) for page in pages for reason in page.reasons if reason.kind == "accent"
     )
 
 
