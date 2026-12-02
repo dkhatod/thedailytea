@@ -21,13 +21,18 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import ProviderApp
+from app.db import Database
 from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
+from app.services.connections import provider_apps
 from app.services.ingest import IngestResult, run_ingest
 from app.services.plugins import record_loaded_plugins
+from app.services.sources import fetch_source_now
+from app.worker import work_tick
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import PUBLIC
 from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, FakeSpotify
+from tests.support import app_settings
 from tests.test_plugin_spotify import NOW, FakeApi
 
 pytestmark = pytest.mark.slow
@@ -217,6 +222,48 @@ async def test_a_fetch_reads_the_account_and_stores_its_items(
     # not refreshed: the stored one was still good.
     assert len(api.tokens) == 1 and next(iter(api.tokens)).startswith("Bearer access-")
     assert stack.fake.refresh_calls == 0
+
+
+@pytest.mark.usefixtures("catalog")
+async def test_a_worker_fetch_signs_the_plugin_in_with_the_instances_app(
+    stack: Stack,
+    database: Database,
+    session: AsyncSession,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """`work_tick` must carry the instance's apps all the way to the plugin.
+
+    `run_ingest` tests pass APPS directly. A worker that drops the argument
+    would fail every real Spotify source while those tests stayed green.
+    """
+    _, user_id, connection_id, source_id = await connected_source(stack, users)
+    apps = provider_apps(app_settings(connections=True))  # as worker_main builds them
+    assert "spotify" in apps
+    await fetch_source_now(session, user_id=user_id, source_id=source_id, wait_s=0)
+
+    api = FakeApi()
+    async with world(stack.fake, api) as http:
+        await work_tick(
+            database.session_factory,
+            "test-worker",
+            plugins=plugins,
+            http=http,
+            secrets_key=SECRETS_KEY,
+            provider_apps=apps,
+        )
+
+    run = (
+        await session.execute(
+            text("SELECT status, error_code FROM source_runs WHERE source_id = :s"),
+            {"s": source_id},
+        )
+    ).one()
+    assert run == ("ok", None)
+    assert api.asked, "the worker never called the Spotify plugin"
+    assert len(api.tokens) == 1
+    assert next(iter(api.tokens)).startswith("Bearer access-")
+    assert await _status(session, connection_id) == "connected"
 
 
 @pytest.mark.usefixtures("catalog")
