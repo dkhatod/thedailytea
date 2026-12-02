@@ -355,6 +355,16 @@ def feature_page(
     return Feature(primitives=out, chosen=chosen.item_id, reasons=reasons)
 
 
+def _house_density(style: Style) -> float:
+    """The CSS px a rendition prints at per source px: the style's own row, 1.0 when unstated."""
+    for owner in ("pictures", "picture"):
+        rules = getattr(style, owner, None)
+        value = getattr(rules, "density", None) if rules is not None else None
+        if isinstance(value, int | float) and value > 0:
+            return float(value)
+    return 1.0
+
+
 def _place(one: Primitive, *, x: int, y: int) -> Primitive:
     return one.model_copy(update={"x_px": max(0, x), "y_px": max(0, y)})
 

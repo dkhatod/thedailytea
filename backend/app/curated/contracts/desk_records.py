@@ -118,6 +118,10 @@ class FeatureSpec(CuratedModel):
     title_max_lines: int = Field(default=4, ge=1, le=6)
     #: The tape strip's share of the page's height, at its foot.
     strip_share: float = Field(default=0.26, gt=0.0, le=0.5)
+    #: The most the framed card may take of the measure, so the title stays the one dominant.
+    card_max_share: float = Field(default=0.72, gt=0.2, le=1.0)
+    #: The house density a rendition is offered at (CSS px per source px). None reads the style.
+    density: float | None = Field(default=None, ge=1.0, le=4.0)
     #: The rest of the tape, as one strip: how many frames and how wide each prints.
     strip_frames: int = Field(default=8, ge=0, le=16)
     strip_fraction: float = Field(default=0.32, gt=0.0, le=0.6)
