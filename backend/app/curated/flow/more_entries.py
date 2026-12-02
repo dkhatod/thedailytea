@@ -25,7 +25,9 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Style
 
 from .keyed import Keyed
-from .pieces import printed_length
+from .more_cuts import CutRow
+from .more_cuts import by_item as cuts_by_item
+from .more_cuts import rows as cut_rows
 from .printed import PrintedIds
 from .source_lines import batch_words
 
@@ -120,7 +122,14 @@ def collect_more(
     "+N more in More" is exact before the back page is measured.
     """
     del frame_id, stories  # the collector knows no pixels and no shapes; it names items
-    held = _held(ledger, spilled or {}, printed, _desk_of(plan), _pool(plan))
+    # A story the paper cut is not a leftover: it printed, and More names its continuation
+    # once (rulings D128/D130). The continuations stand first, because the paper promised
+    # them on the story's own last line; they are held before any other candidate.
+    cut_of = cuts_by_item(cut_rows(plan, ledger, style))
+    held = [
+        *(_Held(row.item_id, row.desk_id, row.rank, row.why) for row in cut_of.values()),
+        *_held(ledger, spilled or {}, printed, _desk_of(plan), _pool(plan)),
+    ]
     if not held:
         return MoreEntries()
     present = [candidate for candidate in held if candidate.item_id in facts]
@@ -148,6 +157,7 @@ def collect_more(
             desk_id,
             budget=budgets.pop(desk_id, 0),
             style=style,
+            cut_of=cut_of,
         )
         selected.extend(chosen)
         left_out.extend(refused)
@@ -266,12 +276,17 @@ def _choose(
     *,
     budget: int,
     style: Style | None,
+    cut_of: Mapping[str, CutRow] | None = None,
 ) -> tuple[list[MoreEntry], list[Reason]]:
     """One desk's rows: its sources in turn, four at most from each, inside its share.
 
     Round-robin by source is the mockup's own grammar (one source four rows, the next four):
     a reader sees which feeds this desk keeps, never one feed's archive.
     """
+    # The row's own construction lives in `more_row` (one row, one reason): imported here so
+    # that module can name `MoreEntry` without a cycle at import time.
+    from .more_row import row as more_row
+
     mine = sorted(
         (
             candidate
@@ -302,13 +317,17 @@ def _choose(
             break
         candidate = queues[source].pop(0)
         chosen.append(
-            _entry(
+            more_row(
                 plan,
                 facts[candidate.item_id],
-                candidate,
-                label_of[source],
-                style,
+                item_id=candidate.item_id,
+                desk_id=candidate.desk_id,
+                rank=candidate.rank,
+                why=candidate.why,
+                source=label_of[source],
+                style=style,
                 count=len(queues[source]) + 1,
+                cut=(cut_of or {}).get(candidate.item_id),
             )
         )
         per_source[source] = 1
@@ -323,7 +342,17 @@ def _choose(
                 continue
             candidate = queues[source].pop(0)
             chosen.append(
-                _entry(plan, facts[candidate.item_id], candidate, label_of[source], style)
+                more_row(
+                    plan,
+                    facts[candidate.item_id],
+                    item_id=candidate.item_id,
+                    desk_id=candidate.desk_id,
+                    rank=candidate.rank,
+                    why=candidate.why,
+                    source=label_of[source],
+                    style=style,
+                    cut=(cut_of or {}).get(candidate.item_id),
+                )
             )
             per_source[source] = per_source.get(source, 0) + 1
             took = True
@@ -454,60 +483,6 @@ def _cause(source: str, sources: Sequence[str], per_source: Mapping[str, int]) -
     if per_source.get(source, 0) >= PER_SOURCE_CAP:
         return "over_source"
     return "over_page"
-
-
-def _entry(
-    plan: EditorialPlan,
-    item: ItemFacts,
-    candidate: _Held,
-    source: str,
-    style: Style | None,
-    *,
-    count: int | None = None,
-) -> MoreEntry:
-    """One row: the item's own words, its minutes, and the reason it is here.
-
-    `count` is set only for a source whose run is printed as one keyed line (decision 45).
-    The row still belongs to one real item, so the critic can bind it and no synthetic id
-    enters the plan.
-    """
-    length = printed_length(style, plan, item, short=True) if style is not None else Keyed("")
-    if count is not None:
-        words = style.labels.get("more.grouped", "{source} · {count} titles") if style else ""
-        title = words.replace("{source}", source).replace("{count}", str(count))
-        reason = Reason(
-            kind="editor",
-            code="more.grouped_source",
-            params={
-                "item": candidate.item_id,
-                "desk": candidate.desk_id,
-                "source": source or item.source_id,
-                "count": count,
-            },
-        )
-    else:
-        title = item.title
-        reason = Reason(
-            kind="editor",
-            code="more.to_more",
-            params={
-                "item": candidate.item_id,
-                "desk": candidate.desk_id,
-                "source": source or item.source_id,
-                "source_id": item.source_id,
-                "rank": candidate.rank,
-                "why": candidate.why,
-            },
-        )
-    return MoreEntry(
-        item_id=candidate.item_id,
-        desk_id=candidate.desk_id,
-        source_id=item.source_id,
-        title=title,
-        source=source,
-        length=length,
-        reason=reason,
-    )
 
 
 def _held(

@@ -27,7 +27,7 @@
     "continue.on": "Continued on page {n}",
     "continue.from": "Continued from page {n}",
     "rundown.continued": "The rundown, continued",
-    "labels.body_cut.tail": "Printed {printed} of {total} min · the rest in Reader",
+    "labels.body_cut.tail": "Printed {printed} of {total} min · continues in More",
     "pairing.creator": "Also from {creator}",
     "pairing.kind_day": "Also out today",
     "setby.favourites": "Set by: your favourites",
@@ -216,6 +216,7 @@
     "more.thin.note_gap_px": "80",
     "more.monument.words": "minutes kept for later",
     "more.note.spilled_by_desk": "Kept when a desk ran out of room.",
+    "more.note.cut": "A story this paper began · continues in Reader.",
     "more.note.capped_by_front": "Kept when the front ran out of room.",
     "more.note.held_by_fitter": "Kept when the page ran out of room.",
     "more.continuation.lead_max_px": "150",
@@ -272,6 +273,10 @@
       "says": "The article ends at a scored break after {printed} body minutes; the rest stays in Reader.",
       "control": "Articles"
     },
+    "article.cut": {
+      "says": "The paper prints the first {printed_min} of this story's {total_min} minutes; the rest continues in More.",
+      "control": "Articles"
+    },
     "cut.lead_reassigned": {
       "says": "The lead changed after the first cut, from {from} to {to}; the editor recut the affected articles once.",
       "control": "Articles"
@@ -294,6 +299,10 @@
     },
     "layout.cut.shortened": {
       "says": "Fit moved the cut from break {from_break} to the earlier break {to_break}, from {from_words} to {to_words} body words in frame {frame_id}.",
+      "control": "Articles"
+    },
+    "layout.page_cap": {
+      "says": "A desk prints its stories on {cap} pages at most, so this story ends at break {to_break} instead of {from_break} and continues in More.",
       "control": "Articles"
     },
     "layout.cut.no_fit": {

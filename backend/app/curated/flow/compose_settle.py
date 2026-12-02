@@ -16,6 +16,8 @@ from collections.abc import Callable, Mapping
 from types import SimpleNamespace
 from typing import Any, cast
 
+from app.curated.contracts.breaks import state_breaks
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import printed_words_by_item
@@ -62,6 +64,8 @@ def settle_winner(
     stable = 0
     caps: dict[str, int] = dict(cut_ends or {})
     paper = winner.paper
+    #: Each body the page cap moved, and the end it printed before the cap bit.
+    capped: dict[str, int] = {}
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
     if plan.ledger is not None and plan.ledger.numbers:
@@ -113,6 +117,28 @@ def settle_winner(
                 caps = next_caps
                 stable = 0
                 continue
+            if decides:
+                # The desk's page cap is a hard rule, not a score term (rulings D128/D134):
+                # a body that prints past it is cut to the next earlier ending the editor
+                # state, and the settle recomposes. The floor wins: `lower_caps` only ever
+                # lands on a legal ending, so a cap no legal end fits is left as it printed
+                # and stated (`layout.page_cap` with `pages` over `cap`).
+                over = _over_cap(plan, style, paper)
+                if over:
+                    next_caps = cut_trace.lower_caps(
+                        plan,
+                        facts,
+                        style,
+                        caps,
+                        {item: paper.printed_bodies[item] for item in over},
+                        allow_exhausted=True,
+                    )
+                    if next_caps != caps:
+                        for item in over:
+                            capped.setdefault(item, paper.printed_bodies[item].end_block)
+                        caps = next_caps
+                        stable = 0
+                        continue
             # The end the page prints is the promise: the record and the byline both read
             # it. Write that end back before any filling end may be preferred, so a pass
             # can never price a cut the paper did not reach.
@@ -150,6 +176,11 @@ def settle_winner(
         # so a rung it climbed would print a different story on the phone (ruling D134).
         if decides:
             caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
+            # A cut story ends like a chapter, not like a truncation (owner, D138): among the
+            # endings that print inside the cap, the deepest SECTION end wins over the deepest
+            # paragraph, because a section end closes a thought. It runs last, so the fill
+            # ladder cannot trade the whole ending for a fuller page.
+            caps, paper = _section_ends(plan, facts, style, caps, paper, again)
     if plan.ledger is not None and plan.ledger.numbers:
         # A row's length label is a printed atom, but the settled figure can make that
         # label disappear: the first pass prices it, the next paper drops it, and the
@@ -164,7 +195,9 @@ def settle_winner(
             extent = plan.extent.model_copy(update={"read": read})
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
             paper = again(caps)
-    return paper
+    # The cap's decision is stated on the paper the reader gets, after the last recompose:
+    # a reason written before it would be dropped with the paper it described (D128).
+    return _with_cap_findings(plan, style, paper, capped) if capped else paper
 
 
 #: The share of a page's working area a body must fill for the page to earn its place.
@@ -176,6 +209,139 @@ FILL_FLOOR = 0.80
 #: editor's own ending choice states (`flow.main_article.choose_ending`, `target_fill`): a page
 #: over the owner's floor but under this one is a page worth one more measured ending.
 FILL_TARGET = 0.90
+
+
+def _desk_page_cap(plan: EditorialPlan, style: Style, item_id: str) -> int | None:
+    """The pages the item's desk allows one reading piece, or None for no cap.
+
+    The desk owns how long its stories may run (`DeskRecord.page_cap`), so a new desk, or a
+    reader who opens one, states a number and no compose line names it (rulings D128/D131).
+    """
+    reason = plan.desk_reasons.get(item_id)
+    desk_id = str(reason.params.get("desk", "")) if reason is not None else ""
+    row = style.desk_row(desk_id) if desk_id else None
+    return row.page_cap if row is not None else None
+
+
+def _body_pages(paper: PagePlan, item_id: str) -> int:
+    """The pages one body's own paragraphs print on: a continuation is still that story."""
+    return len(
+        {
+            page.n
+            for page in paper.pages
+            for primitive in page.primitives
+            if primitive.item_id == item_id and (primitive.group_id or "").startswith("body:")
+        }
+    )
+
+
+def _over_cap(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[str, ...]:
+    """Bodies printing more pages than their desk allows one story on this frame.
+
+    The cap is counted on the printed plan, never estimated from words: the print frame is the
+    one the edition counts its pages on (rulings D128/D134), and this is the only frame whose
+    settle decides the words.
+    """
+    return tuple(
+        item_id
+        for item_id in paper.printed_bodies
+        if (cap := _desk_page_cap(plan, style, item_id)) is not None
+        and _body_pages(paper, item_id) > cap
+    )
+
+
+def _with_cap_findings(
+    plan: EditorialPlan, style: Style, paper: PagePlan, moved: Mapping[str, int]
+) -> PagePlan:
+    """State the page cap's decision on the plan: which end it moved, and what it reached."""
+    stated: list[Reason] = []
+    for item_id, before in moved.items():
+        body = paper.printed_bodies.get(item_id)
+        cap = _desk_page_cap(plan, style, item_id)
+        if body is None or cap is None:
+            continue
+        reason = plan.desk_reasons.get(item_id)
+        pages = _body_pages(paper, item_id)
+        stated.append(
+            Reason(
+                kind="layout",
+                code="layout.page_cap",
+                params={
+                    "item": item_id,
+                    "desk": str(reason.params.get("desk", "")) if reason is not None else "",
+                    "cap": cap,
+                    "pages": pages,
+                    "from_break": before,
+                    "to_break": body.end_block,
+                    # The reading floor outranks the cap: 1 is the stated conflict.
+                    "over_cap": 1 if pages > cap else 0,
+                },
+            )
+        )
+    if not stated:
+        return paper
+    return paper.model_copy(update={"findings": [*paper.findings, *stated]})
+
+
+#: The break reasons that close a section of the story rather than stop it mid-thought
+#: (`contracts.breaks`: the author's divider, a change of subject, a subhead's first lines).
+SECTION_BREAKS = ("author_divider", "topic_shift", "before_subhead")
+
+
+def _section_end(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    item_id: str,
+    fitted: int,
+) -> int | None:
+    """The deepest section end at or before `fitted`, or None when there is none to prefer.
+
+    Every end before `fitted` prints inside the same cap, so the choice costs no page: it only
+    decides whether the story closes on a whole thought (owner, D138).
+    """
+    feature = next((one for one in plan.features if one.item_id == item_id), None)
+    cut = feature.cut if feature is not None else None
+    if cut is None or not cut.endings:
+        return None
+    section = {
+        break_.after_block
+        for break_ in state_breaks(
+            facts[item_id].body,
+            words_per_minute=style.words_per_minute,
+            topic_shift_min=style.body_cut.topic_shift_min,
+        )
+        if any(reason.code in SECTION_BREAKS for reason in break_.reasons)
+    }
+    ends = [end for end in cut.endings if end <= fitted and end in section]
+    if not ends:
+        return None
+    deepest = max(ends)
+    return deepest if deepest < fitted else None
+
+
+def _section_ends(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    caps: dict[str, int],
+    paper: PagePlan,
+    again: Callable[[Mapping[str, int] | None], PagePlan],
+) -> tuple[dict[str, int], PagePlan]:
+    """Close each capped story on a section end when one prints inside its cap (owner, D138)."""
+    for item_id, body in paper.printed_bodies.items():
+        if _desk_page_cap(plan, style, item_id) is None:
+            continue
+        end = _section_end(plan, facts, style, item_id, body.end_block)
+        if end is None:
+            continue
+        moved = again({**caps, item_id: end})
+        printed = moved.printed_bodies.get(item_id)
+        cap = _desk_page_cap(plan, style, item_id) or 0
+        if printed is None or printed.end_block != end or _body_pages(moved, item_id) > cap:
+            continue
+        caps, paper = {**caps, item_id: end}, moved
+    return caps, paper
 
 
 def _over_patience(plan: EditorialPlan, style: Style, bodies: Mapping[str, Any]) -> tuple[str, ...]:
@@ -306,6 +472,10 @@ def _fill_kept(
     """
     allowed = set(_over_patience(plan, style, before.printed_bodies))
     if set(_over_patience(plan, style, after.printed_bodies)) - allowed:
+        return None
+    # A fuller page is never paid for with a story past its desk's page cap (D128).
+    capped_before = set(_over_cap(plan, style, before))
+    if set(_over_cap(plan, style, after)) - capped_before:
         return None
     earned: list[float] = []
     for item_id, end in moves.items():
