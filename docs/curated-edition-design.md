@@ -947,7 +947,9 @@ list above after the first real mornings. Where they differ, they win.
     desk's `page_cap`). The editor cuts it at a paragraph or section boundary on its second page; it
     ends on its end mark, and More states the cut (`article.cut`, the minutes printed and the minutes
     in full). The cut is chosen on the print frame, and the phone prints the same words. Long reads is
-    a desk the reader turns on; it is off by default, so every article prints in News. A picture's box in a column takes the picture's own aspect, and a subhead keeps with its
+    a desk the reader turns on; it is off by default, so every article prints in News. News prints its
+    strongest articles as reads and the rest as briefs. A weekday paper is about 25 A4 pages with two
+    to six reads; the page budget decides how many, and a story printed as a brief states why. A picture's box in a column takes the picture's own aspect, and a subhead keeps with its
     first lines. A watch desk prints only its own items and never ends in a half-empty text list: its
     count band chooses a form that fills its pages from its own pictures. When an anime has no native
     title, the poster takes the full width. A page's colour reason prints in the colophon, not the
