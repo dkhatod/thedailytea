@@ -43,8 +43,10 @@ from .pick_and_crop import whole_fit
 
 @dataclass(frozen=True)
 class _Slot:
-    """A crop slot's box, as `whole_fit` reads it (a rectangle with a width and a height)."""
+    """A crop slot's box, as `whole_fit` reads it: origin, width and height."""
 
+    x: int
+    y: int
     w: int
     h: int
 
@@ -276,7 +278,7 @@ def _picture(
     from app.curated.contracts.picture_scale import stated
 
     box = (x + (width - drawn_w) // 2, y, drawn_w, height)
-    slot = _Slot(box[2], box[3])
+    slot = _Slot(0, 0, box[2], box[3])
     whole = whole_fit(picture, slot, None)  # type: ignore[arg-type]
     if whole is not None:
         (whole_x, _wy, whole_w, whole_h) = whole.box
