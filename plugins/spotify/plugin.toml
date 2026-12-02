@@ -1,4 +1,4 @@
-# plugins/spotify/plugin.toml: first-party Spotify plugin (docs/adr/0111).
+# plugins/spotify/plugin.toml: first-party Spotify plugin (docs/adr/0118).
 #
 # Reads a connected Spotify account: new releases from the artists the user
 # follows, and new episodes of the podcasts they have saved (`article@1`).

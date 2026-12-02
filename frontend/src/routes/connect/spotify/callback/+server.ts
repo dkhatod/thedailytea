@@ -1,5 +1,5 @@
 /**
- * Where Spotify sends the browser back after sign-in (docs/adr/0111).
+ * Where Spotify sends the browser back after sign-in (docs/adr/0118).
  *
  * This is a plain GET: the address is `<PUBLIC_BASE_URL>/connect/spotify/callback`,
  * and it must match a Redirect URI registered on the Spotify app. It does no

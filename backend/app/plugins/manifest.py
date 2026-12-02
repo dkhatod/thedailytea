@@ -38,7 +38,7 @@ _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
 _VALID_DATA_CLASSES = ("public", "personal")
-# Outside accounts a plugin may ask the host for a token from (docs/adr/0111).
+# Outside accounts a plugin may ask the host for a token from (docs/adr/0118).
 _VALID_AUTH_PROVIDERS = ("spotify",)
 
 

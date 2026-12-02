@@ -190,7 +190,7 @@ async def run_ingest(
 
     A plugin whose manifest declares an `[auth] provider` gets a fresh
     `access_token` for the source's `connection_id`, using the instance's app
-    from `provider_apps` (docs/adr/0111). A refused token gets one retry.
+    from `provider_apps` (docs/adr/0118). A refused token gets one retry.
     """
     sources = SourceRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)

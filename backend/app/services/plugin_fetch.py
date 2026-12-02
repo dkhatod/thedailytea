@@ -3,7 +3,7 @@
 `run_ingest` owns the run row and the item store; this module owns the one
 decision that happens between them: a plugin's `auth_required` with the shared
 401 detail gets exactly one forced refresh and one retry of the same fetch.
-Every other failure returns on the first attempt (docs/adr/0111 item 7).
+Every other failure returns on the first attempt (docs/adr/0118 item 7).
 """
 
 from __future__ import annotations

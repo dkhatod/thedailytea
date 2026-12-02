@@ -1,5 +1,5 @@
 /**
- * The connected-account form actions (docs/adr/0111), mounted by the pages that
+ * The connected-account form actions (docs/adr/0118), mounted by the pages that
  * show a connection card: start a sign-in, disconnect, and add the source a
  * connected account makes. Every one works as a plain form post.
  *

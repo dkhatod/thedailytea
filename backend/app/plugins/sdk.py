@@ -46,7 +46,7 @@ FailureKind = Literal[
     "schema_violation",
 ]
 
-# A 401 detail shared by plugin and host; not a new kind (docs/adr/0111 item 7).
+# A 401 detail shared by plugin and host; not a new kind (docs/adr/0118 item 7).
 REFUSED_401_DETAIL = "http 401: token refused"
 
 _FAILURE_KINDS: tuple[str, ...] = (

@@ -1,5 +1,5 @@
 /**
- * Connected accounts on the sources page (docs/adr/0111): what the Spotify card
+ * Connected accounts on the sources page (docs/adr/0118): what the Spotify card
  * shows for this user, and the plain sentences for the ways a sign-in can end.
  * Pure: the page and the callback route share it, and it is tested on its own.
  */

@@ -1,4 +1,4 @@
-"""Spotify plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0111).
+"""Spotify plugin: first-party, operator-trusted (docs/plugins.md, docs/adr/0118).
 
 Reads one connected Spotify account through Spotify's Web API. The host signs
 the plugin in: `config["access_token"]` is a token for the source's

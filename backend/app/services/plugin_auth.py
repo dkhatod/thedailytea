@@ -1,4 +1,4 @@
-"""Sign a plugin in with its source's connected account, for one fetch (docs/adr/0111).
+"""Sign a plugin in with its source's connected account, for one fetch (docs/adr/0118).
 
 `run_ingest` calls this before the run row is written, for a plugin whose
 manifest has an `[auth] provider`. It is its own module because it is its own
@@ -41,7 +41,7 @@ async def with_access_token(
     The source's `connection_id` is looked up **through its owner**, so a source
     can never borrow someone else's account. The token lives in this call's
     config only: it is not stored, and the plugin never sees the refresh token
-    or the app's secret (docs/adr/0111). A connection that needs signing in
+    or the app's secret (docs/adr/0118). A connection that needs signing in
     again is `auth_required`; the provider being down is `unreachable`.
     `force_refresh` makes one retry take the refresh path even when the stored
     token has not expired.
