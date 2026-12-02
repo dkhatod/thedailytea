@@ -290,6 +290,8 @@ def _spotlight(
         return "picture_refused"
     rest = [one for one in pool if one != first]
     rows: list[Primitive] = []
+    # The stories the rows print beside the spotlight: none until a row grid holds them.
+    kept = 0
     if rest:
         rows_grid = style.body_cut.preview.model_copy(
             update={
@@ -308,6 +310,7 @@ def _spotlight(
         ]
         if rest:
             rows_grid = rows_grid.model_copy(update={"columns": min(rows_grid.columns, len(rest))})
+            kept = rows_grid.columns
             rows = _grid(
                 style,
                 cuts,
@@ -321,7 +324,7 @@ def _spotlight(
             )
     # Only the stories the rows actually print are claimed: the label counts what a reader
     # can find, and a story the grid could not hold stays in More.
-    printed = (first, *rest[: rows_grid.columns if rest else 0])
+    printed = (first, *rest[:kept])
     label = _label(style, len(printed), width)
     parts = label + head + rows
     return BandChoice(

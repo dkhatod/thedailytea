@@ -15,6 +15,7 @@ from app.curated.contracts.style import Frame
 
 from .blocks import Part
 from .columns import Item
+from .draw import Drawn
 from .pick_and_crop import shot_fit
 
 
@@ -158,6 +159,13 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             marks_of=part.marks_of,
             **common,
         )
+    if part.type == "shape":
+        # A block shape's measured marks (`Drawn.shape`, `contracts/block_language`'s
+        # `ShapeGeometry`) are the reader's `shape` primitive (ADR-0122 item 1). Without this
+        # branch the part fell through to the text writer below and printed an empty box: the
+        # language stated a shape and the plan carried none of its geometry.
+        drawn = part.drawn or Drawn()
+        return Primitive(type="shape", role=part.role, shape=list(drawn.shape), **common)
     if part.type == "rows":
         return Primitive(
             type="rows",

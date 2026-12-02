@@ -374,3 +374,26 @@ def test_a_part_that_names_its_edge_says_so_in_the_plan() -> None:
     assert [part.align for part in parts] == ["left", "right"], "the default is the left edge"
     primitives, _ = item_primitives(box_of(parts), x_px=74, top_px=136, w_px=520)
     assert [primitive.align for primitive in primitives] == ["left", "right"]
+
+
+def test_a_shape_part_prints_a_shape_primitive_with_its_marks() -> None:
+    """ADR-0122 item 1: the block language's shape is a plan primitive, not an empty box.
+
+    `blocks.leaf` measured the marks, and the writer had no branch for the part, so it fell
+    through to the text writer: the plan carried a text primitive with no lines where the
+    shape stood. The reader draws a `shape` primitive (`Shape.svelte`), so the geometry the
+    block measured is what the page must get.
+    """
+    from app.curated.contracts.page_draw import ShapeGeometry
+    from app.curated.flow.write import parts_primitives
+
+    ring = ShapeGeometry(kind="circle", cx=60, cy=60, r=60, fill="ink")
+    parts = _parts(
+        Primitive(type="shape", shape=(ring,), aspect=1.0, tone="ink"),
+        w=120,
+    )
+    assert [part.type for part in parts] == ["shape"]
+    written, _depth = parts_primitives(parts, 0, 0, 120)
+    assert written[0].type == "shape"
+    assert [mark.kind for mark in written[0].shape] == ["circle"]
+    assert written[0].shape[0].r == 60

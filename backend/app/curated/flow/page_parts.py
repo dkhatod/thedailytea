@@ -50,7 +50,10 @@ def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Pa
         tone=primitive.tone,
         cut=primitive.cut or "",
         size_px=primitive.size_px or 0,
-        line_px=primitive.line_px or 0,
+        # A line height is a whole pixel on every real plan (a type *size* may be a half, as
+        # the sheet's 10.5 label is, but the height it is set on is not): the same rule
+        # `write._pixel` states for a coordinate.
+        line_px=round(primitive.line_px or 0),
         w_px=primitive.w_px,
         height_px=primitive.h_px,
         caps=primitive.caps,

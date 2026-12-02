@@ -20,7 +20,7 @@ from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from .blocks import Part
 
 #: The kinds of thing a column holds. A gap is space; the rest print.
-Kind = Literal["line", "heading", "quote", "box", "gap"]
+Kind = Literal["line", "heading", "quote", "box", "gap", "block"]
 
 
 @dataclass(frozen=True)

@@ -432,7 +432,7 @@ def _accent(
     item: str | None,
     *,
     knobs: AccentKnobs,
-    **extra: str,
+    **extra: str | float,
 ) -> Accent:
     """One voting picture's two tones, stated with the reason that chose it."""
     palette = facts.palette

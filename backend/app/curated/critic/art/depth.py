@@ -14,7 +14,7 @@ share is the conservative read (it counts the air between letters as covered).
 
 from __future__ import annotations
 
-from app.curated.contracts.page_plan import drawn_box
+from app.curated.contracts.page_plan import Primitive, drawn_box
 
 from ..piece import TITLE_ROLES
 from ..rules.base import Context, RuleRow
@@ -38,7 +38,10 @@ def title_covered(ctx: Context) -> list[RuleRow]:
     rows: list[RuleRow] = []
     limit = ctx.art.title_cover_share
     for page in ctx.plan.pages:
-        figures = [one for one in page.primitives if one.clip is not None and one.z is not None]
+        figures: list[tuple[int, Primitive]] = []
+        for one in page.primitives:
+            if one.clip is not None and one.z is not None:
+                figures.append((one.z, one))
         for title in page.primitives:
             if title.type not in ("text", "rows") or title.role not in TITLE_ROLES:
                 continue
@@ -47,8 +50,8 @@ def title_covered(ctx: Context) -> list[RuleRow]:
             if area <= 0:
                 continue
             covered = 0
-            for figure in figures:
-                if figure.z <= (title.z if title.z is not None else 0):
+            for z, figure in figures:
+                if z <= (title.z if title.z is not None else 0):
                     continue
                 covered += _overlap(box, drawn_box(figure))
             share = min(1.0, covered / area)
