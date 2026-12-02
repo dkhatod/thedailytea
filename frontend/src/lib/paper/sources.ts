@@ -633,6 +633,23 @@ function youTubeUnreachable(detail: string): ErrorNote {
 	return { text: YOUTUBE_DOWN, retries: false };
 }
 
+const SPOTIFY_RECONNECT =
+	'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.';
+const SPOTIFY_NOT_ON_APP =
+	'This Spotify account has not been added to this app yet. Ask whoever runs this instance.';
+
+/**
+ * A Spotify `auth_required` has two remedies (ADR-0111 decision 7): the reader
+ * reconnects a revoked account, but only the operator can add an account that
+ * is not on this app's allowlist.
+ */
+function spotifyAuthRequired(detail: string): ErrorNote {
+	if (/account not allowed for this app/i.test(detail)) {
+		return { text: SPOTIFY_NOT_ON_APP, retries: false };
+	}
+	return { text: SPOTIFY_RECONNECT, retries: false };
+}
+
 /**
  * Where a code means something more specific for one plugin. AniList has no
  * login here (public profiles only, ADR-0045): `auth_required` is a private
@@ -671,8 +688,9 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 	// was disconnected or revoked, or the account is not allowed for this app.
 	spotify: {
 		auth_required: {
-			text: 'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.',
-			retries: false
+			text: SPOTIFY_RECONNECT,
+			retries: false,
+			byDetail: spotifyAuthRequired
 		}
 	}
 };

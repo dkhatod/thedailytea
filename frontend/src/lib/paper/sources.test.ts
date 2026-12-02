@@ -209,6 +209,31 @@ describe('a YouTube source that did not answer', () => {
 	});
 });
 
+describe('a Spotify source that needs a connection', () => {
+	// The plugin gives the same typed code for a revoked token and for an
+	// account outside this app's allowlist. Only the detail says who can fix it.
+	const authRequired = (last_run_error_detail: string) =>
+		errorNote({
+			health: 'failed',
+			last_run_status: 'failed',
+			last_run_error: 'auth_required',
+			last_run_error_detail,
+			plugin_id: 'spotify'
+		});
+
+	it('sends an account outside the app allowlist to the operator (ADR-0111)', () => {
+		expect(authRequired('http 403: account not allowed for this app')).toBe(
+			'This Spotify account has not been added to this app yet. Ask whoever runs this instance.'
+		);
+	});
+
+	it('still asks for Reconnect when the connection was revoked', () => {
+		expect(authRequired('no access token')).toBe(
+			'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.'
+		);
+	});
+});
+
 describe('last successful fetch', () => {
 	it('says Never before the first success', () => {
 		expect(lastSuccessText(null, () => 'x')).toBe('Never');
