@@ -54,7 +54,7 @@
 <svg class="curated-filters" aria-hidden="true" width="0" height="0" focusable="false">
 	<defs>
 		{#each unique as [id, filter] (id)}
-			<filter id={id} color-interpolation-filters="sRGB">
+			<filter id={id} color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
 				{#if filter.kind === 'screentone'}
 					<feColorMatrix
 						in="SourceGraphic"
