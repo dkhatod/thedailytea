@@ -28,7 +28,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.desk_records import DeskRecord
+from app.curated.contracts.desk_records import DeskRecord, FeatureSpec, WallSpec
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Palette
@@ -47,16 +47,16 @@ class Slot:
     first: int
     count: int
     name: str
-    spec: object
+    spec: FeatureSpec | WallSpec
 
 
-def stated_forms(record: DeskRecord) -> list[tuple[str, object]]:
+def stated_forms(record: DeskRecord) -> list[tuple[str, FeatureSpec | WallSpec]]:
     """The forms a desk row states, in the row's own order: `feature` then `wall` today.
 
     The order is the order the paper prints them, so a row that states a feature page prints it
     before the wall that follows it. A new form joins this tuple and nothing else changes.
     """
-    out: list[tuple[str, object]] = []
+    out: list[tuple[str, FeatureSpec | WallSpec]] = []
     if record.feature is not None:
         out.append(("feature", record.feature))
     if record.wall is not None:
@@ -64,7 +64,7 @@ def stated_forms(record: DeskRecord) -> list[tuple[str, object]]:
     return out
 
 
-def pages_of(spec: object) -> int:
+def pages_of(spec: FeatureSpec | WallSpec) -> int:
     """The pages one form asks for: its row's `pages`, one when the row states none."""
     return max(1, int(getattr(spec, "pages", 1) or 1))
 
@@ -93,7 +93,8 @@ def desk_forms(
         anchor = own[-1] if own else _mentions(out, desk)
         if not own and anchor is None:
             continue
-        template = out[own[0]] if own else out[anchor]
+        start = own[0] if own else int(anchor or 0)
+        template = out[start]
         look = style.look(record.look) if record.look is not None else None
         palette = palette_for_look(style, look) if look is not None else template.palette
         section = record.section or template.section or desk.format
@@ -104,7 +105,7 @@ def desk_forms(
             record,
             findings,
             desk_id=desk.desk_id,
-            anchor=anchor if anchor is not None else 0,
+            anchor=start,
             palette=palette,
             section=section,
         )
@@ -195,7 +196,7 @@ def _renumber(pages: Sequence[Page]) -> list[Page]:
 def _budgeted(
     pages: Sequence[Page],
     own: Sequence[int],
-    forms: Sequence[tuple[str, object]],
+    forms: Sequence[tuple[str, FeatureSpec | WallSpec]],
     record: DeskRecord,
     findings: list[Reason],
     *,
@@ -285,7 +286,7 @@ def _draw(
                 for one in page.primitives
                 if one.role in FURNITURE and not (one.item_id and one.item_id in desk.item_ids)
             ]
-            if slot.name == "feature":
+            if slot.name == "feature" and isinstance(slot.spec, FeatureSpec):
                 drawn = feature_page(
                     style,
                     facts,
@@ -298,7 +299,7 @@ def _draw(
                 printed = drawn.primitives
                 feature = drawn.chosen or feature
                 findings.extend(drawn.reasons)
-            elif slot.name == "wall":
+            elif slot.name == "wall" and isinstance(slot.spec, WallSpec):
                 tape = [one for one in desk.item_ids if one != feature]
                 drawn_wall = draw_wall(
                     style,

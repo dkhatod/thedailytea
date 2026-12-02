@@ -67,5 +67,7 @@ def _edge_word(style: Style, item: ItemFacts, number: str, *, select: bool, widt
 def _one_line(style: Style, text: str, width: int) -> bool:
     """Whether the edge print's words break on one line at the frame's own measure."""
     spec = style.types["more-source"]
-    lines = _lines(text, width, spec.size_px or 12, spec.cut, spec.tracking_px or 0.0, limit=1)
+    size = getattr(spec, "size_px", None) or 12
+    tracking = getattr(spec, "tracking_px", None) or 0.0
+    lines = _lines(text, width, size, spec.cut, tracking, limit=1)
     return bool(lines) and lines[0].text.strip() == " ".join(text.split())

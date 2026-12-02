@@ -169,6 +169,8 @@ def feature_page(
             )
     out: list[Primitive] = []
     picture = chosen.picture
+    if picture is None:  # chosen is always a pictured item; the guard keeps the type honest
+        return Feature(reasons=reasons)
     capacity = of(picture).capacity
     native = capacity.px_w or width
     native_h = capacity.px_h or round(native * 9 / 16)

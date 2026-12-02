@@ -105,7 +105,7 @@ def still_of(item: ItemFacts, *, margin: float = 0.12) -> Still | None:
     trust = subject_trust(picture)
     lettering = bool(mattering(picture))
     return Still(
-        url=picture.url,
+        url=picture.url or "",
         native_px=native,
         sharpness=capacity.sharpness,
         focus=focus,
