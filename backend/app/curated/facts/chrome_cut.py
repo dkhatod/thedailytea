@@ -10,6 +10,8 @@ writer's sentences with it.
 
 This module asks the same vocabulary of smaller pieces, and answers what to keep:
 
+- **a link row** — the page's control bar after a sentence, or a page that is only the
+  row (`chrome_vocab.row_span`);
 - **an edge run** — the first or last two to sixteen words that are page controls, when a
   sentence follows or precedes them (`_edge_run`);
 - **a sentence** — a whole sentence that is the page's or the publisher's plug, when the
@@ -37,6 +39,7 @@ from .body_chrome import (
     _ui_phrase_line,
     page_chrome,
 )
+from .chrome_vocab import row_span
 from .clean import install_line, promotion_kind
 from .frame_signals import credit_only
 
@@ -159,8 +162,24 @@ def _repeats(text: str) -> bool:
 
 
 def _cut_once(text: str) -> tuple[str, str] | None:
-    """One cut: an edge control run, a page sentence, or a sentence the page printed twice."""
-    return _edge_run(text) or _page_sentence(text) or _doubled(text)
+    """One cut: a link row, an edge control run, a page sentence, or a doubled sentence."""
+    return _link_row(text) or _edge_run(text) or _page_sentence(text) or _doubled(text)
+
+
+def _link_row(text: str) -> tuple[str, str] | None:
+    """The text without the link row it ends with, and that row.
+
+    A paragraph may end in the page's own control bar after the writer's sentence
+    (`… on your own server. Try the demo · Install · Docs · Website`). The row is the
+    page's; the sentence is the writer's, and it stays. A paragraph that is only the row
+    has no sentence to keep: `chrome_vocab.row_span` starts it at zero and this cut
+    declines, leaving the whole block to `body_chrome.page_chrome`.
+    """
+    span = row_span(text)
+    if span is None or span[0] == 0:
+        return None
+    start = span[0]
+    return text[:start].rstrip(), text[start:]
 
 
 def _edge_run(text: str) -> tuple[str, str] | None:

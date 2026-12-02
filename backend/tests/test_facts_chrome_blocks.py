@@ -591,3 +591,73 @@ def test_a_page_pointer_names_its_place_with_a_word_of_place() -> None:
         "Read more here.",
     ):
         assert _printed_paragraphs([_paragraph(line)]) == []
+
+
+# --- a source's link row and its address (FX4) -----------------------------------
+#
+# The rows below are copied verbatim from the Show HN: OpenTodo story's stored body
+# (`harness-local/corpus/measured/day-2026-11-28.json`, item 141e0c72-2171-41ce-af3a-3f6bd9df3c67):
+# the page prints its control bar and its addresses as paragraphs of their own, and the story's
+# own sentences must survive them.
+
+ROW = "Try the demo · Install · Docs · Website"
+ADDRESSES = ("docs/openapi.json", "open-todo.app", "/api/v1/openapi.json")
+SENTENCE = (
+    "OpenTodo is a free, open-source to-do app you run on your own server or have hosted for you."
+)
+WELDED_ROW = f"{SENTENCE} {ROW}"
+
+
+@pytest.mark.parametrize("row", (ROW, *ADDRESSES))
+def test_a_source_s_link_row_is_not_prose(row: str) -> None:
+    """The page's control bar and its addresses are furniture, not the writer's words."""
+    assert page_chrome(row) is True
+
+
+def test_a_sentence_before_a_link_row_keeps_its_words() -> None:
+    """The row goes; the sentence the page welded it to is the writer's, and it stays."""
+    printed = _printed_paragraphs([_paragraph(WELDED_ROW)])
+    assert printed == [SENTENCE]
+    assert cleaned([_paragraph(WELDED_ROW)]).edits == (("chrome", ROW),)
+
+
+@pytest.mark.parametrize("row", (ROW, *ADDRESSES))
+def test_a_row_carried_whole_prints_nothing(row: str) -> None:
+    assert _printed_paragraphs([_paragraph(row)]) == []
+
+
+def test_a_writer_s_sentence_that_names_an_address_keeps_its_words() -> None:
+    """An address inside a sentence is the writer's: only a paragraph that *is* one is cut."""
+    for line in (
+        "Every server describes its API at docs/openapi.json (OpenAPI 3.1, from the code).",
+        "The same pages are in docs/openapi.json, an asset of every release.",
+    ):
+        assert page_chrome(line) is False, line
+        assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_writer_s_list_of_places_to_run_it_is_kept() -> None:
+    """A list the writer built is not a control bar: every part has to be a known label."""
+    line = (
+        "Ways to run it: PikaPods (hosted, no server needed) · Docker · Umbrel (coming soon) · "
+        "Unraid · Home Assistant · Kubernetes (Helm) · Single binary"
+    )
+    assert page_chrome(line) is False
+    assert _printed_paragraphs([_paragraph(line)]) == [line]
+
+
+def test_a_row_never_opens_inside_a_sentence() -> None:
+    """A row is cut at a sentence's edge: a bar of labels mid-sentence is the writer's."""
+    line = "The bar reads Install · Docs · Website and nothing else on the page."
+    assert page_chrome(line) is False
+
+
+def test_a_row_is_read_from_the_data_file() -> None:
+    """One vocabulary, in a file: the same row with a label the table does not name stays."""
+    from app.curated.contracts.chrome_labels import ChromeLabels
+    from app.curated.facts.chrome_vocab import load_labels, row_span
+
+    table = load_labels()
+    assert row_span(ROW, table) == (0, len(ROW))
+    narrower = ChromeLabels.model_validate({**table.model_dump(), "labels": ("install", "docs")})
+    assert row_span(ROW, narrower) is None

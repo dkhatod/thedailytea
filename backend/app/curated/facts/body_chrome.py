@@ -7,7 +7,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from .chrome_vocab import FEED_CHROME_PHRASES, UI_PHRASES
+from .chrome_vocab import FEED_CHROME_PHRASES, UI_PHRASES, row_span
 from .pointer_line import pointer_line
 
 # --- the page's own furniture, on a body that still carries it -------------------
@@ -113,6 +113,8 @@ def page_chrome(text: str) -> bool:
     if any(phrase in low for phrase in FEED_CHROME_PHRASES) or _ui_phrase_line(flat, low):
         return True
     if pointer_line(flat):
+        return True
+    if row_span(flat) is not None:
         return True
     if any(phrase in low for phrase in RIGHTS_PHRASES):
         return True
