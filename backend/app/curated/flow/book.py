@@ -443,12 +443,16 @@ def _compose_at(
     # More is the last page: it reads the counts the fronts returned after the pour and names
     # the strongest leftovers the paper did not print. Nothing here mutates the plan.
     spilled = spilled_from(built)
+    # Which stories poured a body on these pages: the one authority a cut's continuation row
+    # needs (a story printed as a brief row was never cut, ruling D149).
+    bodies = cut_trace.records(plan, facts, style, frame.frame_id, [*front, *body])
     owed = collect_more(
         plan,
         facts,
         plan.ledger,
         printed=printed_ids(*front, *body),
         spilled=spilled,
+        bodies=frozenset(bodies),
         frame_id=frame.frame_id,
         style=style,
         stories=getattr(plan, "stories", ()),

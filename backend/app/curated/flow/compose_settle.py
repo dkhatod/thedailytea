@@ -12,7 +12,7 @@ the whole walk again (measured: 86% of an edition's compositions, up to twelve p
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -125,14 +125,7 @@ def settle_winner(
                 # and stated (`layout.page_cap` with `pages` over `cap`).
                 over = _over_cap(plan, style, paper)
                 if over:
-                    next_caps = cut_trace.lower_caps(
-                        plan,
-                        facts,
-                        style,
-                        caps,
-                        {item: paper.printed_bodies[item] for item in over},
-                        allow_exhausted=True,
-                    )
+                    next_caps = _lower_to_paragraphs(plan, facts, style, caps, over, paper)
                     if next_caps != caps:
                         for item in over:
                             capped.setdefault(item, paper.printed_bodies[item].end_block)
@@ -209,6 +202,57 @@ FILL_FLOOR = 0.80
 #: editor's own ending choice states (`flow.main_article.choose_ending`, `target_fill`): a page
 #: over the owner's floor but under this one is a page worth one more measured ending.
 FILL_TARGET = 0.90
+
+
+def _paragraph_ends(
+    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style, item_id: str
+) -> tuple[int, ...]:
+    """Every paragraph end that closes a whole thought, in body order (owner, D149).
+
+    A capped read may end at ANY paragraph the author closed — not only the editor's ordered
+    endings and not only a section end — because page 2 wants the fullest whole thought it can
+    hold. `state_breaks` is the one scorer: a break that ends a thought, stands before a subhead
+    or at the author's divider scores highest, and this reader keeps every one of them.
+    """
+    return tuple(
+        break_.after_block
+        for break_ in state_breaks(
+            facts[item_id].body,
+            words_per_minute=style.words_per_minute,
+            topic_shift_min=style.body_cut.topic_shift_min,
+        )
+    )
+
+
+def _lower_to_paragraphs(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    caps: Mapping[str, int],
+    over: Sequence[str],
+    paper: PagePlan,
+) -> dict[str, int]:
+    """Move each over-cap body one paragraph end earlier, never past the editor's window.
+
+    The move is the smallest one that can bring the body inside its cap, so the last page keeps
+    the fullest whole thought it may: the deepest paragraph end below the printed one (D149).
+    """
+    out = dict(caps)
+    for item_id in over:
+        printed = paper.printed_bodies[item_id].end_block
+        feature = next(one for one in plan.features if one.item_id == item_id)
+        cut = feature.cut
+        editor_end = (cut.end_block if cut is not None else None) or printed
+        floor = cut.start_block if cut is not None else 0
+        legal = [
+            end
+            for end in _paragraph_ends(plan, facts, style, item_id)
+            if floor <= end <= editor_end
+        ]
+        earlier = [end for end in legal if end < printed]
+        if earlier:
+            out[item_id] = max(earlier)
+    return out
 
 
 def _desk_page_cap(plan: EditorialPlan, style: Style, item_id: str) -> int | None:
@@ -320,6 +364,33 @@ def _section_end(
     return deepest if deepest < fitted else None
 
 
+#: How much of page 2 a section end may cost before the fuller paragraph end wins: three lines
+#: of the frame's own type (owner, D149: "prefer a section end only when it fills within a few
+#: lines of that").
+FEW_LINES = 3
+
+
+def _fill_share(paper: PagePlan, style: Style, item_id: str) -> float:
+    """How much of its page a body's last page fills: the number the fill ladder measures."""
+    body = paper.printed_bodies.get(item_id)
+    page = _last_body_page(paper, item_id)
+    frame = (
+        next((one for one in style.frames if one.frame_id == body.frame_id), None) if body else None
+    )
+    if page is None or frame is None:
+        return 0.0
+    return _fill(page, frame, item_id)
+
+
+def _lines_share(style: Style, frame_id: str) -> float:
+    """Three lines of this frame's type, as a share of a page's working height."""
+    frame = next((one for one in style.frames if one.frame_id == frame_id), None)
+    if frame is None:
+        return 0.05
+    working = max(1, frame.height_px - frame.margin_top_px - frame.margin_bottom_px)
+    return FEW_LINES * frame.line_px / working
+
+
 def _section_ends(
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
@@ -328,7 +399,11 @@ def _section_ends(
     paper: PagePlan,
     again: Callable[[Mapping[str, int] | None], PagePlan],
 ) -> tuple[dict[str, int], PagePlan]:
-    """Close each capped story on a section end when one prints inside its cap (owner, D138)."""
+    """Close each capped story on a section end when it costs no page (owner, D138/D149).
+
+    `_lower_to_paragraphs` already leaves the fullest whole thought that fits the cap; a section
+    end is a better CLOSE, so it is taken only when page 2 loses no more than a few lines for it.
+    """
     for item_id, body in paper.printed_bodies.items():
         if _desk_page_cap(plan, style, item_id) is None:
             continue
@@ -339,6 +414,10 @@ def _section_ends(
         printed = moved.printed_bodies.get(item_id)
         cap = _desk_page_cap(plan, style, item_id) or 0
         if printed is None or printed.end_block != end or _body_pages(moved, item_id) > cap:
+            continue
+        before = _fill_share(paper, style, item_id)
+        after = _fill_share(moved, style, item_id)
+        if before - after > _lines_share(style, body.frame_id):
             continue
         caps, paper = {**caps, item_id: end}, moved
     return caps, paper
