@@ -943,10 +943,11 @@ list above after the first real mornings. Where they differ, they win.
     that keeps its subject), never the whole picture forced to the page's width. A drop cap takes its
     own lines and is sized from the face's capital height. A picture whose words are its subject
     keeps its words: it prints whole, in its own rectangle, and the spare is stated as designed air.
-  - *The owner's late answers (1 December).* A News article prints on at most two pages. The editor
-    cuts it at a paragraph or section boundary on its second page; it ends on its end mark, and More
-    states the cut (`article.cut`, the minutes printed and the minutes in full). Long reads keep their
-    length. A picture's box in a column takes the picture's own aspect, and a subhead keeps with its
+  - *The owner's late answers (1 December).* A News article prints on at most two pages (the
+    desk's `page_cap`). The editor cuts it at a paragraph or section boundary on its second page; it
+    ends on its end mark, and More states the cut (`article.cut`, the minutes printed and the minutes
+    in full). The cut is chosen on the print frame, and the phone prints the same words. Long reads is
+    a desk the reader turns on; it is off by default, so every article prints in News. A picture's box in a column takes the picture's own aspect, and a subhead keeps with its
     first lines. A watch desk prints only its own items and never ends in a half-empty text list: its
     count band chooses a form that fills its pages from its own pictures. When an anime has no native
     title, the poster takes the full width. A page's colour reason prints in the colophon, not the
