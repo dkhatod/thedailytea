@@ -1,0 +1,25 @@
+# What a `git coworktree add` worktree needs before it can run the gate.
+#
+# Run the command FROM the worktree whose files you want to share (TOOLBOX.md): the entries
+# below are taken from THAT worktree, so a worktree made from the main checkout gets main's
+# `.env` and main's dependencies, and one made from a lane gets the lane's.
+#
+# The gate (`make verify-fast`, `make verify-docs`, `make verify-full`) needs three things
+# that git does not carry:
+#   - `.env` — the database URLs, `SECRETS_KEY`, ports and plugin directory the app reads.
+#   - `frontend/node_modules/` — `npm run check` (svelte-check) and Vitest run from it. It is
+#     ~193 MB and re-installing it costs minutes, so it is copied (copy-on-write on APFS)
+#     rather than rebuilt.
+#   - `harness-local/` — the corpus, the picture/compose cache, the review bundles and this
+#     agent workflow directory. Every probe, every `scripts/page_png.py` day and every
+#     evidence path lives under it.
+#
+# `.venv` is deliberately ABSENT: a virtualenv stores absolute paths, so a copied one points
+# at the worktree it came from. Let `uv run` create it (about two seconds from the local
+# wheel cache). Never add `.venv` here.
+.env
+frontend/node_modules/
+harness-local/corpus
+harness-local/review
+harness-local/cache
+harness-local/agent-workflow
