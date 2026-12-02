@@ -963,6 +963,13 @@ list above after the first real mornings. Where they differ, they win.
     No screen prints below a legibility floor; a video under it goes to a strip of short clips with a
     stated reason. The wall is one general form (a wall sized by a fact) that other desks reuse with
     data only. The proof sheet stays as a candidate form for later film work.
+  - *A read's last page (owner, 2 December).* Another story may join the foot of a read's last page, as
+    the "Also in" band of `mockups/curated-edition/mixed.html`: below the end mark, a rule and a kicker,
+    then one to three stories of the same desk, each with its headline, a blurb from its own standfirst,
+    and its source and minutes. It is structured and not overdone: one band per read, last page only,
+    every story with a real blurb, a height ceiling, and each story printed once. The band and the
+    article's own picture and pull quote are offers to one page-end negotiation (ADR-0121); briefs
+    print in these bands before they take a page of their own. `art-direction.md` §9 states the rule.
   - *Extensibility is the backbone (owner, 1 December).* Every change to a form, a style or a contract
     ships a test that changes only data and shows the paper follows, and a test where a second desk or
     source uses the same form with data only. A shape the engine finds hard to draw is recorded as a gap, never worked around.
