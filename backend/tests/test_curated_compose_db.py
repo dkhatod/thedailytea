@@ -10,9 +10,8 @@ a refusal fails the job with a structured reason instead of falling back to lega
 
 from __future__ import annotations
 
-import re
-
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime

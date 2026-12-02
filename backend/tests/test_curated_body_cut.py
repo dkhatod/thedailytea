@@ -21,12 +21,12 @@ from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber, Preset
 from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.page_plan import Primitive
+from app.curated.editor.cut import choose_cut
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import state_breaks
 from app.curated.flow import cut_trace
 from app.curated.styles import load_style
 from app.services.curated_compose import CuratedFailure
-from app.curated.editor.cut import choose_cut
 from tests.curated_editor_fixtures import edit, edition, make_plan
 
 #: The retired 4-6 minute window, kept only for tests of the historical boundary.
