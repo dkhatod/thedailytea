@@ -3,12 +3,10 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import date, datetime, timedelta
 
 from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
-from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import (
     ALSO_PRINT_LIMIT,
     Counts,
@@ -20,12 +18,12 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.form_route import stated_instant
 from app.curated.contracts.minutes import floor_quarter, printed_words
 from app.curated.contracts.style import Style
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
+from .desk_listing import listing_rows, listing_spec, untimed_listings, with_listing
 from .desks import desk_for
 from .ledger import build as build_ledger
 from .ledger import room_shares, room_weights
@@ -48,116 +46,6 @@ from .types import EditError, Edition, Placement
 
 #: The seat ledger's reserved row price; not a desk, never printed as a room share.
 ROW_RESERVE = "_printed_rows"
-
-
-def listing_rows(
-    style: Style,
-    edition: Edition,
-    *,
-    pool: Sequence[ItemFacts],
-    membership: Mapping[str, str],
-    desk_ids: Sequence[str],
-    desk_meta: Mapping[str, tuple[str, str]],
-) -> dict[str, list[str]]:
-    """The items each listing desk prints, in the order its group fact gives them.
-
-    A format that states `listing_days` prints a listing of its own: its desk's claimed items
-    whose group fact falls from the edition's day to that many days after it, on the clock the
-    source states. A listing spends no reading minutes and is not a rundown row, so neither the
-    selector nor the rundown cap chooses it (`capped_rows` sends a day of 60 events to More).
-    An item outside the window, or one that states no time at all, stays in More: the reader
-    still meets it, and the desk's reason states how many did.
-
-    The answer holds only the desks that print a listing, and only when they have rows.
-    """
-    out: dict[str, list[str]] = {}
-    for desk, (_name, fmt) in desk_meta.items():
-        if desk not in desk_ids:
-            continue
-        spec: FormatSpec | None = style.formats.get(fmt)
-        if spec is None or spec.listing_days is None or spec.group_by is None:
-            continue
-        first, after = _listing_window(edition.date, spec.listing_days)
-        timed: list[tuple[datetime, str]] = []
-        for item in pool:
-            if membership.get(item.item_id) != desk:
-                continue
-            moment = stated_instant(spec.group_by, item)
-            if moment is None or not first <= moment.date() < after:
-                continue
-            if _states_no_clock(moment):
-                # The source stated a day and no clock, and its midnight is not a time the
-                # reader can stand in a queue: the listing keeps its line in More instead of
-                # printing "00:00 FAQs" as if a room opened then (1 Dec, Royal Albert Hall).
-                continue
-            timed.append((moment, item.item_id))
-        if timed:
-            timed.sort()
-            out[desk] = [item_id for _moment, item_id in timed]
-    return out
-
-
-def _states_no_clock(moment: datetime) -> bool:
-    """Whether a listing's own clock reads midnight, which is how a date-only listing arrives."""
-    return moment.hour == 0 and moment.minute == 0
-
-
-def untimed_listings(spec: FormatSpec, items: Sequence[ItemFacts]) -> int:
-    """How many of one desk's listings state a day and no clock, so the desk can say so."""
-    if spec.group_by is None:
-        return 0
-    return sum(
-        1
-        for item in items
-        if (moment := stated_instant(spec.group_by, item)) is not None and _states_no_clock(moment)
-    )
-
-
-def _listing_spec(style: Style, meta: tuple[str, str]) -> FormatSpec | None:
-    """The format row a desk prints in, when that format prints a listing of its own."""
-    spec = style.formats.get(meta[1])
-    return spec if spec is not None and spec.listing_days is not None else None
-
-
-def _with_listing(
-    groups: Sequence[RundownGroup],
-    full: Sequence[RundownGroup],
-    listed: Sequence[str],
-) -> list[RundownGroup]:
-    """The rundown with a listing desk's own rows added back to the group their kind reads in.
-
-    The cap cut them (an event earns no reading weight), and the desk prints them in the order
-    its group fact gives, so their place in the rundown's own order costs the page nothing. The
-    plan then states what the paper prints, in the one place it states its rows.
-    """
-    if not listed:
-        return list(groups)
-    place = {item_id: group.group_id for group in full for item_id in group.item_ids}
-    # A listing the cap already kept is a row twice if it is added again: the desk prints it
-    # either way, and the plan states an item once (`EditorialPlan` refuses a double print).
-    kept = {item_id for group in groups for item_id in group.item_ids}
-    added: dict[str, list[str]] = defaultdict(list)
-    for item_id in listed:
-        group_id = place.get(item_id)
-        if group_id is not None and item_id not in kept:
-            added[group_id].append(item_id)
-    out = [
-        RundownGroup(
-            group_id=group.group_id,
-            item_ids=[*group.item_ids, *added.pop(group.group_id, [])],
-            features=list(group.features),
-        )
-        for group in groups
-    ]
-    out.extend(
-        RundownGroup(group_id=group_id, item_ids=ids) for group_id, ids in added.items() if ids
-    )
-    return out
-
-
-def _listing_window(day: date, days: int) -> tuple[date, date]:
-    """The days a listing reaches: the edition's own day, and the day it stops before."""
-    return day, day + timedelta(days=days)
 
 
 def _best_offer(offers: Sequence[tuple[str, Placement]]) -> tuple[str, Placement]:
@@ -472,14 +360,14 @@ def make_desk_plan(
         desk_meta=desk_meta,
     )
     listed = [item_id for ids in listing.values() for item_id in ids]
-    groups = _with_listing(groups, full, listed)
+    groups = with_listing(groups, full, listed)
     # A listing desk prints the dates its window holds and no others: an event before the
     # edition's day, one past the window, or one that states no time at all is a line in More,
     # where the reader still meets it. Without this, a quiet day lets the rundown keep a past
     # event and the agenda prints it under a day head of its own.
     listed_ids = set(listed)
     listing_desks = {
-        desk for desk, meta in desk_meta.items() if _listing_spec(style, meta) is not None
+        desk for desk, meta in desk_meta.items() if listing_spec(style, meta) is not None
     }
     stray = [
         item_id
@@ -617,7 +505,7 @@ def make_desk_plan(
             )
         if empty:
             reasons.append(Reason(kind="desk", code=empty))
-        if spec := _listing_spec(style, desk_meta[desk]):
+        if spec := listing_spec(style, desk_meta[desk]):
             # A listing states the window it reached and how much of the desk's own material
             # stands inside it; what did not stays in More, where the reader still meets it.
             claimed = sum(1 for item in edition.pool if membership.get(item.item_id) == desk)
