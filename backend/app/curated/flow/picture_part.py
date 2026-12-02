@@ -64,6 +64,12 @@ def picture_part(
         # fixture cover's placeholder). A frame that never fills is worse than the space: a
         # box drawn empty is a defect (plan §8.0, the owner's rule).
         return None
+    # The row's own focal wins over the scope's: a plate that states where its window sits is
+    # drawing THAT window, and every decision below (the whole-fit law, the crop, the clip's
+    # mask) must read the same one. Before this, a stated focal reached the reader's
+    # `object-position` only, so the composer still judged a centred crop and printed a
+    # whole-fit picture the designer had already placed (FD1b, the atelier's break-out).
+    focal = primitive.picture_focal if primitive.picture_focal is not None else ctx.focal
     shrink = shrink_for(style, primitive, picture)
     # The box is solved against the largest size the picture offers, then the smallest rendition
     # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps
@@ -120,12 +126,12 @@ def picture_part(
         most,
         Box(0, 0, width, height),
         picture_scale(style, primitive, most, width, height),
-        ctx.focal,
+        focal,
     )
     # The rendition must hold the SHOT the page prints, not the whole frame it happens to be
     # (D160): a 400 px box cut from a tenth of the still needs 4 000 px of file, and a whole fit
     # shows the frame's content. The window is in the picture's frame shares either way.
-    window = frame_share(most) if held.fit == "whole" else visible_share(most, slot, ctx.focal)
+    window = frame_share(most) if held.fit == "whole" else visible_share(most, slot, focal)
     density = style.picture_density
     picture = smallest_that_holds(picture, (slot.w, slot.h), window, density)
     shrink = shrink_for(style, primitive, picture)
@@ -164,7 +170,7 @@ def picture_part(
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
         picture=picture,
-        focal=ctx.focal,
+        focal=focal,
         anchor=primitive.picture_anchor,
         grow_to_px=grow_to(style, primitive, picture, width, shrink),
         picture_scale=scale,

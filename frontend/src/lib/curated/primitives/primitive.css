@@ -124,6 +124,14 @@
 		font-size: 10px;
 		line-height: 12px;
 	}
+	/* A shape is drawn AT its stated box, like every other primitive: it is an inline `<svg>`
+	   whose own width and height are the box's, and `Shape.svelte` states `left`/`top` from the
+	   plan. Without this it flowed with the page's text and a designer's rule landed at the
+	   page's origin (FD1b, the atelier's episode box). */
+	.curated-shape {
+		position: absolute;
+		overflow: visible;
+	}
 	/* The plan states the box; the picture covers it and never moves it (§5a). */
 	/* A plane picture dissolves at one edge; the crossing numeral is the page's
 	   only hard edge (method §13). Masks need no image bytes or new primitive. */

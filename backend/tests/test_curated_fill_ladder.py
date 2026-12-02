@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.curated.flow import compose_settle
+from app.curated.flow.choices import Candidate, Composed
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -86,6 +87,11 @@ def _paper(end: int, words: int, *runs: tuple[int, float]) -> Any:
 
 #: The paper the editor's own prediction lands on: end 13 over four pages, and a last page
 #: with 50 % of its area inked — the shape the 1 December 2026 phone lead printed.
+def _composes_short(plan: Any, settled: bool, caps: Any, variants: Any) -> Composed:
+    """The settle's whole-walk fallback: this fixture's own paper, as the walk would return it."""
+    return Composed(paper=SHORT, candidate=None, step=0.0)
+
+
 SHORT = _paper(13, 600, (1, 0.95), (2, 0.95), (3, 0.95), (4, 0.50))
 
 #: The end that leaves the last page at its foot: 95 % of the working area.
@@ -171,8 +177,12 @@ def test_the_ladder_runs_on_the_settled_paper_and_fills_it(monkeypatch: Any) -> 
         variants=(),
         facts=_facts(plan),
         style=STYLE,
-        winner=SimpleNamespace(candidate=object(), paper=SHORT),
-        compose=lambda *_a, **_k: None,
+        winner=Composed(
+            paper=SHORT,
+            candidate=Candidate(arrangements={}, templates={}, crowns={}, plan=plan),
+            step=0.0,
+        ),
+        compose=_composes_short,
         pinned=lambda _plan, _winner, caps: script.again(caps),
     )
     assert measured, "the ladder never measured a paper"

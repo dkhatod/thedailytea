@@ -85,7 +85,30 @@ def _style_with(definition: dict[str, Any]) -> Style:
             **document["effect_recipes"],
             **definition["effect_recipes"],
         }
+    if definition.get("types"):
+        _pour_types(document, definition["types"])
     return Style.model_validate(document)
+
+
+def _pour_types(document: dict[str, Any], rows: dict[str, Any]) -> None:
+    """A definition's own type roles, poured where the token sheet puts them.
+
+    The sheet owns every role (`tokens.sheet_for`): `document["types"]` is the a4 set, and every
+    other frame carries its own under `frame["type_scale"]["roles"]`. A definition states a
+    role flat (every frame the same) or per frame, exactly as `tokens.json` does, and this is the
+    one place that knows the difference. A page's display size is therefore a row, never a
+    constant in the reader.
+    """
+    for name, row in rows.items():
+        framed = "cut" in row and isinstance(row.get("cut"), str)
+        a4 = {**row["a4"], "cut": row["cut"]} if framed else row
+        document["types"][name] = a4
+        for frame in document.get("frames", []):
+            roles = (frame.get("type_scale") or {}).get("roles")
+            if roles is None:
+                continue
+            own = row.get(frame["frame_id"]) if framed else None
+            roles[name] = {**own, "cut": row["cut"]} if own is not None else a4
 
 
 def _item(definition: dict[str, Any], pool: list[ItemFacts]) -> ItemFacts:

@@ -17,6 +17,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import chord_for
 from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.page_plan import Primitive as PagePrimitive
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
 from app.curated.dev.review import one_day_edition
@@ -61,7 +62,7 @@ def test_the_house_night_is_a_knob_and_moves_the_colour_field() -> None:
     slab = Primitive(type="rule", effects=("field.from_palette",), group="sky:")
     artless = _entry().model_copy(update={"colour": None})
 
-    def ground(style: Style) -> Primitive:
+    def ground(style: Style) -> PagePrimitive:
         return compile_effects(
             slab,
             _part("ground"),

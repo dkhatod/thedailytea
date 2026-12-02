@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.blocks import without_edge_dividers
 from app.curated.contracts.common import Reason
 from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.facts import ItemFacts
@@ -181,7 +182,11 @@ def own_picture(
     item = facts.get(story)
     if item is None:
         return None
-    rest = item.body[printed_end + 1 :]
+    # The read's own tail is a body derived from facts, so it keeps the body's edge rule
+    # (`contracts.blocks`): the cut may leave an author's break at the head of the tail, and a
+    # break at a column edge separates nothing. The same list is what `body_items` walks and
+    # what `block_index` indexes, so an index can never point at another block.
+    rest = tuple(without_edge_dividers(item.body[printed_end + 1 :]))
     if not rest:
         return None
     tail = item.model_copy(update={"body": rest})

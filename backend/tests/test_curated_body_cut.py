@@ -21,6 +21,7 @@ from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber, Preset
 from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.page_plan import Primitive
+from app.curated.editor.cut import choose_cut
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import state_breaks
 from app.curated.flow import cut_trace
@@ -561,3 +562,22 @@ def test_the_real_twin_has_a_window_break(twins: dict[str, ItemFacts]) -> None:
     window = [break_ for break_ in breaks if 952 <= break_.words_before <= 1428]
     assert len(window) == 11
     assert max(window, key=lambda b: (b.score, b.after_block)).after_block == 25
+
+
+def test_a_full_cut_keeps_its_blocks_and_indices_equal_past_head_chrome() -> None:
+    """A full cut's block prefix starts at its legal start, so blocks and indices agree.
+
+    The chrome a newsletter leaves at the head (a username list, a TL;DR) is not the story;
+    `legal_start` skips it. The full cut must carry the same prefix on both sides, or the
+    `BodyCut` validator refuses the whole edition before a page exists.
+    """
+    from tests.curated_editor_fixtures import facts
+
+    item = facts("chrome", kind="article", words=120, minutes=1)
+    chrome = BodyBlock(kind="paragraph", text="username list", words=2)
+    item = item.model_copy(update={"body": (chrome, *item.body)})
+    cut = choose_cut(item, HOUSE_RULE, 200)
+    assert cut is not None and cut.kind == "full"
+    assert cut.start_block == 1, cut.start_block
+    assert len(cut.blocks) == len(cut.block_indices), (len(cut.blocks), len(cut.block_indices))
+    assert cut.block_indices == tuple(range(cut.start_block, len(item.body))), cut.block_indices

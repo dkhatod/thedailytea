@@ -250,6 +250,7 @@ def filter_of(row: StylePrimitive, palette: Palette | None) -> Filter | None:
         ink_hex=colour(treatment.ink),
         pitch_px=treatment.pitch_px,
         angle_deg=treatment.angle_deg,
+        alpha=treatment.alpha,
     )
 
 

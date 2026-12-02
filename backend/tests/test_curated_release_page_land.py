@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from app.curated.contracts.facts import Length
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.flow.composition_effects import compile_effects
 from app.curated.flow.continuation import with_continuation
 from app.curated.flow.form_primitives import _credit, _text
@@ -89,7 +90,7 @@ def test_the_diptych_prints_the_studio_in_one_place() -> None:
     """
     texts: list[str] = []
 
-    def walk(node: object) -> None:
+    def walk(node: StylePrimitive) -> None:
         if node.type == "text":
             texts.append(node.text or "")
         for child in node.children:

@@ -25,8 +25,21 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from overlays import EVIDENCE, Ledger, Row, load_pictures, resolve
+#: Pillow 10 moved the resampling filters onto `Image.Resampling`; the old names are gone from
+#: `Image` itself, so the file names the one filter it uses where the library states it.
+LANCZOS = Image.Resampling.LANCZOS
+
+# The script is run as a file (`scripts/picture_kit/picture_sheet.py`), so the root that holds
+# `scripts/` is what makes its own package importable.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.picture_kit.overlays import (
+    EVIDENCE,
+    Ledger,
+    Row,
+    load_pictures,
+    resolve,
+)
 
 from app.curated.contracts.picture_facts import of
 from app.curated.facts.picture_crop import crop_of
@@ -107,9 +120,9 @@ def _scaled(image: Image.Image, height: int) -> Image.Image:
     width = max(1, round(image.width * height / image.height))
     if width > PANEL_MAX_W:
         return image.resize(
-            (PANEL_MAX_W, max(1, round(image.height * PANEL_MAX_W / image.width))), Image.LANCZOS
+            (PANEL_MAX_W, max(1, round(image.height * PANEL_MAX_W / image.width))), LANCZOS
         )
-    return image.resize((width, height), Image.LANCZOS)
+    return image.resize((width, height), LANCZOS)
 
 
 def _px(box, size: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -148,9 +161,7 @@ def _crop_panel(
         # What the plate prints: the picture's own aspect on paper, never cut.
         inner_w = max(1, round(image.width * panel_h / image.height))
         panel = Image.new("RGB", (max(inner_w, round(panel_h * aspect)), panel_h), PAPER)
-        panel.paste(
-            image.resize((inner_w, panel_h), Image.LANCZOS), ((panel.width - inner_w) // 2, 0)
-        )
+        panel.paste(image.resize((inner_w, panel_h), LANCZOS), ((panel.width - inner_w) // 2, 0))
         drawn = ImageDraw.Draw(panel)
         if subject is not None:
             ox = (panel.width - inner_w) // 2

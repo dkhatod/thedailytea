@@ -21,11 +21,31 @@ const contentType = (path) => ({
 // Serve every non-loopback image request from the warm cache; abort and name an uncached one.
 // `external` collects the ids this run could not serve and `served` the ones it did, so the
 // caller can never report a page as complete while a picture was dropped.
-export const routePictures = async (page, cache, external = new Set(), served = new Set()) => {
+//
+// A **cut-out** is the one loopback address a plan carries: a picture's matte offer is
+// `/cutouts/<digest>.webp` in the derived store (`services/cutout_store.py`), and the reader has
+// no route for it yet (a gap this lane names, not fixes: the proxy that serves `/api/pictures`
+// has no cut-out brother). `cutouts` is that directory, so a shot draws the plate the plan
+// states instead of printing a broken mask; a run that does not pass it leaves the address 404.
+export const routePictures = async (page, cache, external = new Set(), served = new Set(), cutouts = null) => {
+  const plateOf = (name) => {
+    if (!cutouts || !/^[0-9a-f]+\.(webp|png|jpg)$/i.test(name)) return null;
+    try {
+      return readdirSync(cutouts).includes(name) ? resolve(cutouts, name) : null;
+    } catch {
+      return null;  // a tree with no derived store serves no plate
+    }
+  };
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
-    if (!['http:', 'https:'].includes(url.protocol) ||
-        url.hostname === '127.0.0.1' || url.hostname === 'localhost') return route.continue();
+    if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
+    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
+      if (!url.pathname.startsWith('/cutouts/')) return route.continue();
+      const plate = plateOf(url.pathname.slice('/cutouts/'.length));
+      if (!plate) { external.add(url.pathname); return route.fulfill({ status: 404, body: '' }); }
+      served.add(url.pathname);
+      return route.fulfill({ path: plate, contentType: contentType(plate) });
+    }
     const id = hash(url.href);
     const file = cacheFile(cache, id);
     if (!file) { external.add(id.slice(0, 16)); return route.abort(); }

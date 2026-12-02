@@ -21,7 +21,7 @@
 	let { primitive, palette, eager = false }: Props = $props();
 
 	const pictures = pictureMode();
-	const drawn = $derived(drawingStyle(primitive));
+	const drawn = $derived(drawingStyle(primitive, pictures));
 	let broken = $state(false);
 	$effect(() => {
 		// A different url is a different image: give it its own chance to load.

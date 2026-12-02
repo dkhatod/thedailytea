@@ -36,7 +36,7 @@ from .picture_part import length_label_of as length_label_of
 from .picture_part import picture_part as _picture
 
 #: What one measured part of a block is.
-PartType = Literal["text", "picture", "rule", "marks", "rows"]
+PartType = Literal["text", "picture", "rule", "marks", "rows", "shape"]
 
 #: The reader's role for a type role the style names. A role this table does not know
 #: prints as `body` — ink, the role a reader reads — and never as `label`, whose tone is the
@@ -185,7 +185,7 @@ class Part:
     tone: Tone
     cut: str
     size_px: float
-    line_px: int
+    line_px: float
     w_px: int
     height_px: int
     caps: bool = False
@@ -612,7 +612,7 @@ def _vertical(
         # title standing in for a native one would be a claim the facts do not hold.
         sink.append(
             Reason(
-                kind="fact",
+                kind="facts",
                 code="native.absent",
                 params={"series_id": str(ctx.values.get("entry.series_id", ""))},
             )

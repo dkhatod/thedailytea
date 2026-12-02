@@ -49,7 +49,12 @@ class Feature:
 def strongest(
     items: Sequence[ItemFacts], *, sharpness_weight: float = 0.6, rank_weight: float = 0.4
 ) -> tuple[ItemFacts, dict[str, JsonScalar]]:
-    """The frame that earns the page: measured sharpness and the desk's rank, weighted."""
+    """The frame that earns the page: measured sharpness and the desk's rank, weighted.
+
+    One procedure for every page that crowns a picture (the desk's page here, the proof
+    sheet's print in `flow.proof_sheet`); each caller states its own weights, so a change to
+    the desk's row moves the desk's page and leaves the sheet's print where it was.
+    """
     best = items[0]
     best_score = -1.0
     fields: dict[str, JsonScalar] = {}

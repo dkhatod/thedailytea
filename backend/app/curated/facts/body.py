@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
+from app.curated.contracts.blocks import without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
@@ -374,34 +375,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     edits.extend(heading_edits)
     blocks_out, frame_edits = _without_frame(_joined_list(blocks_out))
     edits.extend(frame_edits)
-    return Body(_collapsed_dividers(blocks_out), tuple(edits), withholds, ending)
-
-
-def _collapsed_dividers(blocks: list[BodyBlock]) -> list[BodyBlock]:
-    """One author break per run, and none where a body starts or ends.
-
-    A break at the first or last block separates nothing: it is ornament at a column
-    edge, not a section the author made. Consecutive pictures become one break.
-    """
-    kept: list[BodyBlock] = []
-    for block in blocks:
-        if block.kind != "divider":
-            kept.append(block)
-            continue
-        if not kept:
-            continue
-        if kept[-1].kind == "divider":
-            previous = kept[-1]
-            kept[-1] = previous.model_copy(
-                update={
-                    "divider_copies": (previous.divider_copies or 1) + (block.divider_copies or 1)
-                }
-            )
-        else:
-            kept.append(block)
-    while kept and kept[-1].kind == "divider":
-        kept.pop()
-    return kept
+    return Body(without_edge_dividers(blocks_out), tuple(edits), withholds, ending)
 
 
 #: The shortest block an exact self-repeat must have to be the frame's, not a refrain.

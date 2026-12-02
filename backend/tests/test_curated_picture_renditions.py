@@ -68,23 +68,29 @@ def a_still(renditions: tuple[PictureRendition, ...] = FORMS) -> Picture:
     )
 
 
+def url_of(picture: Picture) -> str:
+    """The address a picked form states: every form this file picks states one."""
+    assert picture.url is not None
+    return picture.url
+
+
 def test_a_600_px_box_takes_the_640_px_form() -> None:
     """600 holds nowhere in 480, and 640 holds it: the smallest form that does (known answer)."""
     picked = smallest_that_holds(a_still(), (600, 338))
-    assert picked.url.endswith("/sddefault.jpg")
+    assert url_of(picked).endswith("/sddefault.jpg")
     assert (picked.facts.capacity.px_w, picked.facts.capacity.px_h) == (640, 480)
 
 
 def test_a_1000_px_box_takes_the_1280_px_form() -> None:
     picked = smallest_that_holds(a_still(), (1000, 563))
-    assert picked.url.endswith("/maxresdefault.jpg")
+    assert url_of(picked).endswith("/maxresdefault.jpg")
     assert (picked.facts.capacity.px_w, picked.facts.capacity.px_h) == (1280, 720)
 
 
 def test_a_400_px_box_takes_the_480_px_form_and_prints_its_content_box() -> None:
     """hqdefault is 480x360 with the 16:9 picture between two bands: the page prints 480x270."""
     picked = smallest_that_holds(a_still(), (400, 225))
-    assert picked.url.endswith("/hqdefault.jpg")
+    assert url_of(picked).endswith("/hqdefault.jpg")
     capacity = picked.facts.capacity
     assert (capacity.px_w, capacity.px_h) == (480, 360), "the file's own pixels are stated"
     assert frame_share(picked) == (0.0, 0.125, 1.0, 0.875), "the content's own box is the frame"
@@ -94,12 +100,14 @@ def test_a_400_px_box_takes_the_480_px_form_and_prints_its_content_box() -> None
     # The reader's cover crop of the stated frame shows the content and no bar.
     window = visible_share(picked, Box(0, 0, 400, 225))
     assert window == (0.0, 0.125, 1.0, 0.875)
-    assert capacity.px_w / 400 <= 2.0, "the file holds the box, so the page spends no upscale"
+    px_w = capacity.px_w
+    assert px_w is not None, "the file states its pixels"
+    assert px_w / 400 <= 2.0, "the file holds the box, so the page spends no upscale"
 
 
 def test_a_box_no_form_holds_takes_the_largest_and_states_the_spend() -> None:
     picked = smallest_that_holds(a_still(), (2000, 1125))
-    assert picked.url.endswith("/maxresdefault.jpg")
+    assert url_of(picked).endswith("/maxresdefault.jpg")
 
 
 def test_a_crop_needs_the_pixels_the_crop_prints_at() -> None:
@@ -111,8 +119,8 @@ def test_a_crop_needs_the_pixels_the_crop_prints_at() -> None:
     window = (0.34375, 0.0, 0.65625, 1.0)  # 0.3125 of the width, full height
     cropped = smallest_that_holds(a_still(), (400, 225), window)
     whole = smallest_that_holds(a_still(), (400, 225))
-    assert cropped.url.endswith("/maxresdefault.jpg"), "the crop needs the 1 280 px form"
-    assert whole.url.endswith("/hqdefault.jpg"), "the whole frame needs only 480 px"
+    assert url_of(cropped).endswith("/maxresdefault.jpg"), "the crop needs the 1 280 px form"
+    assert url_of(whole).endswith("/hqdefault.jpg"), "the whole frame needs only 480 px"
 
 
 def test_a_tall_box_chooses_by_the_crop_it_shows() -> None:
@@ -120,13 +128,13 @@ def test_a_tall_box_chooses_by_the_crop_it_shows() -> None:
     still = a_still()
     window = visible_share(still, Box(0, 0, 400, 280))
     picked = smallest_that_holds(still, (400, 280), window)
-    assert picked.url.endswith("/sddefault.jpg")
+    assert url_of(picked).endswith("/sddefault.jpg")
 
 
 def test_the_box_is_solved_against_the_largest_form_offered() -> None:
     """A plate's box must not be capped by the form the payload happened to name (YT1)."""
     largest = offered(a_still())
-    assert largest.url.endswith("/maxresdefault.jpg")
+    assert url_of(largest).endswith("/maxresdefault.jpg")
     assert largest.facts.capacity.px_w == 1280
     assert largest.facts.capacity.aspect_label == "16:9"
 
@@ -157,7 +165,7 @@ def test_the_plan_states_the_form_and_the_box_it_holds() -> None:
 def test_restating_one_form_keeps_the_facts_and_changes_the_file() -> None:
     still = a_still()
     restated = stated_at(still, FORMS[3])
-    assert restated.url.endswith("/maxresdefault.jpg")
+    assert url_of(restated).endswith("/maxresdefault.jpg")
     assert restated.facts.capacity.px_w == 1280
     assert restated.facts.renditions == still.facts.renditions, "the ladder survives the choice"
 
@@ -182,7 +190,7 @@ def test_a_youtube_still_states_the_four_documented_forms() -> None:
         "maxresdefault.jpg",
     ]
     assert picture.facts.renditions[1].content_box == (0.0, 0.125, 1.0, 0.875)
-    assert picture.url.endswith("/mqdefault.jpg"), "the picture's own file is the smallest form"
+    assert url_of(picture).endswith("/mqdefault.jpg"), "the picture's own file is the smallest form"
 
 
 def test_a_stated_list_of_sizes_wins_over_the_documented_forms() -> None:
@@ -205,7 +213,7 @@ def test_a_stated_list_of_sizes_wins_over_the_documented_forms() -> None:
     }
     picture = video_still(payload, {"id": "abc"})
     assert picture is not None
-    assert picture.url.endswith("/maxresdefault.jpg"), "a stated 16:9 still is kept as stated"
+    assert url_of(picture).endswith("/maxresdefault.jpg"), "a stated 16:9 still is kept as stated"
     assert [(one.w_px, one.h_px) for one in picture.facts.renditions] == [(480, 360), (1280, 720)]
 
 
@@ -285,7 +293,9 @@ def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> 
     before = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
     monkeypatch.setattr(table, "TABLE", changed)
     after = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
-    assert before.picture.url.endswith("/cover/large/bx1-abcdef.jpg")
+    assert before.picture.url is not None and before.picture.url.endswith(
+        "/cover/large/bx1-abcdef.jpg"
+    )
     assert after.picture.url == ANILIST, "the board's medium now holds the cell"
     assert after.picture.facts.capacity.px_w == 400
 
@@ -298,8 +308,8 @@ def test_knob_the_density_row_asks_for_twice_the_box() -> None:
     """
     one = smallest_that_holds(a_still(), (400, 225), density=1.0)
     two = smallest_that_holds(a_still(), (400, 225), density=2.0)
-    assert one.url.endswith("/hqdefault.jpg")
-    assert two.url.endswith("/maxresdefault.jpg")
+    assert url_of(one).endswith("/hqdefault.jpg")
+    assert url_of(two).endswith("/maxresdefault.jpg")
 
 
 def test_the_density_is_a_style_row_the_paper_reads() -> None:
@@ -312,14 +322,14 @@ def test_the_density_is_a_style_row_the_paper_reads() -> None:
     box = Box(0, 0, 400, 225)
     generous = negotiated(a_still(), box, density=style.picture_density)
     thrifty = negotiated(a_still(), box, density=lean.picture_density)
-    assert generous.url.endswith("/maxresdefault.jpg")
-    assert thrifty.url.endswith("/hqdefault.jpg")
+    assert url_of(generous).endswith("/maxresdefault.jpg")
+    assert url_of(thrifty).endswith("/hqdefault.jpg")
 
 
 def test_a_host_below_the_density_states_the_shortfall() -> None:
     """A host with nothing at 2x prints its largest and says so, never an unstated upscale."""
     picked = smallest_that_holds(a_still(), (1000, 563), density=2.0)
-    assert picked.url.endswith("/maxresdefault.jpg"), "the largest the host offers"
+    assert url_of(picked).endswith("/maxresdefault.jpg"), "the largest the host offers"
     stated = rendition_of(picked, (1000, 563))
     assert stated is not None
     reason = rendition_reasons(picked, stated, (2000, 1126), 2.0)[0]
@@ -354,7 +364,7 @@ def test_a_recorded_404_falls_back_to_the_next_size_and_states_it() -> None:
     assert "sddefault.jpg" not in offered_at, "a form that answered nothing is not offered"
     assert picture.facts.absent, "the facts keep what fell out, so the page can say why"
     picked = smallest_that_holds(picture, (600, 338), density=1.0)
-    assert picked.url.endswith("/maxresdefault.jpg"), "the next size that holds the box"
+    assert url_of(picked).endswith("/maxresdefault.jpg"), "the next size that holds the box"
     stated = rendition_of(picked, (600, 338))
     assert stated is not None
     reasons = rendition_reasons(picked, stated, (600, 338), 1.0)

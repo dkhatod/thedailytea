@@ -266,6 +266,15 @@ def _refuse_unsettable(frame: Frame, page_plan: PagePlan) -> None:
     if found is None:
         return
     page, role, height = found
+    if page.section in ("exhibit", "cover") or any(
+        str(one.group_id or "").startswith(("exhibit:", "plate:")) for one in page.primitives
+    ):
+        # ADR-0088 amendment 08: a keyed exhibit plate that cannot fit a fresh page is its
+        # own refusal, not the generic page-unsettable fault.
+        raise ExhibitPlateTooTall(
+            f"page {page.n} sets the exhibit {role} {round(height)}px tall in a "
+            f"{frame.height_px}px page"
+        )
     raise PageUnsettable(
         f"page {page.n} sets {role} {round(height)}px tall in a {frame.height_px}px page"
     )

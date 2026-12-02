@@ -30,19 +30,19 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import FormTokenValues
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext
+from .blocks import BlockContext, Part
+from .feature_page import strongest
 from .film_words import _channel_line, _edge_word, _fact_line_short, _frame_width  # noqa: F401
 from .form_primitives import _lines, _text
-from .write import parts_primitives
+from .write import _pixel, parts_primitives
 
 #: The two blocks a sheet is drawn from: a frame (its still and its edge print) and the words
 #: on paper under the strip.
@@ -111,7 +111,7 @@ def _still_parts(
     width: int,
     cuts: Mapping[str, Cut],
     edge: str,
-) -> tuple[list[object], int, float]:
+) -> tuple[list[Part], int, float]:
     """One frame's parts: its still and its edge print, on the film base.
 
     Returns the parts, the frame's height and the share of the picture a letterbox lost. The
@@ -204,11 +204,9 @@ def _band(width: int, top: int, height: int) -> Primitive:
     )
 
 
-def _mark(x: int, y: int, w: int, h: int, tone: str = "soft") -> Primitive:
+def _mark(x: int, y: int, w: int, h: int, tone: Tone = "soft") -> Primitive:
     """One drawn line: a sprocket hole, a frame line, a crop mark, a print's border."""
-    return Primitive(  # type: ignore[arg-type]
-        type="rule", role="rule", x_px=x, y_px=y, w_px=w, h_px=h, tone=tone
-    )
+    return Primitive(type="rule", role="rule", x_px=x, y_px=y, w_px=w, h_px=h, tone=tone)
 
 
 def _holes(width: int, y: int) -> list[Primitive]:
@@ -227,7 +225,7 @@ def _frame_parts(
     cuts: Mapping[str, Cut],
     edge: str,
     still: bool = True,
-) -> tuple[list[object], int, float]:
+) -> tuple[list[Part], int, float]:
     """One frame's block, measured: its still and the edge print, at a 16:9 frame."""
     parts = render(
         style,
@@ -280,7 +278,7 @@ def _strip(
     band = HOLE_BAND_PX if width > 520 else 9
     frames = [facts[one] for one in ids if one in facts]
     reasons: list[Reason] = []
-    cells: list[tuple[int, list[object], int]] = []
+    cells: list[tuple[int, list[Part], int]] = []
     for index in range(across):
         x = pad + index * (cell + GAP_PX)
         if index >= len(frames):
@@ -436,31 +434,6 @@ def _print(
     return out, total, reasons, width + 2 * left
 
 
-def _strongest(items: Sequence[ItemFacts]) -> tuple[ItemFacts, dict[str, object]]:
-    """The frame that earns the print: the sharpest picture at the strongest rank.
-
-    A print is a picture, so the desk's rank alone does not choose it: a two-minute talking
-    head at rank 1 is not the night's strongest photograph. The score is the source's measured
-    sharpness (0..1) and the desk's own rank order, and it is stated with the reason.
-    """
-    best = items[0]
-    best_score = -1.0
-    best_fields: dict[str, object] = {}
-    for index, item in enumerate(items):
-        capacity = of(item.picture).capacity if item.picture is not None else None
-        sharpness = capacity.sharpness if capacity is not None else None
-        rank = round(1 - index / max(1, len(items) - 1), 3)
-        score = round(0.6 * (sharpness or 0.0) + 0.4 * rank, 3)
-        if score > best_score:
-            best, best_score = item, score
-            best_fields = {
-                "sharpness": round(sharpness, 3) if sharpness is not None else "unstated",
-                "rank": index + 1,
-                "score": score,
-            }
-    return best, best_fields
-
-
 def _tape_word(style: Style, minutes: int) -> str:
     """The roll's stated running time, in the style's own words."""
     hours, rest = divmod(minutes, 60)
@@ -493,7 +466,7 @@ def _kicker(
         x=x,
         y=0,
         w=frame.width_px - 2 * x,
-        h=size + 6,
+        h=_pixel(size + 6),
         size=size,
         cut=style.types["label"].cut,
         tone="soft",
@@ -548,7 +521,10 @@ def proof_sheet(
     # The print is pulled once, from the roll's strongest frame; a later page of the same sheet
     # continues the strips and prints no second print.
     select, strength = (
-        _strongest(items)
+        # The sheet states its weights: the desk page's row may set others, and a print pulled
+        # by sharper pixels must not move when the desk's taste changes (D198's one procedure,
+        # two consumers, each call stating its own numbers).
+        strongest(items, sharpness_weight=0.6, rank_weight=0.4)
         if pulled is None
         else (
             next((one for one in items if one.item_id == pulled), items[0]),

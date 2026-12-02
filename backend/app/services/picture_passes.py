@@ -254,13 +254,26 @@ def _subject_payload(subject: Any) -> dict[str, Any]:
     }
 
 
-def _matte_payload(matte: Any, model: str, digest: str) -> dict[str, Any]:
-    """One measured cut-out as the fact family spells it: the offer, and the subject it measures.
+def _matte_payload(
+    matte: Any, model: str, digest: str, *, source: str, content: str
+) -> dict[str, Any]:
+    """One measured cut-out as the fact family spells it: the offer, the subject, and its origin.
 
     The subject is stated from the matte's own full-resolution alpha, so the crop rules read a
-    better box through the record they already have (`source: subject.mask.matte`).
+    better box through the record they already have (`source: subject.mask.matte`). `source` and
+    `content` are the address and the sha256 of the bytes the model read: the record a serving
+    route re-derives the plate's own name from (ADR-0125), written here because this is the pass
+    that held the bytes.
     """
+    from app.core.matte import FACTS_VERSION
+
     return {
+        "provenance": {
+            "model": model,
+            "facts_version": FACTS_VERSION,
+            "content_digest": content,
+            "sources": [source] if source else [],
+        },
         "cutout": {
             "url": f"/cutouts/{digest}.webp",
             "model": model,
@@ -338,11 +351,80 @@ def _state_cutout(
             _state_absence(picture, "no_subject")
             return
         passes.matte.spend(measured.seconds)
-        fact = _matte_payload(measured, row.model, key)
+        fact = _matte_payload(
+            measured,
+            row.model,
+            key,
+            source=url if isinstance(url, str) else "",
+            content=matting.content_digest(body),
+        )
         store.write(key, measured.plate, fact)
     else:
         _plate, fact = stored
+        fact = _provenance_on_hit(
+            store, key, fact, body, url if isinstance(url, str) else "", row.model
+        )
+        if fact is None:
+            # A plate whose sidecar does not recompute to its own name is not served: the page
+            # prints the picture uncut and states the reason, rather than a mask nobody can vouch
+            # for (ADR-0125 decision 2). The plate stays for a later pass to repair.
+            _state_absence(picture, "provenance_inconsistent")
+            return
     _state_offer(picture, fact)
+
+
+def _provenance_on_hit(
+    store: Any,
+    digest: str,
+    fact: dict[str, Any],
+    body: bytes,
+    url: str,
+    model: str,
+) -> dict[str, Any] | None:
+    """Verify a stored plate's record against the bytes in hand, and backfill one if it has none.
+
+    A cache hit used to leave an old sidecar untouched, so a plate measured before ADR-0125 could
+    never be served. Here the pass always holds the body: it recomputes the plate's own name from
+    the model and the content hash, and
+    - a **missing** record is written (the bytes prove the key, and the URL is verified against
+      them), so old plates become servable without re-running a model;
+    - a **valid** record gains this URL only when the content hash is the body's AND the record
+      recomputes to the plate's name — two legitimate addresses share one plate and neither revokes
+      the other;
+    - an **inconsistent** record (wrong model, wrong content hash, a name that does not recompute)
+      returns `None` and the caller states `provenance_inconsistent`: fail closed, never repair.
+    """
+    from app.core.matte import FACTS_VERSION, content_digest
+    from app.core.matte import digest as key_of
+    from app.services.cutout_store import Provenance, provenance
+
+    content = content_digest(body)
+    if key_of(model, body) != digest:
+        return None  # the body in hand is not the body this plate was cut from
+    stated = provenance(fact)
+    if stated is None:
+        record = Provenance(
+            model=model,
+            facts_version=FACTS_VERSION,
+            content_digest=content,
+            sources=(url,) if url else (),
+        )
+        updated = {**fact, "provenance": record.as_fact()}
+        store.write_sidecar(digest, updated)
+        return updated
+    if stated.content_digest != content or not stated.states(digest) or stated.model != model:
+        return None
+    if not url or url in stated.sources:
+        return fact
+    widened = Provenance(
+        model=stated.model,
+        facts_version=stated.facts_version,
+        content_digest=stated.content_digest,
+        sources=(*stated.sources, url),
+    )
+    updated = {**fact, "provenance": widened.as_fact()}
+    store.write_sidecar(digest, updated)
+    return updated
 
 
 def _state_offer(picture: dict[str, Any], fact: dict[str, Any]) -> None:
