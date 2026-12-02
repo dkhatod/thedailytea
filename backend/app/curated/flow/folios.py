@@ -99,7 +99,7 @@ def refolio(
                 )
             findings.append(
                 Reason(
-                    kind="edition",
+                    kind="layout",
                     code="edition.folio_mismatch",
                     params={"page": page.n, "printed": printed[0], "n": page.n},
                 )

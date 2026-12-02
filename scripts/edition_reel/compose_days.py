@@ -118,11 +118,15 @@ def cached_compose(
     desks: bool = True,
     variant: str = "",
     compose_bundle: Callable[[], dict[str, Any]] | None = None,
+    strict: bool = True,
 ) -> dict[str, Any]:
     """One day's bundle from the shared cache, composed on a miss.
 
     The key binds the day, its inputs, the engine contents and the style. Two worktrees
     with the same engine read the same entry; a changed engine cannot read a stale one.
+    `strict` decides what an edition invariant that cannot be reconciled does: raise (tests and
+    dev) or state itself as a finding (the 05:30 nightly, ADR-0117). It is not in the cache key:
+    a finding is not a different paper.
     `variant` namespaces a second composer (the station's fixtures) without moving the
     reel's entries. `compose_bundle` keeps that composer's own semantics.
     """
@@ -162,7 +166,9 @@ def cached_compose(
             }
     result: dict[str, Any]
     if compose_bundle is None:
-        result = compose_one(day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks)
+        result = compose_one(
+            day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks, strict=strict
+        )
     else:
         bundle = compose_bundle()
         result = {
@@ -192,6 +198,7 @@ def compose_one(
     corpus_dir: Path,
     measured_dir: Path,
     desks: bool = True,
+    strict: bool = True,
 ) -> dict[str, Any]:
     """One day's bundle, its input hashes and its stage timings (seconds)."""
     corpus = corpus_dir / f"{day}.json"
@@ -238,6 +245,9 @@ def compose_one(
                 )
                 kwargs["variants"] = plan_set.variants if plan_set is not None else ()
                 kwargs.setdefault("sequence_reason", sequence_reason)
+                # ADR-0117: the nightly states a broken edition invariant as a finding and
+                # still gives the reader his paper; tests and dev raise (strict is the default).
+                kwargs.setdefault("strict", strict)
                 return original(*args, **kwargs)
             finally:
                 composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started

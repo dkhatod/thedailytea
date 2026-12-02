@@ -411,3 +411,72 @@ def test_the_end_panel_s_numbers_are_the_phone_s_own_cells() -> None:
         if sizes != sheet.cell(panel_roles.get(role, "numbers-value"), "phone").size_px
     }
     assert not wrong, f"the phone's numbers are the sheet's phone cells: {wrong}"
+
+
+def test_an_unreconcilable_folio_raises_in_dev_and_is_a_finding_in_the_nightly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0117: an edition invariant is checked once, last, and never costs the reader his paper.
+
+    The redraw makes a bad number good, so the one way to reach the guard is a folio that comes
+    back wrong anyway — a later pass, or a frame whose band cannot hold the number. This stubs
+    the folio drawer to print `n + 1`: under tests and dev that raises (a contradiction is a
+    bug); with `strict=False` — the 05:30 nightly — it states `edition.folio_mismatch` and the
+    paper still prints.
+    """
+    from app.curated.flow import folios
+    from app.curated.flow.errors import FlowError
+
+    composed = plan()
+    drawn = folios.folio
+
+    def wrong(style: Any, plan: Any, frame: Any, n: int, **kwargs: Any) -> Any:
+        return drawn(style, plan, frame, n + 1, **kwargs)
+
+    monkeypatch.setattr(folios, "folio", wrong)
+    # A page whose stamp disagrees with its place is what the pass is for; the stub above then
+    # makes the redraw disagree too, so the guard (not the redraw) is what the test reaches.
+    page = next(one for one in composed.pages if one.role == "body")
+    stamped = [
+        part
+        for part in page.primitives
+        if part.role == "folio" and any(line.text.strip().isdigit() for line in part.lines or ())
+    ]
+    assert stamped, "the composed body page prints a folio number"
+    wrong_number = stamped[0].model_copy(
+        update={
+            "lines": [
+                line.model_copy(update={"text": "99"}) if line.text.strip().isdigit() else line
+                for line in stamped[0].lines
+            ]
+        }
+    )
+    composed = composed.model_copy(
+        update={
+            "pages": [
+                one.model_copy(
+                    update={
+                        "primitives": [
+                            wrong_number if part is stamped[0] else part for part in one.primitives
+                        ]
+                    }
+                )
+                if one is page
+                else one
+                for one in composed.pages
+            ]
+        }
+    )
+    editorial = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
+
+    with pytest.raises(FlowError) as raised:
+        folios.refolio(composed, plan=editorial, style=style(), frame=frame(), cuts=cuts())
+    assert "prints the folio" in str(raised.value)
+
+    tolerated = folios.refolio(
+        composed, plan=editorial, style=style(), frame=frame(), cuts=cuts(), strict=False
+    )
+    codes = [reason.code for reason in tolerated.findings]
+    assert "edition.folio_mismatch" in codes, codes
+    mismatch = next(r for r in tolerated.findings if r.code == "edition.folio_mismatch")
+    assert mismatch.kind == "layout" and {"page", "printed", "n"} <= set(mismatch.params)

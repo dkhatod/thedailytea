@@ -83,6 +83,7 @@ def reuse_or_compose(
     style_hash: str,
     workers: int,
     cache_dir: Path = DEFAULT_COMPOSE_CACHE,
+    strict: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
     """Skip only days with an unchanged input/engine/style key and intact bundle files.
 
@@ -225,6 +226,7 @@ def run(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
+        strict=getattr(args, 'strict', True),
     )
     if not days:
         raise ValueError("no days to reel")
@@ -396,6 +398,7 @@ def warm(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_sha256(),
         workers=args.workers,
+        strict=getattr(args, "strict", True),
     )
     cache = Path(args.cache).resolve()
     subprocess.run(

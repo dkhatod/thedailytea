@@ -413,6 +413,12 @@ def build(
     """One morning's page. `status` is what the 05:30 job did, stated on the page."""
     date.fromisoformat(morning)
     stem = f"day-{morning}"
+    if not (reel_dir / "provenance.json").is_file():
+        raise FileNotFoundError(
+            f"no provenance.json in {reel_dir}: `reel.run` writes it (one day: "
+            f"`python scripts/edition_reel/reel.py run --days {stem} --out {reel_dir}`); "
+            "`shoot.mjs` shoots the sheet and does not"
+        )
     manifest = load_json(reel_dir / "shoot-manifest.json")
     entry = next(row for row in manifest if row["day"] == stem and row["frame"] == "a4")
     bundle = load_json(reel_dir / f"{stem}.json")

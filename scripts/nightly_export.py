@@ -554,6 +554,9 @@ def _run_reel(
         port=os.environ.get("PREVIEW_PORT", "4693"),
         id=f"nightly-{exported[0]}",
         allow_missing_pictures=True,
+        # ADR-0117: an edition invariant that cannot be reconciled is a finding in the morning,
+        # never a 05:30 without a paper. Tests and dev keep the strict default.
+        strict=False,
     )
     CACHE.mkdir(parents=True, exist_ok=True)
     reel.warm(args)
