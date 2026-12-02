@@ -24,11 +24,12 @@ from app.curated.contracts.style import Style
 
 from .block_layout import height_of, render
 from .blocks import BlockContext, is_video
-from .columns import Item
+from .columns import Item, Part
 from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
 from .errors import FlowError
 from .exhibit import FRAMES, story_exhibit, story_head
+from .furniture.end import END_MARK
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .openers import (
@@ -372,6 +373,23 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     )
 
 
+def end_mark_item(style: Style) -> list[Item]:
+    """A cut story's end mark: one ink box in the accent, its own group for the plan."""
+    size = style.tokens.cap_height_px
+    part = Part(
+        type="rule",
+        role="rule",
+        tone="accent",
+        cut=style.fonts[style.types["body"].cut].metrics_id,
+        size_px=size,
+        line_px=size,
+        w_px=size,
+        height_px=size,
+        alt=END_MARK,
+    )
+    return [gap(10), Item(kind="note", height_px=size, parts=(part,), group_id="end:story")]
+
+
 def _stream_of(
     state: Built,
     feature: Feature,
@@ -472,6 +490,16 @@ def _stream_of(
                     numbers=tail_words.numbers if tail_words else (),
                 )
             )
+        if (
+            cut is not None
+            and end_block is not None
+            and cut.end_block is not None
+            and end_block < cut.end_block
+        ):
+            # The story is cut, so it ends on its own mark: one printer's tombstone of ink
+            # after the last line the paper printed (owner, D138). A rule box, never a
+            # glyph, so no face is asked for a character it does not ship.
+            items.extend(end_mark_item(style))
     note_items = _note_items(state, notes)
     if notes_first:
         items = [*[part for note in note_items for part in (gap(12), note)], *items]
