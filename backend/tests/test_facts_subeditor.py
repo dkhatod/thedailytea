@@ -162,9 +162,26 @@ def test_without_a_stated_name_the_url_domain_is_used() -> None:
 
 
 def test_a_missing_picture_says_so() -> None:
-    picture = sized(url="https://cdn.test/a.jpg", missing=True)
-    assert picture is not None and picture.missing is True
-    assert sized(url="https://cdn.test/b.jpg").missing is False  # type: ignore[union-attr]
+    """ADR-0094 amendment 02 §2: one refusal code, and the reason says which absence it is.
+
+    Restated at gate 23. This case asked for a second signal — a picture that states no
+    size is *not* missing. The accepted amendment settles it the other way: a frame the
+    page cannot draw keeps the code `missing_file` whether the file is gone or nobody has
+    decoded it, and `measured` plus `unmeasured_reason` are what tell the two apart. So
+    the fact a reader reads is `measured`, and the reason is stated only where the
+    caller knows one.
+    """
+    gone = sized(url="https://cdn.test/a.jpg", missing=True, unmeasured_reason="absent")
+    assert gone is not None
+    assert gone.facts.affordance.refusal == "missing_file"
+    assert gone.facts.affordance.measured is False
+    assert gone.facts.affordance.unmeasured_reason == "absent"
+
+    undecoded = sized(url="https://cdn.test/b.jpg")
+    assert undecoded is not None, "the address is still a picture the page may print"
+    assert undecoded.facts.affordance.refusal == "missing_file", "no number, one code"
+    assert undecoded.facts.affordance.measured is False
+    assert undecoded.facts.affordance.unmeasured_reason is None, "no reason invented here"
 
 
 def test_a_missing_picture_reaches_the_facts() -> None:
