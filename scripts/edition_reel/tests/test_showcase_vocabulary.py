@@ -91,13 +91,16 @@ def _inside(image: Image.Image, box: tuple[int, int, int, int]) -> list[tuple[in
 
 @pytest.mark.slow
 def test_the_duotone_is_two_plates_and_the_pixels_lie_on_their_ramp(tmp_path: Path) -> None:
-    """Every printed pixel sits between the two inks, not on a grey axis."""
-    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
+    """Every printed pixel sits between the two inks, not on a grey axis.
+
+    Read on the duotone's OWN specimen (`cover-duotone`), whose art and cut-out both print in the
+    two inks and whose burn is off, so nothing dims them: no variant of another page lives here.
+    """
+    definition = json.loads((showcase_png.SHOWCASES / "cover-duotone.json").read_text())
     image = _shot(definition, tmp_path)
-    art = _boxes("cover-a")["art"]
-    # The left band carries the masthead's stated scrim, so the two-ink ramp is read where the
-    # art prints untreated: its right half.
-    pixels = _inside(image, (art[0] + art[2] // 2, art[1], art[2] // 2, art[3]))
+    art = _boxes("cover-duotone")["art"]
+    # The art's middle band: type and the headline live at the top and the foot.
+    pixels = _inside(image, (art[0] + art[2] // 3, art[1] + 300, art[2] // 2, 380))
     assert pixels, "the art prints pixels"
     span = [ACCENT[at] - INK[at] for at in range(3)]
     length = sum(one * one for one in span) or 1
@@ -108,7 +111,9 @@ def test_the_duotone_is_two_plates_and_the_pixels_lie_on_their_ramp(tmp_path: Pa
         share = min(1.0, max(0.0, share))
         nearest = [INK[at] + share * span[at] for at in range(3)]
         distance = max(abs(pixel[at] - nearest[at]) for at in range(3))
-        if distance <= 24:
+        # 32 levels: a matte's antialiased edge and the page's own dither sit just off the
+        # ideal ramp, while a third ink sits tens of levels away.
+        if distance <= 32:
             on_ramp += 1
     share_on_ramp = on_ramp / len(pixels)
     assert share_on_ramp > 0.9, f"only {share_on_ramp:.0%} of the art lies on the two-ink ramp"
