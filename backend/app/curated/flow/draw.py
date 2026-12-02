@@ -88,7 +88,7 @@ def expand_series(
     """
     values = series_values(series, item)
     if not values:
-        return []
+        return ()
     if series.reverse:
         values = list(reversed(values))
     cx, cy = w_px / 2.0, h_px / 2.0

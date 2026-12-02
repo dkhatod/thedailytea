@@ -59,6 +59,7 @@ from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
+from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
 from .type_spec import TypeSpec
 
@@ -468,18 +469,6 @@ class Look(CuratedModel):
     weight: Annotated[int, Field(ge=100, le=900)] = Field(
         default=600, description="The headline weight the Look prints."
     )
-
-
-class MaskRules(CuratedModel):
-    """What a subject mask's edge holds, as the style's row (ADR-0122 item 9).
-
-    The hold belongs to the mask, and a matte offer states its own (`PictureCutout.holds_px`).
-    This row is the **legacy fallback** for today's small saliency mask, which states none:
-    `MASK_COLUMNS` cells at this many printed pixels each. When an offer states a hold, the
-    offer wins (owner, D214).
-    """
-
-    print_px_per_cell: float = Field(default=8.0, gt=0, le=40)
 
 
 class Style(CuratedModel):

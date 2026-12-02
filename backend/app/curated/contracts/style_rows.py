@@ -141,3 +141,15 @@ class InitialRow(CuratedModel):
             "ships no small-cap cut), so the composer uppercases those words and measures them."
         ),
     )
+
+
+class MaskRules(CuratedModel):
+    """What a subject mask's edge holds, as the style's row (ADR-0122 item 9).
+
+    The hold belongs to the mask, and a matte offer states its own (`PictureCutout.holds_px`).
+    This row is the **legacy fallback** for today's small saliency mask, which states none:
+    `MASK_COLUMNS` cells at this many printed pixels each. When an offer states a hold, the
+    offer wins (owner, D214).
+    """
+
+    print_px_per_cell: float = Field(default=8.0, gt=0, le=40)
