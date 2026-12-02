@@ -292,6 +292,7 @@ def _picture(
     group: str,
     fit: str = "cover",
     treatment: str = "none",
+    density: float = 1.0,
 ) -> Primitive:
     """One picture a form places, with the rectangle a whole-fit picture prints in.
 
@@ -299,7 +300,7 @@ def _picture(
     does: the same `whole_fit_scale` call the body's picture and the exhibit's plate make, so
     no form-built cover crops a word the page could have kept (SC1b/4).
     """
-    picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)))
+    picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)), density=density)
     scale = stated(
         (of(picture).capacity.px_w, of(picture).capacity.px_h),
         (int(w), int(h)),

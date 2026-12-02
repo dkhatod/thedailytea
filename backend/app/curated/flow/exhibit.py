@@ -306,6 +306,7 @@ def plate(
                 frame.y_px + frame.pad + top_px,
                 exhibit,
                 desk_id,
+                style.picture_density,
             )
             for index, frame in enumerate(frames)
         ],
@@ -527,6 +528,7 @@ def _picture_part(
     y_px: int,
     exhibit: Exhibit,
     desk_id: str,
+    density: float,
 ) -> Part:
     """One frame's picture, at the shape its fact states, with the reason the frame chose.
 
@@ -534,7 +536,7 @@ def _picture_part(
     (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the scale, never
     a letterbox bar.
     """
-    picture = negotiated(picture, Box(x_px, y_px, w_px, h_px))
+    picture = negotiated(picture, Box(x_px, y_px, w_px, h_px), density=density)
     scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
     # A picture whose mattering words no crop of this frame keeps prints its own rectangle inside
     # it (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the

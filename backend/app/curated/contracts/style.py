@@ -532,6 +532,12 @@ class Style(CuratedModel):
             "ground": PictureTolerance(max_factor=1.6, treatments=("plane_art",)),
         }
     )
+    #: The pixels a page asks of a picture's file per printed pixel ("twice the CSS pixel", design
+    #: §13's density target). A host with no size that large prints its largest and states the
+    #: shortfall (`rendition.below_density`); it is never upscaled silently. Additive and optional,
+    #: so the contract's version stays at 1 (ADR-0094 amendment 01) and a style that states none
+    #: still composes.
+    picture_density: float = Field(default=2.0, ge=1.0, le=4.0)
     #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.

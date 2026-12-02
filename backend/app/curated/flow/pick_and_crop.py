@@ -133,6 +133,7 @@ def score(
     box: tuple[int, int, int, int],
     column_share: float,
     stated_side: str,
+    density: float = 1.0,
 ) -> Crop:
     """One candidate scored against the box, with the crop and the side that serve it.
 
@@ -144,7 +145,7 @@ def score(
     # The crop is the shot, and the shot must hold the box at its printed size (D160, ADR-0121):
     # a poster printed at 356 px from a 230 px cover is sharpened by asking the same cover for a
     # bigger file, and a cell printed at 174 px stops paying for a 460 px one (D164).
-    picture = negotiated(picture, Box(*box), focal)
+    picture = negotiated(picture, Box(*box), density=density, focal=focal)
     capacity = of(picture).capacity
     window = visible_share(picture, Box(*box), focal)
     boxes = subject_boxes(picture)
@@ -177,10 +178,9 @@ def score(
     measured = bool(capacity.px_w and capacity.px_h)
     source_w = (window[2] - window[0]) * (capacity.px_w or 0)
     source_h = (window[3] - window[1]) * (capacity.px_h or 0)
-    # The owner's density target is 2x CSS (A4 long edge >= 1600): the served plate is
-    # enlarged to meet it, so `px_w/px_h` are the served pixels. A crop that cannot fill
-    # the box at 2x prints at 1:1 (sharp) as the art-led fallback until it can.
-    density = 2.0
+    # The density is the style's row (`picture_density`, design §13's twice-CSS target): the
+    # served plate is compared against it, so the number a designer tunes is data, not a
+    # constant here (PIONEER-STANDARD §2 law 2, D187).
     holds = (
         1.0
         if not measured or (source_w >= box[2] * density and source_h >= box[3] * density)
@@ -227,6 +227,7 @@ def pick(
     column_share: float,
     stated_side: str,
     day_key: str,
+    density: float = 1.0,
 ) -> Crop:
     """The best candidate for the box; near ties vary by the day's key."""
     usable = [
@@ -237,7 +238,10 @@ def pick(
     if not usable:
         raise ValueError("no usable picture to pick")
     scored = sorted(
-        (score(picture, source, box, column_share, stated_side) for picture, source in usable),
+        (
+            score(picture, source, box, column_share, stated_side, density)
+            for picture, source in usable
+        ),
         key=lambda one: one.score,
         reverse=True,
     )

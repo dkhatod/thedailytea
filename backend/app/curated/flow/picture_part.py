@@ -27,6 +27,7 @@ if TYPE_CHECKING:  # a cycle, broken where it is only a name
 from .picture_width import (
     context_picture,
     grow_to,
+    need_px,
     offered,
     picture_scale,
     picture_width,
@@ -88,7 +89,8 @@ def picture_part(
     # (D160): a 400 px box cut from a tenth of the still needs 4 000 px of file, and a whole fit
     # shows the frame's content. The window is in the picture's frame shares either way.
     window = frame_share(most) if held.fit == "whole" else visible_share(most, slot, ctx.focal)
-    picture = smallest_that_holds(picture, (slot.w, slot.h), window)
+    density = style.picture_density
+    picture = smallest_that_holds(picture, (slot.w, slot.h), window, density)
     shrink = shrink_for(style, primitive, picture)
     width, height = slot.w, slot.h
     scale = picture_scale(style, primitive, picture, width, height)
@@ -98,7 +100,17 @@ def picture_part(
     if stated is not None:
         # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
         scale = scale.model_copy(
-            update={"reasons": (*scale.reasons, rendition_reason(stated, picture.url))}
+            update={
+                "reasons": (
+                    *scale.reasons,
+                    rendition_reason(
+                        stated,
+                        picture.url,
+                        need_px((width, height), window, density),
+                        density,
+                    ),
+                )
+            }
         )
     return Part(
         type="picture",

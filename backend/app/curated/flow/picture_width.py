@@ -185,20 +185,33 @@ def offered(picture: Picture) -> Picture:
     return stated_at(picture, max(renditions, key=lambda one: one.w_px * one.h_px))
 
 
-def negotiated(picture: Picture, box: Box, focal: tuple[float, float] | None = None) -> Picture:
+def negotiated(
+    picture: Picture,
+    box: Box,
+    *,
+    density: float,
+    focal: tuple[float, float] | None = None,
+) -> Picture:
     """The picture at the rendition that holds this box's shot: the one call every builder makes.
 
     The builders all know their box before they state a scale (a body plate, an exhibit's frame, a
     form's cell), and the shot the reader sees is that box covered from the picture's frame
     (`type_ground.visible_share`). One negotiation, three builders, so no form prints a file it
     could have had bigger (ADR-0121 §3, D160/D164).
+
+    `density` is the style's `picture_density` row — the pixels a page asks per printed pixel
+    (design §13's twice-CSS target). It is the caller's to read from the style; this module keeps no
+    taste number of its own (PIONEER-STANDARD §2 law 2).
     """
     window = visible_share(picture, box, focal)
-    return smallest_that_holds(picture, (box.w, box.h), window)
+    return smallest_that_holds(picture, (box.w, box.h), window, density)
 
 
 def smallest_that_holds(
-    picture: Picture, box: tuple[int, int], window: tuple[float, float, float, float] | None = None
+    picture: Picture,
+    box: tuple[int, int],
+    window: tuple[float, float, float, float] | None = None,
+    density: float = 1.0,
 ) -> Picture:
     """The picture at the smallest rendition whose own pixels hold the printed box (D148, D160).
 
@@ -208,31 +221,43 @@ def smallest_that_holds(
     the file, while the same box showing the whole frame needs 400. None is the whole picture: the
     content's own pixels are measured, and a letterboxed form's bars are never counted as picture.
 
-    A picture that offers no rendition, or none large enough, keeps the rendition it is; the scale
-    fact then states the enlargement the page spends, and the page never silently prints a smaller
-    file than the shot it drew.
+    `density` is the pixels asked per printed pixel: at 2 the ask is the box twice over. A picture
+    that offers no rendition large enough keeps the rendition it is, and the caller states the
+    shortfall (`rendition.below_density`); the page never silently prints a smaller file than the
+    shot it drew (D187).
     """
-    need = _need(box, window)
+    need = need_px(box, window, density)
     exact = exact_rendition(picture, need)
     if exact is not None:
         return stated_at(picture, exact)
     renditions = of(picture).renditions
     if not renditions:
         return picture
-    width, height = box
+    # The ask is the box at the style's density; the window then divides it inside `_holds`.
+    asked = (math.ceil(box[0] * density), math.ceil(box[1] * density))
     ordered = sorted(renditions, key=lambda one: one.w_px * one.h_px)
-    chosen = next((one for one in ordered if _holds(one, width, height, window)), ordered[-1])
+    chosen = next((one for one in ordered if _holds(one, asked[0], asked[1], window)), ordered[-1])
     return stated_at(picture, chosen)
 
 
-def _need(
-    box: tuple[int, int], window: tuple[float, float, float, float] | None
+def need_px(
+    box: tuple[int, int],
+    window: tuple[float, float, float, float] | None,
+    density: float,
 ) -> tuple[int, int]:
-    """The source pixels the shot must have: the printed box, divided by the share it shows."""
+    """The source pixels the shot must have: the printed box at the style's density, per share.
+
+    One rule, read twice: the chooser asks for these pixels and the plan states the shortfall
+    against them (`rendition.below_density`), so the ask and the reason cannot drift.
+    """
     if window is None:
-        return box
-    x0, y0, x1, y1 = window
-    return math.ceil(box[0] / max(1e-6, x1 - x0)), math.ceil(box[1] / max(1e-6, y1 - y0))
+        x0, y0, x1, y1 = (0.0, 0.0, 1.0, 1.0)
+    else:
+        x0, y0, x1, y1 = window
+    return (
+        math.ceil(box[0] * density / max(1e-6, x1 - x0)),
+        math.ceil(box[1] * density / max(1e-6, y1 - y0)),
+    )
 
 
 def exact_rendition(picture: Picture, need: tuple[int, int]) -> PictureRendition | None:
@@ -299,18 +324,46 @@ def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
     )
 
 
-def rendition_reason(rendition: PrintedRendition, url: str | None) -> Reason:
-    """Why this size, naming the knob: the host rule that answered and the box it had to hold."""
+def rendition_reason(
+    rendition: PrintedRendition,
+    url: str | None,
+    need: tuple[int, int],
+    density: float,
+) -> Reason:
+    """Why this size, naming the knob: the host rule that answered and the box it had to hold.
+
+    When the file is under the style's density (`need`), the same reason states the shortfall as
+    `rendition.below_density {have, need}`: the page prints the largest the host offers and says so,
+    never an upscale nobody asked for (D187).
+    """
     rule = rule_for(url)
+    have = (rendition.w_px, rendition.h_px)
     return Reason(
         kind="art",
-        code="art.rendition",
+        code="art.rendition.below_density" if _short(rendition, need) else "art.rendition",
         params={
             "rule": rule.id if rule is not None else "stated",
-            "file": f"{rendition.w_px}x{rendition.h_px}",
+            "have": f"{have[0]}x{have[1]}",
+            "need": f"{need[0]}x{need[1]}",
+            "density": density,
             "box": f"{rendition.box_px[0]}x{rendition.box_px[1]}",
         },
     )
+
+
+def _short(rendition: PrintedRendition, need: tuple[int, int]) -> bool:
+    """Whether the printed file is under the pixels the style's density asked for."""
+    content_w = (
+        round(rendition.w_px * (rendition.content_box[2] - rendition.content_box[0]))
+        if rendition.content_box
+        else rendition.w_px
+    )
+    content_h = (
+        round(rendition.h_px * (rendition.content_box[3] - rendition.content_box[1]))
+        if rendition.content_box
+        else rendition.h_px
+    )
+    return content_w < need[0] or content_h < need[1]
 
 
 def rendition_of(picture: Picture, box: tuple[int, int]) -> PrintedRendition | None:

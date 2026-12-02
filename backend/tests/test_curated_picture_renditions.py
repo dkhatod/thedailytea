@@ -28,8 +28,10 @@ from app.curated.contracts.type_ground import frame_share, visible_share
 from app.curated.facts.pictures import lead_picture, video_still
 from app.curated.flow.pick_and_crop import score
 from app.curated.flow.picture_width import (
+    negotiated,
     offered,
     rendition_of,
+    rendition_reason,
     smallest_that_holds,
     stated_at,
 )
@@ -281,3 +283,46 @@ def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> 
     assert before.picture.url.endswith("/cover/large/bx1-abcdef.jpg")
     assert after.picture.url == ANILIST, "the board's medium now holds the cell"
     assert after.picture.facts.capacity.px_w == 400
+
+
+def test_knob_the_density_row_asks_for_twice_the_box() -> None:
+    """D187: the style's `picture_density` row decides the file, and 1x and 2x disagree.
+
+    A 400 x 225 box holds at 480 px (hqdefault) at 1x and needs 800 at 2x, which only
+    `maxresdefault` gives — the same box, the same picture, one style row apart.
+    """
+    one = smallest_that_holds(a_still(), (400, 225), density=1.0)
+    two = smallest_that_holds(a_still(), (400, 225), density=2.0)
+    assert one.url.endswith("/hqdefault.jpg")
+    assert two.url.endswith("/maxresdefault.jpg")
+
+
+def test_the_density_is_a_style_row_the_paper_reads() -> None:
+    """The row is data: the magazine states 2.0, and a copy at 1.0 chooses a different file."""
+    from app.curated.styles import load_style
+
+    style = load_style()
+    assert style.picture_density == 2.0, "design §13: twice the CSS pixel"
+    lean = style.model_copy(update={"picture_density": 1.0})
+    box = Box(0, 0, 400, 225)
+    generous = negotiated(a_still(), box, density=style.picture_density)
+    thrifty = negotiated(a_still(), box, density=lean.picture_density)
+    assert generous.url.endswith("/maxresdefault.jpg")
+    assert thrifty.url.endswith("/hqdefault.jpg")
+
+
+def test_a_host_below_the_density_states_the_shortfall() -> None:
+    """A host with nothing at 2x prints its largest and says so, never an unstated upscale."""
+    picked = smallest_that_holds(a_still(), (1000, 563), density=2.0)
+    assert picked.url.endswith("/maxresdefault.jpg"), "the largest the host offers"
+    stated = rendition_of(picked, (1000, 563))
+    assert stated is not None
+    reason = rendition_reason(stated, picked.url, (2000, 1126), 2.0)
+    assert reason.code == "art.rendition.below_density"
+    assert reason.params["have"] == "1280x720"
+    assert reason.params["need"] == "2000x1126"
+    assert reason.params["density"] == 2.0
+    # A file that does hold the ask states the plain choice, no shortfall.
+    tight = rendition_of(smallest_that_holds(a_still(), (300, 169), density=2.0), (300, 169))
+    assert tight is not None
+    assert rendition_reason(tight, "/x/hqdefault.jpg", (600, 338), 2.0).code == "art.rendition"

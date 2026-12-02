@@ -59,6 +59,7 @@ def pick_for(
         min(1.0, core / max(1, box[2])),
         side,
         scene.route.route_id + entry.entry_id,
+        scene.style.picture_density,
     )
 
 
