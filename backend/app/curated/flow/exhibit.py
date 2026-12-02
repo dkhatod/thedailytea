@@ -33,6 +33,7 @@ from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
+from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 from app.curated.typeset import Cut
@@ -41,6 +42,8 @@ from .block_layout import height_of, render
 from .blocks import BlockContext, Part
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
+from .exhibit_shots import frame_height as shot_frame_height
+from .exhibit_shots import order as order
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
@@ -145,7 +148,7 @@ def story_exhibit(
     the source set them. A plate of three would spend them all at the front, and the reader
     would meet a wall of grey on every page after it.
     """
-    pictures = stills(item, drawn)
+    pictures = order(item, stills(item, drawn))
     if len(pictures) < frames:
         return None
     return Exhibit("story", (item.item_id,) * frames, tuple(pictures[:frames]))
@@ -232,6 +235,7 @@ def plate(
             # own box plus its mat, shrunk by one factor when the head leaves less room.
             anchor_w = round(width_px * scale)
             inner_w, inner_h, pad = box(style, anchor, anchor_w)
+            inner_h = _shot_height(style, anchor, inner_w, inner_h)
             height = inner_h + 2 * pad
             return (PlateFrame(anchor, anchor_w, height, 0, 0, pad, inner_w, inner_h),), height
         if width_px >= WIDE_MIN_PX:
@@ -239,8 +243,12 @@ def plate(
             detail_w = round((width_px - min(ANCHOR_PX, width_px - gutter - 1) - gutter) * scale)
             anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
             boxes = [box(style, one, detail_w) for one in details]
+            anchor_inner_h = _shot_height(style, anchor, anchor_inner_w, anchor_inner_h)
             anchor_h = anchor_inner_h + 2 * anchor_pad
-            heights = [inner_h + 2 * pad for _, inner_h, pad in boxes]
+            heights = [
+                _shot_height(style, picture, inner_w, inner_h) + 2 * pad
+                for (inner_w, inner_h, pad), picture in zip(boxes, details, strict=True)
+            ]
             plate_h = max(anchor_h, sum(heights) + gutter)
             detail_x = anchor_w + gutter
             second_y = heights[0] + gutter
@@ -255,8 +263,12 @@ def plate(
         anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
         detail_w = max(1, round((width_px - gutter) / 2 * scale))
         boxes = [box(style, one, detail_w) for one in details]
+        anchor_inner_h = _shot_height(style, anchor, anchor_inner_w, anchor_inner_h)
         anchor_h = anchor_inner_h + 2 * anchor_pad
-        heights = [inner_h + 2 * pad for _, inner_h, pad in boxes]
+        heights = [
+            _shot_height(style, picture, inner_w, inner_h) + 2 * pad
+            for (inner_w, inner_h, pad), picture in zip(boxes, details, strict=True)
+        ]
         plate_h = anchor_h + gutter + max(heights)
         return (
             PlateFrame(
@@ -308,7 +320,7 @@ def plate(
                 frame.y_px + frame.pad + top_px,
                 exhibit,
                 desk_id,
-                style.picture_density,
+                style,
             )
             for index, frame in enumerate(frames)
         ],
@@ -493,6 +505,12 @@ def story_head(
     return [*words, *frames]
 
 
+def _shot_height(style: Style, picture: Picture, width_px: int, asked_px: int) -> int:
+    """The height a frame takes for this picture: the shot's own aspect when the ask would cut it."""
+    height, _choice = shot_frame_height(style, picture, width_px, asked_px)
+    return height
+
+
 def _frame_of(style: Style, width_px: int) -> Frame | None:
     """The frame the style states at this content width, when there is one."""
     return next((one for one in style.frames if one.content_px == width_px), None)
@@ -530,7 +548,7 @@ def _picture_part(
     y_px: int,
     exhibit: Exhibit,
     desk_id: str,
-    density: float,
+    style: Style,
 ) -> Part:
     """One frame's picture, at the shape its fact states, with the reason the frame chose.
 
@@ -538,6 +556,7 @@ def _picture_part(
     (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the scale, never
     a letterbox bar.
     """
+    density = style.picture_density
     picture = negotiated(picture, Box(x_px, y_px, w_px, h_px), density=density)
     scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
     # A picture whose mattering words no crop of this frame keeps prints its own rectangle inside
@@ -547,10 +566,15 @@ def _picture_part(
     x_px, y_px, w_px, h_px = box
     window = frame_share(picture) if scale.fit == "whole" else visible_share(picture, box)
     need = need_px((w_px, h_px), window, density)
+    frame_choice = ask(
+        picture,
+        Ask(aspect=w_px / max(1, h_px), prefer=tuple(style.shot_preference), fill=False),
+    )
     scale = scale.model_copy(
         update={
             "reasons": (
                 *scale.reasons,
+                *frame_choice.reasons,
                 *rendition_reasons(
                     picture,
                     PrintedRendition(

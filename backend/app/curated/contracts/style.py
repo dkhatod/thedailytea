@@ -57,6 +57,7 @@ from .mood import Mood
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
+from .shots import PREFER, ShotName, ShotRules
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
 from .style_rows import MaskRules as MaskRules
@@ -543,6 +544,14 @@ class Style(CuratedModel):
     #: What today's small subject mask holds at print (ADR-0122 item 9): a legacy row, because a
     #: matte offer states its own hold and wins. Additive and optional.
     mask: MaskRules = Field(default_factory=MaskRules)
+    #: Which shots a plate asks for, in order (ADR-0116, ADR-0121): the material offers a shot
+    #: list and the layout asks for one. Defaults to the picture's own framing first and its
+    #: width last. Additive and optional, so a style that states none still composes.
+    shot_preference: tuple[ShotName, ...] = Field(default=PREFER)
+    #: The camera operator's framing rows (`ShotRules`): headroom, the air below and beside a
+    #: figure, the band's height, the keep share and the upscale ceiling. One object, so a
+    #: designer tunes the shots where the crop rules travel.
+    shot_rules: ShotRules = Field(default_factory=ShotRules)
     #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.

@@ -127,6 +127,14 @@ class Primitive(CuratedModel):
     ideal_px: Px | None = None
     max_px: Px | None = None
     crop: float | None = Field(default=None, ge=0, le=1)
+    fill: bool = Field(
+        default=False,
+        description=(
+            "A picture part that takes the HEIGHT of the box it stands in, and whose crop is that "
+            "box's aspect (ADR-0116, ADR-0121): the hole asks for a shot. Off, the picture keeps "
+            "its own proportion (less `crop`) and the box is the material's, never the reverse."
+        ),
+    )
     tone: Tone | None = Field(
         default=None, description="The palette slot this part draws in; a role's default otherwise."
     )

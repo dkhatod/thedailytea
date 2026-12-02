@@ -15,6 +15,7 @@ from app.curated.contracts.common import Box
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.shots import Ask, Choice, ask
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import frame_share, visible_share
@@ -76,6 +77,25 @@ def picture_part(
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink_for(style, primitive, most))
+    # A part that says `fill` takes the height of the box it stands in and its crop is that box's
+    # aspect (ADR-0116, ADR-0121): the material offers a shot, the hole asks, and the choice says
+    # which shot it drew or why the preference could not be placed. A refusal keeps the honest
+    # shot's own height and the page states its air; the material is never stretched to fill.
+    shot: Choice | None = None
+    if primitive.fill and ctx.box_h_px > 0:
+        shot = ask(
+            most,
+            Ask(
+                aspect=width / max(1, ctx.box_h_px),
+                prefer=style.shot_preference,
+                fill=True,
+                px=(width, ctx.box_h_px),
+                density=style.picture_density,
+            ),
+            style.shot_rules,
+        )
+        height = min(ctx.box_h_px, round(width / max(1e-6, shot.aspect)))
+        height = max(height, 1)
     # A picture that states mattering words no crop of this slot can keep prints its own
     # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
     # (`art.picture.whole_fit`), never a letterbox bar. One helper, three builders.
@@ -97,21 +117,21 @@ def picture_part(
     if held.fit == "whole":
         scale = scale.model_copy(update={"fit": "whole", "reasons": held.reasons})
     stated = rendition_of(picture, (width, height))
+    reasons = list(scale.reasons)
+    if shot is not None:
+        reasons.extend(shot.reasons)
     if stated is not None:
-        # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
-        scale = scale.model_copy(
-            update={
-                "reasons": (
-                    *scale.reasons,
-                    *rendition_reasons(
-                        picture,
-                        stated,
-                        need_px((width, height), window, density),
-                        density,
-                    ),
-                )
-            }
+        reasons.extend(
+            rendition_reasons(
+                picture,
+                stated,
+                need_px((width, height), window, density),
+                density,
+            )
         )
+    if reasons:
+        # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
+        scale = scale.model_copy(update={"reasons": tuple(reasons)})
     return Part(
         type="picture",
         role="picture",

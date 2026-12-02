@@ -26,12 +26,14 @@ from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_crop_rules import (
     PictureCropRules,
+    ShotRules,
     fits_whole,
     mattering,
     subject_trust,
 )
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
+from app.curated.contracts.shots import Ask, ask, offer
 from app.curated.contracts.type_ground import frame_share, visible_share
 
 from .picture_width import negotiated
@@ -72,15 +74,9 @@ def _coverage(picture: Picture) -> float:
     return float(subject.coverage) if subject is not None and subject.coverage is not None else 0.0
 
 
-def _overlap(
-    box: tuple[float, float, float, float], window: tuple[float, float, float, float]
-) -> float:
-    """The share of a subject box the crop window shows."""
-    width = max(1e-9, box[2] - box[0])
-    height = max(1e-9, box[3] - box[1])
-    inside_w = max(0.0, min(box[2], window[2]) - max(box[0], window[0]))
-    inside_h = max(0.0, min(box[3], window[3]) - max(box[1], window[1]))
-    return (inside_w * inside_h) / (width * height)
+def _centre(box: tuple[float, float, float, float]) -> tuple[float, float]:
+    """A window's middle, as the focal a ground draws it at."""
+    return ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
 
 
 def _column(window: tuple[float, float, float, float], side: str, share: float) -> tuple:
@@ -114,18 +110,16 @@ def union_box(picture: Picture) -> tuple[float, float, float, float] | None:
 
 
 def _focal(picture: Picture) -> tuple[float, float]:
-    """The crop's centre: the subject union's middle, else the measured focus, else centre.
+    """The crop's centre: the `medium` shot's middle, else the measured focus, else centre.
 
-    A subject the crop law cannot trust is not followed (`facts.picture_crop.subject_trust`): a
-    screenshot's text line, a logotype's glyph or a game frame's HUD is not a figure, and zooming
-    the reader's cover crop onto it is how a frame with nothing in the middle is chosen. Untrusted
-    reads the measured focus — the frame's centre of detail — and a picture that states none
-    centres.
+    The shot list is the one source (`contracts/shots`): a `medium` shot exists only when the
+    crop law trusts the subject, so a screenshot's text line, a logotype's glyph or a game
+    frame's HUD is not followed. An untrusted picture reads the measured focus — the frame's
+    centre of detail — and a picture that states none centres.
     """
-    if subject_trust(picture).trusted:
-        union = union_box(picture)
-        if union is not None:
-            return ((union[0] + union[2]) / 2, (union[1] + union[3]) / 2)
+    medium = offer(picture, "medium")
+    if medium is not None and medium.focus is not None:
+        return medium.focus
     focus = of(picture).capacity.focus
     return focus if focus is not None else (0.5, 0.5)
 
@@ -137,6 +131,9 @@ def score(
     column_share: float,
     stated_side: str,
     density: float = 1.0,
+    reference: str = "",
+    preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
+    rules: ShotRules | None = None,
 ) -> Crop:
     """One candidate scored against the box, with the crop and the side that serve it.
 
@@ -144,15 +141,29 @@ def score(
     becomes a `Box` here, so everything downstream reads one convention (D140).
     """
     focal = _focal(picture)
-    window = visible_share(picture, Box(*box), focal)
     # The crop is the shot, and the shot must hold the box at its printed size (D160, ADR-0121):
     # a poster printed at 356 px from a 230 px cover is sharpened by asking the same cover for a
     # bigger file, and a cell printed at 174 px stops paying for a 460 px one (D164).
     picture = negotiated(picture, Box(*box), density=density, focal=focal)
     capacity = of(picture).capacity
-    window = visible_share(picture, Box(*box), focal)
-    boxes = subject_boxes(picture)
-    shown = min((_overlap(one, window) for one in boxes), default=1.0)
+    # One procedure (`contracts/shots.ask`): the box asks for its aspect and the style's
+    # preference, and the choice states the shot, the window it draws and why each was refused.
+    choice = ask(
+        picture,
+        Ask(
+            aspect=box[2] / max(1, box[3]),
+            prefer=preference,
+            fill=True,
+            shift=True,
+            px=(box[2], box[3]),
+            density=density,
+            focal=focal,
+        ),
+        rules,
+    )
+    focal = choice.focal if choice.focal is not None else _centre(choice.box)
+    window = choice.box
+    shown = choice.kept
     coverage = _coverage(picture)
     quiet = capacity.quiet_region
     sides = (stated_side, "right" if stated_side == "left" else "left")
@@ -215,6 +226,7 @@ def score(
             code="art.crop.picked",
             params={
                 "source": source,
+                "shot": choice.shot.name,
                 "shown": round(shown, 2),
                 "coverage": round(coverage, 2),
                 "side": side,
@@ -259,6 +271,8 @@ def pick(
     stated_side: str,
     day_key: str,
     density: float = 1.0,
+    preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
+    rules: ShotRules | None = None,
 ) -> Crop:
     """The best candidate for the box; near ties vary by the day's key."""
     usable = [
@@ -270,7 +284,16 @@ def pick(
         raise ValueError("no usable picture to pick")
     scored = sorted(
         (
-            score(picture, source, box, column_share, stated_side, density)
+            score(
+                picture,
+                source,
+                box,
+                column_share,
+                stated_side,
+                density,
+                preference=preference,  # type: ignore[arg-type]
+                rules=rules,
+            )
             for picture, source in usable
         ),
         key=lambda one: one.score,

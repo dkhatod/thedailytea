@@ -13,22 +13,7 @@ from __future__ import annotations
 
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.picture_facts import of
-
-
-def src_key(src: str | None) -> str:
-    """The address that decides "the same picture": the host and the path, no query.
-
-    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed
-    both printed one picture twice. A page's picture primitive carries only the address, so
-    the key is worked out from the address alone.
-    """
-    url = src or ""
-    _scheme, _, rest = url.partition("://")
-    host, _, path = rest.partition("/")
-    if not host:
-        return url.partition("?")[0]
-    # The query asks the server for a size; it is not part of the file's identity.
-    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
+from app.curated.contracts.picture_facts import src_key as src_key
 
 
 def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:

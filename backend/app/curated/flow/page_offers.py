@@ -18,6 +18,7 @@ from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.picture_crop_rules import subject_trust
+from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -207,11 +208,62 @@ def own_picture(
         primitives, depth = item_primitives(one, 0, top, width)
         if depth < min_px or depth > max_px:
             continue
-        # The page end asks for a picture that fills it: of the article's own pictures that
-        # fit, the deepest one prints (never a forced crop; the material offers its sizes).
+        # The hole asks the picture for its height (ADR-0116, ADR-0121 §2-3): the card's own
+        # picture takes the box's aspect when a shot holds it, and the page states which shot it
+        # drew or why no shot holds. A refusal keeps the honest shot's height.
+        primitives, depth = _fill_hole(style, block.picture, primitives, depth, max_px)
+        # Of the article's own pictures that fit, the deepest one prints (never a forced crop:
+        # the material offers its sizes).
         if best is None or depth > best[1]:
             best = (primitives, depth, picture.src or "")
     return best
+
+
+def _fill_hole(
+    style: Style,
+    picture: object,
+    primitives: list[Primitive],
+    depth: int,
+    max_px: int,
+) -> tuple[list[Primitive], int]:
+    """Grow a page-end card's picture into the hole it was asked to fill, and state the shot.
+
+    A picture part takes its box's HEIGHT only when a shot of that aspect keeps the subject: the
+    material offers (`contracts/shots.offers`), the hole asks (`Ask(fill=True)`), and the choice
+    states `shot.chosen {name, aspect}` or `shot.refused {name, cause}`. The reader draws the
+    grown box with its centred `cover` crop, which is the window the negotiation measured, so the
+    card is never a stretched picture and never a crop the picture did not offer.
+    """
+    part = next((one for one in primitives if one.type == "picture" and one.w_px), None)
+    if part is None or max_px <= depth:
+        return primitives, depth
+    room = max_px - depth
+    asked = part.h_px + room
+    if asked <= part.h_px:
+        return primitives, depth
+    choice = ask(
+        picture,  # type: ignore[arg-type]
+        Ask(
+            aspect=part.w_px / max(1, asked),
+            prefer=tuple(style.shot_preference),
+            fill=True,
+            px=(part.w_px, asked),
+            density=style.picture_density,
+        ),
+        style.shot_rules,
+    )
+    height = min(asked, round(part.w_px / max(1e-6, choice.aspect)))
+    if height <= part.h_px:
+        return primitives, depth
+    reasons = (*((part.picture_scale.reasons) if part.picture_scale else ()), *choice.reasons)
+    scale = (
+        part.picture_scale.model_copy(update={"reasons": reasons})
+        if part.picture_scale is not None
+        else None
+    )
+    grown = part.model_copy(update={"h_px": height, "picture_scale": scale})
+    out = [grown if one is part else one for one in primitives]
+    return out, depth - part.h_px + height
 
 
 def own_picture_reason(

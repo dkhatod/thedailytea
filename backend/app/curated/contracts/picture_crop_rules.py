@@ -50,6 +50,37 @@ type Why = Literal["kind", "no_subject", "speck", "words"]
 _MARK_KINDS = ("screenshot", "avatar_or_logo")
 
 
+class ShotRules(CuratedModel):
+    """The camera operator's numbers, and the measurement each came from.
+
+    `eye_line` is the rule a cinematographer states first: a framed figure's eyes sit about a
+    third of the way down the frame. Here the subject's *top* takes that share, because the
+    facts state a subject box and no face (a head fact would refine it; see `docs/adr/
+    0116-amendment-02-the-shot-is-a-fact.md` §Lead room and joints). The air below and beside
+    the subject separates a `close` (tight) from a `medium` (the subject with air), and
+    `keep_share` is the measure's own tolerance (`facts.picture_keeps.KEPT_MIN`).
+    """
+
+    keep_share: float = Field(default=0.99, ge=0.0, le=1.0)
+    eye_line: float = Field(default=0.33, ge=0.0, le=0.5)
+    close_foot: float = Field(default=0.10, ge=0.0, le=1.0)
+    medium_foot: float = Field(default=0.22, ge=0.0, le=1.0)
+    close_side: float = Field(default=0.10, ge=0.0, le=1.0)
+    medium_side: float = Field(default=0.45, ge=0.0, le=1.0)
+    band_share: float = Field(default=0.22, ge=0.02, le=1.0)
+    detail_share: float = Field(default=0.28, ge=0.02, le=1.0)
+    edge_air: float = Field(default=0.02, ge=0.0, le=0.2)
+    upscale_max: float = Field(default=4.0, ge=1.0, le=4.0)
+    note: str | None = Field(
+        default=(
+            "eye_line 0.33 and the foot/side air are the camera operator's framing rules; "
+            "keep_share 0.99 is the measure's own rounding (facts.picture_keeps.KEPT_MIN); "
+            "upscale_max 4 is ADR-0094 amendment 04's x4."
+        ),
+        description="The measurement or the craft rule each number came from.",
+    )
+
+
 class PictureCropRules(CuratedModel):
     """The numbers the crop law trusts a subject by, and the measurement each came from."""
 
@@ -72,6 +103,46 @@ class PictureCropRules(CuratedModel):
             "build 10's lettering floor; 4 % is the corpus's 5th percentile of subject-box area."
         ),
         description="The measurement these numbers came from.",
+    )
+    #: The camera operator's numbers (ADR-0116): the shot list's framing rules, carried here so
+    #: a caller that holds the crop rules holds the shot rules and no second row object appears.
+    shots: ShotRules = Field(default_factory=ShotRules)
+
+
+class ExhibitRules(CuratedModel):
+    """Which picture leads an exhibit plate: the rulings D211/G36, as one row.
+
+    An article's in-body pictures can out-rank its lead photo once measured: on 30 Nov a lettered
+    magazine cover exhibited over the lead photo (NX3 4f6268bd). The owner's rule (D211) has three
+    clauses, each a field here so a desk can state its own:
+
+    - **the lead wins** (`lead_wins`): the article's own lead is the anchor whenever it can print;
+    - **in-body only when the lead cannot, or they ARE the story** (`gallery_share`): a story told
+      in pictures (a gallery, a before/after, cited evidence) leads with its first in-body picture;
+    - **lettered never beats a photo** (`lettered_cannot_lead`): a title card, a screenshot or a
+      logotype is never the anchor while a photograph could be.
+
+    "Can print" is `contracts.picture_crop_rules.subject_trust`'s own answer (`kind`, `words`), so
+    the judge and the plate read one fact.
+    """
+
+    lead_wins: bool = True
+    lettered_cannot_lead: bool = True
+    gallery_share: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "The share of an item's own pictures that must be in-body for the story to be told in "
+            "pictures: 0.5 is 'more pictures than the one lead', the gallery's own reading."
+        ),
+    )
+    note: str | None = Field(
+        default=(
+            "D211/G36 (owner, 1 Dec): the lead photo wins; in-body pictures lead only with no "
+            "printable lead or when they are the story; a lettered picture never beats a photo."
+        ),
+        description="The ruling these rows state.",
     )
 
 
