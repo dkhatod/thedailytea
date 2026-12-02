@@ -518,20 +518,19 @@ def _direction_of(
         return None
     art = editorial.art
     route_of = {row.route_id: row.desk_id for row in style.form_routes}
-    own = next((one for one in art.forms if route_of.get(one.route_id) == desk_id), None)
-    if own is not None:
-        return own
-    incumbent = art.route.route_id if art.route is not None else None
-    return next(
-        (one for one in art.forms if one.route_id == incumbent),
-        art.forms[0] if art.forms else None,
-    )
+    # A desk marks its own pages and never another department's (G16), so a desk whose row states
+    # no route of its own prints no marks: borrowing a parent's letterhead would put the Watching
+    # hand on YouTube's page and make the mark lie about whose page it is. A desk that wants a
+    # letterhead states `form_routes` in its own row, and this finds it with no code.
+    return next((one for one in art.forms if route_of.get(one.route_id) == desk_id), None)
 
 
 def _plan_ground(style: Style) -> str:
     """The paper a page prints on when the page states no palette of its own."""
     look = style.chosen_look()
-    return look.palette.paper if look is not None and look.palette is not None else "#ffffff"
+    if look is None:
+        return "#ffffff"
+    return palette_for_look(style, look).paper
 
 
 def content_box(frame: Frame) -> tuple[int, int, int, int]:

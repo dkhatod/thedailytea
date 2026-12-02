@@ -273,7 +273,8 @@
                         "type": "picture",
                         "source": "picture",
                         "min_px": 470,
-                        "max_px": 470
+                        "max_px": 470,
+                        "picture_shot": "close"
                       },
                       {
                         "type": "text",
@@ -283,7 +284,8 @@
                         "stroke_px": 4.0,
                         "z": 1
                       }
-                    ]
+                    ],
+                    "picture_shot": "wide"
                   }
                 ]
               },
@@ -311,7 +313,8 @@
                     },
                     "z": 3,
                     "min_px": 256,
-                    "max_px": 256
+                    "max_px": 256,
+                    "fill": true
                   }
                 ]
               },
@@ -362,7 +365,8 @@
                       "left",
                       "right",
                       "bottom"
-                    ]
+                    ],
+                    "fill": true
                   }
                 ]
               },
@@ -396,7 +400,8 @@
                       "ink": "ink",
                       "pitch_px": 2.5,
                       "angle_deg": 45
-                    }
+                    },
+                    "fill": true
                   }
                 ]
               },
@@ -424,7 +429,8 @@
                       "left",
                       "right",
                       "bottom"
-                    ]
+                    ],
+                    "fill": true
                   }
                 ]
               },

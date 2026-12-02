@@ -83,7 +83,7 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
         desk_id=desk.desk_id,
     )
     if not drawn.primitives:
-        return
+        return ""
     from .page_parts import items_of
 
     state.sections.append(

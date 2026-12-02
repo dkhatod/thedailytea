@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.style import Style
 from app.curated.dev import review
 from app.curated.dev.review import one_day_edition
 from app.curated.flow.desk_compositions import (
@@ -42,9 +43,7 @@ def _compose(frames: tuple[str, ...] = ("a4",)) -> dict[str, PagePlan]:
     for name in NIGHTS:
         one = one_day_edition(name, directory=CORPUS, desks=True)
         facts = {item.item_id: item for item in one.pool}
-        plans = compose_plans(
-            style=load_style(), editorial=one.plan, facts=facts, frames=frames
-        )
+        plans = compose_plans(style=load_style(), editorial=one.plan, facts=facts, frames=frames)
         out[name] = plans.page_plans[frames[0]]
     return out
 
@@ -104,7 +103,7 @@ def test_knob_a_desk_row_chooses_its_page_composition() -> None:
             else row
             for row in document["desks"]
         ]
-        style = style_document(document)
+        style = Style.model_validate(document)
         review.MEASURED = CORPUS
         one = one_day_edition(NIGHTS[0], directory=CORPUS, desks=True)
         facts = {item.item_id: item for item in one.pool}
@@ -163,14 +162,30 @@ def test_second_consumer_two_desks_compose_their_own_pages_in_one_paper() -> Non
         # desk each page states.
         assert _desk_pages(plan, "watching"), f"{name}: the Anime desk drew no page"
         assert len(_desk_pages(plan, "youtube")) == 2, f"{name}: the YouTube desk lost a page"
-        # Every mark a page carries names the desk that page states.
+        # A page a composition drew carries its own desk's letterhead, and never another's.
+        style = load_style()
+        desk_of_route = {row.route_id: row.desk_id for row in style.form_routes}
         for page in plan.pages:
-            routes = {one.form.route_id for one in page.primitives if one.form is not None}
-            if not page.desk:
+            marks = {
+                desk_of_route.get(one.form.route_id)
+                for one in page.primitives
+                if one.form is not None
+            }
+            marks.discard(None)
+            if not page.desk or not marks:
                 continue
-            mine = {row.id for row in load_style().desks if row.id == page.desk}
-            assert mine == {page.desk}
-            assert routes, f"{name}: page {page.n} ({page.desk}) carries no letterhead"
+            assert marks <= {page.desk}, (
+                f"{name}: page {page.n} ({page.desk}) carries another desk's letterhead: {marks}"
+            )
+        anime_marks = {
+            desk_of_route.get(one.form.route_id)
+            for page in _desk_pages(plan, "watching")
+            for one in page.primitives
+            if one.form is not None
+        }
+        assert anime_marks == {"watching"}, (
+            f"{name}: the Anime composition page carries no letterhead of its own: {anime_marks}"
+        )
     # The spine is the refetched night's: the native title prints vertically on the plate.
     spine = [
         one
@@ -197,18 +212,28 @@ def test_only_the_composed_desk_s_pages_move() -> None:
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
     plans = _compose()
     moved: list[str] = []
+    compared = 0
     for name, plan in plans.items():
+        # A page's key is the page itself, never its desk: a desk prints several pages, and a
+        # key of "news" would compare every news page against the first one (the first oracle
+        # reported 32 moved pages for that reason, not for a real move).
+        want_pages = frozen.get(name, {})
         for page in plan.pages:
-            desk = page.desk or page.section or page.role
             if page.desk in ("watching", "youtube"):
                 continue
-            frozen_pages = frozen.get(name, {})
-            want = frozen_pages.get(desk)
+            if page.role == "colophon":
+                # The colophon is the paper's own record of how it was made, so it MUST change
+                # when the paper states a new reason: it prints the findings, and this lane adds
+                # `page.composition` for every desk. Every other page is compared byte for byte.
+                continue
+            want = want_pages.get(str(page.n))
             if want is None:
                 continue
             got = [one.model_dump(mode="json") for one in page.primitives]
+            compared += 1
             if got != want:
-                moved.append(f"{name} p{page.n} ({desk})")
+                moved.append(f"{name} p{page.n} ({page.desk or page.role})")
+    assert compared > 20, f"the oracle compared only {compared} pages: it measured nothing"
     assert not moved, f"pages of other desks moved: {moved}"
 
 

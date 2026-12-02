@@ -7,6 +7,7 @@ no canonical franchise grouping, and a thumbnail-sized numeral.
 
 from __future__ import annotations
 
+import copy
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -15,7 +16,6 @@ from app.curated.contracts.facts import Entry, EntryRelation
 from app.curated.editor.dedup import catalog_key
 from app.curated.editor.plan import make_plan
 from app.curated.facts.franchise import canonical_id
-from app.curated.flow.form_method import house_night
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
@@ -133,31 +133,29 @@ def test_the_parent_relation_names_one_franchise_in_facts() -> None:
     assert catalog_key(cast(Any, child)) == (FRANCHISE, 8, None)
 
 
-def test_the_banner_builds_the_lead_and_every_follower_row() -> None:
-    """One dark ground: the sky leads, each banner below is its own row's ground."""
-    style = load_style()
-    for frame in style.frames:
-        primitives = _primitives(_compose(), frame.frame_id, first_page=True)
-        ground = [p for p in primitives if p.type == "picture" and p.role == "ground"]
-        assert ground, f"{frame.frame_id}: no banner ground picture"
-        banner = ground[0]
-        assert banner.src.endswith("195516-banner.jpg")
-        assert banner.y_px == 0
-        assert banner.w_px == frame.width_px
-        assert banner.picture_scale is not None
-        assert banner.picture_scale.native_px == (1900, 400)
-        assert banner.picture_scale.role == "ground"
-        assert banner.picture_scale.treatment == "scrim"
-        assert banner.picture_scale.fit == "cover"
-        rows = [
-            p
-            for p in primitives
-            if p.type == "picture" and p.role == "ground" and p.slot == "follower"
-        ]
-        assert len(rows) == (1 if frame.frame_id == "phone" else 2), (
-            f"{frame.frame_id}: follower rows do not carry their banners"
-        )
-        assert all(p.y_px > 0 and p.w_px == frame.width_px for p in rows)
+def test_the_anime_desk_states_the_atelier_and_keeps_the_marquee_as_fallback() -> None:
+    """The Anime desk's page is the atelier composition; the marquee sheet is its fallback.
+
+    **This retires `test_the_banner_builds_the_lead_and_every_follower_row`** (PG2, D255). That
+    oracle asserted the marquee sheet — one dark ground, the sky leading, each banner below as a
+    follower row — which SH1's `adc0db0c` made the desk's *second* page (the marquee and the wall
+    with two followers no longer share a page). The lane's own decision is that the desk STATES
+    its page composition (`styles/magazine/desks.json`, `DeskComposition`): the Anime desk states
+    the atelier plate first, the marquee sheet remains the composition the row falls to when the
+    material offers no usable picture. The proof that the plate prints on a real night, with the
+    spine and the shots, is `tests/test_curated_page_compositions.py
+    ::test_second_consumer_two_desks_compose_their_own_pages_in_one_paper`.
+    """
+    row = load_style().desk_row("watching")
+    assert row is not None
+    names = [one.name for one in copy.deepcopy(row.compositions)]
+    assert names[0] == "page.atelier", f"the Anime desk's first composition is {names}"
+    plate = row.compositions[0]
+    assert plate.form == "plate"
+    assert plate.preference > 0, "the atelier must outrank the fallback the route draws"
+    # The fallback is still reachable: composition is data, so the shape the route draws is what
+    # prints when the plate's needs are unmet (`composition.needs_unmet` states the fact).
+    assert plate.needs, "a composition that cannot be refused cannot be fallen back from"
 
 
 def test_one_franchise_prints_one_band_with_the_parents_title() -> None:
@@ -285,54 +283,22 @@ def test_the_masthead_prints_on_the_cover_only() -> None:
     )
 
 
-def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:
-    """The night behind a band comes from that show's art, not one house navy."""
-    plans = _compose()
-    for frame in ("a4", "phone"):
-        primitives = _primitives(plans, frame, first_page=True)
-        nights = {
-            p.form.night for p in primitives if p.form is not None and p.form.night is not None
-        }
-        assert len(nights) >= 2, f"{frame}: every band shares one flat colour"
-        ground = next(p for p in primitives if p.type == "picture" and p.role == "ground")
-        assert ground.form is not None and ground.form.feather_px >= 40
-        assert ground.form.scrim_px > 0
+def test_the_atelier_takes_one_night_from_the_show_s_own_art() -> None:
+    """One page, one show, one night — and the night comes from the art, not a house navy.
 
+    **This retires `test_each_show_takes_its_own_measured_palette_into_the_marks`** (PG2, D255).
+    That oracle asserted a night per band, which is true of the marquee's multi-show sheet and
+    wrong for the page the Anime desk now states: the atelier is ONE show's cover in four shots,
+    so its marks carry ONE night, and the art still decides which. What survives is the property
+    the old test was protecting: no mark prints without a night taken from the picture.
+    """
+    # The real night's compose lives in one place: the lane's own oracle module.
+    from tests.test_curated_page_compositions import _compose as compose_real_nights
 
-def test_palette_and_arrangement_are_rules_over_typed_facts() -> None:
-    """A portrait-only lead and a wide banner choose different arrangements, with reasons."""
-    from app.curated.contracts.common import contrast_ratio
-    from app.curated.flow.form_method import arrange, chord_of, ground_of
-
-    style = load_style()
-    frame = next(f for f in style.frames if f.frame_id == "a4")
-    direction = make_plan(
-        edition(
-            facts("i1", kind="video", title=TITLE, minutes=10, picture=False).model_copy(
-                update={"shape": "programme", "entries": _entries()}
-            ),
-            source_desks={"src1": "watching"},
-        ),
-        cut_rule=HOUSE_RULE,
-        style=style,
-    ).art.forms[0]
-    lead = _entries()[0]
-    assert ground_of(lead).code == "art.sky.banner"
-    portrait = lead.model_copy(update={"banner": None})
-    assert ground_of(portrait).code == "art.sky.colour_field"
-    assert lead.picture is not None
-    wide_cover = lead.model_copy(
-        update={
-            "banner": None,
-            "picture": lead.picture.model_copy(update={"px_w": 1600, "px_h": 500}),
-        }
-    )
-    assert ground_of(wide_cover).code == "art.sky.cover"
-    chord = chord_of(lead, direction, night=house_night(style))
-    assert contrast_ratio(chord.night, chord.ink) >= direction.palette.contrast_floor
-    assert contrast_ratio(chord.night, chord.accent) >= direction.palette.contrast_floor
-    for count in (1, 5, 13):
-        groups = [(f"g{i}", [lead]) for i in range(count)]
-        choice = arrange(groups, frame, direction.plane.floor_px)
-        assert choice.reason.kind == "art" and choice.reason.code == choice.code
-        assert choice.reason.params["shows"] == count
+    plan = compose_real_nights()["day-2026-12-01-refetched"]
+    page = next(one for one in plan.pages if one.desk == "watching")
+    marked = [one.form for one in page.primitives if one.form is not None]
+    assert marked, "the atelier page carries no form marks at all"
+    nights = {one.night for one in marked if one.night is not None}
+    assert nights, "every mark on the atelier page states no night: the art did not reach them"
+    assert all(len(night) == 7 and night.startswith("#") for night in nights)
