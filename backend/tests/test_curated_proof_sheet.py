@@ -22,6 +22,7 @@ from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.editor.plan import make_plan
+from app.curated.flow.book import cuts_for
 from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
@@ -181,7 +182,9 @@ def test_a_short_last_strip_ends_on_unexposed_film_and_states_it() -> None:
     drawn, _plan = _continued(_videos(6), first=2, tail=4, style=style)
     short = [one for one in drawn.findings if one.code == "sheet.short_strip"]
     assert short, [one.code for one in drawn.findings]
-    assert short[0].params["cells"] < short[0].params["across"]
+    cells, across = short[0].params["cells"], short[0].params["across"]
+    assert isinstance(cells, int) and isinstance(across, int)
+    assert cells < across
     bands = [
         one
         for one in drawn.pages[1].primitives
@@ -357,3 +360,45 @@ def test_the_wall_reaches_a_page_of_the_paper() -> None:
         if "wall:" in str(one.group_id or "")
     ]
     assert walls, "a desk that states a wall prints no page of screens"
+
+
+def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> None:
+    """The sheet and the desk page share one strength measure; the sheet states its own weights.
+
+    `flow.feature_page.strongest` defaults to sharpness 0.6 against rank 0.4, and the desk page's
+    row may one day set other weights. The proof sheet's print must not move when that happens, so
+    its call states `sharpness_weight=0.6, rank_weight=0.4` explicitly. (The composer always pulls
+    the roll's first frame as the print, so this branch runs only for a sheet asked to pull its
+    own — which is why the fixture calls `proof_sheet` with `pulled=None`.)
+    """
+    from app.curated.contracts.form_route import FormTokenValues
+    from app.curated.flow import proof_sheet as sheet_module
+    from app.curated.flow.proof_sheet import proof_sheet
+
+    seen: list[dict[str, float]] = []
+    original = sheet_module.strongest
+
+    def spy(items, **kwargs):
+        seen.append(kwargs)
+        return original(items, **kwargs)
+
+    monkeypatch.setattr(sheet_module, "strongest", spy)
+    style = _style()
+    items = _videos(3)
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    sheet = proof_sheet(
+        style,
+        {one.item_id: one for one in items},
+        [one.item_id for one in items],
+        head=True,
+        pulled=None,
+        frame=frame,
+        token=FormTokenValues(),
+        cuts=cuts_for(style),
+        top=frame.margin_top_px + 40,
+        foot=frame.height_px - frame.margin_bottom_px,
+        first_number=1,
+    )
+    assert sheet is not None and sheet.printed
+    assert seen, "the sheet's print asked the shared measure"
+    assert seen[0] == {"sharpness_weight": 0.6, "rank_weight": 0.4}, seen[0]

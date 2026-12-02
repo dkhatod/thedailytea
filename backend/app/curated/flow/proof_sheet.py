@@ -521,7 +521,10 @@ def proof_sheet(
     # The print is pulled once, from the roll's strongest frame; a later page of the same sheet
     # continues the strips and prints no second print.
     select, strength = (
-        strongest(items)
+        # The sheet states its weights: the desk page's row may set others, and a print pulled
+        # by sharper pixels must not move when the desk's taste changes (D198's one procedure,
+        # two consumers, each call stating its own numbers).
+        strongest(items, sharpness_weight=0.6, rank_weight=0.4)
         if pulled is None
         else (
             next((one for one in items if one.item_id == pulled), items[0]),
