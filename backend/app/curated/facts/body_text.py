@@ -32,6 +32,11 @@ ADDRESS_MARKS = frozenset("/\\=_:@#&~%+<>\"'")
 #: A dotted extension, the other way a token says it is a file or a host (`schema.json`).
 ADDRESS_TAIL = re.compile(r"\.[A-Za-z]{2,}\b")
 
+#: A version or a decimal (`Qwen3.8-27B`, `v1.2`, `1.5°C`): the digit before the point is part of
+#: the number, and the rule that strips a welded footnote ate it too (found on 28 Nov's page 3 at
+#: 100 %: the subhead printed `Qwen.8-27B` for `Qwen3.8-27B`).
+VERSION = re.compile(r"\d\.\d")
+
 
 def strip_citations(text: str) -> str:
     """The prose without numeric reference marks or welded footnote digits."""
@@ -47,8 +52,12 @@ def _without_footnotes(token: str) -> str:
 
 
 def _address(token: str) -> bool:
-    """Whether a token is an address, a path or a code token rather than a word."""
-    return any(mark in token for mark in ADDRESS_MARKS) or ADDRESS_TAIL.search(token) is not None
+    """Whether a token is an address, a path, a code token or a version rather than a word."""
+    if any(mark in token for mark in ADDRESS_MARKS):
+        return True
+    if ADDRESS_TAIL.search(token) is not None:
+        return True
+    return VERSION.search(token) is not None
 
 
 SIGNOFF_DASHES = ("\u2014", "\u2013")  # em dash, en dash

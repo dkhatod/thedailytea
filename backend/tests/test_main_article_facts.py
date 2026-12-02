@@ -97,3 +97,20 @@ def test_a_welded_footnote_digit_is_still_stripped() -> None:
         "The novelty Pump to onboard the web."
     )
     assert strip_citations("Two forms2 of it.") == "Two forms of it."
+
+
+def test_a_version_number_keeps_its_digit_too() -> None:
+    """`Qwen3.8-27B`, not `Qwen.8-27B`: a digit before a point is part of the number (FX5).
+
+    Found at 100 % on day-2026-11-28 A4 p3: the subhead printed `Qwen.8-27B in 7.2 GB` for
+    `Qwen3.8-27B in 7.2 GB`, because `\\b` falls between `3` and `.`.
+    """
+    for raw, kept in (
+        ("Qwen3.8-27B in 7.2 GB", "Qwen3.8-27B"),
+        ("released as v1.2 of the tool", "v1.2"),
+        ("a 3.11 kernel and a 1.5°C target", "3.11"),
+    ):
+        assert kept in strip_citations(raw), raw
+    assert strip_citations("The novelty Pump1 to onboard the web.") == (
+        "The novelty Pump to onboard the web."
+    )
