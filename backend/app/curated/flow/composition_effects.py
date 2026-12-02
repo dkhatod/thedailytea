@@ -348,6 +348,10 @@ def compile_effects(
             align=part.align,
             group_id=part.group_id or primitive.group,
             form=FormMarks(route_id=direction.route_id, form=direction.form),
+            # A shape part's marks are built with it: the plan refuses a shape with none, so the
+            # measured geometry must arrive before the drawing pass adds anything else.
+            shape=part.drawn.shape if part.drawn is not None else (),
+            clip=part.drawn.clip if part.drawn is not None else None,
         )
     writes = _Writes()
     _drawing_fields(primitive, part, plan, style, desk_id, writes)
