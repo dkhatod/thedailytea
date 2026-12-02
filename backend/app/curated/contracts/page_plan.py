@@ -214,6 +214,13 @@ class Primitive(CuratedModel):
             "first lines' boxes cannot be asked to share ink (NR1d)."
         ),
     )
+    initial_font_px: TypePx | None = Field(
+        default=None,
+        description=(
+            "The initial's drawn size, from the face's cap-height metric so its ink spans the "
+            "lines (NR1d item 0b). None on a plan stored before the metric existed."
+        ),
+    )
     lines: list[TextLine] = Field(default_factory=list)
     item_id: str | None = None
     franchise_id: str | None = Field(

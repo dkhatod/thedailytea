@@ -64,8 +64,19 @@ class Cut:
     advances: Mapping[int, int]
     source: str
     sha256: str = ""
+    cap_height: int | None = None
+    """The face's cap height in font units, read from the file's OS/2 `sCapHeight`: a
+    typographer's drop cap is sized by it, never by a literal ratio (NR1d item 0b). None on
+    a table generated before the metric existed."""
     fallback: Cut | None = None
     spans: tuple[Span, ...] = ()
+
+    @property
+    def cap_ratio(self) -> float | None:
+        """The cap height as a share of the em, or None when the table states none."""
+        if self.cap_height is None or self.upem <= 0:
+            return None
+        return self.cap_height / self.upem
 
     def advance(self, char: str) -> float:
         """The advance of one character in *this* table's units, from the first table that has it.
@@ -165,6 +176,7 @@ def _read(path: Path, cut_id: str, directory: Path, seen: tuple[str, ...]) -> Cu
         advances=advances,
         source=str(raw["source"]),
         sha256=str(raw.get("sha256", "")),
+        cap_height=int(raw["cap_height"]) if raw.get("cap_height") is not None else None,
         fallback=_load(str(fallback), directory, seen) if fallback else None,
         spans=spans,
     )

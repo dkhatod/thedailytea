@@ -234,12 +234,16 @@ def main(argv: list[str]) -> int:
         # the table describes this file or it describes nothing.
         shipped = TTFont(io.BytesIO(data))
         upem, advances = advance_table(shipped)
+        # The face's cap height, from the file's OS/2 table: a drop cap is sized by this
+        # metric, so it is read once here and stated in the table (NR1d item 0b).
+        cap_height = getattr(shipped["OS/2"], "sCapHeight", None)
         table = {
             "cut": cut,
             "upem": upem,
             "advances": {str(cp): units for cp, units in sorted(advances.items())},
             "source": woff2.name,
             "sha256": digest,
+            **({"cap_height": int(cap_height)} if cap_height is not None else {}),
         }
         target = OUT_TABLES / f"{cut}.json"
         target.write_text(json.dumps(table, separators=(",", ":")) + "\n")

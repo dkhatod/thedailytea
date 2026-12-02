@@ -210,9 +210,12 @@
 			aria-hidden="true"
 			style:left={box.left}
 			style:top={box.top}
-			style:font-size="{(primitive.size_px ?? 0) * primitive.initial_lines}px"
-			style:line-height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
-			style:height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
+			style:font-size="{(primitive.initial_font_px ??
+				(primitive.size_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
+			style:line-height="{(primitive.initial_font_px ??
+				(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
+			style:height="{(primitive.initial_font_px ??
+				(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
 			style:color="var(--curated-accent, {colour})"
 		>{primitive.initial_text}</span
 		>

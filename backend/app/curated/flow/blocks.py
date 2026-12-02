@@ -206,7 +206,9 @@ class Part:
     initial_text: str | None = None
     """The drop cap's letter, carved out of `lines`: its own box, never a floated first glyph."""
     initial_w_px: int | None = None
-    """The cap's measured width at `size_px * initial_lines`, so the first lines clear it."""
+    """The cap's measured width at its drawn size, so the first lines clear it."""
+    initial_font_px: float | None = None
+    """The cap's drawn size: sized by the face's cap-height metric so its ink spans the lines."""
     """The lines the first letter occupies: a type role's measured reservation."""
     group_id: str | None = None
     """The one mass this part belongs to, so an effect cannot rename its group."""
@@ -472,11 +474,14 @@ def _text(
                 break
     initial_text: str | None = None
     initial_w_px: int | None = None
+    initial_font_px: float | None = None
     indents = [0] * len(lines)
     if spec.initial_lines is not None and lines:
+        cap_font = _initial_font_px(cuts[cut_id], line_px, size_px, spec.initial_lines)
         lines, initial_text, initial_w_px, head = _reserve_initial(
-            lines, words, cuts[cut_id], size_px, tracking, w_px, spec.initial_lines
+            lines, words, cuts[cut_id], size_px, tracking, w_px, spec.initial_lines, cap_font
         )
+        initial_font_px = cap_font
         gap = math.ceil(size_px / 2)
         indents = [
             initial_w_px + gap if initial_w_px is not None and index < head else 0
@@ -495,6 +500,7 @@ def _text(
         initial_lines=spec.initial_lines,
         initial_text=initial_text,
         initial_w_px=initial_w_px,
+        initial_font_px=initial_font_px,
         group_id=primitive.group,
         w_px=w_px,
         height_px=(
@@ -583,6 +589,24 @@ def _vertical(
     )
 
 
+#: The cap ratio a table that states none is measured with: the house body face's own
+#: (Newsreader 1340/2000). A table read from a file states `cap_height`; this is only the
+#: last resort for a table generated before the metric existed.
+FALLBACK_CAP_RATIO = 0.67
+
+
+def _initial_font_px(cut: Cut, line_px: int, size_px: float, initial_lines: int) -> float:
+    """The cap's drawn size: its ink spans the lines, by the face's own cap-height metric.
+
+    A drop cap is a typographer's measure, not `size * lines`: the ink is `cap_ratio * font`
+    tall, and it must reach from line 1's cap height to line N's baseline, which is
+    `(N - 1) * line_px + cap_ratio * size` below the ink's top. Solving for the font gives
+    this; no literal ratio is assumed when the cut states its own (NR1d item 0b).
+    """
+    ratio = cut.cap_ratio or FALLBACK_CAP_RATIO
+    return round(((initial_lines - 1) * line_px + ratio * size_px) / ratio, 2)
+
+
 def _reserve_initial(
     lines: list[Line],
     words: str,
@@ -591,10 +615,11 @@ def _reserve_initial(
     tracking_px: float,
     w_px: int,
     initial_lines: int,
+    cap_font_px: float,
 ) -> tuple[list[Line], str | None, int | None, int]:
     """The drop cap and the lines beside it: its own box, and the first lines clear of it.
 
-    The cap is carved out of the words and measured at `size_px * initial_lines`; the first
+    The cap is carved out of the words and measured at its drawn size; the first
     `initial_lines` lines break at the narrower measure and state the cap's width as their
     indent, so no glyph of the cap can touch body ink. The rest of the paragraph keeps the
     column's full measure. Returns the lines, the cap's letter and measured width, and how
@@ -604,7 +629,7 @@ def _reserve_initial(
     rest = words[1:].lstrip()
     if not rest:
         return lines, None, None, 0
-    cap_px = math.ceil(width_px(initial, cut, size_px * initial_lines) + tracking_px * len(initial))
+    cap_px = math.ceil(width_px(initial, cut, cap_font_px) + tracking_px * len(initial))
     room = max(1, w_px - cap_px - math.ceil(size_px / 2))
     narrow = break_lines(rest, cut, size_px, room, tracking_px=tracking_px, findings=[])
     head = narrow[:initial_lines]

@@ -91,6 +91,8 @@ export interface Primitive {
 	initial_text?: string | null;
 	/** The cap's measured width at its drawn size; the first lines indent past it. */
 	initial_w_px?: number | null;
+	/** The cap's drawn size, from the face's cap-height metric (NR1d item 0b). */
+	initial_font_px?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
 	/** The canonical franchise id from stated media relations; one appearance per frame. */

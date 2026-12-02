@@ -13,6 +13,7 @@ import pytest
 from app.curated.dev.review import one_day_edition
 from app.curated.flow import compose
 from app.curated.styles import load_style
+from app.curated.typeset import load_cut
 from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 Box = tuple[int, int, int, int]
@@ -87,4 +88,20 @@ def test_the_drop_cap_owns_its_box_and_no_line_shares_its_ink() -> None:
                     )
                 for line in lines[primitive.initial_lines :]:
                     assert (line.indent_px or 0) == 0, "a line past the cap keeps the full measure"
+                # The ink, not the box (NR1d item 0b): the cap is sized by the face's cap-height
+                # metric so its ink reaches line 1's cap height to line N's baseline.
+                ratio = load_cut(primitive.cut or "").cap_ratio
+                assert ratio is not None, "the body cut states its cap-height metric"
+                assert primitive.initial_font_px is not None
+                ink = ratio * primitive.initial_font_px
+                want = (primitive.initial_lines - 1) * (primitive.line_px or 0) + ratio * (
+                    primitive.size_px or 0
+                )
+                assert abs(ink - want) <= 1.0, (
+                    frame.frame_id,
+                    page.n,
+                    "the cap's ink spans the lines, not `size * lines`",
+                    round(ink, 2),
+                    round(want, 2),
+                )
     assert caps > 0, "the real day prints at least one drop cap"

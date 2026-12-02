@@ -501,6 +501,7 @@ def _lines(
             initial_lines=printed.initial_lines if number == 0 else None,
             initial_text=printed.initial_text if number == 0 else None,
             initial_w_px=printed.initial_w_px if number == 0 else None,
+            initial_font_px=printed.initial_font_px if number == 0 else None,
             line_px=printed.line_px,
             tone=printed.tone,
             item_id=facts.item_id,
