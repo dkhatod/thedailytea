@@ -27,6 +27,7 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
+from app.curated.contracts.blocks import Picture
 from app.curated.contracts.picture_facts import of
 from app.curated.facts.body import cleaned
 from app.curated.facts.body_pictures import essay_pictures
@@ -77,11 +78,11 @@ class Row:
     day: str
     slot: str
     title: str | None
-    picture: object
+    picture: Picture
 
     @property
     def capacity(self):
-        return of(self.picture).capacity  # type: ignore[arg-type]
+        return of(self.picture).capacity
 
 
 def load_pictures(nights: tuple[str, ...] = NIGHTS) -> list[Row]:
