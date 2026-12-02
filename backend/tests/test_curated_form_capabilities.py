@@ -231,7 +231,7 @@ def test_long_title_moves_the_monumental_role_to_small() -> None:
     assert sum(1 for mark in marks if mark.monumental) == 1
 
 
-def test_the_house_night_reaches_the_marks_a_watch_grid_prints() -> None:
+def test_the_house_night_is_the_marks_second_consumer_with_data_only() -> None:
     """The second consumer: the form compiler's marks print the same row the field does.
 
     A show with no usable art takes the sheet's night, and moving that one row moves every
