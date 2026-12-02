@@ -33,13 +33,14 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
-from app.curated.contracts.picture_crop_rules import mattering, subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
+from .sheet import _board
+from .stills import envelope_aspect, still_of, survives, weight_of
 
 
 @dataclass(frozen=True)
@@ -50,103 +51,6 @@ class _Slot:
     y: int
     w: int
     h: int
-
-
-@dataclass(frozen=True)
-class Still:
-    """What one still offers, read in ONE place so a stronger reader swaps in as data.
-
-    ML1's model (subject trust on game frames and anime, an embedding for "the strongest
-    still") replaces the body of `still_of` and nothing else: the wall and the feature page
-    read this record, never a fact field of their own.
-    """
-
-    url: str
-    native_px: tuple[int, int] | None
-    sharpness: float | None
-    #: Where the subject is, as shares of the file, when the picture facts state it.
-    focus: tuple[float, float] | None
-    lettering: bool
-    trusted: bool
-    #: The smallest box that must survive a crop, as shares of the file: the subject and the
-    #: words it must keep, plus the stated margin. An untrusted subject grows it to the frame.
-    envelope: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
-
-
-def envelope_of(
-    focus: tuple[float, float] | None, lettering: bool, margin: float
-) -> tuple[float, float, float, float]:
-    """A picture's crop envelope: the box a cell must not cut (shares of the file).
-
-    A thumbnail is a designed object: its creator has already placed the face and the words
-    where they matter, usually centred. So the envelope is the subject (the stated focus) and,
-    when the picture's words matter, the whole width their line runs across, plus a margin. An
-    untrusted subject makes the envelope the whole frame: a wall never guesses a face out of
-    frame, it gives such a picture a cell that keeps everything.
-    """
-    if focus is None:
-        return (0.0, 0.0, 1.0, 1.0)
-    half = 0.5 + margin
-    x0, x1 = max(0.0, focus[0] - half * 0.5), min(1.0, focus[0] + half * 0.5)
-    y0, y1 = max(0.0, focus[1] - half * 0.5), min(1.0, focus[1] + half * 0.5)
-    if lettering:
-        x0, x1 = 0.0, 1.0
-    return (round(x0, 3), round(y0, 3), round(max(x1, x0 + 0.2), 3), round(max(y1, y0 + 0.2), 3))
-
-
-def envelope_aspect(still: Still) -> float:
-    """The shape of a still's envelope, in drawn pixels: wide for a full-width title."""
-    x0, y0, x1, y1 = still.envelope
-    width = (x1 - x0) or 1.0
-    height = (y1 - y0) or 1.0
-    if still.native_px is None:
-        return width / height
-    return (width * still.native_px[0]) / (height * still.native_px[1])
-
-
-def survives(cell: tuple[int, int, int, int], still: Still, tolerance: float) -> bool:
-    """Whether a cell's shape keeps the picture's envelope: its own aspect, within tolerance."""
-    if cell[2] <= 0 or cell[3] <= 0:
-        return False
-    cell_aspect = cell[2] / cell[3]
-    wanted = envelope_aspect(still)
-    if wanted <= 0:
-        return True
-    ratio = max(cell_aspect / wanted, wanted / cell_aspect)
-    return ratio <= tolerance
-
-
-def still_of(item: ItemFacts, *, margin: float = 0.12) -> Still | None:
-    """The one reading of a picture's facts: pixels, sharpness, subject and its trust.
-
-    The trust and the words are the crop law's own (`contracts/picture_crop_rules.py`), read
-    through its two predicates rather than re-decided here: `subject_trust` says whether a crop
-    may move to the subject, and `mattering` says which lettering a crop must keep. A wall that
-    keeps its own copy of either rule is a second rule, and the two drift.
-    """
-    picture = item.picture
-    if picture is None or not (picture.url or "").strip():
-        return None
-    capacity = of(picture).capacity
-    native = (
-        (capacity.px_w, capacity.px_h)
-        if capacity.px_w is not None and capacity.px_h is not None
-        else None
-    )
-    focus = tuple(capacity.focus) if capacity.focus is not None else None
-    trust = subject_trust(picture)
-    lettering = bool(mattering(picture))
-    return Still(
-        url=picture.url,
-        native_px=native,
-        sharpness=capacity.sharpness,
-        focus=focus,
-        #: A picture whose words matter is printed whole; the crop law says so or it does not.
-        lettering=lettering,
-        #: A stated, trusted subject may be cropped to it; an untrusted one keeps the frame.
-        trusted=trust.trusted,
-        envelope=envelope_of(focus, lettering, margin),
-    )
 
 
 #: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
@@ -160,9 +64,6 @@ MAX_TITLE_PX = 22
 HAIRLINE_GAP_PX = 12
 #: The most lines a screen's lower-third sets: a chyron names the clip, it does not print it.
 _LINE_LIMIT = 3
-#: The share of a row's own height below which the page does not squeeze a row: its frames go
-#: to the strip under the sheet instead of printing as postage stamps.
-ROW_FLOOR_SHARE = 0.62
 
 
 @dataclass(frozen=True)
@@ -176,123 +77,8 @@ class Wall:
     height_px: int = 0
 
 
-def weight_of(item: ItemFacts, path: str) -> float:
-    """The fact that sizes a screen, as a number. A path the facts state no value for is 0.
-
-    `facts.length` is a typed Length, so the walk takes its `value`; a plain number (an
-    episode count, a colour share) is taken as it stands. A path is data, so a second desk
-    sizes its wall by naming its own fact and nothing here changes.
-    """
-    if not path.startswith("facts."):
-        return 0.0
-    value: object = item
-    for name in path[len("facts.") :].split("."):
-        value = getattr(value, name, None)
-        if value is None:
-            return 0.0
-    for name in ("value", "minutes"):
-        inner = getattr(value, name, None)
-        if isinstance(inner, int | float):
-            return float(inner)
-    return float(value) if isinstance(value, int | float) else 0.0
-
-
 def _normalise(weights: Sequence[float]) -> list[float]:
     return [max(0.0, one) for one in weights]
-
-
-def _sheet(
-    order: Sequence[int],
-    aspects: Sequence[float],
-    caps: Sequence[float],
-    box: tuple[int, int, int, int],
-    *,
-    hold: int,
-    least_px: int,
-    caption_px: int,
-) -> tuple[list[tuple[int, int, int, int] | None], int, int]:
-    """One candidate contact sheet at `hold` frames a row: its screens, its fill and its count.
-
-    A screen is a picture with its words under it, never over it: the caption takes the foot of
-    the cell on the page's own ground, so the still's own lettering is never covered (art-
-    direction §5: a title card prints as an object, and a crop keeps clear of a word). The
-    picture's height is what justifies the row, and never more than the file can fill.
-    """
-    x, y, width, height = box
-    frames: list[tuple[int, int, int, int] | None] = [None for _one in aspects]
-    rows = [list(order[at : at + hold]) for at in range(0, len(order), hold)]
-    justified = [width / max(1e-6, sum(aspects[one] for one in row)) for row in rows]
-    top = y
-    filled = 0
-    count = 0
-    for row, wanted in zip(rows, justified, strict=True):
-        room = height - (top - y)
-        cap = min(caps[one] for one in row)
-        picture_h = max(1, round(min(wanted, cap)))
-        row_h = picture_h + caption_px
-        if room < row_h:
-            picture_h = max(1, min(round(room) - caption_px, round(cap)))
-            row_h = picture_h + caption_px
-            if room < caption_px + 24 or picture_h * max(aspects[one] for one in row) < least_px:
-                continue
-            if picture_h < min(wanted, cap) * ROW_FLOOR_SHARE:
-                # A row the page can only half fit is not a row: its screens keep their size
-                # and print in the strip under the sheet, where the reader still meets them.
-                continue
-        total = sum(aspects[one] for one in row)
-        whole_row = picture_h >= wanted
-        taken = 0.0
-        for index in row:
-            left = round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
-            taken += aspects[index]
-            right = round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
-            frames[index] = (left, top, max(1, right - left), picture_h)
-            count += 1
-        top += row_h
-        filled = top - y
-        if top - y >= height:
-            break
-    return frames, filled, count
-
-
-def _board(
-    aspects: Sequence[float],
-    caps: Sequence[float],
-    weights: Sequence[float],
-    box: tuple[int, int, int, int],
-    *,
-    least_px: int,
-    caption_px: int,
-) -> tuple[list[tuple[int, int, int, int] | None], int]:
-    """A contact sheet: screens at their pictures' own shapes, filled to the page.
-
-    The heaviest screen leads (the desk's own rank, weighted by its fact) and every candidate
-    number-per-row is laid out, the one that fills the page with the most screens winning
-    (`filled`, then `count`). Nothing here is random, so both frames of a night agree and the
-    same material always gives the same wall.
-
-    Returns one picture's box per id (None for a screen that prints in the strip) and the
-    height the sheet took. A screen's caption box is that box's foot: `caption_px` under it.
-    """
-    width, height = box[2], box[3]
-    if not aspects or width <= 0 or height <= 0:
-        return [None for _one in aspects], 0
-    order = sorted(range(len(aspects)), key=lambda index: (-weights[index], index))
-    best: tuple[list[tuple[int, int, int, int] | None], int, int] = ([], 0, 0)
-    for hold in range(1, len(aspects) + 1):
-        frames, filled, count = _sheet(
-            order,
-            aspects,
-            caps,
-            box,
-            hold=hold,
-            least_px=least_px,
-            caption_px=caption_px,
-        )
-        if (filled, count) > (best[1], best[2]):
-            best = (frames, filled, count)
-    frames, filled, _count = best
-    return frames, filled
 
 
 def _picture(

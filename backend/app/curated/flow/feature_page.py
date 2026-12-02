@@ -26,7 +26,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .form_primitives import _text
-from .wall import still_of, survives, weight_of
+from .stills import still_of, survives, weight_of
 
 #: The title's own room: it may set between these sizes and never below the body floor.
 TITLE_FLOOR_PX = 34

@@ -31,7 +31,6 @@ from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
 from .findings import layout_findings
-from .folios import refolio
 from .form_compose import RecipePass
 from .form_marks import apply_form_marks
 from .furniture import contents_pages, cover_holds_pairing, cover_page
@@ -44,6 +43,7 @@ from .furniture.end import more_ending
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
+from .ground import grounded, printed_paper
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .page_accent import accent_pages
@@ -53,7 +53,7 @@ from .page_names import (
     section_name,
 )
 from .pieces import pictures_of, src_key
-from .plan import Edition, page_plan, palette_for_look
+from .plan import Edition, page_plan
 from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
 from .sections import build, lead_on_cover
@@ -247,13 +247,10 @@ def compose(
         pinned=pinned,
         cut_ends=cut_ends,
     )
-    # The ground is resolved on the paper that really prints, after every pass that rebuilds
-    # pages (recipes, composition, colophon): a desk's Look reaches its pages whichever path
-    # built them. `refolio` follows, because a ground changes which ink reads on it, and the
+    # The ground and the folios are one promise to the reader (`flow/ground.py`), and the
     # style's findings close the paper.
-    grounded = settled.model_copy(update={"pages": _grounded(style, plan, settled.pages)})
     return with_style_findings(
-        refolio(grounded, plan=plan, style=style, frame=frame, cuts=tables, strict=strict),
+        printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict),
         style,
         strict=strict,
     )
@@ -268,56 +265,6 @@ def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
     read one figure.
     """
     return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
-
-
-def _grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[Page]:
-    """Every page takes the ground its desk states: the Look's palette and its stock.
-
-    A page's palette is an **empty model** when nothing states one, and an empty model is
-    truthy, so `page.palette or look_palette` kept the blank and no desk ever printed on its
-    Look's ground (the 1 Dec YouTube pages: `stock` true, cream paper). This is the one place
-    that resolves a page's ground from its desk row — a desk that states a Look gets that
-    Look's palette and its stock; a desk that states none keeps the paper.
-    """
-    out: list[Page] = []
-    for page in pages:
-        desk = page.desk or _drawn_desk(page)
-        record = style.desk_row(desk) if desk else None
-        if record is None or record.look is None:
-            out.append(page)
-            continue
-        look = style.look(record.look)
-        if look is None:
-            out.append(page)
-            continue
-        out.append(
-            page.model_copy(
-                update={
-                    "palette": palette_for_look(style, look),
-                    "stock": record.stock or lookup_stock(style, page),
-                }
-            )
-        )
-    return out
-
-
-def _drawn_desk(page: Page) -> str:
-    """The desk a page's own primitives name, when the section link is empty.
-
-    A page procedure stamps the desk it drew for on its groups (`feature:<desk>`,
-    `wall:<desk>`), so a page the pour could not link to a section still states whose it is.
-    """
-    for one in page.primitives:
-        parts = str(one.group_id or "").split(":")
-        # `page_parts.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
-        if len(parts) >= 3 and parts[1] in ("feature", "wall", "tape"):
-            return parts[0]
-    return ""
-
-
-def lookup_stock(style: Style, page: Page) -> bool:
-    """Whether the page already stands on a stock ground (a cover, a staged desk page)."""
-    return bool(page.stock)
 
 
 def _with_colophon(
@@ -585,10 +532,8 @@ def _compose_at(
     family = family_reason(style, plan, facts)
     if family is not None:
         findings.append(family)
-    # The ground is resolved LAST: the recipes and the composition pass rebuild the pages, so a
-    # desk's Look reaches the page that really prints whichever path built it.
-    composed = composed.model_copy(update={"pages": _grounded(style, plan, composed.pages)})
-    return composed.model_copy(update={"scale_step": step, "findings": findings})
+    pages = grounded(style, plan, composed.pages)
+    return composed.model_copy(update={"scale_step": step, "findings": findings, "pages": pages})
 
 
 def _cover_claim(
