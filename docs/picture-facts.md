@@ -188,3 +188,35 @@ title and no studio makes the page print nothing while the facts hold both.
 **The studio is not the creator.** `ItemFacts.creator` stays the most specific name the record holds
 — an episode's show, a listing's outlet. AniList states no person maker (0 of 208 stored versions
 carry an author or a channel), so no page may print a studio where a byline belongs.
+
+## 8. The cut-out offer (MK1, ADR-0094 amendment 07)
+
+A page can clip a figure only if it knows the edge is clean at the size it prints. The subject facts
+say *where* the figure is; `PictureFacts.cutout` says *what can cut it* and *how big that cut holds*:
+
+| field | what it states |
+|---|---|
+| `url` | `/cutouts/<digest>.webp`: an opaque reference to the stored plate (lossless WebP, in the disposable derived cache), never inlined in a plan. |
+| `model` | The matting model that made it: `birefnet-portrait`, `isnet-anime`, `isnet-general-use`. A tools row chooses it by the material's kind; a model change moves the digest, so a picture is re-measured instead of served under a new name. |
+| `kind` | `photo` or `anime`: the material the row was chosen for, stated so a page and the colophon can tell drawn art from a photograph without reading the rows. |
+| `px_w`, `px_h` | The plate's own pixels, at most the tools row's `plate_max_px` (2400) and never more than the picture. |
+| `holds_px` | **Measured** from the shipped plate: `px_w × min(1, hold_tolerance_px / ramp_px)`, where the ramp is the typical outside-to-inside crossing of the alpha. Never above `px_w`. The number a page negotiates with. |
+
+`cutout_absent` states why a picture has no offer, from a closed set: `small_size` (under a row's
+`min_px`), `over_budget` (the night's allowance is spent), `model_absent` (this machine has no model
+file), `no_subject` (the matte found under `min_coverage` of the frame), `not_eligible` (a measured
+title card, or a kind no row cuts). An offer and an absence are never both stated.
+
+**The negotiation.** The layout asks for a clip at a printed size; the material answers with
+`holds_px`. A clip wider than the hold is refused with `clip.mask_too_small {holds_px, need_px}` and
+the page falls back to the uncut picture and says why. The plate's band has the ground unmixed out of
+it, so composited on another ground no fringe of the old one remains.
+
+**The same pass re-states the subject.** `capacity.subject` arrives from the matte's full-resolution
+alpha (`source: subject.mask.matte`): the box, the coverage, the separate figures and the 32-column
+shape. The crop law reads the record it already read; the measurement behind it is better.
+
+**Cost.** Measured on this machine (CPU, one picture at a time): `isnet-anime` 1.5 s and 2.0 GB;
+`isnet-general-use` 1.2 s and 2.2 GB; `birefnet-portrait` 5.7–7.7 s and 10.9–11.7 GB. A plate is
+40 KB–1.3 MB of lossless WebP. The models are 1.4 GB and are **not in git**: `scripts/fetch_models.py`
+fetches and verifies them by md5, and a machine without one states `model_absent`.

@@ -68,6 +68,10 @@ class Figure:
     coverage: float
 
 
+#: A subject's rectangle in the frame, normalised `(x0, y0, x1, y1)`.
+Box = tuple[float, float, float, float]
+
+
 @dataclass(frozen=True)
 class Subject:
     """One picture's subjects: the union box, the figures, the share, and the mask.
@@ -75,6 +79,7 @@ class Subject:
     `box` is the union of every figure, so a crop that keeps it whole cuts no figure; `figures` are
     the separate components, largest first, so a poster can layer behind the dominant one and a crop
     that cannot hold the union can at least keep the dominant whole and not cut a second mid-body.
+    A matting model's alpha states the same record (`core/matte`), through `boxed` and `compact`.
     """
 
     box: tuple[float, float, float, float]
@@ -138,35 +143,51 @@ def subject_of(body: bytes) -> Subject | None:
     coverage = float(covered.mean())
     if coverage < MIN_COVERAGE:
         return None
-    rows = np.where(covered.any(axis=1))[0]
-    columns = np.where(covered.any(axis=0))[0]
-    if rows.size == 0 or columns.size == 0:
+    region = boxed(covered)
+    if region is None:
         return None
-    box = (
-        round(float(columns[0]) / MODEL_PX, 3),
-        round(float(rows[0]) / MODEL_PX, 3),
-        round(float(columns[-1] + 1) / MODEL_PX, 3),
-        round(float(rows[-1] + 1) / MODEL_PX, 3),
-    )
-    figures = _figures(covered)
-    # The union is the figures' union, not the pixels': a page reads one box that is exactly the
-    # envelope of the boxes it can also read, so a crop can never disagree with the fact beside it.
-    if figures:
-        box = (
-            min(figure.box[0] for figure in figures),
-            min(figure.box[1] for figure in figures),
-            max(figure.box[2] for figure in figures),
-            max(figure.box[3] for figure in figures),
-        )
+    box, figures = region
     return Subject(
         box=box,
         coverage=round(coverage, 3),
-        mask=_compact(covered, (width, height)),
+        mask=compact(covered, (width, height)),
         figures=figures,
     )
 
 
-def _figures(covered: object) -> tuple[Figure, ...]:
+def boxed(covered: object) -> tuple[Box, tuple[Figure, ...]] | None:
+    """One binary mask's union box and its separate figures, in shares of its own shape.
+
+    The one rule both passes state a subject by (`core/matte` measures the same question from a
+    matting model's alpha): the box is the envelope of the figures a page can also read, so a
+    crop can never disagree with the fact beside it. `None` is a mask that holds no cell.
+    """
+    grid = np.asarray(covered, dtype=bool)
+    rows = np.where(grid.any(axis=1))[0]
+    columns = np.where(grid.any(axis=0))[0]
+    if rows.size == 0 or columns.size == 0:
+        return None
+    height, width = grid.shape
+    box: Box = (
+        round(float(columns[0]) / width, 3),
+        round(float(rows[0]) / height, 3),
+        round(float(columns[-1] + 1) / width, 3),
+        round(float(rows[-1] + 1) / height, 3),
+    )
+    found = figures(grid)
+    # The union is the figures' union, not the pixels': a page reads one box that is exactly the
+    # envelope of the boxes it can also read, so a crop can never disagree with the fact beside it.
+    if found:
+        box = (
+            min(figure.box[0] for figure in found),
+            min(figure.box[1] for figure in found),
+            max(figure.box[2] for figure in found),
+            max(figure.box[3] for figure in found),
+        )
+    return box, found
+
+
+def figures(covered: object) -> tuple[Figure, ...]:
     """The mask's connected components, largest first, each boxed and above `MIN_FIGURE_SHARE`.
 
     The salient-object model answers one dominant subject, so a cover with two characters loses the
@@ -226,7 +247,7 @@ def _figures(covered: object) -> tuple[Figure, ...]:
     return tuple(found[:MAX_FIGURES])
 
 
-def _compact(mask: object, frame: tuple[int, int], long_side: int = MASK_COLUMNS) -> str:
+def compact(mask: object, frame: tuple[int, int], long_side: int = MASK_COLUMNS) -> str:
     """The mask as a small PNG, base64: a shape to draw behind, not a cut-out.
 
     The stored copy carries the FILE's shape, and `long_side` is its SHORTER edge: a 460x652 cover

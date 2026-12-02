@@ -17,7 +17,7 @@ import re
 from fractions import Fraction
 from typing import TYPE_CHECKING, Annotated, Literal, cast
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .common import CuratedModel, HexColour, Px
 from .picture_shape import PictureBand, PictureShape, band_of
@@ -239,13 +239,14 @@ class PictureSubject(CuratedModel):
     """Where the subject is: its box, its share of the frame, and the mask it came from.
 
     Measured once at ingest by a local saliency model (`core/subject_mask.py`, ADR-0094 amendment
-    03). The poster puts the numeral and the title behind the figure and a scrim around it, and a
-    crop keeps the box whole; all three read these facts. `source` is a closed set, so a later
-    detector adds one vocabulary entry, not a new field.
+    03), or by the matting model that cuts the picture (`core/matte.py`, amendment 07), which
+    states the same record from a full-resolution alpha. The poster puts the numeral and the title
+    behind the figure and a scrim around it, and a crop keeps the box whole; all three read these
+    facts. `source` is a closed set, so a later detector adds one vocabulary entry, not a new field.
     """
 
     box: Box
-    source: Literal["subject.region.benchmark", "subject.mask.u2netp"]
+    source: Literal["subject.region.benchmark", "subject.mask.u2netp", "subject.mask.matte"]
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     #: The share of the frame the subject covers. A wide, empty frame states a small one.
     coverage: Share | None = Field(default=None)
@@ -406,6 +407,16 @@ class PictureAffordance(CuratedModel):
     unmeasured_reason: UnmeasuredReason | None = None
 
 
+#: Why a picture offers no cut-out, when it offers none. Closed, so a page states the difference.
+type CutoutAbsent = Literal[
+    "small_size",
+    "over_budget",
+    "model_absent",
+    "no_subject",
+    "not_eligible",
+]
+
+
 class PictureCutout(CuratedModel):
     """A matting model's alpha cut-out of this picture: the offer ADR-0122's break-out prints.
 
@@ -465,6 +476,17 @@ class PictureFacts(CuratedModel):
     #: The matting model's cut-out of this picture, when a producer cut one (MK1, ADR-0122
     #: item 9). Additive and optional, so no `SCHEMA_VERSION` bump.
     cutout: PictureCutout | None = None
+    #: Why no cut-out was offered, when one was not: the producer's own closed reason, so a page
+    #: and the colophon can print the difference between "too small to win one" and "no model on
+    #: this machine". Never stated beside an offer.
+    cutout_absent: CutoutAbsent | None = None
+
+    @model_validator(mode="after")
+    def _a_cutout_and_its_absence_are_exclusive(self) -> PictureFacts:
+        """An offer and the reason there is none cannot both be true."""
+        if self.cutout is not None and self.cutout_absent is not None:
+            raise ValueError("a picture states a cut-out or why it has none, never both")
+        return self
 
 
 def of(picture: Picture) -> PictureFacts:

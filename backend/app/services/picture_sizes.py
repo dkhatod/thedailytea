@@ -48,7 +48,10 @@ from app.curated.facts.pictures import MAX_FORM_PROBES, larger_forms, size_in_ur
 from app.services.picture_passes import (  # noqa: F401 - the budgets are re-exported
     MAX_ENLARGED_PER_RUN,
     MAX_SUBJECTS_PER_RUN,
+    DecodePasses,
+    MatteBudget,
     SubjectBudget,
+    _state_cutout,
     _state_enlargement,
     _state_subject,
 )
@@ -202,9 +205,9 @@ class QualityBudget:
         self.skipped = 0
 
     async def fill(
-        self, payload: Mapping[str, Any], *, subjects: SubjectBudget | None = None
+        self, payload: Mapping[str, Any], *, passes: DecodePasses | None = None
     ) -> tuple[dict[str, Any], int]:
-        return await record_quality(payload, self._read, subjects=subjects)
+        return await record_quality(payload, self._read, passes=passes)
 
     async def _read(self, url: str) -> Decoded:
         if url in self._seen:
@@ -242,7 +245,7 @@ def desk_for(http: httpx.AsyncClient) -> QualityBudget:
 async def measure_changed(
     rows: list[dict[str, Any]],
     desk: QualityBudget,
-    subjects: SubjectBudget | None = None,
+    passes: DecodePasses | None = None,
 ) -> dict[str, int]:
     """Measure the pictures on the rows a run is about to insert, and only those.
 
@@ -256,7 +259,7 @@ async def measure_changed(
     for row in rows:
         payload = row.get("payload")
         if isinstance(payload, dict):
-            row["payload"], _filled = await desk.fill(payload)
+            row["payload"], _filled = await desk.fill(payload, passes=passes)
     return desk.stats()
 
 
@@ -279,7 +282,7 @@ async def record_quality(
     fetch: DecodeFetch,
     *,
     limit: int = MAX_PICTURES,
-    subjects: SubjectBudget | None = None,
+    passes: DecodePasses | None = None,
 ) -> tuple[dict[str, Any], int]:
     """The payload with each picture measured from its own pixels, and how many it filled.
 
@@ -291,7 +294,9 @@ async def record_quality(
     updated = dict(payload)
     image = updated.get("image")
     if isinstance(image, Mapping):
-        measured, done = await _measured(dict(image), fetch, allowed=limit, subjects=subjects)
+        measured, done = await _measured(
+            dict(image), fetch, allowed=limit, passes=passes, lead=True
+        )
         # The dict goes back even when nothing was measured: a picture the address cannot
         # paint states `missing`, and this is the only path that carries that fact.
         updated["image"] = measured
@@ -302,7 +307,9 @@ async def record_quality(
     # must be measured by the same desk or the hero cannot claim an honest size.
     extra = updated.get("image_extra_large")
     if isinstance(extra, Mapping) and filled < limit:
-        measured_extra, done = await _measured(dict(extra), fetch, allowed=limit - filled)
+        measured_extra, done = await _measured(
+            dict(extra), fetch, allowed=limit - filled, passes=passes, lead=True
+        )
         updated["image_extra_large"] = measured_extra
         if done:
             filled += 1
@@ -312,7 +319,9 @@ async def record_quality(
         blocks: list[Any] = []
         for block in body:
             if isinstance(block, Mapping) and block.get("kind") == "image" and filled < limit:
-                measured, done = await _measured(dict(block), fetch, allowed=1)
+                measured, done = await _measured(
+                    dict(block), fetch, allowed=1, passes=passes, lead=False
+                )
                 if done:
                     filled += 1
                 blocks.append(measured)
@@ -333,7 +342,7 @@ async def record_quality(
             for key in ("image", "banner"):
                 picture = measured_row.get(key)
                 if isinstance(picture, Mapping) and filled < limit:
-                    measured, done = await _measured(dict(picture), fetch, allowed=1)
+                    measured, done = await _measured(dict(picture), fetch, allowed=1, passes=passes)
                     if done:
                         filled += 1
                     measured_row[key] = measured
@@ -347,9 +356,14 @@ async def _measured(
     fetch: DecodeFetch,
     *,
     allowed: int,
-    subjects: SubjectBudget | None = None,
+    passes: DecodePasses | None = None,
+    lead: bool = True,
 ) -> tuple[dict[str, Any], bool]:
-    """One picture's dict, with what its pixels state, if it is not measured already."""
+    """One picture's dict, with what its pixels state, if it is not measured already.
+
+    `lead` is the payload's own shape: the item's `image` (and its larger form) is a lead, a body
+    block is not, so a cut-out's budget is spent where a page could print the result.
+    """
     if allowed <= 0 or all(picture.get(number) is not None for number in MEASURED_KEYS):
         return picture, False
     url = picture.get("url")
@@ -392,11 +406,12 @@ async def _measured(
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
-    _state_subject(picture, read.body or b"", subjects)
+    _state_subject(picture, read.body or b"", passes.subject if passes is not None else None)
+    _state_cutout(picture, read.body or b"", passes, lead=lead)
     _state_enlargement(
         picture,
         read.body or b"",
-        subjects,
+        passes.subject if passes is not None else None,
         width=quality.px_w,
         height=quality.px_h,
     )
@@ -489,7 +504,7 @@ async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[st
     """
     payload, _filled = await record_sizes(raw["payload"], _headers_from(http))
     payload, _measured_count = await record_quality(
-        payload, _whole_from(http), subjects=SubjectBudget()
+        payload, _whole_from(http), passes=DecodePasses(SubjectBudget(), MatteBudget())
     )
     return {**raw, "payload": payload}
 

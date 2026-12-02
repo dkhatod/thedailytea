@@ -35,6 +35,7 @@ from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_store import store_batch, version_row
+from app.services.picture_passes import DecodePasses
 from app.services.picture_sizes import budget_for, desk_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
@@ -268,6 +269,7 @@ async def run_ingest(
         stated_name: str | None = None
         pictures = budget_for(http)
         desk = desk_for(http)
+        passes = DecodePasses()
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
@@ -281,7 +283,7 @@ async def run_ingest(
             rows.append(version_row(raw))
             if stated_name is None:
                 stated_name = _stated_name(raw)
-        new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk)
+        new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk, passes)
         # The host owns the row: the run's first stated name refreshes the source's.
         if stated_name is not None:
             await names.set_stated_name(source_id=source_id, stated_name=stated_name)

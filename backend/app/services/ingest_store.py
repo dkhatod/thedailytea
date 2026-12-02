@@ -17,6 +17,7 @@ from typing import Any
 from app.composition.versions import content_hash, should_insert_version
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.repositories.pool import PoolRepository
+from app.services.picture_passes import DecodePasses
 from app.services.picture_sizes import HeaderBudget, QualityBudget, fill_changed, measure_changed
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
@@ -64,6 +65,7 @@ async def store_batch(
     fetched_at: dt.datetime,
     pictures: HeaderBudget | None = None,
     desk: QualityBudget | None = None,
+    passes: DecodePasses | None = None,
 ) -> int:
     """Write the run's changed versions; returns how many were appended.
 
@@ -93,6 +95,6 @@ async def store_batch(
     if desk is not None:
         # And only after the sizes: a header read fills a size no one stated, and the decode
         # then states the file's own size on the same payload, so one picture keeps one truth.
-        await measure_changed(changed, desk)
+        await measure_changed(changed, desk, passes)
     await pool.insert_versions(changed)
     return len(changed)

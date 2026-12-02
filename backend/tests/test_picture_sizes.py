@@ -242,6 +242,20 @@ def tiny_png() -> bytes:
     return out.getvalue()
 
 
+def figure_png() -> bytes:
+    """A figure on a ground, so a saliency model has something to find (a solid plate has none)."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (480, 360), (16, 20, 28))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((150, 80, 330, 300), fill=(238, 230, 216))
+    out = BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
 class Decoding:
     """A whole-file fetch that answers with the `Decoded` a test means."""
 
@@ -602,3 +616,67 @@ async def test_the_measured_whole_numbers_become_the_pictures_facts() -> None:
     assert (picture.px_w, picture.px_h) == (160, 120), "the file's size, not a guess"
     for number in WHOLE_NUMBERS:
         assert getattr(picture, number) is not None, number
+
+
+@pytest.mark.asyncio()
+async def test_an_ingest_run_states_a_subject_and_a_cut_out_answer(tmp_path, monkeypatch) -> None:
+    """The finding MK1 fixes: real ingest never spent a post-decode pass, so no night had a subject.
+
+    `store_batch` handed `measure_changed` no allowance, and only the corpus tool ever made one
+    (`picture_sizes.py:282`, `ingest_store.py:105` before this landed). A run's `DecodePasses` now
+    travels with the decode: the stored row states where the subject is, and either a cut-out or
+    the closed reason it has none. RED before the fix: the payload stated neither.
+    """
+    import datetime as dt
+    import uuid
+    from typing import cast
+
+    from app.repositories.pool import PoolRepository
+    from app.services.ingest_store import store_batch
+    from app.services.picture_passes import DecodePasses
+
+    # An empty model directory: the matte states `model_absent` on every machine alike, and a
+    # test never spends eleven gigabytes of the owner's memory (the models are 1.4 GB, not in git).
+    monkeypatch.setenv("MATTE_MODEL_DIR", str(tmp_path / "no-models"))
+
+    class Pool:
+        """Only what `store_batch` asks a pool: identity, latest hash, the insert."""
+
+        def __init__(self) -> None:
+            self.written: list[dict] = []
+
+        async def resolve_item_ids(self, source_id, external_ids):
+            return {name: f"item-{name}" for name in external_ids}
+
+        async def latest_hashes(self, item_ids):
+            return {}
+
+        async def insert_versions(self, rows):
+            self.written.extend(rows)
+
+    url = "https://example.test/lead.png"
+    photos = Decoding({url: Decoded(figure_png())})
+    pool = Pool()
+    row = {
+        "external_id": "one",
+        "type": "article",
+        "schema_version": "1",
+        "title": "A day",
+        "url": "https://example.test/one",
+        "published_at": None,
+        "payload": {"title": "A day", "image": {"url": url}},
+        "content_hash": "h" * 64,
+        "content_hash_version": 3,
+    }
+    await store_batch(
+        cast(PoolRepository, pool),
+        uuid.uuid4(),
+        [row],
+        dt.datetime.now(dt.UTC),
+        desk=QualityBudget(photos),
+        passes=DecodePasses(),
+    )
+    facts = pool.written[0]["payload"]["image"]["picture_facts"]
+    assert facts["capacity"]["subject"] is not None, "the run spent no subject pass"
+    stated = facts.get("cutout") or facts.get("cutout_absent")
+    assert stated is not None, "a picture states a cut-out or why it has none, never neither"

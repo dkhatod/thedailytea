@@ -39,10 +39,10 @@ from typing import Any
 import httpx
 
 from app.curated.dev import measured
+from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget
 from app.services.picture_sizes import (
     HeaderBudget,
     QualityBudget,
-    SubjectBudget,
     _headers_from,
     _whole_from,
     record_quality,
@@ -98,23 +98,26 @@ async def measure_day(
     spent_requests = 0
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        # One budget for the whole night, not one per source: the ceilings a row states are a
+        # night's candles and megabytes, and a per-source budget would spend them per source.
+        passes = DecodePasses(SubjectBudget(max_enlarged=2 if enlarge else 0), MatteBudget())
         for (name, plugin), batch in sorted(groups(items).items()):
             headers = HeaderBudget(_headers_from(client))
             desk = QualityBudget(_whole_from(client))
-            subjects = SubjectBudget(max_enlarged=2 if enlarge else 0)
             for item in batch:
                 payload, _ = await record_sizes(
                     item["payload"], headers._read, limit=pictures_per_item
                 )
                 payload, _ = await record_quality(
-                    payload, desk._read, limit=pictures_per_item, subjects=subjects
+                    payload, desk._read, limit=pictures_per_item, passes=passes
                 )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads
             print(
                 f"  {name} / {plugin}: {len(batch)} items | "
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
-                f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {subjects.reads}"
+                f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {passes.subject.reads} "
+                f"| cut-outs {passes.matte.made} ({passes.matte.seconds:.0f} s)"
             )
     if spent_requests > max_requests:
         raise Budget(f"{spent_requests} requests passed the run's ceiling of {max_requests}")

@@ -50,6 +50,7 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PictureFacts,
     PicturePalette,
+    PictureSubject,
     PxSource,
     UnmeasuredReason,
     aspect_label_of,
@@ -201,14 +202,18 @@ def _pixels(stated: Any) -> tuple[int, int, int, int] | None:
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
+#: The subject sources the contract states, read from its own closed set: a new measure (the
+#: matte pass's `subject.mask.matte`) adds one vocabulary entry and this gate follows it, so the
+#: list is written once and a second copy can never disagree with the contract.
+_SUBJECT_SOURCES = frozenset(get_args(PictureSubject.model_fields["source"].annotation))
+
+
 def _subject_box(stated: Any) -> Any:
     """A measured subject, when its box is four shares and its source names one we draw."""
-    from app.curated.contracts.picture_facts import PictureSubject
-
     if not isinstance(stated, dict):
         return None
     source = _text(stated.get("source"))
-    if source not in ("subject.region.benchmark", "subject.mask.u2netp"):
+    if source not in _SUBJECT_SOURCES:
         return None
     box = _frame_box(stated.get("box"))
     if box is None:

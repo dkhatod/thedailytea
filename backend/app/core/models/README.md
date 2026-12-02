@@ -45,3 +45,29 @@ clear and never a claim about the words.
   a fresh deployment never waits for a third party.
 - **Update rule:** replacing the file means replacing this note, the numbers in
   `docs/picture-facts.md` §7 and the measurement in `evidence/picture-sourcing/EXIT-BUILD-10.md`.
+
+## The matting models (BRIEF-MK1, ADR-0094 amendment 07)
+
+`tools.json` beside this file is the row set: which matting model cuts which material, the print
+tolerance its edge must hold, the plate ceiling and what a run may spend. **The model files are not in
+git** (1.4 GB); fetch them once with `uv run python scripts/fetch_models.py --all`, which verifies
+each file's md5 from the row. A machine without one states `cutout_absent: model_absent` and prints the
+whole picture.
+
+| row | file | size | licence | input | CPU (this machine) | resident |
+|---|---|---|---|---|---|---|
+| `birefnet-portrait` (photo) | `birefnet-portrait.onnx` | 973 MB | MIT (BiRefNet) | 1024² | 5.7–7.7 s a picture | ~11 GB peak |
+| `isnet-general-use` (photo fallback) | `isnet-general-use.onnx` | 179 MB | Apache-2.0 (DIS) | 1024² | 1.2 s | ~2.2 GB peak |
+| `isnet-anime` (drawn art) | `isnet-anime.onnx` | 176 MB | Apache-2.0 (DIS) | 1024² | 1.5 s | ~2.0 GB peak |
+
+All three come from the `rembg` project's release assets (the models' own licences, not rembg's) and run
+through the `onnxruntime` the subject mask already ships. The lane reproduced the manager's
+`rembg -m birefnet-portrait` cut of the 2040 px Jensen photograph exactly (IoU 1.000), so the
+preprocessing in `core/matte.py` is the one these files were trained for:
+
+- **BiRefNet:** RGB resized to 1024² (LANCZOS), divided by its own maximum, normalised by
+  mean `(0.485, 0.456, 0.406)` and std `(0.229, 0.224, 0.225)`, sigmoid, then min–max to 0–1.
+- **IS-Net / DIS:** the same resize and divide, mean `(0.485, 0.456, 0.406)`, std `(1, 1, 1)`, no
+  sigmoid, then min–max to 0–1.
+- The alpha is resampled to the plate's size with LANCZOS; `core/matte.decontaminate` then unmixes the
+  old ground out of the band before the plate is written.

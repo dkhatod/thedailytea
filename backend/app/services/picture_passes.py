@@ -1,15 +1,20 @@
-"""The bounded passes that run after a decode: the picture's subject, and its enlargement.
+"""The bounded passes that run after a decode: the picture's subject, its cut-out, its enlargement.
 
-A decode already holds the bytes, so the two passes that need them run here and nowhere else. Each
-is a measured fact with its own per-run budget, so a morning's ingest spends a second of CPU on them
-rather than a minute: the subject (8 a run, ~100 ms) and the enlargement (2 a run, ~1 s — four was
-killed at 1.5 GB of memory on a whole-day run, measured 2026-12-01). They live apart from
-`picture_sizes` because they are not about sizes: they are the facts that need the decoded bytes and
-a model.
+A decode already holds the bytes, so the passes that need them run here and nowhere else. Each is a
+measured fact with its own per-run budget, so a morning's ingest spends seconds of CPU on them
+rather than a minute: the subject (8 a run, ~100 ms), the cut-out (a matting model: 1.5 s for drawn
+art, 6-8 s and ~11 GB for a photograph, so 4-8 a run by the row), and the enlargement (2 a run,
+~1 s — four was killed at 1.5 GB of memory on a whole-day run, measured 2026-12-01). They live
+apart from `picture_sizes` because they are not about sizes: they are the facts that need the
+decoded bytes and a model.
+
+`DecodePasses` is the one object a run threads through those passes: the subject's allowance and
+the cut-out's, made where the run is made (`services/ingest.py`) so a run states what it spent.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.upscale import MAX_ENLARGED_PER_RUN as MAX_ENLARGED_PER_RUN
@@ -45,6 +50,55 @@ class SubjectBudget:
 
     def stats(self) -> dict[str, int]:
         return {"subjects": self.reads, "enlarged": self.enlarged}
+
+
+class MatteBudget:
+    """One run's allowance of cut-outs: a count per row, and the run's own seconds ceiling.
+
+    Two ceilings, both rows: a row states how many pictures of its kind one run may cut
+    (`max_per_run`: 4 for a photograph at ~11 GB, 8 for drawn art at ~2 GB) and the tools file
+    states what the run may spend in wall-clock seconds. An admission is spent on the attempt, not
+    on the success: a model that fails still cost its seconds, and a budget that forgets that is
+    not a budget. A repeat costs nothing (the digest cache answers before the budget is asked).
+    """
+
+    def __init__(self, max_seconds: float | None = None) -> None:
+        from app.core.matte import tools
+
+        self._max_seconds = tools().max_seconds if max_seconds is None else max(0.0, max_seconds)
+        self._per_row: dict[str, int] = {}
+        self.seconds = 0.0
+        self.made = 0
+        self.refused = 0
+
+    def admit(self, row: Any) -> bool:
+        """Whether this run may spend one matte pass of this row's model."""
+        if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= row.max_per_run:
+            self.refused += 1
+            return False
+        self._per_row[row.model] = self._per_row.get(row.model, 0) + 1
+        return True
+
+    def spend(self, seconds: float, *, made: bool = True) -> None:
+        """Record what one pass cost: a picture that failed still spent its time."""
+        self.seconds += max(0.0, float(seconds))
+        self.made += 1 if made else 0
+
+    def stats(self) -> dict[str, Any]:
+        return {
+            "cut-outs": self.made,
+            "seconds": round(self.seconds, 1),
+            "refused": self.refused,
+            "per_model": dict(self._per_row),
+        }
+
+
+@dataclass
+class DecodePasses:
+    """One run's allowance of the model passes a decode may spend: the subject and the cut-out."""
+
+    subject: SubjectBudget = field(default_factory=SubjectBudget)
+    matte: MatteBudget = field(default_factory=MatteBudget)
 
 
 def _state_enlargement(
@@ -175,15 +229,145 @@ def _subject_payload(subject: Any) -> dict[str, Any]:
     }
 
 
-def _place(picture: dict[str, Any], fact: str, value: Any) -> None:
-    """State one measured fact where `facts.pictures.sized` reads it, and only there.
+def _matte_payload(matte: Any, model: str, digest: str) -> dict[str, Any]:
+    """One measured cut-out as the fact family spells it: the offer, and the subject it measures.
+
+    The subject is stated from the matte's own full-resolution alpha, so the crop rules read a
+    better box through the record they already have (`source: subject.mask.matte`).
+    """
+    return {
+        "cutout": {
+            "url": f"/cutouts/{digest}.webp",
+            "model": model,
+            "kind": matte.cut,
+            "px_w": matte.px_w,
+            "px_h": matte.px_h,
+            "holds_px": matte.holds_px,
+        },
+        "subject": {
+            "box": list(matte.box),
+            "coverage": matte.coverage,
+            "mask": matte.mask,
+            "figures": [
+                {"box": list(figure.box), "coverage": figure.coverage} for figure in matte.figures
+            ],
+            "count": len(matte.figures),
+            "source": "subject.mask.matte",
+        },
+        "ramp_px": matte.ramp_px,
+        "holds_px": matte.holds_px,
+        "px": [matte.px_w, matte.px_h],
+    }
+
+
+def _state_cutout(
+    picture: dict[str, Any], body: bytes, passes: DecodePasses | None, *, lead: bool = True
+) -> None:
+    """State the picture's cut-out, or why it has none: the offer the page negotiates with.
+
+    The tools row picks the model by the material's kind (`core.matte.choice`), the run's budget
+    bounds what it spends, and the digest makes a repeat free. A picture that cannot win a cut-out
+    states the closed reason and no offer, so a colophon can print the difference between "too
+    small to win one" and "this machine has no model".
+    """
+    from app.core import matte as matting
+    from app.services.cutout_store import CutoutStore
+
+    if passes is None or not body:
+        return
+    facts = picture.get("picture_facts")
+    capacity = facts.get("capacity") if isinstance(facts, dict) else None
+    if not isinstance(capacity, dict):
+        return
+    width = capacity.get("px_w")
+    if not isinstance(width, int) or width <= 0:
+        return
+    shape = capacity.get("shape")
+    if isinstance(shape, dict) and shape.get("card"):
+        # A title card is a ground with lettering on it: there is no figure to cut out, and the
+        # rule that says so is the measured card fact, not a second copy of it.
+        _state_absence(picture, "not_eligible")
+        return
+    settings = matting.tools()
+    url = picture.get("url")
+    row, why = matting.choice(
+        url=url if isinstance(url, str) else None,
+        picture_kind=picture.get("kind") if isinstance(picture.get("kind"), str) else None,
+        width=width,
+        peak_mb=settings.peak_mb,
+        lead=lead,
+    )
+    if row is None:
+        _state_absence(picture, why or "not_eligible")
+        return
+    key = matting.digest(row.model, body)
+    store = CutoutStore.at()
+    stored = store.read(key)
+    if stored is None:
+        if not passes.matte.admit(row):
+            _state_absence(picture, "over_budget")
+            return
+        measured = matting.matte_of(row, body)
+        if measured is None:
+            passes.matte.spend(0.0, made=False)
+            _state_absence(picture, "no_subject")
+            return
+        passes.matte.spend(measured.seconds)
+        fact = _matte_payload(measured, row.model, key)
+        store.write(key, measured.plate, fact)
+    else:
+        _plate, fact = stored
+    _state_offer(picture, fact)
+
+
+def _state_offer(picture: dict[str, Any], fact: dict[str, Any]) -> None:
+    """Write one measured cut-out where the page reads it, its subject where the crop does."""
+    offer = fact.get("cutout")
+    subject = fact.get("subject")
+    if not isinstance(offer, dict):
+        return
+    _forget(picture, "cutout_absent")
+    _place(picture, "cutout", offer, in_capacity=False)
+    if isinstance(subject, dict):
+        _place(picture, "subject", subject)
+
+
+def _state_absence(picture: dict[str, Any], why: str) -> None:
+    """State why this picture offers no cut-out, and never beside an offer."""
+    _forget(picture, "cutout")
+    _place(picture, "cutout_absent", why, in_capacity=False)
+
+
+def _forget(picture: dict[str, Any], fact: str) -> None:
+    """Drop one stated fact from the record that owns facts, so a re-run states one answer."""
+    _record_of(picture).pop(fact, None)
+
+
+def _record_of(picture: dict[str, Any]) -> dict[str, Any]:
+    """The dict that owns this payload's facts: the record when it states one, else the payload.
 
     A payload that carries the whole record (`picture_facts`) is read from that record alone: a
     flat key beside it is shadowed, which is how the subject pass left no readable subject on
-    every decoded picture (measured 0 of 10 445, BRIEF-FX3 §2). So the record is written when the
-    payload states one with a capacity, and the flat key when the payload is older than the record.
+    every decoded picture (measured 0 of 10 445, BRIEF-FX3 §2).
     """
     facts = picture.get("picture_facts")
+    return facts if isinstance(facts, dict) else picture
+
+
+def _place(picture: dict[str, Any], fact: str, value: Any, *, in_capacity: bool = True) -> None:
+    """State one measured fact where `facts.pictures.sized` reads it, and only there.
+
+    A capacity fact (`subject`, `baked_text`) goes inside the record's capacity; a family fact
+    (`cutout`, `cutout_absent`) is the record's own key. The flat key is written only for a payload
+    older than the record, which is the payload shape a decode wrote before it existed.
+    """
+    facts = picture.get("picture_facts")
+    if not in_capacity:
+        if isinstance(facts, dict):
+            facts[fact] = value
+        else:
+            picture[fact] = value
+        return
     capacity = facts.get("capacity") if isinstance(facts, dict) else None
     if isinstance(capacity, dict):
         capacity[fact] = value

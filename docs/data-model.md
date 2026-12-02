@@ -100,7 +100,12 @@ the cut-over.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
   version and never updates a row. A paywalled item type's payload carries its
-  classification under `paywall` (docs/plugins.md §3.2).
+  classification under `paywall` (docs/plugins.md §3.2). A version's payload also
+  carries each picture's measured facts (`picture_facts`, ADR-0094): a picture
+  that states a subject, and a cut-out offer whose `url` is a reference to a stored
+  plate (`/cutouts/<digest>.webp`) and whose `holds_px` is the print width that
+  plate's edge holds. The bytes live in the disposable derived cache, never in the
+  row (docs/picture-facts.md §8).
 
 ## 5. Editions
 
