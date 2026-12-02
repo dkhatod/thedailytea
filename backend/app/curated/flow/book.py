@@ -21,6 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace
+from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
@@ -28,6 +29,7 @@ from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
 from .findings import layout_findings
+from .folios import refolio
 from .form_compose import RecipePass
 from .form_marks import apply_form_marks
 from .furniture import contents_pages, cover_holds_pairing, cover_page
@@ -44,8 +46,6 @@ from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .page_accent import accent_pages
 from .page_names import (
-    _accent_note,
-    _printed_folio_label,
     align_folios,
     section_label,
     section_name,
@@ -239,77 +239,6 @@ def compose(
         pinned=pinned,
     )
     return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables)
-
-
-def refolio(
-    composed: PagePlan,
-    *,
-    plan: EditorialPlan,
-    style: Style,
-    frame: Frame,
-    cuts: Mapping[str, Cut],
-) -> PagePlan:
-    """Redraw a page's folio number from the page's own number, and refuse a contradiction.
-
-    A pass after the folios are stamped can move a page: `composition.py:620-623` replaces a
-    desk's pages and renumbers every one (`n=index+1`) while the folio is *text*, so the print
-    kept the number it was stamped with. On the night of 1-2 December the phone frame printed
-    `18` on its seventeenth page, and every page to 23 was one ahead until the count evened out
-    (duplicate `24`). The number is a fact about the page, so it is redrawn here, after every
-    edit, from `n` — and a page may not leave the book saying another page's number.
-
-    A page that prints no number prints none (a picture page, measured: a4 p11, phone p16 of the
-    same night); that is silence, not a contradiction, so it stays untouched.
-    """
-    pages: list[Page] = []
-    for page in composed.pages:
-        folio_parts = [one for one in page.primitives if one.role == "folio"]
-        numbers = [
-            line.text
-            for one in folio_parts
-            for line in (one.lines or ())
-            if line.text.strip().isdigit()
-        ]
-        if not numbers or numbers == [str(page.n)]:
-            pages.append(page)
-            continue
-        label = _printed_folio_label(page)
-        note = _accent_note(page)
-        kept = [one for one in page.primitives if one.role != "folio"]
-        pages.append(
-            page.model_copy(
-                update={
-                    "primitives": [
-                        *kept,
-                        *folio(
-                            style,
-                            plan,
-                            frame,
-                            page.n,
-                            cuts=cuts,
-                            section=label,
-                            cover=page.role == "cover",
-                            note=note,
-                        ),
-                    ]
-                }
-            )
-        )
-    redrawn = composed.model_copy(update={"pages": pages})
-    for page in redrawn.pages:
-        printed = [
-            line.text.strip()
-            for one in page.primitives
-            if one.role == "folio"
-            for line in (one.lines or ())
-            if line.text.strip().isdigit()
-        ]
-        if printed and printed != [str(page.n)]:
-            raise FlowError(
-                f"page {page.n} prints the folio {printed[0]}: a page may not state "
-                "another page's number"
-            )
-    return redrawn
 
 
 def _with_colophon(
@@ -581,58 +510,6 @@ def _cover_claim(
     if of(picture).affordance.refusal == "missing_file" or not (picture.url or "").strip():
         return set()
     return {src_key(picture.url)}
-
-
-#: The weights of the edition's cost, until the style states them (§7.5 step 3, flow.js's own).
-SCALE_WEIGHT_PX = 1500.0
-PAGE_WEIGHT_PX = 200.0
-SLACK_DIVISOR = 10.0
-PANEL_FREE_PX = 560.0
-PANEL_DIVISOR = 10.0
-
-
-def _cost(plan: PagePlan, step: float, style: Style, frame: Frame) -> float:
-    """How much empty space an edition at one scale leaves, in `flow.js`'s own money.
-
-    A step of the scale costs, each page costs, every page that falls more than a line short
-    costs the square of its slack, and an end panel that needs more than a screenful costs the
-    square of its excess. The weights are the style's where it states them.
-    """
-    weights = _weights(style)
-    body = [page for page in plan.pages if page.role == "body"]
-    cost = abs(step) * weights["scale"] + len(body) * weights["page"]
-    for page in body:
-        if page.slack_px > frame.line_px:
-            cost += page.slack_px**2 / weights["slack"]
-    room = _panel_room(plan)
-    if room > weights["panel_free"]:
-        cost += (room - weights["panel_free"]) ** 2 / weights["panel"]
-    return cost
-
-
-def _weights(style: Style) -> dict[str, float]:
-    """The cost's weights: the step-3 move's parameters where the style states them."""
-    params: Mapping[str, object] = {}
-    for move in style.fit.moves:
-        if move.step == 3:
-            params = move.params
-            break
-    return {
-        "scale": float(params.get("scale_cost_px", SCALE_WEIGHT_PX)),  # type: ignore[arg-type]
-        "page": float(params.get("page_cost_px", PAGE_WEIGHT_PX)),  # type: ignore[arg-type]
-        "slack": float(params.get("slack_cost_div", SLACK_DIVISOR)),  # type: ignore[arg-type]
-        "panel_free": float(params.get("panel_free_px", PANEL_FREE_PX)),  # type: ignore[arg-type]
-        "panel": float(params.get("panel_cost_div", PANEL_DIVISOR)),  # type: ignore[arg-type]
-    }
-
-
-def _panel_room(plan: PagePlan) -> int:
-    """The room the end panel took, off the page's fit record (0 when it took none)."""
-    for page in reversed(plan.pages):
-        for record in page.fit:
-            if record.code.startswith("fit.end_panel"):
-                return int(record.params["room_px"])
-    return 0
 
 
 #: The key the page map gives the rundown, which the contents names but no item owns.
