@@ -10,12 +10,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
+from .page_accent import accent_words
 from .source_lines import group_source_name
 
 #: The order of the seven owners, each with the style key that says what it decided.
@@ -28,6 +30,38 @@ OWNERS = (
     "flow",
     "critic",
 )
+
+
+@dataclass(frozen=True)
+class ColophonInk:
+    """One page's ink: the colour it prints and, when it left the house, why.
+
+    The printer's colour bar is this list in page order: the reader sees the paper's whole
+    palette at a glance, and the page number and the reason sit beside the swatch that left
+    the house ink. A page that prints the house colour carries no `why`: it made no choice.
+    """
+
+    page_n: int
+    ink: str
+    word: str = ""
+    why: str = ""
+
+
+@dataclass(frozen=True)
+class ColophonStat:
+    """One figure the page shows large: the number, and the words that say what it counts."""
+
+    figure: str
+    caption: str
+
+
+@dataclass(frozen=True)
+class ColophonBar:
+    """One bar of the desk chart: a desk's name, how many pages it took, and its item count."""
+
+    name: str
+    pages: int
+    items: int
 
 
 @dataclass(frozen=True)
@@ -65,6 +99,12 @@ class ColophonFacts:
     paper: tuple[ColophonRow, ...]
     settings: tuple[ColophonRow, ...]
     reasons: tuple[ColophonReason, ...]
+    accents: tuple[ColophonRow, ...]
+    inks: tuple[ColophonInk, ...]
+    ink: str
+    paper_ink: str
+    stats: tuple[ColophonStat, ...]
+    desks: tuple[ColophonBar, ...]
     sources: tuple[ColophonRow, ...]
     owners: tuple[tuple[str, str], ...]
     minutes_note: str
@@ -75,7 +115,13 @@ class ColophonFacts:
     def numbers(self) -> tuple[LedgerNumber, ...]:
         """Every figure the page prints, so flow can put them in the edition's ledger."""
         out: list[LedgerNumber] = []
-        for row in (*self.paper, *self.settings, *self.sources, *self.reasons):
+        for row in (
+            *self.paper,
+            *self.settings,
+            *self.sources,
+            *self.reasons,
+            *self.accents,
+        ):
             out.extend(row.numbers)
         return tuple(out)
 
@@ -86,6 +132,11 @@ def colophon_facts(
     facts: Mapping[str, ItemFacts],
     *,
     findings: Sequence[Reason] = (),
+    accents: Sequence[tuple[int, Reason]] = (),
+    inks: Sequence[ColophonInk] = (),
+    desk_pages: Sequence[tuple[str, int]] = (),
+    ink: str = "",
+    paper_ink: str = "",
     printed: frozenset[str] | set[str],
     page_count: int,
     more_page: int = 0,
@@ -128,6 +179,12 @@ def colophon_facts(
         paper=paper,
         settings=settings,
         reasons=_reasons(style, plan, findings, printed),
+        accents=_accents(style, accents, inks),
+        inks=tuple(inks),
+        ink=ink,
+        paper_ink=paper_ink,
+        stats=_stats(style, plan, facts, printed=printed, page_count=page_count),
+        desks=_desks(style, plan, desk_pages),
         sources=source_rows,
         owners=tuple(
             (owner, label[f"colophon.owner.{owner}"])
@@ -139,6 +196,122 @@ def colophon_facts(
         quiet_note=label["colophon.quiet"],
         back=label["colophon.back"].replace("{n}", str(more_page or "—")),
     )
+
+
+def inks_of(
+    pages: Sequence[Any], *, house_ink: str, labels: Mapping[str, str]
+) -> tuple[ColophonInk, ...]:
+    """Every page's ink in page order, with the words of the reason that chose it.
+
+    A page that took its article's colour states its own palette; a page that kept the house
+    ink states the edition's. The strip is this list, so the two can never disagree.
+    """
+    inks: list[ColophonInk] = []
+    for page in pages:
+        reason = next((one for one in page.reasons if one.kind == "accent"), None)
+        word, how = accent_words(reason) if reason is not None else ("", "")
+        palette = page.palette
+        inks.append(
+            ColophonInk(
+                page_n=page.n,
+                ink=str(palette.accent) if palette is not None else house_ink,
+                word=word,
+                why=labels[f"colophon.accent.{how}"] if how else "",
+            )
+        )
+    return tuple(inks)
+
+
+def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
+    """Every page's accent reason, with its page number: the colophon's one list (D132)."""
+    return tuple(
+        (page.n, reason) for page in pages for reason in page.reasons if reason.kind == "accent"
+    )
+
+
+def _stats(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    *,
+    printed: frozenset[str] | set[str],
+    page_count: int,
+) -> tuple[ColophonStat, ...]:
+    """The paper's four figures, each read from the ledger or the plan, never written here.
+
+    A figure the edition does not state prints an em dash, never a zero: the page says what it
+    knows. `edition.read` is the cover's own number (`extent.read`), so the colophon cannot
+    price the words a second time.
+    """
+    label = style.labels
+    ledger = plan.ledger.numbers.get("edition.read")
+    # The paper's own convention for minutes (`format_minutes`: 6, 6¼), never 6.25.
+    minutes = format_minutes(ledger.value) if ledger is not None else label["colophon.stat.none"]
+    pictures = [facts[item_id].picture for item_id in printed if item_id in facts]
+    pictures = [one for one in pictures if one is not None]
+    measured = sum(1 for one in pictures if one.facts is not None)
+    caption = label["colophon.stat.pictures"]
+    if pictures and measured != len(pictures):
+        caption = label["colophon.stat.pictures.unmeasured"].replace("{measured}", str(measured))
+    kept = plan.ledger.numbers.get("edition.rundown")
+    return (
+        ColophonStat(str(page_count), label["colophon.stat.pages"]),
+        ColophonStat(minutes, label["colophon.stat.minutes"]),
+        ColophonStat(str(len(pictures)) if pictures else label["colophon.stat.none"], caption),
+        ColophonStat(
+            _figure(kept.value) if kept is not None and kept.value else label["colophon.stat.none"],
+            label["colophon.stat.more"],
+        ),
+    )
+
+
+def _desks(
+    style: Style, plan: EditorialPlan, desk_pages: Sequence[tuple[str, int]]
+) -> tuple[ColophonBar, ...]:
+    """Pages per desk, in the editor's own order, named as the contents names them.
+
+    The chart is the paper's shape at a glance: a general reader sees where the pages went
+    without reading a row. A desk that printed no page is left out, and a page no desk owns
+    (the cover, the colophon) is not a desk's page.
+    """
+    del style
+    names = {desk.desk_id: desk.name for desk in plan.desks}
+    counts = {desk.desk_id: len(desk.item_ids) for desk in plan.desks}
+    bars: list[ColophonBar] = []
+    for desk_id, pages in desk_pages:
+        if pages <= 0:
+            continue
+        bars.append(ColophonBar(names.get(desk_id, desk_id), pages, counts.get(desk_id, 0)))
+    return tuple(bars)
+
+
+def _figure(value: float) -> str:
+    """A ledger figure as the page prints it: a whole number has no decimal tail (34, not 34.0)."""
+    return str(int(value)) if float(value).is_integer() else f"{value:g}"
+
+
+def _accents(
+    style: Style, accents: Sequence[tuple[int, Reason]], inks: Sequence[ColophonInk] = ()
+) -> tuple[ColophonRow, ...]:
+    """Every page's accent and why, one ruled row each: `p7 · blue — the article's own pictures`.
+
+    One writer for the printed clause (D132): the fact is the page's own `accent` reason and
+    the words come from the style. A page whose accent is the house ink states no reason, so
+    it prints no row: the colophon lists what the paper chose, never a default.
+    """
+    label = style.labels
+    rows: list[ColophonRow] = []
+    for page_n, reason in accents:
+        word, how = accent_words(reason)
+        if not word:
+            continue
+        why = label[f"colophon.accent.{how}"]
+        rows.append(ColophonRow(label=f"p{page_n}", value=f"{word} — {why}"))
+    if not rows and inks:
+        # Every page kept the house ink: the record states that, so the reader is not left
+        # wondering what the colour bar was for.
+        rows.append(ColophonRow(label="", value=label["colophon.ink.house"]))
+    return tuple(rows)
 
 
 def _reasons(

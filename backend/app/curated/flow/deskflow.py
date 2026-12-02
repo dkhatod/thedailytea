@@ -40,6 +40,7 @@ from .desks import rows as desk_rows
 from .errors import FlowError
 from .feature_sections import _article, _lead, _ordered
 from .pieces import block_item, item_words
+from .reading_front import reading_front
 from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, make_section
 from .sections import _flush_notices, _mixed, _notices, _place
@@ -95,10 +96,11 @@ def build_desks(state: Built) -> None:
             _append_rows(state, desk, items, width)
         else:
             # Every other format prints every item it owns in that format's own shape. A
-            # briefing lets the lead open the desk above its briefs (desks.html, page 3); every
-            # other feature prints as a row of that format, because that is the format's shape.
-            if lead is not None:
-                print_features(state, [lead])
+            # briefing opens its desk with READS — its strongest articles, each cut to the desk's
+            # page cap, as many as its reading room allows — and prints the rest as briefs
+            # (owner, D149: turning Long reads off never demotes the day's best articles to
+            # rows). The count is the ledger's room, not a code number (ADR-0114: a count band).
+            print_features(state, reading_front(state, desk, features))
             ids = [
                 one
                 for one in _desk_item_ids(state, desk)

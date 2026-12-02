@@ -20,9 +20,10 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
-from . import cut_trace
+from . import cut_trace, page_end
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
+from .colophon_facts import accents_of, inks_of
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .desk_more_count import restated_details
@@ -273,6 +274,14 @@ def _with_colophon(
     """
     last = composed.pages[-1].n
     closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
+    # Every page's accent and its ink, in page order: `colophon_facts` owns both lists, so
+    # the strip and the colour band cannot disagree (D132, D138).
+    accents = accents_of(composed.pages)
+    inks = inks_of(
+        composed.pages,
+        house_ink=str(composed.palette.accent) if composed.palette is not None else "",
+        labels=style.labels,
+    )
     colophon, figures = colophon_pages(
         style,
         plan,
@@ -280,6 +289,14 @@ def _with_colophon(
         frame,
         cuts,
         findings=composed.findings,
+        accents=accents,
+        inks=inks,
+        desk_pages=tuple(
+            (desk_id, sum(1 for page in composed.pages if page.desk == desk_id))
+            for desk_id in (desk.desk_id for desk in plan.desks)
+        ),
+        ink=str(composed.palette.ink) if composed.palette is not None else "",
+        paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
         more_page=last,
         first=last + 1 + len(closing),
@@ -426,12 +443,16 @@ def _compose_at(
     # More is the last page: it reads the counts the fronts returned after the pour and names
     # the strongest leftovers the paper did not print. Nothing here mutates the plan.
     spilled = spilled_from(built)
+    # Which stories poured a body on these pages: the one authority a cut's continuation row
+    # needs (a story printed as a brief row was never cut, ruling D149).
+    bodies = cut_trace.records(plan, facts, style, frame.frame_id, [*front, *body])
     owed = collect_more(
         plan,
         facts,
         plan.ledger,
         printed=printed_ids(*front, *body),
         spilled=spilled,
+        bodies=frozenset(bodies),
         frame_id=frame.frame_id,
         style=style,
         stories=getattr(plan, "stories", ()),
@@ -478,6 +499,9 @@ def _compose_at(
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
         }
     )
+    # The page's end: a story the paper cut closes on its own mark, decided on the PRINTED pages
+    # so no later pass can lose it (owner, D138/D162).
+    composed = page_end.mark_cut_stories(composed, plan, style)
     findings = [
         *(candidate.reasons if candidate is not None else ()),
         *picture_reasons,

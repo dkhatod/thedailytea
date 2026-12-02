@@ -64,14 +64,19 @@ def line(status: Mapping[str, Any] | None) -> str:
     return " ".join(parts)
 
 
+#: How many missing pictures the header names before it counts the rest.
+NAMED_IN_HEADER = 4
+
+
 def _missing_pictures_line(pictures: Mapping[str, Any]) -> str:
     """What the shoot could not show, named: an empty frame is never judged as a design (NX1).
 
     1 Dec: 24 picture draws of three nights were placeholders and the page said nothing.
     """
-    items = [str(one) for one in pictures.get("items") or ()]
-    named = ", ".join(items)
-    more = int(pictures.get("more") or 0)
+    items = [str(one) for one in pictures.get("named") or pictures.get("items") or ()]
+    # The header states four names and counts the rest: a wall of titles is not a summary.
+    named = ", ".join(items[:NAMED_IN_HEADER])
+    more = int(pictures.get("more") or 0) + max(0, len(items) - NAMED_IN_HEADER)
     if more:
         named = f"{named} and {more} more" if named else f"{more} more"
     drawn = int(pictures.get("draws") or 0)

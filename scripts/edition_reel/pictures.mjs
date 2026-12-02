@@ -19,9 +19,9 @@ const contentType = (path) => ({
 }[path.split('.').pop()?.toLowerCase()] ?? 'application/octet-stream');
 
 // Serve every non-loopback image request from the warm cache; abort and name an uncached one.
-// `external` collects the ids this run could not serve, so the caller can never report a page
-// as complete while a picture was dropped.
-export const routePictures = async (page, cache, external = new Set()) => {
+// `external` collects the ids this run could not serve and `served` the ones it did, so the
+// caller can never report a page as complete while a picture was dropped.
+export const routePictures = async (page, cache, external = new Set(), served = new Set()) => {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (!['http:', 'https:'].includes(url.protocol) ||
@@ -29,7 +29,56 @@ export const routePictures = async (page, cache, external = new Set()) => {
     const id = hash(url.href);
     const file = cacheFile(cache, id);
     if (!file) { external.add(id.slice(0, 16)); return route.abort(); }
+    served.add(id.slice(0, 16));
     return route.fulfill({ path: file, contentType: contentType(file) });
   });
   return external;
+};
+
+// Every picture address in one plan page, at any depth of the block tree.
+export const pagePictures = (plan, pageNumber) => {
+  const page = (plan.pages ?? []).find((one) => one.n === pageNumber);
+  if (!page) return [];
+  const found = [];
+  const walk = (value) => {
+    if (Array.isArray(value)) { for (const one of value) walk(one); return; }
+    if (!value || typeof value !== 'object') return;
+    if (typeof value.src === 'string' && /^https?:\/\//.test(value.src)) {
+      found.push({
+        src: value.src,
+        name: (value.alt || value.picture_item_id || value.item_id || '').trim(),
+      });
+    }
+    for (const one of Object.values(value)) walk(one);
+  };
+  walk(page.primitives ?? []);
+  return found;
+};
+
+// A page's printed pictures counted from the plan and the router, never from the DOM: the
+// reader hides a failed `<img>` (`Primitive.svelte`: `showImage = !!src && !broken`), so a
+// page with three empty frames reported "0 pictures, 0 broken" and read as clean (NX2,
+// `page-08.png` of 1 Dec).
+export const pictureTally = (plan, pageNumber, served, external) => {
+  const pictures = pagePictures(plan, pageNumber);
+  const missing = [];
+  let printed = 0;
+  for (const one of pictures) {
+    const id = hash(one.src).slice(0, 16);
+    if (served.has(id) && !external.has(id)) printed += 1;
+    else missing.push({ name: one.name || null, hash: id });
+  }
+  return { pictures: pictures.length, printed, broken: missing.length, missing };
+};
+
+// A whole plan's tally, for a sheet that prints every page at once.
+export const planTally = (plan, served, external) => {
+  const totals = { pictures: 0, printed: 0, broken: 0 };
+  for (const page of plan.pages ?? []) {
+    const one = pictureTally(plan, page.n, served, external);
+    totals.pictures += one.pictures;
+    totals.printed += one.printed;
+    totals.broken += one.broken;
+  }
+  return totals;
 };

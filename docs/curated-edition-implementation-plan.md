@@ -17,7 +17,10 @@ sections are plain. It is done when all of these hold:
 |---|---|---|
 | Sections | Cover, contents, News, Anime, YouTube, the Local agenda, Long reads, More and the colophon print on every real night with no refusal. An item prints once. A News article prints on two pages at most. A desk page prints only its own items, and no desk ends in a half-empty list. | this section, ADR-0117, design §13 |
 | News | A calm read: pictures where the author placed them, the opener bleed, a modest pull quote in the flow, the article's accent drawn in ink, a drop cap in its own lines (no letter prints over another), an end mark, no other story on a reading page; neighbouring pages differ in shape. | `art-direction.md` §9, ADR-0113 |
-| Anime | The diptych prints at PRINT on paper and on the phone. | ADR-0114 (later forms) |
+| Anime | The diptych prints at PRINT on paper and on the phone; a poster takes the full width when no native title exists, and prints at its largest sharp rendition. | ADR-0114 (later forms), ADR-0116 am.01 |
+| YouTube | The desk prints on the Watching plane: a feature presentation and a wall of screens sized by running time, negotiated against each picture's crop envelope; no screen below the legibility floor; no lettering cut. | design §13, ADR-0121 |
+| Colophon | The paper's making-of: its inks, its numbers and its decisions in charts a general reader understands, each under a one-sentence headline. | ADR-0119 |
+| Engine | Every form, style and contract change lands with a knob test and a second-consumer test; every taste number is style data; every choice states its reason and knob. | ADR-0121, `harness-local` land gate |
 | Pictures | A crop keeps a trusted subject or prints the picture whole; it never cuts burned-in words. | ADR-0116 |
 | Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
 | Cover | No hole at the foot. | ADR-0115 |
@@ -25,7 +28,7 @@ sections are plain. It is done when all of these hold:
 | Nightly | The 05:30 edition composes with the current engine; every printed picture is drawn or named, and every broken invariant is named in the morning review. | ADR-0117 |
 | Finish line | Three real mornings that the owner marks PRINT with no hand-tuning. | — |
 
-Before the Edition 1 run, the edition's invariants are checked in one place (ADR-0117). After Edition 1, in order: an anime art source keyed by the AniList id (logos, transparent character
+Before the Edition 1 run: a model bake-off on the paper's own pictures (it improves what pictures offer, not layouts), the colophon's charts, and the edition's invariants in one place (ADR-0117). After Edition 1, in order: an anime art source keyed by the AniList id (logos, transparent character
 art, key art, episode stills), a model bake-off on the paper's own pictures, the Anime form family
 (ADR-0114), the shot list and the upscaler for every desk (ADR-0116), YouTube's lead frame as
 material, the News loupe, pair, strip and duotone, reading the words in a picture, then the timeline,

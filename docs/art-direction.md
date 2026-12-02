@@ -251,8 +251,16 @@ A page of all an article's photographs is not a reading page: the photo essay an
 are for stories that are told in pictures, and they keep the author's order.
 A reading page carries only its own article. Another story's card, row or preview does not share
 it, because it reads like an advertisement and breaks the read. When an article ends part-way down a
-page, the page ends with the article's own furniture (the end mark, the source, why it is here) and
-designed air. How other stories may join a reading page is a later decision.
+page, the article first closes with its own furniture (the end mark, the source, why it is here).
+The space below it is then offered to the article's own material (an unused picture, its pull quote)
+and to one band of other stories from the same desk, as `mockups/curated-edition/mixed.html` sets
+them: a hairline rule, a kicker that names the band ("Also in News · 3"), and for each story its
+headline, a blurb of two or three lines from its own standfirst, and its source and minutes; the
+first story may carry a small picture when the space allows. The band is structured, never a filler:
+it prints only on a read's last page, at most once per read, only below the end mark, and only
+stories that print nowhere else; a story without a real blurb cannot join it; and its height has a
+ceiling. Its limits are style rows. When nothing fits, the space is designed air and says why
+(owner, 2 December 2026).
 
 **Generated pixels** stay under §8: the moves above cut, layer, crop and tone the author's pixels.
 They do not invent pixels.

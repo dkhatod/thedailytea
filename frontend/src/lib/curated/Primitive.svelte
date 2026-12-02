@@ -220,6 +220,24 @@
 		>{primitive.initial_text}</span
 		>
 	{/if}
+	{#if primitive.end_mark}
+		<!-- A cut story's end mark rides its last line: one box of ink after the last word, never
+		     a glyph, so no face is asked for a character it does not ship (owner, D138/D162).
+		     Its size, shape and ink are the style's row, carried by the primitive. -->
+		<span
+			class="curated-end-mark"
+			class:curated-end-mark-circle={primitive.end_mark.shape === 'circle'}
+			class:curated-end-mark-diamond={primitive.end_mark.shape === 'diamond'}
+			aria-hidden="true"
+			style:left="{primitive.x_px +
+				(primitive.lines?.[primitive.lines.length - 1]?.width_px ?? 0) +
+				(primitive.end_mark.gap_px ?? 8)}px"
+			style:top="{primitive.y_px + primitive.h_px - (primitive.line_px ?? 0)}px"
+			style:width="{primitive.end_mark.size_px}px"
+			style:height="{primitive.end_mark.size_px}px"
+			style:background="var(--curated-{primitive.end_mark.tone ?? 'accent'}, {colour})"
+		></span>
+	{/if}
 	<svelte:element
 		this={tag}
 		class="curated-text"
@@ -526,6 +544,19 @@
 	}
 	/* A drop cap's own box (NR1d): the letter is a primitive-level span, not a floated
 	   first glyph, so its ink box and the first lines' boxes never share a pixel. */
+	.curated-end-mark {
+		position: absolute;
+		display: block;
+	}
+
+	.curated-end-mark-circle {
+		border-radius: 50%;
+	}
+
+	.curated-end-mark-diamond {
+		transform: rotate(45deg) scale(0.84);
+	}
+
 	.curated-cap {
 		position: absolute;
 		white-space: pre;

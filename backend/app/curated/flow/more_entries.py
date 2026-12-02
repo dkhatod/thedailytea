@@ -112,6 +112,7 @@ def collect_more(
     style: Style | None = None,
     stories: Sequence[object] = (),
     rows: int = ROWS_ONE_PAGE,
+    bodies: frozenset[str] | set[str] = frozenset(),
 ) -> MoreEntries:
     """The back page's set: the strongest leftovers, a page's worth, four per source.
 
@@ -125,7 +126,7 @@ def collect_more(
     # A story the paper cut is not a leftover: it printed, and More names its continuation
     # once (rulings D128/D130). The continuations stand first, because the paper promised
     # them on the story's own last line; they are held before any other candidate.
-    cut_of = cuts_by_item(cut_rows(plan, ledger, style))
+    cut_of = cuts_by_item(cut_rows(plan, ledger, style, bodies))
     held = [
         *(_Held(row.item_id, row.desk_id, row.rank, row.why) for row in cut_of.values()),
         *_held(ledger, spilled or {}, printed, _desk_of(plan), _pool(plan)),

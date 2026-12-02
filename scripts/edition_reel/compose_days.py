@@ -40,6 +40,22 @@ def style_sha256() -> str:
     return hashlib.sha256(load_style().model_dump_json().encode()).hexdigest()
 
 
+def measured_overlay(measured_dir: Path, day: str) -> Path | None:
+    """The overlay a day's compose reads, named by the module that writes it.
+
+    One writer, one name: `app.curated.dev.measured.write` lands a day's overlay as
+    `<day>@<shape>.json` (and keeps reading the two older names it lists), so a reader that
+    guessed `<day>.json` saw the overlay only when nobody had stamped a shape. The nightly
+    measured `day-2026-12-01@9ed1b0c1027d.json` and then composed from the *previous* shape's
+    file, so the pass that says "the overlay moved the compose key" moved nothing (NX2).
+    """
+    if not measured_dir.is_dir():
+        return None
+    from app.curated.dev.measured import overlay
+
+    return overlay(measured_dir, f"{day}.json")
+
+
 def input_key(
     *,
     day: str,
@@ -118,17 +134,21 @@ def cached_compose(
     desks: bool = True,
     variant: str = "",
     compose_bundle: Callable[[], dict[str, Any]] | None = None,
+    strict: bool = True,
 ) -> dict[str, Any]:
     """One day's bundle from the shared cache, composed on a miss.
 
     The key binds the day, its inputs, the engine contents and the style. Two worktrees
     with the same engine read the same entry; a changed engine cannot read a stale one.
+    `strict` decides what an edition invariant that cannot be reconciled does: raise (tests and
+    dev) or state itself as a finding (the 05:30 nightly, ADR-0117). It is not in the cache key:
+    a finding is not a different paper.
     `variant` namespaces a second composer (the station's fixtures) without moving the
     reel's entries. `compose_bundle` keeps that composer's own semantics.
     """
     corpus_sha = file_sha256(corpus_dir / f"{day}.json")
-    overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
-    overlay_sha = file_sha256(overlay) if overlay is not None and overlay.is_file() else None
+    overlay = measured_overlay(measured_dir, day)
+    overlay_sha = file_sha256(overlay) if overlay is not None else None
     key = input_key(
         day=day,
         engine_sha=f"{engine_sha}:{variant}" if variant else engine_sha,
@@ -162,7 +182,9 @@ def cached_compose(
             }
     result: dict[str, Any]
     if compose_bundle is None:
-        result = compose_one(day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks)
+        result = compose_one(
+            day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks, strict=strict
+        )
     else:
         bundle = compose_bundle()
         result = {
@@ -192,6 +214,7 @@ def compose_one(
     corpus_dir: Path,
     measured_dir: Path,
     desks: bool = True,
+    strict: bool = True,
 ) -> dict[str, Any]:
     """One day's bundle, its input hashes and its stage timings (seconds)."""
     corpus = corpus_dir / f"{day}.json"
@@ -238,6 +261,9 @@ def compose_one(
                 )
                 kwargs["variants"] = plan_set.variants if plan_set is not None else ()
                 kwargs.setdefault("sequence_reason", sequence_reason)
+                # ADR-0117: the nightly states a broken edition invariant as a finding and
+                # still gives the reader his paper; tests and dev raise (strict is the default).
+                kwargs.setdefault("strict", strict)
                 return original(*args, **kwargs)
             finally:
                 composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started

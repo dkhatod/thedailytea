@@ -105,13 +105,15 @@ def test_a_morning_that_could_not_show_every_picture_names_the_count() -> None:
                 "draws": 96,
                 "missing": 24,
                 "items": ["i1", "i2"],
+                "named": ["The real reason (News)", "Enough with all these fashion weeks (News)"],
                 "more": 10,
                 "pages": {"a4:14": ["i1"]},
             },
         }
     )
     assert "24 of 96 printed picture(s) could not be fetched" in line
-    assert "i1, i2 and 10 more" in line
+    assert "The real reason (News), Enough with all these fashion weeks (News) and 10 more" in line
+    assert "i1" not in line, "a uuid is not a story"
     assert "do not judge its art" in line
 
 

@@ -67,6 +67,8 @@ class Item:
     item_id: str | None = None
     group_id: str | None = None
     note_n: int | None = None
+    end_mark: object | None = None
+    """The story's end mark on this item's last line (`contracts.page_plan.EndMark`), or None."""
     finding: Reason | None = None
     """A limit this item met before it was placed (a body kind the style cannot set): the page
     that prints it records it, so the reason reaches the plan and the critic."""

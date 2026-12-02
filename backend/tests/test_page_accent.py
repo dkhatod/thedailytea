@@ -1,9 +1,9 @@
-"""A page prints the colour its own article's pictures lend it, and the folio says which.
+"""A page prints the colour its own article's pictures lend it, and the colophon says which.
 
-ADR-0113 §2. The falsifiers: a measured story picture gives its page the accent and a stated
-reason; an article with no chromatic winner keeps the house ink and claims nothing; both pages
-of a feature print one accent, not two; and the folio states the colour in the one clause it
-has, falling back to the mark when the frame's measure cannot hold it.
+ADR-0113 §2, D132. The falsifiers: a measured story picture gives its page the accent and a
+stated reason; an article with no chromatic winner keeps the house ink and claims nothing; both
+pages of a feature print one accent, not two; the folio prints its section and never the
+colour; and the colophon is the colour's one writer.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ from app.curated.contracts.page_plan import Page, PagePlan, Palette, Provenance
 from app.curated.contracts.picture_facts import PicturePalette, facts_for
 from app.curated.flow.accent import Accent, accent_of, voting
 from app.curated.flow.book import cuts_for
-from app.curated.flow.furniture.head import ACCENT_MARK, folio
-from app.curated.flow.page_accent import accent_pages, article_accent, folio_note, hue_word
+from app.curated.flow.furniture.head import folio
+from app.curated.flow.page_accent import accent_pages, accent_words, article_accent, hue_word
 from app.curated.flow.page_names import align_folios
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition
@@ -208,18 +208,16 @@ def test_the_folio_states_the_accent_in_the_one_clause_it_has() -> None:
         source_hex=None,
         reason=cast(Any, SimpleNamespace(code="accent.ink", params={})),
     )
-    assert folio_note(named.reason) == "green, named"
-    assert folio_note(found.reason) == "colour: orange"
-    assert folio_note(ink.reason) == ""
+    assert accent_words(named.reason) == ("green", "named_by_text")
+    assert accent_words(found.reason) == ("orange", "from_pictures")
+    assert accent_words(ink.reason) == ("", "")
     assert hue_word(68.845) == "orange"
     assert hue_word(None) == ""
 
 
-def _folio_words(plan: PagePlan, note: str, *, frame_id: str = "a4") -> str:
+def _folio_words(*, frame_id: str = "a4") -> str:
     frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
-    primitives = folio(
-        STYLE, _editorial(), frame, 6, cuts=cuts_for(STYLE), section="LETTERS", note=note
-    )
+    primitives = folio(STYLE, _editorial(), frame, 6, cuts=cuts_for(STYLE), section="LETTERS")
     return " ".join(
         " ".join(line.text for line in primitive.lines)
         for primitive in primitives
@@ -227,22 +225,16 @@ def _folio_words(plan: PagePlan, note: str, *, frame_id: str = "a4") -> str:
     )
 
 
-def test_the_folio_prints_the_clause_where_the_measure_holds_it() -> None:
-    """A4 holds "LETTERS · COLOUR: ORANGE"; the clause never pushes the folio into the flow."""
-    plan = _plan([_page(1, "home-offices")])
-    assert "COLOUR: ORANGE" in _folio_words(plan, "colour: orange")
+def test_the_folio_prints_its_section_and_no_colour_clause() -> None:
+    """D132: a page's foot is its number and its desk. The colophon states the colour."""
+    for frame_id in ("a4", "phone"):
+        words = _folio_words(frame_id=frame_id).upper()
+        assert "LETTERS" in words, words
+        assert "COLOUR" not in words, words
 
 
-def test_a_clause_the_measure_cannot_hold_falls_back_to_the_mark() -> None:
-    """The phone's folio is 18 px from the foot on a narrower measure: it keeps the mark."""
-    plan = _plan([_page(1, "home-offices")])
-    words = _folio_words(plan, "colour: orange, from its picture and the author's own words")
-    assert ACCENT_MARK in words
-    assert "COLOUR" not in words
-
-
-def test_align_folios_stamps_the_accent_clause_on_every_page_of_the_feature() -> None:
-    """The pass that has the last word on the folio is where the clause lands."""
+def test_align_folios_stamps_the_section_and_leaves_the_accent_to_the_colophon() -> None:
+    """The pass that has the last word on the folio states the page's name, not its colour."""
     facts = {"home-offices": _item("home-offices", _picture("https://cdn.test/o.jpg", ORANGE))}
     frame = next(one for one in STYLE.frames if one.frame_id == "a4")
     # A page that already prints its foot: the pass re-draws it with the article's clause.
@@ -255,4 +247,5 @@ def test_align_folios_stamps_the_accent_clause_on_every_page_of_the_feature() ->
         for primitive in page.primitives
         if primitive.role == "folio"
     )
-    assert "COLOUR: ORANGE" in words
+    assert "LETTERS" in words.upper(), words
+    assert "COLOUR" not in words.upper(), words

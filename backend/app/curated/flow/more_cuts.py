@@ -25,12 +25,6 @@ CUT_WHY = "cut"
 #: The reason code a continuation row states. Words for it live in `words.json`.
 CUT_CODE = "article.cut"
 
-#: The desk formats that set a feature's body. `editor.desk_plan` states the same rule when it
-#: prices the paper ("only a lead or a feature desk sets the article's body"); this module reads
-#: it to name only the stories whose body the paper really poured, so a story that prints as a
-#: brief row is never called a cut (the invariant `tests/test_curated_more_cuts.py` pins it).
-BODY_FORMATS = ("feature",)
-
 
 @dataclass(frozen=True)
 class CutRow:
@@ -48,14 +42,18 @@ class CutRow:
 
 
 def rows(
-    plan: EditorialPlan, ledger: Ledger | None, style: Style | None = None
+    plan: EditorialPlan,
+    ledger: Ledger | None,
+    style: Style | None = None,
+    bodies: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[CutRow, ...]:
     """Every story the paper cut, in the plan's own feature order.
 
-    A `full` cut prints whole and owes More nothing. A story that prints as a brief row was not
-    cut: its body never poured, so it is not named here. A cut with no ledger figure (an older
-    plan, or a frame that printed no body) states no minutes, so it is not named either: More
-    never invents a figure the edition did not print.
+    A `full` cut prints whole and owes More nothing. `bodies` is the frame's own record of the
+    stories whose body it poured: a story printed as a brief row was never cut, so it is never
+    named here — one authority, the printed page. A cut with no ledger figure (an older plan)
+    states no minutes, so it is not named either: More never invents a figure the edition did
+    not print.
     """
     if ledger is None:
         return ()
@@ -64,28 +62,14 @@ def rows(
         cut = feature.cut
         if cut is None or cut.kind != "at_break":
             continue
-        desk = _desk(plan, feature.item_id)
-        if not _pours_body(plan, style, feature.item_id, desk):
+        if feature.item_id not in bodies:
             continue
+        desk = _desk(plan, feature.item_id)
         figures = _figures(ledger, feature.item_id)
         if figures is None:
             continue
         found.append(CutRow(feature.item_id, desk, len(found), *figures))
     return tuple(found)
-
-
-def _pours_body(plan: EditorialPlan, style: Style | None, item_id: str, desk_id: str) -> bool:
-    """Whether the paper pours this story's cut body: the lead, or a body-format desk.
-
-    A style this engine has no rows for (an older plan, a probe) answers yes: the ledger figure
-    is then the only test, which is what the frame would have printed.
-    """
-    if item_id == plan.lead:
-        return True
-    row = style.desk_row(desk_id) if style is not None else None
-    if row is None:
-        return True
-    return row.format in BODY_FORMATS
 
 
 def by_item(rows_: tuple[CutRow, ...]) -> Mapping[str, CutRow]:

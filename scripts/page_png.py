@@ -116,14 +116,14 @@ def miss_reason(day: Day, *, no_cache: bool, cache_dir: Path, engine_sha: str, s
     """
     if no_cache:
         return "--no-cache"
-    from compose_days import file_sha256, input_key
+    from compose_days import file_sha256, input_key, measured_overlay
 
-    overlay = day.measured_dir / f"{day.name}.json"
+    overlay = measured_overlay(day.measured_dir, day.name)
     key = input_key(
         day=day.name,
         engine_sha=engine_sha,
         corpus_sha256=file_sha256(day.corpus_dir / f"{day.name}.json"),
-        overlay_sha256=file_sha256(overlay) if overlay.is_file() else None,
+        overlay_sha256=file_sha256(overlay) if overlay is not None else None,
         style_sha256_value=style,
         desks=True,
     )
@@ -151,6 +151,21 @@ def free_port(start: int = PORT_SLOT) -> int:
             if probe.connect_ex(("127.0.0.1", port)) != 0:
                 return port
     raise SystemExit(f"page_png: no free port from {start}")
+
+
+def section_pages(plan: dict[str, Any], asked: str) -> list[int]:
+    """The page numbers a `--sections` list names, in page order.
+
+    A page's own `section` is its form route (`lead`, `article`, `exhibit`, `watch_grid`,
+    `more`, `end`, …); a continuation page prints none, so its desk is what matches. Naming a
+    section a paper does not print is not an error — the caller sees the empty list.
+    """
+    wanted = {one.strip() for one in asked.split(",") if one.strip()}
+    return [
+        int(page["n"])
+        for page in plan.get("pages") or ()
+        if str(page.get("section") or "") in wanted or str(page.get("desk") or "") in wanted
+    ]
 
 
 def picture_names(bundle: dict[str, Any]) -> dict[str, str]:
@@ -229,6 +244,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", required=True, help="a corpus day name, or a bare date")
     parser.add_argument("--pages", default="", help="page numbers, comma separated (default: all)")
+    parser.add_argument(
+        "--sections",
+        default="",
+        help=(
+            "plan sections, comma separated (`lead,article,exhibit`, default: every page); a "
+            "page's own `section`, else its desk, is what matches"
+        ),
+    )
     parser.add_argument("--frames", default="a4,phone", help="frames to draw (default a4,phone)")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="output directory")
     parser.add_argument(
@@ -286,15 +309,27 @@ def main(argv: list[str] | None = None) -> int:
 
     port = args.port or free_port()
     names = picture_names(result["bundle"])
+    selected = {
+        frame["frame"]["frame_id"]: section_pages(frame.get("plan") or {}, args.sections)
+        for frame in result["bundle"]["frames"]
+    }
     failures = 0
     for frame in [one.strip() for one in args.frames.split(",") if one.strip()]:
+        pages = args.pages
+        if args.sections:
+            picked = selected.get(frame) or []
+            if not picked:
+                print(f"{frame:6}  no page in section(s) {args.sections}")
+                continue
+            pages = ",".join(str(one) for one in picked)
+            print(f"{frame:6}  sections {args.sections} -> pages {pages}")
         shot = shoot(
             bundles=bundles,
             out=out / frame,
             cache=Path(args.cache).expanduser().resolve(),
             day=day.name,
             frame=frame,
-            pages=args.pages,
+            pages=pages,
             port=port,
             missing=args.allow_missing_pictures,
         )

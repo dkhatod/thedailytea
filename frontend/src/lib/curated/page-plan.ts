@@ -7,243 +7,255 @@
  * shape, the frame lookup and the document order; it decides no geometry.
  */
 
-export type PrimitiveType = 'text' | 'line' | 'picture' | 'rule' | 'marks' | 'rows';
+export type PrimitiveType =
+  "text" | "line" | "picture" | "rule" | "marks" | "rows";
 
 export type PrimitiveRole =
-	| 'masthead'
-	| 'title'
-	| 'credit'
-	| 'deck'
-	| 'heading'
-	| 'body'
-	| 'label'
-	| 'note'
-	| 'folio'
-	| 'picture'
-	| 'rule'
-	| 'marks'
-	| 'row'
-	| 'numeral'
-	| 'ground';
+  | "masthead"
+  | "title"
+  | "credit"
+  | "deck"
+  | "heading"
+  | "body"
+  | "label"
+  | "note"
+  | "folio"
+  | "picture"
+  | "rule"
+  | "marks"
+  | "row"
+  | "numeral"
+  | "ground";
 
-import type { PageRole } from './page-roles';
+import type { PageRole } from "./page-roles";
 
 /** One line, already broken by the composer, with its measured width. */
 export interface TextLine {
-	text: string;
-	width_px: number;
-	/** How far this line starts past the primitive's left edge: a drop cap's cap width. */
-	indent_px?: number;
+  text: string;
+  width_px: number;
+  /** How far this line starts past the primitive's left edge: a drop cap's cap width. */
+  indent_px?: number;
 }
 
 /** The form decision carried by one drawn part; the reader draws it, not the form. */
 export interface FormPrimitiveMarks {
-	route_id: string;
-	form: string;
-	plane?: 'atmosphere' | 'art' | 'type' | null;
-	cross?: boolean;
-	fill_src?: string | null;
-	/** The source picture's focal share for a glyph fill, never a second picture. */
-	fill_focal?: [number, number] | null;
-	fill_colour?: string | null;
-	fill_fallback?: { tone: 'chalk' | 'ink' | 'gold'; edge_px: number } | null;
-	/** The ink a refused numeral fill prints in: the show's own colour, or the page's paper. */
-	fill_ink?: string | null;
-	focal?: [number, number] | null;
-	fill_treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill' | null;
-	monumental?: boolean;
-	scale_role?: 'display' | 'small' | null;
-	tint?: string | null;
-	/** The work's own palette, measured at ingest and carried through the plan. */
-	night?: string | null;
-	accent?: string | null;
-	ink?: string | null;
-	/** Plane feather and local type scrim, both in pixels, both stated by style data. */
-	feather_px?: number;
-	scrim_px?: number;
-	/** The solid part of the scrim, before it fades: the type's own column. */
-	scrim_core_px?: number;
-	scrim_side?: 'left' | 'right' | 'bottom';
-	kicker?: string | null;
-	art_area_pct?: number | null;
-	bleed?: boolean;
-	rhythm?: string[];
+  route_id: string;
+  form: string;
+  plane?: "atmosphere" | "art" | "type" | null;
+  cross?: boolean;
+  fill_src?: string | null;
+  /** The source picture's focal share for a glyph fill, never a second picture. */
+  fill_focal?: [number, number] | null;
+  fill_colour?: string | null;
+  fill_fallback?: { tone: "chalk" | "ink" | "gold"; edge_px: number } | null;
+  /** The ink a refused numeral fill prints in: the show's own colour, or the page's paper. */
+  fill_ink?: string | null;
+  focal?: [number, number] | null;
+  fill_treatment?: "none" | "plane_art" | "scrim" | "numeral_fill" | null;
+  monumental?: boolean;
+  scale_role?: "display" | "small" | null;
+  tint?: string | null;
+  /** The work's own palette, measured at ingest and carried through the plan. */
+  night?: string | null;
+  accent?: string | null;
+  ink?: string | null;
+  /** Plane feather and local type scrim, both in pixels, both stated by style data. */
+  feather_px?: number;
+  scrim_px?: number;
+  /** The solid part of the scrim, before it fades: the type's own column. */
+  scrim_core_px?: number;
+  scrim_side?: "left" | "right" | "bottom";
+  kicker?: string | null;
+  art_area_pct?: number | null;
+  bleed?: boolean;
+  rhythm?: string[];
 }
 
 /** One positioned thing on a page. */
 export interface Primitive {
-	type: PrimitiveType;
-	x_px: number;
-	y_px: number;
-	w_px: number;
-	h_px: number;
-	role: PrimitiveRole;
-	cut?: string | null;
-	size_px?: number | null;
-	line_px?: number | null;
-	/** Set as capitals: the plan's words are already capitals, so the reader draws them as they are. */
-	caps?: boolean;
-	/** The gap drawn after each character, in px, already counted in every line's `width_px`. */
-	tracking_px?: number | null;
-	/** A drop cap's measured line span: a type role, with no re-breaking in the reader. */
-	initial_lines?: number | null;
-	/** The drop cap's letter, carved out of `lines`: it takes its own box. */
-	initial_text?: string | null;
-	/** The cap's measured width at its drawn size; the first lines indent past it. */
-	initial_w_px?: number | null;
-	/** The cap's drawn size, from the face's cap-height metric (NR1d item 0b). */
-	initial_font_px?: number | null;
-	lines?: TextLine[];
-	item_id?: string | null;
-	/** The canonical franchise id from stated media relations; one appearance per frame. */
-	franchise_id?: string | null;
-	/** Which slot of the form this prints, for the drawn hierarchy checks. */
-	slot?: 'lead' | 'follower' | 'index' | null;
-	/** The page's one high-contrast edge on a wall sheet with no crossing numeral. */
-	/** The edges of this box that draw the one-pixel hard line; absent means all four. */
-	edges?: ('top' | 'left' | 'right' | 'bottom')[];
-	/** A picture's honest scale fact, written by flow (amendment 17/18). */
-	picture_scale?: {
-		native_px?: [number, number] | null;
-		factor?: number | null;
-		basis?: 'css_px' | 'unstated';
-		fit?: 'cover' | 'width' | 'height';
-		role?: 'detail' | 'ground';
-		treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill';
-	} | null;
-	/** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
-	anchor?: 'top' | 'fill';
-	/** The item whose picture this is: a furniture still names the feature it stands beside. */
-	picture_item_id?: string | null;
-	block_index?: number | null;
-	line_index?: number | null;
-	note_n?: number | null;
-	group_id?: string | null;
-	alt?: string | null;
-	/** The stated picture credit; absent means no credit is printed. */
-	credit?: string | null;
-	/** A picture's image url: the reader fits it inside the box the plan states. */
-	src?: string | null;
-	/** A video's still: the reader draws a play mark on its box. */
-	play?: boolean;
-	/** The words a picture carries over it: a still's length. */
-	badge?: string | null;
-	/** A marks part's counts: the filled marks, and how many it draws (page kit §5). */
-	marks_filled?: number | null;
-	marks_of?: number | null;
-	/** Which palette slot this draws in (step 2, DK0373): a slot, never a hex. */
-	tone?: Tone;
-	/** Which edge of its box a text primitive stands against (the mockup's right column). */
-	align?: 'left' | 'right';
-	/** The one form mark this part carries, stamped before the reader sees the plan. */
-	form?: FormPrimitiveMarks | null;
+  type: PrimitiveType;
+  x_px: number;
+  y_px: number;
+  w_px: number;
+  h_px: number;
+  role: PrimitiveRole;
+  cut?: string | null;
+  size_px?: number | null;
+  line_px?: number | null;
+  /** Set as capitals: the plan's words are already capitals, so the reader draws them as they are. */
+  caps?: boolean;
+  /** The gap drawn after each character, in px, already counted in every line's `width_px`. */
+  tracking_px?: number | null;
+  /** A drop cap's measured line span: a type role, with no re-breaking in the reader. */
+  initial_lines?: number | null;
+  /** The drop cap's letter, carved out of `lines`: it takes its own box. */
+  initial_text?: string | null;
+  /** The cap's measured width at its drawn size; the first lines indent past it. */
+  initial_w_px?: number | null;
+  /** The cap's drawn size, from the face's cap-height metric (NR1d item 0b). */
+  initial_font_px?: number | null;
+  /** The story's end mark after this primitive's last line (owner, D138/D162). */
+  end_mark?: {
+    size_px: number;
+    gap_px?: number;
+    shape?: "square" | "circle" | "diamond";
+    tone?: string;
+  } | null;
+  lines?: TextLine[];
+  item_id?: string | null;
+  /** The canonical franchise id from stated media relations; one appearance per frame. */
+  franchise_id?: string | null;
+  /** Which slot of the form this prints, for the drawn hierarchy checks. */
+  slot?: "lead" | "follower" | "index" | null;
+  /** The page's one high-contrast edge on a wall sheet with no crossing numeral. */
+  /** The edges of this box that draw the one-pixel hard line; absent means all four. */
+  edges?: ("top" | "left" | "right" | "bottom")[];
+  /** A picture's honest scale fact, written by flow (amendment 17/18). */
+  picture_scale?: {
+    native_px?: [number, number] | null;
+    factor?: number | null;
+    basis?: "css_px" | "unstated";
+    fit?: "cover" | "width" | "height";
+    role?: "detail" | "ground";
+    treatment?: "none" | "plane_art" | "scrim" | "numeral_fill";
+  } | null;
+  /** Where a ground picture hangs in its box: `top` keeps a whole plate at the head. */
+  anchor?: "top" | "fill";
+  /** The item whose picture this is: a furniture still names the feature it stands beside. */
+  picture_item_id?: string | null;
+  block_index?: number | null;
+  line_index?: number | null;
+  note_n?: number | null;
+  group_id?: string | null;
+  alt?: string | null;
+  /** The stated picture credit; absent means no credit is printed. */
+  credit?: string | null;
+  /** A picture's image url: the reader fits it inside the box the plan states. */
+  src?: string | null;
+  /** A video's still: the reader draws a play mark on its box. */
+  play?: boolean;
+  /** The words a picture carries over it: a still's length. */
+  badge?: string | null;
+  /** A marks part's counts: the filled marks, and how many it draws (page kit §5). */
+  marks_filled?: number | null;
+  marks_of?: number | null;
+  /** Which palette slot this draws in (step 2, DK0373): a slot, never a hex. */
+  tone?: Tone;
+  /** Which edge of its box a text primitive stands against (the mockup's right column). */
+  align?: "left" | "right";
+  /** The one form mark this part carries, stamped before the reader sees the plan. */
+  form?: FormPrimitiveMarks | null;
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */
 export type Tone =
-	| 'ink'
-	| 'chalk'
-	| 'accent'
-	| 'stock'
-	| 'soft'
-	| 'paper'
-	| 'mat'
-	| 'hair'
-	| 'mid'
-	| 'head';
+  | "ink"
+  | "chalk"
+  | "accent"
+  | "stock"
+  | "soft"
+  | "paper"
+  | "mat"
+  | "hair"
+  | "mid"
+  | "head";
 
 export interface Palette {
-	stock: string;
-	accent: string;
-	/** The accent that reads on `paper` (ADR-0088 §6c); absent on a plan stored before it. */
-	accent_paper?: string | null;
-	paper: string;
-	ink: string;
-	chalk: string;
-	soft: string;
-	/** The muted ink on `stock`; absent on a plan stored before the field (ADR-0088 §6c). */
-	muted_stock?: string | null;
-	/** The pale mount under a whole picture, on the sheet; absent on an older plan. */
-	mat?: string | null;
-	/** The same mount on a stocked page: a lighter step of the Look's stock. */
-	mat_stock?: string | null;
-	/**
-	 * The three rule tones on the inner sheet: the page's own ink at the sheet's hair (14%),
-	 * mid (24%) and head (62%) share of the type (`tokens.json` `rule`). Absent on a plan
-	 * stored before the tones were data, and the reader keeps the ink.
-	 */
-	hair?: string | null;
-	mid?: string | null;
-	head?: string | null;
-	/** The same three tones on the Look's stock, its own type at the same shares. */
-	hair_stock?: string | null;
-	mid_stock?: string | null;
-	head_stock?: string | null;
+  stock: string;
+  accent: string;
+  /** The accent that reads on `paper` (ADR-0088 §6c); absent on a plan stored before it. */
+  accent_paper?: string | null;
+  paper: string;
+  ink: string;
+  chalk: string;
+  soft: string;
+  /** The muted ink on `stock`; absent on a plan stored before the field (ADR-0088 §6c). */
+  muted_stock?: string | null;
+  /** The pale mount under a whole picture, on the sheet; absent on an older plan. */
+  mat?: string | null;
+  /** The same mount on a stocked page: a lighter step of the Look's stock. */
+  mat_stock?: string | null;
+  /**
+   * The three rule tones on the inner sheet: the page's own ink at the sheet's hair (14%),
+   * mid (24%) and head (62%) share of the type (`tokens.json` `rule`). Absent on a plan
+   * stored before the tones were data, and the reader keeps the ink.
+   */
+  hair?: string | null;
+  mid?: string | null;
+  head?: string | null;
+  /** The same three tones on the Look's stock, its own type at the same shares. */
+  hair_stock?: string | null;
+  mid_stock?: string | null;
+  head_stock?: string | null;
 }
 
 export interface BlockRef {
-	group_id: string;
-	item_id: string;
-	part: number;
-	of_parts: number;
+  group_id: string;
+  item_id: string;
+  part: number;
+  of_parts: number;
 }
 
 export interface FitCode {
-	step: number;
-	code: string;
-	params: Record<string, unknown>;
+  step: number;
+  code: string;
+  params: Record<string, unknown>;
 }
 
 /** A primitive's address in the plan, used to state the document order (§2.9). */
 export interface PrimitiveRef {
-	page_n: number;
-	index: number;
+  page_n: number;
+  index: number;
 }
 
 export interface Page {
-	n: number;
-	role: PageRole;
-	section?: string;
-	stock?: boolean;
-	/** A department's own Look; absent means the edition's palette. */
-	palette?: Palette | null;
-	slack_px: number;
-	primitives: Primitive[];
-	fit?: FitCode[];
-	blocks?: BlockRef[];
-	feats?: string[];
-	rids?: string[];
-	refs?: Record<string, number>;
-	continued_from?: number | null;
-	continued_on?: number | null;
-	/** A page that may breathe: the cover and the lead opener (`check.mjs`'s data-air). */
-	air?: boolean;
-	/** A page that shows a rule's limit, named as a structured reason (§2.10). */
-	finding?: { kind: string; code: string; params: Record<string, unknown> } | null;
+  n: number;
+  role: PageRole;
+  section?: string;
+  stock?: boolean;
+  /** A department's own Look; absent means the edition's palette. */
+  palette?: Palette | null;
+  slack_px: number;
+  primitives: Primitive[];
+  fit?: FitCode[];
+  blocks?: BlockRef[];
+  feats?: string[];
+  rids?: string[];
+  refs?: Record<string, number>;
+  continued_from?: number | null;
+  continued_on?: number | null;
+  /** A page that may breathe: the cover and the lead opener (`check.mjs`'s data-air). */
+  air?: boolean;
+  /** A page that shows a rule's limit, named as a structured reason (§2.10). */
+  finding?: {
+    kind: string;
+    code: string;
+    params: Record<string, unknown>;
+  } | null;
 }
 
 export interface PagePlan {
-	schema_version: string;
-	edition_id: string;
-	frame_id: string;
-	palette: Palette;	/**
-	 * The colours print uses: white paper and black ink (page kit §6). The plan states
-	 * them, so a printed sheet resolves no style and a screen reader's colours never
-	 * reach the page.
-	 */
-	print_palette?: Palette;
-	pages: Page[];
-	reading_order?: PrimitiveRef[];
-	/** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
-	badness?: number | null;
-	scale_step?: number;
-	/**
-	 * The Mincho cut to this frame's own native titles (art-direction §8). The composer
-	 * cuts the movement's face to exactly the edition's glyphs so a kanji title is one
-	 * hand; absent when every title is kana, and on every plan stored before the face was
-	 * data, when a page draws the movement's own cut.
-	 */
-	native_face?: NativeFace | null;
+  schema_version: string;
+  edition_id: string;
+  frame_id: string;
+  palette: Palette; /**
+   * The colours print uses: white paper and black ink (page kit §6). The plan states
+   * them, so a printed sheet resolves no style and a screen reader's colours never
+   * reach the page.
+   */
+  print_palette?: Palette;
+  pages: Page[];
+  reading_order?: PrimitiveRef[];
+  /** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
+  badness?: number | null;
+  scale_step?: number;
+  /**
+   * The Mincho cut to this frame's own native titles (art-direction §8). The composer
+   * cuts the movement's face to exactly the edition's glyphs so a kanji title is one
+   * hand; absent when every title is kana, and on every plan stored before the face was
+   * data, when a page draws the movement's own cut.
+   */
+  native_face?: NativeFace | null;
 }
 
 /**
@@ -253,19 +265,19 @@ export interface PagePlan {
  * reader stacks this face in front of the movement's own Mincho: one design, two files.
  */
 export interface NativeFace {
-	hash: string;
-	family: string;
-	base: string;
-	glyphs: string;
-	bytes: number;
-	/** The subset woff2, base64: the plan carries the bytes the page draws. */
-	woff2_b64: string;
+  hash: string;
+  family: string;
+  base: string;
+  glyphs: string;
+  bytes: number;
+  /** The subset woff2, base64: the plan carries the bytes the page draws. */
+  woff2_b64: string;
 }
 
 /** A frame's page box, at 96 dpi. Absent from the plan: the style owns it (§2.7). */
 export interface Frame {
-	width_px: number;
-	height_px: number;
+  width_px: number;
+  height_px: number;
 }
 
 /**
@@ -274,24 +286,24 @@ export interface Frame {
  * unknown id falls back to the extents the composer actually used.
  */
 const FRAMES: Record<string, Frame> = {
-	a4: { width_px: 794, height_px: 1123 },
-	// The phone frame the style declares (paper.json). A plan that names a frame this
-	// table does not know is measured from its own primitives, below.
-	phone: { width_px: 390, height_px: 844 }
+  a4: { width_px: 794, height_px: 1123 },
+  // The phone frame the style declares (paper.json). A plan that names a frame this
+  // table does not know is measured from its own primitives, below.
+  phone: { width_px: 390, height_px: 844 },
 };
 
 export function frameOf(plan: PagePlan): Frame {
-	const known = FRAMES[plan.frame_id.toLowerCase()];
-	if (known) return known;
-	let width = 0;
-	let height = 0;
-	for (const page of plan.pages) {
-		for (const p of page.primitives) {
-			width = Math.max(width, p.x_px + p.w_px);
-			height = Math.max(height, p.y_px + p.h_px);
-		}
-	}
-	return { width_px: Math.ceil(width), height_px: Math.ceil(height) };
+  const known = FRAMES[plan.frame_id.toLowerCase()];
+  if (known) return known;
+  let width = 0;
+  let height = 0;
+  for (const page of plan.pages) {
+    for (const p of page.primitives) {
+      width = Math.max(width, p.x_px + p.w_px);
+      height = Math.max(height, p.y_px + p.h_px);
+    }
+  }
+  return { width_px: Math.ceil(width), height_px: Math.ceil(height) };
 }
 
 /**
@@ -299,47 +311,50 @@ export function frameOf(plan: PagePlan): Frame {
  * states one, and the composer's own order otherwise (it appends as it pours).
  */
 export function orderedPrimitives(plan: PagePlan, page: Page): Primitive[] {
-	const order = plan.reading_order ?? [];
-	if (order.length === 0) return page.primitives;
-	const rank = new Map<number, number>();
-	for (const ref of order) {
-		if (ref.page_n !== page.n) continue;
-		rank.set(ref.index, rank.size);
-	}
-	return page.primitives
-		.map((primitive, index) => ({ primitive, key: rank.get(index) ?? rank.size + index }))
-		.sort((a, b) => a.key - b.key)
-		.map((entry) => entry.primitive);
+  const order = plan.reading_order ?? [];
+  if (order.length === 0) return page.primitives;
+  const rank = new Map<number, number>();
+  for (const ref of order) {
+    if (ref.page_n !== page.n) continue;
+    rank.set(ref.index, rank.size);
+  }
+  return page.primitives
+    .map((primitive, index) => ({
+      primitive,
+      key: rank.get(index) ?? rank.size + index,
+    }))
+    .sort((a, b) => a.key - b.key)
+    .map((entry) => entry.primitive);
 }
 
 /** Every text line in the plan, in document order — what the parity rig measures. */
 export function textLines(plan: PagePlan): Array<{
-	page_n: number;
-	role: PrimitiveRole;
-	cut: string;
-	size_px: number;
-	line_px: number;
-	text: string;
-	width_px: number;
+  page_n: number;
+  role: PrimitiveRole;
+  cut: string;
+  size_px: number;
+  line_px: number;
+  text: string;
+  width_px: number;
 }> {
-	const out = [];
-	for (const page of plan.pages) {
-		for (const primitive of orderedPrimitives(plan, page)) {
-			if (primitive.type !== 'text') continue;
-			for (const line of primitive.lines ?? []) {
-				out.push({
-					page_n: page.n,
-					role: primitive.role,
-					cut: primitive.cut ?? '',
-					size_px: primitive.size_px ?? 0,
-					line_px: primitive.line_px ?? 0,
-					text: line.text,
-					width_px: line.width_px
-				});
-			}
-		}
-	}
-	return out;
+  const out = [];
+  for (const page of plan.pages) {
+    for (const primitive of orderedPrimitives(plan, page)) {
+      if (primitive.type !== "text") continue;
+      for (const line of primitive.lines ?? []) {
+        out.push({
+          page_n: page.n,
+          role: primitive.role,
+          cut: primitive.cut ?? "",
+          size_px: primitive.size_px ?? 0,
+          line_px: primitive.line_px ?? 0,
+          text: line.text,
+          width_px: line.width_px,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -348,15 +363,16 @@ export function textLines(plan: PagePlan): Array<{
  * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
  */
 export function textTone(primitive: Primitive): Tone {
-	// The house token `chalk` is the paper's own dark ink (#1b221f, the same slot
-	// as `ink` in tokens.json); it is not a light-on-dark escape. A plan that
-	// states chalk has already resolved the ground, so both print as readable ink.
-	// Paper and stock are real palette slots and must stay as stated.
-	if (primitive.tone === 'paper' || primitive.tone === 'stock') return primitive.tone;
-	if (primitive.tone === 'soft') return 'soft';
-	if (primitive.tone === 'accent') return 'accent';
-	if (primitive.role === 'label' || primitive.role === 'note') return 'accent';
-	return 'ink';
+  // The house token `chalk` is the paper's own dark ink (#1b221f, the same slot
+  // as `ink` in tokens.json); it is not a light-on-dark escape. A plan that
+  // states chalk has already resolved the ground, so both print as readable ink.
+  // Paper and stock are real palette slots and must stay as stated.
+  if (primitive.tone === "paper" || primitive.tone === "stock")
+    return primitive.tone;
+  if (primitive.tone === "soft") return "soft";
+  if (primitive.tone === "accent") return "accent";
+  if (primitive.role === "label" || primitive.role === "note") return "accent";
+  return "ink";
 }
 
 /**
@@ -367,34 +383,35 @@ export function textTone(primitive: Primitive): Tone {
  * as it stands.
  */
 export function mutedColour(hex: string, strength = 0.68): string {
-	if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
-	const alpha = Math.round(Math.min(Math.max(strength, 0), 1) * 255);
-	return `${hex}${alpha.toString(16).padStart(2, '0')}`;
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const alpha = Math.round(Math.min(Math.max(strength, 0), 1) * 255);
+  return `${hex}${alpha.toString(16).padStart(2, "0")}`;
 }
-
 
 /** WCAG 2.1 relative luminance of an sRGB hex, or `null` for a colour this cannot read. */
 function luminance(hex: string): number | null {
-	if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
-	const [r, g, b] = [1, 3, 5].map((at) => {
-		const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-	});
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** WCAG 2.1 contrast between two colours; `null` when either is not a hex. */
 function contrastRatio(one: string, other: string): number | null {
-	const first = luminance(one);
-	const second = luminance(other);
-	if (first === null || second === null) return null;
-	return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+  const first = luminance(one);
+  const second = luminance(other);
+  if (first === null || second === null) return null;
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
 /** The colour text takes on a background. */
 export function textColourOn(palette: Palette, background: string): string {
-	const ground = luminance(background);
-	return ground !== null && ground < 0.5 ? palette.chalk : palette.ink;
+  const ground = luminance(background);
+  return ground !== null && ground < 0.5 ? palette.chalk : palette.ink;
 }
 
 /**
@@ -404,11 +421,11 @@ export function textColourOn(palette: Palette, background: string): string {
  * plan stored before that field existed keeps `accent` rather than the reader inventing one.
  */
 export function accentOn(palette: Palette, background: string): string {
-	const ground = luminance(background);
-	if (ground !== null && ground < 0.5) return palette.accent;
-	const sheet = palette.accent_paper;
-	const reads = sheet != null && (contrastRatio(sheet, background) ?? 0) >= 4.5;
-	return reads && sheet ? sheet : palette.accent;
+  const ground = luminance(background);
+  if (ground !== null && ground < 0.5) return palette.accent;
+  const sheet = palette.accent_paper;
+  const reads = sheet != null && (contrastRatio(sheet, background) ?? 0) >= 4.5;
+  return reads && sheet ? sheet : palette.accent;
 }
 
 /**
@@ -417,11 +434,19 @@ export function accentOn(palette: Palette, background: string): string {
  * (`tokens.json` `rule`), and the plan resolves each on both grounds in `Plan.svelte`'s
  * palette. `soft` draws a muted divider, `accent` an accent rule, `mat` a picture's mount.
  */
-const RULE_TONES = new Set<Tone>(['soft', 'accent', 'mat', 'hair', 'mid', 'head', 'stock']);
+const RULE_TONES = new Set<Tone>([
+  "soft",
+  "accent",
+  "mat",
+  "hair",
+  "mid",
+  "head",
+  "stock",
+]);
 
 export function ruleTone(primitive: Primitive): Tone {
-	const tone = primitive.tone;
-	return tone && RULE_TONES.has(tone) ? tone : 'ink';
+  const tone = primitive.tone;
+  return tone && RULE_TONES.has(tone) ? tone : "ink";
 }
 
 /**
@@ -430,15 +455,16 @@ export function ruleTone(primitive: Primitive): Tone {
  * two-ground precedent).
  */
 export function matOn(palette: Palette, background: string): string {
-	const ground = luminance(background);
-	const stated = ground !== null && ground < 0.5 ? palette.mat_stock : palette.mat;
-	return stated ?? background;
+  const ground = luminance(background);
+  const stated =
+    ground !== null && ground < 0.5 ? palette.mat_stock : palette.mat;
+  return stated ?? background;
 }
 
 /** The element a heading role prints as (plan §2.9: a heading is a heading element). */
 export function headingLevel(role: PrimitiveRole): 1 | 2 | 3 | null {
-	if (role === 'masthead') return 1;
-	if (role === 'title') return 2;
-	if (role === 'heading') return 3;
-	return null;
+  if (role === "masthead") return 1;
+  if (role === "title") return 2;
+  if (role === "heading") return 3;
+  return null;
 }

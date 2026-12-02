@@ -15,7 +15,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.desk_records import DeskRecord
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import FormTokenValues
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef, TextLine
@@ -27,6 +28,9 @@ from .form_primitives import _lines, _text
 from .plan import palette_for_look
 
 FURNITURE = frozenset({"credit", "folio"})
+
+#: The room a page's ink leaves above the folio's band.
+FOLIO_GAP_PX = 12
 
 
 def _franchises(primitives: list[Primitive]) -> set[str]:
@@ -227,6 +231,117 @@ def _remainder(
     return out
 
 
+def _proof_sheet(
+    pages: list[Page],
+    desk: DeskPlan,
+    record: DeskRecord,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+    own: list[int],
+) -> tuple[list[Page], list[Reason]]:
+    """Lay the desk's remainder as a proof sheet on the pages after its first.
+
+    The desk's own program spills its numbered rows onto the pages after its opener; a desk
+    that states `sheet` prints them as a photographer's proof sheet instead. The rows are
+    lifted back off the page (they are the sheet's frames), and the sheet is drawn in their
+    place. One place, and the pour is untouched: the desk's own pages are the sheet's.
+    """
+    from .proof_sheet import proof_sheet
+    from .write import parts_primitives  # noqa: F401  (a cycle, broken where it is only a name)
+
+    findings: list[Reason] = []
+    tail = own[1:]
+    first = pages[own[0]]
+    # The roll starts at 01 and runs over both pages: the frames the desk's first page prints
+    # are counted first, so the sheet continues the roll and never restarts it.
+    printed_first = {one.item_id for one in first.primitives if one.item_id in set(desk.item_ids)}
+    tape: list[str] = []
+    for index in tail:
+        for one in pages[index].primitives:
+            if one.item_id and one.item_id in desk.item_ids and one.item_id not in tape:
+                tape.append(one.item_id)
+    if not tape:
+        return pages, findings
+    token = style.tokens.form.root[record.plane]  # type: ignore[index]
+    from .book import cuts_for
+
+    cuts = cuts_for(style)
+    narrow = frame.width_px < 500
+    first_line = floor_of(token.floor_px, "list_y", narrow, 120)
+    last = 0
+    first_sheet_page = True
+    for index in tail:
+        page = pages[index]
+        # The page keeps its head and its furniture; the desk's own rows become frames.
+        kept = [
+            one
+            for one in page.primitives
+            if not (one.item_id and one.item_id in desk.item_ids)
+            and not str(one.group_id or "").startswith(f"rundown:desk:{desk.desk_id}:")
+        ]
+        # The sheet ends above the folio's own band, never against its type.
+        foot = (
+            min((one.y_px for one in kept if one.role in FURNITURE), default=page_foot(frame))
+            - FOLIO_GAP_PX
+        )
+        ink = [one for one in kept if one.type != "rule" and one.role not in FURNITURE]
+        label_gap = floor_of(token.floor_px, "band_label_y", narrow, 14)
+        top = (
+            max(one.y_px + one.h_px for one in ink) + label_gap
+            if ink
+            else min(first_line, frame.height_px - frame.margin_bottom_px)
+        )
+        remaining = tape[last:]
+        if not remaining:
+            pages[index] = page.model_copy(update={"primitives": kept})
+            continue
+        sheet = proof_sheet(
+            style,
+            facts,
+            remaining,
+            head=first_sheet_page,
+            pulled=tape[0],
+            frame=frame,
+            token=token,
+            cuts=cuts,
+            top=top,
+            foot=foot,
+            first_number=len(printed_first) + last + 1,
+        )
+        if sheet is None or not sheet.printed:
+            pages[index] = page.model_copy(update={"primitives": kept})
+            continue
+        last += sheet.printed
+        first_sheet_page = False
+        findings.extend(sheet.reasons)
+        pages[index] = page.model_copy(
+            update={"stock": record.stock or page.stock, "primitives": [*kept, *sheet.primitives]}
+        )
+    if last < len(tape):
+        findings.append(
+            Reason(
+                kind="editor",
+                code="sheet.unplaced",
+                params={"desk": desk.desk_id, "frames": len(tape) - last},
+            )
+        )
+    if last:
+        findings.append(
+            Reason(
+                kind="editor",
+                code="sheet.printed",
+                params={"desk": desk.desk_id, "frames": last},
+            )
+        )
+    return pages, findings
+
+
+def page_foot(frame: Frame) -> int:
+    """The page's own foot: where a section's ink stops and the folio's band begins."""
+    return frame.height_px - frame.margin_bottom_px
+
+
 def with_continuation(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -239,13 +354,18 @@ def with_continuation(
     findings: list[Reason] = []
     for desk in editorial.desks:
         record = style.desk_row(desk.desk_id)
-        if record is None or not record.continuation:
+        if record is None or not (record.continuation or record.sheet):
             continue
         if record.plane is None:
             raise FlowError(f"desks.json: desks[{desk.desk_id!r}] continues with no plane row")
         section = record.section or desk.format
         own = [index for index, page in enumerate(pages) if _owns(page, desk.desk_id, section)]
         if not own:
+            continue
+        if record.sheet:
+            # A desk of pictures continues as a photographer's proof sheet, not as a list.
+            pages, sheet_findings = _proof_sheet(pages, desk, record, facts, style, frame, own)
+            findings.extend(sheet_findings)
             continue
         bodies = {
             index: [one for one in pages[index].primitives if one.role not in FURNITURE]

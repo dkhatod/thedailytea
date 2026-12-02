@@ -190,6 +190,7 @@ def _text_primitive(items: Sequence[Item], x_px: int, y_px: int, w_px: int) -> P
         initial_text=first.initial_text,
         initial_w_px=first.initial_w_px,
         initial_font_px=first.initial_font_px,
+        end_mark=next((item.end_mark for item in items if item.end_mark is not None), None),
         lines=[line for item in items for line in item.lines],
         kind=first.block_kind,
         block_index=first.block_index,

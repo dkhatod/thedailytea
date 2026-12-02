@@ -593,11 +593,11 @@ def _corpus_plans(
     """One directory of captured days, each poured and edited, named for its version.
 
     `tag` names the version in the edition id (and so the bundle's file), `preset` is the
-    reader's four choices it is cut for, and `label` is what the station prints for it. The
-    default is the paper's own preset and its name, so a new family states only what differs.
+    reader's four choices it is cut for, and `label` is the day's own movement word. Neither
+    defaults to the preset's name: a preset is a reader setting, never the day's label (D132).
     """
     chosen = PRESETS[DEFAULT_PRESET] if preset is None else preset
-    named = DEFAULT_PRESET if label is None else label
+    named = "" if label is None else label
     if not directory.is_dir():
         return []
     return [
@@ -619,9 +619,7 @@ def _one_edition(name: str, *, directory: Path, desks: bool) -> Edition:
     path = directory / f"{name}.json"
     if not path.is_file():
         raise FileNotFoundError(f"the corpus has no day named {name!r} in {directory}")
-    return _edition_from_path(
-        path, desks=desks, preset=PRESETS[DEFAULT_PRESET], label=DEFAULT_PRESET
-    )
+    return _edition_from_path(path, desks=desks, preset=PRESETS[DEFAULT_PRESET], label="")
 
 
 def one_day_edition(name: str, *, directory: Path = CORPUS, desks: bool = False) -> OneDay:

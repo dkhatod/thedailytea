@@ -450,7 +450,13 @@ class EditorialPlan(CuratedModel):
     schema_version: SchemaVersion
     edition_id: str = Field(min_length=1)
     date: date
-    label: str = Field(min_length=1, description="The preset's name, printed on the cover.")
+    label: str = Field(
+        default="",
+        description=(
+            "The day's own movement word, printed on the cover. Empty when the day states none: "
+            "a preset is a reader setting, never the day's movement (design §13, D132)."
+        ),
+    )
     inputs: Inputs
     kind: Literal["edition", "rundown"] = Field(
         default="edition",

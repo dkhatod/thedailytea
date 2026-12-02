@@ -440,3 +440,58 @@ def test_a_reason_one_story_carries_prints_no_plural_count() -> None:
     for row in ones:
         assert not any(character.isdigit() for character in row.sentence), row.sentence
         assert "one story" in row.sentence, row.sentence
+
+
+def test_the_colophon_states_each_page_s_ink_and_the_numbers_it_can_read() -> None:
+    """D138: the making-of states every ink in page order, and figures from the ledger.
+
+    A page that took its article's colour prints a swatch's row (`p7 · blue — the article's
+    own pictures`); a page that kept the house ink makes no claim. The numbers read the plan
+    and the ledger, so the page cannot price the words a second time.
+    """
+    from app.curated.contracts.common import Reason
+    from app.curated.flow.colophon_facts import ColophonInk, colophon_facts
+
+    plan, by_id = _plan()
+    accent = Reason(
+        kind="accent",
+        code="accent.from_picture",
+        params={"hue": 264.0, "source_hex": "#2f6db3"},
+    )
+    record = colophon_facts(
+        STYLE,
+        plan,
+        by_id,
+        accents=[(7, accent)],
+        inks=[
+            ColophonInk(page_n=1, ink="#1b221f"),
+            ColophonInk(page_n=7, ink="#2f6db3", word="blue", why="the article's own pictures"),
+        ],
+        printed=frozenset({"a1"}),
+        page_count=8,
+    )
+
+    rows = [(row.label, row.value) for row in record.accents]
+    assert rows == [("p7", "blue — the article's own pictures")], rows
+    assert [one.page_n for one in record.inks] == [1, 7], record.inks
+    figures = [stat.figure for stat in record.stats]
+    assert figures[0] == "8", figures
+    assert all(stat.caption for stat in record.stats), "a figure without words is a riddle"
+
+
+def test_the_first_colophon_page_carries_the_ink_bar_across_its_content_width() -> None:
+    """The press sheet's strip: one picture at the page's top edge, the content's own width."""
+    plan = _compose("a4")
+    frame = FRAMES["a4"]
+    first = next(page for page in plan.pages if page.section == "colophon")
+    pictures = [
+        primitive
+        for primitive in first.primitives
+        if primitive.type == "picture" and str(primitive.src or "").startswith("data:image/svg")
+    ]
+    assert len(pictures) == 2, "the inks and the desk chart: two pictures, never a segment each"
+    bar, chart = pictures
+    assert bar.x_px >= frame.margin_left_px and bar.w_px == frame.content_px
+    assert bar.y_px == frame.margin_top_px
+    assert chart.y_px > bar.y_px, "the chart sits under the strip, never through the title"
+    assert "Pages by desk" in str(chart.alt), chart.alt

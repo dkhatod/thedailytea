@@ -10,17 +10,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from urllib.parse import quote
 
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..block_layout import height_of
 from ..blocks import Part
-from ..colophon_facts import ColophonFacts, colophon_facts
+from ..colophon_facts import ColophonBar, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
 from .page import render, written
 
@@ -48,6 +49,11 @@ def colophon_pages(
     cuts: Mapping[str, Cut],
     *,
     findings: Sequence[Reason],
+    accents: Sequence[tuple[int, Reason]] = (),
+    inks: Sequence[ColophonInk] = (),
+    desk_pages: Sequence[tuple[str, int]] = (),
+    ink: str = "",
+    paper_ink: str = "",
     printed: frozenset[str] | set[str],
     more_page: int,
     first: int,
@@ -69,15 +75,30 @@ def colophon_pages(
             facts,
             printed=printed,
             findings=findings,
+            accents=accents,
+            inks=inks,
+            desk_pages=desk_pages,
+            ink=ink,
+            paper_ink=paper_ink,
             page_count=estimate,
             more_page=more_page,
         )
-        head, all_units = _units(style, record, frame, cuts, continued=False)
+        chart = _desk_chart(frame, record.desks, ink=record.ink, paper=record.paper_ink)
+        drop = INK_BAR_PX + 14 + ((chart.h_px + 24) if chart is not None else INK_BAR_AIR_PX)
+        head, all_units = _units(style, record, frame, cuts, continued=False, drop_px=drop)
         written_pages: list[Page] = []
         offset = 0
         while True:
             pending = all_units[offset:]
-            page, left = _page(style, frame, head, pending, first=first + len(written_pages))
+            page, left = _page(
+                style,
+                frame,
+                head,
+                pending,
+                first=first + len(written_pages),
+                inks=record.inks if not written_pages else (),
+                chart=chart if not written_pages else None,
+            )
             written_pages.append(page)
             if not left:
                 break
@@ -96,21 +117,24 @@ def _units(
     cuts: Mapping[str, Cut],
     *,
     continued: bool,
+    drop_px: int = 0,
 ) -> tuple[_Unit, list[_Unit]]:
     """The head, then the record's measured blocks in the mockup's reading order."""
     width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     scale = frame.type_scale
     title = style.labels["colophon.continued"] if continued else record.title
     day = "" if continued else record.day_label
-    head = _unit(
+    head_parts = render(
         style,
         "colophon-head",
         {"colophon.title": title, "edition.label": day},
         width,
         cuts,
-        scale,
-        "colophon:head",
+        type_scale=scale,
     )
+    if drop_px:
+        head_parts = tuple(replace(part, y_px=part.y_px + drop_px) for part in head_parts)
+    head = _Unit(tuple(head_parts), "colophon:head")
     units: list[_Unit] = []
     if not continued:
         units.append(
@@ -139,12 +163,18 @@ def _units(
         )
         for row in record.reasons
     )
+    # The making-of's bands, in the reference's order (D138): what the paper printed, the
+    # choices that made it yours, the numbers, then every page that left the house colour.
     for section, rows, note in (
+        ("numbers", (), ""),
         ("paper", record.paper, record.minutes_note),
         ("settings", record.settings, record.memory_note),
         ("why", (), ""),
+        ("colours", record.accents, ""),
         ("sources", record.sources, record.quiet_note),
     ):
+        if section != "why" and not rows and not note and section != "numbers":
+            continue  # a band with nothing to state prints no head and no air
         units.append(
             _unit(
                 style,
@@ -159,6 +189,31 @@ def _units(
         )
         if section == "why":
             units.extend(reasons)
+        if section == "numbers":
+            # The paper's shape and its figures, shown rather than listed (D138): a reader sees
+            # where the pages went before reading a row.
+            units.append(
+                _unit(
+                    style,
+                    "colophon-stats",
+                    {
+                        f"stat.{word}.figure": stat.figure
+                        for word, stat in zip(
+                            ("one", "two", "three", "four"), record.stats, strict=False
+                        )
+                    }
+                    | {
+                        f"stat.{word}.caption": stat.caption
+                        for word, stat in zip(
+                            ("one", "two", "three", "four"), record.stats, strict=False
+                        )
+                    },
+                    width,
+                    cuts,
+                    scale,
+                    "colophon:numbers",
+                )
+            )
         for row in rows:
             units.append(
                 _unit(
@@ -238,6 +293,108 @@ def _unit(
     return _Unit(tuple(render(style, block, values, width, cuts, type_scale=scale)), group, starts)
 
 
+#: The printer's colour bar: thin enough to read as a strip of inks, not as a line of type.
+INK_BAR_PX = 10
+#: The air between the strip and the page's first line: a headline touching the bar reads as a
+#: printing fault (first render, D138).
+INK_BAR_AIR_PX = 26
+
+
+def _ink_bar(frame: Frame, inks: Sequence[ColophonInk]) -> list[Primitive]:
+    """Every ink the edition used, in page order, as one full-bleed strip at the head.
+
+    The reference is a press sheet's colour bar: the reader sees the paper's whole palette
+    before reading a word of the record. The plan states each page's ink; the strip is drawn
+    as one picture so a frame cannot disagree with itself about how many segments it holds.
+    """
+    if not inks:
+        return []
+    # The press sheet's strip runs the whole page; the page kit allows no ink outside the
+    # content box (`critic/rules/space.py::frame`), so the bar takes the content width and
+    # sits at the content's own top edge.
+    width = frame.content_px
+    share = 1000.0 / len(inks)
+    rects = "".join(
+        f'<rect x="{index * share:.2f}" y="0" width="{share + 0.02:.2f}" height="{INK_BAR_PX}" '
+        f'fill="{one.ink or "none"}"/>'
+        for index, one in enumerate(inks)
+    )
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{INK_BAR_PX}" '
+        f'viewBox="0 0 1000 {INK_BAR_PX}" preserveAspectRatio="none">{rects}</svg>'
+    )
+    return [
+        Primitive(
+            type="picture",
+            x_px=frame.margin_left_px,
+            y_px=frame.margin_top_px,
+            w_px=width,
+            h_px=INK_BAR_PX,
+            role="ground",
+            src="data:image/svg+xml;charset=utf-8," + quote(svg, safe=""),
+            alt="The inks this edition printed, in page order",
+        )
+    ]
+
+
+def _desk_chart(
+    frame: Frame, bars: Sequence[ColophonBar], ink: str, paper: str
+) -> Primitive | None:
+    """The paper's shape as one picture: a bar per desk, its name at the left.
+
+    A general reader sees where the pages went without reading a table. Bars are drawn to the
+    widest desk's share, so the chart's own scale is stated by the page's shape, and the names
+    are set here because a chart of anonymous bars is not a chart.
+    """
+    if not bars:
+        return None
+    width = frame.content_px
+    row = 34
+    top = 28
+    height = top + row * len(bars) + 8
+    widest = max(one.pages for one in bars) or 1
+    name_width = int(width * 0.24)
+    # Room for the number beside the longest bar: a figure clipped by the chart's own edge is a
+    # defect, not a scale (first render, D138).
+    room = width - name_width - 34
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}">'
+        f'<text x="0" y="12" font-family="Georgia, serif" font-size="11" '
+        f'letter-spacing="1.2" fill="{ink}">PAGES BY DESK</text>'
+    ]
+    for index, one in enumerate(bars):
+        y = top + index * row
+        length = max(6, round(room * one.pages / widest))
+        parts.append(
+            # A ghost track behind every bar: a short bar still reads as a share of a whole.
+            f'<text x="0" y="{y + 13}" font-family="Georgia, serif" font-size="14" '
+            f'fill="{ink}">{_esc(one.name)}</text>'
+            f'<rect x="{name_width}" y="{y}" width="{room}" height="16" fill="{ink}" '
+            f'fill-opacity="0.08"/>'
+            f'<rect x="{name_width}" y="{y}" width="{length}" height="16" fill="{ink}"/>'
+            f'<text x="{name_width + length + 6}" y="{y + 13}" font-family="Georgia, serif" '
+            f'font-size="12" fill="{ink}">{one.pages}</text>'
+        )
+    parts.append("</svg>")
+    svg = "".join(parts)
+    return Primitive(
+        type="picture",
+        x_px=frame.margin_left_px,
+        y_px=frame.margin_top_px,
+        w_px=width,
+        h_px=height,
+        role="ground",
+        src="data:image/svg+xml;charset=utf-8," + quote(svg, safe=""),
+        alt="Pages by desk: " + ", ".join(f"{one.name} {one.pages}" for one in bars),
+    )
+
+
+def _esc(text: str) -> str:
+    """A chart's words, safe inside an SVG text node."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _page(
     style: Style,
     frame: Frame,
@@ -245,6 +402,8 @@ def _page(
     rest: Sequence[_Unit],
     *,
     first: int,
+    inks: Sequence[ColophonInk] = (),
+    chart: Primitive | None = None,
 ) -> tuple[Page, list[_Unit]]:
     """One page's columns, its measured record, and what the next page must carry."""
     del style  # the units are already measured; a page re-derives no width
@@ -265,6 +424,12 @@ def _page(
             owners.extend([(None, unit.group)] * len(unit.parts))
             y += unit.height()
     primitives, deepest = written(parts, frame, owners=owners)
+    above = [*_ink_bar(frame, inks)]
+    if chart is not None:
+        above.append(
+            chart.model_copy(update={"y_px": frame.margin_top_px + INK_BAR_PX + INK_BAR_AIR_PX})
+        )
+    primitives = [*above, *primitives]
     bottom = frame.height_px - frame.margin_bottom_px
     slack = max(bottom - deepest, 0)
     page = Page(

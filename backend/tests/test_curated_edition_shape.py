@@ -1,0 +1,227 @@
+"""The edition's shape is data: change the numbers and the paper changes, with no code change.
+
+Owner, D151: "extensible — all this should be easy to change". The paper's length, the number of
+reads a desk opens with, the pages one read may take, the fill a last page must hold and the lines
+a section end may cost all live in the style's `pages.shapes` row (and the desk rows' `page_cap`).
+This test is the proof: it composes one fixture day twice, changing ONLY those numbers.
+"""
+
+from __future__ import annotations
+
+from app.curated.editor import PRESETS
+from app.curated.flow import cut_trace
+from app.curated.flow.book import compose
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit, with_a_stated_break
+from tests.test_curated_editor import edition, facts
+
+STYLE = load_style()
+
+
+def _plan(style):
+    """Four articles on one desk, each with a body long enough to be cut."""
+    pool = [
+        with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"s{index}"))
+        for index in range(4)
+    ]
+    plan = edit(edition(*pool, source_desks={f"s{index}": "news" for index in range(4)}))
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    return plan.model_copy(update={"ledger": ledger}), {item.item_id: item for item in pool}
+
+
+def _composed(style):
+    plan, item_facts = _plan(style)
+    return compose(style=style, plan=plan, facts=item_facts, frame_id="a4")
+
+
+def _short(style):
+    """The same style, asked for a shorter paper with fewer, shorter reads. Data only."""
+    shape = style.pages.shape("long")
+    frames = dict(shape.frames)
+    frames["a4"] = frames["a4"].model_copy(update={"page_target": 16, "reads_max": 2})
+    short = style.pages.model_copy(
+        update={
+            "shapes": {
+                **style.pages.shapes,
+                "long": shape.model_copy(update={"frames": frames}),
+            }
+        }
+    )
+    desks = [
+        row.model_copy(update={"page_cap": 1}) if row.id == "news" else row for row in style.desks
+    ]
+    return style.model_copy(update={"pages": short, "desks": desks}), frames["a4"]
+
+
+def test_knob_edition_shape_reshapes_the_paper() -> None:
+    """`page_target 25 -> 16`, `reads_max 6 -> 2`, `news page_cap 2 -> 1`: the paper obeys."""
+    shipped = _composed(STYLE)
+    short_style, numbers = _short(STYLE)
+    short = _composed(short_style)
+
+    shipped_shape = STYLE.pages.shape("long").frames["a4"]
+    assert 1 <= len(shipped.printed_bodies) <= shipped_shape.reads_max
+    assert len(short.printed_bodies) == numbers.reads_max
+    assert len(short.printed_bodies) < len(shipped.printed_bodies)
+    for item_id in short.printed_bodies:
+        pages = {
+            page.n
+            for page in short.pages
+            for primitive in page.primitives
+            if primitive.item_id == item_id and (primitive.group_id or "").startswith("body:")
+        }
+        assert len(pages) == 1, (item_id, pages)
+
+    # Every story the short paper demoted states the knob that demoted it.
+    demoted = [one for one in short.findings if one.code == "news.read_demoted"]
+    assert demoted, "a shorter paper demotes reads, and says so"
+    assert demoted[0].params["page_target"] == numbers.page_target
+    assert demoted[0].params["reads_max"] == numbers.reads_max
+
+
+def _second_consumer(style):
+    """The same style with a SECOND reading desk and a SECOND shape row. Data only.
+
+    `essays` is a new desk row: its own `page_cap` (1) and its own format (`briefing`), claimed by
+    its own sources. `short` is a new shape row: one read at most and a 12-page target — the
+    reader's "Morning tea" length. Nothing in the engine names either.
+    """
+    news = next(row for row in style.desks if row.id == "news")
+    essays = news.model_copy(
+        update={
+            "id": "essays",
+            "name": "Essays",
+            "position": 7,
+            "code": "desk.kind",
+            "page_cap": 1,
+            "priority": 0,
+            "subject_claim": (),
+            "hidden": False,
+            "fallback": False,
+        }
+    )
+    more = next(row for row in style.desks if row.fallback)
+    desks = [*[row for row in style.desks if not row.fallback], essays, more]
+    base = style.pages.shape("long")
+    frames = dict(base.frames)
+    frames["a4"] = frames["a4"].model_copy(
+        update={"page_target": 12, "reads_min": 1, "reads_max": 1}
+    )
+    short = base.model_copy(update={"name": "a morning paper", "frames": frames})
+    pages = style.pages.model_copy(
+        update={"shapes": {**style.pages.shapes, "short": short}, "default_shape": "short"}
+    )
+    return style.model_copy(update={"desks": desks, "pages": pages})
+
+
+def test_second_consumer_a_new_desk_and_shape_take_the_same_rules() -> None:
+    """A second reading desk and a second shape row: the front, the cap and the reasons hold."""
+    style = _second_consumer(STYLE)
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],  # time = "short": the second shape row
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    # The new desk opened exactly the reads its shape row allows, each on the pages its row states.
+    assert [desk.desk_id for desk in plan.desks] == [
+        "news",
+        "local",
+        "watching",
+        "youtube",
+        "listening",
+        "essays",
+        "more",
+    ]
+    assert len(paper.printed_bodies) == 1
+    for item_id in paper.printed_bodies:
+        pages = {
+            page.n
+            for page in paper.pages
+            for primitive in page.primitives
+            if primitive.item_id == item_id and (primitive.group_id or "").startswith("body:")
+        }
+        assert len(pages) == 1, (item_id, pages)
+    # And the reason names the second shape row and its numbers, never a code constant.
+    demoted = [one for one in paper.findings if one.code == "news.read_demoted"]
+    assert demoted
+    assert demoted[0].params["shape"] == "a morning paper"
+    assert demoted[0].params["reads_max"] == 1
+    assert demoted[0].params["page_target"] == 12
+
+
+def _marked(paper) -> list:
+    """Every end mark the composed paper prints."""
+    return [
+        primitive.end_mark
+        for page in paper.pages
+        for primitive in page.primitives
+        if primitive.end_mark is not None
+    ]
+
+
+def _one_page_cap(style):
+    """The same style, with one page per read: every read the paper prints is cut short."""
+    desks = [
+        row.model_copy(update={"page_cap": 1}) if row.id == "news" else row for row in style.desks
+    ]
+    return style.model_copy(update={"desks": desks})
+
+
+def test_knob_end_mark_look_draws_as_stated() -> None:
+    """The mark's size and shape are the shape row's: change them and the plan changes."""
+    shipped = _marked(_composed(_one_page_cap(STYLE)))
+    assert shipped, "a cut read closes on its mark"
+    assert shipped[0].size_px == STYLE.pages.shape("long").end_mark.size_px
+
+    look = STYLE.pages.shape("long").end_mark.model_copy(update={"size_px": 17, "shape": "circle"})
+    shape = STYLE.pages.shape("long").model_copy(update={"end_mark": look})
+    changed = STYLE.model_copy(
+        update={"pages": STYLE.pages.model_copy(update={"shapes": {"long": shape}})}
+    )
+    drawn = _marked(_composed(_one_page_cap(changed)))
+    assert drawn, "the changed look still marks the read"
+    assert (drawn[0].size_px, drawn[0].shape) == (17, "circle")
+
+
+def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
+    """Another desk's read closes on the same mark, from the same row: data only."""
+    style = _second_consumer(STYLE)
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    marks = _marked(paper)
+    assert marks, "the new desk's read closes on the same mark"
+    assert marks[0].size_px == style.pages.shape("short").end_mark.size_px

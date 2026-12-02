@@ -52,7 +52,7 @@ def _bound(plan, facts_):
 def test_a_cut_story_owes_one_continuation_with_both_figures() -> None:
     plan, facts_ = _plan()
     bound = _bound(plan, facts_)
-    found = rows(bound, bound.ledger, STYLE)
+    found = rows(bound, bound.ledger, STYLE, {"lead"})
     assert [row.item_id for row in found] == [plan.lead], [row.item_id for row in found]
     lead = found[0]
     assert lead.desk_id == "news"
@@ -70,12 +70,12 @@ def test_a_cut_story_owes_one_continuation_with_both_figures() -> None:
 
 
 def test_a_story_printed_as_a_brief_is_not_called_a_cut() -> None:
-    """The second cut has a body of its own, but the News desk prints it as a brief row."""
+    """The second cut has an edit of its own, but the frame poured no body for it."""
     plan, facts_ = _plan()
     bound = _bound(plan, facts_)
     beside = next(feature for feature in plan.features if feature.item_id == "beside")
     assert beside.cut is not None and beside.cut.kind == "at_break"
-    assert "beside" not in {row.item_id for row in rows(bound, bound.ledger, STYLE)}
+    assert "beside" not in {row.item_id for row in rows(bound, bound.ledger, STYLE, {"lead"})}
 
 
 def test_a_story_printed_whole_owes_nothing() -> None:
@@ -83,7 +83,7 @@ def test_a_story_printed_whole_owes_nothing() -> None:
     bound = _bound(plan, facts_)
     whole = next((one for one in plan.features if one.item_id == "whole"), None)
     assert whole is None or whole.cut is None or whole.cut.kind == "full"
-    assert "whole" not in {row.item_id for row in rows(bound, bound.ledger, STYLE)}
+    assert "whole" not in {row.item_id for row in rows(bound, bound.ledger, STYLE, {"lead"})}
 
 
 def test_the_back_page_names_the_continuation_once_with_article_cut() -> None:
@@ -95,6 +95,7 @@ def test_the_back_page_names_the_continuation_once_with_article_cut() -> None:
         facts_,
         paper.ledger,
         printed=printed_ids(*paper.pages),
+        bodies=frozenset(paper.printed_bodies),
         style=STYLE,
         frame_id="a4",
     )

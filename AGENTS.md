@@ -8,6 +8,21 @@ A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
   syntax. `harness/README.md` documents the workflow and capture rules.
 - **Composition workbench** (`scripts/composition_workbench/`): read its `README.md` first.
 
+## The standard: one of one
+The Daily Tea has no reference product; it is the reference. Every change to the composition engine obeys these
+laws, and review refuses a change that breaks one:
+1. **The page negotiates with its material** (`docs/adr/0121-the-page-negotiates-with-its-material.md`). The material
+   offers; the layout asks; one negotiation chooses by measured fit. When nothing fits, the layout changes, never the
+   material by force.
+2. **Choices are data; procedures are code.** A number a designer would tune is a style row, not a Python constant.
+3. **Every form has a second consumer.** A form, negotiation or style mechanism lands with a knob test (change only
+   data; the paper changes) and a second-consumer test (another desk or source uses it with data only).
+4. **Every choice states its reason** (`{kind, code, params}`, naming its knob), so the colophon can explain the paper.
+5. **Foundations before features.** A defect seen twice is a missing foundation: record it in an ADR before a third fix.
+6. **Judge the page in the real reader at 100 %**, beside a world-class reference. Tidy is not done.
+A visual change starts from an idea, references from other art forms and a mock with real material, and ends with
+self-review rounds until the page is good enough to publish. Read `.agents/skills/be-ambitious/SKILL.md` before you plan.
+
 ## Before you start: understand and align
 
 - **State your reading and assumptions.** Name ambiguity and the interpretation

@@ -45,6 +45,7 @@ from .common import (
 )
 from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec, SourceClaim
+from .edition_shape import EditionShape
 from .eligibility import EligibilityRules
 from .faces import Faces, Font, check_faces
 from .form_recipe import FormRecipes
@@ -397,6 +398,22 @@ class Pages(CuratedModel):
     order: list[str] = Field(min_length=1)
     contents: Contents
     end: EndPanel
+    #: One entry per reader length (`short`, `medium`, `long`), plus the default. The composer
+    #: reads the reader's `preset.time`; a style that names no shape keeps the house default.
+    shapes: dict[str, EditionShape] = Field(default_factory=dict)
+    default_shape: str = Field(default="usual")
+
+    def shape(self, depth: str = "") -> EditionShape:
+        """The edition shape for the reader's time, the default when it names none.
+
+        `short` is the reader's "Morning tea" sitting, `long` the weekend one. A style that states
+        one entry under `usual` serves every length until a second entry is written.
+        """
+        if depth and depth in self.shapes:
+            return self.shapes[depth]
+        if self.default_shape in self.shapes:
+            return self.shapes[self.default_shape]
+        return EditionShape() if not self.shapes else next(iter(self.shapes.values()))
 
 
 class StyleOption(CuratedModel):

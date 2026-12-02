@@ -19,7 +19,7 @@ from app.curated.typeset import Cut
 
 from .errors import FlowError
 from .furniture.head import folio
-from .page_names import _accent_note, _printed_folio_label
+from .page_names import _printed_folio_label
 
 
 def refolio(
@@ -56,7 +56,6 @@ def refolio(
             pages.append(page)
             continue
         label = _printed_folio_label(page)
-        note = _accent_note(page)
         kept = [one for one in page.primitives if one.role != "folio"]
         pages.append(
             page.model_copy(
@@ -71,7 +70,6 @@ def refolio(
                             cuts=cuts,
                             section=label,
                             cover=page.role == "cover",
-                            note=note,
                         ),
                     ]
                 }
@@ -99,7 +97,7 @@ def refolio(
                 )
             findings.append(
                 Reason(
-                    kind="edition",
+                    kind="layout",
                     code="edition.folio_mismatch",
                     params={"page": page.n, "printed": printed[0], "n": page.n},
                 )

@@ -66,7 +66,9 @@ class Edition:
     preset: Preset = field(default_factory=lambda: PRESETS[DEFAULT_PRESET])
     favourites: Favourites = field(default_factory=Favourites)
     history: History = field(default_factory=History)
-    label: str = DEFAULT_PRESET
+    #: The day's own movement word. A preset is a reader setting, so its name never
+    #: becomes the day's label (design §13, D132); empty when the day states no movement.
+    label: str = ""
     source_desks: Mapping[str, str | None] | None = None
     #: A desk's room in the reader's words: `less`, `usual` or `more` (design §14.4).
     #: An omitted desk prints at its usual weight.

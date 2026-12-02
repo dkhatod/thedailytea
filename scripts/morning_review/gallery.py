@@ -24,6 +24,8 @@ STYLE = """
 .sha{border-bottom:1px dotted var(--hair);cursor:help}
 .count{margin-left:auto;font:600 13px/1 FrauncesText,Georgia,serif;letter-spacing:.06em;white-space:nowrap}
 .exhibit{padding-top:12px}
+.mark{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--gold)}
+.mark b{font-weight:600}
 .toolbar{display:flex;align-items:baseline;gap:16px;min-height:32px;padding-bottom:8px}
 .kicker{margin:0;font:600 12px/1 FrauncesText,Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 h1{margin:0;font:600 19px/1.1 FrauncesText,Georgia,serif;letter-spacing:-.01em;white-space:nowrap}
@@ -119,6 +121,8 @@ class Exhibit:
     prior_date: str = ""
     morning: str = ""
     date_short: str = ""
+    #: The spread's own warning, shown beside its title: (names, sentence). Never in a disclosure.
+    marks: tuple[str, ...] = ()
 
 
 def _caption(plate: Plate, *, before: bool) -> str:
@@ -192,10 +196,17 @@ def _exhibit_html(exhibit: Exhibit, total: int, *, static: bool) -> str:
             f'aria-label="One word for exhibit {exhibit.index}"></label></form>'
         )
     notes = "".join(f"<p>{escape(note.sentence)}</p>" for note in exhibit.notes)
+    # A page judged with an unknown fault must say so where the reader is looking: beside the
+    # spread's title, never inside the "why this spread was made" disclosure (NX2).
+    warning = (
+        f'<p class="mark"><b>{escape(exhibit.marks[0])}</b> — {escape(exhibit.marks[1])}</p>'
+        if len(exhibit.marks) == 2
+        else ""
+    )
     return (
         f'<section class="exhibit"><div class="toolbar">'
         f'<p class="kicker">Exhibit {exhibit.index:02d} / {total:02d} · {pages}</p>'
-        f"<h1>{escape(exhibit.title)}</h1>{view}{mark}</div>"
+        f"<h1>{escape(exhibit.title)}</h1>{view}{mark}</div>{warning}"
         f'<div class="plates after">{after}</div><div class="plates before">{before}</div>'
         f'<details class="note"><summary>Why this spread was made</summary>{notes}</details></section>'
     )
