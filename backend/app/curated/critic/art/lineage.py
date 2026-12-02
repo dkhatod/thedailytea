@@ -22,11 +22,22 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from app.curated.contracts.common import chord_for, mount_tint
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Page
+from app.curated.contracts.palette import palette_for_look
 
 from ..rules.base import Context, RuleRow
-from .base import is_hex, palette_values, picture_colours, picture_facts, row
+from .base import (
+    is_hex,
+    item_pictures,
+    named_item,
+    palette_values,
+    picture_colours,
+    picture_facts,
+    row,
+)
 
 #: The form fields that carry a colour the reader draws. A field added to `FormMarks` must
 #: be read here, or a fill could pass unmeasured; the test that guards this names both.
@@ -41,26 +52,121 @@ FORM_COLOURS: tuple[str, ...] = (
 
 
 def community(ctx: Context) -> set[str]:
-    """The colours the paper may draw anywhere: the house hand's and the Looks'."""
+    """The colours the paper may draw anywhere: the house hand's and every Look's palette.
+
+    A Look's palette is a section's own colour (art-direction §2), resolved by the one
+    resolution the plan itself reads (`contracts/palette.palette_for_look`), so a page in a
+    department's Look prints its mounts, mutes and rule tones with lineage. The house sheet's
+    own colours are read directly: a colour that is no Look's is still the house's.
+    """
     colours = {
         value.lower() for value in ctx.style.tokens.colours.values() if isinstance(value, str)
     }
     for look in ctx.style.looks:
-        for name in ("stock", "ink", "accent", "accent_paper", "paper", "second"):
-            value = getattr(look, name, None)
-            if isinstance(value, str) and value.startswith("#"):
-                colours.add(value.lower())
+        colours |= set(palette_values(palette_for_look(ctx.style, look)))
     colours |= set(palette_values(ctx.plan.palette)) | set(palette_values(ctx.plan.print_palette))
     return colours
 
 
 def traced(ctx: Context, page: Page) -> set[str]:
-    """Every colour this page may print: the house hand's, plus its own pictures'."""
-    colours = set(community(ctx))
+    """Every colour this page may print: the house hand's, its own art's, its derived tones.
+
+    The art is the page's own pictures and its own entries': a two-page feature prints its
+    photographs on the first page and takes the article's colour on both (D161), and a
+    desk's band states the colour its show states. The derived tones are the two recipes the
+    plan resolves from those colours — the mount and the form's chord — so a colour the page
+    derives from art it may print has a lineage, and one derived from anything else has none.
+    """
+    colours = set(community(ctx)) | named_colours(ctx, page)
+    return colours | derived(ctx, colours, page)
+
+
+def named_colours(ctx: Context, page: Page) -> set[str]:
+    """The measured tones of the pictures a page prints, and of the art its entries state.
+
+    The stated colours are the entry's own (`Entry.colour`), the one art fact a desk's band
+    carries when its key art has not been decoded: a colour the source stated, so the chord
+    mixed from it has a lineage back to the work, not to the house's fallback.
+    """
+    colours: set[str] = set()
     for primitive in page.primitives:
         if primitive.type == "picture":
             colours |= set(picture_colours(picture_facts(ctx, primitive)))
+    for item in named_items(ctx, page):
+        for picture in item_pictures(item):
+            colours |= set(picture_colours(picture))
+        for entry in item.entries:
+            # A band's own art: the picture and the banner its chord is measured from, and
+            # the colour the source stated for it when no decode has run (`Entry.colour`).
+            for picture in (entry.picture, entry.banner):
+                if picture is not None:
+                    colours |= set(picture_colours(picture.facts))
+            if is_hex(entry.colour):
+                colours.add(entry.colour.lower())
     return colours
+
+
+def named_items(ctx: Context, page: Page) -> list[ItemFacts]:
+    """The items a page names: its features, and the story each primitive points at."""
+    keys = [
+        *page.feats,
+        *(one.item_id for one in page.primitives),
+        *(one.picture_item_id for one in page.primitives),
+    ]
+    found = (named_item(ctx, key) for key in keys)
+    return list({item.item_id: item for item in found if item is not None}.values())
+
+
+def derived(ctx: Context, allowed: set[str], page: Page) -> set[str]:
+    """The colours the plan derives from colours this page may already print.
+
+    Two recipes resolve a colour the page draws without measuring one: the mount an accent
+    is tinted into (`contracts/common.mount_tint`) and the chord a show's art is mixed into
+    (`contracts/common.chord_for`). Both are re-derived exactly, from a parent the page may
+    print; a parent it may not print leaves the recipe's output untraceable, so this widens
+    what a page may state by one recipe, never by a colour that came from nowhere.
+    """
+    return _mounts(allowed, page) | _chords(ctx, allowed, page)
+
+
+def _mounts(allowed: set[str], page: Page) -> set[str]:
+    """The mounts the page's own palette tints from parents it may print."""
+    palette = page.palette
+    if palette is None:
+        return set()
+    out: set[str] = set()
+    for ground, accent, chalk in (
+        (palette.paper, palette.accent_paper, palette.ink),
+        (palette.stock, palette.accent, palette.chalk),
+    ):
+        if not all(is_hex(value) and value.lower() in allowed for value in (ground, accent, chalk)):
+            continue
+        out.add(mount_tint(ground, accent, chalk))
+    return out
+
+
+def _chords(ctx: Context, allowed: set[str], page: Page) -> set[str]:
+    """The night, accent and ink of every form chord one of the page's colours mixes into."""
+    directions = {one.route_id: one for one in ctx.editorial.art.forms} if ctx.editorial.art else {}
+    out: set[str] = set()
+    for primitive in page.primitives:
+        form = primitive.form
+        if form is None or not all(is_hex(v) for v in (form.night, form.accent, form.ink)):
+            continue
+        stated = (str(form.night).lower(), str(form.accent).lower(), str(form.ink).lower())
+        direction = directions.get(form.route_id)
+        floor = direction.palette.contrast_floor if direction is not None else 4.5
+        spread = direction.palette.spread if direction is not None else 0.08
+        if any(
+            (chord.night, chord.accent, chord.ink) == stated
+            for chord in (
+                chord_for(parent, contrast_floor=floor, spread=spread)
+                for parent in allowed
+                if is_hex(parent)
+            )
+        ):
+            out |= set(stated)
+    return out
 
 
 def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks]]:
@@ -108,12 +214,8 @@ def lineage(ctx: Context) -> list[RuleRow]:
 
 
 def _measured_pictures(ctx: Context, page: Page) -> bool:
-    """Whether any picture this page prints states a measured palette."""
-    return any(
-        any(True for _tone in picture_colours(picture_facts(ctx, primitive)))
-        for primitive in page.primitives
-        if primitive.type == "picture"
-    )
+    """Whether any picture this page or its entries state a measured palette."""
+    return bool(named_colours(ctx, page))
 
 
-__all__ = ["FORM_COLOURS", "community", "lineage", "traced"]
+__all__ = ["FORM_COLOURS", "community", "derived", "lineage", "traced"]

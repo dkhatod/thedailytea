@@ -20,6 +20,8 @@ import colorsys
 import math
 from collections import Counter
 
+from app.curated.contracts.common import printable_tones
+
 #: The side of the palette thumbnail and the number of buckets it is quantised to. A small
 #: copy of the whole frame, not a crop: a night colour must come from every pixel of the art.
 PALETTE_MIN_SHARE = 0.015
@@ -224,18 +226,11 @@ def tones_for(hex_source: str) -> tuple[str, str]:
 
     ADR-0113 §1. The vivid keeps the swatch's hue and never prints flatter than a page can
     see; the deep walks the same hue down until it clears 4.5:1 against the house paper, so
-    a drop cap, a rule or a word in the article's colour is readable wherever it lands.
+    a drop cap, a rule or a word in the article's colour is readable wherever it lands. The
+    recipe is the contracts' one (`contracts/common.printable_tones`), because the judge
+    that proves an accent came from a picture reads the same arithmetic this decode writes.
     """
-    red, green, blue = (channel / 255 for channel in _hex_rgb(hex_source))
-    hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
-    vivid = _hex_palette(hue, max(lightness, 0.60), max(saturation, 0.55))
-    deep_lightness = lightness
-    for _step in range(41):
-        candidate = _hex_palette(hue, max(0.05, deep_lightness), max(saturation, 0.55))
-        if _contrast_hex(candidate, PAPER_HEX) >= PALETTE_FLOOR:
-            return vivid, candidate
-        deep_lightness -= 0.03
-    return vivid, _hex_palette(hue, 0.05, max(saturation, 0.55))
+    return printable_tones(hex_source)
 
 
 def _is_white(rgb: tuple[int, int, int]) -> bool:

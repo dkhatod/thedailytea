@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from app.curated.contracts.block_language import Block, Primitive
 from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.common import chord_for
 from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import TextLine
@@ -25,7 +26,7 @@ from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
-from app.curated.styles import load_style
+from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 from tests.test_curated_editor_corpus import requires_corpus
 
@@ -46,6 +47,41 @@ def test_a_route_with_no_named_composition_prints_through_the_composer() -> None
         frame_id="a4",
     )
     assert page.pages
+
+
+def test_the_house_night_is_a_knob_and_moves_the_colour_field() -> None:
+    """D165 law 2: a work with no usable art prints the sheet's night, and one row moves it.
+
+    The falsifier is the reader's own field: the same slab, the same form and the same entry,
+    two styles that differ only in `colour.night`, print two different grounds, and each is
+    the chord the one recipe gives for its own row.
+    """
+    direction = _direction()
+    frame = STYLE.frames[0]
+    slab = Primitive(type="rule", effects=("field.from_palette",), group="sky:")
+    artless = _entry().model_copy(update={"colour": None})
+
+    def ground(style: Style) -> Primitive:
+        return compile_effects(
+            slab,
+            _part("ground"),
+            style=style,
+            direction=direction,
+            frame=frame,
+            entry=artless,
+        )
+
+    document = style_document()
+    document["tokens"]["colours"]["house-night"] = "#3a1a4a"
+    moved = Style.model_validate(document)
+    stock = ground(STYLE).form
+    other = ground(moved).form
+    assert stock is not None and other is not None
+    assert stock.night == chord_for("#101a36").night
+    assert other.night == chord_for("#3a1a4a").night
+    assert stock.night != other.night
+    # The field also names the show whose art it grounds, so the judge traces the chord.
+    assert ground(STYLE).picture_item_id == artless.entry_id
 
 
 def _layer(children: list[Primitive], **slots: object) -> Primitive:

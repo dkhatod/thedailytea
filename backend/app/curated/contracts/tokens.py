@@ -191,6 +191,10 @@ class Colour(CuratedModel):
     ink: str
     chalk: str
     stock: str
+    #: The ground a desk's colour field falls back to when the work states no usable art
+    #: (`flow/form_method.chord_of`): a house colour, so the judge traces the chord it
+    #: mixes and a designer can change it in one row.
+    night: str
     gold: dict[Literal["lit", "deep"], str]
     daylight: dict[Literal["front", "inside", "accent"], str]
     option: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -434,6 +438,7 @@ class TokenSheet(CuratedModel):
             "house-stock": self.colour.stock,
             "house-accent": self.colour.gold["lit"],
             "house-accent-paper": self.colour.gold["deep"],
+            "house-night": self.colour.night,
             "paper-paper": self.colour.paper,
         }
         for name, ground in self.colour.option.items():

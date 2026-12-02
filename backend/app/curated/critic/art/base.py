@@ -23,9 +23,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TypeGuard
 
-from app.core.picture_quality import tones_for
 from app.curated.contracts.blocks import Picture
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Reason, printable_tones
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.picture_facts import PictureFacts, of
@@ -87,6 +86,28 @@ def item_pictures(facts: ItemFacts | None) -> Iterator[PictureFacts]:
             yield picture.facts
 
 
+def named_item(ctx: Context, key: str | None) -> ItemFacts | None:
+    """The item a primitive or a feature names: an item's id, or the entry id a band states.
+
+    A reading page's picture names its item's id; a desk's band names the entry it prints
+    (`anilist:195516`), which is the same show in another naming. Both are looked up here so
+    a rule reads the art a page states whatever naming the desk wrote it in.
+    """
+    if not key:
+        return None
+    found = ctx.facts.get(key)
+    if found is not None:
+        return found
+    return next(
+        (
+            item
+            for item in ctx.facts.values()
+            if any(entry.entry_id == key for entry in item.entries)
+        ),
+        None,
+    )
+
+
 def picture_facts(ctx: Context, picture: Primitive) -> PictureFacts | None:
     """The measured facts of the picture a primitive draws, or `None` when it has none.
 
@@ -141,9 +162,9 @@ def picture_colours(facts: PictureFacts | None) -> Iterator[str]:
     for cluster in palette.clusters:
         yield cluster.hex.lower()
         # The two tones a page may print from that swatch (ADR-0113 §1): they are this
-        # picture's own, derived by `tones_for` from its measured cluster, so an accent taken
-        # from them has lineage (D179's lineage check on the 30 November accent).
-        for tone in tones_for(cluster.hex):
+        # picture's own, derived by `printable_tones` from its measured cluster, so an accent
+        # taken from them has lineage (D179's lineage check on the 30 November accent).
+        for tone in printable_tones(cluster.hex):
             yield tone.lower()
     if palette.darkest_saturated is not None:
         yield palette.darkest_saturated.hex.lower()
@@ -157,6 +178,8 @@ def is_hex(value: object) -> TypeGuard[str]:
 __all__ = [
     "UNMEASURED",
     "is_hex",
+    "item_pictures",
+    "named_item",
     "palette_values",
     "picture_colours",
     "picture_facts",

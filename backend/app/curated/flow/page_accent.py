@@ -21,13 +21,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Reason, mount_tint
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Palette
 
 from .accent import PAPER_HEX, Accent, AccentKnobs, accent_of
 from .pictures import pictures_of
-from .plan import mat_tint
 
 #: The hue names a folio may print: the resolver's own lexicon, rounded to a reader's word.
 _HUE_WORDS: tuple[tuple[float, str], ...] = (
@@ -128,7 +127,7 @@ def _recoloured(palette: Palette, accent: Accent) -> Palette:
         update={
             "accent": accent.vivid,
             "accent_paper": accent.deep,
-            "mat": mat_tint(paper, accent.deep, palette.ink),
+            "mat": mount_tint(paper, accent.deep, palette.ink),
         }
     )
 

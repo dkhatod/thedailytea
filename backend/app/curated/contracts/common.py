@@ -190,6 +190,71 @@ def contrast_ratio(one: str, other: str) -> float:
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
 
 
+#: The reference paper a swatch's deep tone is measured against, and the floor it clears
+#: (ADR-0113 §1): the decode's house sheet and WCAG 2.1 AA for type.
+TONES_PAPER = "#f6f2e9"
+TONES_FLOOR = 4.5
+
+
+def printable_tones(swatch: str) -> tuple[str, str]:
+    """One colour's two printable tones: the vivid as printed, the deep that clears paper.
+
+    ADR-0113 §1. The vivid keeps the swatch's hue and never prints flatter than a page can
+    see; the deep walks the same hue down until it clears 4.5:1 against the house paper, so
+    a drop cap, a rule or a word in the article's colour is readable wherever it lands. The
+    recipe lives here because two readers need it: the decode that measures a picture
+    (`core/picture_tones.py`) and the judge that proves an accent came from one.
+    """
+    red, green, blue = (int(swatch[at : at + 2], 16) / 255 for at in (1, 3, 5))
+    hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
+    vivid = _hex(*colorsys.hls_to_rgb(hue, max(lightness, 0.60), max(saturation, 0.55)))
+    deep_lightness = lightness
+    for _step in range(41):
+        candidate = _hex(
+            *colorsys.hls_to_rgb(hue, max(0.05, deep_lightness), max(saturation, 0.55))
+        )
+        if contrast_ratio(candidate, TONES_PAPER) >= TONES_FLOOR:
+            return vivid, candidate
+        deep_lightness -= 0.03
+    return vivid, _hex(*colorsys.hls_to_rgb(hue, 0.05, max(saturation, 0.55)))
+
+
+#: The mount's tint: 12 % of the accent into paper, 70 % of the type colour into dark stock.
+#: A mat is a pale mount, not a slab (picture-shapes.html's `--tint:#e7dfc9`, DK0471): on a
+#: light sheet a step toward its own accent lands within eight hex steps of that tint; on a
+#: dark ground the mount steps the other way, toward the ground's own chalk. The dark share
+#: is the owner's pick from the 25/40/70 % sheet (evidence/shapes7/sheet.png): 70 % chalk
+#: gives `#b6b7ab` on the dark Watching ground, a pale gallery mount.
+MOUNT_PAPER_SHARE = 0.12
+MOUNT_STOCK_SHARE = 0.70
+
+#: The reader's own light/dark test for a ground (`page-plan.ts:textColourOn`).
+LIGHT_GROUND = 0.5
+
+
+def mix(ground: str, other: str, share: float) -> str:
+    """One sRGB step from `ground` toward `other`: the one colour mix the plan resolves."""
+    channels = [
+        round(int(ground[at : at + 2], 16) * (1 - share) + int(other[at : at + 2], 16) * share)
+        for at in (1, 3, 5)
+    ]
+    return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+def mount_tint(ground: str, accent: str, chalk: str) -> str:
+    """The pale mount for one ground: a tint on paper, a lighter step on dark stock.
+
+    Resolved in the palette, never in a block: the mat's furniture colour is a Look's own
+    ground and type, so the same rule holds for all six Looks and both grounds. It lives
+    here, with the other colour capabilities, because two readers need the one recipe: the
+    plan that resolves a page's palette, and the judge that proves the mount a page prints
+    is the one this recipe gives from that page's own accent (`critic/art/lineage.py`).
+    """
+    if luminance(ground) < LIGHT_GROUND:
+        return mix(ground, chalk, MOUNT_STOCK_SHARE)
+    return mix(ground, accent, MOUNT_PAPER_SHARE)
+
+
 @dataclass(frozen=True)
 class Chord:
     """Three tones mixed from one work's own hue, with a readable ink."""

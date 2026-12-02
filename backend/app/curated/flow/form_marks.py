@@ -10,19 +10,18 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.curated.contracts.common import contrast_ratio
+from app.curated.contracts.common import contrast_ratio, mix
 from app.curated.contracts.editorial import ArtDirection
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.form_grammar import FormDirection, Plane
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormRouteError
 from app.curated.contracts.page_plan import PagePlan, Primitive
+from app.curated.contracts.palette import muted_ink
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .form_method import chord_of
-from .plan import _mix as mix
-from .plan import muted_ink
+from .form_method import chord_of, house_night
 
 #: The drawn role that carries each named element. A numeral is a text primitive with
 #: an accent role, never a title or a second primitive type.
@@ -62,11 +61,13 @@ def compile_form_marks(
     *,
     ground: str = "#ffffff",
     cross: bool = True,
+    night: str,
 ) -> list[Primitive]:
     """Stamp the five decisions on existing primitives, in document order.
 
     `cross` is the hero page's one crossing numeral. A koma wall has no hero, so its
     cells' numerals are plain: a cut glyph in a panel would read as a broken figure.
+    `night` is the style's house night, which a work with no usable art prints as its chord.
     """
     out = list(primitives)
     hero = next(iter(facts.values()), None)
@@ -169,7 +170,7 @@ def compile_form_marks(
     palette_values = {"feather_px": direction.palette.feather_px}
     for index, primitive in enumerate(out):
         entry = by_entry.get(primitive.picture_item_id or "", lead_entry)
-        chord = chord_of(entry, direction) if entry is not None else None
+        chord = chord_of(entry, direction, night=night) if entry is not None else None
         if chord is None:
             continue
         values: dict[str, object] = {
@@ -233,7 +234,13 @@ def apply_form_marks(
                     continue
             elif direction.route_id != incumbent:
                 continue
-            primitives = compile_form_marks(direction, primitives, facts, ground=plan.palette.paper)
+            primitives = compile_form_marks(
+                direction,
+                primitives,
+                facts,
+                ground=plan.palette.paper,
+                night=house_night(style),
+            )
             validate_form_marks(primitives)
         pages.append(page.model_copy(update={"primitives": primitives}))
     return plan.model_copy(update={"pages": pages})

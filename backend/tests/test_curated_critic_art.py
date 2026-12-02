@@ -242,6 +242,98 @@ def test_lineage_fires_on_a_colour_that_traces_to_nothing() -> None:
     assert "lineage.untraceable" in _codes(world_of([invented], facts=facts), "lineage")
 
 
+def test_lineage_traces_the_mount_a_page_tints_from_its_own_accent() -> None:
+    """§2: the mount is the page's accent mixed into its paper, so it has a lineage.
+
+    The known answer is the 30 November night's own page: the paper `#f7f4ec`, the article's
+    measured deep `#2f2b93`, and the mount the plan resolved, `#dfdce1`. Without the recipe in
+    the traced set every article that takes a colour prints a mount the judge calls invented.
+    """
+    from tests.test_curated_critic_fixture import palette_of
+
+    measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
+    house = palette_of(
+        stock="#f2eee4", paper="#f7f4ec", ink="#1b221f", chalk="#1b221f", accent="#876223"
+    )
+    accented = palette_of(
+        stock="#f2eee4",
+        paper="#f7f4ec",
+        ink="#1b221f",
+        chalk="#1b221f",
+        accent="#2f2b93",
+        accent_paper="#2f2b93",
+        mat="#dfdce1",
+    )
+    page_with_colour = page(1, [text(COLS[0], TOP)], feats=["a1"]).model_copy(
+        update={"palette": accented}
+    )
+    facts = _with_picture(palette=measured)
+    kinds = lambda one: _codes(one, "lineage")  # noqa: E731 - one line, read twice
+    assert kinds(world_of([page_with_colour], facts=facts, palette=house)) == []
+    invented = page_with_colour.model_copy(
+        update={"palette": accented.model_copy(update={"mat": "#ff00ff"})}
+    )
+    assert kinds(world_of([invented], facts=facts, palette=house)) == ["lineage.untraceable"]
+
+
+def test_lineage_reads_the_articles_own_pictures_on_a_page_that_prints_none() -> None:
+    """D161: a feature's accent votes over its own photographs, which may sit on its first page.
+
+    The second page of a two-page feature prints no picture and takes the article's colour:
+    it is measured, not unmeasured, and the mount it tints traces to the same photographs.
+    """
+    from tests.test_curated_critic_fixture import palette_of
+
+    measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
+    house = palette_of(
+        stock="#f2eee4", paper="#f7f4ec", ink="#1b221f", chalk="#1b221f", accent="#876223"
+    )
+    second = page(1, [text(COLS[0], TOP)], feats=["a1"]).model_copy(
+        update={"palette": palette_of(accent="#2f2b93", accent_paper="#2f2b93")}
+    )
+    facts = _with_picture(palette=measured)
+    assert _codes(world_of([second], facts=facts, palette=house), "lineage") == []
+    blind = world_of([second], palette=house)  # the pool states no measured picture
+    assert _codes(blind, "lineage") == ["lineage.unmeasured"]
+
+
+def test_lineage_traces_a_chord_to_the_house_night_it_is_mixed_from() -> None:
+    """§2, D165 law 2: a work with no usable art prints the sheet's night, and it traces.
+
+    The known answer is the 30 November Watching grid: its ground's chord is
+    `chord_for("#101a36")`, the sheet's `colour.night`. A chord no colour the page may print
+    mixes into is still a colour with no lineage — the rule reads the recipe, not a licence.
+    """
+    from app.curated.contracts.common import chord_for
+    from app.curated.contracts.form_marks import FormMarks
+    from tests.test_curated_critic_fixture import STYLE
+
+    night = chord_for(STYLE.tokens.colours["house-night"])
+
+    def field(chord) -> Primitive:
+        return rule(COLS[0], TOP, group_id="sky:colour_field").model_copy(
+            update={
+                "role": "ground",
+                "form": FormMarks(
+                    route_id="anime.grid",
+                    form="anime.poster",
+                    night=chord.night,
+                    accent=chord.accent,
+                    ink=chord.ink,
+                ),
+            }
+        )
+
+    honest = page(1, [field(night), text(COLS[0], TOP, w=300)])
+    invented = page(1, [field(chord_for("#ff00ff")), text(COLS[0], TOP, w=300)])
+    assert _codes(world_of([honest]), "lineage") == []
+    assert _codes(world_of([invented]), "lineage") == [
+        "lineage.untraceable",
+        "lineage.untraceable",
+        "lineage.untraceable",
+    ]
+
+
 def test_ma_fires_on_a_half_empty_page_and_is_silent_on_a_filled_one() -> None:
     """§6, design §13: "Air is designed or it is waste"."""
     half = page(1, [text(COLS[0], TOP), text(COLS[1], TOP)])

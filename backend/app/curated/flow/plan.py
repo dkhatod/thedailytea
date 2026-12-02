@@ -11,7 +11,9 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.curated.contracts.common import SCHEMA_VERSION, contrast_ratio, luminance
+from app.curated.contracts.common import (
+    SCHEMA_VERSION,
+)
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.faces import HOUSE_SCOPE, face_cut
 from app.curated.contracts.facts import ItemFacts
@@ -19,11 +21,21 @@ from app.curated.contracts.page_plan import (
     NativeFace,
     Page,
     PagePlan,
-    Palette,
     PrimitiveRef,
     Provenance,
 )
-from app.curated.contracts.style import Frame, Look, Style
+
+# The palette's one resolution lives with the contracts, because the judge re-reads it
+# (`contracts/palette.py`); the flow keeps the import path its own callers already use.
+from app.curated.contracts.palette import (  # noqa: F401 - re-exported for existing callers
+    MUTED_STRENGTH,
+    RULE_SHARES,
+    muted_ink,
+    palette,
+    palette_for_look,
+    rule_slots,
+)
+from app.curated.contracts.style import Frame, Style
 from app.curated.typeset.native_face import KANA, native_face
 
 #: Which engine drew the plan, so an edition can be drawn again by the same one (§2.10).
@@ -267,138 +279,3 @@ def _appears(value: LedgerNumber, text: str) -> bool:
 def ledger_sitting_key(text: str) -> str:
     """The sitting is spelled on the cover; its numeric value still names its key."""
     return "edition.sitting" if "minutes for" in text else ""
-
-
-#: The strength the muted ink keeps of the page's own ink (ADR-0088 §6c): 0.62 composited
-#: to 4.34:1 on the cream sheet, under the 4.5 floor; 0.68 composites to 5.26:1.
-MUTED_STRENGTH = 0.68
-
-#: A mat is a pale mount, not a slab (picture-shapes.html's `--tint:#e7dfc9`, DK0471). On a
-#: light sheet a step toward its own accent lands within eight hex steps of that tint; on
-#: a dark ground the mount steps the other way, toward the ground's own chalk. The dark
-#: strength is the owner's pick from the 25/40/70% sheet (evidence/shapes7/sheet.png):
-#: 70% chalk gives `#b6b7ab` on the dark Watching ground, a pale gallery mount.
-MAT_PAPER_STRENGTH = 0.12
-MAT_STOCK_STRENGTH = 0.70
-LIGHT_GROUND = 0.5  # the reader's own light/dark test (`page-plan.ts:textColourOn`)
-
-
-def _mix(ground: str, other: str, share: float) -> str:
-    """One sRGB step from `ground` toward `other`: the one colour mix the plan resolves."""
-    channels = [
-        round(int(ground[at : at + 2], 16) * (1 - share) + int(other[at : at + 2], 16) * share)
-        for at in (1, 3, 5)
-    ]
-    return "#" + "".join(f"{channel:02x}" for channel in channels)
-
-
-def mat_tint(ground: str, accent: str, chalk: str) -> str:
-    """The pale mount for one ground: a tint on paper, a lighter step on dark stock.
-
-    Resolved in the palette, never in a block: the mat's furniture colour is a Look's
-    own ground and type, so the same rule holds for all six Looks and both grounds.
-    """
-    if luminance(ground) < LIGHT_GROUND:
-        return _mix(ground, chalk, MAT_STOCK_STRENGTH)
-    return _mix(ground, accent, MAT_PAPER_STRENGTH)
-
-
-#: The three rule tones' shares when a style names none (the sheet's own values): the AD's
-#: hair 14 / mid 24 / head 62 (ad-1 §system). A style's `tokens.rule` overrides them.
-RULE_SHARES = {"hair": 0.14, "mid": 0.24, "head": 0.62}
-
-
-def rule_slots(type_colour: str, ground: str, shares: dict[str, float]) -> dict[str, str]:
-    """The three rule tones over one ground: the page's own type at hair/mid/head share.
-
-    The plan states the resolved colours, so a critic measures the same pixel a reader sees
-    and the reader never mixes two colours (the two-ground precedent, ADR-0088 §6c).
-    """
-    return {
-        tone: _mix(ground, type_colour, shares.get(tone, share))
-        for tone, share in RULE_SHARES.items()
-    }
-
-
-def muted_ink(ink: str, ground: str) -> str:
-    """The ink muted over its ground, as the browser would composite it, above the floor.
-
-    The plan states this colour instead of leaving the reader to derive it, so a critic can
-    measure the muted type a reader actually sees. `Page.svelte` uses the stated colour on
-    the paper and `muted_stock` on a stock. The strength starts at `MUTED_STRENGTH` and
-    steps up until the mute clears 4.5:1 on this ground: Daylight's sand needs more ink
-    than the cream sheet does, and a mute that fails the floor is not a mute, it is a
-    defect (ADR-0088 §6c).
-    """
-    for step in range(round(MUTED_STRENGTH * 100), 100, 2):
-        share = step / 100
-        colour = _mix(ground, ink, share)
-        if contrast_ratio(colour, ground) >= 4.5:
-            return colour
-    return ink
-
-
-def palette_for_look(style: Style, look: Look) -> Palette:
-    """The colours one named Look prints in; a page may name its own department."""
-    tokens = style.tokens.colours
-    shares = style.tokens.rule or RULE_SHARES
-    paper = look.paper or tokens.get("paper", "#ffffff")
-    ink = tokens.get("ink", "#000000")
-    mat = mat_tint(paper, look.accent_paper or look.accent, look.ink)
-    return Palette(
-        stock=look.stock,
-        accent=look.accent,
-        accent_paper=look.accent_paper or look.accent,
-        paper=paper,
-        ink=ink,
-        chalk=look.ink,
-        soft=muted_ink(ink, paper),
-        muted_stock=muted_ink(look.ink, look.stock),
-        mat=mat,
-        mat_stock=mat_tint(look.stock, look.accent, look.ink),
-        **{
-            f"{tone}{suffix}": colour
-            for suffix, ground, ink in (
-                ("", paper, ink),
-                ("_stock", look.stock, look.ink),
-            )
-            for tone, colour in rule_slots(ink, ground, shares).items()
-        },
-    )
-
-
-def palette(style: Style) -> Palette:
-    """The colours the edition prints in, resolved ONCE from the reader's Look (§2.10).
-
-    A department may override one page; the plan still states every colour it draws.
-    """
-    look = style.chosen_look()
-    if look is not None:
-        return palette_for_look(style, look)
-    tokens = style.tokens.colours
-    shares = style.tokens.rule or RULE_SHARES
-    option = next((o for o in style.options if o.option_id == "colour"), None)
-    chosen = str(option.default).lower() if option else "none"
-    accent = tokens.get(f"{chosen}-accent", tokens.get("ink", "#000000"))
-    stock = tokens.get(f"{chosen}-stock", tokens.get("paper", "#ffffff"))
-    paper = tokens.get("paper", "#ffffff")
-    chalk = tokens.get("chalk", "#ffffff")
-    return Palette(
-        stock=stock,
-        accent=accent,
-        accent_paper=tokens.get(f"{chosen}-accent-paper", accent),
-        paper=paper,
-        ink=tokens.get("ink", "#000000"),
-        chalk=chalk,
-        soft=tokens.get("soft", tokens.get("ink", "#000000")),
-        mat=mat_tint(paper, tokens.get(f"{chosen}-accent-paper", accent), chalk),
-        mat_stock=mat_tint(stock, accent, chalk),
-        **{
-            f"{tone}{suffix}": colour
-            for suffix, ground, ink in (
-                ("", paper, tokens.get("ink", "#000000")),
-                ("_stock", stock, chalk),
-            )
-            for tone, colour in rule_slots(ink, ground, shares).items()
-        },
-    )

@@ -21,7 +21,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .blocks import Part
-from .form_method import art_contrast, chord_of
+from .form_method import art_contrast, chord_of, house_night
 from .plan import palette_for_look
 
 
@@ -130,9 +130,12 @@ def compile_effects(
                         spread=direction.palette.spread,
                     )
                     if token is not None and token.fixed_colour is not None
-                    else chord_of(entry, direction)
+                    else chord_of(entry, direction, night=house_night(style))
                 )
                 marks.update(night=chord.night, accent=chord.accent, ink=chord.ink)
+                # The field says whose art it grounds: the judge traces the chord to that
+                # show's own colour, and a reader of the plan knows the page's ground is art.
+                fields["picture_item_id"] = entry.entry_id
         elif effect == "scrim":
             marks.update(
                 scrim_px=int(primitive.scrim_px or direction.palette.scrim_px or 0),

@@ -16,14 +16,21 @@ from app.curated.contracts.common import Chord, Reason, chord_for, contrast_rati
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.picture_facts import of
-from app.curated.contracts.style import Frame
+from app.curated.contracts.style import Frame, Style
 
 #: A picture wider than this, and sharp enough, can be a sky instead of a card.
 SKY_MIN_ASPECT = 2.0
 SKY_MIN_SHARPNESS = 0.32
 SKY_MIN_CONTRAST = 0.28
 
-HOUSE_NIGHT = "#101a36"
+
+def house_night(style: Style) -> str:
+    """The style's own night: the ground a desk prints when its work states no usable art.
+
+    The one reader of the sheet's `colour.night` row, so a caller never spells the token's
+    name twice and a designer moves the fallback in one place (D165 law 2).
+    """
+    return style.tokens.colours["house-night"]
 
 
 def art_contrast(picture: Picture | None, plane: str | None) -> float:
@@ -65,8 +72,13 @@ class Arrangement:
     wall_size: int
 
 
-def chord_of(entry: Entry, direction: FormDirection, *, fallback: str = HOUSE_NIGHT) -> Chord:
-    """The entry's own art chord; an unmeasured show falls back to its stated hue."""
+def chord_of(entry: Entry, direction: FormDirection, *, night: str) -> Chord:
+    """The entry's own art chord; an unmeasured show falls back to the house night.
+
+    `night` is the style's `colour.night` (the house's own ground), never a constant: a
+    show that states no usable art still prints the paper's night, a house colour the judge
+    traces like any other, and a designer moves it in the sheet's one row.
+    """
     palette: PicturePalette | None = None
     for picture in (entry.banner, entry.picture):
         if picture is not None and of(picture).palette is not None:
@@ -77,7 +89,7 @@ def chord_of(entry: Entry, direction: FormDirection, *, fallback: str = HOUSE_NI
     if palette is not None:
         # The measured ink is already floored against the measured night at ingest.
         return Chord(night=palette.night, accent=palette.accent, ink=palette.ink)
-    hue = entry.colour or fallback
+    hue = entry.colour or night
     return chord_for(hue, contrast_floor=floor, spread=spread)
 
 

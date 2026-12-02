@@ -19,6 +19,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.editor.plan import make_plan
 from app.curated.editor.route import require_form_reasons
 from app.curated.facts.pictures import sized
+from app.curated.flow.form_method import house_night
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 
@@ -117,13 +118,13 @@ def _primitives() -> list[Primitive]:
     ]
 
 
-def _compile(direction: Any, by_id: dict[str, ItemFacts]) -> list[Primitive]:
+def _compile(direction: Any, by_id: dict[str, ItemFacts], style: Any = None) -> list[Primitive]:
     try:
         from app.curated.flow.form_marks import compile_form_marks
     except (ImportError, AttributeError) as error:
         pytest.fail(f"the form-mark compiler is absent: {error}")
     form = direction.forms[0] if hasattr(direction, "forms") else direction
-    return compile_form_marks(form, _primitives(), by_id)
+    return compile_form_marks(form, _primitives(), by_id, night=house_night(style or load_style()))
 
 
 def _marks(primitives: list[Primitive]) -> list[Any]:
@@ -228,6 +229,27 @@ def test_long_title_moves_the_monumental_role_to_small() -> None:
     marks = _marks(_compile(_direction(plan, by_id), by_id))
     assert [mark.scale_role for mark in marks if mark.scale_role is not None] == ["small"]
     assert sum(1 for mark in marks if mark.monumental) == 1
+
+
+def test_the_house_night_reaches_the_marks_a_watch_grid_prints() -> None:
+    """The second consumer: the form compiler's marks print the same row the field does.
+
+    A show with no usable art takes the sheet's night, and moving that one row moves every
+    mark the grid prints — no code changes, so the fallback is data (D165 law 2).
+    """
+    from app.curated.contracts.style import Style
+    from app.curated.styles import style_document
+
+    plan, by_id = _watching(art=False)
+    stock = load_style()
+    document = style_document()
+    document["tokens"]["colours"]["house-night"] = "#3a1a4a"
+    moved = Style.model_validate(document)
+    here = _marks(_compile(_direction(plan, by_id, stock), by_id, stock))[0]
+    there = _marks(_compile(_direction(plan, by_id, moved), by_id, moved))[0]
+    assert here.night == "#181a20"  # chord_for("#101a36"): the sheet's own night, mixed
+    assert there.night != here.night
+    assert there.accent != here.accent
 
 
 def test_no_art_states_the_fallback_and_draws_no_frame() -> None:
