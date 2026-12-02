@@ -166,6 +166,7 @@
       "continuation": true,
       "plane": "plane.watch",
       "form": "wall",
+      "page_cap": 2,
       "wall": {
         "weight": "facts.length",
         "floor_px": {"a4": 160, "phone": 120},

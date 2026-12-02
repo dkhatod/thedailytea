@@ -466,6 +466,44 @@ def _desk_forms(
                         ]
                     }
                 )
+            elif drawn.primitives and len(own) < max(1, record.page_cap or 1):
+                # The desk's page budget is its row's `page_cap` (the one number the reading
+                # front and the settle already read): a desk that states two pages gets the
+                # second for the wall, and the plan's page list states it, never the bundle's
+                # alone.
+                pages_after = len(out)
+                out.insert(
+                    own[0] + 1,
+                    out[own[0]].model_copy(
+                        update={
+                            "n": out[own[0]].n + 1,
+                            "primitives": [
+                                *(one for one in out[own[0]].primitives if one.role in FURNITURE),
+                                *(
+                                    one.model_copy(
+                                        update={"group_id": f"{desk.desk_id}:{one.group_id}"}
+                                    )
+                                    for one in drawn.primitives
+                                ),
+                            ],
+                            "stock": True,
+                            "palette": palette,
+                            "desk": desk.desk_id,
+                            "section": record.section or out[own[0]].section,
+                        },
+                    ),
+                )
+                findings.append(
+                    Reason(
+                        kind="layout",
+                        code="desk.page_budget",
+                        params={
+                            "desk": desk.desk_id,
+                            "cap": record.page_cap or 1,
+                            "pages": min(pages_after + 1, record.page_cap or 1),
+                        },
+                    )
+                )
             elif drawn.primitives and len(own) > 1:
                 # The wall takes the desk's own next page (never a page inserted: the plan's
                 # page count and the bundle's must agree, or the reader draws one page fewer).
