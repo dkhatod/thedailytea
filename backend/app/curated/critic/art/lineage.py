@@ -32,7 +32,7 @@ from ..rules.base import Context, RuleRow
 from .base import (
     is_hex,
     item_pictures,
-    named_item,
+    named_items_of,
     palette_values,
     picture_colours,
     picture_facts,
@@ -107,14 +107,22 @@ def named_colours(ctx: Context, page: Page) -> set[str]:
 
 
 def named_items(ctx: Context, page: Page) -> list[ItemFacts]:
-    """The items a page names: its features, and the story each primitive points at."""
+    """The items a page names: its features, and every item a primitive points at.
+
+    One work may be stated by several items — each episode of a show captured the same cover
+    — so a key resolves to all of them. The flow picks one to print; the judge must hold every
+    copy's measurement, or a page is called untraceable while another item states its art.
+    """
     keys = [
         *page.feats,
         *(one.item_id for one in page.primitives),
         *(one.picture_item_id for one in page.primitives),
     ]
-    found = (named_item(ctx, key) for key in keys)
-    return list({item.item_id: item for item in found if item is not None}.values())
+    found: dict[str, ItemFacts] = {}
+    for key in keys:
+        for item in named_items_of(ctx, key):
+            found[item.item_id] = item
+    return list(found.values())
 
 
 def derived(ctx: Context, allowed: set[str], page: Page) -> set[str]:

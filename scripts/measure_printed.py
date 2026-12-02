@@ -92,14 +92,81 @@ def already_measured(path: Path, wanted: Iterable[str]) -> bool:
     return set(wanted) <= stated
 
 
-def printed_items(plan: Mapping[str, Any]) -> tuple[str, ...]:
-    """The items whose pictures the plan draws, in plan order: the set this run measures."""
+def picture_key(url: str | None) -> tuple[str, str]:
+    """A picture's address as its host and its file name: what survives a rendition.
+
+    A plan prints the `large` cover a desk's band wants; the day captured the `medium` one. The
+    directory names the rendition, so the file name is the picture and the host is its owner.
+    """
+    _scheme, _, rest = (url or "").partition("://")
+    host, _, path = rest.partition("/")
+    return host, path.partition("?")[0].rstrip("/").rsplit("/", 1)[-1]
+
+
+def states_entry(name: str, key: str) -> bool:
+    """Whether a picture's file name states the entry a plan prints.
+
+    A show's cover is filed under the show's own id (`bx195516-...`), which is how a desk's
+    band, naming the show and not the item that captured it, still finds the picture it draws.
+    """
+    stem = name.rsplit(".", 1)[0]
+    return any(part and part in stem for part in key.split(":")[1:])
+
+
+def pictured(day: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """Every picture in the day: its host, its file name, and the item that states it.
+
+    One picture answers for several items (each episode of a show captured its cover), so the
+    list is not collapsed: the item a page resolves is whichever in the pool holds it first,
+    and a run that measured one of six would leave five of them silent.
+    """
+    found: list[tuple[str, str, str]] = []
+    for item in day.get("items") or []:
+        item_id = str(item.get("item_id") or "")
+        payload = item.get("payload") or {}
+        for key in ("image", "image_extra_large"):
+            picture = payload.get(key)
+            if not item_id or not isinstance(picture, Mapping):
+                continue
+            host, name = picture_key(picture.get("url"))
+            if host and name:
+                found.append((host, name, item_id))
+    return found
+
+
+def printed_items(plan: Mapping[str, Any], day: Mapping[str, Any] | None = None) -> tuple[str, ...]:
+    """The items whose pictures the plan draws, in plan order: the set this run measures.
+
+    A reading page names its item's id. A desk's band names the *entry* it prints
+    (`anilist:195516`), which is no item's id: with the day in hand, the picture's host and the
+    entry id its file name states find the items that hold it, so the band's art is measured
+    like any other. This was silent on the 30 November Watching page: the run measured nothing
+    there and the judge reported the art unmeasured (found 2 December).
+    """
+    pictures = pictured(day) if day is not None else []
+    known = {str(item.get("item_id")) for item in (day or {}).get("items") or []}
     found: list[str] = []
     for page in plan.get("pages") or []:
         for primitive in page.get("primitives") or []:
             item = primitive.get("picture_item_id")
-            if primitive.get("type") == "picture" and item and str(item) not in found:
-                found.append(str(item))
+            if primitive.get("type") != "picture" or not item:
+                continue
+            key = str(item)
+            host, name = picture_key(primitive.get("src"))
+            # A page that names its item is measured exactly: only an entry id, which no item
+            # answers to, is resolved through the day's addresses.
+            holders = (
+                []
+                if key in known
+                else [
+                    item_id
+                    for other_host, other_name, item_id in pictures
+                    if other_host == host and (other_name == name or states_entry(other_name, key))
+                ]
+            )
+            for one in holders or (key,):
+                if one not in found:
+                    found.append(one)
     return tuple(found)
 
 
@@ -208,7 +275,7 @@ def measure_day(
     if source is None:
         raise FileNotFoundError(f"no corpus day named {day!r} under {corpus}")
     whole = json.loads(source.read_text())
-    wanted = printed_items(json.loads(plan_path.read_text()))
+    wanted = printed_items(json.loads(plan_path.read_text()), whole)
     if not wanted:
         raise ValueError(f"{day}: the plan prints no picture, so there is nothing to measure")
     existing = measured.overlay(Path(out), source.name)

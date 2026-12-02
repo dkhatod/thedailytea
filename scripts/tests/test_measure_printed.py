@@ -48,6 +48,46 @@ def test_printed_items_are_the_pictures_the_plan_draws_once_each_in_order() -> N
     assert measure_printed.printed_items(PLAN) == ("a", "b")
 
 
+def test_a_band_that_names_an_entry_measures_the_item_that_states_its_picture() -> None:
+    """A desk's band names the show, not the item: the address finds the item that holds it.
+
+    The 30 November Watching page names `anilist:195516` and prints its cover; the day keys
+    its items by id, so the run measured nothing for that page and the judge called its art
+    unmeasured. The picture's own file name is the address both sides state.
+    """
+    plan = {
+        "pages": [
+            {
+                "n": 19,
+                "primitives": [
+                    {
+                        "type": "picture",
+                        "picture_item_id": "anilist:195516",
+                        "src": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/"
+                        "large/bx195516-MJpUZlOberqH.jpg",
+                    }
+                ],
+            }
+        ]
+    }
+    day = {
+        "items": [
+            {
+                "item_id": "episode-7",
+                "payload": {
+                    "image": {
+                        "url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/"
+                        "medium/bx195516-MJpUZlOberqH.jpg"
+                    }
+                },
+            },
+            {"item_id": "a-news-story", "payload": {"image": {"url": "https://x.test/a.jpg"}}},
+        ]
+    }
+    assert measure_printed.printed_items(plan) == ("anilist:195516",)
+    assert measure_printed.printed_items(plan, day) == ("episode-7",)
+
+
 def test_a_plan_that_prints_no_picture_is_refused(tmp_path: Path) -> None:
     """Checklist 67: a measure over nothing must not look like a measure."""
     assert measure_printed.printed_items({"pages": []}) == ()

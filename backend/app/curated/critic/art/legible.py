@@ -19,6 +19,7 @@ that cannot see the ground must not report a pass.
 from __future__ import annotations
 
 from app.curated.contracts.common import Box as Paper
+from app.curated.contracts.page_plan import Palette
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import samples_under, worst
 
@@ -32,11 +33,16 @@ TEXT_TYPES = ("text", "rows")
 
 
 def legible(ctx: Context) -> list[RuleRow]:
-    """Every run on art under its floor, plus one reading of the runs this rule could not see."""
+    """Every run on art under its floor, plus one reading of the runs this rule could not see.
+
+    The colours read are the *page's*: a page that took its article's accent prints that ink,
+    and the edition's palette would measure a colour the reader never draws (the 30 November
+    feature's numbered plate, measured 2 December).
+    """
     rows: list[RuleRow] = []
     unmeasured: list[int] = []
-    palette = ctx.plan.palette
     for page in ctx.plan.pages:
+        palette = page.palette or ctx.plan.palette
         background = palette.stock if page.stock else palette.paper
         for primitive in page.primitives:
             if primitive.type not in TEXT_TYPES:
@@ -67,7 +73,7 @@ def legible(ctx: Context) -> list[RuleRow]:
                 if not backdrops:
                     unmeasured.append(page.n)
                     continue
-                colour = _ink(ctx, primitive, background=background, stocked=page.stock)
+                colour = _ink(palette, primitive, background=background, stocked=page.stock)
                 size = float(primitive.size_px or 0.0)
                 floor = _floor(size, ctx.art)
                 ratio = worst(colour, backdrops)
@@ -100,18 +106,19 @@ def legible(ctx: Context) -> list[RuleRow]:
     return rows
 
 
-def _ink(ctx: Context, primitive: object, *, background: str, stocked: bool) -> str:
+def _ink(page_palette: Palette, primitive: object, *, background: str, stocked: bool) -> str:
     """The colour a run prints in: the ink the plan states, else the tone the reader picks.
 
     `FormMarks.ink` is the colour the shape chose for its ground (a poster's own ink). When
     the plan states none, the tone names a palette slot and the reader resolves it the way
-    `contrast._text_colour` does — one derivation, not a second.
+    `contrast._text_colour` does — one derivation, not a second. The palette is the page's own,
+    so the ink measured is the ink the reader draws.
     """
     form = getattr(primitive, "form", None)
     if form is not None and form.ink:
         return form.ink
     tone = getattr(primitive, "tone", None) or "ink"
-    colour = _text_colour(ctx.plan.palette, tone, background, stocked=stocked)
+    colour = _text_colour(page_palette, tone, background, stocked=stocked)
     return colour or background
 
 

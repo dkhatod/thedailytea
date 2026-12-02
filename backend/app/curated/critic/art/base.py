@@ -25,7 +25,7 @@ from typing import TypeGuard
 
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason, printable_tones
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.picture_facts import PictureFacts, of
 
@@ -86,26 +86,31 @@ def item_pictures(facts: ItemFacts | None) -> Iterator[PictureFacts]:
             yield picture.facts
 
 
-def named_item(ctx: Context, key: str | None) -> ItemFacts | None:
-    """The item a primitive or a feature names: an item's id, or the entry id a band states.
+def named_items_of(ctx: Context, key: str | None) -> list[ItemFacts]:
+    """Every item a primitive or a feature names: an item's id, or the entry id a band states.
 
     A reading page's picture names its item's id; a desk's band names the entry it prints
-    (`anilist:195516`), which is the same show in another naming. Both are looked up here so
-    a rule reads the art a page states whatever naming the desk wrote it in.
+    (`anilist:195516`), which is the same show in another naming. Both are looked up here so a
+    rule reads the art a page states whatever naming the desk wrote it in. One cover may be
+    stated by several items, so the lookup answers with all of them.
     """
     if not key:
-        return None
+        return []
     found = ctx.facts.get(key)
     if found is not None:
-        return found
-    return next(
-        (
-            item
-            for item in ctx.facts.values()
-            if any(entry.entry_id == key for entry in item.entries)
-        ),
-        None,
-    )
+        return [found]
+    return [
+        item for item in ctx.facts.values() if any(_states(entry, key) for entry in item.entries)
+    ]
+
+
+def _states(entry: Entry, key: str) -> bool:
+    """Whether one entry answers to a key: its id, the series it belongs to, or its episode.
+
+    A band's picture names the work (`anilist:195516`), while the entries that captured that
+    cover state the episode (`anilist:195516:7`). Both name the same art, so both answer.
+    """
+    return key in (entry.entry_id, entry.series_id) or entry.entry_id.startswith(f"{key}:")
 
 
 def picture_facts(ctx: Context, picture: Primitive) -> PictureFacts | None:
@@ -179,7 +184,7 @@ __all__ = [
     "UNMEASURED",
     "is_hex",
     "item_pictures",
-    "named_item",
+    "named_items_of",
     "palette_values",
     "picture_colours",
     "picture_facts",

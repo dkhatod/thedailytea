@@ -211,6 +211,32 @@ def test_legible_fires_under_the_floor_and_is_silent_above_it() -> None:
     assert "legible.below_floor" in _codes(pale, "legible")
 
 
+def test_legible_reads_the_pages_own_ink_not_the_editions() -> None:
+    """§2: a page that took its article's accent prints that ink, and the judge reads it.
+
+    The 30 November feature's numbered plate printed gold on cream by the edition's palette
+    and the article's violet on the page; measuring the edition's ink reported three failures
+    for a colour the reader never saw (found 2 December).
+    """
+    from tests.test_curated_critic_fixture import palette_of
+
+    brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
+    run = text(COLS[0], TOP + 100, w=300, role="label", size=12).model_copy(
+        update={"tone": "accent"}
+    )
+    # The edition's accent is pale on the paper; this page's own accent is nearly black.
+    world = world_of(
+        [
+            page(1, [brake, run], stock=False).model_copy(
+                update={"palette": palette_of(paper="#f7f4ec", ink="#1b221f", accent="#2f2b93")}
+            )
+        ],
+        facts=_with_picture(dark=False),
+        palette=palette_of(paper="#f7f4ec", ink="#1b221f", accent="#e8dcb0"),
+    )
+    assert _codes(world, "legible") == []
+
+
 def test_legible_states_the_runs_it_could_not_measure() -> None:
     """A judge that cannot see the ground must not report a pass (checklist 67)."""
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
