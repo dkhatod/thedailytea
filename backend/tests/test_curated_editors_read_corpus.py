@@ -99,17 +99,11 @@ def composed():
             "live-2026-11-16-desks",
             "watch.no_stills",
             "video_row_without_still",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="available video stills are omitted"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
             "furniture.source_slug",
             "owner_label_printed",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="owner source label prints on the page"
-            ),
         ),
     ],
 )
