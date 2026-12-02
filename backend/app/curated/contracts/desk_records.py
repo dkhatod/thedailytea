@@ -113,6 +113,10 @@ class DeskRecord(CuratedModel):
     section: str | None = None
     continuation: bool = False
     plane: str | None = None
+    #: Whether the desk's remainder prints as a photographer's proof sheet instead of a
+    #: numbered list (D137): strips of the desk's own stills, one frame pulled as a print.
+    #: A desk of pictures states it; a desk of words keeps the list.
+    sheet: bool = False
 
     def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
         """The one structured reason this record owes when it claims an item."""
