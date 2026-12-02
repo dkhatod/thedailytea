@@ -95,9 +95,7 @@ def subject_trust(picture: Picture, rules: PictureCropRules | None = None) -> Tr
 def mattering(picture: Picture, rules: PictureCropRules | None = None) -> list[tuple]:
     """The lettering boxes a crop must keep clear: `word_min_share` of the frame or more."""
     chosen = rules or PictureCropRules()
-    return [
-        box for box in of(picture).capacity.baked_text if _area(box) >= chosen.word_min_share
-    ]
+    return [box for box in of(picture).capacity.baked_text if _area(box) >= chosen.word_min_share]
 
 
 def words_share(picture: Picture, rules: PictureCropRules | None = None) -> float:

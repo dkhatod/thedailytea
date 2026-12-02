@@ -98,9 +98,7 @@ def kept_share(box: Box, crop: Box) -> float:
     return round(width * height / area, 4)
 
 
-def crop_of(
-    picture: Picture, aspect: float, *, rules: PictureCropRules | None = None
-) -> Crop:
+def crop_of(picture: Picture, aspect: float, *, rules: PictureCropRules | None = None) -> Crop:
     """The box of `aspect` (width over height) a plate draws, with the fact that chose it.
 
     `aspect` is the box the plate fills. The answer is the same whatever the file's size: every
