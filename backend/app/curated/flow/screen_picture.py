@@ -131,8 +131,8 @@ def at(
                 kind="art",
                 code="art.rendition.unstated_address",
                 params={
-                    "refused": refused.rsplit("/", 1)[-1][:60],
-                    "kept": kept.rsplit("/", 1)[-1][:60],
+                    "refused": (refused or "").rsplit("/", 1)[-1][:60],
+                    "kept": (kept or "").rsplit("/", 1)[-1][:60],
                     "box": f"{box_w}x{box_h}",
                 },
             )
