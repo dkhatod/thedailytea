@@ -1,5 +1,6 @@
 """The back page: the titles a reader can choose from, and the ending under them.
 
+
 These tests read the page the composer emits, not the plan that describes it. A capped
 front, a desk's leftover count and a fitter-held item must all reach the back with a desk, a
 source, a headline and a length; the set must be a page's worth with at most four rows from
@@ -10,6 +11,8 @@ is either a silent disappearance or a page a reader cannot read.
 from __future__ import annotations
 
 from types import MappingProxyType
+
+import pytest
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.flow.book import compose, cuts_for
@@ -587,3 +590,30 @@ def test_the_colophon_cue_is_a_single_link_on_the_last_more_page() -> None:
     assert cues[0][0] == pages[-1].n
     assert f"p. {9 + len(pages)}" in _words_one(cues[0][1]).lower()
     assert not any(getattr(p, "href", None) for page in pages for p in page.primitives)
+
+
+def test_no_desk_page_prints_a_source_tail_line() -> None:
+    """`desks.more()` prints nothing: a desk page prints its own items (owner, 1 Dec).
+
+    The tail line was once `YouTube BBCNews …, 15 more` under a desk's rows; on the 1 Dec
+    paper it reached the YouTube desk's second page as `Astral Codex Ten …, 9 more`, a News
+    source on a watch page, and the function's own docstring already said "none". The body
+    now agrees, so no desk page can carry a tailless source (the end panel still names them).
+    """
+    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.flow.book import cuts_for
+    from app.curated.flow.desks import more
+    from app.curated.styles import load_style
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent")
+    style = load_style()
+    cuts = cuts_for(style)
+    tails = 0
+    for _name, plan, pool in real_day_plans():
+        facts = {item.item_id: item for item in pool}
+        for desk in plan.desks:
+            if not desk.item_ids:
+                continue
+            tails += len(more(style, plan, desk, facts, width=600, cuts=cuts))
+    assert tails == 0, f"{tails} desk tail rows still print"

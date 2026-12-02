@@ -29,7 +29,6 @@ from .fits import fit_words
 from .keyed import Keyed
 from .pieces import block_item, gap, item_words
 from .row import row as make_row
-from .source_lines import merged_more_entries, printed_source_name
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.
@@ -522,6 +521,9 @@ def _cut_title(
     )
 
 
+_NO_DATE = datetime.max.replace(tzinfo=UTC)
+
+
 def more(
     style: Style,
     plan: EditorialPlan,
@@ -532,71 +534,13 @@ def more(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """A desk's own `source, n more` tail rows: none. The end panel names the rest.
+    """A desk's own `source, n more` tail: none. The end panel names the rest.
 
-    The lines are true and the owner wanted them once, but a department's page printed six of
-    them in a row: `YouTube BBCNews …, 15 more`, `AniList ista3d …, 2 more`, two columns of
-    source names and no story. On the live day they led page 16 and filled 330 px of pages 11-12
-    (the shot DK0406 would not show the owner). One line names the desk's largest tail; the end
-    panel still prints every source where a list belongs (`flow/furniture/end.py`).
+    The line is true and the owner wanted it once, but a department's page printed six of them
+    in a row (`YouTube BBCNews …, 15 more`, `AniList ista3d …, 2 more`): source names and no
+    story, 330 px of pages 11-12 on the live day. A desk page prints its OWN items (owner,
+    1 Dec): the end panel still names every source where a list belongs
+    (`flow/furniture/end.py`), and no desk page carries a tail line. The docstring and the
+    body disagreed (`more()` returned one `rundown-more` row); the body now returns nothing.
     """
-    own = [
-        entry
-        for entry in merged_more_entries(plan.rundown_more, facts)
-        if entry.desk_id == desk.desk_id and entry.count > 0
-    ]
-    if not own:
-        return []
-    biggest = max(own, key=lambda entry: entry.count)
-    name = printed_source_name(biggest, facts)
-    if name is None:
-        return []
-    values = {"source.name": name, "source.count": str(biggest.count)}
-    return [fitted(style, "rundown-more", values, "source.name", width, cuts, type_scale)]
-
-
-def fitted(
-    style: Style,
-    block: str,
-    values: Slots,
-    key: str,
-    width: int,
-    cuts: Mapping[str, Cut],
-    type_scale: TypeScale | None,
-) -> Item:
-    """A block whose value is shortened until no line draws past the box it stands in.
-
-    A remainder line names a source and a count in one line: a long name draws past the
-    paper's edge (177 px of ink in a 171 px box, the phone frame). The name keeps its words
-    until the line fits, and states the cut with an ellipsis.
-    """
-    words = str(values[key]).split()
-    best: Item | None = None
-    while words:
-        item = block_item(
-            style,
-            block,
-            {**values, key: " ".join([*words, "…"])},
-            width,
-            cuts,
-            type_scale=type_scale,
-        )
-        # The ink, not the box: a word that is wider than the column draws past it even
-        # though the part's box is the column's width (DK0401 round 8, the phone's 177 px).
-        ink = max(
-            (line.width_px for part in item.parts for line in part.lines),
-            default=0,
-        )
-        if ink <= width:
-            best = item
-            break
-        words.pop()
-    return (
-        best
-        if best is not None
-        else block_item(style, block, {**values, key: "…"}, width, cuts, type_scale=type_scale)
-    )
-
-
-#: The sort key an event with no date takes: after every event that states one.
-_NO_DATE = datetime.max.replace(tzinfo=UTC)
+    return []
