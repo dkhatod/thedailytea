@@ -69,6 +69,16 @@ class ShotRules(CuratedModel):
     close_side: float = Field(default=0.10, ge=0.0, le=1.0)
     medium_side: float = Field(default=0.45, ge=0.0, le=1.0)
     band_share: float = Field(default=0.22, ge=0.02, le=1.0)
+    band_line: float = Field(
+        default=0.12,
+        ge=0.0,
+        le=0.5,
+        description=(
+            "Where a band's strip centres on the subject, as a share of its own height: the head "
+            "of a standing figure. A band is the eyes and the world beside them (a cinema band), "
+            "never the waist; `eye_line` frames a head-and-shoulders shot, this frames a figure."
+        ),
+    )
     detail_share: float = Field(default=0.28, ge=0.02, le=1.0)
     edge_air: float = Field(default=0.02, ge=0.0, le=0.2)
     upscale_max: float = Field(default=4.0, ge=1.0, le=4.0)
