@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Status** | **Planned. Nothing in this file is implemented yet.** The design is ADR-0111 (proposed). The setting names below are proposals. This guide is written first so the first PR has something to check itself against. |
+| **Status** | **Planned. Nothing in this file is implemented yet.** The design is ADR-0118 (proposed). The setting names below are proposals. This guide is written first so the first PR has something to check itself against. |
 | **Audience** | Whoever runs an instance (the operator), and developers working on the feature. |
 | **Source of truth for** | Registering the Spotify app, the settings it needs, running it locally, and fixing the usual sign-in problems. |
 
 Not the source of truth for how it works. That is
-[ADR-0111](adr/0111-connected-accounts-and-the-spotify-plugin.md).
+[ADR-0118](adr/0118-connected-accounts-and-the-spotify-plugin.md).
 
 Things marked **(to confirm)** come from Spotify's documentation as understood on
 2026-11-10. Spotify changes these rules. Check them in the dashboard and in
@@ -67,7 +67,7 @@ decision and can take time or be refused.
 `.env` is gitignored. **Never commit real credentials.**
 
 ```bash
-# Proposed names; the first PR settles them (ADR-0111, decision 11).
+# Proposed names; the first PR settles them (ADR-0118, decision 11).
 SPOTIFY_CLIENT_ID=<the client ID from the dashboard>
 SPOTIFY_CLIENT_SECRET=<the client secret from the dashboard>
 # The address users reach the app on. The redirect URI is this plus
@@ -117,6 +117,10 @@ Notes:
 - Playwright's base URL is `http://localhost:4173` and is unaffected. The tests
   fake Spotify and never leave the machine.
 - In production none of this applies: a normal `https://` domain works.
+
+The connected-accounts migration ends at revision `000000000022`. Use a fresh
+database or one at head `0022`; a database at a later revision must be reset or
+migrated deliberately before you test the sign-in flow.
 
 ## 5. Try it
 
@@ -172,7 +176,7 @@ Rules **(to confirm the current text)**. The ones that shape this feature:
 
 ## Fallbacks if Spotify's limits block this
 
-ADR-0111 keeps two, built from the same pieces:
+ADR-0118 keeps two, built from the same pieces:
 
 1. A source per artist or show from a **pasted link**, using only the instance's
    client credentials (no user sign-in).

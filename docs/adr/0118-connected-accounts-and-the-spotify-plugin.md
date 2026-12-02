@@ -1,4 +1,4 @@
-# ADR-0111: Connected accounts, and the Spotify plugin
+# ADR-0118: Connected accounts, and the Spotify plugin
 
 - **Status:** proposed
 - **Date:** 2026-11-10
@@ -9,8 +9,9 @@
   docs/plugins.md §2 §4 §6, docs/looks-and-arrangement-design.md (new sources,
   item 4), `docs/connect-spotify.md` (setup)
 
-> **Numbering.** First numbered 0071 on 2026-11-10. Renumbered 0111 on 2026-12-01:
-> `main` had taken 0071, and 0110 was the highest number on any remote branch.
+> **Numbering.** First numbered 0071 on 2026-11-10. Renumbered 0118 on 2026-12-01:
+> `main` had taken 0071, and another branch had taken 0111. The scout found
+> 0117 was the highest number on any branch; origin/main max is 0078.
 > Renumber on merge if another ADR has taken it.
 
 > **What is verified.** Facts marked **checked live** were fetched on
