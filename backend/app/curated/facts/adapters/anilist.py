@@ -169,7 +169,14 @@ def _series_cover(payload: Mapping[str, Any]) -> Picture | None:
         missing=extra.get("missing"),
         credit=extra.get("credit"),
     )
-    if candidate is None or of(candidate).affordance.refusal is not None:
+    if candidate is None or extra.get("missing") is True:
+        return picture
+    # A cover nobody has decoded yet is not a broken cover. `missing_file` is also the code
+    # for "holds no number" (ADR-0094 amendment 02 §2), and at this point no decode has run:
+    # the ingest desk measures the address the page will print. So a stated larger address
+    # outranks the smaller card here and the measurement decides later; only a gone file or
+    # a refusal about the address itself (chrome, a headshot, a beacon) loses.
+    if of(candidate).affordance.refusal not in (None, "missing_file"):
         return picture
     if picture is None or _cover_rank(candidate) > _cover_rank(picture):
         return candidate
