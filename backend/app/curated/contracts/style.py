@@ -45,6 +45,7 @@ from .common import (
 )
 from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec, SourceClaim
+from .edition_shape import EditionShape
 from .eligibility import EligibilityRules
 from .faces import Faces, Font, check_faces
 from .form_recipe import FormRecipes
@@ -389,49 +390,6 @@ class EndPanel(CuratedModel):
     min_stack_px: Px | None = None
     min_back_px: Px | None = None
     own_page_form: Annotated[str, Field(pattern=r"^(band|stack|back)$")] = "back"
-
-
-class FrameShape(CuratedModel):
-    """How long one frame's paper is, and how many reads its desk opens with."""
-
-    page_target: int = Field(
-        default=0, ge=0, description="The pages this frame aims at; 0 states no budget."
-    )
-    reads_min: int = Field(default=2, ge=0, description="The reads a desk opens with, at least.")
-    reads_max: int = Field(default=6, ge=0, description="The reads a desk opens with, at most.")
-
-
-class EditionShape(CuratedModel):
-    """One edition shape: the reader's length, as data (owner, D150/D151).
-
-    The shape is keyed by the reader's own time (`preset.time`: short, medium or long) and states
-    the paper's page target and its reads per frame. Every number the composer decides with lives
-    here, so a longer or shorter paper, or a paper of more or fewer reads, is a style edit and
-    never a code change. A shape that names no frame for the print frame takes the style's first
-    frame's row (`Pages.shape`).
-    """
-
-    name: str = Field(default="", description="The shape's own label, for the colophon.")
-    frames: dict[str, FrameShape] = Field(
-        default_factory=dict, description="The page target and the reads, per frame id."
-    )
-    reading_fill: float = Field(
-        default=0.75,
-        ge=0,
-        le=1,
-        description=(
-            "The share of a reading page that must hold ink: a read's last page under it states "
-            "its air rather than printing a hole (owner, D138/D149)."
-        ),
-    )
-    section_end_lines: int = Field(
-        default=3,
-        ge=0,
-        description=(
-            "How many lines of the last page a section end may cost before the fuller paragraph "
-            "end wins (owner, D149: 'a few lines')."
-        ),
-    )
 
 
 class Pages(CuratedModel):

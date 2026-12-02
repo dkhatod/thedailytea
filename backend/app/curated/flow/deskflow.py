@@ -20,7 +20,6 @@ from dataclasses import replace
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
-from app.curated.contracts.style import Style
 
 from . import program, templates
 from .columns import Item
@@ -41,6 +40,7 @@ from .desks import rows as desk_rows
 from .errors import FlowError
 from .feature_sections import _article, _lead, _ordered
 from .pieces import block_item, item_words
+from .reading_front import reading_front
 from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, make_section
 from .sections import _flush_notices, _mixed, _notices, _place
@@ -100,7 +100,7 @@ def build_desks(state: Built) -> None:
             # page cap, as many as its reading room allows — and prints the rest as briefs
             # (owner, D149: turning Long reads off never demotes the day's best articles to
             # rows). The count is the ledger's room, not a code number (ADR-0114: a count band).
-            print_features(state, _reading_front(state, desk, features))
+            print_features(state, reading_front(state, desk, features))
             ids = [
                 one
                 for one in _desk_item_ids(state, desk)
@@ -567,128 +567,6 @@ def print_features(state: Built, features: Sequence[Feature]) -> None:
         else:
             _flush_notices(state)
             _mixed(state, feature, item, feature_notes)
-
-
-def _reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> list[Feature]:
-    """The desk's features that print as READS: the strongest that fit its reading room.
-
-    A desk's front is reads and its list is briefs (owner, D149). How many reads is what the
-    edition's room allows — the desk's own printed minutes from the ledger — never a fixed
-    count: a quiet day opens one read, a full day several, and the rest of the day's articles
-    print as briefs. Each read is cut to the desk's `page_cap` by the settle, so a read cannot
-    outgrow the paper.
-
-    Every feature whose body the paper will not pour stays a brief: a notice, an item with no
-    cut, or a story whose own mode is not a full read.
-    """
-    pours = [
-        feature
-        for feature in features
-        if feature.cut is not None and feature.mode == "full" and state.facts[feature.item_id].body
-    ]
-    if not pours:
-        return []
-    room = _reading_room(state, desk)
-    depth = state.plan.inputs.preset.time
-    allowance = read_allowance(state.style, desk, depth)
-    spends = _ledger_numbers(state)
-    taken: list[Feature] = []
-    spent = 0.0
-    for feature in sorted(pours, key=lambda one: -one.weight):
-        minutes = spends.get(f"item.{feature.item_id}.printed")
-        if minutes is None:
-            # An unpriced cut (a plan without a ledger) prints as a brief: the paper never
-            # promises a read it cannot length.
-            continue
-        if len(taken) >= allowance:
-            break
-        if taken and spent + minutes > room:
-            break
-        taken.append(feature)
-        spent += minutes
-    taken_ids = {feature.item_id for feature in taken}
-    for feature in pours:
-        if feature.item_id in taken_ids:
-            continue
-        state.read_demoted.append(
-            Reason(
-                kind="editor",
-                code="news.read_demoted",
-                params={
-                    "item": feature.item_id,
-                    "desk": desk.desk_id,
-                    "cause": "read_max",
-                    "shape": state.style.pages.shape(depth).name,
-                    "page_target": _target(state.style, depth),
-                    "reads_max": allowance,
-                },
-            )
-        )
-    # The reads print in the reader's order, never in the order they were chosen.
-    order = {feature.item_id: index for index, feature in enumerate(features)}
-    return sorted(taken, key=lambda one: order[one.item_id])
-
-
-def read_allowance(style: Style, desk: DeskPlan, depth: str = "") -> int:
-    """How many reads this desk may open with: the edition shape's own numbers (D150/D151).
-
-    The shape is the reader's length (`preset.time`), and it states the page target and the read
-    bounds for the PRINT frame — the frame the edition counts its pages on, `style.frames[0]`.
-    Every frame reads the same numbers, so the phone opens the same reads as the sheet. One read
-    costs at most its desk's `page_cap` pages and the rest of the paper takes about as many pages
-    again, so the reads may take half the budget. A style that states no target lets the reading
-    room decide alone.
-    """
-    shape = style.pages.shape(depth)
-    frame = next(
-        (one for one in shape.frames if one == style.frames[0].frame_id),
-        next(iter(shape.frames), ""),
-    )
-    numbers = shape.frames.get(frame)
-    if numbers is None:
-        return 1
-    row = style.desk_row(desk.desk_id)
-    cap = max(1, (row.page_cap if row is not None and row.page_cap else 1))
-    if numbers.page_target <= 0:
-        return max(1, numbers.reads_max)
-    affordable = numbers.page_target // (2 * cap)
-    return max(numbers.reads_min, min(numbers.reads_max, affordable))
-
-
-def _target(style: Style, depth: str) -> int:
-    """The print frame's page target, for a reason's parameters."""
-    shape = style.pages.shape(depth)
-    numbers = shape.frames.get(style.frames[0].frame_id)
-    return numbers.page_target if numbers is not None else 0
-
-
-def _reading_room(state: Built, desk: DeskPlan) -> float:
-    """The minutes this desk may spend on its reads: its room, from the edition's ledger."""
-    reason = next(
-        (one for one in desk.reasons if one.kind == "room" and one.code == "usual"),
-        None,
-    )
-    usual = float(reason.params.get("usual", 0) if reason is not None else 0)
-    if usual > 0:
-        return usual
-    ledger = state.plan.ledger
-    if ledger is None:
-        return 0.0
-    numbers = ledger.numbers
-    key = f"desk.{desk.desk_id}.room"
-    return float(numbers[key].value) if key in numbers else 0.0
-
-
-def _ledger_numbers(state: Built) -> dict[str, float]:
-    """Each item's estimated printed minutes, from the ledger's own keys."""
-    ledger = state.plan.ledger
-    if ledger is None:
-        return {}
-    return {
-        key: number.value
-        for key, number in ledger.numbers.items()
-        if key.startswith("item.") and key.endswith(".printed")
-    }
 
 
 def desk_groups(state: Built, desk: DeskPlan) -> list[tuple[str, list[str]]]:
