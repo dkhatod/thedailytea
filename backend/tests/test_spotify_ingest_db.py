@@ -55,6 +55,7 @@ def world(fake: FakeSpotify, api: FakeApi) -> httpx.AsyncClient:
             return await fake._handle(request)
         auth = request.headers.get("authorization", "").removeprefix("Bearer ")
         if auth not in fake.access_tokens:
+            api.record_refusal(request)
             return httpx.Response(401, json={"error": {"status": 401}})
         return api.handler(request)
 
@@ -261,6 +262,79 @@ async def test_an_expired_token_is_refreshed_before_the_fetch(
     assert result.status == "ok" and result.items_new == 4
     assert stack.fake.refresh_calls == 1
     assert len(api.tokens) == 1  # the new token, not the old one
+
+
+@pytest.mark.usefixtures("catalog")
+async def test_a_token_the_provider_refuses_is_refreshed_and_the_fetch_retried(
+    stack: Stack, session: AsyncSession, plugins: dict[str, LoadedPlugin], users: list[str]
+) -> None:
+    """A 401 from the Web API is not the same as an expired stored token."""
+    _, user_id, connection_id, source_id = await connected_source(stack, users)
+    # The stored token has a future expiry, so the ordinary pre-fetch check
+    # passes. Spotify no longer recognises it: that is only visible on a fetch.
+    stack.fake.access_tokens.clear()
+    api = FakeApi()
+    result = await _ingest(session, plugins, stack, api, user_id, source_id)
+
+    assert (result.status, result.error_code) == ("ok", None)
+    assert result.items_new == 4
+    # The provider's guard refuses the first token before the plugin's fake
+    # Web API sees it, so only the retried, refreshed token reaches the plugin.
+    _, access = stack.fake.tokens_of("spotify_ada")
+    assert len(access) == 1
+    assert api.tokens == {f"Bearer {access[0]}"}
+    assert api.refusals == ["/me/following"]  # the first token was refused once
+    assert api.paths().count("/me/following") == 1  # one retry, not a loop
+    assert stack.fake.refresh_calls == 1
+    assert (
+        await session.execute(
+            text("SELECT 1 FROM items WHERE user_id = :u AND source_id = :s"),
+            {"u": user_id, "s": source_id},
+        )
+    ).all() == [(1,)] * 4
+    run = (
+        await session.execute(
+            text("SELECT status, error_code FROM source_runs WHERE source_id = :s"),
+            {"s": source_id},
+        )
+    ).one()
+    assert run == ("ok", None)
+    assert await _status(session, connection_id) == "connected"
+
+
+@pytest.mark.usefixtures("catalog")
+async def test_an_allowlist_403_is_not_retried(
+    stack: Stack, session: AsyncSession, plugins: dict[str, LoadedPlugin], users: list[str]
+) -> None:
+    _, user_id, _, source_id = await connected_source(stack, users)
+    api = FakeApi()
+    api.fail["/me/following"] = httpx.Response(403)
+    result = await _ingest(session, plugins, stack, api, user_id, source_id)
+
+    assert (result.status, result.error_code) == ("failed", "auth_required")
+    assert api.paths().count("/me/following") == 1
+    assert stack.fake.refresh_calls == 0
+    run = (
+        await session.execute(
+            text("SELECT status, error_code FROM source_runs WHERE source_id = :s"),
+            {"s": source_id},
+        )
+    ).one()
+    assert run == ("failed", "auth_required")
+
+
+@pytest.mark.usefixtures("catalog")
+async def test_a_second_401_still_fails_after_one_refresh(
+    stack: Stack, session: AsyncSession, plugins: dict[str, LoadedPlugin], users: list[str]
+) -> None:
+    _, user_id, _, source_id = await connected_source(stack, users)
+    api = FakeApi()
+    api.fail["/me/following"] = httpx.Response(401)
+    result = await _ingest(session, plugins, stack, api, user_id, source_id)
+
+    assert (result.status, result.error_code) == ("failed", "auth_required")
+    assert api.paths().count("/me/following") == 2
+    assert stack.fake.refresh_calls == 1
 
 
 @pytest.mark.usefixtures("catalog")

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnavailableError
 from app.core.source_secrets import SecretsUnreadableError
-from app.plugins.sdk import TypedFailure
+from app.plugins.sdk import REFUSED_401_DETAIL, TypedFailure
 from app.repositories.errors import NotFoundError
 from app.services.connections import access_token
 
@@ -34,6 +34,7 @@ async def with_access_token(
     secrets_key: str | None,
     provider_apps: Mapping[str, ProviderApp] | None,
     now: dt.datetime,
+    force_refresh: bool = False,
 ) -> dict[str, Any] | TypedFailure:
     """The config plus a fresh `access_token` for the source's connected account.
 
@@ -42,6 +43,8 @@ async def with_access_token(
     config only: it is not stored, and the plugin never sees the refresh token
     or the app's secret (docs/adr/0111). A connection that needs signing in
     again is `auth_required`; the provider being down is `unreachable`.
+    `force_refresh` makes one retry take the refresh path even when the stored
+    token has not expired.
     """
     raw = config.get("connection_id")
     try:
@@ -60,6 +63,7 @@ async def with_access_token(
             secrets_key=secrets_key,
             http=http,
             now=now,
+            force_refresh=force_refresh,
         )
     except NeedsReconnectError:
         return TypedFailure("auth_required", f"reconnect {provider}")
@@ -70,3 +74,16 @@ async def with_access_token(
     except SecretsUnreadableError:
         return TypedFailure("auth_required", "connection tokens unreadable")
     return {**config, "access_token": token}
+
+
+def is_token_refused(failure: object) -> bool:
+    """Whether a provider refused the token with a 401 worth one refresh.
+
+    The detail comes from the plugin through the SDK's shared constant. A 403
+    allowlist refusal, a missing token and a rejected refresh are not this case.
+    """
+    return (
+        isinstance(failure, TypedFailure)
+        and failure.kind == "auth_required"
+        and failure.detail == REFUSED_401_DETAIL
+    )
