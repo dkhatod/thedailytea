@@ -62,6 +62,52 @@ class FormatSpec(CuratedModel):
     list_form: Literal["briefs", "rows"] = "rows"
 
 
+class WallSpec(CuratedModel):
+    """A wall of screens sized by one fact: the procedure's whole vocabulary, as data.
+
+    One procedure draws every wall (`flow/wall.py`); a desk states what sizes its screens, the
+    narrowest a screen may print, the mullion between two, and the furniture a cell carries.
+    A moodboard sizes by colour, an anime desk by episodes, a video desk by running time.
+    """
+
+    #: The typed fact whose value sizes a screen, larger is bigger. Never a field name in code.
+    weight: str = Field(min_length=1)
+    #: The narrowest a screen may print on each frame, in px: an item under it leaves the wall.
+    floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 160, "phone": 120})
+    #: The gap between two screens, in px: a wall's mullion.
+    mullion_px: int = Field(default=3, ge=0, le=24)
+    #: What a cell carries: a broadcast lower-third, its title alone, or nothing.
+    caption: Literal["lower_third", "title_only", "none"] = "lower_third"
+    #: Whether the running time prints in the screen's corner.
+    timecode: bool = True
+    #: The most a screen may draw of its still's own pixels (1.0 today: no upscale).
+    max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
+    #: How a picture earns the feature print: its measured sharpness and its desk rank.
+    sharpness_weight: float = Field(default=0.6, ge=0.0, le=1.0)
+    rank_weight: float = Field(default=0.4, ge=0.0, le=1.0)
+    #: The word a lower-third prints over a channel's number: `CH 03 · NAME`.
+    channel_word: str = "CH {number:02d} · {name}"
+
+
+class FeatureSpec(CuratedModel):
+    """A desk's first page as a feature presentation: a full-bleed still and a film title."""
+
+    #: The form plane whose floors and cuts the page reads (a token id, not a desk).
+    plane: str = Field(min_length=1)
+    #: The block that sets the title as a film title, and the one that sets the on-screen time.
+    title_block: str = Field(default="film-title")
+    osd_block: str = Field(default="film-osd")
+    #: The kicker above the title, from the style's words.
+    kicker: str = "feature.kicker"
+    #: The channel as a screen states it: `CH 03 · NAME`.
+    channel_word: str = "CH {number:02d} · {name}"
+    #: The rest of the tape, as one strip: how many frames and how wide each prints.
+    strip_frames: int = Field(default=8, ge=0, le=16)
+    strip_fraction: float = Field(default=0.32, gt=0.0, le=0.6)
+    #: The plane's own floor for the strip's frames, and its mullion.
+    strip_floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 120, "phone": 96})
+
+
 class DeskRecordError(ValueError):
     """A style row that cannot be honoured; the message is for the designer."""
 
@@ -113,10 +159,14 @@ class DeskRecord(CuratedModel):
     section: str | None = None
     continuation: bool = False
     plane: str | None = None
-    #: Whether the desk's remainder prints as a photographer's proof sheet instead of a
-    #: numbered list (D137): strips of the desk's own stills, one frame pulled as a print.
-    #: A desk of pictures states it; a desk of words keeps the list.
-    sheet: bool = False
+    #: The form this desk's remainder prints in (ADR-0114's rung): a numbered list (the
+    #: default), the photographer's proof sheet (`film`, D137), or a wall sized by a fact
+    #: (`wall`, D154). A form row, never a branch that names the desk.
+    form: Literal["list", "film", "wall"] = "list"
+    #: A desk whose first page is a feature presentation: the strongest video full bleed.
+    feature: FeatureSpec | None = None
+    #: A desk whose pages are a wall of screens sized by one fact.
+    wall: WallSpec | None = None
 
     def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
         """The one structured reason this record owes when it claims an item."""

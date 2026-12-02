@@ -1,0 +1,377 @@
+"""A wall of screens sized by one fact (D154): the backbone, drawn once.
+
+The owner's idea: YouTube is not reading, it is the glow of screens in a dark room. The desk's
+second page is a video wall where **each screen's size is one fact** — a video's running time
+today, a moodboard's colour share tomorrow — edge to edge inside a stated box, with thin
+mullions. One procedure draws every such wall; what sizes a screen, how narrow a screen may
+print, and what furniture a cell carries are the desk row's (`contracts/desk_records.py
+::WallSpec`), never a branch here.
+
+The four laws the wall keeps, each stated on the plan:
+
+- **A floor.** A screen narrower than the spec's floor for this frame never prints; its item
+  leaves the wall and prints in a short-clips strip under it, with `wall.below_floor`.
+- **Its own pixels.** A screen draws no wider than its still's own pixels (`max_factor`): the
+  treemap takes the file as a max-size constraint, and a screen the file cannot fill is
+  narrowed and centred inside its cell (`wall.pixel_cap`), never enlarged.
+- **Legible furniture.** A lower-third that cannot set its title at the body floor drops to
+  the title alone, then to the timecode alone (`wall.caption_fit`), never to smaller type.
+- **A picture's lettering is not cut.** A still whose facts say its words matter prints whole
+  inside its cell (`flow/pick_and_crop.py::whole_fit`), the cell's ground taking the rest.
+
+The treemap is the squarified algorithm (Bruls, Huizing & van Wijk, 2000): rows of decreasing
+weight, each laid left to right and aspect-corrected. It is deterministic, so two frames of one
+night never disagree about a screen's place.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from app.curated.contracts.common import Reason
+from app.curated.contracts.desk_records import WallSpec
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.picture_facts import of
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset import Cut
+
+from .form_primitives import _lines, _text
+from .pick_and_crop import whole_fit
+
+#: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
+PAD_PX = 7
+CHANNEL_PX = 8
+TIMECODE_PX = 11
+TITLE_GAP_PX = 3
+MIN_TITLE_PX = 11
+MAX_TITLE_PX = 22
+
+
+@dataclass(frozen=True)
+class Wall:
+    """What one wall measured and drew: its screens, the clips that left it, and its reasons."""
+
+    primitives: list[Primitive]
+    placed: list[str] = field(default_factory=list)
+    short: list[str] = field(default_factory=list)
+    reasons: list[Reason] = field(default_factory=list)
+    height_px: int = 0
+
+
+def weight_of(item: ItemFacts, path: str) -> float:
+    """The fact that sizes a screen, as a number. A path the facts state no value for is 0.
+
+    `facts.length` is a typed Length, so the walk takes its `value`; a plain number (an
+    episode count, a colour share) is taken as it stands. A path is data, so a second desk
+    sizes its wall by naming its own fact and nothing here changes.
+    """
+    if not path.startswith("facts."):
+        return 0.0
+    value: object = item
+    for name in path[len("facts.") :].split("."):
+        value = getattr(value, name, None)
+        if value is None:
+            return 0.0
+    for name in ("value", "minutes"):
+        inner = getattr(value, name, None)
+        if isinstance(inner, int | float):
+            return float(inner)
+    return float(value) if isinstance(value, int | float) else 0.0
+
+
+def _normalise(weights: Sequence[float]) -> list[float]:
+    return [max(0.0, one) for one in weights]
+
+
+def _worst(row: Sequence[float], side: float) -> float:
+    """The worst aspect ratio a row of areas would take along `side`."""
+    total = sum(row)
+    if total <= 0 or side <= 0:
+        return float("inf")
+    widest = max(row)
+    narrowest = min(row)
+    return max(side * side * widest / (total * total), (total * total) / (side * side * narrowest))
+
+
+def _squarify(
+    areas: Sequence[float], box: tuple[int, int, int, int]
+) -> list[tuple[int, int, int, int]]:
+    """The squarified treemap: a rectangle per area, in the order given, filling `box`."""
+    x, y, width, height = box
+    out: list[tuple[int, int, int, int]] = []
+    remaining = list(areas)
+    total = sum(remaining)
+    if total <= 0 or width <= 0 or height <= 0:
+        return [(x, y, width, height) for _one in areas]
+    scale = (width * height) / total
+    scaled = [one * scale for one in remaining]
+    while scaled:
+        side = float(min(width, height))
+        row: list[float] = [scaled[0]]
+        index = 1
+        while index < len(scaled) and _worst([*row, scaled[index]], side) <= _worst(row, side):
+            row.append(scaled[index])
+            index += 1
+        thickness = sum(row) / side if side else 0
+        cursor = x if width <= height else y
+        for area in row:
+            along = area / thickness if thickness else 0
+            if width <= height:
+                out.append((x, int(cursor), int(thickness), int(along)))
+                cursor += along
+            else:
+                out.append((int(cursor), y, int(along), int(thickness)))
+                cursor += along
+        if width <= height:
+            x += int(thickness)
+            width -= int(thickness)
+        else:
+            y += int(thickness)
+            height -= int(thickness)
+        scaled = scaled[len(row) :]
+        if width <= 0 or height <= 0:
+            break
+    while len(out) < len(areas):
+        out.append((x, y, max(0, width), max(0, height)))
+    return out
+
+
+def _picture(
+    style: Style,
+    item: ItemFacts,
+    cell: tuple[int, int, int, int],
+    *,
+    spec: WallSpec,
+    cuts: Mapping[str, Cut],
+    reason: list[Reason],
+) -> list[Primitive]:
+    """One screen's still: its own pixels as the ceiling, whole when its words matter."""
+    x, y, width, height = cell
+    picture = item.picture
+    if picture is None:
+        return []
+    capacity = of(picture).capacity
+    native = capacity.px_w or width
+    drawn_w = min(width, int(native * spec.max_factor))
+    if drawn_w < width:
+        reason.append(
+            Reason(
+                kind="layout", code="wall.pixel_cap", params={"item": item.item_id, "px": drawn_w}
+            )
+        )
+    from app.curated.contracts.picture_scale import stated
+
+    box = (x + (width - drawn_w) // 2, y, drawn_w, height)
+    whole = whole_fit(picture, (0, 0, box[2], box[3]), None)
+    if whole is not None:
+        box = (box[0], y, whole.box[2], whole.box[3])
+        reason.extend([whole.air] if hasattr(whole, "air") else [])
+    return [
+        Primitive(
+            type="picture",
+            role="picture",
+            x_px=max(0, box[0]),
+            y_px=max(0, box[1]),
+            w_px=max(1, box[2]),
+            h_px=max(1, box[3]),
+            src=picture.url,
+            alt=picture.label or item.title,
+            picture_item_id=item.item_id,
+            item_id=item.item_id,
+            group_id=f"wall:{item.item_id}",
+            picture_scale=stated(
+                (capacity.px_w, capacity.px_h),
+                (box[2], box[3]),
+                fit="cover",
+                role="detail",
+            ),
+        )
+    ]
+
+
+def _furniture(
+    style: Style,
+    item: ItemFacts,
+    cell: tuple[int, int, int, int],
+    *,
+    spec: WallSpec,
+    desk_id: str,
+    reason: list[Reason],
+) -> list[Primitive]:
+    """One screen's broadcast furniture: a lower-third, a timecode, or as little as fits."""
+    x, y, width, height = cell
+    out: list[Primitive] = []
+    minutes = weight_of(item, spec.weight)
+    if spec.timecode and width >= 90:
+        out.append(
+            _at(
+                _text(
+                    "label",
+                    _clock(minutes),
+                    x=0,
+                    y=0,
+                    w=width - 2 * PAD_PX,
+                    h=TIMECODE_PX + 2,
+                    size=TIMECODE_PX,
+                    cut=style.types["row-meta"].cut,
+                    tone="paper",
+                    align="right",
+                ),
+                x=x + PAD_PX,
+                y=y + PAD_PX,
+            )
+        )
+    if spec.caption == "none":
+        return out
+    title_size = max(MIN_TITLE_PX, min(MAX_TITLE_PX, height // 9))
+    title_cut = (
+        style.types["archivo-narrow-600"].cut
+        if "archivo-narrow-600" in style.types
+        else style.types["cell-title"].cut
+    )
+    lines = _lines(item.title or "", width - 2 * PAD_PX, title_size, title_cut, 0.0, limit=3)
+    band = (
+        (title_size + 2) * len(lines)
+        + TITLE_GAP_PX
+        + (CHANNEL_PX + 4 if spec.caption == "lower_third" else 0)
+        + 2 * PAD_PX
+    )
+    if band * 2 > height or not lines:
+        # The screen cannot set a readable lower-third: it keeps its timecode and its picture.
+        reason.append(
+            Reason(
+                kind="layout",
+                code="wall.caption_fit",
+                params={"item": item.item_id, "mode": "none", "px": width},
+            )
+        )
+        return out
+    out.append(
+        Primitive(
+            type="rule",
+            role="rule",
+            x_px=x,
+            y_px=max(0, y + height - band),
+            w_px=width,
+            h_px=band,
+            tone="ink",
+            item_id=item.item_id,
+            group_id=f"wall:{item.item_id}",
+        )
+    )
+    top = y + height - band + PAD_PX
+    if spec.caption == "lower_third":
+        name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
+        out.append(
+            _at(
+                _text(
+                    "label",
+                    name,
+                    x=0,
+                    y=0,
+                    w=width - 2 * PAD_PX,
+                    h=CHANNEL_PX + 2,
+                    size=CHANNEL_PX,
+                    cut=style.types["row-meta"].cut,
+                    tone="accent",
+                    caps=True,
+                ),
+                x=x + PAD_PX,
+                y=top,
+            )
+        )
+        top += CHANNEL_PX + 4
+    out.append(
+        _at(
+            _text(
+                "title",
+                " ".join(one.text for one in lines),
+                x=0,
+                y=top,
+                w=width - 2 * PAD_PX,
+                h=(title_size + 2) * len(lines),
+                size=title_size,
+                cut=title_cut,
+                lines=list(lines),
+                tone="paper",
+            ),
+            x=0,
+            y=0,
+        )
+    )
+    out[-1] = out[-1].model_copy(update={"x_px": x + PAD_PX, "item_id": item.item_id})
+    return out
+
+
+def _at(one: Primitive, *, x: int, y: int) -> Primitive:
+    """A primitive placed at its cell's own corner."""
+    return one.model_copy(update={"x_px": max(0, x), "y_px": max(0, y)})
+
+
+def _clock(minutes: float) -> str:
+    """A running time as a screen prints it: `1:04`, `36:46` reads as minutes:seconds only if
+    the source states seconds, and it does not — so a long one prints hours and minutes."""
+    whole = int(minutes)
+    hours, rest = divmod(whole, 60)
+    return f"{hours}:{rest:02d}" if hours else f"{rest}:00"
+
+
+def wall(
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    box: tuple[int, int, int, int],
+    spec: WallSpec,
+    frame: Frame,
+    cuts: Mapping[str, Cut],
+    desk_id: str = "",
+) -> Wall:
+    """The wall: every item that earns a screen, sized by the spec's weight fact."""
+    screen_floor = spec.floor_px.get(frame.frame_id, min(spec.floor_px.values(), default=120))
+    items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
+    reasons: list[Reason] = []
+    if not items:
+        return Wall(reasons=reasons)
+    weights = _normalise([weight_of(one, spec.weight) or 1.0 for one in items])
+    cells = _squarify(weights, box)
+    placed: list[str] = []
+    short: list[str] = []
+    primitives: list[Primitive] = []
+    for item, _weight, cell in zip(items, weights, cells, strict=True):
+        width = min(cell[2], int(cell[3] * 16 / 9)) if cell[3] else cell[2]
+        if width < screen_floor or cell[2] < screen_floor:
+            short.append(item.item_id)
+            continue
+        placed.append(item.item_id)
+        primitives.extend(_picture(style, item, cell, spec=spec, cuts=cuts, reason=reasons))
+        primitives.extend(_furniture(style, item, cell, spec=spec, desk_id=desk_id, reason=reasons))
+    if short:
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="wall.below_floor",
+                params={"count": len(short), "floor_px": screen_floor},
+            )
+        )
+    reasons.append(
+        Reason(
+            kind="layout",
+            code="wall.band",
+            params={
+                "screens": len(placed),
+                "short": len(short),
+                "floor_px": screen_floor,
+                "weight": spec.weight,
+            },
+        )
+    )
+    return Wall(
+        primitives=primitives,
+        placed=placed,
+        short=short,
+        reasons=reasons,
+        height_px=box[3],
+    )

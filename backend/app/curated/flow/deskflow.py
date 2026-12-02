@@ -106,7 +106,15 @@ def build_desks(state: Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            if format_spec(state.style, desk).body_shape == "program":
+            record = state.style.desk_row(desk.desk_id)
+            if record is not None and record.feature is not None:
+                # A desk that states a feature page prints one: the strongest frame full bleed,
+                # its title as a film title, and the rest of the tape as a strip (D154).
+                _feature(state, desk, ids, record.feature)
+            elif record is not None and record.wall is not None:
+                # A desk that states a wall prints its pages as screens sized by one fact.
+                _wall(state, desk, ids, record.wall)
+            elif format_spec(state.style, desk).body_shape == "program":
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one
                 # full-measure column, so no row ever stands beside a hole.
@@ -239,6 +247,86 @@ def _drop_tail(state: Built, desk: DeskPlan, *, lines: int, start: int) -> None:
             ),
         )
     )
+
+
+def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
+    """The desk's page as a feature presentation, and the rest of its tape after it."""
+    from .feature_page import feature_page
+
+    page = feature_page(
+        state.style,
+        state.facts,
+        ids,
+        frame=next(one for one in state.style.frames if one.content_px == state.frame_width),
+        spec=spec,  # type: ignore[arg-type]
+        cuts=state.cuts,
+        desk_id=desk.desk_id,
+    )
+    if not page.primitives:
+        return
+    section = make_section(
+        state,
+        name=desk.format,
+        items=(),
+        width_px=state.frame_width,
+        **_character(state, desk),
+        finding=page.reasons[0] if page.reasons else None,
+    )
+    state.sections.append(
+        replace(
+            section,
+            starts_page=True,
+            head=tuple(section.head) + tuple(page.primitives),
+        )
+    )
+    state.sections.extend(_reason_sections(state, desk, page.reasons[1:]))
+
+
+def _wall(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
+    """The desk's pages as a wall of screens sized by one fact."""
+    from .wall import wall as draw_wall
+
+    frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
+    box = (0, 0, frame.width_px, frame.height_px - frame.margin_top_px - frame.margin_bottom_px)
+    drawn = draw_wall(
+        state.style,
+        state.facts,
+        ids,
+        box=box,
+        spec=spec,  # type: ignore[arg-type]
+        frame=frame,
+        cuts=state.cuts,
+        desk_id=desk.desk_id,
+    )
+    if not drawn.primitives:
+        return
+    section = make_section(
+        state,
+        name=desk.format,
+        items=(),
+        width_px=state.frame_width,
+        **_character(state, desk),
+        finding=drawn.reasons[-1] if drawn.reasons else None,
+    )
+    state.sections.append(
+        replace(section, starts_page=True, head=tuple(section.head) + tuple(drawn.primitives))
+    )
+
+
+def _reason_sections(state: Built, desk: DeskPlan, reasons: list[Reason]) -> list:
+    """The reasons a feature page's strip states, carried by the desk's own section."""
+    if not reasons:
+        return []
+    return [
+        make_section(
+            state,
+            name=desk.format,
+            items=(),
+            width_px=state.frame_width,
+            **_character(state, desk),
+            finding=reasons[0],
+        )
+    ]
 
 
 def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool) -> None:

@@ -56,7 +56,7 @@ def _style(sheet: bool = True) -> Style:
     document = copy.deepcopy(style_document())
     desk = dict(CLIPS_DESK)
     if sheet:
-        desk["sheet"] = True
+        desk["form"] = "film"
     document["desks"].append(desk)
     return Style.model_validate(document)
 
@@ -152,7 +152,7 @@ def test_a_sheet_still_is_never_enlarged_past_its_pixels() -> None:
 
 
 def test_a_desk_that_states_no_sheet_keeps_its_numbered_list() -> None:
-    """The gate is the row: without `sheet` the desk's rows stand as they were."""
+    """The gate is the row: without `form: film` the desk's rows stand as they were."""
     style = _style(sheet=False)
     drawn, _plan = _continued(_videos(8), first=2, tail=6, style=style)
     assert not [one for one in drawn.findings if one.code == "sheet.print"]
@@ -241,13 +241,13 @@ def test_a_frame_that_states_only_minutes_keeps_its_minute_line() -> None:
     assert "36:46" not in words
 
 
-def test_the_house_style_states_the_sheet_on_a_desk_with_a_plane() -> None:
-    """The real style's sheet desk has the plane its page reads, and it is one desk."""
+def test_the_house_style_states_the_film_form_on_a_desk_with_a_plane() -> None:
+    """The real style's film desk has the plane its page reads, and it is one desk."""
     house = load_style()
-    sheets = [one for one in house.desks if one.sheet]
+    sheets = [one for one in house.desks if one.form == "film"]
     assert len(sheets) == 1
     assert sheets[0].plane is not None
-    assert sheets[0].sheet is True
+    assert sheets[0].form == "film"
 
 
 def test_a_sheet_desk_with_no_second_page_changes_nothing() -> None:

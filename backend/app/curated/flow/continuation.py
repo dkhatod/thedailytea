@@ -263,6 +263,8 @@ def _proof_sheet(
                 tape.append(one.item_id)
     if not tape:
         return pages, findings
+    look = style.look(record.look) if record.look is not None else None
+    palette = palette_for_look(style, look) if look is not None else None
     token = style.tokens.form.root[record.plane]  # type: ignore[index]
     from .book import cuts_for
 
@@ -316,7 +318,11 @@ def _proof_sheet(
         first_sheet_page = False
         findings.extend(sheet.reasons)
         pages[index] = page.model_copy(
-            update={"stock": record.stock or page.stock, "primitives": [*kept, *sheet.primitives]}
+            update={
+                "stock": record.stock or page.stock,
+                "palette": _stated(page.palette) or palette,
+                "primitives": [*kept, *sheet.primitives],
+            }
         )
     if last < len(tape):
         findings.append(
@@ -337,6 +343,17 @@ def _proof_sheet(
     return pages, findings
 
 
+def _stated(palette: object | None) -> object | None:
+    """The palette a page already states, or None when it states none.
+
+    A page's palette is a model, and an unstated one is an **empty model**, not None: `page.
+    palette or look_palette` keeps the empty one, so the Look's ground and ink never reach the
+    reader (1 Dec a4 p13: `stock: true`, cream page). The test is "does it state a ground".
+    """
+    stated = getattr(palette, "paper", None) or getattr(palette, "stock", None)
+    return palette if stated else None
+
+
 def page_foot(frame: Frame) -> int:
     """The page's own foot: where a section's ink stops and the folio's band begins."""
     return frame.height_px - frame.margin_bottom_px
@@ -354,7 +371,7 @@ def with_continuation(
     findings: list[Reason] = []
     for desk in editorial.desks:
         record = style.desk_row(desk.desk_id)
-        if record is None or not (record.continuation or record.sheet):
+        if record is None or not (record.continuation or record.form != "list"):
             continue
         if record.plane is None:
             raise FlowError(f"desks.json: desks[{desk.desk_id!r}] continues with no plane row")
@@ -362,7 +379,7 @@ def with_continuation(
         own = [index for index, page in enumerate(pages) if _owns(page, desk.desk_id, section)]
         if not own:
             continue
-        if record.sheet:
+        if record.form == "film":
             # A desk of pictures continues as a photographer's proof sheet, not as a list.
             pages, sheet_findings = _proof_sheet(pages, desk, record, facts, style, frame, own)
             findings.extend(sheet_findings)

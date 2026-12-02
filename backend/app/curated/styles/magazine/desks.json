@@ -165,7 +165,7 @@
       "section": "watch_grid",
       "continuation": true,
       "plane": "plane.watch",
-      "sheet": true
+      "form": "film"
     },
     {
       "id": "listening",
