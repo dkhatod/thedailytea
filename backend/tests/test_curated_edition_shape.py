@@ -358,6 +358,66 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     assert refused[0].params["band_max_per_edition"] == 1, "the refusal names the row"
 
 
+def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
+    """Another desk's page end takes the same ladder: data only, no engine change."""
+    style = _second_consumer(STYLE)
+    shape = style.pages.shape("short")
+    frames = dict(shape.frames)
+    frames["a4"] = frames["a4"].model_copy(update={"reads_max": 2})
+    generous = shape.model_copy(
+        update={
+            "band_min_share": 0.0,
+            "band_max_per_edition": 1,
+            "frames": frames,
+        }
+    )
+    style = style.model_copy(
+        update={"pages": style.pages.model_copy(update={"shapes": {"short": generous}})}
+    )
+    clean = (
+        "The pier is rebuilt. "
+        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
+    )
+    pool = [
+        with_a_stated_break(
+            facts(f"e{index}", minutes=8, words=250, ways=3, source=f"e{index}")
+        ).model_copy(update={"brief": clean})
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    codes = {one.code for one in paper.findings}
+    ladder = {
+        "page_end.balanced",
+        "page_end.own_picture",
+        "page_end.band_form",
+        "page_end.designed_air",
+    }
+    assert codes & ladder, "the second desk's page end takes the same ladder"
+    chosen = [
+        one
+        for one in paper.findings
+        if one.code == "page_end.band_form"
+        and one.params.get("cause") in ("chosen", "chosen_repeat")
+    ]
+    assert chosen, "and the family chose a form from the shape's own rows"
+    assert chosen[0].params["form"] in {row.name for row in generous.band_forms}
+
+
 def _band_cells(paper) -> set[str]:
     """The pool stories a band prints as cells, one per column."""
     return {
