@@ -31,7 +31,7 @@ from app.core.picture_quality import PAPER_HEX, _contrast_hex, _hex_rgb, _oklch,
 
 from ..contracts.blocks import Picture
 from ..contracts.common import Reason
-from ..contracts.picture_facts import PictureFacts
+from ..contracts.picture_facts import PaletteCluster, PictureFacts
 
 #: Where the accent is spoken for: the piece, its show, its channel, or the whole day.
 AccentScope = Literal["article", "show", "channel", "day"]
@@ -56,6 +56,12 @@ NAMED_BY_MEANING: dict[str, str] = {"canceled": "red", "cancelled": "red"}
 
 #: How far a picture's swatch may sit from the named colour and still be that colour.
 HUE_TOLERANCE = 35.0
+
+#: The share a named colour's cluster must hold to be the thing the author meant. The
+#: prototype found the Mercedes hands-free icon's green in a crop at 0.006; the printing
+#: palette's own floor is higher, and a word the author wrote is evidence the swatch is the
+#: work's, not an artefact (ADR-0113 §2, NR1d 3).
+NAMED_MIN_SHARE = 0.006
 
 #: The kinds that vote for an article's accent: a story photograph, never the publisher's art.
 STORY_KINDS: tuple[str, ...] = ("photograph", "video still")
@@ -135,6 +141,50 @@ def named_colour(words: str) -> tuple[str, float] | None:
     return (first[1], NAMED_HUES[first[1]]) if first is not None else None
 
 
+def named_swatch(pictures: Sequence[Picture], hue: float) -> tuple[PaletteCluster, float] | None:
+    """The strongest cluster within the named hue at the lower floor, and its strength.
+
+    A story photograph that names no voting swatch can still hold the colour its author
+    wrote about: the icon in the instrument cluster, not the sky over the car. The scan is
+    over the measured clusters (`_palette_of`'s 8), at `NAMED_MIN_SHARE`, and it never reads
+    a picture that is not a story.
+    """
+    best: tuple[PaletteCluster, float] | None = None
+    for picture in pictures:
+        if not is_story(picture):
+            continue
+        palette = picture.facts.palette
+        if palette is None:
+            continue
+        for cluster in palette.clusters:
+            if cluster.share < NAMED_MIN_SHARE:
+                continue
+            if _hue_gap(cluster.H, hue) > HUE_TOLERANCE:
+                continue
+            strength = cluster.C**2 * cluster.share**0.3
+            if best is None or strength > best[1]:
+                best = (cluster, strength)
+    return best
+
+
+def _named_accent(
+    cluster: PaletteCluster, scope: AccentScope, item: str | None, word: str
+) -> Accent:
+    """One named cluster's two tones, stated as the colour the words named."""
+    vivid, deep = tones_for(cluster.hex)
+    params = _params(scope, item, source_hex=cluster.hex, word=word, source="text")
+    params["hue"] = round(cluster.H, 1)
+    params["chroma"] = round(cluster.C, 3)
+    params["share"] = cluster.share
+    params["contrast"] = round(_contrast_hex(deep, PAPER_HEX), 2)
+    return Accent(
+        vivid=vivid,
+        deep=deep,
+        source_hex=cluster.hex,
+        reason=Reason(kind="accent", code="accent.named_by_text", params=params),
+    )
+
+
 def accent_of(
     pictures: Sequence[Picture],
     words: str = "",
@@ -153,6 +203,12 @@ def accent_of(
                 continue
             if _hue_gap(palette.vivid_hue, hue) <= HUE_TOLERANCE:
                 return _accent(facts, "accent.named_by_text", scope, item, word=name)
+        # No voting swatch holds the word: search the story pictures' own clusters at the
+        # lower floor the author's word justifies, before falling back to the picture's own
+        # strongest swatch (NR1d 3).
+        held = named_swatch(pictures, hue)
+        if held is not None:
+            return _named_accent(held[0], scope, item, name)
     if voters:
         return _accent(voters[0][1], "accent.from_picture", scope, item)
     return Accent(

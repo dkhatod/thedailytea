@@ -86,3 +86,45 @@ def test_the_first_colour_named_is_the_one_meant() -> None:
     assert named_colour("a green light and a red queue") == ("green", 145.0)
     assert named_colour("a canceled trip") == ("red", 29.0)
     assert named_colour("no colour at all") is None
+
+
+def test_a_named_colour_the_story_holds_below_the_voting_floor_is_found() -> None:
+    """The Mercedes case: the words say green; the icon is a small cluster, not a swatch.
+
+    NR1d 3 (ADR-0113 §2): when the article names a colour, its story pictures are searched
+    for that hue at the prototype's lower floor (0.006), before the plain swatch answers.
+    """
+    from app.curated.contracts.picture_facts import PaletteCluster
+
+    picture = picture_of(MERCEDES)
+    palette = picture.facts.palette
+    assert palette is not None
+    green = PaletteCluster(hex="#0cc579", share=0.008, L=0.72, C=0.16, H=150.0)
+    facts = picture.facts.model_copy(
+        update={
+            "palette": palette.model_copy(
+                update={
+                    "vivid": None,
+                    "vivid_hue": None,
+                    "clusters": (*palette.clusters, green),
+                }
+            )
+        }
+    )
+    accent = accent_of(
+        [picture.model_copy(update={"facts": facts})],
+        "the green of the car's hands-free icon " * 7,
+        "article",
+    )
+    assert accent.reason.code == "accent.named_by_text"
+    assert accent.reason.params["word"] == "green"
+    assert accent.reason.params["source"] == "text"
+    assert accent.source_hex == "#0cc579"
+    assert _contrast_hex(accent.deep, PAPER) >= 4.5
+
+
+def test_a_word_no_picture_holds_still_falls_to_the_picture_s_swatch() -> None:
+    """A named colour the story does not hold is not an accent: the strongest swatch answers."""
+    picture = picture_of(VERGE)
+    accent = accent_of([picture], "a violet sky", "article")
+    assert accent.reason.code == "accent.from_picture"
