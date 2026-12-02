@@ -16,7 +16,7 @@ sections are plain. It is done when all of these hold:
 | Gate | What must be true | Where it is decided |
 |---|---|---|
 | Sections | Cover, contents, News, Anime, YouTube, the Local agenda, Long reads, More and the colophon print on every real night with no refusal. | this section |
-| News | A calm read: pictures where the author placed them, the opener bleed, a modest pull quote in the flow, the article's accent drawn in ink, an end mark; neighbouring pages differ in shape. | `art-direction.md` §9, ADR-0113 |
+| News | A calm read: pictures where the author placed them, the opener bleed, a modest pull quote in the flow, the article's accent drawn in ink, a drop cap in its own lines (no letter prints over another), an end mark, no other story on a reading page; neighbouring pages differ in shape. | `art-direction.md` §9, ADR-0113 |
 | Anime | The diptych prints at PRINT on paper and on the phone. | ADR-0114 (later forms) |
 | Pictures | A crop keeps a trusted subject or prints the picture whole; it never cuts burned-in words. | ADR-0116 |
 | Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
