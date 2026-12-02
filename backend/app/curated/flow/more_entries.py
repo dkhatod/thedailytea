@@ -647,6 +647,15 @@ def _groups(ledger: Ledger, spilled: Mapping[str, LedgerNumber]) -> dict[str, li
     return out
 
 
+def unprinted_pool(plan: EditorialPlan) -> list[str]:
+    """Every item the plan placed, in More's own reading order: the band's source pool (D172).
+
+    This is the one authority for "what More would list": `_pool` already states it for the back
+    page, and a band reading a second list would drift from it.
+    """
+    return _pool(plan)
+
+
 def _pool(plan: EditorialPlan) -> list[str]:
     """The plan's own reading order, without the critic's rules or a new contract field."""
     order = [

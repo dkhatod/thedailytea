@@ -8,6 +8,7 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 
 from __future__ import annotations
 
+from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
 from app.curated.flow.book import compose
@@ -225,3 +226,105 @@ def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
     marks = _marked(paper)
     assert marks, "the new desk's read closes on the same mark"
     assert marks[0].size_px == style.pages.shape("short").end_mark.size_px
+
+
+def _with_spares(style, materials: int = 4, spares: int = 3):
+    """A plan whose reads fill the front AND whose More pool still holds `spares` stories."""
+    pool = [
+        with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
+        for index in range(materials)
+    ]
+    clean = (
+        "The harbour's own crews rebuilt the eastern pier over one winter, and the "
+        "town's fishing fleet came home to a quay that no longer leaked."
+    )
+    pool += [
+        facts(
+            f"m{index}",
+            minutes=2,
+            words=200,
+            ways=2,
+            source=f"m{index}",
+            title=f"A spare story {index}",
+        ).model_copy(
+            update={"body": (BodyBlock(kind="paragraph", text=clean, words=len(clean.split())),)}
+        )
+        for index in range(spares)
+    ]
+    plan = edit(edition(*pool, source_desks={item.source_id: "news" for item in pool}), style=style)
+    item_facts = {item.item_id: item for item in pool}
+    found = cut_trace.numbers(plan, item_facts, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    return plan.model_copy(update={"ledger": ledger}), item_facts
+
+
+def _bands(paper) -> list:
+    """Every 'From More' band primitive the composed paper prints."""
+    return [
+        primitive
+        for page in paper.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("preview:band:")
+    ]
+
+
+def _with_band_share(style, share: float, *, per_edition: int = 2):
+    """The same style, asking for bands at another share of the sheet. Data only."""
+    shape = style.pages.shape("long")
+    changed = shape.model_copy(
+        update={"band_min_share": share, "band_max_per_edition": per_edition}
+    )
+    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
+    return style.model_copy(update={"pages": pages})
+
+
+def test_knob_band_ration_prints_a_different_paper() -> None:
+    """`band_min_share` and `band_max_per_edition` are the knobs: change them, the paper changes."""
+    from app.curated.flow.page_end import _band_grid  # noqa: F401  (the band's grid is the style's)
+
+    generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
+    strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
+    open_plan, open_facts = _with_spares(generous)
+    tight_plan, tight_facts = _with_spares(strict)
+    open_paper = compose(style=generous, plan=open_plan, facts=open_facts, frame_id="a4")
+    tight_paper = compose(style=strict, plan=tight_plan, facts=tight_facts, frame_id="a4")
+    assert len(_bands(open_paper)) > 0, "a band at share 0 prints"
+    assert len(_bands(tight_paper)) == 0, "no band at share 0.9"
+    # The refusal states its knob and its value, so the colophon can print it.
+    refused = [one for one in tight_paper.findings if one.code == "page_end.band_rationed"]
+    assert refused, "a refused band states why"
+    assert refused[0].params["band_min_share"] == 0.9
+
+
+def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
+    """A second reading desk's read takes the same rationed band, from the same rows."""
+    style = _second_consumer(STYLE)
+    shape = style.pages.shape("short")
+    generous = shape.model_copy(update={"band_min_share": 0.0, "band_max_per_edition": 1})
+    style = style.model_copy(
+        update={"pages": style.pages.model_copy(update={"shapes": {"short": generous}})}
+    )
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    assert _bands(paper), "the essays desk's read carries a band at share 0"
+    assert any(one.code == "page_end.band_rationed" for one in paper.findings), (
+        "and the ration states why a second band did not print"
+    )

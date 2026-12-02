@@ -362,10 +362,13 @@
           "phone": {"page_target": 45, "reads_min": 2, "reads_max": 6}
         },
         "reading_fill": 0.75,
+        "empty_floor": 0.25,
         "section_end_lines": 3,
         "end_mark": {"size_px": 11, "gap_px": 8, "shape": "square", "tone": "accent"},
         "band_max": 3,
-        "band_min_share": 0.18,
+        "band_max_per_edition": 2,
+        "band_spread_gap": 1,
+        "band_min_share": 0.30,
         "band_max_share": 0.45,
         "blurb_min_chars": 80
       }
