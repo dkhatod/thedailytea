@@ -65,9 +65,19 @@ the plate it ships.**
    disk runs; a machine that cannot spare the heavy model states a lighter row for the same kind and
    runs the same code (measured: `birefnet-portrait` 10.9–11.7 GB peak, 5.7–7.7 s;
    `isnet-general-use` 2.2 GB, 1.2 s).
-6. **Only a lead can win one.** `lead_only` is a top-level row: the payload's own `image` (and its
-   larger form) is a lead — a cover or a feature — and a body block is not. A body picture rarely
-   prints big enough to need a cut-out, so a night's allowance goes where a page could use it.
+6. **The pass runs where a plan prints, ranked by page (D237).** `scripts/measure_printed.py`
+   already measures the pictures a composed plan draws; the matte is a pass there now. The set is
+   the plan's printed items, ordered by what the page prints them as — cover, then a feature or the
+   lead story, then the rest — and the run states its own ceilings (`MATTE_PER_ROW`,
+   `MATTE_SECONDS`) because its set is small and known. A picture a page prints is re-read until it
+   states a cut-out or the reason it has none (`DecodePasses.owed_cutouts`), which is how a night
+   whose capture predates this pass gains its offers. The ingest-time ranking (`lead_only`, the
+   minimum pixels, the material kind) stays as the fallback for a night with no plan yet: one
+   source run makes its own allowance, bounded by the rows, and a nightly job that runs many sources
+   hands them one (ADR-0094 amendment 07's per-run ceilings are a night's when the caller says so).
+   Proven on `day-2026-12-01`: after `measure_printed`, the cover plate and the lead state
+   `birefnet-portrait / portrait / holds 1672 px`, the mixed page's 2400, an exhibit's 1400, and the
+   pictures the matte refused state `no_subject` or `small_size`.
 7. **The plate carries the matte's own resolution.** The plate is the picture at
    `min(picture px, plate_max_px = 2400)`, with the alpha the model measured at its 1024 px input
    resampled to that size. Pixels above the alpha's own resolution are interpolated; the measured

@@ -216,6 +216,12 @@ it, so composited on another ground no fringe of the old one remains.
 alpha (`source: subject.mask.matte`): the box, the coverage, the separate figures and the 32-column
 shape. The crop law reads the record it already read; the measurement behind it is better.
 
+**Where the pass runs (D237).** Where a plan prints. `scripts/measure_printed.py` already measures
+the pictures a composed plan draws; the matte runs there, ordered by what the page prints each
+picture as (cover, then a feature or the lead story, then the rest), and a printed picture is
+re-read until it states an offer or the reason it has none. The ingest-time ranking (`lead_only`, the
+minimum pixels, the material kind) is the fallback for a night with no plan yet.
+
 **Cost.** Measured on this machine (CPU, one picture at a time): `isnet-anime` 1.5 s and 2.0 GB;
 `isnet-general-use` 1.2 s and 2.2 GB; `birefnet-portrait` 5.7–7.7 s and 10.9–11.7 GB. A plate is
 40 KB–1.3 MB of lossless WebP. The models are 1.4 GB and are **not in git**: `scripts/fetch_models.py`
