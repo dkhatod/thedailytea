@@ -105,7 +105,7 @@ def test_an_empty_word_states_nothing() -> None:
     assert stated({"titles": {"native": "x"}}, "titles.native") is True
 
 
-def test_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
+def test_knob_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
     """The knob: change only the data, and the paper re-fetches something else, with no code."""
     rows = json.loads((Path(__file__).parents[1] / "app/curated/facts/predates.json").read_text())
     versions = [_version("a"), _version("b"), _version("c")]
@@ -128,7 +128,7 @@ def test_the_rows_decide_what_a_night_re_fetches(tmp_path: Path) -> None:
     assert capped.findings[0].params["versions"] == 3
 
 
-def test_a_second_source_re_fetches_with_data_only(tmp_path: Path) -> None:
+def test_second_consumer_a_second_source_re_fetches_with_data_only(tmp_path: Path) -> None:
     """Second consumer: another plugin's row, another field, the same mechanism.
 
     YouTube's own duration (`video.duration_s`) arrived with the watch-page pass on
