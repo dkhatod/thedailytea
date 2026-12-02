@@ -8,14 +8,9 @@ they did not, beside the two tones the accent resolver reads.
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 
 from app.core.picture_quality import _contrast_hex, _hex_rgb, _oklch, measure
-
-ASSETS = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local/agent-workflow/evidence/news-study/study/img"
-)
+from tests.private_study import bytes_of
 
 #: The eye study's two leads, at 100 % in `harness-local/review/eye-2026-12-01/`.
 MERCEDES = "a5e46f9c253b.jpg"  # a car interior, a wide low-chroma blue sky through the glass
@@ -27,9 +22,7 @@ PAPER = "#f6f2e9"
 
 def measured(name: str):
     """The saved bytes of one eye-study picture, measured by the real desk."""
-    path = ASSETS / name
-    assert path.exists(), name
-    quality = measure(path.read_bytes())
+    quality = measure(bytes_of(name))
     assert quality is not None, name
     return quality
 

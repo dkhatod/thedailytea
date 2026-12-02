@@ -8,7 +8,6 @@ so the row that fires on a real frame is stated on a frame the owner has looked 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 from app.core.picture_quality import measure
 from app.curated.contracts.facts import Creator, ItemFacts, Length, When
@@ -21,11 +20,8 @@ from app.curated.contracts.picture_treatment import (
 )
 from app.curated.flow import picture_moves
 from app.curated.styles import load_style
+from tests.private_study import bytes_of
 
-ASSETS = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local/agent-workflow/evidence/news-study/study/img"
-)
 PANORAMA = "4452fbb5a6e7.jpg"  # a real 4.4:1 frame from the study: a strip, not a plate
 VERGE = "1cf10eb0cea4.jpg"  # the Verge's acid-yellow illustration: loud, near-square
 WHEN = When(at=datetime(2026, 12, 1, 7, 0, tzinfo=UTC), kind="published")
@@ -33,7 +29,7 @@ WHEN = When(at=datetime(2026, 12, 1, 7, 0, tzinfo=UTC), kind="published")
 
 def item_with(name: str, kind: str | None = "photograph") -> ItemFacts:
     """One item whose lead picture carries the palette and shape the real desk measured."""
-    quality = measure((ASSETS / name).read_bytes())
+    quality = measure(bytes_of(name))
     assert quality is not None
     return ItemFacts.model_validate(
         {

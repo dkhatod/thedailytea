@@ -6,16 +6,11 @@ measured), so the test states the rule on bytes the owner has looked at.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from app.core.picture_quality import _contrast_hex, measure
 from app.curated.contracts.blocks import Picture
 from app.curated.flow.accent import accent_of, is_story, named_colour
+from tests.private_study import bytes_of
 
-ASSETS = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local/agent-workflow/evidence/news-study/study/img"
-)
 MERCEDES = "a5e46f9c253b.jpg"  # a car interior under a wide low-chroma sky
 VERGE = "1cf10eb0cea4.jpg"  # the Verge's acid-yellow illustration
 PAPER = "#f6f2e9"
@@ -23,7 +18,7 @@ PAPER = "#f6f2e9"
 
 def picture_of(name: str, kind: str | None = "photograph") -> Picture:
     """A `Picture` carrying the palette the real desk measured from the file's bytes."""
-    quality = measure((ASSETS / name).read_bytes())
+    quality = measure(bytes_of(name))
     assert quality is not None
     return Picture.model_validate(
         {
