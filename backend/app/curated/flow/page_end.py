@@ -16,7 +16,8 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
 
-from .band import FOOT_AIR_PX, KICKER_AIR_PX, choose_band
+from .band import FOOT_AIR_PX, KICKER_AIR_PX, choose_band, form_reason
+from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 
 
 def look(style: Style, depth: str = "") -> EndMark | None:
@@ -153,13 +154,13 @@ def fill_last_page(
     *,
     type_scale: object = None,
 ) -> PagePlan:
-    """A read's last page: its furniture, then the offers the edition RATIONS to it.
+    """A read's last page: its furniture, then the offers in the owner's order (D221).
 
-    Order is the owner's: the end mark (already on the last primitive), the coda line, then the
-    hole's offers — the 'From More' band when it is rationed here (owner, D170/D172/D183). A band
-    prints only on the largest holes of the edition (`band_max_per_edition`), never on two
-    neighbouring spreads, and only past `band_min_share`; every refusal states
-    `page_end.band_rationed` with the fact that refused it.
+    1. **Balance** the read's last spread (whole items move back, no word lost); 2. close it
+    (the end mark is already on the last line, then the coda); 3. the **article's own picture**
+    when the page still keeps too much air; 4. the **'From More' band** within the edition's
+    ration and the family's needs; 5. **designed air**, stated as the choice it is. Every
+    offer or refusal leaves a `page_end.*` reason naming the fact that decided it.
     """
     shape = style.pages.shape(plan.inputs.preset.time)
     if not page_end_marks(paper):
@@ -167,10 +168,19 @@ def fill_last_page(
     frame = next(one for one in style.frames if one.frame_id == paper.frame_id)
     foot = frame.height_px - frame.margin_bottom_px
     width = frame.width_px - frame.margin_left_px - frame.margin_right_px
+    # 1. The penultimate page gives back what the last page needs: both end near one depth.
+    paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
-    # 1. The closing furniture and the holes: every read that closed on its mark gets its coda
-    #    line, then the space under its own ink is the hole the edition rations.
-    holes: dict[int, tuple[str, int, float, list[Primitive]]] = {}
+    drawn = {
+        primitive.src
+        for page in paper.pages
+        for primitive in page.primitives
+        if primitive.type == "picture" and primitive.src
+    }
+    # 2-3. The furniture and the own offer: every read that closed on its mark gets its coda
+    #      line, then its own picture when the page still keeps more than the floor's air.
+    holes: dict[int, dict[str, object]] = {}
+    reasons: list[Reason] = [*balance_reasons]
     for page in paper.pages:
         story = next(
             (
@@ -217,32 +227,54 @@ def fill_last_page(
             )
         )
         content_top = max([top, *(part.y_px + part.h_px for part in coda)])
-        holes[page.n] = (
-            story,
-            content_top,
-            max(0, foot - content_top) / max(1, foot),
-            coda,
-        )
-    # 2. The ration: the largest holes win, one band per spread, never two an edition; the
-    #    family chooses the form by measured need, and a form this edition printed is skipped.
-    reasons: list[Reason] = []
-    chosen: list[int] = []
-    choices: dict[int, object] = {}
-    taken: set[str] = set()
+        air = (foot - content_top) / max(1, foot)
+        own: list[Primitive] = []
+        if air > shape.empty_floor:
+            offer = own_picture(
+                style,
+                cuts,  # type: ignore[arg-type]
+                facts,  # type: ignore[arg-type]
+                story,
+                printed_end=paper.printed_bodies[story].end_block,
+                top=content_top + 10,
+                width=width,
+                used=drawn,
+                type_scale=type_scale,  # type: ignore[arg-type]
+                min_px=shape.own_picture_min_px,
+                max_px=foot - (content_top + 10),
+            )
+            if offer is not None:
+                parts, depth, source = offer
+                if content_top + 10 + depth <= foot:
+                    own = [
+                        part.model_copy(update={"x_px": part.x_px + frame.margin_left_px})
+                        for part in parts
+                    ]
+                    air_after = (foot - (content_top + 10 + depth)) / max(1, foot)
+                    reasons.append(own_picture_reason(story, page.n, depth, air, air_after))
+                    content_top += 10 + depth
+                    drawn.add(source)
+        holes[page.n] = {
+            "story": story,
+            "top": content_top,
+            "share": max(0, foot - content_top) / max(1, foot),
+            "coda": coda,
+            "own": own,
+        }
+    # 4. The ration: every hole that can take a band is measured first, and the offers that
+    #    make their page legal are spent before the ones that only shrink a hole; then the
+    #    edition cap and the spread gap decide. The largest hole is not automatically first:
+    #    a band that cannot fill a page is no better than the page's own air (D221).
+    candidates: list[tuple[int, object, float, list[Reason]]] = []
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
-    ranked = sorted(holes, key=lambda number: -holes[number][2])
-    for number in ranked:
-        story, top, share, _ = holes[number]
+    for number in sorted(holes, key=lambda one: -float(holes[one]["share"])):  # type: ignore[arg-type]
+        story = str(holes[number]["story"])
+        share = float(holes[number]["share"])  # type: ignore[arg-type]
+        top = int(holes[number]["top"])  # type: ignore[arg-type]
         name = shape.name or shape.default_name
         if shape.band_max <= 0:
             reasons.append(_rationed(story, number, share, shape, "no_family", name))
-            continue
-        if len(chosen) >= shape.band_max_per_edition:
-            reasons.append(_rationed(story, number, share, shape, "edition_rationed", name))
-            continue
-        if any(abs(number - other) <= shape.band_spread_gap for other in chosen):
-            reasons.append(_rationed(story, number, share, shape, "neighbouring_spread", name))
             continue
         if share < shape.band_min_share:
             reasons.append(_rationed(story, number, share, shape, "hole_too_small", name))
@@ -254,9 +286,9 @@ def fill_last_page(
             item_id
             for item_id in more_pool(
                 plan,
-                printed | taken,
+                printed,
                 shape.band_max,
-                facts,
+                facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,
             )
             if item_id in facts
@@ -282,16 +314,52 @@ def fill_last_page(
             type_scale=type_scale,  # type: ignore[arg-type]
             used=used_forms,
         )
-        reasons.extend(causes)
         if choice is None:
+            reasons.extend(causes)
             reasons.append(_rationed(story, number, share, shape, "no_form_fits", name))
+            continue
+        if choice.anchor == "foot":
+            final_air = FOOT_AIR_PX / max(1, foot)
+        else:
+            final_air = max(0, foot - (top + KICKER_AIR_PX + choice.height_px)) / max(1, foot)
+        candidates.append((number, choice, final_air, causes))
+    # The offers that make a page legal go first; the rest are spent on the emptiest pages.
+    candidates.sort(
+        key=lambda one: (
+            one[2] > shape.empty_floor,
+            one[2] if one[2] <= shape.empty_floor else -one[2],
+        )
+    )
+    chosen: list[int] = []
+    choices: dict[int, object] = {}
+    taken: set[str] = set()
+    for number, choice, _, causes in candidates:
+        reasons.extend(causes)
+        story = str(holes[number]["story"])
+        share = float(holes[number]["share"])  # type: ignore[arg-type]
+        name = shape.name or shape.default_name
+        if len(chosen) >= shape.band_max_per_edition:
+            reasons.append(_rationed(story, number, share, shape, "edition_rationed", name))
+            continue
+        if any(abs(number - other) <= shape.band_spread_gap for other in chosen):
+            reasons.append(_rationed(story, number, share, shape, "neighbouring_spread", name))
             continue
         chosen.append(number)
         choices[number] = choice
-        used_forms.add(choice.form)
-        taken.update(choice.stories)
-    # 3. The placement: the coda under the last body line, the band bottom-anchored on its own
-    #    foot under its hairline and kicker.
+        reasons.append(
+            form_reason(
+                story,
+                number,
+                share,
+                getattr(choice, "form", ""),
+                getattr(choice, "cause", "chosen"),
+                shape,
+            )
+        )
+        taken.update(getattr(choice, "stories", ()))
+        used_forms.add(getattr(choice, "form", ""))
+    # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
+    #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
     for page in paper.pages:
         primitives = list(page.primitives)
@@ -299,8 +367,9 @@ def fill_last_page(
         if closing is None:
             pages.append(page)
             continue
-        _, top, _, coda = closing
-        primitives.extend(coda)
+        top = int(closing["top"])  # type: ignore[arg-type]
+        primitives.extend(closing["coda"])  # type: ignore[arg-type]
+        primitives.extend(closing["own"])  # type: ignore[arg-type]
         choice = choices.get(page.n)
         if choice is not None:
             parts = [
@@ -312,12 +381,21 @@ def fill_last_page(
                 )
                 for part in choice.parts
             ]
-            if choice.anchor == "foot":
+            anchor = choice.anchor
+            if anchor == "foot":
                 bottom = max(part.y_px + part.h_px for part in parts)
                 slide = max(0, (foot - FOOT_AIR_PX) - bottom)
                 parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
             primitives.extend(parts)
-        pages.append(page.model_copy(update={"primitives": primitives}))
+        placed = page.model_copy(update={"primitives": primitives})
+        pages.append(placed)
+        deepest = max(
+            (one.y_px + one.h_px for one in primitives if one.role not in ("folio", "masthead")),
+            default=frame.margin_top_px,
+        )
+        air = (foot - deepest) / max(1, foot)
+        if air > shape.empty_floor:
+            reasons.append(designed_air(str(closing["story"]), page.n, air))
     filled = paper.model_copy(update={"pages": pages})
     return filled.model_copy(update={"findings": [*filled.findings, *reasons]})
 

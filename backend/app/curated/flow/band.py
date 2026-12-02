@@ -41,6 +41,7 @@ class BandChoice:
     stories: tuple[str, ...]
     height_px: int
     anchor: str = "foot"
+    cause: str = "chosen"
 
 
 def band_grid(style: Style, form: BandForm, shape: EditionShape, frame_id: str) -> PreviewGrid:
@@ -99,14 +100,16 @@ def choose_band(
     # printed is kept for the page that has no other form, so a tall hole is filled rather
     # than left as air (the owner's no-empty-page rule outranks a repeated form).
     repeats = [
-        form for form in candidates if _refusal(form, share, page_has_picture, set()) is None
+        form
+        for form in candidates
+        if form.name in used and _refusal(form, share, page_has_picture, set()) is None
     ]
     for form in candidates:
         cause = _refusal(form, share, page_has_picture, used)
         if cause is not None:
-            reasons.append(_form_reason(story, page, share, form.name, cause, shape))
+            reasons.append(form_reason(story, page, share, form.name, cause, shape))
             continue
-        band = _rendered(
+        band, refusal = _fitted(
             style,
             shape,
             frame_id,
@@ -117,19 +120,14 @@ def choose_band(
             story=story,
             width=width,
             type_scale=type_scale,
+            hole_px=hole_px,
         )
-        if isinstance(band, str):
-            reasons.append(_form_reason(story, page, share, form.name, band, shape))
+        if band is None:
+            reasons.append(form_reason(story, page, share, form.name, refusal, shape))
             continue
-        if band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0) > hole_px:
-            reasons.append(
-                _unplaced(story, page, share, form.name, "band_too_tall", band.height_px)
-            )
-            continue
-        reasons.append(_form_reason(story, page, share, form.name, "chosen", shape))
         return band, reasons
     for form in repeats:
-        band = _rendered(
+        band, refusal = _fitted(
             style,
             shape,
             frame_id,
@@ -140,18 +138,56 @@ def choose_band(
             story=story,
             width=width,
             type_scale=type_scale,
+            hole_px=hole_px,
+        )
+        if band is None:
+            reasons.append(form_reason(story, page, share, form.name, refusal, shape))
+            continue
+        return band.model_copy(update={"cause": "chosen_repeat"}), reasons
+    return None, reasons
+
+
+def _fitted(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    form: BandForm,
+    story: str,
+    width: int,
+    type_scale: TypeScale | None,
+    hole_px: int,
+) -> tuple[BandChoice | None, str]:
+    """The form at the largest row count that fits the hole: a page end never forces a band."""
+    for rows in range(form.rows, -1, -1):
+        band = _rendered(
+            style,
+            shape,
+            frame_id,
+            cuts,
+            facts,
+            ids,
+            form=form.model_copy(update={"rows": rows}),
+            story=story,
+            width=width,
+            type_scale=type_scale,
         )
         if isinstance(band, str):
-            reasons.append(_form_reason(story, page, share, form.name, band, shape))
-            continue
-        if band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0) > hole_px:
-            reasons.append(
-                _unplaced(story, page, share, form.name, "band_too_tall", band.height_px)
-            )
-            continue
-        reasons.append(_form_reason(story, page, share, form.name, "chosen_repeat", shape))
-        return band, reasons
-    return None, reasons
+            return None, band
+        if (
+            band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0)
+            <= hole_px
+        ):
+            return band, ""
+    return None, "band_too_tall"
+
+
+def _height_of(form: BandForm) -> int:
+    """A refused form's own row count, for the unplaced reason (the fit was measured)."""
+    return form.rows
 
 
 def _refusal(
@@ -268,13 +304,15 @@ def _spotlight(
                     1,
                     min(2, len(rest), shape.band_columns.get(frame_id, 1)),
                 ),
-                "rows": 1,
+                "rows": form.rows if shape.band_columns.get(frame_id, 1) <= 1 else 1,
                 "brief_lines": form.rows_brief_lines,
             }
         )
         # A row is a headline with its excerpt or it does not print: the same gate
         # the band's own cells pass (a bare headline is an ad, not a story).
-        rest = printable(style, cuts, facts, rest, rows_grid, width, type_scale)[: form.rows]
+        rest = printable(style, cuts, facts, rest, rows_grid, width, type_scale)[
+            : rows_grid.columns * rows_grid.rows
+        ]
         if rest:
             rows_grid = rows_grid.model_copy(update={"columns": min(rows_grid.columns, len(rest))})
             rows = _grid(
@@ -370,7 +408,7 @@ def _height(parts: Sequence[Primitive]) -> int:
     return max(one.y_px + one.h_px for one in parts) - min(one.y_px for one in parts)
 
 
-def _form_reason(
+def form_reason(
     story: str, page: int, share: float, form: str, cause: str, shape: EditionShape
 ) -> Reason:
     """Why a form was chosen or skipped: the measured facts, never prose (D182/D183)."""

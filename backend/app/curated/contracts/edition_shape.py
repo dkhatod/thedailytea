@@ -125,6 +125,20 @@ class EditionShape(CuratedModel):
             "full-width story (owner, D182). A form's own columns are capped by this row."
         ),
     )
+    balance_share: float = Field(
+        default=0.45,
+        ge=0,
+        le=1,
+        description=(
+            "A read's last page emptier than this share of the sheet is balanced against its "
+            "penultimate page first: whole items move back, no word lost (owner, D221)."
+        ),
+    )
+    own_picture_min_px: int = Field(
+        default=120,
+        ge=0,
+        description="The least height an article's own page-end picture must earn (D221).",
+    )
     band_forms: list[BandForm] = Field(
         default_factory=list,
         description=(
