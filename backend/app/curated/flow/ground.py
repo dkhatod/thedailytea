@@ -21,6 +21,7 @@ from app.curated.typeset import Cut
 
 from .folios import refolio
 from .plan import palette_for_look
+from .style_findings import with_style_findings
 
 
 def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[Page]:
@@ -82,13 +83,14 @@ def printed_paper(
     cuts: Mapping[str, Cut],
     strict: bool = True,
 ) -> PagePlan:
-    """The paper that really prints: its ground resolved, then its folio numbers redrawn.
+    """The paper that really prints: its ground, its folio numbers, and the style's own gate.
 
-    One call, because a ground changes which ink reads on the folio beside it: a pass that
-    resolves the colour and a pass that restates the number are the same promise to the reader.
+    One call, because all three are promises to the reader about the same sheet: a ground
+    changes which ink reads on the folio beside it, and a style value the reader cannot draw is
+    refused (or stated) before the paper leaves the composer.
     """
     grounded_pages = grounded(style, plan, paper.pages)
-    return refolio(
+    folios = refolio(
         paper.model_copy(update={"pages": grounded_pages}),
         plan=plan,
         style=style,
@@ -96,3 +98,4 @@ def printed_paper(
         cuts=cuts,
         strict=strict,
     )
+    return with_style_findings(folios, style, strict=strict)

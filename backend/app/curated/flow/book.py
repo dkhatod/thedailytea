@@ -27,6 +27,7 @@ from .choices import Candidate, Composed, Variant
 from .colophon_facts import accents_of, desk_pages_of, inks_of, pictures_printed
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
+from .continuation import with_continuation
 from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
@@ -58,7 +59,6 @@ from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
-from .style_findings import with_style_findings
 from .versions import require_current_inputs
 
 
@@ -247,13 +247,8 @@ def compose(
         pinned=pinned,
         cut_ends=cut_ends,
     )
-    # The ground and the folios are one promise to the reader (`flow/ground.py`), and the
-    # style's findings close the paper.
-    return with_style_findings(
-        printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict),
-        style,
-        strict=strict,
-    )
+    # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
+    return printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
 
 
 def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
@@ -493,10 +488,7 @@ def _compose_at(
     drawn: PagePlan = render_composition(stamped or composed, plan, facts, style, drawer=drawer)
     if stamped is None and candidate is not None:
         drawn = apply_form_marks(drawn, plan.art, facts, style)
-    composed = drawn
-    from .continuation import with_continuation
-
-    composed = with_continuation(composed, plan, facts, style, frame)
+    composed = with_continuation(drawn, plan, facts, style, frame)
     # The article's accent is its own pictures' colour (ADR-0113 §2); the folio that states it
     # is drawn after, so one pass has the last word on both the palette and the words.
     composed = accent_pages(composed, facts, base=composed.palette, knobs=accent_knobs(style))
