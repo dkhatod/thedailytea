@@ -953,6 +953,10 @@ list above after the first real mornings. Where they differ, they win.
     title, the poster takes the full width. A page's colour reason prints in the colophon, not the
     folio. Edition 1 ships the plain Anime diptych, the calm News read and the tidy cover; the bold
     forms follow it.
+    The YouTube desk's second page is a proof sheet: the day's videos as strips of film on a light
+    table, with edge print (frame, channel, running time) in place of list numbers, stills without
+    letterbox bars, and the strongest unprinted video pulled as an enlargement. There are no hand
+    marks. A shape the engine finds hard to draw is recorded as a gap, never worked around.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
