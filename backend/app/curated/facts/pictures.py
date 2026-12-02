@@ -63,6 +63,7 @@ from app.curated.contracts.picture_facts import (
 )
 from app.curated.contracts.picture_shape import PictureBand as PictureBand
 from app.curated.contracts.picture_shape import PictureShape
+from app.curated.contracts.renditions import forms_for
 
 from .band import is_band_shape
 from .chrome_pictures import (
@@ -85,15 +86,20 @@ from .picture_crop import subject_trust as subject_trust
 # that has always imported them here keeps its path (`services/picture_sizes.py`).
 from .renditions import ASK_WIDTH_PX as ASK_WIDTH_PX
 from .renditions import MAX_FORM_PROBES as MAX_FORM_PROBES
-from .renditions import STILL_FORM, STILL_PX, STILL_SITE, stated_renditions, still_renditions
 from .renditions import ask_for_width as ask_for_width
 from .renditions import larger_forms as larger_forms
+from .renditions import stated_renditions
 
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
 
 #: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
 _SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
+
+#: The form every video carries, on the host the API states; its size and the ladder above it are
+#: the rendition table's (`contracts/rendition_rules.json`, row `youtube-still`).
+STILL_SITE = "https://i.ytimg.com/vi"
+STILL_FORM = "mqdefault.jpg"
 
 #: The ratio a still is drawn at, and the one the API's own default states.
 SIXTEEN_BY_NINE = Fraction(16, 9)
@@ -421,7 +427,10 @@ def sized(
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
 
     facts = _stored_facts(picture_facts) if use_facts else None
-    ladder = stated_renditions(renditions)
+    # The sizes this picture is offered at: the source's own list when the payload states one (the
+    # API's `snippet.thumbnails`), else the ladder the host's rule row publishes for this address
+    # (ADR-0121: a new host is a row of `contracts/rendition_rules.json`, never an engine line).
+    ladder = stated_renditions(renditions) or forms_for(url)
     if facts is not None:
         capacity = facts.capacity
         if capacity.shape is None:
@@ -570,20 +579,22 @@ def video_still(payload: Any, video: Any) -> Picture | None:
             update={
                 "kind": "video still",
                 "facts": image.facts.model_copy(
-                    update={"renditions": stated or still_renditions(image.url)}
+                    update={"renditions": stated or forms_for(image.url)}
                 ),
             }
         )
     video_id = _text(video.get("id")) if isinstance(video, dict) else None
     if video_id is None:
         return image.model_copy(update={"kind": "video still"}) if image is not None else None
-    width, height = STILL_PX
+    url = f"{STILL_SITE}/{video_id}/{STILL_FORM}"
+    ladder = forms_for(url)
+    width, height = (ladder[0].w_px, ladder[0].h_px) if ladder else (320, 180)
     return sized(
         kind="video still",
-        url=f"{STILL_SITE}/{video_id}/{STILL_FORM}",
+        url=url,
         width=width,
         height=height,
-        renditions=stated or still_renditions(image.url if image is not None else None),
+        renditions=stated or ladder,
     )
 
 

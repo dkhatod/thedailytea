@@ -31,6 +31,7 @@ from .picture_width import (
     picture_scale,
     picture_width,
     rendition_of,
+    rendition_reason,
     shrink_for,
     smallest_that_holds,
 )
@@ -93,6 +94,12 @@ def picture_part(
     scale = picture_scale(style, primitive, picture, width, height)
     if held.fit == "whole":
         scale = scale.model_copy(update={"fit": "whole", "reasons": held.reasons})
+    stated = rendition_of(picture, (width, height))
+    if stated is not None:
+        # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
+        scale = scale.model_copy(
+            update={"reasons": (*scale.reasons, rendition_reason(stated, picture.url))}
+        )
     return Part(
         type="picture",
         role="picture",
@@ -113,7 +120,7 @@ def picture_part(
         anchor=primitive.picture_anchor,
         grow_to_px=grow_to(style, primitive, picture, width, shrink),
         picture_scale=scale,
-        picture_rendition=rendition_of(picture, (width, height)),
+        picture_rendition=stated,
     )
 
 

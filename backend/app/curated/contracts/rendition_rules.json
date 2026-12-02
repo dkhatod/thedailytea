@@ -1,0 +1,55 @@
+{
+  "schema": "tdt.rendition-rules.v1",
+  "note": "What each host can give of one picture, as data (ADR-0121, D164). A designer adds a host here; no engine line changes. `forms` is a ladder of sizes the host publishes at a token in the address (the size is swapped in place). `width` is a number in the address the host resamples to, so the negotiation asks for exactly the pixels it prints. Pixels are the source's own claim, measured where marked.",
+  "rules": [
+    {
+      "id": "youtube-still",
+      "host": "ytimg.com",
+      "kind": "forms",
+      "pattern": "(?P<size>[a-z]+default\\.jpg)$",
+      "forms": [
+        {"size": "mqdefault.jpg", "w_px": 320, "h_px": 180},
+        {
+          "size": "hqdefault.jpg",
+          "w_px": 480,
+          "h_px": 360,
+          "content_box": [0.0, 0.125, 1.0, 0.875]
+        },
+        {
+          "size": "sddefault.jpg",
+          "w_px": 640,
+          "h_px": 480,
+          "content_box": [0.0, 0.125, 1.0, 0.875]
+        },
+        {"size": "maxresdefault.jpg", "w_px": 1280, "h_px": 720}
+      ]
+    },
+    {
+      "id": "anilist-cover",
+      "host": "anilist.co",
+      "kind": "forms",
+      "pattern": "/cover/(?P<size>medium|large)/",
+      "forms": [
+        {"size": "medium", "w_px": 230, "h_px": 326},
+        {"size": "large", "w_px": 460, "h_px": 651}
+      ],
+      "note": "medium and large measured from the real covers (230x326, 460x651). AniList also names an `extraLarge`: both covers tried answered 404, so it is not offered as a size the paper may print."
+    },
+    {
+      "id": "substack-width",
+      "host": "substackcdn.com",
+      "kind": "width",
+      "pattern": ",w_(?P<width>\\d{2,5}),",
+      "min_px": 120,
+      "max_px": 2900
+    },
+    {
+      "id": "allevents-width",
+      "host": "allevents.in",
+      "kind": "width",
+      "pattern": "rs:fill:(?P<width>\\d{2,5}):(?P<height>\\d{2,5})/",
+      "min_px": 120,
+      "max_px": 1200
+    }
+  ]
+}

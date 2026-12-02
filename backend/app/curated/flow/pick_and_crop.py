@@ -33,6 +33,8 @@ from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 
+from .picture_width import smallest_that_holds
+
 #: Two scores this close are a tie; the day's key picks between them.
 TIE = 0.25
 
@@ -137,8 +139,13 @@ def score(
     `box` is the last caller-side 4-tuple in this module (the style's own `(x, y, w, h)`); it
     becomes a `Box` here, so everything downstream reads one convention (D140).
     """
-    capacity = of(picture).capacity
     focal = _focal(picture)
+    window = visible_share(picture, Box(*box), focal)
+    # The crop is the shot, and the shot must hold the box at its printed size (D160, ADR-0121):
+    # a poster printed at 356 px from a 230 px cover is sharpened by asking the same cover for a
+    # bigger file, and a cell printed at 174 px stops paying for a 460 px one (D164).
+    picture = smallest_that_holds(picture, (box[2], box[3]), window)
+    capacity = of(picture).capacity
     window = visible_share(picture, Box(*box), focal)
     boxes = subject_boxes(picture)
     shown = min((_overlap(one, window) for one in boxes), default=1.0)

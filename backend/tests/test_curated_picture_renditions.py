@@ -17,12 +17,16 @@ The three questions this file is the falsifier for:
 
 from __future__ import annotations
 
+import json
+
+from app.curated.contracts import renditions as table
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_facts import PictureCapacity, PictureRendition, facts_for
 from app.curated.contracts.type_ground import frame_share, visible_share
-from app.curated.facts.pictures import video_still
+from app.curated.facts.pictures import lead_picture, video_still
+from app.curated.flow.pick_and_crop import score
 from app.curated.flow.picture_width import (
     offered,
     rendition_of,
@@ -196,3 +200,84 @@ def test_a_stated_list_of_sizes_wins_over_the_documented_forms() -> None:
     assert picture is not None
     assert picture.url.endswith("/maxresdefault.jpg"), "a stated 16:9 still is kept as stated"
     assert [(one.w_px, one.h_px) for one in picture.facts.renditions] == [(480, 360), (1280, 720)]
+
+
+#: A Substack CDN address: the transform chain states the width it serves (`w_1456`).
+SUBSTACK = (
+    "https://substackcdn.com/image/fetch/$s_!abc!,w_1456,c_limit,f_auto,q_auto:good,"
+    "fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages"
+    "%2Fx_2000x1000.png"
+)
+#: An AniList cover: the size is a token in the path (`/cover/medium/`).
+ANILIST = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-abcdef.jpg"
+
+
+def test_a_width_host_is_asked_for_exactly_what_the_page_prints() -> None:
+    """D164: the host resamples, so the page asks for 364 px and no more (ADR-0121)."""
+    sized = table.exact_sized(SUBSTACK, 364)
+    assert sized is not None
+    address, width = sized
+    assert ",w_364," in address and width == 364
+    assert address.endswith("x_2000x1000.png"), "the rest of the address is the source's own"
+
+
+def test_a_width_request_stays_inside_the_rule_s_bounds() -> None:
+    """A host's own floor and ceiling are the rule's row, not a number in Python (law 2)."""
+    assert table.exact_sized(SUBSTACK, 10) == (SUBSTACK.replace(",w_1456,", ",w_120,"), 120)
+    assert table.exact_sized(SUBSTACK, 9000) == (
+        SUBSTACK.replace(",w_1456,", ",w_2900,"),
+        2900,
+    )
+    assert table.exact_sized("https://example.test/a.jpg", 400) is None
+
+
+def a_cover(px_w: int = 230, px_h: int = 326, url: str = ANILIST) -> Picture:
+    """One AniList cover as the facts state it: 230x326 medium, with the ladder its host gives."""
+    return Picture(
+        kind="illustration",
+        url=url,
+        facts=facts_for(
+            url=url,
+            capacity=PictureCapacity(px_w=px_w, px_h=px_h, aspect_label="230:326"),
+            renditions=table.forms_for(url),
+        ),
+    )
+
+
+def test_a_host_s_ladder_is_the_data_s_and_the_facts_state_it() -> None:
+    """A cover states both sizes its host publishes, from the table (not from a host's name)."""
+    picture = lead_picture({"image": {"url": ANILIST, "width": 230, "height": 326}})
+    assert picture is not None
+    assert [(one.w_px, one.h_px) for one in picture.facts.renditions] == [
+        (230, 326),
+        (460, 651),
+    ]
+    assert picture.facts.renditions[1].url == ANILIST.replace("/cover/medium/", "/cover/large/")
+
+
+def test_a_poster_prints_the_cover_that_holds_its_cell() -> None:
+    """The second consumer (law 3): today's Anime poster grows from 230 px at 1.55x to 460 px."""
+    big = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
+    small = score(a_cover(), "entry.picture", (0, 0, 174, 247), 0.3, "left")
+    assert big.picture.url == ANILIST.replace("/cover/medium/", "/cover/large/")
+    assert big.picture.facts.capacity.px_w == 460, "the poster's own pixels are the bigger file"
+    assert small.picture.url == ANILIST, "a small cell keeps the small file"
+
+
+def test_a_knob_test_the_rule_row_is_the_data(tmp_path, monkeypatch) -> None:
+    """Change one row of the table and the chosen file changes: the knob is the data (law 2/3)."""
+    real = json.loads(table.TABLE.read_text())
+    for rule in real["rules"]:
+        if rule["id"] == "anilist-cover":
+            rule["forms"] = [
+                {"size": "medium", "w_px": 400, "h_px": 568},
+                {"size": "large", "w_px": 800, "h_px": 1136},
+            ]
+    changed = tmp_path / "rendition_rules.json"
+    changed.write_text(json.dumps(real))
+    before = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
+    monkeypatch.setattr(table, "TABLE", changed)
+    after = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
+    assert before.picture.url.endswith("/cover/large/bx1-abcdef.jpg")
+    assert after.picture.url == ANILIST, "the board's medium now holds the cell"
+    assert after.picture.facts.capacity.px_w == 400

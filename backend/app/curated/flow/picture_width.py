@@ -8,8 +8,10 @@ builds the part; it does not know how wide the part may be.
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_facts import PictureRendition, aspect_label_of, of, shape_of
@@ -19,6 +21,7 @@ from app.curated.contracts.picture_scale import (
     fit_width,
     stated,
 )
+from app.curated.contracts.renditions import exact_sized, rule_for
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 
@@ -196,6 +199,10 @@ def smallest_that_holds(
     fact then states the enlargement the page spends, and the page never silently prints a smaller
     file than the shot it drew.
     """
+    need = _need(box, window)
+    exact = exact_rendition(picture, need)
+    if exact is not None:
+        return stated_at(picture, exact)
     renditions = of(picture).renditions
     if not renditions:
         return picture
@@ -203,6 +210,36 @@ def smallest_that_holds(
     ordered = sorted(renditions, key=lambda one: one.w_px * one.h_px)
     chosen = next((one for one in ordered if _holds(one, width, height, window)), ordered[-1])
     return stated_at(picture, chosen)
+
+
+def _need(
+    box: tuple[int, int], window: tuple[float, float, float, float] | None
+) -> tuple[int, int]:
+    """The source pixels the shot must have: the printed box, divided by the share it shows."""
+    if window is None:
+        return box
+    x0, y0, x1, y1 = window
+    return math.ceil(box[0] / max(1e-6, x1 - x0)), math.ceil(box[1] / max(1e-6, y1 - y0))
+
+
+def exact_rendition(picture: Picture, need: tuple[int, int]) -> PictureRendition | None:
+    """The same picture at exactly the width this shot needs, for a host that resamples (D164).
+
+    A CDN that takes a width is asked for the pixels the page prints — no ladder, no waste. The
+    request keeps the picture's own aspect, and a host whose rule names a two-number size has the
+    second number scaled to match. `None` when this host takes no width (the stated ladder answers).
+    """
+    capacity = of(picture).capacity
+    if not capacity.px_w or not capacity.px_h:
+        return None
+    want = max(need[0], math.ceil(need[1] * capacity.px_w / capacity.px_h))
+    sized = exact_sized(picture.url, want)
+    if sized is None or sized[0] == picture.url:
+        return None
+    address, width = sized
+    return PictureRendition(
+        url=address, w_px=width, h_px=max(1, round(width * capacity.px_h / capacity.px_w))
+    )
 
 
 def _holds(
@@ -246,6 +283,20 @@ def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
             "url": rendition.url,
             "facts": facts.model_copy(update={"capacity": capacity}),
         }
+    )
+
+
+def rendition_reason(rendition: PrintedRendition, url: str | None) -> Reason:
+    """Why this size, naming the knob: the host rule that answered and the box it had to hold."""
+    rule = rule_for(url)
+    return Reason(
+        kind="art",
+        code="art.rendition",
+        params={
+            "rule": rule.id if rule is not None else "stated",
+            "file": f"{rendition.w_px}x{rendition.h_px}",
+            "box": f"{rendition.box_px[0]}x{rendition.box_px[1]}",
+        },
     )
 
 
