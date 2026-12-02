@@ -101,6 +101,18 @@ diptych with its followers and the cover's foot, folios drawn from their place, 
 the real nights' pages. Next: the edition's invariants in one place (ADR-0117), failing tests at zero, then
 the Edition 1 run.
 
+**Where the build stands (2 December 2026, after midnight).** The engine's direction is fixed in ADR-0121: the page
+negotiates with its material. The material offers (a picture's renditions and crop envelope, an article's unused
+pictures, quotes and figures); the layout asks (a cell, a box, a hole); one negotiation chooses and states why, naming the
+knob. Landed since the late night: every printed picture fetched before the shoot (14 of 38 missing → 0 on 1 December);
+News prints its strongest articles as reads within one edition-shape row of the style (about 25 A4 pages, two to six reads,
+each at most two pages; the print frame decides the words); Long reads is a desk the reader opens; the colophon as the
+paper's making-of; a typed box for every crop window; addresses and version numbers keep their digits; the edition's page
+numbers drawn last; Spotify Connect merged to main. In progress: YouTube on the Watching plane (a feature presentation and
+a wall sized by running time, negotiated against crop envelopes); renditions for every source (AniList posters grow); an
+article's last page filled by negotiation; the accent voted by the story's own pictures; main merged into integration. Next:
+the model bake-off, the colophon's charts (ADR-0119), the invariants, failing tests at zero, then the Edition 1 run.
+
 ## Read in this order
 
 The first four explain the system. The rest are reference.
