@@ -83,10 +83,14 @@ describe('textTone', () => {
 		expect(textTone(primitive('body', 'accent'))).toBe('accent');
 	});
 
-	it('reads chalk and ink as the page own readable ink', () => {
-		// A stock cover states `chalk`; the page has already resolved ink for its ground.
-		expect(textTone(primitive('title', 'chalk'))).toBe('ink');
+	it('draws a stated chalk as chalk: type over art is the palette light ink', () => {
+		// Cover A: the composer states `chalk` for a masthead on a photograph, and folding it
+		// back to `ink` printed the masthead invisibly (round 3). The stated slot wins; the
+		// house pages state `ink`, so nothing they draw moves.
+		expect(textTone(primitive('title', 'chalk'))).toBe('chalk');
 		expect(textTone(primitive('title', 'ink'))).toBe('ink');
+		// A stock cover's own words still resolve to the pane's light ink through the palette.
+		expect(textTone(primitive('masthead', 'paper'))).toBe('paper');
 	});
 });
 
@@ -167,6 +171,11 @@ describe('ruleTone', () => {
 		expect(ruleTone(drawn('rule', 'accent'))).toBe('accent');
 		expect(ruleTone(drawn('rule', 'soft'))).toBe('soft');
 		expect(ruleTone(drawn('rule', 'mat'))).toBe('mat');
+	});
+
+	it('draws a stated chalk rule as chalk: a cream rule on a dark ground', () => {
+		// DT1: the list omitted chalk, so a cover's cream rules drew ink. The stated slot wins.
+		expect(ruleTone(drawn('rule', 'chalk'))).toBe('chalk');
 	});
 
 	it('draws a rule that states no tone in the ink', () => {

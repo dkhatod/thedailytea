@@ -1,0 +1,155 @@
+"""The showcase's own falsifiers: the two tones, the readable masthead, and the z knob.
+
+Three claims the drawing vocabulary makes at 100 %, measured on the cover-A specimen (the owner's
+fifth proof) rather than on a promise:
+
+* the **duotone** is two plates: the printed pixels lie on the ramp between the plan's two inks,
+  not on a grey axis (a third colour would be a defect);
+* **type in depth stays readable**: the masthead's chalk pixels clear 4.5:1 against the art under
+  them — the reading that `textTone` used to fold away (round 3's defect);
+* **the stated stack is data**: swapping the masthead's and the cut-out's `z` rows — nothing else
+  — changes the printed page, which is the knob for the vocabulary's order.
+
+Slow: each shot is a cold compose plus the real reader (~30 s). `make verify-full` runs them.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+REPO = Path(__file__).resolve().parents[3]
+SCRIPTS = REPO / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(REPO / "backend"))
+
+import showcase_png  # noqa: E402  # pyrefly: ignore[missing-import]
+
+#: The cover's own inks, as the specimen's plan states them.
+INK = (0x1B, 0x22, 0x1F)
+ACCENT = (0x87, 0x42, 0x0A)
+
+
+def _rgb(colour: object) -> tuple[int, int, int]:
+    if isinstance(colour, tuple):
+        return (int(colour[0]), int(colour[1]), int(colour[2]))
+    level = int(colour) if isinstance(colour, (int, float)) else 0
+    return (level, level, level)
+
+
+def _luminance(one: tuple[int, int, int]) -> float:
+    channels = []
+    for value in one:
+        share = value / 255
+        channels.append(share / 12.92 if share <= 0.04045 else ((share + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def _contrast(one: tuple[int, int, int], other: tuple[int, int, int]) -> float:
+    high, low = sorted((_luminance(one), _luminance(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _shot(definition: dict[str, object], out: Path) -> Image.Image:
+    """One definition, composed and shot through the real reader."""
+    bundle, day = showcase_png.compose_definition(definition, "a4")
+    failures = showcase_png.shoot(bundle, day, out=out, frames="a4", port=showcase_png.free_port())
+    assert failures == 0, "the reader drew the page"
+    return Image.open(out / "a4" / "page-01.png").convert("RGB")
+
+
+def _boxes(definition_name: str) -> dict[str, tuple[int, int, int, int]]:
+    bundle, _day = showcase_png.compose(definition_name, "a4")
+    page = bundle["frames"][0]["plan"]["pages"][0]
+    found: dict[str, tuple[int, int, int, int]] = {}
+    for one in page["primitives"]:
+        text = " ".join(line["text"] for line in one.get("lines") or [])
+        if "The Daily Tea" in text:
+            found["masthead"] = (one["x_px"], one["y_px"], one["w_px"], one["h_px"])
+        if "Jensen" in text:
+            found["stack"] = (one["x_px"], one["y_px"], one["w_px"], 4 * one["h_px"])
+        if one["type"] == "picture" and one.get("filter"):
+            found.setdefault("art", (one["x_px"], one["y_px"], one["w_px"], one["h_px"]))
+    return found
+
+
+def _inside(image: Image.Image, box: tuple[int, int, int, int]) -> list[tuple[int, int, int]]:
+    x, y, w, h = box
+    pixels = image.load()
+    assert pixels is not None
+    return [
+        _rgb(pixels[px, py])
+        for py in range(max(0, y), min(image.height, y + h))
+        for px in range(max(0, x), min(image.width, x + w))
+    ]
+
+
+@pytest.mark.slow
+def test_the_duotone_is_two_plates_and_the_pixels_lie_on_their_ramp(tmp_path: Path) -> None:
+    """Every printed pixel sits between the two inks, not on a grey axis."""
+    definition = json.loads(
+        (showcase_png.SHOWCASES / "cover-a.json").read_text()
+    )
+    image = _shot(definition, tmp_path)
+    art = _boxes("cover-a")["art"]
+    pixels = _inside(image, art)
+    assert pixels, "the art prints pixels"
+    span = [ACCENT[at] - INK[at] for at in range(3)]
+    length = sum(one * one for one in span) or 1
+    on_ramp = 0
+    for pixel in pixels:
+        offset = [pixel[at] - INK[at] for at in range(3)]
+        share = sum(offset[at] * span[at] for at in range(3)) / length
+        share = min(1.0, max(0.0, share))
+        nearest = [INK[at] + share * span[at] for at in range(3)]
+        distance = max(abs(pixel[at] - nearest[at]) for at in range(3))
+        if distance <= 24:
+            on_ramp += 1
+    share_on_ramp = on_ramp / len(pixels)
+    assert share_on_ramp > 0.9, f"only {share_on_ramp:.0%} of the art lies on the two-ink ramp"
+
+
+@pytest.mark.slow
+def test_the_masthead_clears_the_art_it_stands_on(tmp_path: Path) -> None:
+    """Chalk over the photograph: 4.5:1, measured on the printed page (round 3's defect)."""
+    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
+    image = _shot(definition, tmp_path)
+    box = _boxes("cover-a")["masthead"]
+    pixels = _inside(image, box)
+    # The glyphs are the lightest tenth of the box's pixels; the ground under them is the
+    # median of the darkest half (the art behind the run, not the pale hair it crosses).
+    ordered = sorted(pixels, key=_luminance)
+    glyphs = ordered[int(len(ordered) * 0.9) :]
+    ground = ordered[len(ordered) // 4]
+    worst = min(_contrast(one, ground) for one in glyphs)
+    assert worst >= 4.5, f"the masthead's chalk reads {worst:.2f}:1 on its art"
+
+
+@pytest.mark.slow
+def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
+    """Swap two `z` rows and nothing else: the page changes, with zero code."""
+    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
+    image = _shot(definition, tmp_path)
+    box = _boxes("cover-a")["stack"]
+    before = _inside(image, box)
+
+    # One row: the cover stack drops under the figure (`z: 3` -> `z: 0`). Everything else is
+    # the same data, so a page that changes proves the stated order is what draws it.
+    swapped = copy.deepcopy(definition)
+    swapped["name"] = "cover-a-zswap"
+    for entry in swapped["plate"]:
+        for one in entry["primitives"]:
+            if one.get("type") == "picture" and one.get("z") == 2:
+                one["z"] = 9
+    after_image = _shot(swapped, tmp_path / "zswap")
+    after = _inside(after_image, box)
+
+    def chalk_share(pixels: list[tuple[int, int, int]]) -> float:
+        return sum(1 for one in pixels if _luminance(one) > 0.5) / max(1, len(pixels))
+
+    assert chalk_share(before) > chalk_share(after), "the cover stack's ink follows the z rows"

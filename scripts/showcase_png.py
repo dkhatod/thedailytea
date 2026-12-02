@@ -25,6 +25,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -148,22 +149,34 @@ def _page(
     if definition.get("plate"):
         parts = []
         for entry in definition["plate"]:
+            # A bleeding plate stands at the page's own edge: its box is already in page pixels,
+            # so the frame's margin is not added to it (a full-bleed cover).
+            bleed = bool(entry.get("bleed"))
             stated = entry["box"]
             box = tuple(stated[frame.frame_id] if isinstance(stated, dict) else stated)
-            parts.extend(
-                render_primitives(
+            poured = render_primitives(
                     style,
                     [Row.model_validate(one) for one in entry["primitives"]],
                     ctx,
                     box[2],
                     cuts,
                     box=(
-                        box[0] - frame.margin_left_px,
-                        box[1] - frame.margin_top_px,
+                        box[0] if bleed else box[0] - frame.margin_left_px,
+                        box[1] if bleed else box[1] - frame.margin_top_px,
                         box[2],
                         box[3],
                     ),
-                ).parts
+            ).parts
+            # The plate's boxes are page coordinates: offset each part by the frame's margin
+            # here (a bleeding entry is already at the page's edge), so the later pass that
+            # draws the plan adds nothing.
+            parts.extend(
+                replace(
+                    one,
+                    x_px=one.x_px + (0 if bleed else frame.margin_left_px),
+                    y_px=one.y_px + (0 if bleed else frame.margin_top_px),
+                )
+                for one in poured
             )
     else:
         parts = render(style, block_id, ctx, width, cuts)
@@ -182,14 +195,7 @@ def _page(
             entry=item.entries[0] if item.entries else None,
             desk_id=definition.get("desk_id", ""),
         )
-        primitives.append(
-            primitive.model_copy(
-                update={
-                    "x_px": primitive.x_px + frame.margin_left_px,
-                    "y_px": primitive.y_px + frame.margin_top_px,
-                }
-            )
-        )
+        primitives.append(primitive)
     palette = Palette.model_validate(definition["palette"]) if definition.get("palette") else None
     return Page(
         n=1,
@@ -238,7 +244,14 @@ def compose(name: str, frame_id: str = "") -> tuple[dict[str, Any], str]:
     path = SHOWCASES / f"{name}.json"
     if not path.is_file():
         raise SystemExit(f"showcase: no definition at {path}")
-    definition = json.loads(path.read_text())
+    return compose_definition(json.loads(path.read_text()), frame_id)
+
+
+def compose_definition(
+    definition: dict[str, Any], frame_id: str = ""
+) -> tuple[dict[str, Any], str]:
+    """One showcase definition (in memory) as the bundle: the knob's own entry point."""
+    name = str(definition.get("name", "showcase"))
     style = _style_with(definition)
     base = one_day_edition(definition["base"], directory=CORPUS / "measured", desks=True)
     by_id = {one.item_id: one for one in base.pool}

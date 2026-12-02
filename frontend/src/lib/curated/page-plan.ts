@@ -429,11 +429,12 @@ export function textLines(plan: PagePlan): Array<{
  * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
  */
 export function textTone(primitive: Primitive): Tone {
-  // The house token `chalk` is the paper's own dark ink (#1b221f, the same slot
-  // as `ink` in tokens.json); it is not a light-on-dark escape. A plan that
-  // states chalk has already resolved the ground, so both print as readable ink.
-  // Paper and stock are real palette slots and must stay as stated.
-  if (primitive.tone === "paper" || primitive.tone === "stock")
+  // The plan's stated slot wins. `chalk` is the palette's *light* ink on a page that
+  // resolved a dark ground (page kit §6: "the paper colour on dark stock"), so type over a
+  // cover's art prints chalk — the tone is the composer's decision about the ground, and a
+  // reader that folded it back to `ink` printed a masthead invisibly on the art it named
+  // (cover A, round 3). The house pages state `ink`, so nothing they draw moves.
+  if (primitive.tone === "paper" || primitive.tone === "stock" || primitive.tone === "chalk")
     return primitive.tone;
   if (primitive.tone === "soft") return "soft";
   if (primitive.tone === "accent") return "accent";
@@ -508,6 +509,8 @@ const RULE_TONES = new Set<Tone>([
   "mid",
   "head",
   "stock",
+  // A rule on a dark ground is the palette's light ink (DT1: a cream rule could not be stated).
+  "chalk",
 ]);
 
 export function ruleTone(primitive: Primitive): Tone {
