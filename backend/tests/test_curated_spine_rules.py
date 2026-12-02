@@ -16,6 +16,7 @@ plan's own primitives here, as `_committed` geometry:
 from __future__ import annotations
 
 from collections.abc import Iterator
+from itertools import pairwise
 
 import pytest
 
@@ -76,7 +77,7 @@ def test_cover_air_spends_all_the_spare() -> None:
     bands = sorted({part.y_px for part in parts})
     foot = max(part.y_px + part.height_px for part in parts)
     assert foot == 400, f"the stack stops {400 - foot} px above its foot"
-    gaps = [b - a for a, b in zip(bands, bands[1:])]
+    gaps = [b - a for a, b in pairwise(bands)]
     assert max(gaps) - min(gaps) <= 1, f"the air is uneven: {gaps}"
 
 
@@ -106,9 +107,7 @@ def test_a_night_cover_leaves_no_hole_at_its_foot() -> None:
 
     style = load_style()
     cuts = cuts_for(style)
-    name, plan, pool = next(
-        one for one in real_day_plans() if one[0] == "live-2026-11-28"
-    )
+    name, plan, pool = next(one for one in real_day_plans() if one[0] == "live-2026-11-28")
     facts = {item.item_id: item for item in pool}
     for frame in style.frames:
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id)
