@@ -678,9 +678,13 @@ finish line. They do not change the four parts above.
 - **Watching shows what has come out.** Episodes that aired in the edition's window are
   grouped per show into one band with its range ("Ep 7–9"). A coming-up schedule is not a
   release band; it prints as a quiet strip at the foot of More.
-- **More** is a numbered catalogue on plain paper: grouped by section and source, one
-  figure for the minutes left, Watching rows with whole pictures in size tiers by minutes,
-  titles that wrap and are never cut. No ruled ground, and one way to show minutes.
+- **More** is a numbered catalogue on plain paper, set in type only (owner, 2 December 2026:
+  no thumbnails; a video row is known by its source and running time): grouped by section and
+  source, one figure for the minutes left, titles that wrap and are never cut. It has two parts,
+  each under its own label: the rest of the reads the paper cut ("continues from the paper", with
+  the minutes left) and the stories that did not print ("kept for later"). Its last page ends by
+  design: the closing line sits at the foot and any spare space is stated air. No ruled ground, and
+  one way to show minutes.
 - **The cover** is the arrival: the day's strongest piece from any section, in one of the
   existing cover families, chosen by the material. The day's loudest page may sit in any
   section. A morning may change the paper's shape when that measurably improves its rhythm.
