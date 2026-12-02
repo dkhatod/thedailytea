@@ -148,7 +148,9 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
         for one in rows:
             if one.get("type") == "picture" and one.get("z") == 2:
                 one["z"] = 9
-            walk(one.get("children") or [])  # a layer's cut-out is a child
+            children = one.get("children")
+            if isinstance(children, list):
+                walk(children)  # a layer's cut-out is a child
 
     for entry in swapped["plate"]:
         walk(entry["primitives"])
