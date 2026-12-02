@@ -29,7 +29,7 @@ from app.curated.contracts.picture_crop_rules import (
     mattering,
     subject_trust,
 )
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 
@@ -311,7 +311,10 @@ def whole_fit(
         return None
     if not capacity.px_w or not capacity.px_h:
         return None
-    native = capacity.px_w / capacity.px_h
+    # The picture's own aspect is its CONTENT's, never the file's: a 480x360 still that carries
+    # the 16:9 picture between two bands prints 16:9, and the bars are not picture (YT1).
+    content_w, content_h = content_size(capacity)
+    native = (content_w or capacity.px_w) / (content_h or capacity.px_h)
     if native >= slot.w / slot.h:
         drawn_w, drawn_h = slot.w, max(1, round(slot.w / native))
     else:

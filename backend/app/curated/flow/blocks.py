@@ -17,7 +17,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.page_plan import PrimitiveRole, TextLine
+from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
 from app.curated.contracts.picture_scale import (
     PictureScale,
 )
@@ -236,6 +236,8 @@ class Part:
     the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""
     picture_scale: PictureScale | None = None
     """The scale fact this picture earns, written on the plan so nobody re-measures it."""
+    picture_rendition: PictureRendition | None = None
+    """The rendition this picture was printed from, and the box it had to hold (YT1)."""
     marks_filled: int | None = None
     marks_of: int | None = None
     """A marks part's counts: which episode of its series this is, and how long the series is

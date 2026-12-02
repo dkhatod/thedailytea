@@ -26,9 +26,12 @@ if TYPE_CHECKING:  # a cycle, broken where it is only a name
 from .picture_width import (
     context_picture,
     grow_to,
+    offered,
     picture_scale,
     picture_width,
+    rendition_of,
     shrink_for,
+    smallest_that_holds,
 )
 
 
@@ -58,11 +61,20 @@ def picture_part(
         # box drawn empty is a defect (plan §8.0, the owner's rule).
         return None
     shrink = shrink_for(style, primitive, picture)
-    width = picture_width(style, primitive, ctx, w_px, shrink)
+    # The box is solved against the largest size the picture offers, then the smallest rendition
+    # that holds that box is the one printed (ADR-0116 amendment 01): a 320 px form never caps
+    # the box a page gave the plate, and no page prints a larger file than its box needs.
+    most = offered(picture)
+    width = picture_width(
+        style, primitive, ctx, w_px, shrink_for(style, primitive, most), picture=most
+    )
     if ctx.hold_w_px:
         # The art-led fallback: the crop's own source width is the ceiling, so the
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
+    height = round(width * shrink)
+    picture = smallest_that_holds(picture, (width, height))
+    shrink = shrink_for(style, primitive, picture)
     height = round(width * shrink)
     scale = picture_scale(style, primitive, picture, width, height)
     # A picture that states mattering words no crop of this slot can keep prints its own
@@ -90,6 +102,7 @@ def picture_part(
         anchor=primitive.picture_anchor,
         grow_to_px=grow_to(style, primitive, picture, width, shrink),
         picture_scale=scale,
+        picture_rendition=rendition_of(picture, (width, height)),
     )
 
 

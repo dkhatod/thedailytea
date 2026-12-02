@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+from fractions import Fraction
 from typing import TYPE_CHECKING, Annotated, Literal, cast
 
 from pydantic import Field
@@ -162,6 +163,36 @@ def is_avatar_or_logo(url: str | None) -> bool:
     if author_image(url):
         return True
     return any(label in address for label in AVATAR_OR_LOGO_LABELS)
+
+
+class PictureRendition(CuratedModel):
+    """One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).
+
+    A source that states several files for one picture (`snippet.thumbnails`, a CDN's size
+    ladder) states them here, smallest first, with the pixels the source claims for each. The
+    flow prints the smallest one that holds the box it is given.
+
+    `content_box` is the picture's own rectangle inside a file that carries bars: YouTube's
+    `hqdefault` is 480x360 with the 16:9 frame letterboxed between 45 px bands. A rendition
+    that states none is the picture's own edge (`type_ground.frame_share`).
+    """
+
+    url: str = Field(min_length=1)
+    w_px: Px
+    h_px: Px
+    content_box: Box | None = Field(
+        default=None,
+        description=(
+            "The content's own box inside the file, `(x0, y0, x1, y1)` as shares. None: the "
+            "file's edges are the picture's edges."
+        ),
+    )
+
+    @property
+    def content_px(self) -> tuple[int, int]:
+        """The pixels the picture itself occupies: the content box inside the file."""
+        x0, y0, x1, y1 = self.content_box or (0.0, 0.0, 1.0, 1.0)
+        return max(1, round(self.w_px * (x1 - x0))), max(1, round(self.h_px * (y1 - y0)))
 
 
 class PictureQuietCell(CuratedModel):
@@ -382,6 +413,17 @@ class PictureFacts(CuratedModel):
     palette: PicturePalette | None = None
     colour: HexColour | None = None
     affordance: PictureAffordance
+    #: The sizes the source states for this picture, smallest first (ADR-0116 amendment 01).
+    #: Additive and optional, so no `SCHEMA_VERSION` bump (ADR-0094 amendment 01's rule): a
+    #: payload stored before a source stated its sizes offers the one file it names.
+    renditions: tuple[PictureRendition, ...] = Field(
+        default_factory=tuple,
+        max_length=12,
+        description=(
+            "Every file this picture is offered at, smallest first. Empty: the picture states "
+            "one file and no size ladder."
+        ),
+    )
 
 
 def of(picture: Picture) -> PictureFacts:
@@ -392,6 +434,16 @@ def of(picture: Picture) -> PictureFacts:
 def too_flat(contrast: float | None) -> bool:
     """Whether a measured contrast says the frame is a void."""
     return contrast is not None and contrast < VOID_CONTRAST_AT
+
+
+def aspect_label_of(width: int, height: int) -> str:
+    """A shape as the contract states it: `width:height`, reduced to whole numbers.
+
+    One rule for both layers that must name a shape: the facts builder (from the file it reads)
+    and the flow (from the rendition it prints, ADR-0116 amendment 01).
+    """
+    ratio = Fraction(width, height)
+    return f"{ratio.numerator}:{ratio.denominator}"
 
 
 def data_uri_px(uri: str) -> tuple[int, int] | None:
@@ -545,6 +597,7 @@ def facts_for(
     measured: bool | None = None,
     unmeasured_reason: UnmeasuredReason | None = None,
     min_px: int = MIN_PICTURE_PX,
+    renditions: tuple[PictureRendition, ...] = (),
 ) -> PictureFacts:
     """State one `PictureFacts` from its parts; the measured first failure wins if unset.
 
@@ -570,6 +623,7 @@ def facts_for(
         capacity=facts_capacity,
         palette=palette,
         colour=colour,
+        renditions=renditions,
         affordance=PictureAffordance(
             usable_work_art=found is None,
             refusal=found,

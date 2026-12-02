@@ -231,6 +231,30 @@ async def test_a_feed_video_keeps_everything_the_feed_says(youtube) -> None:
         "width": 480,
         "height": 360,
         "alt": "Thumbnail of OLED iPad Mini is The Most Apple Product They've Ever Appled",
+        "renditions": [
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/mqdefault.jpg",
+                "w_px": 320,
+                "h_px": 180,
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/hqdefault.jpg",
+                "w_px": 480,
+                "h_px": 360,
+                "content_box": [0.0, 0.125, 1.0, 0.875],
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/sddefault.jpg",
+                "w_px": 640,
+                "h_px": 480,
+                "content_box": [0.0, 0.125, 1.0, 0.875],
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/maxresdefault.jpg",
+                "w_px": 1280,
+                "h_px": 720,
+            },
+        ],
     }
     video = payload["video"]
     assert video["source"] == "feed"
@@ -362,6 +386,21 @@ async def test_the_api_fills_in_everything(youtube) -> None:
         {"kind": "paragraph", "text": "Second paragraph wraps."},
     ]
     assert payload["image"]["url"].endswith("maxresdefault.jpg")  # the largest size wins
+    # The API states each size's own pixels in a response already paid for: the flow reads the
+    # ladder, and a 4:3 form says where the 16:9 picture sits inside it (D148).
+    assert payload["image"]["renditions"] == [
+        {
+            "url": "https://i.ytimg.com/vi/vid00000000/hqdefault.jpg",
+            "w_px": 480,
+            "h_px": 360,
+            "content_box": [0.0, 0.125, 1.0, 0.875],
+        },
+        {
+            "url": "https://i.ytimg.com/vi/vid00000000/maxresdefault.jpg",
+            "w_px": 1280,
+            "h_px": 720,
+        },
+    ]
     video = payload["video"]
     assert video["source"] == "api"
     assert video["duration_s"] == 847

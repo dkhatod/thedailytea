@@ -15,10 +15,15 @@ A **video still** is the one picture whose shape the source gets wrong for the
 paper: YouTube's API states `hqdefault.jpg`, which is 480x360 with the 16:9 frame
 letterboxed inside it, so a plate drawn at that ratio carries two black bands.
 The 16:9 forms are built from the video id the payload states
-(`i.ytimg.com/vi/<id>/<form>.jpg`). `mqdefault.jpg` is the form YouTube always
-generates (320x180); `sddefault` and `maxresdefault` are larger and are regularly
-absent, so the builder does not state them. A payload that already states a 16:9
-thumbnail is kept exactly as stated — a derivation never overwrites a fact.
+(`i.ytimg.com/vi/<id>/<form>.jpg`).
+
+A still states its **renditions**: every form YouTube offers for the video, with the pixels the
+source documents for each and the content box a 4:3 form carries, smallest first (ADR-0116
+amendment 01). The flow prints the smallest form whose pixels hold the printed box, so a large
+plate gets `sddefault`/`maxresdefault`, a thumbnail gets `mqdefault`, and a form that is regularly
+absent (`sddefault`, `maxresdefault`) is only asked for when the box needs it. A payload that
+already states a 16:9 thumbnail, or the source's own list of sizes, is kept exactly as stated — a
+derivation never overwrites a fact.
 """
 
 from __future__ import annotations
@@ -47,6 +52,7 @@ from app.curated.contracts.picture_facts import (
     PicturePalette,
     PxSource,
     UnmeasuredReason,
+    aspect_label_of,
     facts_for,
     is_avatar_or_logo,
     of,
@@ -75,82 +81,22 @@ from .picture_crop import crop_of as crop_of
 from .picture_crop import safe_crop as safe_crop
 from .picture_crop import subject_trust as subject_trust
 
+# The sizes a picture is offered at are one responsibility and live in their own module; a caller
+# that has always imported them here keeps its path (`services/picture_sizes.py`).
+from .renditions import ASK_WIDTH_PX as ASK_WIDTH_PX
+from .renditions import MAX_FORM_PROBES as MAX_FORM_PROBES
+from .renditions import STILL_FORM, STILL_PX, STILL_SITE, stated_renditions, still_renditions
+from .renditions import ask_for_width as ask_for_width
+from .renditions import larger_forms as larger_forms
+
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
-
-#: YouTube's still for a video, in the 16:9 form it always generates.
-_SITE = "https://i.ytimg.com/vi"
-_STILL = "mqdefault.jpg"
-_STILL_PX = (320, 180)
-
-#: The ratio a still is drawn at, and the one the API's own default states.
-SIXTEEN_BY_NINE = Fraction(16, 9)
 
 #: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
 _SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
 
-#: YouTube's still forms on the host the API states, largest first (`maxresdefault` is 1280x720
-#: and `sddefault` 640x480, both 16:9-in-4:3; `mqdefault` is the 320x180 form we keep today).
-_YT_STILL = re.compile(
-    r"^(?P<base>https?://[^/]*ytimg\.com/vi/[^/]+)/(?P<form>[a-z]+default\.jpg)$"
-)
-_YT_STILL_FORMS = ("maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg", "mqdefault.jpg")
-
-#: A CDN's width directive, which the source reads as a request for a size: `…,w_50`, `?w=480`.
-#: Only the LAST directive decides the copy the CDN returns (a transform chain applies in order),
-#: so a rewrite touches that one and nothing else.
-_WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])(?P<key>[?&,](?:w|width)[_=])(?P<width>\d{1,5})(?![0-9])")
-
-#: The width a rewrite asks for: the paper's widest column, so no page ever upscales a picture.
-ASK_WIDTH_PX = 1600
-
-#: How many larger addresses one picture may cost a range read each (#2's bounded probe).
-MAX_FORM_PROBES = 2
-
-
-def ask_for_width(url: str | None, want_px: int = ASK_WIDTH_PX) -> str | None:
-    """The same address asking its CDN for a larger copy, or `None` when it states no size.
-
-    CNN's lead on heavy-14 is stated **50x50** (`…ps2560x1440.jpg?…c_thumb,g_face,w_50`) while the
-    address itself names a 2 560 px original. The source's own directive is the request: raise the
-    last width it states and let the file answer. Nothing is invented: a picture whose address
-    carries no directive keeps the one address it was given.
-    """
-    if not isinstance(url, str) or not url.strip():
-        return None
-    matches = list(_WIDTH_DIRECTIVE.finditer(url))
-    if not matches:
-        return None
-    last = matches[-1]
-    stated = int(last.group("width"))
-    if stated >= want_px:
-        return None
-    return url[: last.start("width")] + str(want_px) + url[last.end("width") :]
-
-
-def larger_forms(url: str | None) -> tuple[str, ...]:
-    """The addresses the same source offers at a larger size, most promising first.
-
-    Three families, each named by the address itself: YouTube's still forms on a `ytimg.com` video
-    id, AniList's `cover/large` beside its `cover/medium`, and a CDN width directive the source
-    will honour when asked for a bigger copy. A family absent from the address states nothing, so
-    no address is invented and a probe is a measurement, not a guess.
-    """
-    if not isinstance(url, str) or not url.strip():
-        return ()
-    forms: list[str] = []
-    still = _YT_STILL.match(url)
-    if still is not None:
-        held = still.group("form")
-        # Only the forms larger than the one we hold: asking for a smaller copy is not an upgrade.
-        larger = _YT_STILL_FORMS[: _YT_STILL_FORMS.index(held)] if held in _YT_STILL_FORMS else ()
-        forms = [f"{still.group('base')}/{form}" for form in larger]
-    elif "/cover/medium/" in url:
-        forms = [url.replace("/cover/medium/", "/cover/large/")]
-    wider = ask_for_width(url)
-    if wider is not None and wider != url:
-        forms.append(wider)
-    return tuple(forms)
+#: The ratio a still is drawn at, and the one the API's own default states.
+SIXTEEN_BY_NINE = Fraction(16, 9)
 
 
 def shape(picture: Picture) -> PictureShape:
@@ -357,8 +303,7 @@ def _photograph_key(address: str | None) -> str:
 
 def aspect_of(width: int, height: int) -> str:
     """A shape as the contract states it: `width:height`, reduced to whole numbers."""
-    ratio = Fraction(width, height)
-    return f"{ratio.numerator}:{ratio.denominator}"
+    return aspect_label_of(width, height)
 
 
 def size_in_url(url: str | None) -> tuple[int, int] | None:
@@ -418,6 +363,7 @@ def sized(
     unmeasured_reason: Any = None,
     px_source: Any = None,
     best_form: Any = None,
+    renditions: Any = None,
     frame: Any = None,
     bars: Any = None,
     caption: Any = None,
@@ -475,11 +421,14 @@ def sized(
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
 
     facts = _stored_facts(picture_facts) if use_facts else None
+    ladder = stated_renditions(renditions)
     if facts is not None:
         capacity = facts.capacity
         if capacity.shape is None:
             capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
             facts = facts.model_copy(update={"capacity": capacity})
+        if ladder:
+            facts = facts.model_copy(update={"renditions": ladder})
         stated_kind = _kind_word(kind)
         return Picture(
             kind=stated_kind or kind_of(url=url, capacity=capacity),
@@ -541,6 +490,7 @@ def sized(
         colour=tint,
         missing=missing is True,
         unmeasured_reason=_unmeasured_reason(unmeasured_reason),
+        renditions=ladder,
     )
     return Picture(
         kind=_kind_word(kind) or kind_of(url=url, capacity=capacity),
@@ -591,6 +541,7 @@ def lead_picture(payload: Any) -> Picture | None:
         unmeasured_reason=image.get("unmeasured_reason"),
         px_source=image.get("px_source"),
         best_form=image.get("best_form"),
+        renditions=image.get("renditions"),
         frame=image.get("frame"),
         bars=image.get("bars"),
         caption=image.get("caption"),
@@ -603,25 +554,36 @@ def lead_picture(payload: Any) -> Picture | None:
 
 
 def video_still(payload: Any, video: Any) -> Picture | None:
-    """A video's still, in the 16:9 form the paper can draw.
+    """A video's still, with every size YouTube offers for it.
 
-    `payload.image` is the API's `hqdefault` (480x360, letterboxed). It is kept
-    when it is already 16:9 and rebuilt from the video id when it is not.
+    `payload.image` is usually the API's `hqdefault` (480x360, letterboxed). It is kept when it is
+    already 16:9 and rebuilt from the video id when it is not, so the picture the page holds is
+    always the 16:9 shape. Either way its `renditions` state every form the source offers, so the
+    flow prints the smallest one whose pixels hold the box it is given (ADR-0116 amendment 01):
+    a source's own list (the plugin writes the API's `snippet.thumbnails`) wins, and a still that
+    states none keeps the four documented forms at the video id its address already names.
     """
     image = lead_picture(payload)
+    stated = image.facts.renditions if image is not None else ()
     if image is not None and _is_sixteen_by_nine(image):
-        return image.model_copy(update={"kind": "video still"})
+        return image.model_copy(
+            update={
+                "kind": "video still",
+                "facts": image.facts.model_copy(
+                    update={"renditions": stated or still_renditions(image.url)}
+                ),
+            }
+        )
     video_id = _text(video.get("id")) if isinstance(video, dict) else None
     if video_id is None:
         return image.model_copy(update={"kind": "video still"}) if image is not None else None
-    width, height = _STILL_PX
-    # The derived form has no payload of its own, so its shape carries no measurement: it is
-    # framed as whole, which a 16:9 still drawn at its own aspect satisfies.
+    width, height = STILL_PX
     return sized(
         kind="video still",
-        url=f"{_SITE}/{video_id}/{_STILL}",
+        url=f"{STILL_SITE}/{video_id}/{STILL_FORM}",
         width=width,
         height=height,
+        renditions=stated or still_renditions(image.url if image is not None else None),
     )
 
 

@@ -11,7 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
+from app.curated.contracts.picture_facts import PictureRendition, aspect_label_of, of, shape_of
 from app.curated.contracts.picture_scale import (
     PictureScale,
     allowed_limit,
@@ -105,6 +106,8 @@ def picture_width(
     ctx: BlockContext,
     w_px: int,
     shrink: float | None = None,
+    *,
+    picture: Picture | None = None,
 ) -> int:
     """A picture's drawn width: its slot, its limits, the scale and its pixel truth.
 
@@ -112,8 +115,12 @@ def picture_width(
     edition's scale, and clamped to the slot again (page kit §5a, §7.1). A detail's own
     pixels are its ceiling; a ground's ceiling comes from the style and its named treatment.
     Zero when nothing fills it.
+
+    `picture` is the picture whose pixels bound the width, when the caller holds one: a plate
+    asks for the width the biggest rendition it is offered can hold, then chooses among them
+    (`smallest_that_holds`), so the smallest form's pixels never cap the box (YT1).
     """
-    picture = context_picture(ctx)
+    picture = picture or context_picture(ctx)
     if picture is None:
         return 0
     if ctx.picture_span_px:
@@ -154,10 +161,88 @@ def aspect_of(style: Style, picture: Picture) -> str:
     the style does not describe takes the row for an unstated picture. The engine never
     refuses a real day for an unsized picture (28 of 120 in the corpus have no size).
     """
-    stated = of(picture).capacity.aspect_label
-    if stated is None and of(picture).capacity.px_w and of(picture).capacity.px_h:
-        stated = f"{of(picture).capacity.px_w}:{of(picture).capacity.px_h}"
+    capacity = of(picture).capacity
+    stated = capacity.aspect_label
+    if stated is None and capacity.px_w is not None and capacity.px_h is not None:
+        stated = f"{capacity.px_w}:{capacity.px_h}"
     return style.aspect_for(picture.kind, stated)
+
+
+def offered(picture: Picture) -> Picture:
+    """The picture at the largest pixels it is offered at: the box a plate may fill.
+
+    A picture that states renditions holds several files of one shot. The slot's width must be
+    solved against the biggest, else the smallest form's pixels cap the box and the chooser can
+    never pick a larger form — the 320 px still that printed at 320 px on every page (YT1).
+    """
+    renditions = of(picture).renditions
+    if len(renditions) < 2:
+        return picture
+    return stated_at(picture, max(renditions, key=lambda one: one.w_px * one.h_px))
+
+
+def smallest_that_holds(picture: Picture, box: tuple[int, int]) -> Picture:
+    """The picture at the smallest rendition whose own pixels hold the box (D148, YT1).
+
+    A rendition holds the box when its content's pixels are at least the box's, both directions:
+    a letterboxed form is measured inside its content box, so its bars are never counted as
+    picture. A picture that offers no rendition, or none large enough, keeps the picture it is;
+    the scale fact then states the enlargement the page spends, and the page never silently
+    prints a smaller file than the box it drew.
+    """
+    renditions = of(picture).renditions
+    if not renditions:
+        return picture
+    width, height = box
+    ordered = sorted(renditions, key=lambda one: one.w_px * one.h_px)
+    chosen = next((one for one in ordered if _holds(one, width, height)), ordered[-1])
+    return stated_at(picture, chosen)
+
+
+def _holds(rendition: PictureRendition, width: int, height: int) -> bool:
+    """Whether a rendition's own content pixels hold a box, both directions."""
+    content_w, content_h = rendition.content_px
+    return content_w >= width and content_h >= height
+
+
+def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
+    """The same picture restated at one rendition: its file, its pixels and its content box.
+
+    The content box becomes the picture's own `frame`, which `type_ground.frame_share` already
+    reads (ADR-0116's pillarbox rule), and the aspect the page draws is the content's, so a 4:3
+    file prints its 16:9 picture and the reader's `cover` crop takes the bars.
+    """
+    facts = of(picture)
+    capacity = facts.capacity.model_copy(
+        update={
+            "px_w": rendition.w_px,
+            "px_h": rendition.h_px,
+            "frame": rendition.content_box,
+            "bars": "letter" if rendition.content_box is not None else None,
+            "aspect_label": aspect_label_of(*rendition.content_px),
+        }
+    )
+    capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
+    return picture.model_copy(
+        update={
+            "url": rendition.url,
+            "facts": facts.model_copy(update={"capacity": capacity}),
+        }
+    )
+
+
+def rendition_of(picture: Picture, box: tuple[int, int]) -> PrintedRendition | None:
+    """The plan's statement of the size this picture prints at, and the box it had to hold.
+
+    None when the picture offers no size ladder: a plan stored before a picture stated its
+    renditions says nothing new, so the plan's bytes do not change for it (YT1).
+    """
+    for one in of(picture).renditions:
+        if one.url == picture.url:
+            return PrintedRendition(
+                w_px=one.w_px, h_px=one.h_px, box_px=box, content_box=one.content_box
+            )
+    return None
 
 
 def _shrink(aspect: str | None) -> float:

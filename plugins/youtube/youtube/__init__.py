@@ -81,6 +81,16 @@ _EXTERNAL_ID = re.compile(rf'"externalId":"({_CHANNEL_ID})"')
 _DURATION = re.compile(r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+)S)?)?$")
 _LIVE = {"none": "none", "upcoming": "upcoming", "live": "live"}
 _THUMB_ORDER = ("maxres", "standard", "high", "medium", "default")
+
+#: Every still size YouTube documents for a video, smallest first: the form's name and the pixels
+#: YouTube publishes for it. A 4:3 form carries the 16:9 picture letterboxed inside it (45 px of
+#: bar at each edge of a 360-high file), which `content_box` states as frame shares.
+STILL_FORMS: tuple[tuple[str, int, int, tuple[float, float, float, float] | None], ...] = (
+    ("mqdefault.jpg", 320, 180, None),
+    ("hqdefault.jpg", 480, 360, (0.0, 0.125, 1.0, 0.875)),
+    ("sddefault.jpg", 640, 480, (0.0, 0.125, 1.0, 0.875)),
+    ("maxresdefault.jpg", 1280, 720, None),
+)
 #: The length YouTube's own player response states, in seconds. Read from the page, not an API.
 _LENGTH_SECONDS = re.compile(r'"lengthSeconds":"(\d{1,6})"')
 
@@ -747,7 +757,11 @@ def video_item(record: dict) -> Item:
         payload["source_name"] = record["channel_title"]
     thumb = best_thumbnail(record["thumbnails"])
     if thumb is not None:
-        payload["image"] = {**thumb, "alt": f"Thumbnail of {title}"}
+        payload["image"] = {
+            **thumb,
+            "alt": f"Thumbnail of {title}",
+            "renditions": still_renditions(record["thumbnails"], str(thumb["url"])),
+        }
     video = {k: v for k, v in record.items() if k not in ("title", "description", "published_at")}
     if video.get("duration_s") is None:
         # A length nobody read is **absent**, not zero and not `null`: the row prints without it,
@@ -780,6 +794,51 @@ def best_thumbnail(thumbnails: dict) -> dict[str, object] | None:
         if isinstance(thumb, dict) and thumb.get("url"):
             return {k: thumb[k] for k in ("url", "width", "height") if thumb.get(k) is not None}
     return None
+
+
+def still_renditions(thumbnails: dict, url: str) -> list[dict[str, object]]:
+    """Every size this video's still is offered at, smallest first (ADR-0116 amendment 01).
+
+    The API's `snippet.thumbnails` is the source's own list of sizes with the pixels YouTube
+    states for each, in a response already paid for: it costs no extra request, and a size it
+    omits is one YouTube does not offer. The public feed states one size (480x360), so the four
+    forms YouTube documents are stated from the video id the feed already carries: a player asks
+    `i.ytimg.com/vi/<id>/<form>.jpg`. `maxresdefault` is only generated for a video uploaded in
+    HD, so the flow asks for it only when a box needs it, and a form that is absent is the warm
+    step's report, never a smaller file printed in its place.
+    """
+    stated = [
+        one
+        for one in thumbnails.values()
+        if isinstance(one, dict) and str(one.get("url", "")).startswith("https://")
+    ]
+    if len(stated) > 1:
+        return sorted((_rendition(one) for one in stated), key=_rendition_width)
+    base = url.rsplit("/", 1)[0]
+    return [
+        {
+            "url": f"{base}/{name}",
+            "w_px": width,
+            "h_px": height,
+            **({"content_box": list(box)} if box is not None else {}),
+        }
+        for name, width, height, box in STILL_FORMS
+    ]
+
+
+def _rendition_width(one: dict[str, object]) -> int:
+    """A rendition's width, for the smallest-first order the contract states."""
+    return int(str(one["w_px"]))
+
+
+def _rendition(thumb: dict) -> dict[str, object]:
+    """One stated thumbnail as a rendition: its url, its pixels and the box a 4:3 file carries."""
+    width = _int(thumb.get("width")) or 0
+    height = _int(thumb.get("height")) or 0
+    one: dict[str, object] = {"url": thumb.get("url"), "w_px": width, "h_px": height}
+    if width and height and abs(width / height - 4 / 3) < 0.01:
+        one["content_box"] = [0.0, 0.125, 1.0, 0.875]
+    return one
 
 
 # --- Small parsers --------------------------------------------------------------------

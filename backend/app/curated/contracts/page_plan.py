@@ -30,6 +30,7 @@ from .common import (
 from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
 from .page_roles import PageRole  # generated from page_roles.json
+from .picture_facts import Box as FrameBox
 from .picture_scale import PictureScale
 from .score import EditionScore
 
@@ -172,6 +173,28 @@ class EndMark(CuratedModel):
     tone: Tone = "accent"
 
 
+class PictureRendition(CuratedModel):
+    """The size of the file a page prints, and the box it was chosen for (ADR-0116 amendment 01).
+
+    The plan's own statement, next to `src`: a critic reads what the page spent without
+    measuring the source, and the box is the one the choice was made for, which a later
+    layout change does not rewrite.
+    """
+
+    w_px: Px
+    h_px: Px
+    box_px: tuple[Px, Px] = Field(
+        description="The printed box's `(w, h)` in page pixels: the size the file had to hold."
+    )
+    content_box: FrameBox | None = Field(
+        default=None,
+        description=(
+            "The picture's own box inside the file, `(x0, y0, x1, y1)` as shares, when the "
+            "chosen form carries bars."
+        ),
+    )
+
+
 class Primitive(CuratedModel):
     """One positioned thing on a page. The reader draws it and measures nothing."""
 
@@ -309,6 +332,14 @@ class Primitive(CuratedModel):
         description=(
             "Drawn px ÷ native px, with its CSS basis and fit mode, written by flow. A "
             "reader and a critic never measure the source; they read this fact (amendment 17)."
+        ),
+    )
+    picture_rendition: PictureRendition | None = Field(
+        default=None,
+        description=(
+            "The size of the file this page prints, and the box it was chosen for (ADR-0116 "
+            "amendment 01): the smallest rendition whose pixels hold the box. None on a plan "
+            "stored before a picture stated its sizes."
         ),
     )
     anchor: Literal["top", "fill"] = Field(
