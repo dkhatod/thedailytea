@@ -472,7 +472,12 @@ def _desk_forms(
                 target = out[own[-1]]
                 out[own[-1]] = target.model_copy(
                     update={
-                        "primitives": list(drawn.primitives),
+                        # The page is the wall's own: another section's rows do not stay on it,
+                        # only the furniture every page carries (its folio, its running head).
+                        "primitives": [
+                            *(one for one in target.primitives if one.role in FURNITURE),
+                            *drawn.primitives,
+                        ],
                         "stock": record.stock or target.stock,
                         "palette": palette,
                         "desk": desk.desk_id,
