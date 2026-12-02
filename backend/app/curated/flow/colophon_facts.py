@@ -265,6 +265,20 @@ def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
     )
 
 
+def pictures_printed(pages: Sequence[Any]) -> int:
+    """The pictures the paper printed: every picture and ground a page draws, once each.
+
+    A count the record prints, measured here so the page never counts its own words (the
+    picture the strip is drawn with is a `data:` address and is not one of the paper's).
+    """
+    return sum(
+        1
+        for page in pages
+        for one in page.primitives
+        if one.type == "picture" and one.role in ("picture", "ground")
+    )
+
+
 def _silent_note(style: Style, inks: Sequence[ColophonInk]) -> str:
     """Why the pages that kept the house ink kept it, as one measured sentence.
 
