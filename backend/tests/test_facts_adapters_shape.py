@@ -51,11 +51,18 @@ def test_anilist_trending_keeps_its_fetch_order_as_a_ranking() -> None:
     assert (facts.ordinal, facts.of) == (3, 25)
 
 
-def test_a_trending_item_the_plugin_did_not_rank_stays_a_story() -> None:
+def test_a_card_with_nothing_aired_is_a_listing() -> None:
+    """ADR-0110 §3: the adapter states the shape of a card with nothing aired.
+
+    Restated from "stays a story" (gate 23): ADR-0110 §3 landed after this test and
+    made the adapter's own word the shape — a show card with no episode and no stated
+    ranking is a listing, so `facts/build.py::_length` states no reading minutes for it.
+    """
     facts = build_facts(
         version("anilist", {"title": "A manga", "url": "https://anilist.co/manga/1"})
     )
-    assert facts.shape == "story" and facts.ordinal is None
+    assert facts.shape == "listing" and facts.ordinal is None
+    assert facts.length is None, "a listing is not a piece to read (ADR-0110 §3)"
 
 
 def test_an_ordinal_of_the_wrong_type_states_no_ordinal() -> None:
@@ -70,7 +77,9 @@ def test_an_ordinal_of_the_wrong_type_states_no_ordinal() -> None:
             },
         )
     )
-    assert facts.shape == "story" and facts.ordinal is None
+    # A ranking without an ordinal is no ranking, and the card's own fallback then applies:
+    # nothing aired is a listing (ADR-0110 §3). The drifted type states no ordinal.
+    assert facts.shape == "listing" and facts.ordinal is None
 
 
 # --- YouTube: the values the Data form will print ---------------------------------------
