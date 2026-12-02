@@ -148,7 +148,8 @@ def _page(
     if definition.get("plate"):
         parts = []
         for entry in definition["plate"]:
-            box = tuple(entry["box"])
+            stated = entry["box"]
+            box = tuple(stated[frame.frame_id] if isinstance(stated, dict) else stated)
             parts.extend(
                 render_primitives(
                     style,
@@ -234,7 +235,7 @@ def _plan(style: Style, frame: Any, page: Page) -> PagePlan:
     )
 
 
-def compose(name: str) -> tuple[dict[str, Any], str]:
+def compose(name: str, frame_id: str = "") -> tuple[dict[str, Any], str]:
     """One showcase as the bundle the reader's dev route reads."""
     path = SHOWCASES / f"{name}.json"
     if not path.is_file():
@@ -246,7 +247,8 @@ def compose(name: str) -> tuple[dict[str, Any], str]:
     item = _item(definition, base.pool)
     by_id[item.item_id] = item
     direction = _direction(style, base.plan, by_id)
-    frame = next(one for one in style.frames if one.frame_id == definition.get("frame", "a4"))
+    wanted = frame_id or definition.get("frame", "a4")
+    frame = next(one for one in style.frames if one.frame_id == wanted)
     cuts = cuts_for(style)
     page = _page(definition, style, item, direction, frame, cuts)
     plan = _plan(style, frame, page)
@@ -322,13 +324,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="output directory")
     parser.add_argument("--port", type=int, default=0, help="the dev server's port")
     args = parser.parse_args(argv)
-    bundle, day = compose(args.showcase)
-    plan = bundle["frames"][0]["plan"]["pages"][0]
-    print(
-        f"showcase {args.showcase}: {len(plan['primitives'])} primitives,"
-        f" box {plan.get('role')}, severity {len(plan.get('reasons') or [])}"
-    )
-    return shoot(bundle, day, out=Path(args.out), frames=args.frames, port=args.port)
+    failures = 0
+    for frame in [one.strip() for one in args.frames.split(",") if one.strip()]:
+        bundle, day = compose(args.showcase, frame)
+        plan = bundle["frames"][0]["plan"]["pages"][0]
+        print(
+            f"showcase {args.showcase} [{frame}]: {len(plan['primitives'])} primitives,"
+            f" role {plan.get('role')}, finding {bool(plan.get('finding'))}"
+        )
+        failures += shoot(bundle, day, out=Path(args.out), frames=frame, port=args.port or free_port())
+    return failures
 
 
 if __name__ == "__main__":
