@@ -280,3 +280,110 @@ def test_the_band_names_its_channel_under_each_frame() -> None:
             if one.y_px >= picture.y_px + picture.h_px and one.x_px < picture.x_px + picture.w_px
         ]
         assert below, f"the band frame at {picture.x_px},{picture.y_px} names no channel"
+
+
+def _ink_overlaps(page: Page) -> list[tuple[str, str]]:
+    """The pairs of a wall's pictures and words that print over one another (2 px tolerance).
+
+    One geometry helper, the critic's own: `Box.overlap_px` is what `space.overlap` judges a page
+    with, so a lane's control and the paper's critic cannot disagree about what an overlap is. A
+    screen's caption is not an overlap: the wall places it *under* the picture, and the reader lays
+    the words in that box.
+    """
+    from app.curated.critic.geometry import Box
+
+    def as_box(one: Primitive) -> Box:
+        return Box(one.x_px, one.y_px, one.w_px, one.h_px)
+
+    ink = [one for one in page.primitives if one.type in ("picture", "text") and one.w_px > 0]
+    found: list[tuple[str, str]] = []
+    for index, one in enumerate(ink):
+        for other in ink[index + 1 :]:
+            if one.item_id and one.item_id == other.item_id:
+                continue
+            x_px, y_px = as_box(one).overlap_px(as_box(other))
+            if x_px > 2 and y_px > 2:
+                found.append((str(one.group_id or one.type), str(other.group_id or other.type)))
+    return found
+
+
+def test_the_band_never_prints_over_the_row_above_it() -> None:
+    """A wall's band starts below the lowest screen and caption the sheet seated.
+
+    The positive control is the page; the negative control proves the checker can see an overlap
+    at all (a control that always passes measures nothing). The band sat on the sheet's summed
+    height once, and on the 1 Dec size_floor 0.25 shot it printed over the last row's pictures and
+    captions: two frames were hidden and two captions unreadable.
+    """
+    from app.curated.contracts.page_plan import Primitive as Ink
+
+    tape = _laddered(16, minutes=[61, 45, 29, 28, 14, 12, 12, 11, 10, 9, 8, 2, 2, 1, 1, 1])
+    page = _wall_page(_paper(tape, desks=(FORM_DESK,)))
+    assert not _ink_overlaps(page), f"the wall's ink overlaps: {_ink_overlaps(page)}"
+
+    # The negative control: two boxes the checker must report.
+    over = Page(
+        n=1,
+        role="body",
+        slack_px=0,
+        primitives=[
+            Ink(type="picture", role="picture", x_px=0, y_px=0, w_px=100, h_px=100),
+            Ink(type="picture", role="picture", x_px=10, y_px=10, w_px=100, h_px=100),
+        ],
+    )
+    assert _ink_overlaps(over), "the overlap checker cannot see two boxes printed over each other"
+
+
+def test_the_wall_states_one_total_of_the_screen_s_own_time() -> None:
+    """The head's total counts every screen the page prints, in one unambiguous word.
+
+    Two frames of one night print the same screens, so the same total. The head used to sum only
+    the seated screens and to print a clock's colon (`3:04` beside a screen's `1:53`), so 1 Dec
+    read `11 screens · 3:04` on A4 and `11 screens · 2:59` on the phone: the band's minutes were
+    missing, and the colon claimed seconds no source stated.
+    """
+    tape = _laddered(11, minutes=[61, 45, 29, 28, 14, 12, 12, 2, 2, 1, 1])
+    paper = _paper(tape, desks=(FORM_DESK,))
+    page = _wall_page(paper)
+    printed = {one.item_id for one in _screens(page) if one.item_id}
+    head = next(
+        line.text
+        for one in _wall_page(paper).primitives
+        if one.type == "text"
+        for line in one.lines
+        if "to watch" in line.text
+    )
+    assert ":" not in head.split("·")[-1], f"the total prints a clock's colon: {head!r}"
+    assert "h" in head or "min" in head, f"the total states no unit: {head!r}"
+    # The total is the screens the page prints, not the desk's tape: the feature's own item is
+    # the feature page's, and a head that added it would claim a screen the wall does not hold.
+    total = sum(one.length.value for one in tape if one.item_id in printed)
+    hours, rest = divmod(total, 60)
+    want = f"{hours} h {rest:02d} min" if hours else f"{rest} min"
+    assert want in head, f"the head prints {head!r}, not the tape's own total {want!r}"
+
+
+def test_the_wall_s_words_print_at_the_sizes_its_rows_declare() -> None:
+    """No page solves a fit by setting a word smaller than the style states.
+
+    The sizes are the style's type rows (`screen-meta`, `screen-timecode`, `wall-head`,
+    `screen-title`) and the paper's own read floor (`space.read_floor_px`). This is the control
+    that the page reads those rows instead of keeping numbers, and that a caption which cannot
+    fit steps down to the floor and no further.
+    """
+    style = walled_style(FORM_DESK)
+    tape = _laddered(11, minutes=[61, 45, 29, 28, 14, 12, 12, 2, 2, 1, 1])
+    page = _wall_page(_paper(tape, desks=(FORM_DESK,)))
+    words = [one for one in page.primitives if one.type == "text"]
+    assert words, "the wall printed no words"
+    floor = int(style.space.read_floor_px) if hasattr(style, "space") else 11
+    for one in words:
+        assert one.size_px is not None and one.size_px >= floor, (
+            f"a word prints at {one.size_px} px, under the paper's {floor} px read floor"
+        )
+    meta = int(style.types["screen-meta"].size_px or 0)
+    channels = [one for one in words if (one.group_id or "").startswith("wall:")]
+    assert any(one.size_px == meta for one in channels), (
+        f"no channel line prints at the style's screen-meta row ({meta} px): "
+        f"{sorted({one.size_px for one in channels})}"
+    )

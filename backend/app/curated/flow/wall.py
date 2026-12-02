@@ -37,7 +37,7 @@ from app.curated.contracts.picture_facts import PictureCapacity, of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
-from .film_words import weight_word
+from .film_words import total_word, weight_word
 from .form_primitives import _text
 from .pick_and_crop import whole_fit
 from .picture_width import offered
@@ -150,18 +150,6 @@ def _ceiling(spec: WallSpec, item: ItemFacts) -> float:
     return float(height) * spec.max_factor if height else 1e6
 
 
-def _total_word(minutes: float) -> str:
-    """The sheet's total as one word: hours and minutes, `3:04`, summed from the desk's weights.
-
-    This is the only time this page adds up — the total of what the wall shows — so it is the
-    sheet's own word and not a stated running time (`film_words.fact_line_short` prints those,
-    and a screen's corner reads it). A total of minutes has no seconds to claim.
-    """
-    whole = int(minutes)
-    hours, rest = divmod(whole, 60)
-    return f"{hours}:{rest:02d}" if hours else f"{rest}:00"
-
-
 def _strip(
     style: Style,
     items: Sequence[ItemFacts],
@@ -172,7 +160,7 @@ def _strip(
     height_px: int,
     spec: WallSpec,
     reason: list[Reason],
-) -> tuple[list[Primitive], int]:
+) -> tuple[list[Primitive], int, float]:
     """The short-clips strip: the screens the sheet had no room for, one frame each.
 
     A wall that cannot seat every clip of the night does not lose them: they run as a strip
@@ -182,7 +170,7 @@ def _strip(
     x, _y, width, height = box
     out: list[Primitive] = []
     if not items or top + height_px > box[1] + height:
-        return out, 0
+        return out, 0, 0.0
     aspects = []
     for item in items:
         still = still_of(item, margin=spec.envelope_margin)
@@ -198,6 +186,7 @@ def _strip(
     size = max(1, min(height_px - foot, int((width - 2 * len(items)) / total_aspect)))
     cursor = x
     shown = 0
+    minutes = 0.0
     for item, aspect in zip(items, aspects, strict=True):
         frame_w = max(1, round(size * aspect))
         if cursor + frame_w > x + width:
@@ -216,8 +205,8 @@ def _strip(
                     x=0,
                     y=0,
                     w=frame_w - 6,
-                    h=12,
-                    size=9,
+                    h=size_of(style, spec.timecode_type, fallback="row-meta") + 2,
+                    size=size_of(style, spec.timecode_type, fallback="row-meta") or 11,
                     cut=cut_of(style, spec.meta_type, fallback="row-meta"),
                     tone="paper",
                     align="right",
@@ -254,6 +243,7 @@ def _strip(
             )
         cursor += frame_w + 2
         shown += 1
+        minutes += weight_of(item, spec.weight)
     hidden = len(items) - shown
     reason.append(
         Reason(
@@ -262,7 +252,7 @@ def _strip(
             params={"frames": shown, "unshown": hidden, "px": size},
         )
     )
-    return out, shown
+    return out, shown, minutes
 
 
 def channel_numbers(items: Sequence[ItemFacts]) -> dict[str, int]:
@@ -301,7 +291,7 @@ def _head(
     x, y, width, _height = box
     size = size_of(style, spec.head_type, fallback="label") or 10
     lines = int(share[0])
-    total = _total_word(minutes)
+    total = total_word(minutes)
     words = style.labels.get("wall.head", "{screens} screens · {total} to watch").format(
         screens=screens, total=total
     )
@@ -438,7 +428,10 @@ def wall(
         for cell_index in order:
             if cell_index in taken:
                 continue
-            if still is None or survives(frames[cell_index], still, spec.envelope_tolerance):
+            cell = frames[cell_index]
+            if cell is None:
+                continue
+            if still is None or survives(cell, still, spec.envelope_tolerance):
                 assignment[index] = cell_index
                 taken.add(cell_index)
                 if cell_index != index:
@@ -491,12 +484,18 @@ def wall(
     # short-clips strip under it, at the strip's own floor, so no clip of the night vanishes.
     # The band at the foot prints the screens a full row could not hold, at the height the sheet
     # and the band chose together (`_board`), so the page fills its measure and no screen is
-    # stretched across the width to meet a margin. `spec.strip_px` is the band's floor.
-    strip_top = box[1] + used + HAIRLINE_GAP_PX
+    # stretched across the width to meet a margin. Its top is measured from the lowest frame the
+    # sheet seated, not from the sheet's own height: a band placed on a summed height overlapped
+    # the last row's pictures and captions on the 1 Dec wall (found on the size_floor 0.25 shot).
+    seated_bottom = max(
+        (one[1] + one[3] for one in frames if one is not None),
+        default=box[1] - spec.caption_px,
+    )
+    strip_top = seated_bottom + spec.caption_px + HAIRLINE_GAP_PX
     # The band's height is the one the sheet chose, its stated floor, and never more room than the
     # page has left: a band the page cannot hold is no band (`wall.overflow` states the screens).
     strip_room = max(0, min(max(spec.strip_px, band_h), box[1] + box[3] - strip_top))
-    band, band_shown = _strip(
+    band, band_shown, band_minutes = _strip(
         style,
         strip_items,
         channels=channels,
@@ -561,7 +560,7 @@ def wall(
         (box[0], box[1] - head_px + shift, box[2], box[3]),
         spec=spec,
         screens=len(placed) + band_shown,
-        minutes=sum(weight_of(facts[one], spec.weight) for one in placed),
+        minutes=sum(weight_of(facts[one], spec.weight) for one in placed) + band_minutes,
         share=share,
         reason=reasons,
     )

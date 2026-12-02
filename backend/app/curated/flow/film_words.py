@@ -72,6 +72,21 @@ def _measure(item: ItemFacts, path: str) -> float | None:
     return value if value else None
 
 
+def total_word(minutes: float) -> str:
+    """A running total in words a reader cannot misread: `3 h 04 min`, `59 min`, `2 h`.
+
+    A wall's head adds up what its screens ask of the reader, and a sum has no source second to
+    claim, so it never prints a clock's colon (`3:04` beside a screen's `1:53` reads as three
+    minutes four seconds). Hours and minutes are spelled where they are, and a whole hour prints
+    no `00 min`.
+    """
+    whole = max(0, int(minutes))
+    hours, rest = divmod(whole, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h" if not rest else f"{hours} h {rest:02d} min"
+
+
 def _frame_width(item: ItemFacts, want: int) -> int:
     """The width a frame may draw: the cell, or the still's own pixels when they are smaller."""
     capacity = of(item.picture).capacity if item.picture is not None else None

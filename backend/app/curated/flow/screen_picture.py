@@ -129,7 +129,7 @@ def at(
         y=box.y,
         w=box.w,
         h=box.h,
-        src=written.url,
+        src=written.url or picture.url or "",
         scale=scale,
         focal=focal,
         reasons=tuple(reasons),
