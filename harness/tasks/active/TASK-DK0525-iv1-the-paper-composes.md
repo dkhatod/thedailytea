@@ -110,6 +110,30 @@ fixture night, and no full-verification claim from this lane.
   More. Both are test expectations that predate the band/continuation, not product defects; their
   files are not this lane's to edit.
 
+- 2 Dec — **narrow book.py window granted and used, nothing wider** (c9134e88): `printed_cut_ends`
+  moved to `page_end.py` (same body/docstring) and re-exported by `book` for
+  `services/curated_compose.py` and `test_curated_compose_settle.py`; the non-desk `run` branch now
+  passes `words=more_words`. `book.py` 708 → **699** (budget 700), `check_sizes.py` exit 0,
+  `0 problem(s)`; `page_end.py` 629. Red first with `book.py` at 62b8b7ff:
+  `test_the_non_desk_compose_reads_each_blurb_once` fails with **90,695 blurb reads**; after:
+  **47**, 26.10 s vs 34.47 s, 40 pages, on/off plan JSON identical. Desks-on plan byte-identical
+  across the change under `PYTHONHASHSEED=0`; without a fixed seed two processes can compose
+  different valid papers (set iteration order) — a reviewer should not compare plans across
+  processes without pinning it.
+- 2 Dec — corrected pre-existing red inventory, node ids proved at `b8e7d5f2`'s `page_end.py` and
+  re-confirmed on tip `c9134e88`: `test_curated_pour.py::test_every_page_records_the_slack_it_really_has[heavy]`,
+  `…[weekend]`; `test_curated_lead_continuation.py::test_oversized_lead_keeps_a_three_picture_plate_usable_and_together`;
+  `test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot`;
+  `test_curated_pairing_reading_page.py::test_a_reading_page_prints_no_other_story` and
+  `…::test_more_does_not_repeat_an_item_an_earlier_page_printed`;
+  `test_curated_release_page.py::test_the_numeral_and_its_art_come_from_the_same_band`;
+  `test_curated_release_page_land.py::test_a_counted_minute_never_prints_as_an_anime_runtime`;
+  `test_curated_release_page_port.py::test_the_rest_of_the_watching_desk_continues_on_the_dark_plane`
+  and `…::test_the_phone_title_sits_below_the_cover_not_on_it`; and
+  `scripts/edition_reel/tests/test_showcase_vocabulary.py` (3, slow). `phonecredit` is now green.
+  The manager's "eight" had missed the fit-law and four release/port reds; the pairing two are
+  stale assertions against the accepted More band/continuation, not product defects.
+
 ## Recall
 ### 2026-12-02T14:27:55+00:00 composition: RULE-006
 ### 2026-12-02T14:27:55+00:00 api: none
@@ -139,6 +163,8 @@ fixture night, and no full-verification claim from this lane.
 | The cache preserves the page exactly and reads each material once | `book.compose` on `live-2026-11-16`, cache on vs off, whole plan JSON compared | 75 distinct `blurb_of` calls vs 19,875 (a4) / 35,775 (phone); plan JSON equal; a4 15.00→12.77 s (3 pairs), phone 22.93→19.46 s (2 pairs) | plans whose desks are off: the non-desk `run` branch never passes `words` (report) |
 | The 1 Dec a4 p5 coda no longer overprints | `uv run python scripts/page_png.py --day 2026-12-01 --pages 5 --frames a4` before/after; new page-end test | red at b8e7d5f2 (tail 982-999 over body 947-1001); after: 0 tail/body overlaps on a4 and phone, tail at (414,941) under the mark; shots at 100 % | the whole paper's look on every night; only p5's geometry was judged |
 | The pre-existing reds are not caused by this lane | the six release/pairing reds run with `page_end.py` at b8e7d5f2 | all six fail identically at b8e7d5f2 page_end | the other reds were not re-run at b8e7d5f2 in this successor session (they were proved red earlier by IV1) |
+| A desks-off plan gets one cache per compose and reads each blurb once | `uv run pytest backend/tests/test_curated_page_end.py -k non_desk`; same tests with `book.py` at 62b8b7ff | 2 passed; red before: 90,695 reads and `words=None`; after: 47 reads, 26.10 s vs 34.47 s, identical plan | only a4 of one real day measured; the phone frame not benched for this branch |
+| The size gate is green with the cache intact | `uv run python scripts/check_sizes.py` | exit 0, `book.py` 699/700, `0 problem(s)` | the other 10 over-ceiling files are the recorded ones, not re-audited |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -154,26 +180,19 @@ fixture night, and no full-verification claim from this lane.
 -->
 
 ## Blockers
-- **The size gate fails on this lane's unlanded perf commit.** `uv run python scripts/check_sizes.py` exits 1:
-  `backend/app/curated/flow/book.py: 708 lines, budget 700`. `03f81b35` and `b8e7d5f2^` both have 699; the
-  cache's threading (`MoreWords` creation, the `_compose_at` parameter and the drawer argument) adds 9 net
-  lines. The minimum semantic threading is +3 lines (a one-line `page_end` factory, the parameter, the
-  argument), so the file cannot get under 700 without extracting a responsibility from `book.py` — a PG3
-  file and a design decision, not this lane's to take unilaterally. `make verify-fast` runs `check_sizes`,
-  so no promotion is possible until this is ruled on.
-- One line in `backend/app/curated/flow/book.py` (the non-desk `run` branch's `_compose_at` call should pass
-  `words=more_words`) needs the same PG3 ownership window; without it the cache is inert for desks-off plans.
-  No correctness effect; performance only (and it adds a line, so it rides with the size decision).
+- none for this lane's own work. The size gate and the non-desk cache gap were both closed in the granted
+  narrow `book.py` window (c9134e88): `check_sizes` exit 0, `book.py` 699/700, cache intact.
 - The four unlisted pre-existing reds (`compose_plans` fit law, `release_page` numeral/art,
   `release_page_port` ×2) fail identically with `page_end.py` at b8e7d5f2, so they are not this lane's;
   the manager's "eight" list needs these four added (and phonecredit removed).
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS. Six unlanded commits on `lane/iv1`; tip `b376ff79`; tree clean apart
-  from this task file. Fixture, cache review, coda overprint and the NW1/pairing diagnostics are done;
-  scoped checks below are green except the pre-existing reds named in Blockers.
-- **Next action:** manager scoped GO, then run the authorised full gate on the final tip and land;
-  inside the same GO, the `book.py` non-desk `words=` line if the PG3 window is open.
+- **Current state:** IN_PROGRESS, scoped candidate complete. Unlanded commits on `lane/iv1`; tip
+  `c9134e88` (+ this task file). Fixture, cache review and fix, coda overprint, the granted book.py
+  window, and the NW1/pairing diagnostics are done. Scoped checks green: `check_sizes` exit 0 (699/700),
+  root ruff + format, `pyrefly check backend/app` 0, `lint-imports` 13 kept/0 broken, 88 focused tests.
+  Pre-existing reds listed with node ids under Progress, none caused by this lane.
+- **Next action:** manager GO, then run the authorised full gate on the final tip and land/push.
 - **PR:** not opened (no GO yet).
 - **Merge commit:** none.
 
