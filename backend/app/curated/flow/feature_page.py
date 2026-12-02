@@ -236,7 +236,15 @@ def feature_page(
         room_h = max(80, band_top - box_top - 24)
         wide = max(80, min(share, round(room_h * native / native_h)))
         tall = max(1, round(wide * native_h / native))
-        cell = (box_left + (width - wide) // 2, max(box_top, band_top - tall - 36), wide, tall)
+        # The card stands in the middle of the room the band leaves it: a plate printed above a
+        # title card, not a picture pushed against either edge (the slack is split above and
+        # below, which reads as air the page meant).
+        cell = (
+            box_left + (width - wide) // 2,
+            box_top + max(0, (room_h - tall) // 2),
+            wide,
+            tall,
+        )
     else:
         cell = (0, 0, width, max(int(height * 0.62), round(width * native_h / native)))
     screen = screen_at(style, chosen, cell, density=density)
