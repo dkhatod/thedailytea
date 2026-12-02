@@ -4,7 +4,7 @@ title: "Spotify Connect, weather and paper status reach main in one reviewed mer
 owner: "Dhruv Khatod"
 branch: "int/spotify-main"
 base: "54bad31f"        # origin/main at merge time; the gate diffs main..HEAD, the PR content        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "onboarding"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-12-02"
@@ -134,10 +134,21 @@ migration `000000000022`, and the merge commit passed the repo gate on the merge
 - none. The 10 night-only weather e2e failures are pre-existing and out of scope.
 
 ## Terminal Status
-- **Current state:** READY_FOR_REVIEW; waiting on the pull request's CI.
+- **Current state:** DONE. Merged into `main` at 2026-12-02T04:39:13Z with CI green on all five jobs.
 - **Next action:** open the PR, wait for CI green, `gh pr merge --merge`, then `harness task done`.
-- **PR:** pending
-- **Merge commit:** pending
+- **PR:** https://github.com/dkhatod/thedailytea/pull/118
+- **Merge commit:** 57f574d0b06a5b4fe64ce09b4947ad255e72548e
+
+## Follow-up found at land time (pre-existing on main, not a blocker)
+
+Ten Playwright specs fail between sunset and sunrise: `frontend/src/routes/home/weather.e2e.ts`
+(all 8 backdrop cases) and `shared-weather.e2e.ts` (desktop and mobile). They assert
+`.backdrop .wash` has a `background-image`, but `frontend/src/lib/weather/night-weather.css:1` sets
+`body[data-time='night'] .backdrop .wash { background: none; }`, and
+`frontend/src/lib/weather/AppearanceProvider.svelte:30` writes `data-time` from
+`resolveTime(preference, solar, Date.now())` with no solar data mocked in those tests. The specs and
+the components are byte-identical to `origin/main`, and neither spec carries `@smoke`, so CI never
+runs them. They need either a pinned solar/time fixture or a day-only assertion.
 
 ## Verification
 
