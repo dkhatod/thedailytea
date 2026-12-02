@@ -967,7 +967,8 @@ list above after the first real mornings. Where they differ, they win.
     that did not make the paper's pages: items from More, from any desk, as a structured band in the
     manner of `mockups/curated-edition/mixed.html` ("Also today"): below the end mark, a rule and a
     kicker that says they come from More, then one to three stories, each with its headline, a blurb
-    from its own standfirst or description, and its source and minutes. News is already short, so the
+    from its own standfirst or description, and its source and minutes, set in type only with no
+    thumbnails so the band stays compact. News is already short, so the
     band gives More's stories their moment, not News a second helping. It is structured and not
     overdone: one band per read, last page only, every story with a real blurb, a height ceiling, a
     story spotlighted once and then gone from the More list. The editor's rank chooses; kinship to the
