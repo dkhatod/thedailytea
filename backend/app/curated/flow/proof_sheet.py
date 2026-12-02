@@ -41,7 +41,6 @@ from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
 from .blocks import BlockContext
-from .composition_facts import floor_of
 from .continuation import _channel
 from .form_primitives import _lines, _text
 from .write import parts_primitives
@@ -58,6 +57,8 @@ GAP_PX = 10
 HOLE_PX = 7
 HOLE_GAP_PX = 10
 HOLE_BAND_PX = 13
+#: The band under the frames that carries the edge print, between two hole rows.
+EDGE_BAND_PX = 15
 EDGE_PX = 13
 STRIP_GAP_PX = 16
 CAPTION_GAP_PX = 6
@@ -66,6 +67,8 @@ PRINT_BORDER_PX = 16
 PRINT_FOOT_PX = 26
 #: The film base the print is laid on: the table's own dark surface.
 PRINT_MAT_PX = 6
+#: The lift under a print: the band a print casts down and right on the table.
+PRINT_LIFT_PX = 5
 #: The most a print may take of the page's measure: a print laid on a table, not a page.
 PRINT_SHARE = 0.55
 PRINT_MARK_PX = 9
@@ -169,6 +172,23 @@ def _still_parts(
         for one in parts
     ]
     return out, height, trimmed
+
+
+def _edge_print(style: Style, text: str, *, x: int, y: int, width: int) -> Primitive:
+    """The edge print: film furniture on the sprocket band, small tracked caps in paper."""
+    return _text(
+        "label",
+        text,
+        x=x,
+        y=y,
+        w=width,
+        h=EDGE_PX,
+        size=8,
+        cut=style.types["label"].cut,
+        tone="paper",
+        caps=True,
+        tracking=1.1,
+    )
 
 
 def _edge_word(style: Style, item: ItemFacts, number: str, *, select: bool, width: int = 0) -> str:
@@ -306,11 +326,13 @@ def _strip(
 ) -> tuple[list[Primitive], int, list[Reason]]:
     """One strip: `across` frames on the film base, their captions on paper under it.
 
-    A cell the roll does not reach is unexposed film: the base alone, with the frame line that
-    says a frame stands there, so the end of a roll reads as an end and not as a hole.
+    The base carries two rows of sprocket holes and, between the frames' foot and the lower
+    row, the edge print: the frame's number, its channel and its stated running time, small
+    tracked caps in the paper's own colour. A cell the roll does not reach is unexposed film,
+    which reads as the end of the roll.
     """
     cell = (width - 2 * pad - GAP_PX * (across - 1)) // across
-    band = HOLE_BAND_PX if width > 520 else 10
+    band = HOLE_BAND_PX if width > 520 else 9
     frames = [facts[one] for one in ids if one in facts]
     reasons: list[Reason] = []
     cells: list[tuple[int, list[object], int]] = []
@@ -327,8 +349,7 @@ def _strip(
             item,
             width=cell,
             cuts=cuts,
-            edge=_edge_word(style, item, number, select=cut_cell, width=cell),
-            still=not cut_cell,
+            edge="",
         )
         if trimmed:
             reasons.append(
@@ -339,12 +360,20 @@ def _strip(
                 )
             )
         cells.append((x, parts, height))
-    frame_h = max((height_of(parts) for _x, parts, _h in cells), default=cell * FRAME_SHRINK / 1)
+        if cut_cell:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="sheet.selected_from",
+                    params={"item": item.item_id, "frame": number},
+                )
+            )
+    frame_h = max((height_of(parts) for _x, parts, _h in cells), default=0)
     frame_h = int(frame_h) or round(cell * FRAME_SHRINK)
-    base_h = band + frame_h + band
+    base_h = band + frame_h + EDGE_BAND_PX + band
     out: list[Primitive] = [_band(width, top, base_h)]
-    out.extend(_holes(width, top + 3))
-    out.extend(_holes(width, top + base_h - band + 3))
+    out.extend(_holes(width, top + 2))
+    out.extend(_holes(width, top + band + frame_h + EDGE_BAND_PX + 2))
     caption_h = 0
     for index, (x, parts, height) in enumerate(cells):
         frame_top = top + band
@@ -353,32 +382,40 @@ def _strip(
             continue
         item = frames[index]
         cut_cell = item.item_id == select
-        if cut_cell:
-            # Cut from the negative: the print on the table is this frame, so the cell is the
-            # film base with its frame line drawn round it, and the edge print says which
-            # frame left the sheet. Its words already stand under the print on the table.
-            out.append(_mark(x, frame_top, cell, 1, "soft"))
-            out.append(_mark(x, frame_top + frame_h - 1, cell, 1, "soft"))
-            out.append(_mark(x, frame_top, 1, frame_h, "soft"))
-            out.append(_mark(x + cell - 1, frame_top, 1, frame_h, "soft"))
         written, _deep = parts_primitives(parts, x, frame_top, cell)
-        if cut_cell:
-            # The cut cell drew no frame, so its edge print stands at the frame's foot; the
-            # words keep their own measured box, which is two lines on the narrow frame.
-            shift = round(cell * FRAME_SHRINK)
-            written = [_at(one, y_px=one.y_px + shift) for one in written]
         out.extend(
             _at(one, item_id=item.item_id, group_id=f"sheet:{item.item_id}") for one in written
         )
-        del height
         if cut_cell:
-            continue
+            # The frame stays on the strip as the print's reference: its line drawn round it,
+            # its edge print saying SELECT. The print above carries the picture and the words.
+            out.append(_mark(x, frame_top, cell, 1, "paper"))
+            out.append(_mark(x, frame_top + frame_h - 1, cell, 1, "paper"))
+            out.append(_mark(x, frame_top, 1, frame_h, "paper"))
+            out.append(_mark(x + cell - 1, frame_top, 1, frame_h, "paper"))
+        out.append(
+            _at(
+                _edge_print(
+                    style,
+                    _edge_word(style, item, f"{first + index:02d}", select=cut_cell, width=cell),
+                    x=x,
+                    y=frame_top + frame_h + 3,
+                    width=cell,
+                ),
+                item_id=item.item_id,
+                group_id=f"sheet:{item.item_id}",
+            )
+        )
+        del height
         caption = _caption(style, item, width=cell)
         cap_top = top + base_h + CAPTION_GAP_PX
         out.extend(
-            _at(one, x_px=x, y_px=cap_top + one.y_px, item_id=item.item_id) for one in caption
+            _at(one, x_px=x, y_px=cap_top + one.y_px, item_id=item.item_id)
+            for one in caption
+            if not cut_cell
         )
-        caption_h = max(caption_h, _bottom(caption))
+        if not cut_cell:
+            caption_h = max(caption_h, _bottom(caption))
     return out, base_h + CAPTION_GAP_PX + caption_h, reasons
 
 
@@ -391,48 +428,46 @@ def _print(
     number: str,
     cuts: Mapping[str, Cut],
 ) -> tuple[list[Primitive], int, list[Reason], int]:
-    """The darkroom print: the sheet's strongest frame, laid on the table with its crop marks.
+    """The darkroom print: the sheet's strongest frame, laid on the table.
 
-    A print is paper: a film base mat under it, a paper border deeper at the foot than at the
-    head (the darkroom's own margin), the picture, and four crop marks outside. Returns its
-    parts, the height it takes, its reasons and the width it stands in, so the caller centres it.
+    A print is paper: a thin border, a lift casting down and right, the picture, four L-shaped
+    crop marks ten px off its corners, and the words under it on the print's own left edge.
     """
     width = _frame_width(item, width)
     height = round(width * FRAME_SHRINK)
+    border = PRINT_BORDER_PX
     mark = PRINT_MARK_PX
-    side = PRINT_BORDER_PX
-    foot = PRINT_FOOT_PX if width > 520 else 20
-    mat = PRINT_MAT_PX
-    left = mark + mat + side
-    y = top + mark + mat + side
-    # The print carries no edge print: the cell it was pulled from already says SELECT, and
-    # the words under the print name it. Its paper states the frame's number.
-    parts, _still_h, trimmed = _frame_parts(
-        style, item, width=width, cuts=cuts, edge=f"{number}  ·  SELECT"
-    )
-    parts = [one for one in parts if one.type != "text"]
-    paper_w = width + 2 * side
-    paper_h = height + side + foot
+    left = mark + border
+    y = top + mark + border
+    parts, _still_h, trimmed = _frame_parts(style, item, width=width, cuts=cuts, edge="")
     out: list[Primitive] = [
-        _mark(left - mat - side, y - mat - side, paper_w + 2 * mat, paper_h + 2 * mat, "ink"),
-        _mark(left - side, y - side, paper_w, paper_h, "stock"),
+        # The lift: the print does not lie flat on the table, and the reader draws no shadow.
+        _mark(
+            left - border + PRINT_LIFT_PX,
+            y - border + PRINT_LIFT_PX,
+            width + 2 * border,
+            height + 2 * border,
+            "mat",
+        ),
+        _mark(left - border, y - border, width + 2 * border, height + 2 * border, "paper"),
     ]
     written, _deep = parts_primitives(parts, left, y, width)
     out.extend(_at(one, item_id=item.item_id, group_id=f"sheet:{item.item_id}") for one in written)
-    # The print's own edge: a hairline round the picture, and the crop marks outside the paper.
     out.append(_mark(left, y, width, 1, "soft"))
     out.append(_mark(left, y + height - 1, width, 1, "soft"))
     out.append(_mark(left, y, 1, height, "soft"))
     out.append(_mark(left + width - 1, y, 1, height, "soft"))
-    for corner in (left - mat - side - mark, left + paper_w + mat + side + 1):
-        near = corner + mark - 1
-        far = y + paper_h + mat + side + 1
-        out.append(_mark(corner, y - mat - side - mark, 1, mark, "ink"))
-        out.append(_mark(near, y - mat - side - mark, 1, mark, "ink"))
-        out.append(_mark(corner, far, 1, mark, "ink"))
-        out.append(_mark(near, far, 1, mark, "ink"))
-    cap_top = y + paper_h + mat + mark + PRINT_GAP_PX
-    caption = _caption(style, item, width=max(width, paper_w))
+    # L-shaped crop marks, ten px off the corners, as a darkroom's registration strokes.
+    reach = 14
+    for corner_x, step in ((left - mark, 1), (left + width + mark, -1)):
+        out.append(_mark(corner_x if step == 1 else corner_x - reach, y - mark, reach, 1, "ink"))
+        out.append(_mark(corner_x, y - mark, 1, reach, "ink"))
+        out.append(
+            _mark(corner_x if step == 1 else corner_x - reach, y + height + mark, reach, 1, "ink")
+        )
+        out.append(_mark(corner_x, y + height + mark - reach, 1, reach, "ink"))
+    cap_top = y + height + border + mark + PRINT_GAP_PX
+    caption = _caption(style, item, width=max(width, width + 2 * border))
     out.extend(
         _at(
             one,
@@ -456,6 +491,31 @@ def _print(
     return out, total, reasons, width + 2 * left
 
 
+def _strongest(items: Sequence[ItemFacts]) -> tuple[ItemFacts, dict[str, object]]:
+    """The frame that earns the print: the sharpest picture at the strongest rank.
+
+    A print is a picture, so the desk's rank alone does not choose it: a two-minute talking
+    head at rank 1 is not the night's strongest photograph. The score is the source's measured
+    sharpness (0..1) and the desk's own rank order, and it is stated with the reason.
+    """
+    best = items[0]
+    best_score = -1.0
+    best_fields: dict[str, object] = {}
+    for index, item in enumerate(items):
+        capacity = of(item.picture).capacity if item.picture is not None else None
+        sharpness = capacity.sharpness if capacity is not None else None
+        rank = round(1 - index / max(1, len(items) - 1), 3)
+        score = round(0.6 * (sharpness or 0.0) + 0.4 * rank, 3)
+        if score > best_score:
+            best, best_score = item, score
+            best_fields = {
+                "sharpness": round(sharpness, 3) if sharpness is not None else "unstated",
+                "rank": index + 1,
+                "score": score,
+            }
+    return best, best_fields
+
+
 def _tape_word(style: Style, minutes: int) -> str:
     """The roll's stated running time, in the style's own words."""
     hours, rest = divmod(minutes, 60)
@@ -470,9 +530,9 @@ def _kicker(
     style: Style, items: Sequence[ItemFacts], *, frame: Frame, token: FormTokenValues, count: int
 ) -> Primitive:
     """The sheet's own line: how many frames this page prints and how much tape they are."""
-    narrow = frame.width_px < 500
-    x = floor_of(token.floor_px, "list_x", narrow, 16)
-    size = floor_of(token.floor_px, "list_head_size", narrow, 9)
+    # The kicker starts on the measure, in the paper's own kicker face: the desk's title x.
+    x = frame.margin_left_px
+    size = style.types["label"].size_px or 12
     minutes = sum(
         int(one.length.value)
         for one in items
@@ -490,9 +550,10 @@ def _kicker(
         w=frame.width_px - 2 * x,
         h=size + 6,
         size=size,
-        cut=token.cuts["display"],
+        cut=style.types["label"].cut,
         tone="soft",
         caps=True,
+        tracking=style.types["label"].tracking_px,
     )
 
 
@@ -541,8 +602,14 @@ def proof_sheet(
 
     # The print is pulled once, from the roll's strongest frame; a later page of the same sheet
     # continues the strips and prints no second print.
-    pulled_id = pulled or items[0].item_id
-    select = next((one for one in items if one.item_id == pulled_id), items[0])
+    select, strength = (
+        _strongest(items)
+        if pulled is None
+        else (
+            next((one for one in items if one.item_id == pulled), items[0]),
+            {},
+        )
+    )
     placed: list[Primitive] = []
     used = 0
     if head:
@@ -562,6 +629,7 @@ def proof_sheet(
                     "frame": f"{first_number:02d}",
                     "px": print_w,
                     "upscale": "none",
+                    **strength,
                 },
             )
         )

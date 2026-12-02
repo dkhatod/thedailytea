@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -141,6 +142,51 @@ def stage_exhibits(state: Built) -> None:
         state.desk_id = saved
         state.sections[:] = built
         _fill_short_briefing(state, desk, spare)
+    _renumber(state)
+
+
+#: A numbered row's number: two digits, the program's own mark.
+_ROW_NUMBER = re.compile(r"^\d{2}$")
+
+
+def _renumber(state: Built) -> None:
+    """A desk's numbered rows count on from one another, so no number is skipped.
+
+    The plate takes items out of a desk's pages, and a number the desk states by rank then
+    skips the ones the plate carries (the 1 Dec YouTube page printed 02,03,04 and then
+    05,07,09). A desk whose numbers already run on is left exactly as it printed them; a desk
+    whose numbers skip is renumbered from the first number it printed, in print order.
+    """
+    for desk in state.plan.desks:
+        places: list[tuple[int, int, int, int]] = []
+        for index, section in enumerate(state.sections):
+            if section.desk_id != desk.desk_id:
+                continue
+            for item_index, item in enumerate(section.items):
+                for part_index, part in enumerate(item.parts):
+                    lines = tuple(part.lines or ())
+                    if part.type != "text" or len(lines) != 1:
+                        continue
+                    text = lines[0].text.strip()
+                    if _ROW_NUMBER.match(text):
+                        places.append((index, item_index, part_index, int(text)))
+        if len(places) < 2:
+            continue
+        stated = [one[3] for one in places]
+        if stated == list(range(stated[0], stated[0] + len(stated))):
+            continue
+        for number, (section_index, item_index, part_index, _was) in enumerate(places, stated[0]):
+            section = state.sections[section_index]
+            items = list(section.items)
+            item = items[item_index]
+            parts = list(item.parts)
+            line = parts[part_index].lines[0]
+            parts[part_index] = replace(
+                parts[part_index],
+                lines=(line.model_copy(update={"text": f"{number:02d}"}),),
+            )
+            items[item_index] = replace(item, parts=tuple(parts))
+            state.sections[section_index] = replace(section, items=tuple(items))
 
 
 def _page_room(state: Built) -> int:

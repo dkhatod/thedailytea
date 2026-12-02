@@ -30,7 +30,7 @@ from .plan import palette_for_look
 FURNITURE = frozenset({"credit", "folio"})
 
 #: The room a page's ink leaves above the folio's band.
-FOLIO_GAP_PX = 12
+FOLIO_GAP_PX = 24
 
 
 def _franchises(primitives: list[Primitive]) -> set[str]:
