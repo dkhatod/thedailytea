@@ -118,17 +118,25 @@ def test_badness_is_recorded_on_the_plan() -> None:
 
 
 def test_a_page_costs_only_its_own_findings() -> None:
-    """A per-page cost that counted the edition's findings would blame page 2 for page 1."""
+    """A per-page cost that counted the edition's findings would blame page 2 for page 1.
+
+    Restated at gate 23: ADR-0113 §4 says "the judge reports `rhythm.repeat` when two
+    neighbours share a signature", so two identical pages are not a neutral control — page
+    2 earns a finding of its own and the case stopped measuring the overlap. Page 2 now
+    prints one column instead of two, which is its own signature and no finding, so the
+    only cost in the paper is page 1's overlap.
+    """
     world = world_of(
         [
             plenty(1).model_copy(
                 update={"primitives": [*PLENTY[0].primitives, text(LEFT, TOP, w=200)]}
             ),
-            plenty(2),
+            plenty(2, right=TOP),
         ]
     )
     rows = _rows(world)
     weights = weights_for(world.style)
+    assert world.plan.pages[0].shape != world.plan.pages[1].shape, "the control repeats nothing"
     assert page_badness(world.plan.pages[1], rows, weights) == 0
     assert page_badness(world.plan.pages[0], rows, weights) >= weights["overlap"]
 
