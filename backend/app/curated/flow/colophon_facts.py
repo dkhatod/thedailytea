@@ -213,7 +213,8 @@ def _stats(
     """
     label = style.labels
     ledger = plan.ledger.numbers.get("edition.read")
-    minutes = _figure(ledger.value) if ledger is not None else label["colophon.stat.none"]
+    # The paper's own convention for minutes (`format_minutes`: 6, 6¼), never 6.25.
+    minutes = format_minutes(ledger.value) if ledger is not None else label["colophon.stat.none"]
     pictures = [facts[item_id].picture for item_id in printed if item_id in facts]
     pictures = [one for one in pictures if one is not None]
     measured = sum(1 for one in pictures if one.facts is not None)
