@@ -340,25 +340,31 @@ def feature_page(
     )
     cursor = band_top + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
-    out.append(
-        _place(
-            _text(
-                "label",
-                fact_line_short(chosen),
-                x=0,
-                y=0,
-                w=width,
-                h=OSD_PX + 4,
-                size=OSD_PX,
-                cut=osd_cut,
-                tone="chalk",
-                caps=True,
-                tracking=3.0,
-            ),
-            x=box_left,
-            y=cursor,
+    # The on-screen display's box is its own word's width: a display that claimed the whole
+    # measure printed over the channel line beside it (the critic's `overlap` row, 2 per page).
+    clock = fact_line_short(chosen)
+    clock_lines = _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1) if clock else []
+    clock_w = max(1, clock_lines[0].width_px + 4) if clock_lines else 0
+    if clock_lines:
+        out.append(
+            _place(
+                _text(
+                    "label",
+                    clock,
+                    x=0,
+                    y=0,
+                    w=clock_w,
+                    h=OSD_PX + 4,
+                    size=OSD_PX,
+                    cut=osd_cut,
+                    tone="chalk",
+                    caps=True,
+                    tracking=3.0,
+                ),
+                x=box_left,
+                y=cursor,
+            )
         )
-    )
     name = (getattr(chosen.creator, "name", "") or chosen.outlet or "").upper()
     out.append(
         _place(
@@ -367,7 +373,7 @@ def feature_page(
                 spec.channel_word.format(number=3, name=name),
                 x=0,
                 y=0,
-                w=width - OSD_PX * 4,
+                w=max(1, width - clock_w - OSD_PX * 2),
                 h=KICKER_PX + 3,
                 size=KICKER_PX,
                 cut=meta_cut,
@@ -375,7 +381,7 @@ def feature_page(
                 caps=True,
                 tracking=2.0,
             ),
-            x=box_left + OSD_PX * 5,
+            x=box_left + clock_w + OSD_PX * 2,
             y=cursor + 8,
         )
     )
