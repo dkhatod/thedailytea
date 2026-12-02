@@ -26,8 +26,11 @@ import uuid
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-#: A plate's name in a plan and in the store: a sha256 digest and the format it is stored in.
-_NAME = re.compile(r"^(?P<digest>[0-9a-f]{64})\.webp$")
+#: The two shapes a caller may state, and nothing else: the plan's own reference
+#: (`/cutouts/<digest>.webp`) or the store's bare leaf (`<digest>.webp`). A host, a traversal or a
+#: foreign prefix is refused by shape — keeping the leaf after the last slash let an external URL
+#: carry a real authorised digest through, which is a boundary the store must not have.
+_REFERENCE = re.compile(r"^(?:/cutouts/)?(?P<digest>[0-9a-f]{64})\.webp$")
 
 
 class CutoutUnavailable(LookupError):
@@ -37,13 +40,14 @@ class CutoutUnavailable(LookupError):
 def digest_of(name: str) -> str:
     """The digest a stated reference names, or `CutoutUnavailable` for anything else.
 
-    The reference is the plan's own field (`/cutouts/<digest>.webp`), so the accepted shape is
-    narrow on purpose: no path segments, no query, no other extension, no traversal.
+    Two shapes are stated, both literal: the plan's own reference (`/cutouts/<digest>.webp`) and the
+    store's bare leaf (`<digest>.webp`, the helper's contract). Nothing else is a reference — no
+    host, no traversal, no foreign prefix, no query, no other extension — because the shape is the
+    first boundary and it must not depend on which pieces happen to look valid.
     """
-    leaf = (name or "").rsplit("/", 1)[-1]
-    found = _NAME.match(leaf)
+    found = _REFERENCE.match(name or "")
     if found is None:
-        raise CutoutUnavailable("not a cut-out name")
+        raise CutoutUnavailable("not a cut-out reference")
     return found.group("digest")
 
 

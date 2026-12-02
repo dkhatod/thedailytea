@@ -1,7 +1,9 @@
 # ADR-0125 — A cut-out is served only where the server can prove which original it cut
 
-**Status:** proposed (needs the owner's merge; FD1b, 2 December 2026, under the manager's
-delegated grant, DESIGN-FD1b-cutout-delivery.md REVISION 1).
+**Status:** accepted under the owner's delegated architectural grant **D296**, pending the literal
+boundary correction recorded below (FD1b, 2 December 2026; DESIGN-FD1b-cutout-delivery.md REVISION 1).
+**Not claimed:** browser-verified — the ordinary authenticated-reader smoke is deferred to the
+integrated final check, not proved by this lane.
 **Date:** 2026-12-02
 **Deciders:** manager (approved A′ with six required fixes), FD1b.
 **Related:** ADR-0090 (pictures are resized for the page, §2/§4 — the proxy this route copies),
@@ -79,6 +81,17 @@ A cut-out whose source address is none of those is refused: a *rendition* the pl
 item never stored (AniList's `large` file name) is not an alias we invent. The plate's own
 rendition choice and the cut-out's source must be the same address before a registered pair (B)
 can be claimed; that belongs to B's design, not to this route.
+
+### Amendment 01 — the reference's shape is literal (2 December 2026)
+
+`digest_of` first kept the leaf after the last slash, so `https://evil.test/<digest>.webp`,
+`../../<digest>.webp` and `/wrong/<digest>.webp` each carried a *real, authorised* digest through
+the shape check; the endpoint's 404s for those classes were only ever reached because the tests used
+an invalid leaf. The accepted shapes are now literal and exactly two: the plan's reference
+(`/cutouts/<digest>.webp`) and the store's bare leaf (`<digest>.webp`, the helper's own contract).
+Red first: `test_api_cutouts_db.py::test_only_the_documents_reference_shape_is_accepted` holds a
+valid plate, record and item and refuses the three foreign shapes; `::test_the_documents_reference_and_a_bare_leaf_are_the_two_shapes`
+states both accepted shapes and seven refused ones.
 
 ## Consequences
 

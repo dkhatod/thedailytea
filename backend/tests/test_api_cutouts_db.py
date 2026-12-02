@@ -201,6 +201,56 @@ async def test_a_name_that_is_not_a_plate_gets_404(
     assert response.status_code == 404
 
 
+async def test_only_the_documents_reference_shape_is_accepted(
+    api: httpx.AsyncClient, database: Database, users: list[str], _store: CutoutStore
+) -> None:
+    """A VALID plate, record and item, and a reference that is not `/cutouts/<digest>.webp`.
+
+    The store holds the plate, the sidecar recomputes to its name, and the item stores the source,
+    so the only thing that can refuse each of these is the reference's SHAPE. `digest_of` used to
+    keep the leaf after the last slash, which let an external host, a traversal and a foreign
+    prefix carry a real authorised digest through: a boundary the store must not have.
+    """
+    owner = await _owner(database, api, users)
+    async with database.session_factory() as session:
+        item_id = await _item(session, owner)
+        await session.commit()
+    _store.write(_key(), BODY, _provenanced(_key()))
+    good = f"/cutouts/{_key()}.webp"
+
+    ok = await api.get(f"/v1/items/{item_id}/cutout", params={"url": good})
+    assert ok.status_code == 200, ok.text
+
+    for name in (
+        f"https://evil.test/{_key()}.webp",
+        f"../../{_key()}.webp",
+        f"/wrong/{_key()}.webp",
+        f"/cutouts/../{_key()}.webp",
+    ):
+        refused = await api.get(f"/v1/items/{item_id}/cutout", params={"url": name})
+        assert refused.status_code == 404, f"{name} -> {refused.status_code}"
+
+
+async def test_the_documents_reference_and_a_bare_leaf_are_the_two_shapes() -> None:
+    """The helper's contract is stated: `/cutouts/<d>.webp`, or the store's bare `<d>.webp`."""
+    from app.services.cutouts import CutoutUnavailable, digest_of
+
+    digest = "d" * 64
+    assert digest_of(f"/cutouts/{digest}.webp") == digest
+    assert digest_of(f"{digest}.webp") == digest, "the store's own leaf, kept explicitly"
+    for bad in (
+        f"https://evil.test/{digest}.webp",
+        f"../../{digest}.webp",
+        f"/wrong/{digest}.webp",
+        f"/cutouts/../{digest}.webp",
+        f"//cutouts/{digest}.webp",
+        f"/cutouts/{digest}.webp?x=1",
+        f"/cutouts/{digest}.json",
+    ):
+        with pytest.raises(CutoutUnavailable):
+            digest_of(bad)
+
+
 async def test_a_plate_with_no_provenance_gets_404(
     api: httpx.AsyncClient, database: Database, users: list[str], _store: CutoutStore
 ) -> None:
