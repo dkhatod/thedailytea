@@ -255,7 +255,7 @@ def test_a_host_s_ladder_is_the_data_s_and_the_facts_state_it() -> None:
     assert picture.facts.renditions[1].url == ANILIST.replace("/cover/medium/", "/cover/large/")
 
 
-def test_a_poster_prints_the_cover_that_holds_its_cell() -> None:
+def test_second_consumer_anilist_cover_takes_its_rendition_by_data() -> None:
     """The second consumer (law 3): today's Anime poster grows from 230 px at 1.55x to 460 px."""
     big = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
     small = score(a_cover(), "entry.picture", (0, 0, 174, 247), 0.3, "left")
@@ -264,7 +264,7 @@ def test_a_poster_prints_the_cover_that_holds_its_cell() -> None:
     assert small.picture.url == ANILIST, "a small cell keeps the small file"
 
 
-def test_a_knob_test_the_rule_row_is_the_data(tmp_path, monkeypatch) -> None:
+def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
     """Change one row of the table and the chosen file changes: the knob is the data (law 2/3)."""
     real = json.loads(table.TABLE.read_text())
     for rule in real["rules"]:
