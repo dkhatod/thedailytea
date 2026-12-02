@@ -57,9 +57,55 @@ class Still:
     focus: tuple[float, float] | None
     lettering: bool
     trusted: bool
+    #: The smallest box that must survive a crop, as shares of the file: the subject and the
+    #: words it must keep, plus the stated margin. An untrusted subject grows it to the frame.
+    envelope: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
 
 
-def still_of(item: ItemFacts) -> Still | None:
+def envelope_of(
+    focus: tuple[float, float] | None, lettering: bool, margin: float
+) -> tuple[float, float, float, float]:
+    """A picture's crop envelope: the box a cell must not cut (shares of the file).
+
+    A thumbnail is a designed object: its creator has already placed the face and the words
+    where they matter, usually centred. So the envelope is the subject (the stated focus) and,
+    when the picture's words matter, the whole width their line runs across, plus a margin. An
+    untrusted subject makes the envelope the whole frame: a wall never guesses a face out of
+    frame, it gives such a picture a cell that keeps everything.
+    """
+    if focus is None:
+        return (0.0, 0.0, 1.0, 1.0)
+    half = 0.5 + margin
+    x0, x1 = max(0.0, focus[0] - half * 0.5), min(1.0, focus[0] + half * 0.5)
+    y0, y1 = max(0.0, focus[1] - half * 0.5), min(1.0, focus[1] + half * 0.5)
+    if lettering:
+        x0, x1 = 0.0, 1.0
+    return (round(x0, 3), round(y0, 3), round(max(x1, x0 + 0.2), 3), round(max(y1, y0 + 0.2), 3))
+
+
+def envelope_aspect(still: Still) -> float:
+    """The shape of a still's envelope, in drawn pixels: wide for a full-width title."""
+    x0, y0, x1, y1 = still.envelope
+    width = (x1 - x0) or 1.0
+    height = (y1 - y0) or 1.0
+    if still.native_px is None:
+        return width / height
+    return (width * still.native_px[0]) / (height * still.native_px[1])
+
+
+def survives(cell: tuple[int, int, int, int], still: Still, tolerance: float) -> bool:
+    """Whether a cell's shape keeps the picture's envelope: its own aspect, within tolerance."""
+    if cell[2] <= 0 or cell[3] <= 0:
+        return False
+    cell_aspect = cell[2] / cell[3]
+    wanted = envelope_aspect(still)
+    if wanted <= 0:
+        return True
+    ratio = max(cell_aspect / wanted, wanted / cell_aspect)
+    return ratio <= tolerance
+
+
+def still_of(item: ItemFacts, *, margin: float = 0.12) -> Still | None:
     """The one reading of a picture's facts: pixels, sharpness, subject and its trust."""
     picture = item.picture
     if picture is None or not (picture.url or "").strip():
@@ -80,6 +126,7 @@ def still_of(item: ItemFacts) -> Still | None:
         lettering=bool(getattr(capacity, "lettering", False)),
         #: A stated subject is trusted; no subject means the crop falls back to the centre.
         trusted=focus is not None,
+        envelope=envelope_of(focus, bool(getattr(capacity, "lettering", False)), margin),
     )
 
 
@@ -410,10 +457,41 @@ def wall(
         return Wall(reasons=reasons)
     weights = _normalise([weight_of(one, spec.weight) or 1.0 for one in items])
     cells = _squarify(weights, box)
+    # The negotiation: the treemap proposes cells, and each picture takes the biggest cell its
+    # crop envelope survives. A picture no cell can hold prints whole on a mat (`crop.fit_whole`),
+    # never a crop that cuts a face or a word.
+    stills = [still_of(item, margin=spec.envelope_margin) for item in items]
+    order = sorted(range(len(cells)), key=lambda index: -(cells[index][2] * cells[index][3]))
+    assignment: dict[int, int] = {}
+    taken: set[int] = set()
+    moved = 0
+    for index, still in enumerate(stills):
+        for cell_index in order:
+            if cell_index in taken:
+                continue
+            if still is None or survives(cells[cell_index], still, spec.envelope_tolerance):
+                assignment[index] = cell_index
+                taken.add(cell_index)
+                if cell_index != index:
+                    moved += 1
+                break
+    if moved:
+        reasons.append(Reason(kind="layout", code="wall.reassigned", params={"pictures": moved}))
     placed: list[str] = []
     short: list[str] = []
     primitives: list[Primitive] = []
-    for item, _weight, cell in zip(items, weights, cells, strict=True):
+    for index, (item, _weight) in enumerate(zip(items, weights, strict=True)):
+        cell = cells[assignment.get(index, index)]
+        if index not in assignment:
+            # No cell survives this picture's envelope: it prints whole, on the cell's mat.
+            cell = cells[index]
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="crop.fit_whole",
+                    params={"item": item.item_id},
+                )
+            )
         width = min(cell[2], int(cell[3] * 16 / 9)) if cell[3] else cell[2]
         if width < screen_floor or cell[2] < screen_floor:
             short.append(item.item_id)

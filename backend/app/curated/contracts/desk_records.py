@@ -82,9 +82,13 @@ class WallSpec(CuratedModel):
     timecode: bool = True
     #: The most a screen may draw of its still's own pixels (1.0 today: no upscale).
     max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
-    #: The band a screen's shape must fall in (width / height), so a 16:9 still loses at most
-    #: a mild crop. A cell outside the band is re-split; the procedure states when it cannot.
-    aspect_band: tuple[float, float] = (1.2, 2.4)
+    #: The room the crop envelope keeps around a trusted subject, as a share of the frame.
+    #: The envelope is the smallest box a still must survive in; a wider margin makes the
+    #: pictures demand squarer cells, so the same wall assigns them differently (the knob).
+    envelope_margin: float = Field(default=0.12, ge=0.0, le=0.5)
+    #: How far a cell's shape may differ from its picture's envelope before the picture prints
+    #: whole on a mat instead (1.0 = the envelope's own shape only).
+    envelope_tolerance: float = Field(default=1.6, ge=1.0, le=3.0)
     #: How a picture earns the feature print: its measured sharpness and its desk rank.
     sharpness_weight: float = Field(default=0.6, ge=0.0, le=1.0)
     rank_weight: float = Field(default=0.4, ge=0.0, le=1.0)
