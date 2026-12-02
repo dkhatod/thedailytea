@@ -432,7 +432,7 @@ def _desk_forms(
                 "section": record.section or first.section,
             }
         )
-        if record.wall is not None and record.feature is not None:
+        if record.wall is not None:
             tape = [one for one in desk.item_ids if one != chosen]
             box = (
                 0,
@@ -451,7 +451,22 @@ def _desk_forms(
                 desk_id=desk.desk_id,
             )
             findings.extend(drawn.reasons)
-            if drawn.primitives and len(own) > 1:
+            if drawn.primitives and len(own) == 1:
+                # A desk with one page of its own: the wall follows its form on the same page.
+                below = max((one.y_px + one.h_px for one in printed), default=0)
+                out[own[0]] = out[own[0]].model_copy(
+                    update={
+                        "primitives": [
+                            *out[own[0]].primitives,
+                            *(
+                                one.model_copy(update={"y_px": one.y_px + below + 12})
+                                for one in drawn.primitives
+                                if one.y_px + one.h_px + below + 12 < frame.height_px - 40
+                            ),
+                        ]
+                    }
+                )
+            elif drawn.primitives and len(own) > 1:
                 # The wall takes the desk's own next page (never a page inserted: the plan's
                 # page count and the bundle's must agree, or the reader draws one page fewer).
                 target = out[own[-1]]
