@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.curated.contracts.facts import Entry, Length
+from app.curated.contracts.facts import Length
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
 from app.curated.flow.composition_effects import compile_effects
