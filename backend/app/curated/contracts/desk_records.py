@@ -82,6 +82,9 @@ class WallSpec(CuratedModel):
     timecode: bool = True
     #: The most a screen may draw of its still's own pixels (1.0 today: no upscale).
     max_factor: float = Field(default=1.0, ge=0.5, le=4.0)
+    #: The band a screen's shape must fall in (width / height), so a 16:9 still loses at most
+    #: a mild crop. A cell outside the band is re-split; the procedure states when it cannot.
+    aspect_band: tuple[float, float] = (1.2, 2.4)
     #: How a picture earns the feature print: its measured sharpness and its desk rank.
     sharpness_weight: float = Field(default=0.6, ge=0.0, le=1.0)
     rank_weight: float = Field(default=0.4, ge=0.0, le=1.0)

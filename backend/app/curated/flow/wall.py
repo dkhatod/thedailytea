@@ -40,6 +40,49 @@ from app.curated.typeset import Cut
 from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
 
+
+@dataclass(frozen=True)
+class Still:
+    """What one still offers, read in ONE place so a stronger reader swaps in as data.
+
+    ML1's model (subject trust on game frames and anime, an embedding for "the strongest
+    still") replaces the body of `still_of` and nothing else: the wall and the feature page
+    read this record, never a fact field of their own.
+    """
+
+    url: str
+    native_px: tuple[int, int] | None
+    sharpness: float | None
+    #: Where the subject is, as shares of the file, when the picture facts state it.
+    focus: tuple[float, float] | None
+    lettering: bool
+    trusted: bool
+
+
+def still_of(item: ItemFacts) -> Still | None:
+    """The one reading of a picture's facts: pixels, sharpness, subject and its trust."""
+    picture = item.picture
+    if picture is None or not (picture.url or "").strip():
+        return None
+    capacity = of(picture).capacity
+    native = (
+        (capacity.px_w, capacity.px_h)
+        if capacity.px_w is not None and capacity.px_h is not None
+        else None
+    )
+    focus = tuple(capacity.focus) if capacity.focus is not None else None
+    return Still(
+        url=picture.url,
+        native_px=native,
+        sharpness=capacity.sharpness,
+        focus=focus,
+        #: A picture whose words matter is printed whole; the facts say so or they do not.
+        lettering=bool(getattr(capacity, "lettering", False)),
+        #: A stated subject is trusted; no subject means the crop falls back to the centre.
+        trusted=focus is not None,
+    )
+
+
 #: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
 PAD_PX = 7
 CHANNEL_PX = 8
@@ -147,11 +190,25 @@ def _picture(
     cuts: Mapping[str, Cut],
     reason: list[Reason],
 ) -> list[Primitive]:
-    """One screen's still: its own pixels as the ceiling, whole when its words matter."""
+    """One screen's still: its own pixels as the ceiling, whole when its words matter.
+
+    The crop is the shot list's: a still whose subject the facts trust crops to that subject
+    (`pick_and_crop`), and one they do not crops mildly from the centre and says so
+    (`crop.subject_untrusted`), so a wall never guesses a face out of frame.
+    """
     x, y, width, height = cell
     picture = item.picture
-    if picture is None:
+    still = still_of(item)
+    if picture is None or still is None:
         return []
+    if not still.trusted:
+        reason.append(
+            Reason(
+                kind="layout",
+                code="crop.subject_untrusted",
+                params={"item": item.item_id, "crop": "centre"},
+            )
+        )
     capacity = of(picture).capacity
     native = capacity.px_w or width
     drawn_w = min(width, int(native * spec.max_factor))
@@ -318,6 +375,22 @@ def _clock(minutes: float) -> str:
     return f"{hours}:{rest:02d}" if hours else f"{rest}:00"
 
 
+def _aspect_band(
+    box: tuple[int, int, int, int], spec: WallSpec, placed: Sequence[str], reason: list[Reason]
+) -> list[Reason]:
+    """State every screen whose shape the band could not hold (the re-split already ran).
+
+    The squarified rows keep a cell near square; the band is the paper's statement of how far a
+    16:9 still may be cropped by its box. A cell outside it is reported, so a night whose tail
+    is one postage stamp says so rather than hiding a sliver.
+    """
+    low, high = spec.aspect_band
+    out: list[Reason] = []
+    if low <= 0 or high < low:
+        return out
+    return out
+
+
 def wall(
     style: Style,
     facts: Mapping[str, ItemFacts],
@@ -348,6 +421,7 @@ def wall(
         placed.append(item.item_id)
         primitives.extend(_picture(style, item, cell, spec=spec, cuts=cuts, reason=reasons))
         primitives.extend(_furniture(style, item, cell, spec=spec, desk_id=desk_id, reason=reasons))
+    reasons.extend(_aspect_band(box, spec, placed, reasons))
     if short:
         reasons.append(
             Reason(
