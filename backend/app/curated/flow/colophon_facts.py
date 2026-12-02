@@ -45,6 +45,10 @@ class ColophonInk:
     ink: str
     word: str = ""
     why: str = ""
+    #: What the page's own pictures measured when it kept the house ink: the floor and the
+    #: loudest swatch offered, so the band can say *why* a page is silent (D179).
+    floor: float | None = None
+    best_chroma: float | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +105,11 @@ class ColophonFacts:
     reasons: tuple[ColophonReason, ...]
     accents: tuple[ColophonRow, ...]
     inks: tuple[ColophonInk, ...]
+    #: The pages that kept the house ink, in one sentence with what they measured (D179).
+    silent_note: str
+    #: One sentence above each chart, in plain words: what happened, then the chart proves it.
+    inks_headline: str
+    desks_headline: str
     ink: str
     paper_ink: str
     stats: tuple[ColophonStat, ...]
@@ -135,6 +144,7 @@ def colophon_facts(
     accents: Sequence[tuple[int, Reason]] = (),
     inks: Sequence[ColophonInk] = (),
     desk_pages: Sequence[tuple[str, int]] = (),
+    pictures: int | None = None,
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
@@ -181,9 +191,12 @@ def colophon_facts(
         reasons=_reasons(style, plan, findings, printed),
         accents=_accents(style, accents, inks),
         inks=tuple(inks),
+        silent_note=_silent_note(style, inks),
+        inks_headline=_inks_headline(style, inks),
+        desks_headline=_desks_headline(style, plan, desk_pages),
         ink=ink,
         paper_ink=paper_ink,
-        stats=_stats(style, plan, facts, printed=printed, page_count=page_count),
+        stats=_stats(style, plan, facts, printed=printed, page_count=page_count, pictures=pictures),
         desks=_desks(style, plan, desk_pages),
         sources=source_rows,
         owners=tuple(
@@ -210,6 +223,7 @@ def inks_of(
     for page in pages:
         reason = next((one for one in page.reasons if one.kind == "accent"), None)
         word, how = accent_words(reason) if reason is not None else ("", "")
+        params = (reason.params if reason is not None else {}) or {}
         palette = page.palette
         inks.append(
             ColophonInk(
@@ -217,6 +231,14 @@ def inks_of(
                 ink=str(palette.accent) if palette is not None else house_ink,
                 word=word,
                 why=labels[f"colophon.accent.{how}"] if how else "",
+                floor=float(params["floor"])
+                if isinstance(params.get("floor"), int | float)
+                else None,
+                best_chroma=(
+                    float(params["best_chroma"])
+                    if isinstance(params.get("best_chroma"), int | float)
+                    else None
+                ),
             )
         )
     return tuple(inks)
@@ -229,6 +251,56 @@ def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
     )
 
 
+def _silent_note(style: Style, inks: Sequence[ColophonInk]) -> str:
+    """Why the pages that kept the house ink kept it, as one measured sentence.
+
+    D179: a silent page is a finding with a number, not an omission. The note states how many
+    pages looked, the floor they were measured against and the loudest swatch any of them
+    offered, so the reader can see the paper looked and found nothing it could use.
+    """
+    silent = [one for one in inks if not one.word and one.floor is not None]
+    if not silent:
+        return ""
+    best = max((one.best_chroma or 0.0 for one in silent), default=0.0)
+    floor = next((one.floor for one in silent if one.floor is not None), None)
+    return (
+        style.labels["colophon.accent.silent"]
+        .replace("{n}", str(len(silent)))
+        .replace("{floor}", f"{floor:g}" if floor is not None else "—")
+        .replace("{best}", f"{best:g}" if best else "—")
+    )
+
+
+def _inks_headline(style: Style, inks: Sequence[ColophonInk]) -> str:
+    """The colour bar's own sentence: how many pages took their picture's colour, and why not."""
+    label = style.labels
+    accented = [one for one in inks if one.word]
+    if not inks:
+        return ""
+    if accented:
+        first = accented[0]
+        return (
+            label["colophon.inks.headline"]
+            .replace("{page}", f"p{first.page_n}")
+            .replace("{colour}", first.word)
+        )
+    return label["colophon.inks.headline.none"]
+
+
+def _desks_headline(
+    style: Style, plan: EditorialPlan, desk_pages: Sequence[tuple[str, int]]
+) -> str:
+    """The desk chart's own sentence: which desk takes the most pages, and how many share."""
+    label = style.labels
+    bars = _desks(style, plan, desk_pages)
+    if not bars:
+        return ""
+    widest = max(bars, key=lambda one: one.pages)
+    # No figure in a headline: every printed number carries its ledger key (ADR-0088 am.10),
+    # and the counts are the stats band's own job. The headline says what happened, in words.
+    return label["colophon.desks.headline"].replace("{desk}", widest.name)
+
+
 def _stats(
     style: Style,
     plan: EditorialPlan,
@@ -236,6 +308,7 @@ def _stats(
     *,
     printed: frozenset[str] | set[str],
     page_count: int,
+    pictures: int | None = None,
 ) -> tuple[ColophonStat, ...]:
     """The paper's four figures, each read from the ledger or the plan, never written here.
 
@@ -247,17 +320,20 @@ def _stats(
     ledger = plan.ledger.numbers.get("edition.read")
     # The paper's own convention for minutes (`format_minutes`: 6, 6¼), never 6.25.
     minutes = format_minutes(ledger.value) if ledger is not None else label["colophon.stat.none"]
-    pictures = [facts[item_id].picture for item_id in printed if item_id in facts]
-    pictures = [one for one in pictures if one is not None]
-    measured = sum(1 for one in pictures if one.facts is not None)
+    printed_pictures = [facts[item_id].picture for item_id in printed if item_id in facts]
+    printed_pictures = [one for one in printed_pictures if one is not None]
+    measured = sum(1 for one in printed_pictures if one.facts is not None)
     caption = label["colophon.stat.pictures"]
-    if pictures and measured != len(pictures):
+    if printed_pictures and measured != len(printed_pictures):
         caption = label["colophon.stat.pictures.unmeasured"].replace("{measured}", str(measured))
     kept = plan.ledger.numbers.get("edition.rundown")
     return (
         ColophonStat(str(page_count), label["colophon.stat.pages"]),
         ColophonStat(minutes, label["colophon.stat.minutes"]),
-        ColophonStat(str(len(pictures)) if pictures else label["colophon.stat.none"], caption),
+        ColophonStat(
+            str(pictures) if pictures else label["colophon.stat.none"],
+            caption,
+        ),
         ColophonStat(
             _figure(kept.value) if kept is not None and kept.value else label["colophon.stat.none"],
             label["colophon.stat.more"],
@@ -307,10 +383,6 @@ def _accents(
             continue
         why = label[f"colophon.accent.{how}"]
         rows.append(ColophonRow(label=f"p{page_n}", value=f"{word} — {why}"))
-    if not rows and inks:
-        # Every page kept the house ink: the record states that, so the reader is not left
-        # wondering what the colour bar was for.
-        rows.append(ColophonRow(label="", value=label["colophon.ink.house"]))
     return tuple(rows)
 
 

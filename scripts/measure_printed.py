@@ -48,7 +48,10 @@ from app.curated.dev import measured  # noqa: E402
 #: What one morning may spend before the run states its ceiling instead of a result.
 MAX_REQUESTS = 120
 MAX_BYTES = 40_000_000
-PICTURES_PER_ITEM = 1
+#: How many of each printed item's own pictures one run measures. A page's accent reads the
+#: story's own photography (D161), so the lead picture alone is not enough: the first three
+#: offer their colours, and the run's ceiling below bounds the cost.
+PICTURES_PER_ITEM = 3
 
 
 @dataclass(frozen=True)

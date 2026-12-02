@@ -55,6 +55,19 @@ class ArtRules(CuratedModel):
     dominance: float = Field(default=1.8, gt=1.0)
     dominance_fill: float = Field(default=0.6, gt=0.0, le=1.0)
 
+    #: ADR-0113 §2 / D161: the chroma a picture's own swatch must clear before it may lend a
+    #: page its colour. Style data, not code, so taste can move it without a release. The
+    #: decode states its own floor when it writes `vivid`; this one decides what *votes*.
+    accent_chroma_floor: float = Field(default=0.10, ge=0.0, le=0.5)
+
+    #: The share of the frame a swatch must hold to vote: the vote's own size floor, style data
+    #: like the chroma floor above (D179: the vote size is a knob).
+    accent_min_share: float = Field(default=0.015, ge=0.0, le=1.0)
+
+    #: The contrast the chosen ink's printed tone must hold on the page's own ground before the
+    #: page may take it (ADR-0121: the page asks). Style data, like the floor above.
+    accent_min_contrast: float = Field(default=4.5, gt=1.0, le=21.0)
+
     #: §3, "at most one per spread": the numeral-as-image is a signature, not a pattern.
     numeral_per_spread: int = Field(default=1, ge=0)
 

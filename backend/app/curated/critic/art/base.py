@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TypeGuard
 
+from app.core.picture_quality import tones_for
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
@@ -68,6 +69,22 @@ def picture_record(ctx: Context, picture: Primitive) -> Picture | None:
     if facts is None or facts.picture is None:
         return None
     return facts.picture
+
+
+def item_pictures(facts: ItemFacts | None) -> Iterator[PictureFacts]:
+    """Every measured picture an item states: its lead, then its body's own.
+
+    The accent votes over the story's whole photography (D161), so a page's colour may come
+    from a picture that is not the lead: the lineage set must hold all of them, or a page is
+    called untraceable while it is stating exactly the colour its own article holds.
+    """
+    if facts is None:
+        return
+    pictures = [facts.picture] if facts.picture is not None else []
+    pictures += [block.picture for block in facts.body if block.kind == "image" and block.picture]
+    for picture in pictures:
+        if picture is not None and picture.facts is not None:
+            yield picture.facts
 
 
 def picture_facts(ctx: Context, picture: Primitive) -> PictureFacts | None:
@@ -123,6 +140,11 @@ def picture_colours(facts: PictureFacts | None) -> Iterator[str]:
         yield tone.lower()
     for cluster in palette.clusters:
         yield cluster.hex.lower()
+        # The two tones a page may print from that swatch (ADR-0113 §1): they are this
+        # picture's own, derived by `tones_for` from its measured cluster, so an accent taken
+        # from them has lineage (D179's lineage check on the 30 November accent).
+        for tone in tones_for(cluster.hex):
+            yield tone.lower()
     if palette.darkest_saturated is not None:
         yield palette.darkest_saturated.hex.lower()
 

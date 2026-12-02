@@ -25,7 +25,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Palette
 
-from .accent import Accent, accent_of
+from .accent import PAPER_HEX, Accent, AccentKnobs, accent_of
 from .pictures import pictures_of
 from .plan import mat_tint
 
@@ -69,9 +69,21 @@ def words_of(item: ItemFacts) -> str:
     return " ".join(part for part in parts if part).strip()
 
 
-def article_accent(item: ItemFacts) -> Accent:
-    """One article's accent: its own pictures vote, its own words may name the colour."""
-    return accent_of(pictures_of(item), words_of(item), scope="article", item=item.item_id)
+def article_accent(
+    item: ItemFacts,
+    *,
+    knobs: AccentKnobs,
+    ground: str = PAPER_HEX,
+) -> Accent:
+    """One article's accent: its own pictures offer, the page asks, the winner is stated."""
+    return accent_of(
+        pictures_of(item),
+        words_of(item),
+        scope="article",
+        item=item.item_id,
+        knobs=knobs,
+        ground=ground,
+    )
 
 
 def accent_words(reason: Reason) -> tuple[str, str]:
@@ -93,6 +105,22 @@ def accent_words(reason: Reason) -> tuple[str, str]:
     return (word, "from_pictures") if word else ("", "")
 
 
+def _one_story(page: Page) -> str:
+    """The one item a page prints when no feature names it: a watch page's own show.
+
+    ADR-0121's second consumer. A Watching page prints one show's key art and states no
+    `feats`; the page's own primitives name the item, and a page that names exactly one story
+    may take that story's colour. A page naming two (a grid, a briefing) takes none: it is not
+    one story, so it cannot have one story's ink.
+    """
+    named = {
+        str(one.item_id)
+        for one in page.primitives
+        if one.item_id and one.role not in ("folio", "rule", "label", "credit")
+    }
+    return named.pop() if len(named) == 1 else ""
+
+
 def _recoloured(palette: Palette, accent: Accent) -> Palette:
     """The page's palette with the article's accent, and the mount that accent tints."""
     paper = palette.paper
@@ -110,6 +138,7 @@ def accent_pages(
     facts: Mapping[str, ItemFacts],
     *,
     base: Palette | None = None,
+    knobs: AccentKnobs,
 ) -> PagePlan:
     """Every page that prints an article takes that article's accent; the rest keep theirs.
 
@@ -120,16 +149,21 @@ def accent_pages(
     resolved: dict[str, Accent] = {}
     pages: list[Page] = []
     for page in composed.pages:
-        item = facts.get(page.feats[0]) if page.feats else None
+        item = facts.get(page.feats[0]) if page.feats else facts.get(_one_story(page))
         if item is None:
             pages.append(page)
             continue
+        palette = page.palette or base or composed.palette
         accent = resolved.get(item.item_id)
         if accent is None:
-            accent = resolved[item.item_id] = article_accent(item)
-        palette = page.palette or base or composed.palette
+            accent = resolved[item.item_id] = article_accent(
+                item,
+                knobs=knobs,
+                ground=palette.paper if palette is not None else PAPER_HEX,
+            )
         if accent.source_hex is None or palette is None:
-            pages.append(page)
+            # A page that takes no colour still says it looked, and why nothing was taken.
+            pages.append(page.model_copy(update={"reasons": [*page.reasons, accent.reason]}))
             continue
         pages.append(
             page.model_copy(

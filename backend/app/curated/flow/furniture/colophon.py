@@ -52,6 +52,7 @@ def colophon_pages(
     accents: Sequence[tuple[int, Reason]] = (),
     inks: Sequence[ColophonInk] = (),
     desk_pages: Sequence[tuple[str, int]] = (),
+    pictures: int | None = None,
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
@@ -78,6 +79,7 @@ def colophon_pages(
             accents=accents,
             inks=inks,
             desk_pages=desk_pages,
+            pictures=pictures,
             ink=ink,
             paper_ink=paper_ink,
             page_count=estimate,
@@ -166,11 +168,11 @@ def _units(
     # The making-of's bands, in the reference's order (D138): what the paper printed, the
     # choices that made it yours, the numbers, then every page that left the house colour.
     for section, rows, note in (
-        ("numbers", (), ""),
+        ("numbers", (), record.desks_headline),
         ("paper", record.paper, record.minutes_note),
         ("settings", record.settings, record.memory_note),
         ("why", (), ""),
-        ("colours", record.accents, ""),
+        ("colours", record.accents, _joined(record.inks_headline, record.silent_note)),
         ("sources", record.sources, record.quiet_note),
     ):
         if section != "why" and not rows and not note and section != "numbers":
@@ -298,6 +300,9 @@ INK_BAR_PX = 10
 #: The air between the strip and the page's first line: a headline touching the bar reads as a
 #: printing fault (first render, D138).
 INK_BAR_AIR_PX = 26
+#: The air a column keeps above the folio: a record that pours to the last pixel prints into the
+#: page's foot, and the critic's frame rule refuses it (measured on the 30 November render).
+COLOPHON_FOOT_AIR_PX = 26
 
 
 def _ink_bar(frame: Frame, inks: Sequence[ColophonInk]) -> list[Primitive]:
@@ -410,7 +415,13 @@ def _page(
     columns = len(frame.columns_px)
     width = frame.columns_px[0] if columns > 1 else frame.content_px
     gutter = frame.gutter_px if columns > 1 else 0
-    room = frame.height_px - frame.margin_top_px - frame.margin_bottom_px - head.height()
+    room = (
+        frame.height_px
+        - frame.margin_top_px
+        - frame.margin_bottom_px
+        - head.height()
+        - COLOPHON_FOOT_AIR_PX
+    )
     poured, left = _pour(list(rest), room, columns)
     parts = list(head.parts)
     owners = [(None, head.group)] * len(head.parts)
@@ -447,6 +458,11 @@ def _page(
         ],
     )
     return page, left
+
+
+def _joined(first: str, second: str) -> str:
+    """Two notes of one band, in the order they are read."""
+    return " ".join(one for one in (first, second) if one)
 
 
 def _pour(
