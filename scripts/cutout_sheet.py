@@ -41,7 +41,11 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 from app.core import matte  # noqa: E402
 from app.core.subject_mask import MASK_COLUMNS, subject_of  # noqa: E402
-from app.curated.facts.picture_crop import kept_share, safe_crop  # noqa: E402
+from app.curated.facts.picture_crop import (  # noqa: E402
+    kept_share,
+    safe_crop,
+    subject_trust,
+)
 from app.curated.facts.pictures import photo_key, sized  # noqa: E402
 from app.services.cutout_store import CutoutStore  # noqa: E402
 
@@ -223,12 +227,17 @@ def facts_of(day: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Every picture on one measured day, by address and by its photograph's identity.
 
     A page prints a *rendition*, not the payload's address (`mqdefault.jpg` beside
-    `maxresdefault.jpg`), so a picture is indexed under every address it is offered at and under
-    `photo_key`, which is the one identity the engine already compares two addresses by.
+    `maxresdefault.jpg`), so a picture is also reachable by every address it offers at and by
+    `photo_key`. A rendition is a FALLBACK (`rend:` keys): one URL can be a rendition of one
+    picture and the picture itself of another, and a first draft that let a rendition overwrite the
+    picture's own entry scored a banner against a 960x1200 plate's box — the "45 worse" it reported
+    were that bug, not the matte (found re-scoring against the matte's truth, 2 December).
     """
-    found: dict[str, dict[str, Any]] = {}
+    exact: dict[str, dict[str, Any]] = {}
+    rendition: dict[str, dict[str, Any]] = {}
     for item in day.get("items") or []:
         payload = item.get("payload") or {}
+        item_id = item.get("item_id")
         images = [payload.get("image"), payload.get("image_extra_large")]
         images.extend(
             block
@@ -249,20 +258,24 @@ def facts_of(day: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "source": subject.get("source"),
                 "px": (image.get("width"), image.get("height")),
             }
-            found[image["url"]] = stated
-            found[photo_key(image["url"])] = stated
-            for rendition in (capacity or {}).get("renditions") or record.get("renditions") or ():
-                address = rendition.get("url") if isinstance(rendition, dict) else None
-                if isinstance(address, str):
-                    found[address] = stated
-                    found[photo_key(address)] = stated
-    return found
+            address = image["url"]
+            exact[address] = stated
+            exact[photo_key(address)] = stated
+            if item_id:
+                exact[f"item:{item_id}"] = stated
+            for one in (capacity or {}).get("renditions") or record.get("renditions") or ():
+                other = one.get("url") if isinstance(one, dict) else None
+                if isinstance(other, str):
+                    rendition.setdefault(f"rend:{other}", stated)
+                    rendition.setdefault(f"rend:{photo_key(other)}", stated)
+    return {**rendition, **exact}
 
 
 def plan_pictures(plan: dict[str, Any]) -> list[dict[str, Any]]:
     """Every picture a plan draws: its page, its address, and the box it is drawn in."""
     drawn: list[dict[str, Any]] = []
-    for frame in plan.get("frames") or []:
+    frames = plan.get("frames") or [{"plan": plan}]
+    for frame in frames:
         pages = (frame.get("plan") or {}).get("pages") or []
         for page in pages:
             for primitive in page.get("primitives") or []:
@@ -291,54 +304,79 @@ def crops(
 
     A page's crop is `safe_crop(picture, aspect)`, and the aspect is the layout's. The baseline plan
     states the aspects that night drew (a picture primitive's own width over its height), so this
-    measures the crop law at those aspects rather than inventing one. For each picture whose box
-    moved it states the share each side keeps, worst case first, and draws the pair from the warm
-    cache: the second consumer's evidence, and the "no crop gets worse" check.
+    measures the crop law at those aspects rather than inventing one. `--exact` reads the pictures
+    the plan draws, by item id, at the aspect that page drew: the crops that print. For each it
+    states the share each side keeps, worst first, and draws the pair from the warm cache: the
+    second consumer's evidence, and the "no crop gets worse" check.
     """
-    aspects: list[float] = []
-    if plan_path is not None and plan_path.is_file():
-        aspects = sorted(
-            {round(one["aspect"], 2) for one in plan_pictures(json.loads(plan_path.read_text()))}
-        )
-    aspects = (aspects or [4 / 5, 3 / 2, 1.0])[:8]
+    plan = (
+        json.loads(plan_path.read_text()) if plan_path is not None and plan_path.is_file() else None
+    )
+    aspects = (
+        sorted({round(one["aspect"], 2) for one in plan_pictures(plan)})[:8]
+        if plan is not None
+        else [0.8, 1.5, 1.0]
+    )
     before = facts_of(json.loads(before_path.read_text()))
     after = facts_of(json.loads(after_path.read_text()))
-    moved: list[dict[str, Any]] = []
-    drawn_here: dict[str, tuple[float, int]] = {}
-    if exact and plan_path is not None and plan_path.is_file():
-        for one in plan_pictures(json.loads(plan_path.read_text())):
-            drawn_here[one["src"]] = (round(one["aspect"], 3), one["page"])
-    candidates: list[tuple[str, dict[str, Any]]] = []
-    if exact:
-        for spec in drawn_here:
-            found = after.get(spec) or after.get(photo_key(spec))
-            if found is None:
+    entries: list[tuple[str, float, int | None, dict[str, Any], dict[str, Any]]] = []
+    incomparable = 0
+    if exact and plan is not None:
+        for one in plan_pictures(plan):
+            new = _lookup(after, one)
+            old = _lookup(before, one)
+            if new is None or old is None or old["box"] == new["box"]:
                 continue
-            candidates.append((spec, found))
+            if old["px"] != new["px"]:
+                incomparable += 1
+                continue
+            entries.append((one["src"], round(one["aspect"], 3), one["page"], old, new))
     else:
-        candidates = list(after.items())
-    for address, new in candidates:
-        old = before.get(address)
-        if old is None or old["box"] == new["box"] or not address.startswith("http"):
-            continue
+        for address, new in after.items():
+            if not address.startswith("http") or address.startswith("rend:"):
+                continue
+            old = before.get(address)
+            if old is None or old["box"] == new["box"]:
+                continue
+            if old["px"] != new["px"]:
+                # The two overlays disagree about the picture's own size: they are not the same
+                # picture (a shape's payload states the form it was measured at), and a crop window
+                # computed on one cannot be compared with a window computed on the other.
+                incomparable += 1
+                continue
+            for aspect in aspects:
+                entries.append((address, round(aspect, 3), None, old, new))
+    moved: list[dict[str, Any]] = []
+    for address, aspect, page, old, new in entries:
         old_picture = picture_from(address, old)
         new_picture = picture_from(address, new)
         if old_picture is None or new_picture is None:
             continue
-        wanted = [drawn_here[address][0]] if exact and address in drawn_here else aspects
-        for aspect in wanted:
-            kept_before = kept_share(old["box"], safe_crop(old_picture, aspect))
-            kept_after = kept_share(new["box"], safe_crop(new_picture, aspect))
-            moved.append(
-                {
-                    "page": drawn_here[address][1] if address in drawn_here else None,
-                    "src": address,
-                    "aspect": round(aspect, 3),
-                    "kept_before": round(kept_before, 3),
-                    "kept_after": round(kept_after, 3),
-                    "source": new.get("source"),
-                }
-            )
+        trust_before, trust_after = subject_trust(old_picture), subject_trust(new_picture)
+        # The crop law acts only on a subject it trusts: a banner whose box is made of words, or a
+        # mark by its kind, changes nothing the page draws, so its plane is not a moved crop.
+        if not (trust_before.trusted or trust_after.trusted):
+            continue
+        # Score BOTH crops against the matte's own subject, which is the better truth: the old box
+        # is a 320 px saliency answer, so "the old crop kept the old box" says nothing about whether
+        # the new crop cut a figure. `kept_own_*` keeps the old reading for the record.
+        truth = new["box"]
+        kept_before = kept_share(truth, safe_crop(old_picture, aspect))
+        kept_after = kept_share(truth, safe_crop(new_picture, aspect))
+        moved.append(
+            {
+                "page": page,
+                "src": address,
+                "aspect": aspect,
+                "kept_before": round(kept_before, 3),
+                "kept_after": round(kept_after, 3),
+                "kept_own_before": round(kept_share(old["box"], safe_crop(old_picture, aspect)), 3),
+                "kept_own_after": round(kept_share(new["box"], safe_crop(new_picture, aspect)), 3),
+                "trust_before": trust_before.why,
+                "trust_after": trust_after.why,
+                "source": new.get("source"),
+            }
+        )
     moved.sort(key=lambda one: one["kept_after"] - one["kept_before"])
     drawn_cells: list[Image.Image] = []
     for one in moved[:24]:
@@ -347,16 +385,20 @@ def crops(
             continue
         with Image.open(io.BytesIO(body)) as opened:
             picture = opened.convert("RGB")
-        old = before[one["src"]]
-        new = after[one["src"]]
+        pair = next(
+            (entry for entry in entries if entry[0] == one["src"] and entry[1] == one["aspect"]),
+            None,
+        )
+        if pair is None:
+            continue
         drawn_cells.append(
             crop_pair(
                 picture,
-                old["box"],
-                new["box"],
+                pair[3]["box"],
+                pair[4]["box"],
                 one["aspect"],
-                f"before kept {one['kept_before']:.2f}",
-                f"after kept {one['kept_after']:.2f}",
+                f"before: matte {one['kept_before']:.2f} / own {one['kept_own_before']:.2f}",
+                f"after: matte {one['kept_after']:.2f} / own {one['kept_own_after']:.2f}",
             )
         )
     out.mkdir(parents=True, exist_ok=True)
@@ -369,9 +411,11 @@ def crops(
         json.dumps(
             {
                 "mode": "crops",
+                "exact": exact,
                 "pictures": len({one["src"] for one in moved}),
                 "aspects": [round(one, 2) for one in aspects],
                 "planes": len(moved),
+                "incomparable": incomparable,
                 "worse": len(worse),
                 "better": len(better),
                 "drawn": len(drawn_cells),
@@ -385,6 +429,120 @@ def crops(
     for one in moved[:12]:
         print(json.dumps(one))
     return 0
+
+
+def own_planes(
+    out: Path,
+    before_path: Path,
+    after_path: Path,
+    *,
+    plan_path: Path | None = None,
+    limit: int = 3,
+) -> int:
+    """The planes a first draft called "worse", each scored BOTH ways, drawn at 100 %.
+
+    A plane is "worse against its own box" when the new crop keeps less of the new box than the old
+    crop kept of the old box: that compares two different measurements, so it is a difference, not a
+    regression. The same plane scored against the matte's box (the better truth) is what a reader
+    sees. This mode prints both numbers and draws the `limit` worst, so the eye can name the cause.
+    """
+    aspects = [0.7, 1.5, 1.0]
+    if plan_path is not None and plan_path.is_file():
+        plan = json.loads(plan_path.read_text())
+        stated = sorted({round(one["aspect"], 2) for one in plan_pictures(plan)})
+        aspects = (stated or aspects)[:8]
+    before = facts_of(json.loads(before_path.read_text()))
+    after = facts_of(json.loads(after_path.read_text()))
+    planes: list[dict[str, Any]] = []
+    for address, new in after.items():
+        if not address.startswith("http") or address.startswith("rend:"):
+            continue
+        old = before.get(address)
+        if old is None or old["box"] == new["box"]:
+            continue
+        old_picture, new_picture = picture_from(address, old), picture_from(address, new)
+        if old_picture is None or new_picture is None:
+            continue
+        # The aspect the page draws is what makes a wide plate "worse": at 2:1 everything fits.
+        # A plane is stated at the aspect where the two readings disagree most.
+        worst: dict[str, Any] | None = None
+        for aspect in aspects:
+            candidate = {
+                "src": address,
+                "aspect": round(aspect, 3),
+                "same_picture": old["px"] == new["px"],
+                "px_before": list(old["px"]),
+                "px_after": list(new["px"]),
+                "box_before": old["box"],
+                "box_after": new["box"],
+                "own_before": round(kept_share(old["box"], safe_crop(old_picture, aspect)), 3),
+                "own_after": round(kept_share(new["box"], safe_crop(new_picture, aspect)), 3),
+                "matte_before": round(kept_share(new["box"], safe_crop(old_picture, aspect)), 3),
+                "matte_after": round(kept_share(new["box"], safe_crop(new_picture, aspect)), 3),
+            }
+            if worst is None or (candidate["own_after"] - candidate["own_before"]) < (
+                worst["own_after"] - worst["own_before"]
+            ):
+                worst = candidate
+        planes.append(worst)
+    planes.sort(key=lambda one: one["own_after"] - one["own_before"])
+    out.mkdir(parents=True, exist_ok=True)
+    drawn: list[Image.Image] = []
+    for one in planes[:limit]:
+        body = picture_bytes(one["src"])
+        if body is None:
+            continue
+        with Image.open(io.BytesIO(body)) as opened:
+            picture = opened.convert("RGB")
+        aspect = one["aspect"]
+        drawn.append(
+            crop_pair(
+                picture,
+                one["box_before"],
+                one["box_after"],
+                aspect,
+                f"before own {one['own_before']:.2f} / matte {one['matte_before']:.2f}",
+                f"after own {one['own_after']:.2f} / matte {one['matte_after']:.2f}",
+            )
+        )
+    if drawn:
+        grid(drawn, CELL).save(out / "own-crops.png")
+    (out / "own-crops.json").write_text(json.dumps(planes[:12], indent=1))
+    print(
+        json.dumps(
+            {
+                "mode": "own-planes",
+                "planes": len(planes),
+                "same_picture": sum(1 for one in planes if one["same_picture"]),
+                "worse_by_own": sum(
+                    1 for one in planes if one["own_after"] < one["own_before"] - 0.005
+                ),
+                "worse_by_matte": sum(
+                    1
+                    for one in planes
+                    if one["same_picture"] and one["matte_after"] < one["matte_before"] - 0.005
+                ),
+                "sheet": str(out / "own-crops.png") if drawn else None,
+            },
+            indent=1,
+        )
+    )
+    for one in planes[:limit]:
+        print(json.dumps(one))
+    return 0
+
+
+def _lookup(index: dict[str, dict[str, Any]], drawn: dict[str, Any]) -> dict[str, Any] | None:
+    """One plan picture's facts in an overlay: by item, by address, then a rendition."""
+    item = drawn.get("item")
+    keys = (f"item:{item}" if item else None, drawn["src"], photo_key(drawn["src"]))
+    for key in keys:
+        if key and key in index:
+            return index[key]
+    for key in keys:
+        if key and f"rend:{key}" in index:
+            return index[f"rend:{key}"]
+    return None
 
 
 def picture_from(url: str, facts: dict[str, Any]) -> Any:
@@ -488,7 +646,7 @@ def _count(values: Any) -> dict[str, int]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=("red-green", "crops", "nights"))
+    parser.add_argument("mode", choices=("red-green", "crops", "own-planes", "nights"))
     parser.add_argument("--out", default=str(ROOT / "harness-local" / "evidence" / "cutout-sheet"))
     parser.add_argument("--plan", help="the baseline plan whose drawn aspects are measured")
     parser.add_argument("--before", help="the measured overlay before the matte")
@@ -502,6 +660,15 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out).expanduser()
     if args.mode == "red-green":
         return red_green(out)
+    if args.mode == "own-planes":
+        if not (args.before and args.after):
+            parser.error("own-planes needs --before and --after")
+        return own_planes(
+            out,
+            Path(args.before).expanduser(),
+            Path(args.after).expanduser(),
+            plan_path=Path(args.plan).expanduser() if args.plan else None,
+        )
     if args.mode == "nights":
         if not args.after:
             parser.error("nights needs --after")

@@ -120,8 +120,10 @@ async def measure_day(
                 )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads
-            night_mattes += run_passes.matte.made
-            night_seconds += run_passes.matte.seconds
+            # The budget is one object for the day: its counters are already cumulative, so the
+            # night's totals are the LAST reading, not a sum of the same number per source.
+            night_mattes = run_passes.matte.made
+            night_seconds = run_passes.matte.seconds
             print(
                 f"  {name} / {plugin}: {len(batch)} items | "
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
