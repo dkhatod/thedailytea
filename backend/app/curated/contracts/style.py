@@ -46,6 +46,7 @@ from .common import (
 from .cover_families import CoverFamily
 from .desk_records import DeskRecord, FormatSpec, SourceClaim
 from .edition_shape import EditionShape
+from .effect_recipe import EffectRecipe, EffectRecipeSheet
 from .eligibility import EligibilityRules
 from .faces import Faces, Font, check_faces
 from .form_recipe import FormRecipes
@@ -547,6 +548,11 @@ class Style(CuratedModel):
     form_routes: NamedRungBlocks = Field(default_factory=tuple)
     #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
     form_recipes: FormRecipes = Field(default_factory=dict)
+    #: The effects this style ships, keyed by the id a block names (`effects.json`): each is an
+    #: ordered combination of the drawing steps the engine owns (ADR-0122 item 7). A style that
+    #: states none loads, and a block that names an effect then refuses with
+    #: `effect.recipe_unknown`: a look never silently disappears.
+    effect_recipes: dict[str, EffectRecipe] = Field(default_factory=dict)
     #: What an event is worth in a page shape's cells: `premiere`, `finale` and `drop`,
     #: priced by the style (§13, "Watching is the paper's cinema"). One row per event; the
     #: facts say which event a band is, the style says what it costs.
@@ -604,6 +610,12 @@ class Style(CuratedModel):
         """The ids this paper can place items on, in print order."""
         order = {row.id: row.position for row in self.desks}
         return tuple(sorted(order, key=lambda one: (order[one], one)))
+
+    @model_validator(mode="after")
+    def _every_effect_is_a_recipe(self) -> Self:
+        """One rule: an effect a block names is a recipe this style ships, or the style refuses."""
+        EffectRecipeSheet(effect_recipes=dict(self.effect_recipes)).check_blocks(dict(self.blocks))
+        return self
 
     @model_validator(mode="after")
     def _faces_hold(self) -> Self:

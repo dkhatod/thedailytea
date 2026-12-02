@@ -1,17 +1,24 @@
-"""Compile a block's closed effects onto the plan primitives flow already knows.
+"""Compile a block's effects onto the plan primitives flow already knows.
 
-No effect adds a page primitive or a CSS-only layer. Each one writes an existing
-plan field (tone, src, role or a form mark) and stamps its code so the judge can
-read what the composer did.
+An effect is a **recipe** the style ships (`styles/<name>/effects.json`, ADR-0122 item 7): an
+ordered list of the measured stamps this module owns — `chord`, `scrim`, `numeral_fill`,
+`bleed` — plus constant field writes. No effect adds a page primitive or a CSS-only layer; each
+stamp writes an existing plan field (tone, src, role or a form mark) and the recipe's id is
+stamped so the judge can read what the composer did.
+
+The ripple is the whole extensibility claim: a block names an effect, the style states which
+steps that effect runs, and a block that names an effect the style does not ship is refused at
+load (`effect.recipe_unknown`), never drawn as nothing.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 
-from app.curated.contracts.block_language import EffectCode
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.common import InkSource, Reason, chord_for, contrast_ratio
+from app.curated.contracts.effect_recipe import SetStep, StampStep
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_marks import FormMarks
@@ -21,6 +28,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .blocks import Part
+from .errors import FlowError
 from .form_method import art_contrast, chord_of, house_night
 from .plan import palette_for_look
 
@@ -69,6 +77,188 @@ def _fallback_ink(
     return None, "none"
 
 
+@dataclass
+class _Writes:
+    """What the recipes of one drawn part wrote: the plan's fields and its form marks."""
+
+    fields: dict[str, object] = field(default_factory=dict)
+    marks: dict[str, object] = field(default_factory=dict)
+    effects: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Context:
+    """Everything a stamp may read: the part, the style, the form's own direction, the facts."""
+
+    plan: Primitive
+    primitive: StylePrimitive
+    style: Style
+    direction: FormDirection
+    frame: Frame
+    entry: Entry | None
+    token: FormTokenValues | None
+    desk_id: str
+
+
+def _stamp_chord(writes: _Writes, ctx: _Context) -> None:
+    """`field.from_palette`: the show's measured night, accent and ink, as form marks."""
+    if ctx.entry is None:
+        return
+    token = ctx.token
+    direction = ctx.direction
+    chord = (
+        chord_for(
+            token.fixed_colour,
+            contrast_floor=direction.palette.contrast_floor,
+            spread=direction.palette.spread,
+        )
+        if token is not None and token.fixed_colour is not None
+        else chord_of(ctx.entry, direction, night=house_night(ctx.style))
+    )
+    writes.marks.update(night=chord.night, accent=chord.accent, ink=chord.ink)
+    # The field says whose art it grounds: the judge traces the chord to that show's own
+    # colour, and a reader of the plan knows the page's ground is art (NX3).
+    writes.fields["picture_item_id"] = ctx.entry.entry_id
+
+
+def _stamp_scrim(writes: _Writes, ctx: _Context) -> None:
+    """`scrim`: the ground's feather and the type's one solid band, from the style's rows."""
+    primitive = ctx.primitive
+    writes.marks.update(
+        scrim_px=int(primitive.scrim_px or ctx.direction.palette.scrim_px or 0),
+        scrim_side=(
+            primitive.scrim_side
+            or (
+                "right" if primitive.group == "sky:" else ctx.direction.palette.scrim_side or "left"
+            )
+        ),
+        feather_px=int(ctx.direction.palette.feather_px or 0),
+        scrim_core_px=int(primitive.scrim_core_px or 0),
+    )
+
+
+def _stamp_numeral_fill(writes: _Writes, ctx: _Context) -> None:
+    """`numeral.clip`: the numeral's art fill, measured against the department's plane.
+
+    The fill stays inside this show's own art; measured contrast against the plane chooses its
+    cover or its banner, and the same measure decides whether the fill may be drawn at all.
+    """
+    style, direction, entry = ctx.style, ctx.direction, ctx.entry
+    candidates = (
+        ((entry.picture, "entry.picture"), (entry.banner, "entry.banner"))
+        if entry is not None
+        else ()
+    )
+    usable = [
+        (picture, path)
+        for picture, path in candidates
+        if picture is not None and picture.url and of(picture).affordance.refusal is None
+    ]
+    look = style.look_for_desk(ctx.desk_id)
+    page = palette_for_look(style, look) if look is not None else None
+    plane = page.stock if page is not None else None
+    scored = [
+        (art_contrast(picture, plane), picture, path)
+        for picture, path in usable
+        if plane is not None
+    ] or [(0.0, picture, path) for picture, path in usable]
+    ratio, picture, source = max(
+        enumerate(scored),
+        key=lambda item: (item[1][0], -item[0]),
+        default=(0, (0.0, None, "")),
+    )[1]
+    floor = direction.palette.contrast_floor
+    focus = of(picture).capacity.focus if picture is not None else None
+    # The numeral names the art it is cut from whether or not that art may fill it: the page's
+    # own checks read the art of record, and a refused fill keeps it.
+    writes.fields.update(role="numeral", src=picture.url if picture is not None else None)
+    # `cross` and `monumental` are the form's one decision and are stamped on the page's first
+    # numeral by `compile_form_marks`; the effect only cuts the glyphs.
+    writes.marks.update(fill_fallback=direction.fill.fallback)
+    if picture is not None and picture.url and ratio >= floor:
+        # The art reads over the plane: fill the glyphs with it, and keep the stated edge so an
+        # outline is legibility, never a spectacle.
+        writes.marks.update(fill_src=source, fill_focal=focus, fill_treatment="numeral_fill")
+        writes.marks["fill_reason"] = Reason(
+            kind="art",
+            code="numeral.art_contrast",
+            params={
+                "source": source,
+                "ratio": round(ratio, 2),
+                "other": round(
+                    max((score for score, _, _ in scored if score < ratio), default=0.0), 2
+                ),
+            },
+        )
+    elif picture is not None and picture.url:
+        # Under the floor the fill would vanish into the plane (the `0` that did). The glyphs
+        # then take the show's own colour that still clears the plane, in the order the style's
+        # row states; the page's paper is the last resort, so a cream numeral is a stated
+        # answer. The reader draws the stated hex and the stated edge; the ratio rides the mark.
+        ink, ink_source = _fallback_ink(
+            scored,
+            ink_order=direction.fill.fallback.ink,
+            page=page,
+            plane=plane,
+            floor=direction.fill.fallback.display_floor,
+        )
+        if ink is not None:
+            writes.marks["fill_ink"] = ink
+        writes.fields.update(tone=direction.fill.fallback.tone)
+        writes.marks["fill_reason"] = Reason(
+            kind="art",
+            code="numeral.contrast_low",
+            params={
+                "ratio": round(ratio, 2),
+                "floor": floor,
+                "item": entry.entry_id if entry is not None else "none",
+                "ink": ink or "none",
+                "ink_source": ink_source,
+            },
+        )
+
+
+def _stamp_bleed(writes: _Writes, ctx: _Context) -> None:
+    """`bleed`: the geometry claims the edges the style names; the mark drops the hairline."""
+    primitive, frame, plan = ctx.primitive, ctx.frame, ctx.plan
+    edges = primitive.bleed_to
+    # A full-bleed poster carries the mark the reader uses to drop the picture's default
+    # hairline, on both halves of a diptych.
+    writes.marks["bleed"] = True
+    if "top" in edges:
+        writes.fields["y_px"] = 0
+    if "left" in edges:
+        writes.fields["x_px"] = 0
+    if "width" in edges:
+        writes.fields["w_px"] = frame.width_px
+    if "right" in edges:
+        claimed = writes.fields.get("w_px", plan.w_px)
+        width = int(claimed) if isinstance(claimed, (int, float)) else plan.w_px
+        writes.fields["x_px"] = frame.width_px - width
+
+
+#: The closed set of measured stamps, by the name a recipe states.
+_STAMPS = {
+    "chord": _stamp_chord,
+    "scrim": _stamp_scrim,
+    "numeral_fill": _stamp_numeral_fill,
+    "bleed": _stamp_bleed,
+}
+
+
+def _set_constant(step: SetStep, writes: _Writes) -> None:
+    """One constant write, type-checked against the plan field it sets."""
+    value = step.value
+    field_name = step.set_field
+    if field_name in ("z",) and not isinstance(value, int):
+        raise FlowError(f"a recipe sets {field_name} to a whole number, not {value!r}")
+    if field_name == "opacity" and not isinstance(value, (int, float)):
+        raise FlowError(f"a recipe sets opacity to a number, not {value!r}")
+    if field_name == "stroke_only" and not isinstance(value, bool):
+        raise FlowError(f"a recipe sets stroke_only to true or false, not {value!r}")
+    writes.fields[field_name] = value
+
+
 def compile_effects(
     primitive: StylePrimitive,
     part: Part | Primitive,
@@ -115,150 +305,40 @@ def compile_effects(
             group_id=part.group_id or primitive.group,
             form=FormMarks(route_id=direction.route_id, form=direction.form),
         )
-    fields: dict[str, object] = {}
-    marks: dict[str, object] = {}
-    effects: list[EffectCode] = []
+    writes = _Writes()
+    context = _Context(
+        plan=plan,
+        primitive=primitive,
+        style=style,
+        direction=direction,
+        frame=frame,
+        entry=entry,
+        token=token,
+        desk_id=desk_id,
+    )
     for effect in primitive.effects:
-        effects.append(effect)
-        if effect == "field.from_palette":
-            # The ground keeps the tone its own role stated; the chord goes on its mark.
-            if entry is not None:
-                chord = (
-                    chord_for(
-                        token.fixed_colour,
-                        contrast_floor=direction.palette.contrast_floor,
-                        spread=direction.palette.spread,
-                    )
-                    if token is not None and token.fixed_colour is not None
-                    else chord_of(entry, direction, night=house_night(style))
-                )
-                marks.update(night=chord.night, accent=chord.accent, ink=chord.ink)
-                # The field says whose art it grounds: the judge traces the chord to that
-                # show's own colour, and a reader of the plan knows the page's ground is art.
-                fields["picture_item_id"] = entry.entry_id
-        elif effect == "scrim":
-            marks.update(
-                scrim_px=int(primitive.scrim_px or direction.palette.scrim_px or 0),
-                scrim_side=(
-                    primitive.scrim_side
-                    or (
-                        "right"
-                        if primitive.group == "sky:"
-                        else direction.palette.scrim_side or "left"
-                    )
-                ),
-                feather_px=int(direction.palette.feather_px or 0),
-                scrim_core_px=int(primitive.scrim_core_px or 0),
-            )
-        elif effect == "numeral.clip":
-            # The fill stays inside this show's own art; measured contrast against
-            # the department's plane chooses its cover or its banner, and the same
-            # measure decides whether the fill may be drawn at all.
-            candidates = (
-                (
-                    (entry.picture, "entry.picture"),
-                    (entry.banner, "entry.banner"),
-                )
-                if entry is not None
-                else ()
-            )
-            usable = [
-                (picture, path)
-                for picture, path in candidates
-                if picture is not None and picture.url and of(picture).affordance.refusal is None
-            ]
-            look = style.look_for_desk(desk_id)
-            page = palette_for_look(style, look) if look is not None else None
-            plane = page.stock if page is not None else None
-            scored = [
-                (art_contrast(picture, plane), picture, path)
-                for picture, path in usable
-                if plane is not None
-            ] or [(0.0, picture, path) for picture, path in usable]
-            winner = max(
-                enumerate(scored),
-                key=lambda item: (item[1][0], -item[0]),
-                default=(0, (0.0, None, "")),
-            )[1]
-            ratio, picture, source = winner
-            floor = direction.palette.contrast_floor
-            focus = of(picture).capacity.focus if picture is not None else None
-            # The numeral names the art it is cut from whether or not that art may fill it:
-            # the page's own checks read the art of record, and a refused fill keeps it.
-            fields.update(role="numeral", src=picture.url if picture is not None else None)
-            # `cross` and `monumental` are the form's one decision and are stamped on the
-            # page's first numeral by `compile_form_marks`; the effect only cuts the glyphs.
-            marks.update(fill_fallback=direction.fill.fallback)
-            if picture is not None and picture.url and ratio >= floor:
-                # The art reads over the plane: fill the glyphs with it, and keep the
-                # stated edge so an outline is legibility, never a spectacle.
-                marks.update(fill_src=source, fill_focal=focus, fill_treatment="numeral_fill")
-                marks["fill_reason"] = Reason(
-                    kind="art",
-                    code="numeral.art_contrast",
-                    params={
-                        "source": source,
-                        "ratio": round(ratio, 2),
-                        "other": round(
-                            max((score for score, _, _ in scored if score < ratio), default=0.0), 2
-                        ),
-                    },
-                )
-            elif picture is not None and picture.url:
-                # Under the floor the fill would vanish into the plane (the `0` that
-                # did). The glyphs then take the show's own colour that still clears
-                # the plane, in the order the style's row states; the page's paper is
-                # the last resort, so a cream numeral is a stated answer. The reader
-                # draws the stated hex and the stated edge; the ratio rides the mark.
-                ink, ink_source = _fallback_ink(
-                    scored,
-                    ink_order=direction.fill.fallback.ink,
-                    page=page,
-                    plane=plane,
-                    floor=direction.fill.fallback.display_floor,
-                )
-                if ink is not None:
-                    marks["fill_ink"] = ink
-                fields.update(tone=direction.fill.fallback.tone)
-                marks["fill_reason"] = Reason(
-                    kind="art",
-                    code="numeral.contrast_low",
-                    params={
-                        "ratio": round(ratio, 2),
-                        "floor": floor,
-                        "item": entry.entry_id if entry is not None else "none",
-                        "ink": ink or "none",
-                        "ink_source": ink_source,
-                    },
-                )
-        elif effect == "bleed":
-            # The geometry bleeds by the edges style data names. A field claims the
-            # frame's width; a poster keeps its own pixels and only touches the edges.
-            # The one bleed MARK is stamped later by the form compiler.
-            edges = primitive.bleed_to
-            # A full-bleed poster carries the mark the reader uses to drop
-            # the picture's default hairline, on both halves of a diptych.
-            marks["bleed"] = True
-            if "top" in edges:
-                fields["y_px"] = 0
-            if "left" in edges:
-                fields["x_px"] = 0
-            if "width" in edges:
-                fields["w_px"] = frame.width_px
-            if "right" in edges:
-                claimed = fields.get("w_px", plan.w_px)
-                width = int(claimed) if isinstance(claimed, (int, float)) else plan.w_px
-                fields["x_px"] = frame.width_px - width
+        recipe = style.effect_recipes.get(effect)
+        if recipe is None:
+            # A style that names an effect it does not ship cannot be drawn as asked. The load
+            # refuses it (`effect.recipe_unknown`); a caller that built the row by hand gets the
+            # same answer here rather than a page missing its look.
+            raise FlowError(f"effect {effect!r} is not a recipe this style ships")
+        writes.effects.append(effect)
+        for step in recipe.steps:
+            if isinstance(step, StampStep):
+                _STAMPS[step.stamp](writes, context)
+            else:
+                _set_constant(step, writes)
     if plan.type == "picture" and primitive.picture_role == "ground":
         # The row states architecture, not a photograph: the reader fits the fit fact and
         # draws no frame around it (the marquee's hero sky, §15 rule 6).
-        fields["role"] = "ground"
+        writes.fields["role"] = "ground"
     if plan.type == "picture" and primitive.edge is not None:
-        # A plate that meets its neighbour at a fold states the edges it hardens; a
-        # picture that states none keeps the drawing it had (every edge hard).
-        fields["edges"] = primitive.edge
-    if effects:
+        # A plate that meets its neighbour at a fold states the edges it hardens; a picture that
+        # states none keeps the drawing it had (every edge hard).
+        writes.fields["edges"] = primitive.edge
+    if writes.effects:
         mark = plan.form or FormMarks(route_id=direction.route_id, form=direction.form)
-        marks["effects"] = tuple(dict.fromkeys(effects))
-        fields["form"] = mark.model_copy(update=marks)
-    return plan.model_copy(update=fields)
+        writes.marks["effects"] = tuple(dict.fromkeys(writes.effects))
+        writes.fields["form"] = mark.model_copy(update=writes.marks)
+    return plan.model_copy(update=writes.fields)

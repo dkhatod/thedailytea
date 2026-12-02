@@ -1,0 +1,21 @@
+{
+ "schema_version": "12",
+ "effect_recipes": {
+  "field.from_palette": {
+   "recipe_id": "field.from_palette",
+   "steps": [{ "stamp": "chord" }]
+  },
+  "scrim": {
+   "recipe_id": "scrim",
+   "steps": [{ "stamp": "scrim" }]
+  },
+  "numeral.clip": {
+   "recipe_id": "numeral.clip",
+   "steps": [{ "stamp": "numeral_fill" }]
+  },
+  "bleed": {
+   "recipe_id": "bleed",
+   "steps": [{ "stamp": "bleed" }]
+  }
+ }
+}

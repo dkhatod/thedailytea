@@ -45,6 +45,7 @@ STYLE_PARTS = (
     "paper",
     "looks",
     "blocks",
+    "effects",
     "covers",
     "rules",
     "desks",
