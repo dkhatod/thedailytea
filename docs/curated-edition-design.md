@@ -974,7 +974,9 @@ list above after the first real mornings. Where they differ, they win.
     from its own standfirst or description, and its source and minutes. The band has variations chosen by
     the material (owner, 2 December): compact type-only rows; a spotlight with its own picture and then
     rows, as the Long reads page of `mixed.html` (it adds variety to a page with no picture); or briefs
-    side by side. At most one picture per band, and neighbouring bands vary. News is already short, so the
+    side by side. At most one picture per band, and neighbouring bands vary. It is rationed so it never
+    feels crowded or reads like advertising: only where a large space would otherwise be empty, a few
+    times an edition at most, never on neighbouring spreads, the spotlight at most once an edition. News is already short, so the
     band gives More's stories their moment, not News a second helping. It is structured and not
     overdone: one band per read, last page only, every story with a real blurb, a height ceiling, a
     story spotlighted once and then gone from the More list. The editor's rank chooses; kinship to the

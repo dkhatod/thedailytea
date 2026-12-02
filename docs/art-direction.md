@@ -263,7 +263,12 @@ spotlight and rows, as the Long reads page of `mixed.html` sets it (one story wi
 picture, headline, byline and blurb, then rows with a one-line excerpt), which an imageless page earns
 for variety; and short briefs side by side when the space is wide and low. A band carries at most one
 picture, only one that passes the crop rules (no picture whose words are its subject), and
-neighbouring bands do not repeat a form. The band
+neighbouring bands do not repeat a form. The band is rationed, like the numeral, because a crowded or
+frequent band reads like advertising: it prints only where a large space would otherwise be empty
+(the article's own material and designed air come first for a small space), a few times an edition at
+most, never on two neighbouring spreads, and the spotlight form at most once an edition. It never
+looks like an advertisement: no box, no tint, no call to action, the paper's own type and rules.
+The ration and its limits are style rows. The band
 is structured, never a filler: it prints only on a read's last page, at most once per read, only below
 the end mark; a story without a real blurb cannot join it; its height has a ceiling; a story it
 spotlights leaves the More list; and two bands in one edition do not repeat a story. Among More's
