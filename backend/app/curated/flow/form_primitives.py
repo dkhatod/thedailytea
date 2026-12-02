@@ -22,6 +22,7 @@ from app.curated.typeset.lines import break_lines
 from app.curated.typeset.table import load_cut
 
 from .pick_and_crop import whole_fit_scale
+from .picture_width import negotiated
 
 #: The display cut tracks tighter than the composer's default (r7's -0.7px).
 DISPLAY_TRACKING = -0.7
@@ -298,6 +299,7 @@ def _picture(
     does: the same `whole_fit_scale` call the body's picture and the exhibit's plate make, so
     no form-built cover crops a word the page could have kept (SC1b/4).
     """
+    picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)))
     scale = stated(
         (of(picture).capacity.px_w, of(picture).capacity.px_h),
         (int(w), int(h)),

@@ -33,7 +33,7 @@ from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 
-from .picture_width import smallest_that_holds
+from .picture_width import negotiated
 
 #: Two scores this close are a tie; the day's key picks between them.
 TIE = 0.25
@@ -144,7 +144,7 @@ def score(
     # The crop is the shot, and the shot must hold the box at its printed size (D160, ADR-0121):
     # a poster printed at 356 px from a 230 px cover is sharpened by asking the same cover for a
     # bigger file, and a cell printed at 174 px stops paying for a 460 px one (D164).
-    picture = smallest_that_holds(picture, (box[2], box[3]), window)
+    picture = negotiated(picture, Box(*box), focal)
     capacity = of(picture).capacity
     window = visible_share(picture, Box(*box), focal)
     boxes = subject_boxes(picture)

@@ -42,6 +42,7 @@ from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
+from .picture_width import negotiated
 from .pieces import item_words, length_label, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
@@ -533,6 +534,7 @@ def _picture_part(
     (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the scale, never
     a letterbox bar.
     """
+    picture = negotiated(picture, Box(x_px, y_px, w_px, h_px))
     scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
     # A picture whose mattering words no crop of this frame keeps prints its own rectangle inside
     # it (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the

@@ -29,3 +29,12 @@ A rendition whose file is absent is never replaced by a smaller file in its plac
 page reports the picture broken. The field and the plan's statement are optional and additive, so no
 `SCHEMA_VERSION` rises (ADR-0094 amendment 01's rule); a payload stored before its source stated sizes keeps the
 one file it names.
+
+**Amendment 01, second paragraph (D160, D164 — ADR-0121).** The rendition must hold the SHOT the page prints, not
+the whole frame: the ask is the crop the layout draws (`type_ground.visible_share` at its focal, or a whole fit's
+`frame_share`), so a 400 px box cut from a third of a still takes the 1 280 px form while the same box seen whole
+takes 480. Which sizes a picture can be had in is a **host rule table** (`contracts/rendition_rules.json`), not a
+per-host code path: a row states a published ladder (YouTube's four forms, AniList's cover `medium`/`large`) or a
+width the host resamples to (Substack's `,w_1456,`), and the flow asks a width host for exactly the pixels its
+crop needs (`exact_sized`, the row's own bounds applied) before it falls back to the ladder. The choice states
+`art.rendition` on the plan, naming the rule row, the file's pixels and the box it holds (ADR-0121 §4).

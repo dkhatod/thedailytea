@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_facts import PictureRendition, aspect_label_of, of, shape_of
@@ -24,6 +24,7 @@ from app.curated.contracts.picture_scale import (
 from app.curated.contracts.renditions import exact_sized, rule_for
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
+from app.curated.contracts.type_ground import visible_share
 
 if TYPE_CHECKING:
     from .blocks import BlockContext
@@ -182,6 +183,18 @@ def offered(picture: Picture) -> Picture:
     if len(renditions) < 2:
         return picture
     return stated_at(picture, max(renditions, key=lambda one: one.w_px * one.h_px))
+
+
+def negotiated(picture: Picture, box: Box, focal: tuple[float, float] | None = None) -> Picture:
+    """The picture at the rendition that holds this box's shot: the one call every builder makes.
+
+    The builders all know their box before they state a scale (a body plate, an exhibit's frame, a
+    form's cell), and the shot the reader sees is that box covered from the picture's frame
+    (`type_ground.visible_share`). One negotiation, three builders, so no form prints a file it
+    could have had bigger (ADR-0121 §3, D160/D164).
+    """
+    window = visible_share(picture, box, focal)
+    return smallest_that_holds(picture, (box.w, box.h), window)
 
 
 def smallest_that_holds(
