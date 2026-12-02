@@ -81,6 +81,34 @@ fixture night, and no full-verification claim from this lane.
 - 2 Dec: landed 911722f0 → 12e94407 (the page end's tail keeps the body's edge rule).
 - 2 Dec: landed 407a482a (three type cells clear the printer's floor) and 03f81b35 (backend/app 25 → 0,
   shape identity both ways, fractional metrics, the proof sheet's own weights).
+- 2 Dec — **IV2, successor to 7ae87c36 (actual turn limit), same task, not resumed or duplicated** — from
+  HANDOFF-IV1-LIMIT: finished and committed the fixture night (b33bc36a: `tests/curated_fixture/night.py`
+  + 10 tests; all 8 editions compose in 1.37 s, `days-reading` page 1 draws 1/1 picture, 0 broken,
+  3.82 s a4 / 3.77 s phone; synthetic stand-ins, never print evidence); reviewed and fixed the blurb
+  cache (806190d5: length-prefixed key fields so title/brief/deck/paragraph boundaries cannot alias,
+  and `more_pool` refuses a cache made for another threshold; 4 new tests, 3 red first); fixed the
+  coda overprint at the existing page-end placement (b376ff79: the calm field begins below the page's
+  deepest ink and stays out where it cannot fit; red first, 1 Dec a4 p5 tail (261,982) over body
+  (947-1001) → (414,941) under the mark; before/after PNGs at 100 %; the phone-credit baseline red
+  also passes).
+- 2 Dec — cache measured at its real consumer (`book.compose`, desk plan `live-2026-11-16`, a4 3 pairs,
+  phone 2 pairs): a4 15.00 → 12.77 s, phone 22.93 → 19.46 s, 75 distinct reads vs 19,875/35,775,
+  whole plan JSON identical. The 14 % claim reproduces as 15.9 % on the day's two frames.
+  **Gap found, not fixed:** `book.compose`'s non-desk `run` branch calls `_compose_at` without
+  `words=more_words`, so a plan with desks off gets no cache (93,445 asks both ways, no speedup); the
+  one-line fix needs the PG3 book.py window. The suites that stay slow compose desks-off fixture plans.
+- 2 Dec — NW1 phone-cut reconstruction (do not trust `printed_bodies`): on `day-2026-12-01`, the plan's
+  printed text is the cleaned body up to the frame's cut, ending at a sentence; the frames'
+  `end_block`s equal a4's (`cut_ends`); and the cut indices are **cleaned** indices — for
+  `2aee650a` raw payload[9] is the standfirst `Microplastics in household dust` while cleaned[9] is
+  the paragraph the print ends in, so a raw-index cut would land 10 blocks early. `printed_words`
+  counts body primitives only, so it undercounts the same item's head/deck words (fc076b69 468 vs
+  490 in the plan's primitives). No truncation found on this day; report, not a fixed claim.
+- 2 Dec — pairing/readpage assertions checked against the accepted page-end band: the "foreign" ids on
+  a body page carry `preview:band:<id>` groups (the More band, D172), and the "More repeats" ids appear
+  only as `more:number:news:<id>` / `more:desk:news` rundown rows plus the cut reads that continue in
+  More. Both are test expectations that predate the band/continuation, not product defects; their
+  files are not this lane's to edit.
 
 ## Recall
 ### 2026-12-02T14:27:55+00:00 composition: RULE-006
@@ -91,7 +119,12 @@ fixture night, and no full-verification claim from this lane.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Unlanded on `lane/iv1`, ahead of integrated 03f81b35: `3bd76493` (task), `69dd916f` (ten Q2 test
+  files state their types), `b8e7d5f2` (IV1's blurb cache), `b33bc36a` (the fixture night draws its
+  own pictures), `806190d5` (the blurb key is fields, and the threshold is refused when it differs),
+  `b376ff79` (the read's coda begins below the page's deepest ink).
+- Shots at 100 %: `harness-local/agent-workflow/evidence/foundation/iv2-shots/before|after/a4/page-05.png`
+  (1 Dec a4 p5, before the overprint and after it).
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -101,7 +134,11 @@ fixture night, and no full-verification claim from this lane.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The fixture night draws its own picture, deterministically, named for the shooter | `uv run pytest backend/tests/test_curated_fixture_night.py -q`; `night.render(pages="1", frame="a4")` | 10 passed in 6.2 s; report `pictures 1 printed 1 broken 0 missing []`; all 8 editions compose 1.37 s; 3 stand-ins materialise 0.05 s | a corpus night's speed; how real art prints (stand-ins are synthetic) |
+| A blurb verdict cannot cross a field boundary or another threshold | `uv run pytest backend/tests/test_curated_page_end.py -q` | 18 passed; 3 of the new 4 red at b33bc36a: no guard, `AA\0BB` alias, paragraph-boundary alias | a mutable facts model (the contract is frozen, and a test states it) |
+| The cache preserves the page exactly and reads each material once | `book.compose` on `live-2026-11-16`, cache on vs off, whole plan JSON compared | 75 distinct `blurb_of` calls vs 19,875 (a4) / 35,775 (phone); plan JSON equal; a4 15.00→12.77 s (3 pairs), phone 22.93→19.46 s (2 pairs) | plans whose desks are off: the non-desk `run` branch never passes `words` (report) |
+| The 1 Dec a4 p5 coda no longer overprints | `uv run python scripts/page_png.py --day 2026-12-01 --pages 5 --frames a4` before/after; new page-end test | red at b8e7d5f2 (tail 982-999 over body 947-1001); after: 0 tail/body overlaps on a4 and phone, tail at (414,941) under the mark; shots at 100 % | the whole paper's look on every night; only p5's geometry was judged |
+| The pre-existing reds are not caused by this lane | the six release/pairing reds run with `page_end.py` at b8e7d5f2 | all six fail identically at b8e7d5f2 page_end | the other reds were not re-run at b8e7d5f2 in this successor session (they were proved red earlier by IV1) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -117,13 +154,28 @@ fixture night, and no full-verification claim from this lane.
 -->
 
 ## Blockers
-- none
+- **The size gate fails on this lane's unlanded perf commit.** `uv run python scripts/check_sizes.py` exits 1:
+  `backend/app/curated/flow/book.py: 708 lines, budget 700`. `03f81b35` and `b8e7d5f2^` both have 699; the
+  cache's threading (`MoreWords` creation, the `_compose_at` parameter and the drawer argument) adds 9 net
+  lines. The minimum semantic threading is +3 lines (a one-line `page_end` factory, the parameter, the
+  argument), so the file cannot get under 700 without extracting a responsibility from `book.py` — a PG3
+  file and a design decision, not this lane's to take unilaterally. `make verify-fast` runs `check_sizes`,
+  so no promotion is possible until this is ruled on.
+- One line in `backend/app/curated/flow/book.py` (the non-desk `run` branch's `_compose_at` call should pass
+  `words=more_words`) needs the same PG3 ownership window; without it the cache is inert for desks-off plans.
+  No correctness effect; performance only (and it adds a line, so it rides with the size decision).
+- The four unlisted pre-existing reds (`compose_plans` fit law, `release_page` numeral/art,
+  `release_page_port` ×2) fail identically with `page_end.py` at b8e7d5f2, so they are not this lane's;
+  the manager's "eight" list needs these four added (and phonecredit removed).
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** IN_PROGRESS. Six unlanded commits on `lane/iv1`; tip `b376ff79`; tree clean apart
+  from this task file. Fixture, cache review, coda overprint and the NW1/pairing diagnostics are done;
+  scoped checks below are green except the pre-existing reds named in Blockers.
+- **Next action:** manager scoped GO, then run the authorised full gate on the final tip and land;
+  inside the same GO, the `book.py` non-desk `words=` line if the PG3 window is open.
+- **PR:** not opened (no GO yet).
+- **Merge commit:** none.
 
 ## Verification
 
