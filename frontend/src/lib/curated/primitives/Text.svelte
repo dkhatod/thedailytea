@@ -189,7 +189,11 @@
 				data-role={primitive.role}
 				data-width={line.width_px}
 				style:margin-left={line.indent_px ? `${line.indent_px}px` : undefined}
-				style:-webkit-text-stroke={strokePx > 0 ? `${strokePx}px ${strokeColour}` : undefined}
+				style:-webkit-text-stroke={primitive.stroke_only
+					? outlined['-webkit-text-stroke']
+					: strokePx > 0
+						? `${strokePx}px ${strokeColour}`
+						: undefined}
 				style:background-image={fillStyle['background-image']}
 				style:background-size={fillStyle['background-size']}
 				style:background-repeat={fillStyle['background-repeat']}
@@ -197,8 +201,10 @@
 				style:background-blend-mode={fillStyle['background-blend-mode']}
 				style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
 				style:background-clip={fillStyle['background-clip']}
-				style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
-				style:color={fillStyle.color ?? colour}
+				style:-webkit-text-fill-color={primitive.stroke_only
+					? 'transparent'
+					: fillStyle['-webkit-text-fill-color']}
+				style:color={primitive.stroke_only ? 'transparent' : (fillStyle.color ?? colour)}
 				style:height="{primitive.line_px ?? 0}px"
 				style:line-height="{primitive.line_px ?? 0}px"
 			>{line.text}</span>
