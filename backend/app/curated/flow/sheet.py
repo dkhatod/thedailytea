@@ -5,6 +5,12 @@ aspect) and the weights decide the order and how many frames a row asks for. Eve
 number-per-row is laid out and the one that fills the page with the most screens wins, so the
 same material always gives the same sheet on both frames of a night.
 
+**The first row may hold fewer frames than the rest** (`lead`). A contact sheet whose lead frame
+runs the full measure and whose other frames stand three to a row is how a wall earns one dominant
+screen without a second geometry: the sheet tries every lead from one frame to all of them and
+keeps the layout that fills its box with the most screens, so the dominance follows the material's
+own pixels rather than a number a designer pinned.
+
 A screen is a picture with its words **under** it, never over it: the caption takes the foot of
 the cell on the page's own ground, and the still's own burned-in lettering is never covered.
 """
@@ -27,8 +33,9 @@ def _sheet(
     hold: int,
     least_px: int,
     caption_px: int,
+    lead: int = 0,
 ) -> tuple[list[tuple[int, int, int, int] | None], int, int]:
-    """One candidate contact sheet at `hold` frames a row: its screens, its fill and its count.
+    """One candidate contact sheet: `lead` frames in its first row, then `hold` a row.
 
     A screen is a picture with its words under it, never over it: the caption takes the foot of
     the cell on the page's own ground, so the still's own lettering is never covered (art-
@@ -37,12 +44,20 @@ def _sheet(
     """
     x, y, width, height = box
     frames: list[tuple[int, int, int, int] | None] = [None for _one in aspects]
-    rows = [list(order[at : at + hold]) for at in range(0, len(order), hold)]
-    justified = [width / max(1e-6, sum(aspects[one] for one in row)) for row in rows]
+    rows: list[tuple[list[int], int]] = []
+    if lead:
+        rows.append((list(order[:lead]), lead))
+    rest = order[lead:] if lead else list(order)
+    rows.extend((list(rest[at : at + hold]), hold) for at in range(0, len(rest), hold))
+    # Only a full row is laid as a row. The frames a full row cannot hold print in the band at the
+    # page's foot, at the height the sheet left — never two frames stretched across the measure to
+    # make a last row meet the margin, which reads as a pair the page did not mean.
+    rows = [(row, wanted) for row, wanted in rows if len(row) == wanted]
+    justified = [width / max(1e-6, sum(aspects[one] for one in row)) for row, _wanted in rows]
     top = y
     filled = 0
     count = 0
-    for row, wanted in zip(rows, justified, strict=True):
+    for (row, _wanted), wanted in zip(rows, justified, strict=True):
         room = height - (top - y)
         cap = min(caps[one] for one in row)
         picture_h = max(1, round(min(wanted, cap)))
@@ -85,8 +100,10 @@ def _board(
 
     The heaviest screen leads (the desk's own rank, weighted by its fact) and every candidate
     number-per-row is laid out, the one that fills the page with the most screens winning
-    (`filled`, then `count`). Nothing here is random, so both frames of a night agree and the
-    same material always gives the same wall.
+    (`filled`, then `count`). The first row is tried with one frame fewer than the rest, down to a
+    single frame, so a screen the material can justify to the full measure becomes the dominant.
+    Nothing here is random, so both frames of a night agree and the same material always gives the
+    same wall.
 
     Returns one picture's box per id (None for a screen that prints in the strip) and the
     height the sheet took. A screen's caption box is that box's foot: `caption_px` under it.
@@ -97,16 +114,20 @@ def _board(
     order = sorted(range(len(aspects)), key=lambda index: (-weights[index], index))
     best: tuple[list[tuple[int, int, int, int] | None], int, int] = ([], 0, 0)
     for hold in range(1, len(aspects) + 1):
-        frames, filled, count = _sheet(
-            order,
-            aspects,
-            caps,
-            box,
-            hold=hold,
-            least_px=least_px,
-            caption_px=caption_px,
-        )
-        if (filled, count) > (best[1], best[2]):
-            best = (frames, filled, count)
+        # A lead of one is the most the page can do for dominance; a lead equal to `hold` is the
+        # plain grid, so the search is the same sheet with one fewer frame in its first row.
+        for lead in (0, *(range(1, hold) if hold > 1 else ())):
+            frames, filled, count = _sheet(
+                order,
+                aspects,
+                caps,
+                box,
+                hold=hold,
+                least_px=least_px,
+                caption_px=caption_px,
+                lead=lead,
+            )
+            if (filled, count) > (best[1], best[2]):
+                best = (frames, filled, count)
     frames, filled, _count = best
     return frames, filled

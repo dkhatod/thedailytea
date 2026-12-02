@@ -19,15 +19,17 @@ from .form_primitives import _lines
 
 def _channel_line(item: ItemFacts) -> str:
     """A frame's foot on paper: its channel and its stated minutes, never the source's name."""
-    return " · ".join(one for one in (_channel(item), _fact_line_short(item)) if one)
+    return " · ".join(one for one in (_channel(item), fact_line_short(item)) if one)
 
 
-def _fact_line_short(item: ItemFacts) -> str:
+def fact_line_short(item: ItemFacts) -> str:
     """The stated running time, in its own words: the edge print's third column and the foot.
 
     A source that states its own second prints it (`36:46`, `contracts/minutes.py::clock_text`);
     one that states only minutes keeps the minute line (`37 min`), so a version fetched before
-    the source stated a second reads as it always read.
+    the source stated a second reads as it always read. **Every page that prints a running
+    time reads this one word**: the feature page, the wall and the proof sheet each kept their
+    own clock, and each printed `37:00` — a second the source never stated.
     """
     length = item.length
     if length is None or length.source != "stated" or length.value <= 0:
@@ -35,6 +37,39 @@ def _fact_line_short(item: ItemFacts) -> str:
     if length.seconds is not None:
         return clock_text(length.seconds)
     return f"{int(length.value)} min"
+
+
+#: The proof sheet imports this word under its old private name; one word, two spellings, so
+#: its file keeps its import and no lane's diff reaches into another lane's module.
+_fact_line_short = fact_line_short
+
+
+def weight_word(item: ItemFacts, path: str) -> str:
+    """The word a page prints for the fact that sizes it, in that fact's own unit.
+
+    A wall sized by running time (`facts.length`) prints the stated time (`36:46`, or `37 min`
+    when the source states no second), and a wall sized by any other fact prints the number
+    itself. The path is the row's data; this is the one place that turns a measured number into
+    the reader's word, so a page never prints `37:00` for a source that never said `:00`.
+    """
+    if path == "facts.length":
+        # A stated second prints as the source stated it (`36:46`); a length the engine counted
+        # from the copy prints its own minutes (`12 min`) — never a `:00` nobody said.
+        stated = fact_line_short(item)
+        if stated:
+            return stated
+        value = _measure(item, path)
+        return "" if value is None else f"{round(value)} min"
+    value = _measure(item, path)
+    return "" if value is None else f"{round(value):,}"
+
+
+def _measure(item: ItemFacts, path: str) -> float | None:
+    """A measured fact as a number, for the word a page prints beside it."""
+    from .stills import weight_of
+
+    value = weight_of(item, path)
+    return value if value else None
 
 
 def _frame_width(item: ItemFacts, want: int) -> int:
@@ -52,7 +87,7 @@ def _edge_word(style: Style, item: ItemFacts, number: str, *, select: bool, widt
     """
     word = style.labels.get("sheet.edge", "{number}  {channel}  {time}")
     channel = (_channel(item) or "").upper()
-    time = _fact_line_short(item).upper()
+    time = fact_line_short(item).upper()
     mark = f" · {style.labels.get('sheet.select', 'SELECT')}" if select else ""
     for text in (
         word.format(number=number, channel=channel, time=time) + mark,

@@ -18,6 +18,8 @@ Every test is a fixture: a second, not a corpus. The real nights are shot with `
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.editor.plan import make_plan
@@ -311,3 +313,175 @@ def test_a_second_desk_states_a_wall_of_its_own_with_pages() -> None:
     assert "desk.page_budget" in _codes(paper), _codes(paper)
     weights = {str(one.params.get("weight")) for one in paper.findings if one.code == "wall.band"}
     assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"
+
+
+# ------------------------------------------------------- a screen at the size it prints (G44/G46)
+#
+# The night's stills are stated at 320x180 (`mqdefault`) while the host publishes four forms up to
+# 1280x720. The wall printed every screen at the 320 file's ceiling and the feature's card at 320 px
+# on a 646 px measure: the pages never asked the ladder for the file their box needs. These are the
+# falsifiers, on fixtures (the real nights are shot with `page_png`).
+
+
+#: The four forms YouTube publishes for one video, with the 4:3 forms' content box stated: the
+#: ladder a page must read instead of the file the payload happened to name.
+LADDER_FORMS: list[dict[str, Any]] = [
+    {
+        "url": "https://i.ytimg.com/vi/ladder/mqdefault.jpg",
+        "w_px": 320,
+        "h_px": 180,
+        "content_box": None,
+    },
+    {
+        "url": "https://i.ytimg.com/vi/ladder/hqdefault.jpg",
+        "w_px": 480,
+        "h_px": 360,
+        "content_box": [0.0, 0.125, 1.0, 0.875],
+    },
+    {
+        "url": "https://i.ytimg.com/vi/ladder/sddefault.jpg",
+        "w_px": 640,
+        "h_px": 480,
+        "content_box": [0.0, 0.125, 1.0, 0.875],
+    },
+    {
+        "url": "https://i.ytimg.com/vi/ladder/maxresdefault.jpg",
+        "w_px": 1280,
+        "h_px": 720,
+        "content_box": None,
+    },
+]
+
+
+def _laddered(count: int, **kwargs: Any):
+    """`count` videos whose still states the host's whole ladder, not one 320 px file."""
+    from app.curated.contracts.picture_facts import PictureRendition
+    from tests.curated_editor_fixtures import legacy_picture
+    from tests.wall_fixtures import STILL
+
+    forms = tuple(PictureRendition.model_validate(one) for one in LADDER_FORMS)
+    out = []
+    for one in videos(count, **kwargs):
+        picture = legacy_picture(**STILL)
+        out.append(
+            one.model_copy(
+                update={
+                    "picture": picture.model_copy(
+                        update={"facts": picture.facts.model_copy(update={"renditions": forms})}
+                    )
+                }
+            )
+        )
+    return out
+
+
+def _biggest(screens: list[Primitive]) -> Primitive:
+    return max(screens, key=lambda one: one.w_px * one.h_px)
+
+
+def test_a_screen_prints_from_the_rendition_its_box_needs() -> None:
+    """The largest screen is drawn from a form bigger than the 320 px file the source names.
+
+    `wall.pixel_cap` is the law that a screen draws no more than its own pixels; the file's own
+    pixels are the *ladder's*, so the page asks for the form its box needs (`maxresdefault` here)
+    and never prints the 320 px copy at twice its size.
+    """
+    paper = _paper(_laddered(9), desks=(FORM_DESK,))
+    screens = _screens(_wall_pages(paper)[0])
+    biggest = _biggest(screens)
+    # The file the box asks for: no screen draws the 320 px copy at a box wider than 320, and
+    # every screen that prints wider than the 320 file's own width reads a bigger form.
+    assert biggest.src.endswith(("hqdefault.jpg", "sddefault.jpg", "maxresdefault.jpg")), (
+        f"the biggest screen prints {biggest.src.rsplit('/', 1)[-1]}, not a larger form"
+    )
+    for one in screens:
+        assert one.picture_scale is not None and one.picture_scale.native_px is not None
+        assert one.picture_scale.native_px[0] >= min(one.w_px, 480), (
+            f"a {one.w_px} px screen prints {one.picture_scale.native_px[0]} px of file"
+        )
+    assert biggest.picture_scale is not None
+    assert biggest.picture_scale.factor is not None and biggest.picture_scale.factor <= 1.0, (
+        f"the biggest screen claims a {biggest.picture_scale.factor}x upscale"
+    )
+
+
+def test_the_wall_prints_one_dominant_and_fills_its_measure() -> None:
+    """One screen earns the eye first, and the sheet leaves no hole above or below it.
+
+    The sheet sizes every screen from its own picture's ceiling; with the ladder read, a screen
+    may justify to the full measure, so the heaviest one dominates the page and the sheet fills
+    the room it was given (`wall.air` is the state the page must not need).
+    """
+    style = walled_style(FORM_DESK)
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    content_h = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+    items = _laddered(11, minutes=[61, 45, 29, 28, 14, 12, 12, 2, 2, 1, 1])
+    paper = _paper(items, desks=(FORM_DESK,))
+    page = _wall_pages(paper)[0]
+    screens = _screens(page)
+    biggest = _biggest(screens)
+    assert biggest.h_px >= content_h * 0.28, (
+        f"the tallest screen is {biggest.h_px} px of a {content_h} px measure: no screen "
+        "dominates the wall"
+    )
+    heights = sorted(one.h_px for one in screens)
+    assert biggest.h_px >= 1.8 * heights[len(heights) // 2], (
+        f"the tallest screen is {biggest.h_px} px against a median of {heights[len(heights) // 2]}"
+    )
+    assert "wall.air" not in _codes(paper), (
+        f"the wall left its page part empty: {_params(paper, 'wall.air')}"
+    )
+
+
+def test_the_feature_s_still_prints_at_the_rendition_its_card_needs() -> None:
+    """The feature's still is asked at the size its card prints, never at the 320 px file."""
+    paper = _paper(_laddered(6), desks=(FORM_DESK,))
+    card = _params(paper, "feature.card_fit")[-1]
+    assert card["px"] > 320, f"the feature's still prints {card['px']} px: the card never asked"
+    assert card["rendition"] > 320, (
+        f"the card states rendition {card['rendition']} px: the ladder was not asked"
+    )
+    still = next(
+        one
+        for one in _feature_pages(paper)[0].primitives
+        if one.type == "picture" and str(one.group_id or "").startswith("feature:")
+    )
+    assert still.src.endswith(("hqdefault.jpg", "sddefault.jpg", "maxresdefault.jpg")), (
+        f"the feature prints {still.src.rsplit('/', 1)[-1]}"
+    )
+
+
+def test_a_running_time_prints_as_the_source_stated_it() -> None:
+    """A stated second prints `36:46`, once: the page's clock is the one word every page reads.
+
+    The feature page and the wall each kept their own `_clock`, which prints minutes as `37:00` —
+    a second the source never stated. The film vocabulary's own word prints a stated second and a
+    minutes-only source as `37 min`, and both pages read it.
+    """
+    from app.curated.contracts.facts import Length
+
+    items = videos(3, minutes=[37, 12, 2])
+    items[0] = items[0].model_copy(
+        update={"length": Length(value=37, unit="watch", source="stated", seconds=2206)}
+    )
+    items[1] = items[1].model_copy(
+        update={"length": Length(value=12, unit="watch", source="stated", seconds=704)}
+    )
+    paper = _paper(items, desks=(FORM_DESK,))
+    said = " ".join(
+        line.text
+        for one in _feature_pages(paper)[0].primitives
+        if one.type == "text"
+        for line in one.lines
+    )
+    assert "36:46" in said, f"the feature's on-screen display prints {said!r}, not the stated 36:46"
+    wall = " ".join(
+        line.text
+        for one in _wall_pages(paper)[0].primitives
+        if one.type == "text"
+        for line in one.lines
+    )
+    assert "11:44" in wall and "12:00" not in wall, (
+        f"the wall's corner timecodes print {wall!r}: they do not read the one word a stated "
+        "running time prints"
+    )

@@ -33,12 +33,16 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_facts import PictureCapacity, of
+from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut
 
+from .film_words import weight_word
 from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
+from .picture_width import offered
+from .screen_picture import at as screen_at
+from .screen_picture import content_h
 from .sheet import _board
 from .stills import envelope_aspect, still_of, survives, weight_of
 
@@ -87,75 +91,70 @@ def _picture(
     cell: tuple[int, int, int, int],
     *,
     spec: WallSpec,
-    cuts: Mapping[str, Cut],
     reason: list[Reason],
 ) -> list[Primitive]:
-    """One screen's still: its own pixels as the ceiling, whole when its words matter.
+    """One screen's still: the form its box needs, its own pixels as the ceiling, whole when
+    its words matter.
 
-    The crop is the shot list's: a still whose subject the facts trust crops to that subject
-    (`pick_and_crop`), and one they do not crops mildly from the centre and says so
-    (`crop.subject_untrusted`), so a wall never guesses a face out of frame.
+    The file is the ladder's, never the one the payload happened to name (`screen_picture.at`):
+    a box that needs 634 px gets `sddefault`, not the 320 px `mqdefault` drawn twice its size. A
+    still whose mattering words no crop of this cell keeps prints its own rectangle inside it
+    (`pick_and_crop.whole_fit`), the cell's ground taking the rest.
     """
-    x, y, width, height = cell
     picture = item.picture
-    still = still_of(item)
-    if picture is None or still is None:
+    screen = screen_at(style, item, cell, max_factor=spec.max_factor)
+    if picture is None or screen is None:
         return []
-    capacity = of(picture).capacity
-    native = capacity.px_w or width
-    native_h = capacity.px_h or height
-    # A screen never draws above its still's own pixels, on either axis: the cell is the
-    # screen's room, and the file is its ceiling.
-    drawn_w = min(width, int(native * spec.max_factor))
-    drawn_h = min(height, int(native_h * spec.max_factor))
-    if drawn_w < width or drawn_h < height:
-        reason.append(
-            Reason(
-                kind="layout",
-                code="wall.pixel_cap",
-                params={"item": item.item_id, "px": drawn_w, "py": drawn_h},
-            )
-        )
-    from app.curated.contracts.picture_scale import stated
-
-    box = (
-        x + (width - drawn_w) // 2,
-        y + (height - drawn_h) // 2,
-        drawn_w,
-        drawn_h,
-    )
-    slot = _Slot(0, 0, box[2], box[3])
+    reason.extend(screen.reasons)
+    drawn = (screen.x, screen.y, screen.w, screen.h)
+    scale = screen.scale
+    slot = _Slot(0, 0, drawn[2], drawn[3])
     whole = whole_fit(picture, slot, None)  # type: ignore[arg-type]
     if whole is not None:
         (whole_x, whole_y, whole_w, whole_h) = whole.box
-        box = (
-            box[0] + int(whole_x),
-            box[1] + int(whole_y),
+        drawn = (
+            drawn[0] + int(whole_x),
+            drawn[1] + int(whole_y),
             int(whole_w),
             int(whole_h),
         )
         reason.append(whole.air)
+        if scale.native_px is not None:
+            # A whole fit is a different mode, so its factor is its own: the picture inside the
+            # cell, both edges met, never the cover crop's larger one.
+            scale = stated(scale.native_px, (drawn[2], drawn[3]), fit="whole")
     return [
         Primitive(
             type="picture",
             role="picture",
-            x_px=max(0, box[0]),
-            y_px=max(0, box[1]),
-            w_px=max(1, box[2]),
-            h_px=max(1, box[3]),
-            src=picture.url,
+            x_px=max(0, drawn[0]),
+            y_px=max(0, drawn[1]),
+            w_px=max(1, drawn[2]),
+            h_px=max(1, drawn[3]),
+            src=screen.src,
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
             item_id=item.item_id,
             group_id=f"wall:{item.item_id}",
-            picture_scale=stated(
-                (capacity.px_w, capacity.px_h),
-                (box[2], box[3]),
-                fit="cover",
-                role="detail",
-            ),
+            picture_scale=scale,
+            picture_focal=screen.focal,
         )
     ]
+
+
+def _ceiling(spec: WallSpec, item: ItemFacts) -> float:
+    """The tallest a screen for this item may print: its largest copy's own content pixels.
+
+    The stated 320x180 still was the ceiling before, so no screen could be taller than 180 px on
+    a 1019 px page and the sheet could not fill the measure. The ceiling is what the source
+    publishes (`offered`), and a picture it states no size for is bounded by the cell alone.
+    """
+    picture = item.picture
+    if picture is None:
+        return 1e6
+    capacity: PictureCapacity = of(offered(picture)).capacity
+    height = content_h(capacity)
+    return float(height) * spec.max_factor if height else 1e6
 
 
 def _caption(
@@ -206,7 +205,7 @@ def _furniture(
         out.append(
             _text(
                 "label",
-                _clock(weight_of(item, spec.weight)),
+                weight_word(item, spec.weight),
                 x=x + PAD_PX,
                 y=y + PAD_PX,
                 w=width - 2 * PAD_PX,
@@ -304,9 +303,13 @@ def _at(one: Primitive, *, x: int, y: int) -> Primitive:
     return one.model_copy(update={"x_px": max(0, x), "y_px": max(0, y)})
 
 
-def _clock(minutes: float) -> str:
-    """A running time as a screen prints it: `1:04`, `36:46` reads as minutes:seconds only if
-    the source states seconds, and it does not — so a long one prints hours and minutes."""
+def _total_word(minutes: float) -> str:
+    """The sheet's total as one word: hours and minutes, `3:04`, summed from the desk's weights.
+
+    This is the only time this page adds up — the total of what the wall shows — so it is the
+    sheet's own word and not a stated running time (`film_words.fact_line_short` prints those,
+    and a screen's corner reads it). A total of minutes has no seconds to claim.
+    """
     whole = int(minutes)
     hours, rest = divmod(whole, 60)
     return f"{hours}:{rest:02d}" if hours else f"{rest}:00"
@@ -321,7 +324,7 @@ def _strip(
     height_px: int,
     spec: WallSpec,
     reason: list[Reason],
-) -> list[Primitive]:
+) -> tuple[list[Primitive], int]:
     """The short-clips strip: the screens the sheet had no room for, one frame each.
 
     A wall that cannot seat every clip of the night does not lose them: they run as a strip
@@ -331,7 +334,7 @@ def _strip(
     x, _y, width, height = box
     out: list[Primitive] = []
     if not items or top + height_px > box[1] + height:
-        return out
+        return out, 0
     aspects = []
     for item in items:
         still = still_of(item, margin=spec.envelope_margin)
@@ -343,9 +346,7 @@ def _strip(
         frame_w = max(1, round(size * aspect))
         if cursor + frame_w > x + width:
             break
-        drawn = _picture(
-            style, item, (cursor, top, frame_w, size), spec=spec, cuts={}, reason=reason
-        )
+        drawn = _picture(style, item, (cursor, top, frame_w, size), spec=spec, reason=reason)
         # The strip's frames are its own: a test, a critic or the colophon can tell a clip the
         # sheet seated from one that had to wait for the strip under it.
         out.extend(
@@ -355,7 +356,7 @@ def _strip(
             _at(
                 _text(
                     "label",
-                    _clock(weight_of(item, spec.weight)),
+                    weight_word(item, spec.weight),
                     x=0,
                     y=0,
                     w=frame_w - 6,
@@ -379,7 +380,7 @@ def _strip(
             params={"frames": shown, "unshown": hidden, "px": size},
         )
     )
-    return out
+    return out, shown
 
 
 def _cut_of(style: Style, name: str, *, fallback: str) -> str:
@@ -424,7 +425,7 @@ def _head(
     x, y, width, _height = box
     size = 10
     lines = int(share[0])
-    total = _clock(minutes)
+    total = _total_word(minutes)
     words = style.labels.get("wall.head", "{screens} screens · {total} to watch").format(
         screens=screens, total=total
     )
@@ -482,14 +483,17 @@ def wall(
     box: tuple[int, int, int, int],
     spec: WallSpec,
     frame: Frame,
-    cuts: Mapping[str, Cut],
+    cuts: Mapping[str, object] | None = None,
     desk_id: str = "",
     share: tuple[int, int] = (1, 1),
 ) -> Wall:
     """The wall: every item that earns a screen, sized by the spec's weight fact.
 
     `share` is the wall's own place in the desk's pages — `(how many, which one)` — so a wall
-    that runs over two pages states the page it is on in its running head.
+    that runs over two pages states the page it is on in its running head. `cuts` is the plane's
+    type cuts, kept in the signature for the desk that hands them over and read by no screen: a
+    cell's words take their faces from the row's type names (`WallSpec.title_type`), so a screen
+    never sets type from a cut it did not ask for.
     """
     screen_floor = spec.floor_px.get(frame.frame_id, min(spec.floor_px.values(), default=120))
     items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
@@ -520,10 +524,7 @@ def wall(
             )
         )
     aspects = [envelope_aspect(still) if still is not None else 16 / 9 for still in stills]
-    caps = [
-        (still.native_px[1] * spec.max_factor) if still is not None and still.native_px else 1e6
-        for still in stills
-    ]
+    caps = [_ceiling(spec, one) for one in items]
     frames, used = _board(
         aspects, caps, weights, box, least_px=screen_floor, caption_px=spec.caption_px
     )
@@ -596,7 +597,7 @@ def wall(
         placed.append(item.item_id)
         screen = _mullioned(cell, spec.mullion_px)
         caption = (cell[0], cell[1] + cell[3], cell[2], spec.caption_px)
-        primitives.extend(_picture(style, item, screen, spec=spec, cuts=cuts, reason=reasons))
+        primitives.extend(_picture(style, item, screen, spec=spec, reason=reasons))
         primitives.extend(
             _furniture(
                 style,
@@ -612,23 +613,30 @@ def wall(
         )
     # The screens the sheet had no room for keep their place on the tape: they print as a
     # short-clips strip under it, at the strip's own floor, so no clip of the night vanishes.
-    strip = _strip(
+    # The band at the foot takes the room the sheet could not use: the screens a full row cannot
+    # hold print there at the height the page has left, so the wall fills its measure instead of
+    # leaving a third of it dark below a smaller row (`spec.strip_px` is the band's floor).
+    strip_top = box[1] + used + HAIRLINE_GAP_PX
+    strip_room = max(spec.strip_px, box[1] + box[3] - strip_top)
+    band, band_shown = _strip(
         style,
         strip_items,
         box=box,
-        top=box[1] + used + HAIRLINE_GAP_PX,
-        height_px=spec.strip_px,
+        top=strip_top,
+        height_px=strip_room,
         spec=spec,
         reason=reasons,
     )
-    primitives.extend(strip)
-    if used and box[3] - used > used * 0.05:
-        # A contact sheet uses its page: the air it could not fill is stated, never hidden.
+    primitives.extend(band)
+    # The page is full when the sheet and the band under it fill the room between them: the air a
+    # wall still leaves is stated, never hidden (`wall.air`).
+    filled = used + (HAIRLINE_GAP_PX + strip_room if band else 0)
+    if filled and box[3] - filled > filled * 0.05:
         reasons.append(
             Reason(
                 kind="layout",
                 code="wall.air",
-                params={"px": int(box[3] - used), "screens": len(placed)},
+                params={"px": int(box[3] - filled), "screens": len(placed)},
             )
         )
     if short:
@@ -656,7 +664,7 @@ def wall(
         frame,
         (box[0], box[1] - head_px + shift, box[2], box[3]),
         spec=spec,
-        screens=len(placed),
+        screens=len(placed) + band_shown,
         minutes=sum(weight_of(facts[one], spec.weight) for one in placed),
         share=share,
         reason=reasons,
