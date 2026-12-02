@@ -632,6 +632,15 @@ def test_the_front_counts_the_rows_more_prints(
     The live refetched desk day is the owner's evidence: its contents line said
     `175 more` while More printed 17 news rows. The same claim appears on the desk head.
     One ledger key (`more.desk.<id>`) owns the count on both surfaces and on the back page.
+
+    Restated at gate 23: a surface is a line that *states* a count. A desk with nothing
+    left keeps its line and prints no phrase — `flow/desk_more_count.py:109` reads each
+    `more.desk.<id>` "and number.value", so a zero never reaches the words — while the
+    desk line still carries `desk.<id>.left` for the restating pass. The live day's
+    Watching desk is that case (`desk.watching.left` 0, no More rows), so the test now
+    counts a desk as stated only where its line really says "in More", and keeps the two
+    assertions that matter: every desk More prints is stated on the front, and no line
+    states a count More does not print.
     """
     # This test only reads the ledger and primitives, so it takes the frozen view.
     # A caller that writes still uses `build_real_bundles()`, which copies on read.
@@ -689,7 +698,10 @@ def test_the_front_counts_the_rows_more_prints(
                 if not left or part.get("type") != "text":
                     continue
                 text = " ".join(line["text"] for line in part.get("lines") or ())
-                seen.update(left)
+                if " in More" in text:
+                    # A zero-left desk prints its line without the phrase, so it is no
+                    # surface for the count (flow/desk_more_count.py:109, decision 9).
+                    seen.update(left)
                 for desk_id in left:
                     # The count now lives in its own numbered primitive; a desk
                     # line must not print a stale count against the one ledger.
