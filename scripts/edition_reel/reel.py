@@ -404,6 +404,8 @@ def warm(args: argparse.Namespace) -> None:
             str(HERE / "warm.mjs"),
             "--bundles",
             str(out),
+            "--days",
+            ",".join(days),
             "--cache",
             str(cache),
         ],

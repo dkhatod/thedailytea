@@ -15,7 +15,7 @@ import struct
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
@@ -233,6 +233,7 @@ def spread_rows(
     words: dict[str, Any],
     *,
     is_more: bool,
+    missing_pages: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[tuple[tuple[str, str], ...], bool, int]:
     rows: list[tuple[str, str]] = []
     ids = items_on(plan, pages)
@@ -266,7 +267,23 @@ def spread_rows(
         for row in bundle.get("_manifest", [])
         if row.get("frame") == "a4" and row.get("day") == bundle.get("_day")
     )
-    if missing:
+    named = [
+        f"p{page_n} {item}"
+        for page_n in pages
+        for item in (missing_pages or {}).get(f"a4:{page_n}", ())
+    ]
+    if named:
+        # A page whose art the shoot could not fetch is MARKED by the picture's own name, so
+        # nobody judges an empty frame as a design (NX1; 1 Dec had 24 such draws, silently).
+        rows.append(
+            (
+                "Picture missing",
+                f"{', '.join(named)} — the nightly had no bytes for "
+                f"{'this picture' if len(named) == 1 else 'these pictures'}, so that frame is "
+                "empty. Do not judge its art.",
+            )
+        )
+    elif missing:
         rows.append(
             ("Checks", f"{missing} missing picture{'s' if missing != 1 else ''} in the reel.")
         )
@@ -443,7 +460,15 @@ def build(
     before_maps: dict[int, tuple[int, ...]] = {}
     for index, pages in enumerate(page_groups, 1):
         is_more = any(plan["pages"][n - 1]["section"] == "more" for n in pages)
-        rows, flagged, missing = spread_rows(plan, bundle, findings, pages, words, is_more=is_more)
+        rows, flagged, missing = spread_rows(
+            plan,
+            bundle,
+            findings,
+            pages,
+            words,
+            is_more=is_more,
+            missing_pages=(status or {}).get("pictures", {}).get("pages") or {},
+        )
         label = " + ".join(
             dict.fromkeys(
                 SECTION_WORDS.get(plan["pages"][n - 1]["section"], "A page") for n in pages

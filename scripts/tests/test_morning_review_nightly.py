@@ -93,3 +93,28 @@ def test_a_fresh_overlay_is_not_reported_as_stale() -> None:
     """The positive control: a page that read its own shape says nothing about drift."""
     line = nightly.line({"measure": {"ok": True, "pictures": 3, "requests": 4, "seconds": 1.0}})
     assert "stale" not in line
+
+
+def test_a_morning_that_could_not_show_every_picture_names_the_count() -> None:
+    """NX1: 1 Dec's page carried 24 empty picture draws and said nothing. Never again."""
+    line = nightly.line(
+        {
+            "measure": {"ok": True, "pictures": 10, "requests": 24, "seconds": 2.8},
+            "compose": {"passes": 2},
+            "pictures": {
+                "draws": 96,
+                "missing": 24,
+                "items": ["i1", "i2"],
+                "more": 10,
+                "pages": {"a4:14": ["i1"]},
+            },
+        }
+    )
+    assert "24 of 96 printed picture(s) could not be fetched" in line
+    assert "i1, i2 and 10 more" in line
+    assert "do not judge its art" in line
+
+
+def test_a_morning_that_showed_every_picture_says_nothing_about_pictures() -> None:
+    line = nightly.line({"compose": {"passes": 1}, "pictures": {"draws": 96, "missing": 0}})
+    assert "picture" not in line, line

@@ -12,6 +12,9 @@ const args = new Map();
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 2) args.set(argv[i].replace(/^--/, ''), argv[i + 1]);
 const bundles = resolve(args.get('bundles'));
+// The day set a manifest covers, so a reader can tell which nights were warmed (NX1: the
+// manifest said 25 urls and nothing said which days those were).
+const days = (args.get('days') ?? '').split(',').filter(Boolean);
 const cache = resolve(args.get('cache'));
 if (!args.has('bundles') || !args.has('cache')) throw new Error('--bundles and --cache are required');
 mkdirSync(cache, { recursive: true });
@@ -61,6 +64,8 @@ const manifest = {
   reused,
   failures,
   seconds: Math.round((Date.now() - started) / 1000),
+  days,
+  bundles,
   ceilings: { item_ms: ITEM_TIMEOUT_MS, items: MAX_ITEMS, total_ms: TOTAL_BUDGET_MS },
 };
 writeFileSync(resolve(cache, 'warm-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

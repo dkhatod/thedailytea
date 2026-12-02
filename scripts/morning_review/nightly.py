@@ -58,7 +58,28 @@ def line(status: Mapping[str, Any] | None) -> str:
     stale = measure.get("stale")
     if isinstance(stale, Mapping):
         parts.append(_stale_line(stale))
+    pictures = _field(status, "pictures")
+    if pictures.get("missing"):
+        parts.append(_missing_pictures_line(pictures))
     return " ".join(parts)
+
+
+def _missing_pictures_line(pictures: Mapping[str, Any]) -> str:
+    """What the shoot could not show, named: an empty frame is never judged as a design (NX1).
+
+    1 Dec: 24 picture draws of three nights were placeholders and the page said nothing.
+    """
+    items = [str(one) for one in pictures.get("items") or ()]
+    named = ", ".join(items)
+    more = int(pictures.get("more") or 0)
+    if more:
+        named = f"{named} and {more} more" if named else f"{more} more"
+    drawn = int(pictures.get("draws") or 0)
+    return (
+        f"{pictures['missing']} of {drawn} printed picture(s) could not be fetched"
+        + (f" ({named})" if named else "")
+        + ", so each of those pages is marked below: do not judge its art."
+    )
 
 
 def _stale_line(reason: Mapping[str, Any]) -> str:

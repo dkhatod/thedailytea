@@ -27,6 +27,7 @@ and the page states that too.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -287,6 +288,58 @@ def _engine_sha(engine: Path) -> str:
     return result.stdout.strip()
 
 
+#: How many missing pictures the morning states by name before it says "and N more".
+NAMED_MISSING = 8
+
+
+def printed_pictures(
+    reel_dir: Path, days: Iterable[str], cache: Path = CACHE
+) -> dict[str, Any]:
+    """What the shoot drew, and which printed pictures were not in the warm cache.
+
+    The shooter serves a picture from the cache by the hash of its address
+    (`scripts/edition_reel/pictures.mjs`), and it aborts one it does not hold. So the question
+    "did the owner judge an empty frame?" is answerable without a browser: every picture
+    primitive in the plans the shoot draws, hashed, against the cache's files.
+
+    Gate NX1: 1 Dec's 05:30 review carried 24 picture draws it could not show (12 per frame of
+    three nights) and said nothing. This is the number that says it.
+    """
+    cached = {path.stem for path in cache.iterdir() if path.is_file()} if cache.is_dir() else set()
+    draws = 0
+    pages: dict[str, list[str]] = {}
+    named: list[str] = []
+    for day in days:
+        for frame in ("a4", "phone"):
+            plan_path = reel_dir / f"{day}-{frame}.json"
+            if not plan_path.is_file():
+                continue
+            plan = json.loads(plan_path.read_text())
+            for page in plan.get("pages") or ():
+                for primitive in page.get("primitives") or ():
+                    src = primitive.get("src") or ""
+                    if not str(src).startswith(("http://", "https://")):
+                        continue
+                    draws += 1
+                    if hashlib.sha256(str(src).encode()).hexdigest() in cached:
+                        continue
+                    item = str(primitive.get("picture_item_id") or primitive.get("item_id") or "?")
+                    key = f"{frame}:{page.get('n')}"
+                    pages.setdefault(key, [])
+                    if item not in pages[key]:
+                        pages[key].append(item)
+                    if item not in named:
+                        named.append(item)
+    missing = sum(len(items) for items in pages.values())
+    return {
+        "draws": draws,
+        "missing": missing,
+        "pages": pages,
+        "items": named[:NAMED_MISSING],
+        "more": max(0, len(named) - NAMED_MISSING),
+    }
+
+
 def _load_reel(engine: Path) -> Any:
     """Import the chosen engine's reel so its backend, style and shooter are used."""
     path = engine / "scripts" / "edition_reel" / "reel.py"
@@ -528,6 +581,12 @@ def _run_reel(
             status["compose"] = {"passes": 2}
     else:
         status["measure"] = {"ok": False, "error": "not run (--no-measure)"}
+    # The pictures the shoot could not show: a named count, never a silent empty frame (NX1).
+    status["pictures"] = printed_pictures(reel_out, exported[:3])
+    print(
+        f"pictures: {status['pictures']['draws']} drawn, "
+        f"{status['pictures']['missing']} missing"
+    )
     review = _load_review()
     built = review.build(
         morning, reel_out, review_out, json.loads(REVIEW_WORDS.read_text()), status
