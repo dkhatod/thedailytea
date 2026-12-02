@@ -26,6 +26,13 @@ DIRTY_FILE = (
     + ".org\n"
 )
 
+# `+` pieces keep these fixture strings from tripping scrub's own patterns.
+SUBSTACK_POST_LINK = "https://substack.com" + "/home" + "/post/p-12345"
+REAL_HOME_PATH = "/Users/" + "realname" + "/Documents/"
+REAL_LINUX_HOME_PATH = "/home/" + "realname" + "/Documents/"
+REAL_LINUX_POSTMAN_PATH = "/home/" + "postman" + "/Documents/"
+BARE_POST_ROUTE = "/home" + "/post/p-12345"
+
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@" + "e.com",
@@ -96,3 +103,102 @@ def test_a_binary_artifact_is_not_prose(git_repo: Path) -> None:
     subprocess.run(["git", "add", "docs/shot.png"], cwd=git_repo, check=True, capture_output=True)
     r = _run(git_repo, "scrub")
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_substack_post_link_is_not_a_home_path(git_repo: Path) -> None:
+    """A post URL's home/post segment is not a local home directory."""
+    note = git_repo / "docs" / "substack.md"
+    try:
+        note.write_text(f"Link: {SUBSTACK_POST_LINK}\n")
+        subprocess.run(
+            ["git", "add", "docs/substack.md"],
+            cwd=git_repo,
+            check=True,
+            capture_output=True,
+        )
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 0, r.stdout + r.stderr
+
+        note.write_text(f"Checkout: {REAL_HOME_PATH}\n")
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 1
+        assert "home path" in r.stdout, r.stdout
+    finally:
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "docs/substack.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+        note.unlink(missing_ok=True)
+
+
+def test_linux_home_path_fails(git_repo: Path) -> None:
+    """A tracked `/home/<name>/` path is still a personal identifier."""
+    note = git_repo / "docs" / "linux-home.md"
+    try:
+        note.write_text(f"Checkout: {REAL_LINUX_HOME_PATH}\n")
+        subprocess.run(
+            ["git", "add", "docs/linux-home.md"],
+            cwd=git_repo,
+            check=True,
+            capture_output=True,
+        )
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 1
+        assert "home path" in r.stdout, r.stdout
+    finally:
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "docs/linux-home.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+        note.unlink(missing_ok=True)
+
+
+def test_postman_home_path_fails(git_repo: Path) -> None:
+    """A home/postman path is a username, not the post web route."""
+    note = git_repo / "docs" / "postman-home.md"
+    try:
+        note.write_text(f"Checkout: {REAL_LINUX_POSTMAN_PATH}\n")
+        subprocess.run(
+            ["git", "add", "docs/postman-home.md"],
+            cwd=git_repo,
+            check=True,
+            capture_output=True,
+        )
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 1
+        assert "home path" in r.stdout, r.stdout
+    finally:
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "docs/postman-home.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+        note.unlink(missing_ok=True)
+
+
+def test_bare_post_route_passes(git_repo: Path) -> None:
+    """A bare home/post route needs no URL context to be a route."""
+    note = git_repo / "docs" / "route.md"
+    try:
+        note.write_text(f"Route: {BARE_POST_ROUTE}\n")
+        subprocess.run(
+            ["git", "add", "docs/route.md"],
+            cwd=git_repo,
+            check=True,
+            capture_output=True,
+        )
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 0, r.stdout + r.stderr
+    finally:
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "docs/route.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+        note.unlink(missing_ok=True)
