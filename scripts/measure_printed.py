@@ -107,6 +107,69 @@ def only_items(day: Mapping[str, Any], wanted: Iterable[str]) -> dict[str, Any]:
     return {**day, "items": items}
 
 
+#: The numbers a decode states, and the older colour alias some captures carry. A picture that
+#: states them is left alone by the ingest path (`picture_sizes.MEASURED_KEYS`), which is why a
+#: re-measure under a new shape must clear them first.
+STATED = (
+    "sharpness",
+    "contrast",
+    "focus_x",
+    "focus_y",
+    "ink",
+    "flat",
+    "edge",
+    "palette",
+    "picture_facts",
+    "colour",
+)
+
+
+def unstated(day: Mapping[str, Any]) -> dict[str, Any]:
+    """The day's pictures with a stored measurement cleared, so the desk reads them again.
+
+    A capture measured under an earlier shape states numbers this build cannot trust: the
+    overlay's name carries the shape, but an inline measurement has no name. `--remeasure`
+    drops them for the pictures a run measures; the day's addresses and claims are untouched.
+    """
+    items: list[Any] = []
+    for item in day.get("items") or []:
+        row = dict(item)
+        payload = dict(row.get("payload") or {})
+        for key in ("image", "image_extra_large"):
+            if key in payload:
+                payload[key] = _cleared(payload[key])
+        if isinstance(payload.get("body"), list):
+            payload["body"] = [
+                _cleared(block)
+                if isinstance(block, Mapping) and block.get("kind") == "image"
+                else block
+                for block in payload["body"]
+            ]
+        if isinstance(payload.get("next"), list):
+            payload["next"] = [_cleared_entry(entry) for entry in payload["next"]]
+        row["payload"] = payload
+        items.append(row)
+    return {**day, "items": items}
+
+
+def _cleared_entry(entry: Any) -> Any:
+    """A show's row with both of its pictures cleared; the row itself is copied."""
+    if not isinstance(entry, Mapping):
+        return entry
+    row = dict(entry)
+    for key in ("image", "banner"):
+        if key in row:
+            row[key] = _cleared(row[key])
+    return row
+
+
+def _cleared(picture: Any) -> Any:
+    """A copy of one picture dict without a stored measurement; anything else is kept."""
+    if isinstance(picture, Mapping):
+        return {key: value for key, value in picture.items() if key not in STATED}
+    return picture
+
+
 def merged(
     whole: Mapping[str, Any],
     measured_items: Iterable[Mapping[str, Any]],
@@ -129,6 +192,7 @@ def measure_day(
     pictures_per_item: int = PICTURES_PER_ITEM,
     enlarge: bool = False,
     replace: bool = False,
+    remeasure: bool = False,
 ) -> Measured:
     """Measure the printed pictures of one day and write its overlay; raise on a ceiling.
 
@@ -150,7 +214,7 @@ def measure_day(
     stale = measured.stale(Path(out), source.name)
     slim, stats = asyncio.run(
         corpus_measure.measure_day(
-            only_items(whole, wanted),
+            unstated(only_items(whole, wanted)) if remeasure else only_items(whole, wanted),
             source_name=source.name,
             source_label=source.name,
             pictures_per_item=pictures_per_item,
@@ -193,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="spend the upscaler on enlarged pictures (it cost a day run 1.5 GB)",
     )
+    parser.add_argument(
+        "--remeasure",
+        action="store_true",
+        help="clear a measurement the capture states under another shape and read the pixels again",
+    )
     args = parser.parse_args(argv)
     try:
         done = measure_day(
@@ -205,6 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             pictures_per_item=args.pictures_per_item,
             enlarge=args.enlarge,
             replace=args.replace,
+            remeasure=args.remeasure,
         )
     except (OSError, ValueError, corpus_measure.Budget) as refusal:
         if args.json:

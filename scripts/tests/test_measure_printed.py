@@ -73,6 +73,32 @@ def test_a_day_the_corpus_does_not_hold_is_refused_before_any_request(tmp_path: 
         )
 
 
+def test_a_run_that_remeasures_clears_the_capture_s_stale_numbers() -> None:
+    """A capture measured under an older shape states numbers this build cannot trust (NR1c)."""
+    day = {
+        "name": "day-1",
+        "items": [
+            {
+                "item_id": "a",
+                "payload": {
+                    "url": "https://example.test/a",
+                    "image": {
+                        "url": "https://example.test/a.jpg",
+                        "width": 10,
+                        "contrast": 0.5,
+                        "palette": {"night": "#000000"},
+                        "picture_facts": {"palette": {"night": "#000000"}},
+                    },
+                },
+            }
+        ],
+    }
+    cleared = measure_printed.unstated(day)
+    image = cleared["items"][0]["payload"]["image"]
+    assert image == {"url": "https://example.test/a.jpg", "width": 10}, "address and claim stay"
+    assert day["items"][0]["payload"]["image"]["contrast"] == 0.5, "the input is not mutated"
+
+
 def test_only_items_keeps_the_day_shaped_and_narrows_the_items() -> None:
     """The day's own keys travel; only `items` is filtered, and it keeps its order."""
     day = {
