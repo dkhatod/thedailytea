@@ -41,7 +41,11 @@ def test_drop_cap_L_is_drawn_at_the_style_s_own_measure() -> None:
     assert cap.initial_text == "L"
     assert cap.initial_lines == row.initial_lines
     assert cap.initial_w_px is not None and cap.initial_w_px > 0
-    assert cap.initial_font_px is not None and cap.initial_font_px > cap.size_px * 2
+    assert (
+        cap.initial_font_px is not None
+        and cap.size_px is not None
+        and cap.initial_font_px > cap.size_px * 2
+    )
     assert not cap.lines[0].text.startswith("L"), "the cap is carved out, never drawn inside"
 
 
@@ -76,6 +80,144 @@ def _offer(item):
         type_scale=None,
         min_px=80,
         max_px=600,
+    )
+
+
+def _tail_after_a_break(printed_end: int = 1, *, picture: bool = True):
+    """The shape of `live-2026-11-16`'s read: the cut ends, and an author break follows it.
+
+    The facts keep the break where the author made it — inside the body (facts collapse
+    only the edge ones) — so a page that reads the body *after* the cut opens on a break.
+    """
+    blocks: list[BodyBlock] = [
+        BodyBlock(kind="paragraph", text="First the writer opens.", words=4),
+        BodyBlock(kind="paragraph", text="Then the writer goes on.", words=5),
+        BodyBlock(kind="divider", divider_copies=3),
+        BodyBlock(kind="paragraph", text="After the break, the turn.", words=5),
+    ]
+    if picture:
+        blocks.append(
+            BodyBlock(
+                kind="image",
+                picture=Picture.model_validate(
+                    {
+                        "kind": "photograph",
+                        "url": "https://example.test/turn.jpg",
+                        "px_w": 1200,
+                        "px_h": 800,
+                        "aspect": "3:2",
+                    }
+                ),
+                caption="The turn",
+                words=0,
+            )
+        )
+    item = facts("turn", minutes=6, words=600)
+    return item.model_copy(update={"body": tuple(blocks)}), printed_end
+
+
+def test_own_picture_offers_the_read_that_ends_on_an_author_break() -> None:
+    """The page end reads the material after the cut, and the break there is no edge.
+
+    Night `live-2026-11-16`, item `ebf0f36f-…`: the read ends at block 11 and block 12 is
+    the author's break. The offer is the article's own picture after it, never a crash.
+    """
+    item, printed_end = _tail_after_a_break()
+    offer = own_picture(
+        STYLE,
+        CUTS,
+        {item.item_id: item},
+        item.item_id,
+        printed_end=printed_end,
+        top=100,
+        width=306,
+        used=set(),
+        type_scale=None,
+        min_px=80,
+        max_px=600,
+    )
+    assert offer is not None, "the read's own picture after the break is the offer"
+    assert offer[1] > 0
+
+
+def test_own_picture_still_offers_a_tail_that_opens_on_a_paragraph() -> None:
+    """The control: a tail with no edge break reads exactly as it did before."""
+    item = facts("plain", minutes=6, words=600)
+    picture = Picture.model_validate(
+        {
+            "kind": "photograph",
+            "url": "https://example.test/plain.jpg",
+            "px_w": 1200,
+            "px_h": 800,
+            "aspect": "3:2",
+        }
+    )
+    body = (
+        BodyBlock(kind="paragraph", text="One.", words=1),
+        BodyBlock(kind="paragraph", text="Two.", words=1),
+        BodyBlock(kind="image", picture=picture, caption="Plain", words=0),
+    )
+    item = item.model_copy(update={"body": body})
+    offer = own_picture(
+        STYLE,
+        CUTS,
+        {item.item_id: item},
+        item.item_id,
+        printed_end=1,
+        top=100,
+        width=306,
+        used=set(),
+        type_scale=None,
+        min_px=80,
+        max_px=600,
+    )
+    assert offer is not None
+
+
+def test_own_picture_offers_nothing_when_the_tail_holds_no_picture() -> None:
+    """A tail that is a break and words only yields no offer — and still does not raise."""
+    item, printed_end = _tail_after_a_break(picture=False)
+    assert (
+        own_picture(
+            STYLE,
+            CUTS,
+            {item.item_id: item},
+            item.item_id,
+            printed_end=printed_end,
+            top=100,
+            width=306,
+            used=set(),
+            type_scale=None,
+            min_px=80,
+            max_px=600,
+        )
+        is None
+    )
+
+
+def test_own_picture_reads_a_tail_that_is_only_a_break() -> None:
+    """A body whose cut ends just before a trailing break has no tail at all: no offer."""
+    item = facts("break", minutes=6, words=600)
+    body = (
+        BodyBlock(kind="paragraph", text="One.", words=1),
+        BodyBlock(kind="divider", divider_copies=2),
+    )
+    item = item.model_copy(update={"body": body})
+    assert (
+        own_picture(
+            STYLE,
+            CUTS,
+            {item.item_id: item},
+            item.item_id,
+            printed_end=0,
+            top=100,
+            width=306,
+            used=set(),
+            type_scale=None,
+            min_px=80,
+            max_px=600,
+        )
+        is None
     )
 
 
