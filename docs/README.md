@@ -95,9 +95,9 @@ pictures; crops that keep a trusted subject, where a picture whose lettering is 
 (the subject stays whole at 3:2 for 3 227 of 4 864 pictures, from 2 410); the rule and the geometry for a
 picture that prints whole in its own rectangle; one command that draws any page of any night through the
 reader (`scripts/page_png.py`); a morning review that names every picture it could not fetch; the script
-tests in the fast gate; and failing tests down to 12, each owned by a running lane. In progress: the Anime
-diptych with its followers and the cover's foot, folios drawn from their place, a reading page that carries
-only its own article, link rows and inline code that no longer reach the page, and the whole-fit picture on
+tests in the fast gate; an item that prints once, with a reading page that carries only its own
+article; and failing tests down to 12, each owned by a running lane. In progress: the Anime
+diptych with its followers and the cover's foot, folios drawn from their place, an article's last page that ends by design, link rows and inline code that no longer reach the page, and the whole-fit picture on
 the real nights' pages. Next: the edition's invariants in one place (ADR-0117), failing tests at zero, then
 the Edition 1 run.
 
