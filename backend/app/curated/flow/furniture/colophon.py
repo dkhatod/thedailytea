@@ -84,7 +84,7 @@ def colophon_pages(
             more_page=more_page,
         )
         chart = _desk_chart(frame, record.desks, ink=record.ink, paper=record.paper_ink)
-        drop = INK_BAR_PX + INK_BAR_AIR_PX + ((chart.h_px + 26) if chart is not None else 0)
+        drop = INK_BAR_PX + 14 + ((chart.h_px + 24) if chart is not None else INK_BAR_AIR_PX)
         head, all_units = _units(style, record, frame, cuts, continued=False, drop_px=drop)
         written_pages: list[Page] = []
         offset = 0
@@ -350,10 +350,10 @@ def _desk_chart(
         return None
     width = frame.content_px
     row = 34
-    top = 46
+    top = 28
     height = top + row * len(bars) + 8
     widest = max(one.pages for one in bars) or 1
-    name_width = int(width * 0.30)
+    name_width = int(width * 0.24)
     # Room for the number beside the longest bar: a figure clipped by the chart's own edge is a
     # defect, not a scale (first render, D138).
     room = width - name_width - 34
@@ -367,8 +367,11 @@ def _desk_chart(
         y = top + index * row
         length = max(6, round(room * one.pages / widest))
         parts.append(
+            # A ghost track behind every bar: a short bar still reads as a share of a whole.
             f'<text x="0" y="{y + 13}" font-family="Georgia, serif" font-size="14" '
             f'fill="{ink}">{_esc(one.name)}</text>'
+            f'<rect x="{name_width}" y="{y}" width="{room}" height="16" fill="{ink}" '
+            f'fill-opacity="0.08"/>'
             f'<rect x="{name_width}" y="{y}" width="{length}" height="16" fill="{ink}"/>'
             f'<text x="{name_width + length + 6}" y="{y + 13}" font-family="Georgia, serif" '
             f'font-size="12" fill="{ink}">{one.pages}</text>'
