@@ -450,7 +450,7 @@ def _kicker(
     """The sheet's own line: how many frames this page prints and how much tape they are."""
     # The kicker starts on the measure, in the paper's own kicker face: the desk's title x.
     x = frame.margin_left_px
-    size = int(style.types["label"].size_px or 12)
+    size = style.types["label"].size_px or 12
     minutes = sum(
         int(one.length.value)
         for one in items
@@ -466,7 +466,7 @@ def _kicker(
         x=x,
         y=0,
         w=frame.width_px - 2 * x,
-        h=size + 6,
+        h=round(size + 6),
         size=size,
         cut=style.types["label"].cut,
         tone="soft",

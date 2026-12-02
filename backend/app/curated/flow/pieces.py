@@ -52,6 +52,7 @@ from .pictures import picture_aspect as picture_aspect
 from .pictures import pictures_of as pictures_of
 from .pictures import src_key as src_key
 from .templates import BRIEF_BLOCK
+from .write import _pixel
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).
 COLUMN_ITEM = {
@@ -489,7 +490,7 @@ def _lines(
     return [
         Item(
             kind="line",
-            height_px=printed.line_px,
+            height_px=_pixel(printed.line_px),
             role="body",
             lines=(line,),
             block_index=index,

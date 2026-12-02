@@ -441,3 +441,49 @@ def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
     assert written[0].type == "shape"
     assert tuple(written[0].shape) == (ring,)
     assert (written[0].x_px, written[0].y_px) == (90, 140)
+
+
+def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
+    """A type size and its line height are metrics (TypePx), not boxes: a half survives.
+
+    The sheet states 10.5 and 13.5 (`tokens.json`, `blocks._half_up` keeps them), so a page
+    primitive that a desk procedure states at those numbers must come back unchanged instead
+    of being quantised to 11 and 14 by the round trip.
+    """
+    from app.curated.contracts.page_plan import Primitive as PagePrimitive
+    from app.curated.contracts.page_plan import TextLine
+    from app.curated.flow.page_parts import items_of
+    from app.curated.flow.write import parts_primitives
+
+    page = [
+        PagePrimitive(
+            type="text",
+            role="label",
+            x_px=74,
+            y_px=100,
+            w_px=200,
+            h_px=27,
+            size_px=10.5,
+            line_px=13.5,
+            cut="archivo-narrow-600",
+            lines=[TextLine(text="A half-set label", width_px=120)],
+        )
+    ]
+    items = items_of(page, origin_x=74, origin_y=100)
+    written, _depth = parts_primitives(items[0].parts, 74, 100, 200)
+    assert written[0].size_px == 10.5
+    assert written[0].line_px == 13.5
+
+
+def test_a_half_pixel_line_lands_its_box_on_the_half_up_pixel() -> None:
+    """A box edge is a whole pixel, and the paper's rule rounds a half UP, not to even.
+
+    12.5 -> 13 and 13.5 -> 14: `write._pixel` is `int(v + 0.5)`, the rule the page has always
+    used for a coordinate. Python's `round` would give 12 and 14 (bankers), and a column's
+    foot would then drift by a pixel on half the rows that state a half.
+    """
+    from app.curated.flow.write import _pixel
+
+    assert _pixel(12.5) == 13
+    assert _pixel(13.5) == 14
+    assert _pixel(12.4) == 12

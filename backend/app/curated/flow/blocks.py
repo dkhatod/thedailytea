@@ -185,7 +185,7 @@ class Part:
     tone: Tone
     cut: str
     size_px: float
-    line_px: int
+    line_px: float
     w_px: int
     height_px: int
     caps: bool = False

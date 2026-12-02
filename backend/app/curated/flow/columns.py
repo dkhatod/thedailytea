@@ -53,7 +53,7 @@ class Item:
     tie: bool = False
     cut: str = ""
     size_px: float = 0
-    line_px: int = 0
+    line_px: float = 0
     initial_lines: int | None = None
     """The drop cap this paragraph opens with, on its first line only (§2.1, the opener row)."""
     initial_text: str | None = None
