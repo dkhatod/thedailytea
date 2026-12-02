@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_minutes
@@ -94,6 +94,22 @@ class ColophonReason:
 
 
 @dataclass(frozen=True)
+class ColophonChart:
+    """One chart the record shows: what it proves, and the numbers it draws.
+
+    The record states a chart as data, never as geometry: a shape that draws charts
+    (ADR-0122, FD1) reads this and nothing else, and today's interim strip and bars are one
+    reader of it. `headline` is the one sentence the reader meets beside the chart, so the
+    numbers and their meaning cannot drift apart (`values` are typed by `kind`).
+    """
+
+    kind: Literal["inks", "desks"]
+    headline: str
+    #: A page per ink (`kind="inks"`) or a desk per bar (`kind="desks"`), in reading order.
+    values: tuple[ColophonInk, ...] | tuple[ColophonBar, ...]
+
+
+@dataclass(frozen=True)
 class ColophonFacts:
     """Everything the last page prints, already bound to this edition."""
 
@@ -105,11 +121,10 @@ class ColophonFacts:
     reasons: tuple[ColophonReason, ...]
     accents: tuple[ColophonRow, ...]
     inks: tuple[ColophonInk, ...]
+    #: The charts, in reading order, each with the one sentence that reads it.
+    charts: tuple[ColophonChart, ...]
     #: The pages that kept the house ink, in one sentence with what they measured (D179).
     silent_note: str
-    #: One sentence above each chart, in plain words: what happened, then the chart proves it.
-    inks_headline: str
-    desks_headline: str
     ink: str
     paper_ink: str
     stats: tuple[ColophonStat, ...]
@@ -191,9 +206,8 @@ def colophon_facts(
         reasons=_reasons(style, plan, findings, printed),
         accents=_accents(style, accents, inks),
         inks=tuple(inks),
+        charts=_charts(style, plan, inks, desk_pages),
         silent_note=_silent_note(style, inks),
-        inks_headline=_inks_headline(style, inks),
-        desks_headline=_desks_headline(style, plan, desk_pages),
         ink=ink,
         paper_ink=paper_ink,
         stats=_stats(style, plan, facts, printed=printed, page_count=page_count, pictures=pictures),
@@ -271,6 +285,27 @@ def _silent_note(style: Style, inks: Sequence[ColophonInk]) -> str:
     )
 
 
+def _charts(
+    style: Style,
+    plan: EditorialPlan,
+    inks: Sequence[ColophonInk],
+    desk_pages: Sequence[tuple[str, int]],
+) -> tuple[ColophonChart, ...]:
+    """The record's charts, in reading order, each with the one sentence that reads it.
+
+    A chart is data here, never geometry: the ink strip (one value per page) and the desk
+    chart (one bar per desk), and the sentence that says what happened before the chart
+    proves it. A chart is stated only when it has numbers to draw.
+    """
+    charts: list[ColophonChart] = []
+    if inks:
+        charts.append(ColophonChart("inks", _inks_headline(style, inks), tuple(inks)))
+    bars = _desks(style, plan, desk_pages)
+    if bars:
+        charts.append(ColophonChart("desks", _desks_headline(style, bars), tuple(bars)))
+    return tuple(charts)
+
+
 def _inks_headline(style: Style, inks: Sequence[ColophonInk]) -> str:
     """The colour bar's own sentence: how many pages took their picture's colour, and why not."""
     label = style.labels
@@ -287,12 +322,9 @@ def _inks_headline(style: Style, inks: Sequence[ColophonInk]) -> str:
     return label["colophon.inks.headline.none"]
 
 
-def _desks_headline(
-    style: Style, plan: EditorialPlan, desk_pages: Sequence[tuple[str, int]]
-) -> str:
+def _desks_headline(style: Style, bars: Sequence[ColophonBar]) -> str:
     """The desk chart's own sentence: which desk takes the most pages, and how many share."""
     label = style.labels
-    bars = _desks(style, plan, desk_pages)
     if not bars:
         return ""
     widest = max(bars, key=lambda one: one.pages)

@@ -225,7 +225,8 @@ def test_the_style_owns_the_colophon_hierarchy() -> None:
     assert STYLE.types["colophon-section"].size_px > STYLE.types["colophon-label"].size_px
     assert STYLE.types["colophon-label"].caps
     assert STYLE.types["colophon-label"].tracking_px
-    page = _compose("a4").pages[-1]
+    pages = _compose("a4").pages
+    page = next(one for one in pages if one.section == "colophon")
     sizes = {primitive.size_px for primitive in page.primitives if primitive.lines}
     assert STYLE.types["colophon-lede"].size_px in sizes
 
@@ -413,7 +414,7 @@ def test_every_figure_the_last_page_prints_reads_the_ledger() -> None:
     composed = _compose("a4")
     ledger = composed.ledger
     assert ledger is not None
-    page = composed.pages[-1]
+    page = next(one for one in composed.pages if one.section == "colophon")
     assert page.role == "colophon"
     loose = [
         " ".join(line.text for line in primitive.lines)
@@ -479,8 +480,14 @@ def test_the_colophon_states_each_page_s_ink_and_the_numbers_it_can_read() -> No
     assert all(stat.caption for stat in record.stats), "a figure without words is a riddle"
 
 
-def test_the_first_colophon_page_carries_the_ink_bar_across_its_content_width() -> None:
-    """The press sheet's strip: one picture at the page's top edge, the content's own width."""
+def test_the_first_colophon_page_opens_with_the_head_then_its_two_charts() -> None:
+    """The reader's order is the reference's: the page's name, each chart, its one sentence.
+
+    D138 read at 100 % on 1 December: a chart without its sentence beside it, or a page whose
+    own name comes after two exhibits, is a page a general reader has to decode. The strip is
+    one picture at the content's own width, the chart sits under it, and each is followed by
+    the sentence that reads it.
+    """
     plan = _compose("a4")
     frame = FRAMES["a4"]
     first = next(page for page in plan.pages if page.section == "colophon")
@@ -492,6 +499,19 @@ def test_the_first_colophon_page_carries_the_ink_bar_across_its_content_width() 
     assert len(pictures) == 2, "the inks and the desk chart: two pictures, never a segment each"
     bar, chart = pictures
     assert bar.x_px >= frame.margin_left_px and bar.w_px == frame.content_px
-    assert bar.y_px == frame.margin_top_px
-    assert chart.y_px > bar.y_px, "the chart sits under the strip, never through the title"
+    assert chart.y_px > bar.y_px, "the chart sits under the strip, never through it"
     assert "Pages by desk" in str(chart.alt), chart.alt
+    title = min(
+        (primitive for primitive in first.primitives if primitive.lines),
+        key=lambda one: one.y_px,
+    )
+    assert "made" in " ".join(line.text for line in title.lines)
+    assert title.y_px < bar.y_px, "the page says its own name before it shows its exhibits"
+    for group, top in (("colophon:inks", bar), ("colophon:desks", chart)):
+        sentence = [
+            primitive
+            for primitive in first.primitives
+            if primitive.group_id == group and primitive.lines and primitive.y_px > top.y_px
+        ]
+        assert sentence, f"the {group} chart states the one sentence that reads it"
+        assert sentence[0].y_px - (top.y_px + top.h_px) <= 24, "its sentence sits beside it"

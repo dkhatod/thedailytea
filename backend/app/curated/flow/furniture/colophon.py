@@ -21,7 +21,7 @@ from app.curated.typeset import Cut
 
 from ..block_layout import height_of
 from ..blocks import Part
-from ..colophon_facts import ColophonBar, ColophonFacts, ColophonInk, colophon_facts
+from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
 from .page import render, written
 
@@ -85,9 +85,10 @@ def colophon_pages(
             page_count=estimate,
             more_page=more_page,
         )
-        chart = _desk_chart(frame, record.desks, ink=record.ink, paper=record.paper_ink)
-        drop = INK_BAR_PX + 14 + ((chart.h_px + 24) if chart is not None else INK_BAR_AIR_PX)
-        head, all_units = _units(style, record, frame, cuts, continued=False, drop_px=drop)
+        # The reader meets the record in the reference's order: the page's own name, then the
+        # two charts with the sentence that reads each, then the making-of (D138).
+        head, all_units = _units(style, record, frame, cuts, continued=False)
+        above, drop = _above(style, frame, record, cuts, head)
         written_pages: list[Page] = []
         offset = 0
         while True:
@@ -98,8 +99,8 @@ def colophon_pages(
                 head,
                 pending,
                 first=first + len(written_pages),
-                inks=record.inks if not written_pages else (),
-                chart=chart if not written_pages else None,
+                above=above if not written_pages else (),
+                pour_top=frame.margin_top_px + (drop if not written_pages else head.height()),
             )
             written_pages.append(page)
             if not left:
@@ -126,11 +127,14 @@ def _units(
     scale = frame.type_scale
     title = style.labels["colophon.continued"] if continued else record.title
     day = "" if continued else record.day_label
+    # The page's name is the page's own: it is set at the content's width, so the title's rule
+    # runs the full measure like the press sheet below it, and the record's blocks keep the
+    # column measure they pour into.
     head_parts = render(
         style,
         "colophon-head",
         {"colophon.title": title, "edition.label": day},
-        width,
+        frame.content_px,
         cuts,
         type_scale=scale,
     )
@@ -138,18 +142,6 @@ def _units(
         head_parts = tuple(replace(part, y_px=part.y_px + drop_px) for part in head_parts)
     head = _Unit(tuple(head_parts), "colophon:head")
     units: list[_Unit] = []
-    if not continued:
-        units.append(
-            _unit(
-                style,
-                "colophon-lede",
-                {"colophon.lead": record.lead},
-                width,
-                cuts,
-                scale,
-                "colophon:lead",
-            )
-        )
     reasons = tuple(
         _unit(
             style,
@@ -167,12 +159,13 @@ def _units(
     )
     # The making-of's bands, in the reference's order (D138): what the paper printed, the
     # choices that made it yours, the numbers, then every page that left the house colour.
+    # A chart's own sentence is printed beside the chart (`_above`), never in a band below it.
     for section, rows, note in (
-        ("numbers", (), record.desks_headline),
+        ("numbers", (), ""),
         ("paper", record.paper, record.minutes_note),
         ("settings", record.settings, record.memory_note),
         ("why", (), ""),
-        ("colours", record.accents, _joined(record.inks_headline, record.silent_note)),
+        ("colours", record.accents, record.silent_note),
         ("sources", record.sources, record.quiet_note),
     ):
         if section != "why" and not rows and not note and section != "numbers":
@@ -297,12 +290,88 @@ def _unit(
 
 #: The printer's colour bar: thin enough to read as a strip of inks, not as a line of type.
 INK_BAR_PX = 10
-#: The air between the strip and the page's first line: a headline touching the bar reads as a
-#: printing fault (first render, D138).
-INK_BAR_AIR_PX = 26
+#: The air a chart's own sentence keeps from its chart: close enough to read as its caption.
+CHART_NOTE_AIR_PX = 6
+#: The air between one chart's sentence and the next chart's own marks.
+CHART_BLOCK_AIR_PX = 18
 #: The air a column keeps above the folio: a record that pours to the last pixel prints into the
 #: page's foot, and the critic's frame rule refuses it (measured on the 30 November render).
 COLOPHON_FOOT_AIR_PX = 26
+
+#: The block one chart's sentence prints in: the record's own note, so its type is the page's.
+CHART_NOTE_BLOCK = "colophon-note"
+#: The deck under the page's title: what the record says it is, in the style's own lede type.
+DECK_BLOCK = "colophon-lede"
+DECK_GROUP = "colophon:lead"
+
+
+def _above(
+    style: Style, frame: Frame, record: ColophonFacts, cuts: Mapping[str, Cut], head: _Unit
+) -> tuple[list[Primitive], int]:
+    """The page's head, then the two charts, each with the one sentence that reads it.
+
+    The order is the reader's (a magazine's back page, and the reference mock): the page says
+    its own name, then shows the paper's inks and its shape, then the making-of. A general
+    reader meets a chart and its meaning together: the sentence sits under the chart it
+    explains, not in a band below it (D138's "each chart with a one-sentence headline", read at
+    100 % on 1 December). The answer's second number is the page-y where the record's first
+    line goes, measured as drawn, so a long sentence cannot print on the title.
+    """
+    width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
+    above, y = written(
+        head.parts,
+        frame,
+        owners=[(None, head.group)] * len(head.parts),
+        top_px=frame.margin_top_px,
+    )
+    y += CHART_BLOCK_AIR_PX
+    deck = render(
+        style,
+        DECK_BLOCK,
+        {"colophon.lead": record.lead},
+        width,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    placed, y = written(
+        deck,
+        frame,
+        owners=[(None, DECK_GROUP)] * len(deck),
+        top_px=y,
+    )
+    above.extend(placed)
+    y += CHART_BLOCK_AIR_PX
+    for chart in record.charts:
+        marks = [one.model_copy(update={"y_px": y}) for one in _chart_marks(frame, record, chart)]
+        if not marks:
+            continue
+        above.extend(marks)
+        y += marks[0].h_px + CHART_NOTE_AIR_PX
+        parts = render(
+            style,
+            CHART_NOTE_BLOCK,
+            {"colophon.note": chart.headline},
+            width,
+            cuts,
+            type_scale=frame.type_scale,
+        )
+        note, deep = written(
+            parts,
+            frame,
+            owners=[(None, f"{SECTION}:{chart.kind}")] * len(parts),
+            top_px=y,
+        )
+        above.extend(note)
+        y = deep + CHART_BLOCK_AIR_PX
+    return above, max(y - CHART_BLOCK_AIR_PX, frame.margin_top_px + head.height())
+
+
+def _chart_marks(frame: Frame, record: ColophonFacts, chart: ColophonChart) -> list[Primitive]:
+    """One chart's own marks: the ink strip, or the desk bars, placed at the page's head."""
+    if chart.kind == "inks":
+        return _ink_bar(frame, record.inks)
+    bars = _desk_chart(frame, record.desks, ink=record.ink, paper=record.paper_ink)
+    return [bars] if bars is not None else []
 
 
 def _ink_bar(frame: Frame, inks: Sequence[ColophonInk]) -> list[Primitive]:
@@ -407,26 +476,23 @@ def _page(
     rest: Sequence[_Unit],
     *,
     first: int,
-    inks: Sequence[ColophonInk] = (),
-    chart: Primitive | None = None,
+    above: Sequence[Primitive] = (),
+    pour_top: int | None = None,
 ) -> tuple[Page, list[_Unit]]:
     """One page's columns, its measured record, and what the next page must carry."""
     del style  # the units are already measured; a page re-derives no width
     columns = len(frame.columns_px)
     width = frame.columns_px[0] if columns > 1 else frame.content_px
     gutter = frame.gutter_px if columns > 1 else 0
-    room = (
-        frame.height_px
-        - frame.margin_top_px
-        - frame.margin_bottom_px
-        - head.height()
-        - COLOPHON_FOOT_AIR_PX
-    )
+    top = frame.margin_top_px + head.height() if pour_top is None else pour_top
+    room = frame.height_px - frame.margin_bottom_px - top - COLOPHON_FOOT_AIR_PX
     poured, left = _pour(list(rest), room, columns)
-    parts = list(head.parts)
-    owners = [(None, head.group)] * len(head.parts)
+    # The first page's head is placed above, with its charts (`_above`); a continuation page
+    # prints its own head here, so a page never turns without saying what it continues.
+    parts: list[Part] = [] if above else list(head.parts)
+    owners: list[tuple[str | None, str]] = [] if above else [(None, head.group)] * len(head.parts)
     for side, column in enumerate(poured):
-        y = head.height()
+        y = top - frame.margin_top_px
         for unit in column:
             parts.extend(
                 replace(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + y)
@@ -435,11 +501,6 @@ def _page(
             owners.extend([(None, unit.group)] * len(unit.parts))
             y += unit.height()
     primitives, deepest = written(parts, frame, owners=owners)
-    above = [*_ink_bar(frame, inks)]
-    if chart is not None:
-        above.append(
-            chart.model_copy(update={"y_px": frame.margin_top_px + INK_BAR_PX + INK_BAR_AIR_PX})
-        )
     primitives = [*above, *primitives]
     bottom = frame.height_px - frame.margin_bottom_px
     slack = max(bottom - deepest, 0)
@@ -458,11 +519,6 @@ def _page(
         ],
     )
     return page, left
-
-
-def _joined(first: str, second: str) -> str:
-    """Two notes of one band, in the order they are read."""
-    return " ".join(one for one in (first, second) if one)
 
 
 def _pour(
@@ -501,7 +557,12 @@ def _pour(
 
 
 def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """A column that ends on a head borrows its first row, or gives the head back."""
+    """A column that ends on a head borrows its first row, or gives the head back.
+
+    A head with one row under it and the rest of its rows in the next column orphans that
+    row: the reader turns the column and meets the rows with no head above them. So the head
+    keeps two rows in its own column, or it opens the next column whole (`_with_two_rows`).
+    """
     while taken and taken[-1].starts:
         if left and not left[0].starts:
             taken.append(left.pop(0))
@@ -510,6 +571,21 @@ def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
             left.insert(0, taken.pop())
             continue
         taken.pop()
+    return _with_two_rows(taken, left)
+
+
+def _with_two_rows(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
+    """A head that ends a column with fewer than two rows takes them to the next column."""
+    if not left:
+        return taken
+    heads = [index for index, unit in enumerate(taken) if unit.starts]
+    if not heads:
+        return taken
+    head = heads[-1]
+    if head == 0 or len(taken) - head - 1 >= 2:
+        return taken
+    left[:0] = taken[head:]
+    del taken[head:]
     return taken
 
 
