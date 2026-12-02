@@ -29,7 +29,6 @@ from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
 from .errors import FlowError
 from .exhibit import FRAMES, story_exhibit, story_head
-from .furniture.story_also import also_items
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .openers import (
@@ -54,7 +53,7 @@ from .pieces import (
 from .printed import PrintedIds
 from .printed_body import feature_body
 from .printed_body import label as cut_label
-from .returned import hand_back
+from .returned import hand_back, return_also, return_pairing
 from .row import preview_grid
 from .section_types import (
     SECTION_ARTICLE,
@@ -384,7 +383,7 @@ def _stream_of(
     notes_first: bool = False,
     body: bool = True,
     pull: PullQuote | None = None,
-    pairing: bool = True,
+    pairing: bool = False,
 ) -> list[Item]:
     """A feature's own stream: its card, its body (full or preview), its notes, its pairing.
 
@@ -478,27 +477,17 @@ def _stream_of(
         items = [*[part for note in note_items for part in (gap(12), note)], *items]
     else:
         items = _with_notes(items, note_items)
-    # Members print below the principal's whole stream (body, tail and notes), measured by
-    # the furniture, never by this file: they never interrupt a piece's own parts.
-    items.extend(also_items(state, feature))
+    # A reading page carries only its own article (owner D59, am.29 §13): its paired items
+    # and its ALSO members are another story's words, so this shape does not ask for them.
+    # They fall to the printed-id authority: `printed_ids` -> `collect_more` puts the ones no
+    # page printed in More. The plan states why (`pairing.returned`, `also.returned`).
     items.extend(_preview_items(state, feature))
     if pairing:
         items.extend(_pairing_items(state, feature))
     else:
-        _return_pairing(state, feature)
+        return_pairing(state, feature)
+    return_also(state, feature)
     return items
-
-
-def _return_pairing(state: Built, feature: Feature) -> None:
-    """Hand a main's paired items back to the rundown they left (§13, `returned.py`).
-
-    The editor paired them with the feature so they would travel beside it; flow refuses them
-    the main's page, and the same door a video lead's cover uses (`with_returned`) puts them
-    back as ordinary rows. They are not named `paired`, because a paired item is one the paper
-    prints beside its principal, and these do not print beside it: the desk that owns them, or
-    the rundown, prints them.
-    """
-    state.returned.extend(hand_back(state, feature))
 
 
 def _preview_items(state: Built, feature: Feature) -> list[Item]:

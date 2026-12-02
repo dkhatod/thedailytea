@@ -76,3 +76,45 @@ def hand_back(state: Built, feature: Feature) -> list[str]:
             )
         )
     return handed
+
+
+def return_pairing(state: Built, feature: Feature) -> None:
+    """State where a reading page's paired items go; the cover keeps the lead's (§8.0).
+
+    A reading page prints no other story (D59, am.29 §13), so the paired items fall to the
+    printed-id authority (`printed_ids` -> `collect_more`). A pairing the **cover** already
+    printed is not returned: the cover holds it, and the notices must not print it again.
+    """
+    if state.pairing_on_cover and state.plan.lead == feature.item_id:
+        state.paired.update(
+            item_id
+            for pairing in state.plan.pairings
+            if pairing.feature_id == feature.item_id
+            for item_id in pairing.item_ids
+        )
+        return
+    hand_back(state, feature)
+
+
+def return_also(state: Built, feature: Feature) -> None:
+    """State that a story's ALSO members go to More, never to its reading page.
+
+    `feature.also` is another story's words. `more_entries._pool` lists them for
+    `collect_more`, so a member no page printed prints in More; a member the cover already
+    printed is excluded there by `printed_ids`. Nothing is added to `state.returned`: that
+    would print a cover-held member a second time.
+    """
+    if state.pairing_on_cover and state.plan.lead == feature.item_id:
+        return
+    members = [
+        line.item_id for line in feature.also or () if getattr(line, "item_id", None) in state.facts
+    ]
+    if not members:
+        return
+    state.pairing_returns.append(
+        Reason(
+            kind="layout",
+            code="also.returned",
+            params={"feature": feature.item_id, "items": ",".join(members)},
+        )
+    )

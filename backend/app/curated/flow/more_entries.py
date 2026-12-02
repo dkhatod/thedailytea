@@ -676,6 +676,10 @@ def _pool(plan: EditorialPlan) -> list[str]:
     order = [
         *plan.order,
         *(item for pairing in plan.pairings for item in pairing.item_ids),
+        # A story's ALSO members are another story's words: a reading page prints none
+        # (D59), so they are held here like a pairing and print in More unless a page
+        # (the cover) already printed them (`printed_ids`).
+        *(line.item_id for feature in plan.features for line in feature.also or ()),
         *(item for group in plan.rundown for item in group.item_ids),
         # Coming-up items are announced at More's foot, not listed as leftovers twice.
         *(item for desk in plan.desks for item in desk.item_ids),
