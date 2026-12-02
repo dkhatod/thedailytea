@@ -424,13 +424,8 @@ def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> Non
     moved, moved_fields = feature_page.strongest(items)
     assert (moved.item_id, moved_fields["score"]) == ("v0", 0.8), "the defaults decide here"
 
-    # The sheet's call states its own weights, and `proof_sheet` holds its own binding: wrap the
-    # binding as a page would see it, so the alias cannot hide the change (a monkeypatch of
-    # `feature_page.strongest` alone would leave the sheet's imported name untouched).
-    def with_defaults(items, **kwargs):
-        return feature_page.strongest(items, **kwargs)
-
-    monkeypatch.setattr(sheet_module, "strongest", with_defaults)
+    # The sheet's call states its own weights, and `proof_sheet` holds its own binding: the spy
+    # is installed on THAT name, so a monkeypatch of `feature_page.strongest` cannot hide it.
     seen: list[dict[str, float]] = []
     plain = feature_page.strongest
 
@@ -445,3 +440,22 @@ def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> Non
     assert printed.params.get("item") == "v1", "the sheet's own weights still choose the art"
     assert printed.params.get("score") == 0.8
     assert seen and seen[0] == {"sharpness_weight": 0.6, "rank_weight": 0.4}, seen
+
+
+def test_the_kicker_box_rounds_a_half_label_half_up() -> None:
+    """A 10.5 px label's kicker is 17 px tall, not 16: a box edge follows `write._pixel`.
+
+    The label role states 10.5 on the phone and 13.5 on some A4 cells; the kicker's box is the
+    size plus 6 px of air. `round(16.5)` is 16 (banker's rounding), and the paper's own rule for
+    a coordinate is `int(v + 0.5)` — the same rule `write._pixel` states for every box.
+    """
+    from app.curated.contracts.form_route import FormTokenValues
+    from app.curated.flow.proof_sheet import _kicker
+
+    style = _style()
+    label = style.types["label"].model_copy(update={"size_px": 10.5, "line_px": 13.5})
+    half = style.model_copy(update={"types": {**style.types, "label": label}})
+    frame = next(one for one in half.frames if one.frame_id == "a4")
+    kicker = _kicker(half, _videos(2), frame=frame, token=FormTokenValues(), count=2)
+    assert kicker.size_px == 10.5
+    assert kicker.h_px == 17

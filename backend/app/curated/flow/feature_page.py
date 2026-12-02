@@ -49,8 +49,9 @@ def strongest(
 ) -> tuple[ItemFacts, dict[str, JsonScalar]]:
     """The frame that earns the page: measured sharpness and the desk's rank, weighted.
 
-    The one procedure both pages that crown a picture use: the desk's page and the proof
-    sheet's print read it, so the two can never disagree about which frame was strongest.
+    One procedure for every page that crowns a picture (the desk's page here, the proof
+    sheet's print in `flow.proof_sheet`); each caller states its own weights, so a change to
+    the desk's row moves the desk's page and leaves the sheet's print where it was.
     """
     best = items[0]
     best_score = -1.0
