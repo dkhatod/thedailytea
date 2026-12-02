@@ -264,19 +264,19 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
     )
     if not page.primitives:
         return
-    section = make_section(
-        state,
-        name=desk.format,
-        items=(),
-        width_px=state.frame_width,
-        **_character(state, desk),
-        finding=page.reasons[0] if page.reasons else None,
-    )
+    from .page_parts import items_of
+
     state.sections.append(
         replace(
-            section,
+            make_section(
+                state,
+                name=desk.format,
+                items=items_of(page.primitives, group_id=f"feature:{desk.desk_id}"),
+                width_px=state.frame_width,
+                **_character(state, desk),
+                finding=page.reasons[0] if page.reasons else None,
+            ),
             starts_page=True,
-            head=tuple(section.head) + tuple(page.primitives),
         )
     )
     state.sections.extend(_reason_sections(state, desk, page.reasons[1:]))
@@ -300,16 +300,20 @@ def _wall(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
     )
     if not drawn.primitives:
         return
-    section = make_section(
-        state,
-        name=desk.format,
-        items=(),
-        width_px=state.frame_width,
-        **_character(state, desk),
-        finding=drawn.reasons[-1] if drawn.reasons else None,
-    )
+    from .page_parts import items_of
+
     state.sections.append(
-        replace(section, starts_page=True, head=tuple(section.head) + tuple(drawn.primitives))
+        replace(
+            make_section(
+                state,
+                name=desk.format,
+                items=items_of(drawn.primitives, group_id=f"wall:{desk.desk_id}"),
+                width_px=state.frame_width,
+                **_character(state, desk),
+                finding=drawn.reasons[-1] if drawn.reasons else None,
+            ),
+            starts_page=True,
+        )
     )
 
 

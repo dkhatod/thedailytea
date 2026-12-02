@@ -165,7 +165,23 @@
       "section": "watch_grid",
       "continuation": true,
       "plane": "plane.watch",
-      "form": "film"
+      "form": "wall",
+      "wall": {
+        "weight": "facts.length",
+        "floor_px": {"a4": 160, "phone": 120},
+        "mullion_px": 3,
+        "caption": "lower_third",
+        "timecode": true
+      },
+      "feature": {
+        "plane": "plane.watch",
+        "title_block": "film-title",
+        "osd_block": "film-osd",
+        "kicker": "feature.kicker",
+        "strip_frames": 8,
+        "strip_fraction": 0.32,
+        "strip_floor_px": {"a4": 120, "phone": 96}
+      }
     },
     {
       "id": "listening",
