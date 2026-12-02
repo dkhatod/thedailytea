@@ -153,10 +153,21 @@ router disabled.
 -->
 
 ## Blockers
-- The real-browser acceptance cannot be run here until the owner names how to boot the API against
-  a throwaway database: the app's effective database is not discoverable from outside, and one
-  attempt produced a signup row that exists in no database I can read (disclosed). No reader-ready
-  claim is made without that shot.
+- **Owner deferred the bespoke browser acceptance (2026-12-02).** "Actual normal reader smoke is
+  outstanding" — to be covered by the integrated final check, not by this lane. No READY and no
+  skip-verify claim is made from the endpoint matrix alone.
+- The incident of the same afternoon is closed: the signup row exists in `public.users` of
+  `dailytea_test` on the **host-native** cluster (`pg_control_system().system_identifier =
+  7694081592708754198`), reachable at `localhost:5432`; the earlier "exists nowhere" was an artifact
+  of querying the **container's** cluster (`system_identifier = 7694157152459505701`) through
+  `docker exec`. No production write occurred; one earlier production read (Supabase `users`, id
+  absent) stands and is not repeated.
+- Two test-owned artifacts are left in place, not deleted (owner: keep until bounded cleanup): the
+  disposable worker database `dailytea_test_fd1b_51940` (created through
+  `tests.db_server.provision_worker_database`, migrated to head) and the private cookie jar
+  `/tmp/fd1b/jar1.txt` (`-rw-------`) for the ephemeral signup user `u418fe8cb67d0`. The test-only
+  uvicorn factory (`/tmp/fd1b/testapi.py`, PID 53235, port 8793) was stopped; its identity manifest
+  is preserved at `/tmp/fd1b/testapi-manifest.json`.
 
 ## Terminal Status
 - **Current state:** IN_PROGRESS — A′ built and proved at the endpoint/service/unit level; the
