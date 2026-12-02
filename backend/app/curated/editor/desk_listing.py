@@ -61,6 +61,13 @@ def listing_rows(
             moment = stated_instant(spec.group_by, item)
             if moment is None or not first <= moment.date() < after:
                 continue
+            if item.when is not None and item.when.kind == "published":
+                # A listing prints dates a reader can stand in a queue for. An article's own
+                # publication instant lands in the same window and is not one: the Local desk's
+                # agenda claimed a 10-minute story, and the plan then owned it twice (its
+                # feature and its row), which `EditorialPlan` refuses at `editorial.py:658`.
+                # The story keeps its place: its desk prints it as a row (`with_listing`).
+                continue
             if _states_no_clock(moment):
                 # The source stated a day and no clock, and its midnight is not a time the
                 # reader can stand in a queue: the listing keeps its line in More instead of
