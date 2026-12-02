@@ -4,6 +4,8 @@
   compose time.
 - `PUT /v1/profiles/{id}/schedule` — set days and local time. The timezone is
   the account's; a body that names one is rejected.
+- `GET /v1/profiles/{id}/status` — why the paper is late or missing: at most
+  one status reason plus notes on the latest edition (TASK-U0004).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
+from app.services.paper_status import get_paper_status
 from app.services.schedules import PaperSchedule, get_schedule, set_schedule
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
@@ -72,3 +75,31 @@ async def put_paper_schedule(
     )
     await session.commit()
     return _out(schedule)
+
+
+class StatusReason(BaseModel):
+    """A structured reason (docs/composition.md §5); the UI owns the sentence."""
+
+    kind: str
+    code: str
+    params: dict[str, object]
+
+
+class PaperStatusOut(BaseModel):
+    # At most one: press_stopped, unavailable, edition_failed or running_late.
+    status: StatusReason | None
+    # Notes on the latest edition, e.g. `catchup`.
+    notes: list[StatusReason]
+
+
+@router.get("/profiles/{profile_id}/status", response_model=PaperStatusOut)
+async def get_paper_status_route(
+    profile_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PaperStatusOut:
+    result = await get_paper_status(session, user_id=user.id, profile_id=profile_id)
+    return PaperStatusOut(
+        status=StatusReason(**result.status) if result.status is not None else None,
+        notes=[StatusReason(**note) for note in result.notes],
+    )

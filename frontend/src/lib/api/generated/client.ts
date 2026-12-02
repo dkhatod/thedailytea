@@ -1138,6 +1138,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Status Route */
+        get: operations["get_paper_status_route_v1_profiles__profile_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/layout": {
         parameters: {
             query?: never;
@@ -2369,6 +2386,12 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PaperStatusOut */
+        PaperStatusOut: {
+            status: components["schemas"]["StatusReason"] | null;
+            /** Notes */
+            notes: components["schemas"]["StatusReason"][];
+        };
         /** PasswordChange */
         PasswordChange: {
             /**
@@ -2991,6 +3014,20 @@ export interface components {
             description: string;
             /** Feed Url */
             feed_url: string;
+        };
+        /**
+         * StatusReason
+         * @description A structured reason (docs/composition.md §5); the UI owns the sentence.
+         */
+        StatusReason: {
+            /** Kind */
+            kind: string;
+            /** Code */
+            code: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
         };
         /**
          * StyleParams
@@ -5861,6 +5898,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_status_route_v1_profiles__profile_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperStatusOut"];
                 };
             };
             /** @description Validation Error */
