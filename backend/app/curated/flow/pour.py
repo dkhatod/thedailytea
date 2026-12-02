@@ -672,11 +672,19 @@ def pour(
     )
     drive(state, sections)
     state.close_page()
+    # A page states the desk whose section printed it (contract: `Page.desk`): the pour knew
+    # the section, never the desk, so every desk page came out with no desk and no ground (the
+    # 1 Dec YouTube page: stock true, cream paper, no Look). The mapping is read once, here.
+    desk_of: dict[str, str] = {}
+    for section in sections:
+        if section.desk_id and section.section_id:
+            desk_of.setdefault(section.section_id, section.desk_id)
     pages = [
         Page(
             n=page.n,
             role="body",
             section=page.section,
+            desk=desk_of.get(page.section or "", ""),
             stock=page.stock,
             air=page.air,
             slack_px=page.slack,

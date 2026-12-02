@@ -19,6 +19,7 @@ with `bleed=True` on the item, so nothing reads it as a mistake.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from app.curated.contracts.page_plan import Primitive
 
@@ -74,7 +75,11 @@ def parts_of(primitives: Sequence[Primitive], *, origin_x: int = 0) -> tuple[Par
 
 
 def items_of(
-    primitives: Sequence[Primitive], *, group_id: str = "page", origin_x: int = 0
+    primitives: Sequence[Primitive],
+    *,
+    group_id: str = "page",
+    origin_x: int = 0,
+    desk: str = "",
 ) -> tuple[Item, ...]:
     """The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.
 
@@ -82,6 +87,10 @@ def items_of(
     measures every other block, and its parts keep the absolutely placed x the procedure chose.
     """
     parts = parts_of(primitives, origin_x=origin_x)
+    if desk:
+        # The page states whose it is on every part: a page the pour cannot link to a section
+        # still knows its desk, and the pour gives it that desk's ground.
+        parts = tuple(replace(one, group_id=f"{desk}:{one.group_id or 'page'}") for one in parts)
     if not parts:
         return ()
     depth = max(one.y_px + one.height_px for one in parts)

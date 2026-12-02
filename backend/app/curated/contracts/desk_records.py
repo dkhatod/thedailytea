@@ -108,6 +108,10 @@ class FeatureSpec(CuratedModel):
     kicker: str = "feature.kicker"
     #: The channel as a screen states it: `CH 03 · NAME`.
     channel_word: str = "CH {number:02d} · {name}"
+    #: The share of the measure a film title may fill. The reader's face draws wider than the
+    #: committed metrics measure (a cut states advances, a woff2 states outlines), so a title
+    #: fitted to 100 % clips at the right edge; the share keeps it inside its box.
+    title_fit_share: float = Field(default=0.86, gt=0.5, le=1.0)
     #: The rest of the tape, as one strip: how many frames and how wide each prints.
     strip_frames: int = Field(default=8, ge=0, le=16)
     strip_fraction: float = Field(default=0.32, gt=0.0, le=0.6)

@@ -188,7 +188,8 @@ def feature_page(
             group_id=f"feature:{chosen.item_id}",
         )
     )
-    # The scrim: the film title stands on the picture's own dark, as a title card does.
+    # The scrim: the film title stands on the picture's own dark, as a title card does, and it
+    # is as deep as the title it carries — a band shorter than its own title cuts the last line.
     scrim_h = int(focus_h * 0.62)
     out.append(
         Primitive(
@@ -198,7 +199,7 @@ def feature_page(
             y_px=box_top + focus_h - scrim_h,
             w_px=frame.width_px,
             h_px=scrim_h,
-            tone="ink",
+            tone="stock",
         )
     )
     kicker = _text(
@@ -220,13 +221,18 @@ def feature_page(
         else style.types["feature-title"].cut
     )
     size = TITLE_CEIL_PX
+    usable = max(1, int(width * spec.title_fit_share))
     lines: list = []
     while size > TITLE_FLOOR_PX:
-        lines = _fitted_lines(chosen.title or "", width, size, title_cut, limit=3)
-        if lines and all(one.width_px <= width for one in lines):
+        lines = _fitted_lines(chosen.title or "", usable, size, title_cut, limit=3)
+        if lines and all(one.width_px <= usable for one in lines):
             break
         size -= 4
     title_h = int(size * 1.05) * max(1, len(lines))
+    need = title_h + KICKER_PX + 30
+    if need > scrim_h:
+        scrim_h = min(int(focus_h * 0.92), need)
+        out[1] = out[1].model_copy(update={"y_px": box_top + focus_h - scrim_h, "h_px": scrim_h})
     kicker_top = box_top + focus_h - scrim_h + 14
     out.append(
         _place(
@@ -247,7 +253,7 @@ def feature_page(
                 size=size,
                 cut=title_cut,
                 lines=list(lines),
-                tone="paper",
+                tone="chalk",
                 caps=True,
             ),
             x=box_left,
@@ -272,7 +278,7 @@ def feature_page(
                 h=OSD_PX + 4,
                 size=OSD_PX,
                 cut=osd_cut,
-                tone="paper",
+                tone="chalk",
                 align="right",
                 caps=True,
                 tracking=3.0,
@@ -294,7 +300,7 @@ def feature_page(
                 h=KICKER_PX + 3,
                 size=KICKER_PX,
                 cut=style.types["label"].cut,
-                tone="paper",
+                tone="chalk",
                 caps=True,
                 tracking=2.0,
             ),
@@ -384,7 +390,7 @@ def _strip_frame(
                 h=14,
                 size=10,
                 cut=cut,
-                tone="paper",
+                tone="chalk",
                 align="right",
                 caps=True,
             ),

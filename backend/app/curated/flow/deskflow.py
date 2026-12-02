@@ -274,6 +274,7 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
                 items=items_of(
                     page.primitives,
                     group_id=f"feature:{desk.desk_id}",
+                    desk=desk.desk_id,
                     origin_x=next(
                         one for one in state.style.frames if one.content_px == state.frame_width
                     ).margin_left_px,
@@ -316,6 +317,7 @@ def _wall(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
                 items=items_of(
                     drawn.primitives,
                     group_id=f"wall:{desk.desk_id}",
+                    desk=desk.desk_id,
                     origin_x=next(
                         one for one in state.style.frames if one.content_px == state.frame_width
                     ).margin_left_px,

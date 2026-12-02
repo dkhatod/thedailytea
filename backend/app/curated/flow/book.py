@@ -247,8 +247,16 @@ def compose(
         pinned=pinned,
         cut_ends=cut_ends,
     )
-    paper = refolio(settled, plan=plan, style=style, frame=frame, cuts=tables, strict=strict)
-    return with_style_findings(paper, style, strict=strict)
+    # The ground is resolved on the paper that really prints, after every pass that rebuilds
+    # pages (recipes, composition, colophon): a desk's Look reaches its pages whichever path
+    # built them. `refolio` follows, because a ground changes which ink reads on it, and the
+    # style's findings close the paper.
+    grounded = settled.model_copy(update={"pages": _grounded(style, plan, settled.pages)})
+    return with_style_findings(
+        refolio(grounded, plan=plan, style=style, frame=frame, cuts=tables, strict=strict),
+        style,
+        strict=strict,
+    )
 
 
 def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
@@ -273,7 +281,8 @@ def _grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[
     """
     out: list[Page] = []
     for page in pages:
-        record = style.desk_row(page.desk) if page.desk else None
+        desk = page.desk or _drawn_desk(page)
+        record = style.desk_row(desk) if desk else None
         if record is None or record.look is None:
             out.append(page)
             continue
@@ -290,6 +299,20 @@ def _grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[
             )
         )
     return out
+
+
+def _drawn_desk(page: Page) -> str:
+    """The desk a page's own primitives name, when the section link is empty.
+
+    A page procedure stamps the desk it drew for on its groups (`feature:<desk>`,
+    `wall:<desk>`), so a page the pour could not link to a section still states whose it is.
+    """
+    for one in page.primitives:
+        parts = str(one.group_id or "").split(":")
+        # `page_parts.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
+        if len(parts) >= 3 and parts[1] in ("feature", "wall", "tape"):
+            return parts[0]
+    return ""
 
 
 def lookup_stock(style: Style, page: Page) -> bool:
@@ -432,12 +455,13 @@ def _compose_at(
         offset=offset,
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
-    body = _grounded(style, plan, list(poured.pages))
+    body = list(poured.pages)
     recipe = RecipePass.start(
         plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
     )
     if recipe.body is not None and recipe.body.pages:
-        body = recipe.body.pages
+        body = list(recipe.body.pages)
+
     pages = _page_of(body)
     # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build
     # prints no watch page for it in the body, so the cover states the lead as the feature it
@@ -561,6 +585,9 @@ def _compose_at(
     family = family_reason(style, plan, facts)
     if family is not None:
         findings.append(family)
+    # The ground is resolved LAST: the recipes and the composition pass rebuild the pages, so a
+    # desk's Look reaches the page that really prints whichever path built it.
+    composed = composed.model_copy(update={"pages": _grounded(style, plan, composed.pages)})
     return composed.model_copy(update={"scale_step": step, "findings": findings})
 
 
