@@ -1,4 +1,4 @@
-"""The `spotify` plugin (ADR-0111). No real network.
+"""The `spotify` plugin (ADR-0118). No real network.
 
 The fake answers Spotify's Web API the way the documentation describes, and
 records what was asked: the path, the query and the bearer token.

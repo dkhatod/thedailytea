@@ -1,4 +1,4 @@
-"""The Spotify source, end to end on a real Postgres (ADR-0111).
+"""The Spotify source, end to end on a real Postgres (ADR-0118).
 
 A user connects (the real sign-in flow against a fake Spotify account
 service), adds a Spotify source, and the real ingest runs the real `spotify`

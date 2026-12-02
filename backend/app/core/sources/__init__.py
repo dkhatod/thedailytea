@@ -129,7 +129,7 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     # A recipe's identity is the page and its item selector: two different
     # lists on one page can be two sources (ADR-0069).
     "web_recipe": ("url", "items"),
-    # One source per connected Spotify account; its parts are settings (ADR-0111).
+    # One source per connected Spotify account; its parts are settings (ADR-0118).
     "spotify": ("connection_id",),
 }
 

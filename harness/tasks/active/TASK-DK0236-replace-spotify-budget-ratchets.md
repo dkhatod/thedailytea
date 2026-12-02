@@ -29,7 +29,7 @@ No inherited main debt in this task; no new dependency; no reader-visible behavi
 - **Assumptions and readings:** Seventeen budgets were raised; AGENTS.md forbids raising a ceiling instead of designing a module.
 - **Questions asked:** Owner approved full green-stack scope and local commits only.
 - **Beyond the ask:** Fix the two real ADR mismatches found by the scout: the 403 message and the unimplemented reactive 401 retry, or amend the ADR when the cheaper honest choice is right.
-- **Raw material:** scripts/size_budgets.json diff, backend/app/config.py, worker.py, plugins/manifest.py, services/ingest.py, test_fetch.py, ADR-0111.
+- **Raw material:** scripts/size_budgets.json diff, backend/app/config.py, worker.py, plugins/manifest.py, services/ingest.py, test_fetch.py, ADR-0118.
 - **Method and tools:** Scout split map, TDD, check_sizes, lint-imports, backend fast and slow tests on a fresh DB.
 - **Independent proof:** check_sizes shows no stack-caused ratchet and no new breach; the authorization-header cache test fails under a naive cache.
 - **Rewritten ask:** Split the grown modules back under their recorded budgets and pin the personal-response cache invariant.

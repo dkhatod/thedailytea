@@ -572,7 +572,7 @@ def worker_main() -> None:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     lead = timedelta(minutes=settings.ingest_lead_time_minutes)
     secrets_key = settings.secrets_key.get_secret_value()
-    provider_apps = connection_apps(settings)  # the instance's outside-account apps (ADR-0111)
+    provider_apps = connection_apps(settings)  # the instance's outside-account apps (ADR-0118)
     render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
     try:
         catalog_blocking(session_factory, loaded)

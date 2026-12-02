@@ -1,4 +1,4 @@
-"""Shared setup for the connected-account tests (ADR-0111).
+"""Shared setup for the connected-account tests (ADR-0118).
 
 A signed-in browser, the app with Spotify set up on the instance, and a fake
 Spotify account service behind it. The `stack` fixture is in `conftest.py`.
