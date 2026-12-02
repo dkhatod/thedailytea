@@ -42,3 +42,24 @@ class MeasuredOverlayTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SectionPagesTest(unittest.TestCase):
+    """`page_png --sections` names pages by the plan's own section, else the page's desk."""
+
+    def test_a_section_list_selects_pages_in_page_order(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from page_png import section_pages  # pyrefly: ignore[missing-import]
+
+        plan = {
+            "pages": [
+                {"n": 1, "section": "cover", "desk": ""},
+                {"n": 2, "section": "lead", "desk": "long_reads"},
+                {"n": 3, "section": "", "desk": "long_reads"},
+                {"n": 4, "section": "article", "desk": ""},
+                {"n": 5, "section": "more", "desk": ""},
+            ]
+        }
+        self.assertEqual(section_pages(plan, "lead"), [2])
+        self.assertEqual(section_pages(plan, "lead,long_reads,article"), [2, 3, 4])
+        self.assertEqual(section_pages(plan, "agenda"), [])
