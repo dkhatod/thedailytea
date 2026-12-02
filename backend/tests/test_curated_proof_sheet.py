@@ -289,11 +289,11 @@ def test_a_display_title_s_lines_fit_the_box_they_print_in() -> None:
     right edge under a green box test.
     """
     from app.curated.flow.feature_page import _fitted_lines
+    from app.curated.flow.form_primitives import _cut
     from app.curated.typeset import break_lines
 
-    from app.curated.flow.form_primitives import _cut
-
-    title = "‘I've been in pain for years, but dentists won't touch my Turkey teeth’"
+    # The night's own title, curly quotes and all: the face must set it as the source printed it.
+    title = "‘I've been in pain for years, but dentists won't touch my Turkey teeth’"  # noqa: RUF001
     cut = load_style().types["feature-title"].cut
     measure = 646
     for size in (132, 90, 60, 40):
