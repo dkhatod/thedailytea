@@ -23,11 +23,32 @@ CITATION_MARK = re.compile(r"\[\s*\d+(?:\s*,\s*\d+)*\s*\]")
 #: decimal points identify technical names (GPT-2, Q4_K_M, 1.5°C), so they stay.
 FOOTNOTE_DIGIT = re.compile(r"(?<=[a-z])\d\b")
 
+#: The characters that make a run of text an address, a path or a code token. A digit inside one
+#: is part of it, never a welded footnote: `/api/v1/openapi.json` is not `api/v` and a footnote
+#: `1`, and losing it prints a URL the reader cannot follow (FX5, measured on the five days:
+#: 170 tokens across 53 737 paragraphs).
+ADDRESS_MARKS = frozenset("/\\=_:@#&~%+<>\"'")
+
+#: A dotted extension, the other way a token says it is a file or a host (`schema.json`).
+ADDRESS_TAIL = re.compile(r"\.[A-Za-z]{2,}\b")
+
 
 def strip_citations(text: str) -> str:
     """The prose without numeric reference marks or welded footnote digits."""
     cleaned = CITATION_MARK.sub("", text)
-    return FOOTNOTE_DIGIT.sub("", cleaned)
+    return "".join(_without_footnotes(one) for one in re.split(r"(\s+)", cleaned))
+
+
+def _without_footnotes(token: str) -> str:
+    """One token without its welded footnote digit, unless the token is an address."""
+    if not token or token.isspace() or _address(token):
+        return token
+    return FOOTNOTE_DIGIT.sub("", token)
+
+
+def _address(token: str) -> bool:
+    """Whether a token is an address, a path or a code token rather than a word."""
+    return any(mark in token for mark in ADDRESS_MARKS) or ADDRESS_TAIL.search(token) is not None
 
 
 SIGNOFF_DASHES = ("\u2014", "\u2013")  # em dash, en dash

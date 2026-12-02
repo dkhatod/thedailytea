@@ -63,3 +63,37 @@ def test_legal_start_skips_newsletter_preamble_after_the_byline_close() -> None:
 
 def test_a_normal_article_starts_at_zero() -> None:
     assert legal_start([block("Two months ago, I got a new laptop."), block("It broke.")]) == 0
+
+
+#: The addresses the five real days print, and the one shape that must keep its digit.
+ADDRESSES = (
+    (
+        "/api/v1/openapi.json",
+        "Every server describes its API at /api/v1/openapi.json (OpenAPI 3.1).",
+    ),
+    ("docs/v2/schema.json", "The same file is docs/v2/schema.json and an asset of every release."),
+    (
+        "https://example.com/v3/posts",
+        "Read it at https://example.com/v3/posts before the change lands.",
+    ),
+    ("opentodo-data:/data", "It keeps its data in opentodo-data:/data on the host."),
+)
+
+
+def test_a_digit_inside_an_address_is_never_a_footnote() -> None:
+    """`/api/v1/openapi.json` is one token, not `api/v` and a welded footnote `1` (FX5).
+
+    The rule exists for "Pump1", where a page welds its footnote digit to a lower-case word.
+    An address, a path and a code token are not words: a digit inside one is part of it, and
+    losing it prints a URL the reader cannot follow.
+    """
+    for address, raw in ADDRESSES:
+        assert address in strip_citations(raw), raw
+
+
+def test_a_welded_footnote_digit_is_still_stripped() -> None:
+    """The rule keeps its own case: a digit welded to a word is the page's, and goes."""
+    assert strip_citations("The novelty Pump1 to onboard the web.") == (
+        "The novelty Pump to onboard the web."
+    )
+    assert strip_citations("Two forms2 of it.") == "Two forms of it."
