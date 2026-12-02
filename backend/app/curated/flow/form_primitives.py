@@ -20,6 +20,8 @@ from app.curated.contracts.style import Style
 from app.curated.typeset.lines import break_lines
 from app.curated.typeset.table import load_cut
 
+from .pick_and_crop import whole_fit_scale
+
 #: The display cut tracks tighter than the composer's default (r7's -0.7px).
 DISPLAY_TRACKING = -0.7
 #: The masthead tracks tighter still (r7's -1px).
@@ -289,23 +291,31 @@ def _picture(
     fit: str = "cover",
     treatment: str = "none",
 ) -> Primitive:
+    """One picture a form places, with the rectangle a whole-fit picture prints in.
+
+    A plate built from a form keeps a picture's words exactly as a plate built from a block
+    does: the same `whole_fit_scale` call the body's picture and the exhibit's plate make, so
+    no form-built cover crops a word the page could have kept (SC1b/4).
+    """
+    scale = stated(
+        (of(picture).capacity.px_w, of(picture).capacity.px_h),
+        (int(w), int(h)),
+        fit=fit,  # type: ignore[arg-type]
+        role="ground" if role == "ground" else "detail",
+        treatment=treatment,  # type: ignore[arg-type]
+    )
+    (x, y, w, h), scale = whole_fit_scale(picture, (int(x), int(y), int(w), int(h)), scale)
     return Primitive(
         type="picture",
         role=cast(Any, role),
-        x_px=max(0, int(x)),
-        y_px=max(0, int(y)),
-        w_px=max(1, int(w)),
-        h_px=max(1, int(h)),
+        x_px=max(0, x),
+        y_px=max(0, y),
+        w_px=max(1, w),
+        h_px=max(1, h),
         src=picture.url,
         alt=picture.label or entry.series or "",
         credit=picture.credit,
-        picture_scale=stated(
-            (of(picture).capacity.px_w, of(picture).capacity.px_h),
-            (int(w), int(h)),
-            fit=fit,  # type: ignore[arg-type]
-            role="ground" if role == "ground" else "detail",
-            treatment=treatment,  # type: ignore[arg-type]
-        ),
+        picture_scale=scale,
         picture_item_id=entry.entry_id,
         slot=slot,  # type: ignore[arg-type]
         franchise_id=franchise or None,

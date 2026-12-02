@@ -17,7 +17,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 
-from .pick_and_crop import whole_fit
+from .pick_and_crop import whole_fit_scale
 
 if TYPE_CHECKING:  # a cycle, broken where it is only a name
     from .blocks import BlockContext, Part
@@ -64,15 +64,10 @@ def picture_part(
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink)
     scale = picture_scale(style, primitive, picture, width, height)
-    whole = whole_fit(picture, (0, 0, width, height), ctx.focal)
-    if whole is not None:
-        # The picture states mattering words no crop of this slot can keep: it prints its own
-        # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
-        # (`art.picture.whole_fit`), never a letterbox bar.
-        width, height = whole.box[2], whole.box[3]
-        scale = picture_scale(style, primitive, picture, width, height).model_copy(
-            update={"fit": "whole", "reasons": (*scale.reasons, whole.air)}
-        )
+    # A picture that states mattering words no crop of this slot can keep prints its own
+    # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
+    # (`art.picture.whole_fit`), never a letterbox bar. One helper, three builders.
+    (_, _, width, height), scale = whole_fit_scale(picture, (0, 0, width, height), scale, ctx.focal)
     return Part(
         type="picture",
         role="picture",

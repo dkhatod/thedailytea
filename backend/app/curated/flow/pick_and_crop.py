@@ -30,6 +30,7 @@ from app.curated.contracts.picture_crop_rules import (
     subject_trust,
 )
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_scale import PictureScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 
 #: Two scores this close are a tie; the day's key picks between them.
@@ -330,6 +331,28 @@ def whole_fit(
                 "why": "word_cut" if cuts else str(trust.why or "words"),
             },
         ),
+    )
+
+
+def whole_fit_scale(
+    picture: Picture,
+    slot: tuple[int, int, int, int],
+    scale: PictureScale,
+    focal: tuple[float, float] | None = None,
+    rules: PictureCropRules | None = None,
+) -> tuple[tuple[int, int, int, int], PictureScale]:
+    """The rectangle a whole-fit picture prints in, and the scale that states why.
+
+    A picture whose mattering words no crop of this slot keeps prints its own rectangle
+    (ADR-0116's whole fit): the page keeps the rest as air it states (`art.picture.whole_fit`),
+    never a letterbox bar. Every builder that places a picture calls this one helper, so a plate
+    built from a form keeps a picture's words exactly as a plate built from a block does.
+    """
+    whole = whole_fit(picture, slot, focal, rules)
+    if whole is None:
+        return slot, scale
+    return whole.box, scale.model_copy(
+        update={"fit": "whole", "reasons": (*scale.reasons, whole.air)}
     )
 
 
