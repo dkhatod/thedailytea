@@ -2,11 +2,12 @@
 //
 // Offline by construction: every non-loopback request is served from the warmed picture
 // cache or aborted. No image fetch, no URL in a log; failures carry a hash only.
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { routePictures } from './pictures.mjs';
 
 const args = new Map();
 const argv = process.argv.slice(2);
@@ -55,16 +56,6 @@ const kill = () => {
   rmSync(pidFile, { force: true });
 };
 
-const hash = (url) => createHash('sha256').update(url).digest('hex');
-const cacheFile = (id) => {
-  const name = readdirSync(cache).find((entry) => entry.startsWith(`${id}.`));
-  return name ? resolve(cache, name) : null;
-};
-const contentType = (path) => ({
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
-  gif: 'image/gif', avif: 'image/avif', svg: 'image/svg+xml',
-}[path.split('.').pop()?.toLowerCase()] ?? 'application/octet-stream');
-
 try {
   const token = resolve(bundles, '..').split('/').pop();
   let served = false;
@@ -81,16 +72,7 @@ try {
   try {
     const page = await browser.newPage({ viewport: { width: 2560, height: 1400 }, deviceScaleFactor: 1 });
     const manifest = [];
-    const external = new Set();
-    await page.route('**/*', async (route) => {
-      const url = new URL(route.request().url());
-      if (!['http:', 'https:'].includes(url.protocol) ||
-          url.hostname === '127.0.0.1' || url.hostname === 'localhost') return route.continue();
-      const id = hash(url.href);
-      const file = cacheFile(id);
-      if (!file) { external.add(id.slice(0, 16)); return route.abort(); }
-      return route.fulfill({ path: file, contentType: contentType(file) });
-    });
+    const external = await routePictures(page, cache);
 
     for (const day of days) {
       const bundle = JSON.parse(readFileSync(resolve(bundles, `${day}.json`), 'utf8'));
