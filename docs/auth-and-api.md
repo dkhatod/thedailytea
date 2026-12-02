@@ -144,7 +144,7 @@ URLs.
 | Catalog and presets | `GET /catalog` (static starter suggestions), `GET /presets` (paper presets) |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
 | Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition), `GET /onboarding/catalog` (the static starter suggestions) |
-| Connected accounts | `GET /connections/providers` (which providers this instance can connect), `GET /connections` (never tokens), `POST /connections/{provider}/start` (begin a sign-in; answers the provider page), `POST /connections/{provider}/callback` (finish it; called by SvelteKit with the session), `POST /connections/{id}/disconnect` (ADR-0111, `docs/connect-spotify.md`) |
+| Connected accounts | `GET /connections/providers` (which providers this instance can connect), `GET /connections` (never tokens), `POST /connections/{provider}/start` (begin a sign-in; answers the provider page), `POST /connections/{provider}/callback` (finish it; called by SvelteKit with the session), `POST /connections/{id}/disconnect` (ADR-0118, `docs/connect-spotify.md`) |
 | Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |
 
 ## 5. SvelteKit side

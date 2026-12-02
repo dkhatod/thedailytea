@@ -1,4 +1,4 @@
-"""Connected accounts: the pure rules (ADR-0111).
+"""Connected accounts: the pure rules (ADR-0118).
 
 A user connects an outside account (Spotify) by signing in on the provider's
 own page. This module holds what needs no database and no network: the

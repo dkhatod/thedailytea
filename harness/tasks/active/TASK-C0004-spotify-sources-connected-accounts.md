@@ -46,7 +46,7 @@ development uses `127.0.0.1`. **This task writes no code.**
   (HTTP 400 `invalid_client`), Spotify oEmbed, Apple iTunes lookup, Deezer,
   MusicBrainz and Last.fm.
 - **Method and tools:** the repo's ADR template; claims separated into checked
-  live and to confirm; remote branches scanned for ADR numbers so 0111 does not
+  live and to confirm; remote branches scanned for ADR numbers so 0118 does not
   collide; `make verify-docs` (seam check, scrub, harness tests).
 - **Independent proof:** the ADR is for Dhruv's review (the change adds a table
   and a plugin-auth seam, which the repo gates on an ADR and human review);
@@ -72,7 +72,7 @@ development uses `127.0.0.1`. **This task writes no code.**
    the page).
 
 ## Progress
-- 2026-11-10: researched; wrote ADR-0111 and `docs/connect-spotify.md`. Found
+- 2026-11-10: researched; wrote ADR-0118 and `docs/connect-spotify.md`. Found
   that ADR numbers 0046 to 0070 are taken on other branches and that Andy is
   building a YouTube plugin, so the ADR says how the two relate.
 
@@ -81,7 +81,7 @@ development uses `127.0.0.1`. **This task writes no code.**
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `docs/adr/0111-connected-accounts-and-the-spotify-plugin.md` (proposed)
+- `docs/adr/0118-connected-accounts-and-the-spotify-plugin.md` (proposed)
 - `docs/connect-spotify.md`
 - `docs/README.md` (index row) and `docs/looks-and-arrangement-design.md` (link)
 
@@ -92,7 +92,7 @@ development uses `127.0.0.1`. **This task writes no code.**
   command: make verify-docs
   result: pass
 - kind: file_exists
-  path: docs/adr/0111-connected-accounts-and-the-spotify-plugin.md
+  path: docs/adr/0118-connected-accounts-and-the-spotify-plugin.md
 - kind: file_exists
   path: docs/connect-spotify.md
 

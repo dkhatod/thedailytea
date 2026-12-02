@@ -141,7 +141,7 @@ class Settings(BaseSettings):
         description="Instance default timezone, used when a user has not set one.",
     )
 
-    # --- Connected accounts (ADR-0111, docs/connect-spotify.md) -------------
+    # --- Connected accounts (ADR-0118, docs/connect-spotify.md) -------------
     public_base_url: str | None = Field(
         default=None,
         description=(

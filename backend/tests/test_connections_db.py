@@ -1,4 +1,4 @@
-"""Connected accounts, end to end on a real Postgres (ADR-0111).
+"""Connected accounts, end to end on a real Postgres (ADR-0118).
 
 Drives the real API, services, repositories and fetch-layer guard. Only the
 network is faked (`tests/spotify_fake.py` stands in for Spotify's account

@@ -1,4 +1,4 @@
-"""Connected accounts: the pure rules and the settings that switch them on (ADR-0111)."""
+"""Connected accounts: the pure rules and the settings that switch them on (ADR-0118)."""
 
 from __future__ import annotations
 

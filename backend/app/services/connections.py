@@ -1,4 +1,4 @@
-"""Connected accounts: sign in, store, refresh, disconnect (ADR-0111).
+"""Connected accounts: sign in, store, refresh, disconnect (ADR-0118).
 
 A user connects an outside account (Spotify) by signing in on the provider's
 own page. This module runs both halves of that, and hands the worker a valid

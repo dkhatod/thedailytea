@@ -13,7 +13,7 @@ updated: "2026-11-10"
 
 ## Goal
 
-The first of the three pull requests in ADR-0111. A signed-in user can connect an
+The first of the three pull requests in ADR-0118. A signed-in user can connect an
 outside account (Spotify) through the OAuth Authorization Code flow, with
 `state` and PKCE; the connection and its tokens are stored per user and
 encrypted; a valid access token can be obtained for a connection, refreshed
@@ -32,7 +32,7 @@ plugin and no button on the page yet (PRs 2 and 3).
 ## Definition
 - **Assumptions and readings:** One Spotify app serves the instance. Scopes are read-only. The existing `SECRETS_KEY`
   encrypts the tokens.
-- **Questions asked:** none needed before building. ADR-0111 settled the approach and the owner asked to build it.
+- **Questions asked:** none needed before building. ADR-0118 settled the approach and the owner asked to build it.
 - **Beyond the ask:** state is stored only as a hash, single-use, expiring and
   **bound to the user who began it**, so a callback cannot be completed by
   someone else (tested with a second user). The return address is reduced to a
@@ -41,7 +41,7 @@ plugin and no button on the page yet (PRs 2 and 3).
   stops calling Spotify; an outage does not. Disconnect keeps the row, so the
   same account reconnecting restores the same id, which later sources will
   point at.
-- **Raw material:** ADR-0111 (the decisions), ADR-0014 and `source_secrets.py`
+- **Raw material:** ADR-0118 (the decisions), ADR-0014 and `source_secrets.py`
   (encryption), the existing repository, migration and test conventions
   (`BaseRepository`, migration 0013, `tests/feeds.py`, `FakeWeb`), RFC 6749 and
   7636 (the flow and PKCE), and Spotify's token endpoint behaviour as checked
@@ -92,7 +92,7 @@ plugin and no button on the page yet (PRs 2 and 3).
 - `backend/tests/spotify_fake.py`, `test_connections_rules.py`,
   `test_connections_db.py`.
 - Docs: `data-model.md`, `schema.md` (regenerated), `auth-and-api.md`,
-  `connect-spotify.md`, ADR-0111.
+  `connect-spotify.md`, ADR-0118.
 - PR: not opened yet.
 
 ## Claims
