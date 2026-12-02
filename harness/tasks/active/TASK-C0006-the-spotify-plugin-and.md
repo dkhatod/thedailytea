@@ -13,7 +13,7 @@ updated: "2026-11-11"
 
 ## Goal
 
-The second of the three pull requests in ADR-0111. A `spotify` plugin reads a
+The second of the three pull requests in ADR-0118. A `spotify` plugin reads a
 connected Spotify account (new releases from followed artists, new episodes of
 saved podcasts, as `article@1` items), and the worker signs it in: the host
 loads the source's connection through the source's owner, refreshes the token
@@ -26,7 +26,7 @@ against a fake Spotify. There is no button on the page yet (PR 3).
 - The Connect, Connected, Reconnect and Disconnect states on the page, and the
   SvelteKit callback route (PR 3).
 - Registering the Spotify app, and anything that needs its real credentials.
-- A source made from a pasted Spotify link (the fallback in ADR-0111).
+- A source made from a pasted Spotify link (the fallback in ADR-0118).
 
 ## Definition
 - **Assumptions and readings:** The source reads followed artists and saved shows, over 14-day windows, one source per
@@ -41,7 +41,7 @@ against a fake Spotify. There is no button on the page yet (PR 3).
   needs signing in again fails the source `auth_required` without calling the
   plugin, and the account service being down is `unreachable` and keeps the
   connection. One artist or show that cannot be read leaves the rest.
-- **Raw material:** ADR-0111 (decisions 5 to 7), ADR-0045 and the `anilist`
+- **Raw material:** ADR-0118 (decisions 5 to 7), ADR-0045 and the `anilist`
   plugin (the shape of a configured plugin), `run_ingest` and the worker's
   threading of `secrets_key`, Spotify's Web API as documented (marked "to
   confirm" in the ADR), PR 1's connections service.

@@ -13,7 +13,7 @@ updated: "2026-12-02"
 
 ## Goal
 
-Extract the static plugin copy out of SourceManager.svelte and make the Spotify 403 message match ADR-0111.
+Extract the static plugin copy out of SourceManager.svelte and make the Spotify 403 message match ADR-0118.
 
 ## Non-goals
 
@@ -29,7 +29,7 @@ No redesign, no new component state, no change to unrelated source flows.
 - **Assumptions and readings:** The 44 added lines are static data; a .ts module is enough. The 403 allowlist case currently tells the reader to reconnect, which cannot help.
 - **Questions asked:** Owner approved full green-stack scope and local commits only.
 - **Beyond the ask:** Run the two Playwright files that cover the add menu and Connect Spotify if browsers can be installed.
-- **Raw material:** SourceManager.svelte lines 92-135, sources.ts 670-677, ADR-0111 decision 7, size_budgets.json SourceManager entry.
+- **Raw material:** SourceManager.svelte lines 92-135, sources.ts 670-677, ADR-0118 decision 7, size_budgets.json SourceManager entry.
 - **Method and tools:** Svelte-code-writer and core-bestpractices skills; svelte-check, Vitest, Playwright, check_sizes.
 - **Independent proof:** SourceManager is 1232 lines with budget restored, svelte-check has 0 errors, and the allowlist message appears at the consuming surface.
 - **Rewritten ask:** Move the static copy table to its own module, restore the budget, and show the ADR message for a 403.

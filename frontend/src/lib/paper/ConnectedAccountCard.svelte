@@ -5,7 +5,7 @@
 	import type { Connection, PluginOut, ProviderStatus } from './types';
 
 	/**
-	 * The card for a plugin that reads a connected account (Spotify, ADR-0111), in
+	 * The card for a plugin that reads a connected account (Spotify, ADR-0118), in
 	 * the source manager's Add panel. It shows the one state the user is in:
 	 * Connect, Connected as <name> with Add and Disconnect, Reconnect, or "not set
 	 * up on this instance". Every button is a real form posting to the page's

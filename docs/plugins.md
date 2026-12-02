@@ -22,7 +22,7 @@ timeout_s = 30                # the fetch budget, enforced by the host
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
 
 [auth]                         # optional: the outside account the host signs the plugin in with
-provider = "spotify"           # the only provider so far (docs/adr/0111)
+provider = "spotify"           # the only provider so far (docs/adr/0118)
 ```
 
 `[auth]` means the plugin reads a **connected account** instead of public data.
@@ -33,7 +33,10 @@ passes `access_token` in the config for that call only. The plugin never sees
 the refresh token or the app's secret, and the token is never stored in the
 source. A connection that needs signing in again fails the source
 `auth_required` without calling the plugin; the provider's account service
-being down is `unreachable`. See docs/adr/0111 and docs/connect-spotify.md.
+being down is `unreachable`. If the provider returns `401` during the fetch,
+the host forces one token refresh and retries that fetch once; a second `401`
+or any other authentication failure is `auth_required`. See docs/adr/0118 and
+docs/connect-spotify.md.
 
 `config.schema.json` (JSON Schema, Draft 2020-12) is the contract for a
 source's settings (docs/adr/0014). It generates the settings form, drives

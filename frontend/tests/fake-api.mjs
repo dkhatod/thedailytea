@@ -690,7 +690,7 @@ const RECIPES = [
 ];
 
 /**
- * Connected accounts (ADR-0111), per session, so each spec owns its own. It
+ * Connected accounts (ADR-0118), per session, so each spec owns its own. It
  * answers like `backend/app/api/v1/connections.py`: a one-time `state`, a
  * connection that keeps its id when the same account connects again, and a
  * disconnect that keeps the row as `needs_reconnect`. The backend tests own the
@@ -1079,7 +1079,7 @@ const server = http.createServer(async (req, res) => {
 	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		[
 			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
-			// Sources a connected Spotify account added in this session (ADR-0111).
+			// Sources a connected Spotify account added in this session (ADR-0118).
 			...(anySources[1] === PROFILE ? connectionsFor(req).sources : [])
 		]);
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [

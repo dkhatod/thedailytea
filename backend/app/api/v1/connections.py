@@ -1,4 +1,4 @@
-"""Connected account routes (ADR-0111, docs/auth-and-api.md §4).
+"""Connected account routes (ADR-0118, docs/auth-and-api.md §4).
 
 - `GET /v1/connections/providers` — which providers this instance can connect.
 - `GET /v1/connections` — the user's connections (never their tokens).

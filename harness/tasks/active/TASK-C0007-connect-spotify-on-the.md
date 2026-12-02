@@ -13,7 +13,7 @@ updated: "2026-11-11"
 
 ## Goal
 
-The third and last pull request in ADR-0111. The Spotify tile in the Add menu
+The third and last pull request in ADR-0118. The Spotify tile in the Add menu
 becomes real: **Connect Spotify** when nothing is connected, "Connected as
 <name>" with **Add Spotify source** and **Disconnect** when it is, **Reconnect
 Spotify** when it needs it, and a plain "not set up" when the instance has no
@@ -30,7 +30,7 @@ Spotify link now says to connect an account.
 ## Definition
 - **Assumptions and readings:** The card lives on the Sources page, and the setup page points there. The browser goes only
   to `accounts.spotify.com`.
-- **Questions asked:** none needed. The card's states are ADR-0111 decision 8, which the owner approved.
+- **Questions asked:** none needed. The card's states are ADR-0118 decision 8, which the owner approved.
 - **Beyond the ask:** the browser is only ever sent to `accounts.spotify.com`
   (the Connect action refuses any other address the API returns). The callback
   puts no code, state or token in the address it redirects to, and a return
@@ -39,7 +39,7 @@ Spotify link now says to connect an account.
   return from Spotify has no `Origin`, so the route sends this site's own origin
   to the API's CSRF check (documented in the ADR). Disconnect keeps the source;
   reconnecting the same account restores it.
-- **Raw material:** ADR-0111 (decision 8), the source manager and its add
+- **Raw material:** ADR-0118 (decision 8), the source manager and its add
   panel, the setup-card path, `apiFetch`, the fake API and its Playwright
   conventions, the API from PRs 1 and 2.
 - **Method and tools:** pure helpers (`lib/paper/connections.ts`) for the card
@@ -85,7 +85,7 @@ Spotify link now says to connect an account.
   `routes/connect/spotify/callback/+server.ts`, the tile in `SourceManager.svelte`.
 - Tests: `connections.test.ts`, `connectionActions.test.ts`, `callback.test.ts`,
   `routes/sources/connect-spotify.e2e.ts`; `tests/fake-api.mjs`.
-- Docs: `docs/connect-spotify.md`, ADR-0111 (rollout and decisions).
+- Docs: `docs/connect-spotify.md`, ADR-0118 (rollout and decisions).
 - PR: not opened yet.
 
 ## Claims

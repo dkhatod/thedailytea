@@ -1,4 +1,4 @@
-"""Connected accounts: sign in, store, refresh, disconnect (ADR-0111).
+"""Connected accounts: sign in, store, refresh, disconnect (ADR-0118).
 
 A user connects an outside account (Spotify) by signing in on the provider's
 own page. This module runs both halves of that, and hands the worker a valid
@@ -169,6 +169,7 @@ async def access_token(
     secrets_key: str,
     http: httpx.AsyncClient,
     now: dt.datetime | None = None,
+    force_refresh: bool = False,
 ) -> str:
     """A valid access token for this user's connection, refreshed if it is about to expire.
 
@@ -176,6 +177,9 @@ async def access_token(
     expired refresh it once: the second waits, then reads the new one. This
     **commits** before it returns, to release that lock before the caller goes
     on to a long fetch.
+
+    `force_refresh` skips the expiry check once, for a provider that refused a
+    stored token it still thinks is good. It takes the same locked refresh path.
 
     When the provider no longer honours the refresh token (the user revoked
     access, or it was rotated away), the tokens are cleared, the connection is
@@ -190,7 +194,8 @@ async def access_token(
 
     margin = dt.timedelta(seconds=REFRESH_MARGIN_SECONDS)
     if (
-        stored.access_token_encrypted is not None
+        not force_refresh
+        and stored.access_token_encrypted is not None
         and stored.access_expires_at is not None
         and stored.access_expires_at > now + margin
     ):

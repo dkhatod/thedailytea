@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Status** | **Built, tested against a fake Spotify; not yet tried against the real one.** The connected-accounts foundation, the `spotify` plugin and the Connect Spotify button are all in. What is left is registering the Spotify app (below) and trying it. The design is ADR-0111 (proposed). |
+| **Status** | **Built, tested against a fake Spotify; not yet tried against the real one.** The connected-accounts foundation, the `spotify` plugin and the Connect Spotify button are all in. What is left is registering the Spotify app (below) and trying it. The design is ADR-0118 (proposed). |
 | **Audience** | Whoever runs an instance (the operator), and developers working on the feature. |
 | **Source of truth for** | Registering the Spotify app, the settings it needs, running it locally, and fixing the usual sign-in problems. |
 
 Not the source of truth for how it works. That is
-[ADR-0111](adr/0111-connected-accounts-and-the-spotify-plugin.md).
+[ADR-0118](adr/0118-connected-accounts-and-the-spotify-plugin.md).
 
 Things marked **(to confirm)** come from Spotify's documentation as understood on
 2026-11-10. Spotify changes these rules. Check them in the dashboard and in
@@ -123,6 +123,10 @@ Notes:
   fake Spotify and never leave the machine.
 - In production none of this applies: a normal `https://` domain works.
 
+The connected-accounts migration ends at revision `000000000022`. Use a fresh
+database or one at head `0022`; a database at a later revision must be reset or
+migrated deliberately before you test the sign-in flow.
+
 ## 5. Try it
 
 1. Run the API, the **worker** and the web app (`make dev-api`, `make dev-worker`,
@@ -186,7 +190,7 @@ Rules **(to confirm the current text)**. The ones that shape this feature:
 
 ## Fallbacks if Spotify's limits block this
 
-ADR-0111 keeps two, built from the same pieces:
+ADR-0118 keeps two, built from the same pieces:
 
 1. A source per artist or show from a **pasted link**, using only the instance's
    client credentials (no user sign-in).

@@ -13,7 +13,6 @@ health change on that one source.
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import json
 import logging
@@ -31,13 +30,14 @@ from app.core.connections import ProviderApp
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.fetch.render import RenderError
-from app.fetch.scrape import ScrapeError, ScrapeService
+from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.plugin_auth import with_access_token
+from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
 
@@ -125,28 +125,6 @@ def _valid(item: object) -> bool:
     )
 
 
-async def _call_plugin(
-    plugin: LoadedPlugin, ctx: HostContext, config: dict[str, Any]
-) -> list[Any] | TypedFailure:
-    try:
-        result = await asyncio.wait_for(
-            plugin.module.fetch(ctx, config), timeout=plugin.manifest.timeout_s
-        )
-    except (TimeoutError, httpx.TimeoutException):
-        return TypedFailure("timeout", "fetch timed out")
-    except httpx.TransportError as exc:
-        return TypedFailure("unreachable", type(exc).__name__)
-    except (RenderError, ScrapeError) as exc:  # a fetch capability fails this source only (§6)
-        return TypedFailure(exc.kind, exc.detail)
-    except Exception as exc:  # fail small: a plugin crash is a typed failure
-        return TypedFailure("plugin_crash", type(exc).__name__)
-    if isinstance(result, TypedFailure):
-        return result
-    if not isinstance(result, list):
-        return TypedFailure("schema_violation", "fetch returned neither items nor a failure")
-    return result
-
-
 async def _plugin_config(
     sources: SourceRepository,
     source_id: uuid.UUID,
@@ -212,7 +190,7 @@ async def run_ingest(
 
     A plugin whose manifest declares an `[auth] provider` gets a fresh
     `access_token` for the source's `connection_id`, using the instance's app
-    from `provider_apps` (docs/adr/0111).
+    from `provider_apps` (docs/adr/0111). A refused token gets one retry.
     """
     sources = SourceRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
@@ -258,7 +236,18 @@ async def run_ingest(
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
-        outcome = await _call_plugin(plugin, context, config)
+        outcome = await fetch_with_auth_retry(
+            session,
+            user_id=user_id,
+            provider=provider,
+            plugin=plugin,
+            ctx=context,
+            config=config,
+            http=http,
+            secrets_key=secrets_key,
+            provider_apps=provider_apps,
+            now=now(),
+        )
         await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = 0

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Connect Spotify (ADR-0111), driven through the real page and the real
+ * Connect Spotify (ADR-0118), driven through the real page and the real
  * callback route against the fake API (`tests/fake-api.mjs`). Spotify's own
  * sign-in page is faked at the network edge: the browser is sent to
  * accounts.spotify.com, and the test answers as Spotify would, with a redirect

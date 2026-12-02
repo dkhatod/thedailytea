@@ -214,7 +214,7 @@ export function detectSource(typed: string): Detected {
 	if (news !== null) {
 		return 'error' in news ? { error: news.error } : { kind: 'google_news', feed: news.feed };
 	}
-	// Spotify is added by connecting an account, not by a link (ADR-0111): a link
+	// Spotify is added by connecting an account, not by a link (ADR-0118): a link
 	// names one artist or show, and the source reads everything the account follows.
 	if (onList(host, ['spotify.com'])) {
 		return {
@@ -639,7 +639,7 @@ const SPOTIFY_NOT_ON_APP =
 	'This Spotify account has not been added to this app yet. Ask whoever runs this instance.';
 
 /**
- * A Spotify `auth_required` has two remedies (ADR-0111 decision 7): the reader
+ * A Spotify `auth_required` has two remedies (ADR-0118 decision 7): the reader
  * reconnects a revoked account, but only the operator can add an account that
  * is not on this app's allowlist.
  */

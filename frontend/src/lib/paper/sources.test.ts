@@ -221,7 +221,7 @@ describe('a Spotify source that needs a connection', () => {
 			plugin_id: 'spotify'
 		});
 
-	it('sends an account outside the app allowlist to the operator (ADR-0111)', () => {
+	it('sends an account outside the app allowlist to the operator (ADR-0118)', () => {
 		expect(authRequired('http 403: account not allowed for this app')).toBe(
 			'This Spotify account has not been added to this app yet. Ask whoever runs this instance.'
 		);

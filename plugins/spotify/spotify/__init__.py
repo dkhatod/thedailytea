@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from app.plugins.sdk import REFUSED_401_DETAIL, FetchResult, Item, TypedFailure
 
 API = "https://api.spotify.com/v1"
 SITE = "https://open.spotify.com/"
@@ -148,6 +148,8 @@ async def _get(ctx, token: str, path: str, params: dict[str, object]) -> dict | 
         params=params,
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
     )
+    if response.status_code == 401:
+        return TypedFailure("auth_required", REFUSED_401_DETAIL)
     if response.status_code == 429:
         wait = response.headers.get("retry-after", "")
         return TypedFailure("rate_limited", f"http 429 retry-after {wait}".strip())

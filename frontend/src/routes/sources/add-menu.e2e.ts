@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test('the add menu opens on the platforms, and a platform opens its sources', async ({ page }) => {
 	const menu = page.locator('.panel');
 	await expect(menu.getByRole('button', { name: 'Substack' })).toBeVisible();
-	// Spotify has a plugin now (ADR-0111), so it opens like any other platform;
+	// Spotify has a plugin now (ADR-0118), so it opens like any other platform;
 	// nothing is listed as coming soon, and no source is listed yet.
 	await expect(menu.getByRole('button', { name: 'Spotify' })).toBeVisible();
 	await expect(menu.locator('.platform.soon')).toHaveCount(0);

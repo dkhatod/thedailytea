@@ -1,4 +1,4 @@
-"""The `spotify` plugin (ADR-0111). No real network.
+"""The `spotify` plugin (ADR-0118). No real network.
 
 The fake answers Spotify's Web API the way the documentation describes, and
 records what was asked: the path, the query and the bearer token.
@@ -87,6 +87,7 @@ class FakeApi:
         self.fail: dict[str, httpx.Response] = {}
         self.asked: list[tuple[str, dict[str, str]]] = []
         self.tokens: set[str] = set()
+        self.refusals: list[str] = []  # 401s from the provider gate, before this fake is called
         self.running = 0
         self.peak = 0
         self.page_size = 50
@@ -120,6 +121,10 @@ class FakeApi:
         end = start + len(page)
         cursors = {"after": str(end)} if end < len(self.artists) else {"after": None}
         return httpx.Response(200, json={"artists": {"items": page, "cursors": cursors}})
+
+    def record_refusal(self, request: httpx.Request) -> None:
+        """A provider gate refused a token before the plugin's fake API saw it."""
+        self.refusals.append(request.url.path.removeprefix("/v1"))
 
     def ctx(self) -> HostContext:
         transport = httpx.MockTransport(self.handler)
@@ -300,6 +305,21 @@ async def test_a_refusal_reading_the_followed_artists_fails_the_run(
     assert isinstance(result, TypedFailure) and result.kind == kind
     if status == 429:
         assert "7" in result.detail
+
+
+async def test_a_401_detail_names_a_refused_token_and_a_403_does_not(spotify) -> None:
+    api = FakeApi()
+    api.fail["/me/following"] = httpx.Response(401)
+    refused = await spotify.module.fetch(api.ctx(), {**CONFIG, "new_episodes": False})
+    assert isinstance(refused, TypedFailure)
+    assert (refused.kind, refused.detail) == ("auth_required", "http 401: token refused")
+
+    api = FakeApi()
+    api.fail["/me/following"] = httpx.Response(403)
+    allowlist = await spotify.module.fetch(api.ctx(), {**CONFIG, "new_episodes": False})
+    assert isinstance(allowlist, TypedFailure)
+    assert allowlist.kind == "auth_required"
+    assert allowlist.detail != refused.detail
 
 
 async def test_a_refusal_reading_saved_shows_fails_the_run(spotify) -> None:
