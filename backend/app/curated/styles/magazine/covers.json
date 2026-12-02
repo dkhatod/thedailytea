@@ -313,7 +313,7 @@
         },
         {
           "type": "rule",
-          "tone": "ink",
+          "tone": "chalk",
           "glue": {
             "min_px": 0,
             "ideal_px": 0,
@@ -790,7 +790,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 12,
                 "ideal_px": 12,
@@ -895,7 +895,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 16,
                 "ideal_px": 16,
@@ -945,7 +945,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 14,
                 "ideal_px": 14,
@@ -1050,7 +1050,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 14,
                 "ideal_px": 14,
@@ -1334,7 +1334,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 5,
                 "ideal_px": 5,
@@ -1405,7 +1405,7 @@
           "children": [
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 8,
                 "ideal_px": 8,
@@ -1431,7 +1431,7 @@
           "children": [
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 12,
                 "ideal_px": 12,
@@ -1495,7 +1495,7 @@
           "children": [
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 12,
                 "ideal_px": 12,
@@ -1549,7 +1549,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 5,
                 "ideal_px": 5,
@@ -1649,7 +1649,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 16,
                 "ideal_px": 16,
@@ -1852,11 +1852,11 @@
               "children": [
                 {
                   "type": "rule",
-                  "tone": "ink"
+                  "tone": "chalk"
                 },
                 {
                   "type": "rule",
-                  "tone": "ink"
+                  "tone": "chalk"
                 }
               ]
             },
@@ -1990,7 +1990,7 @@
             },
             {
               "type": "rule",
-              "tone": "ink",
+              "tone": "chalk",
               "glue": {
                 "min_px": 18,
                 "ideal_px": 18,
@@ -2168,7 +2168,7 @@
       "primitives": [
         {
           "type": "rule",
-          "tone": "ink",
+          "tone": "chalk",
           "glue": {
             "min_px": 12,
             "ideal_px": 12,

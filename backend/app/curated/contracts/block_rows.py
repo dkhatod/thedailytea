@@ -27,9 +27,19 @@ from app.curated.contracts.style import Style
 
 #: The tones a `rule` may draw in: the reader's `RULE_TONES`, stated once for the loader.
 #: `hair` separates rows, `mid` divides a group, `head` opens a desk (§ tokens `rule`);
-#: `soft`/`accent`/`mat`/`stock` are the palette's own slots. A tone outside these draws ink
-#: and lies about the designer's choice.
-RULE_TONES: tuple[str, ...] = ("soft", "accent", "mat", "hair", "mid", "head", "stock")
+#: `soft`/`accent`/`mat`/`stock` are the palette's own slots, and `chalk` is the palette's light
+#: ink — a cream rule on a dark ground. A tone outside these draws ink and lies about the
+#: designer's choice.
+RULE_TONES: tuple[str, ...] = (
+    "soft",
+    "accent",
+    "mat",
+    "hair",
+    "mid",
+    "head",
+    "stock",
+    "chalk",
+)
 
 #: The type roles the page's furniture owns. A block's own words may take a role the reader
 #: reads (`body`, `title`, …) and never one the furniture places: `folio` is the page number

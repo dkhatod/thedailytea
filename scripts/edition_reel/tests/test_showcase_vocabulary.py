@@ -135,17 +135,23 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
     """Swap two `z` rows and nothing else: the page changes, with zero code."""
     definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
     image = _shot(definition, tmp_path)
-    box = _boxes("cover-a")["stack"]
+    # The cut-out's shoulder lies in the stack's right half: sample where the figure is.
+    stack = _boxes("cover-a")["stack"]
+    box = (stack[0] + 300, stack[1], max(1, stack[2] - 300), stack[3])
     before = _inside(image, box)
 
     # One row: the cover stack drops under the figure (`z: 3` -> `z: 0`). Everything else is
     # the same data, so a page that changes proves the stated order is what draws it.
     swapped = copy.deepcopy(definition)
     swapped["name"] = "cover-a-zswap"
-    for entry in swapped["plate"]:
-        for one in entry["primitives"]:
+    def walk(rows: list[dict[str, object]]) -> None:
+        for one in rows:
             if one.get("type") == "picture" and one.get("z") == 2:
                 one["z"] = 9
+            walk(one.get("children") or [])  # a layer's cut-out is a child
+
+    for entry in swapped["plate"]:
+        walk(entry["primitives"])
     after_image = _shot(swapped, tmp_path / "zswap")
     after = _inside(after_image, box)
 
