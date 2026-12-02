@@ -10,7 +10,7 @@ import type { Clip, Filter, Primitive, Transform } from './page-plan';
 
 /** The id a page's `<defs>` uses for one treatment: content-addressed, so two share one. */
 export function filterId(filter: Filter): string {
-	const key = [filter.kind, filter.dark_hex, filter.light_hex, filter.ink_hex, filter.pitch_px, filter.angle_deg]
+	const key = [filter.kind, filter.dark_hex, filter.light_hex, filter.ink_hex, filter.pitch_px, filter.angle_deg, filter.alpha]
 		.map((one) => String(one ?? ''))
 		.join('|');
 	let hash = 0;

@@ -49,6 +49,21 @@
 			`<circle cx="${size / 2}" cy="${size / 2}" r="${dot / 2}" fill="${ink}"/></svg>`;
 		return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 	}
+
+	/** The shipped grain's strength: a page that states no `alpha` prints the grain it always had. */
+	const GRAIN_ALPHA = 0.18;
+
+	/**
+	 * The grain matrix: the turbulence's own luminance as a grey field, at the stated strength,
+	 * blended `overlay` with the art. The field must VARY — a constant 0.5 grey is a veil, not a
+	 * grain, and a veil is what this filter printed for two rounds (the hair's streaks were the
+	 * photograph's own screen all along, FD1b).
+	 */
+	function grain(alpha: number | null | undefined): string {
+		const strength = alpha ?? GRAIN_ALPHA;
+		const luma = '0.33 0.33 0.33 0 0';
+		return `${luma} ${luma} ${luma} 0 0 0 ${strength} 0`;
+	}
 </script>
 
 <svg class="curated-filters" aria-hidden="true" width="0" height="0" focusable="false">
@@ -56,7 +71,10 @@
 		{#each unique as [id, filter] (id)}
 			<filter id={id} color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
 				{#if filter.kind === 'noise'}
-					<!-- Film grain: isotropic fractal noise, fine and low, over the art's own colour. -->
+					<!-- Film grain: isotropic fractal noise, fine and low, over the art's own colour.
+					     The press opens the noise's own contrast first (the screen's curve, like the
+					     screentone's 1.4): fractal noise clusters near mid-grey, and a grain that only
+					     whispers is a veil. The row states its strength, never the curve. -->
 					<feTurbulence
 						type="fractalNoise"
 						baseFrequency={(filter.pitch_px ?? 0.8) / 100}
@@ -64,10 +82,15 @@
 						seed="7"
 						result="grain"
 					/>
+					<feComponentTransfer in="grain" result="opened">
+						<feFuncR type="linear" slope="3" intercept="-1" />
+						<feFuncG type="linear" slope="3" intercept="-1" />
+						<feFuncB type="linear" slope="3" intercept="-1" />
+					</feComponentTransfer>
 					<feColorMatrix
-						in="grain"
+						in="opened"
 						type="matrix"
-						values="0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.18 0"
+						values={grain(filter.alpha)}
 						result="soft-grain"
 					/>
 					<feBlend in="SourceGraphic" in2="soft-grain" mode="overlay" />

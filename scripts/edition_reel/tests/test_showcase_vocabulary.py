@@ -168,6 +168,91 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
+def test_knob_the_grain_strength_is_a_row(tmp_path: Path) -> None:
+    """The noise row's `alpha` is the grain's strength: raise only that row, the art's texture rises.
+
+    The alpha used to be a constant in the reader (`Filters.svelte`), so a designer could state a
+    screen's pitch and not its strength. It is a row now: one number moved, the printed page
+    changes, no code. Measured as high-frequency energy (mean neighbour difference) in the art's
+    own band below the stated top burn, where nothing but the photograph and its grain prints.
+    """
+    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
+    quiet = _shot(_with_grain(definition, 0.02), tmp_path / "quiet")
+    loud = _shot(_with_grain(definition, 0.60), tmp_path / "loud")
+    art = _boxes("cover-a")["art"]
+    band = (art[0] + 40, art[1] + 720, art[2] - 80, 260)
+    before = _energy(quiet, band)
+    after = _energy(loud, band)
+    assert after > before * 1.10, f"the grain's alpha row moved the texture {before:.2f}->{after:.2f}"
+
+
+def test_second_consumer_a_second_page_states_its_own_grain() -> None:
+    """Two pages, two strengths, no code: the atelier's plate keeps its own grain row.
+
+    The cover's field states 0.10 (the photograph already carries its own screen); the atelier's
+    profile panel states a light print grain on paper. Both compose through their own definitions
+    and the plan carries each page's number, which is what makes the row a form rather than a
+    constant with a name.
+    """
+    values = {}
+    for name in ("cover-a", "atelier"):
+        bundle, _day = showcase_png.compose(name, "a4")
+        page = bundle["frames"][0]["plan"]["pages"][0]
+        values[name] = _grain_alphas(page["primitives"])
+    assert values["cover-a"] == [0.1], values["cover-a"]
+    assert values["atelier"] and values["atelier"] != values["cover-a"], values["atelier"]
+
+
+def _with_grain(definition: dict[str, object], alpha: float) -> dict[str, object]:
+    """The same definition with one number moved: the ground's noise alpha."""
+    changed = copy.deepcopy(definition)
+    changed["name"] = f"{definition['name']}-grain"
+
+    def walk(rows: list[dict[str, object]]) -> None:
+        for one in rows:
+            treatment = one.get("filter")
+            if isinstance(treatment, dict) and treatment.get("kind") == "noise":
+                treatment["alpha"] = alpha
+            children = one.get("children")
+            if isinstance(children, list):
+                walk(children)
+
+    for entry in changed["plate"]:
+        walk(entry["primitives"])
+    return changed
+
+
+def _energy(image: Image.Image, box: tuple[int, int, int, int]) -> float:
+    """Mean neighbour difference in a band: how much fine texture the page prints there."""
+    x, y, w, h = box
+    pixels = image.convert("L").load()
+    assert pixels is not None
+    total = 0.0
+    count = 0
+    for py in range(max(0, y), min(image.height - 1, y + h)):
+        for px in range(max(0, x), min(image.width - 1, x + w)):
+            here = float(pixels[px, py])
+            total += abs(here - float(pixels[px + 1, py]))
+            total += abs(here - float(pixels[px, py + 1]))
+            count += 2
+    assert count, "the band prints pixels"
+    return total / count
+
+
+def _grain_alphas(rows: list[dict[str, object]]) -> list[float]:
+    """Every stated grain strength on a page, in drawing order."""
+    found: list[float] = []
+    for one in rows:
+        treatment = one.get("filter")
+        if isinstance(treatment, dict) and treatment.get("kind") == "noise":
+            found.append(float(treatment["alpha"]))
+        children = one.get("children")
+        if isinstance(children, list):
+            found.extend(_grain_alphas(children))
+    return found
+
+
+@pytest.mark.slow
 def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
     """No long run of one colour along a row in the art: a smear is stretched edge pixels.
 
