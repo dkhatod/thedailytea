@@ -134,6 +134,24 @@ fixture night, and no full-verification claim from this lane.
   The manager's "eight" had missed the fit-law and four release/port reds; the pairing two are
   stale assertions against the accepted More band/continuation, not product defects.
 
+- 2 Dec — **merged `lane/integration` (edcf98bb, FD1b's accepted cut-out code) into `lane/iv1`** at
+  **56eed7a3**, no rebase/reset/force and no conflicts: since the merge base 03f81b35 the integration
+  side changed no `flow/page_end.py` and no `flow/book.py`, so every FD1b picture/cut-out file
+  (`flow/draw.py`, `flow/picture_part.py`, `page.mjs`, `pictures.mjs`, services, styles) is present and
+  this lane's page-end/cache hunks are untouched (`git diff 93741f2e..56eed7a3` on those two files is
+  empty). `book.py` stays **699/700**, `check_sizes` exit 0 (`0 problem(s)`); root ruff/format on every
+  Python file the merge touched clean; `pyrefly check backend/app` 0; `lint-imports` 13/0.
+- 2 Dec — re-proved on the merged tip: 67 focused tests (page_end incl. both cache tests and the p5
+  geometry test, book, cache isolation, compose settle, fixture night) passed; 1 Dec a4 p5 re-shot
+  through FD1b's reader: 24 pages, **0 tail/body overlaps**, tail (414, 941) under the mark,
+  `pictures 1/1 drawn, broken 0`; phone 41 pages, 0 overlaps. Shots:
+  `harness-local/agent-workflow/evidence/foundation/iv2-shots/merged/`.
+- 2 Dec — baseline inventory after the merge: **10 of the 13 remain red** — the three
+  `test_showcase_vocabulary.py` slow tests are green (FD1b's landed file added and fixed them; 5
+  passed slow); `phonecredit` stays green (2 passed). Red still: pour slack `[heavy]`, `[weekend]`;
+  lead plate-key; compose_plans fit-law; the two pairing; release numeral/art; release counted
+  runtime; release port ×2. Nothing else moved.
+
 ## Recall
 ### 2026-12-02T14:27:55+00:00 composition: RULE-006
 ### 2026-12-02T14:27:55+00:00 api: none
@@ -192,7 +210,8 @@ fixture night, and no full-verification claim from this lane.
   window, and the NW1/pairing diagnostics are done. Scoped checks green: `check_sizes` exit 0 (699/700),
   root ruff + format, `pyrefly check backend/app` 0, `lint-imports` 13 kept/0 broken, 88 focused tests.
   Pre-existing reds listed with node ids under Progress, none caused by this lane.
-- **Next action:** manager GO, then run the authorised full gate on the final tip and land/push.
+- **Next action:** manager lands the merged tip (NO_REDS=1 against the 10 remaining reds); the full
+  gate and push follow the manager's landing step.
 - **PR:** not opened (no GO yet).
 - **Merge commit:** none.
 
