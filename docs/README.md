@@ -72,7 +72,7 @@ direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; all accepted by the owner on 1 December 2026), ADR-0100 (sections are records), ADR-0107 (one token
 sheet is the house style), ADR-0113 (a picture's colour, its treatment and a page's rhythm are shared
 foundations), ADR-0114 (a count band holds several forms), ADR-0115 (the front matter has one author),
-ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0118 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
+ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0119 (a chart is a primitive drawn from data), ADR-0121 (the page negotiates with its material: the material offers, the layout asks, the choice states why), ADR-0118 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
 and an older document disagree, these win.
 
 **Where the build stands (1 December 2026, night).** Landed since the afternoon: clean article text
