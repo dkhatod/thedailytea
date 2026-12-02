@@ -123,17 +123,29 @@ def _blurb_key(item: object, min_chars: int) -> bytes:
     facts chose (brief first, deck second, exactly as `blurb_of` reads it), every paragraph in
     its own order, the style's `min_blurb_chars`, and the two policy numbers. A copied or
     re-measured item with the same version but other words therefore earns a different key.
+
+    Each field is length-prefixed before it enters the digest. A `\\x00`-joined key would read
+    `title="AA\\x00BB"` and `title="AA", brief="BB\\x00"` as one material, and one paragraph
+    holding a break as the two the author wrote around it: two items, one verdict.
     """
     from .row import TITLE_ECHO
 
     digest = hashlib.sha256()
-    digest.update(f"{BLURB_POLICY}\x00{min_chars}\x00{TITLE_ECHO!r}\x00".encode())
-    digest.update((str(getattr(item, "title", "") or "") + "\x00").encode())
-    digest.update(((getattr(item, "brief", None) or "") + "\x00").encode())
-    digest.update(((getattr(item, "deck", None) or "") + "\x00").encode())
-    for block in getattr(item, "body", ()):
-        if getattr(block, "kind", "") == "paragraph":
-            digest.update(("\x01" + (getattr(block, "text", "") or "")).encode())
+    fields = [
+        f"{BLURB_POLICY}:{TITLE_ECHO!r}",
+        str(getattr(item, "title", "") or ""),
+        (getattr(item, "brief", None) or getattr(item, "deck", None) or "").strip(),
+    ]
+    fields.extend(
+        (getattr(block, "text", "") or "").strip()
+        for block in getattr(item, "body", ())
+        if getattr(block, "kind", "") == "paragraph"
+    )
+    for part in fields:
+        encoded = part.encode()
+        digest.update(len(encoded).to_bytes(8, "big"))
+        digest.update(encoded)
+    digest.update(min_chars.to_bytes(8, "big"))
     return digest.digest()
 
 
@@ -148,6 +160,7 @@ class MoreWords:
     """
 
     min_chars: int
+    """The threshold the compose that owns this cache stated; `more_pool` refuses another."""
     verdicts: dict[bytes, str] = field(default_factory=dict)
     #: The material's own digest, read once per item: a real ask is 25,632 for one night and
     #: hashing every paragraph on each would spend more than the verdict costs. The entry holds
@@ -186,6 +199,9 @@ def more_pool(
     feature or row. A story prints once: anything already printed (a read, a row, a brief, an
     earlier band) is out. Kinship to the read's topic breaks a NEAR tie — a related story may pass
     one a single rank above it, never a rank gap.
+
+    The eligibility gate and a cached verdict must read one threshold: a cache made for another
+    is refused, never read under this call's number.
     """
     from .more_entries import unprinted_pool
 
@@ -194,11 +210,15 @@ def more_pool(
         if item_id in printed:
             continue
         if facts is not None and item_id in facts and min_blurb_chars:
-            earned = (
-                words.of(facts[item_id])
-                if words is not None
-                else blurb_of(facts[item_id], min_blurb_chars)
-            )
+            if words is None:
+                earned = blurb_of(facts[item_id], min_blurb_chars)
+            else:
+                if words.min_chars != min_blurb_chars:
+                    raise ValueError(
+                        "the blurb cache answers a different threshold: "
+                        f"made for {words.min_chars} characters, asked for {min_blurb_chars}"
+                    )
+                earned = words.of(facts[item_id])
             if not earned:
                 continue
         near = 1 if item_id in kinship else 0

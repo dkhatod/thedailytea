@@ -8,6 +8,9 @@ handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
 
 from __future__ import annotations
 
+import pytest
+from pydantic import ValidationError
+
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.page_plan import Primitive
 from app.curated.flow import page_end
@@ -308,3 +311,83 @@ def test_the_more_pool_is_the_same_with_and_without_the_cache() -> None:
     plain = page_end.more_pool(editorial, set(), 6, facts_by_id, min_blurb_chars=20)
     assert asked == plain
     assert cached.verdicts, "the cache answered at least one candidate"
+
+
+def test_a_cache_made_for_another_threshold_is_refused_by_name() -> None:
+    """`more_pool` states its own `min_blurb_chars`; a cache made for another cannot answer it.
+
+    The pool's eligibility gate and the cached verdict must read one threshold. If they differ,
+    the cache would answer a question the gate did not ask and an item could enter the band that
+    the plain rule refuses: refuse the mismatch instead of printing a silently different page.
+    """
+    items = [_story(f"b{index}", title=f"Story number {index}") for index in range(3)]
+    editorial = edit(edition(*items))
+    facts_by_id = {one.item_id: one for one in items}
+    cached = page_end.MoreWords(min_chars=20)
+
+    with pytest.raises(ValueError, match=r"20.*120|120.*20"):
+        page_end.more_pool(editorial, set(), 3, facts_by_id, min_blurb_chars=120, words=cached)
+
+
+def test_two_materials_whose_title_and_brief_boundaries_alias_earn_two_verdicts() -> None:
+    """A key is a digest of fields, never their concatenation: no field may move into the next.
+
+    These two items state the same bytes with the title/brief boundary in another place, which a
+    `\\x00`-joined key would read as one material and answer with the other's verdict.
+    """
+    paragraph = BodyBlock(
+        kind="paragraph", text="The long paragraph that becomes the blurb.", words=8
+    )
+    titled = facts("b1", title="T").model_copy(
+        update={"title": "AA\x00BB", "brief": "", "deck": "", "body": (paragraph,)}
+    )
+    briefed = facts("b2", title="T").model_copy(
+        update={"title": "AA", "brief": "BB\x00", "deck": "", "body": (paragraph,)}
+    )
+    assert page_end.blurb_of(titled, 2) != page_end.blurb_of(briefed, 2), "two readings"
+
+    words = page_end.MoreWords(min_chars=2)
+
+    assert words.of(titled) == page_end.blurb_of(titled, 2)
+    assert words.of(briefed) == page_end.blurb_of(briefed, 2)
+
+
+def test_two_materials_whose_paragraph_boundaries_alias_earn_two_verdicts() -> None:
+    """One paragraph that holds a break is not the two paragraphs the author wrote around it."""
+    joined = facts("b1", title="T").model_copy(
+        update={
+            "brief": "",
+            "deck": "",
+            "body": (BodyBlock(kind="paragraph", text="x\x01y", words=1),),
+        }
+    )
+    split = facts("b2", title="T").model_copy(
+        update={
+            "brief": "",
+            "deck": "",
+            "body": (
+                BodyBlock(kind="paragraph", text="x", words=1),
+                BodyBlock(kind="paragraph", text="y", words=1),
+            ),
+        }
+    )
+    assert page_end.blurb_of(joined, 1) != page_end.blurb_of(split, 1), "two readings"
+
+    words = page_end.MoreWords(min_chars=1)
+
+    assert words.of(joined) == page_end.blurb_of(joined, 1)
+    assert words.of(split) == page_end.blurb_of(split, 1)
+
+
+def test_the_blurb_cache_reads_facts_that_cannot_change() -> None:
+    """The identity shortcut keeps one digest per object: the facts contract is what makes it safe.
+
+    `MoreWords` reads an item's words once and keeps them with the item itself. That is only
+    sound because a fact model is frozen and its body a tuple, so the words cannot change under
+    a cached digest between two asks of one compose.
+    """
+    item = _story()
+
+    with pytest.raises(ValidationError):
+        item.title = "Another title"  # type: ignore[misc]
+    assert isinstance(item.body, tuple)
