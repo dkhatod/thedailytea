@@ -56,6 +56,10 @@ class Item:
     line_px: int = 0
     initial_lines: int | None = None
     """The drop cap this paragraph opens with, on its first line only (§2.1, the opener row)."""
+    initial_text: str | None = None
+    """The drop cap's letter, carved out of the line so it takes its own box (NR1d)."""
+    initial_w_px: int | None = None
+    """The cap's measured width at its drawn size, which the first lines indent past."""
     tone: Tone = "ink"
     parts: tuple[Part, ...] = ()
     item_id: str | None = None

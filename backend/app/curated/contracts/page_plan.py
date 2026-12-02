@@ -147,6 +147,15 @@ class TextLine(CuratedModel):
 
     text: str
     width_px: Px
+    indent_px: Px = Field(
+        default=0,
+        ge=0,
+        description=(
+            "How far this line starts past the primitive's left edge. A drop cap's first "
+            "lines carry the cap's width here, so no glyph of the cap touches body ink "
+            "(NR1d). A plan stored before the field existed indents nothing."
+        ),
+    )
 
 
 class Primitive(CuratedModel):
@@ -188,6 +197,21 @@ class Primitive(CuratedModel):
         description=(
             "How many measured lines the first letter occupies: a type role, not an effect. "
             "The lines are already broken around the initial; the reader draws no new break."
+        ),
+    )
+    initial_text: str | None = Field(
+        default=None,
+        description=(
+            "The first letter, carved out of `lines` so it takes its own box: the reader draws "
+            "it at `x_px`, `initial_lines * line_px` tall, and the first lines carry its width "
+            "as `indent_px`. None on a plan stored before the box existed."
+        ),
+    )
+    initial_w_px: Px | None = Field(
+        default=None,
+        description=(
+            "The initial's measured width at its drawn size, stated so the cap's box and the "
+            "first lines' boxes cannot be asked to share ink (NR1d)."
         ),
     )
     lines: list[TextLine] = Field(default_factory=list)

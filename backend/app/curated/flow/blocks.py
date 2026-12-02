@@ -203,6 +203,10 @@ class Part:
     """The gap this part is drawn with after each character; its lines are measured with it,
     so a tracked label fits its column (`TypeSpec.tracking_px`)."""
     initial_lines: int | None = None
+    initial_text: str | None = None
+    """The drop cap's letter, carved out of `lines`: its own box, never a floated first glyph."""
+    initial_w_px: int | None = None
+    """The cap's measured width at `size_px * initial_lines`, so the first lines clear it."""
     """The lines the first letter occupies: a type role's measured reservation."""
     group_id: str | None = None
     """The one mass this part belongs to, so an effect cannot rename its group."""
@@ -466,10 +470,18 @@ def _text(
                 line_px = int(_half_up(candidate + (spec.line_px - spec.size_px)))
                 lines = measured
                 break
+    initial_text: str | None = None
+    initial_w_px: int | None = None
+    indents = [0] * len(lines)
     if spec.initial_lines is not None and lines:
-        lines = _reserve_initial(
+        lines, initial_text, initial_w_px, head = _reserve_initial(
             lines, words, cuts[cut_id], size_px, tracking, w_px, spec.initial_lines
         )
+        gap = math.ceil(size_px / 2)
+        indents = [
+            initial_w_px + gap if initial_w_px is not None and index < head else 0
+            for index in range(len(lines))
+        ]
     role = ROLE_BY_TYPE.get(role_name, UNKNOWN_ROLE)
     return Part(
         type="text",
@@ -481,6 +493,8 @@ def _text(
         caps=spec.caps,
         tracking_px=spec.tracking_px,
         initial_lines=spec.initial_lines,
+        initial_text=initial_text,
+        initial_w_px=initial_w_px,
         group_id=primitive.group,
         w_px=w_px,
         height_px=(
@@ -490,7 +504,10 @@ def _text(
         ),
         glue_px=glue,
         align=primitive.align,
-        lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
+        lines=tuple(
+            TextLine(text=line.text, width_px=_up(line.width_px), indent_px=indents[number])
+            for number, line in enumerate(lines)
+        ),
         finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
         numbers=_distinct(numbers),
@@ -574,22 +591,28 @@ def _reserve_initial(
     tracking_px: float,
     w_px: int,
     initial_lines: int,
-) -> list[Line]:
-    """Reserve the initial's measured width on its first `initial_lines` lines.
+) -> tuple[list[Line], str | None, int | None, int]:
+    """The drop cap and the lines beside it: its own box, and the first lines clear of it.
 
-    The composer still breaks every line; the reader only draws `::first-letter`. A line
-    that would run under the cap is re-broken at the narrower measure, never re-broken by
-    the browser (plan §2.1).
+    The cap is carved out of the words and measured at `size_px * initial_lines`; the first
+    `initial_lines` lines break at the narrower measure and state the cap's width as their
+    indent, so no glyph of the cap can touch body ink. The rest of the paragraph keeps the
+    column's full measure. Returns the lines, the cap's letter and measured width, and how
+    many lines stand beside it.
     """
     initial = words[0]
-    cap_px = width_px(initial, cut, size_px * initial_lines) + tracking_px * len(initial)
-    room = max(1, w_px - math.ceil(cap_px) - math.ceil(size_px / 2))
-    narrowed = break_lines(words, cut, size_px, room, tracking_px=tracking_px, findings=[])
-    if len(narrowed) <= initial_lines:
-        return lines
-    head = narrowed[:initial_lines]
-    rest = " ".join(one.text for one in narrowed[initial_lines:])
-    return [*head, *break_lines(rest, cut, size_px, w_px, tracking_px=tracking_px, findings=[])]
+    rest = words[1:].lstrip()
+    if not rest:
+        return lines, None, None, 0
+    cap_px = math.ceil(width_px(initial, cut, size_px * initial_lines) + tracking_px * len(initial))
+    room = max(1, w_px - cap_px - math.ceil(size_px / 2))
+    narrow = break_lines(rest, cut, size_px, room, tracking_px=tracking_px, findings=[])
+    head = narrow[:initial_lines]
+    tail_words = " ".join(one.text for one in narrow[initial_lines:])
+    if not tail_words:
+        return list(head), initial, cap_px, len(head)
+    tail = break_lines(tail_words, cut, size_px, w_px, tracking_px=tracking_px, findings=[])
+    return [*head, *tail], initial, cap_px, len(head)
 
 
 def _half_up(value: float) -> float:

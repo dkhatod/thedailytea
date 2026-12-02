@@ -32,6 +32,8 @@ import type { PageRole } from './page-roles';
 export interface TextLine {
 	text: string;
 	width_px: number;
+	/** How far this line starts past the primitive's left edge: a drop cap's cap width. */
+	indent_px?: number;
 }
 
 /** The form decision carried by one drawn part; the reader draws it, not the form. */
@@ -85,6 +87,10 @@ export interface Primitive {
 	tracking_px?: number | null;
 	/** A drop cap's measured line span: a type role, with no re-breaking in the reader. */
 	initial_lines?: number | null;
+	/** The drop cap's letter, carved out of `lines`: it takes its own box. */
+	initial_text?: string | null;
+	/** The cap's measured width at its drawn size; the first lines indent past it. */
+	initial_w_px?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
 	/** The canonical franchise id from stated media relations; one appearance per frame. */

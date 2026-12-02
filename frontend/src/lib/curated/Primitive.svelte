@@ -239,16 +239,33 @@
 		style:text-align={primitive.align ?? 'left'}
 	>
 		{#snippet lines()}
+			{#if primitive.initial_text && primitive.initial_lines}
+				<!-- The drop cap is its own box (NR1d): carved out of the lines, at the drawn size,
+				     with its baseline on the last line it occupies. The first lines indent past it,
+				     so no glyph of the cap can touch body ink. -->
+				<span
+					class="curated-cap"
+					aria-hidden="true"
+					style:font-size="{(primitive.size_px ?? 0) * primitive.initial_lines}px"
+					style:line-height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
+					style:height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
+					style:color="var(--curated-accent, {colour})"
+				>{primitive.initial_text}</span
+				>
+			{/if}
 			{#each primitive.lines ?? [] as line, index (index)}
 				<span
 					class="curated-line"
 					class:curated-cut-edge={!!glyphFill && !!marks?.cross}
-					class:curated-initial={index === 0 && !!primitive.initial_lines}
+					class:curated-initial={index === 0 &&
+						!!primitive.initial_lines &&
+						!primitive.initial_text}
 					class:curated-numeral-line={primitive.role === 'numeral'}
 					data-hard-edge={strokePx > 0 ? 'true' : undefined}
 					data-line={index}
 					data-role={primitive.role}
 					data-width={line.width_px}
+					style:margin-left={line.indent_px ? `${line.indent_px}px` : undefined}
 					style:-webkit-text-stroke={strokePx > 0 ? `${strokePx}px ${strokeColour}` : undefined}
 					style:background-image={fillStyle['background-image']}
 					style:background-size={fillStyle['background-size']}
@@ -500,6 +517,15 @@
 	.curated-text[data-role='numeral'],
 	.curated-line.curated-numeral-line {
 		overflow: hidden;
+	}
+	/* A drop cap's own box (NR1d): the letter is a primitive-level span, not a floated
+	   first glyph, so its ink box and the first lines' boxes never share a pixel. */
+	.curated-cap {
+		position: absolute;
+		left: 0;
+		top: 0;
+		white-space: pre;
+		pointer-events: none;
 	}
 	/* A drop cap is a type role: the composer broke the lines around its measured width. */
 	/* A drop cap is a type role: the composer broke the lines around its measured width,
