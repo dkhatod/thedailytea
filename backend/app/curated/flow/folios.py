@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
@@ -28,6 +29,7 @@ def refolio(
     style: Style,
     frame: Frame,
     cuts: Mapping[str, Cut],
+    strict: bool = True,
 ) -> PagePlan:
     """Redraw a page's folio number from the page's own number, and refuse a contradiction.
 
@@ -76,6 +78,7 @@ def refolio(
             )
         )
     redrawn = composed.model_copy(update={"pages": pages})
+    findings: list[Reason] = []
     for page in redrawn.pages:
         printed = [
             line.text.strip()
@@ -85,8 +88,20 @@ def refolio(
             if line.text.strip().isdigit()
         ]
         if printed and printed != [str(page.n)]:
-            raise FlowError(
-                f"page {page.n} prints the folio {printed[0]}: a page may not state "
-                "another page's number"
+            # ADR-0117: an edition invariant is checked once, last. Under tests and dev it
+            # raises, because a contradiction is a bug to fix. In the 05:30 nightly it never
+            # stops the reader's paper over a page number: it is stated as a loud finding the
+            # morning and the review page print, like a missing picture.
+            if strict:
+                raise FlowError(
+                    f"page {page.n} prints the folio {printed[0]}: a page may not state "
+                    "another page's number"
+                )
+            findings.append(
+                Reason(
+                    kind="edition",
+                    code="edition.folio_mismatch",
+                    params={"page": page.n, "printed": printed[0], "n": page.n},
+                )
             )
-    return redrawn
+    return redrawn.model_copy(update={"findings": [*redrawn.findings, *findings]})

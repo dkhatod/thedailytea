@@ -2,6 +2,7 @@
 //
 // Offline by construction: every non-loopback request is served from the warmed picture
 // cache or aborted. No image fetch, no URL in a log; failures carry a hash only.
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';

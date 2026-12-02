@@ -75,6 +75,7 @@ def compose(
     goodbye: str = "",
     variants: tuple[Variant, ...] = (),
     sequence_reason: Callable[[PagePlan], Reason] | None = None,
+    strict: bool = True,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -238,7 +239,7 @@ def compose(
         compose=run,
         pinned=pinned,
     )
-    return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables)
+    return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables, strict=strict)
 
 
 def _with_colophon(
