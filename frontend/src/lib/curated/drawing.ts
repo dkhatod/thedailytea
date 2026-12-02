@@ -52,13 +52,14 @@ function clipStyle(clip: Clip): Record<string, string> {
 	return {
 		'-webkit-mask-image': `url(${JSON.stringify(source)})`,
 		'mask-image': `url(${JSON.stringify(source)})`,
-		'-webkit-mask-size': '100% 100%',
-		'mask-size': '100% 100%',
+		'-webkit-mask-size': 'cover',
+		'mask-size': 'cover',
+		'-webkit-mask-position': 'center',
+		'mask-position': 'center',
+		'-webkit-mask-repeat': 'no-repeat',
+		'mask-repeat': 'no-repeat',
 		'mask-mode': clip.cutout_src ? 'alpha' : 'luminance',
 		'-webkit-mask-mode': clip.cutout_src ? 'alpha' : 'luminance',
-		// A cut edge is feathered one pixel: a matte's stair-step printed at 100 % is a defect
-		// the retina cannot hide (D217).
-		'mask-repeat': 'no-repeat'
 	};
 }
 

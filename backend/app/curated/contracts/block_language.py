@@ -228,6 +228,8 @@ class Primitive(CuratedModel):
     series: ShapeSeries | None = None
     #: How tall the part stands for each pixel of width (a square vinyl is 1.0).
     aspect: float | None = Field(default=None, gt=0, le=8)
+    #: Where the crop is centred, `(fx, fy)` shares: a shot that prints off-centre (SH1).
+    picture_focal: tuple[Share, Share] | None = None
     #: A stated rotation/skew; the composer measures the bounds the plan carries.
     transform: TransformRow | None = None
     #: What cuts this part: a shape of its own, the picture's subject mask, or a cut-out offer.

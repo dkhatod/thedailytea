@@ -159,6 +159,9 @@ export interface Primitive {
   /** The edges of this box that draw the one-pixel hard line; absent means all four. */
   edges?: ("top" | "left" | "right" | "bottom")[];
   /** A picture's honest scale fact, written by flow (amendment 17/18). */
+  /** Where a picture's own crop is centred, as `(fx, fy)` shares (SH1's choice, the reader's
+   *  object-position). Absent keeps the centred crop every older plan draws. */
+  picture_focal?: [number, number] | null;
   picture_scale?: {
     native_px?: [number, number] | null;
     factor?: number | null;

@@ -281,6 +281,8 @@ def _drawing_fields(
             writes.fields["shape"] = drawn.shape
         if drawn.clip is not None:
             writes.fields["clip"] = drawn.clip
+    if primitive.picture_focal is not None:
+        writes.fields["picture_focal"] = primitive.picture_focal
     turned = transform_of(primitive.transform, plan.x_px, plan.y_px, plan.w_px, plan.h_px)
     if turned is not None:
         writes.fields["transform"] = turned

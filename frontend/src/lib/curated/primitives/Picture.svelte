@@ -36,6 +36,12 @@
 	const missingWords = $derived(primitive.alt ?? primitive.credit ?? '');
 
 	const marks = $derived(primitive.form);
+	// A shot that prints off-centre: the plan's stated focal is the image's own centre.
+	const focal = $derived(
+		primitive.picture_focal
+			? `${Math.round(primitive.picture_focal[0] * 100)}% ${Math.round(primitive.picture_focal[1] * 100)}%`
+			: undefined
+	);
 	const ground = $derived(primitive.role === 'ground');
 	const groundFit = $derived(primitive.picture_scale?.fit ?? 'cover');
 	const groundPosition = $derived.by(() => {
@@ -168,6 +174,7 @@
 	{:else if showImage}
 		<img
 			class="curated-image"
+			style:object-position={focal}
 			src={pictureSrc(primitive, pictures) ?? ''}
 			alt={primitive.alt ?? ''}
 			loading={eager ? 'eager' : 'lazy'}

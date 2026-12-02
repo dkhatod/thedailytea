@@ -290,6 +290,14 @@ class Primitive(CuratedModel):
             "id."
         ),
     )
+    picture_focal: tuple[Share, Share] | None = Field(
+        default=None,
+        description=(
+            "Where a picture's own crop is centred, as `(fx, fy)` shares: the reader's "
+            "object-position, and the same focal for a clip's mask, so a shot prints off-centre "
+            "when SH1's Choice says so. None keeps the centred crop every older plan draws."
+        ),
+    )
     picture_scale: PictureScale | None = Field(
         default=None,
         description=(
