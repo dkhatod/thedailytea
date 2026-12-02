@@ -456,7 +456,8 @@ def _with_clip(
     findings: list[Reason],
 ) -> Part:
     """Resolve the row's clip against the picture's own offers, and state a refusal."""
-    clip, refusal = clip_of(primitive.clip, ctx.picture, part.w_px, style)
+    # A layer child resolves its own picture (`part.picture`); the block context is the fallback.
+    clip, refusal = clip_of(primitive.clip, part.picture or ctx.picture, part.w_px, style)
     if refusal is not None:
         findings.append(refusal)
         part = replace(part, finding=part.finding or refusal)

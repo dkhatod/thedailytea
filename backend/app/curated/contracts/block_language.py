@@ -380,6 +380,24 @@ class Primitive(CuratedModel):
             return self.glue.get(frame_id, self.glue.get("a4"))
         return self.glue
 
+    def _one_art_cut_twice(self) -> bool:
+        """ADR-0122's break-out is one picture drawn twice: the art, and its own cut-out above.
+
+        A layer may hold a second picture **only** when it is the same source, clipped by its
+        own mask or matte: that is a *tachikiri*, not two masses on one plane. Anything else
+        (a banner over a still, two shows) stays refused.
+        """
+        pictures = [one for one in self.children if one.type == "picture"]
+        if len(pictures) != 2:
+            return False
+        first, second = pictures
+        return (
+            first.source is not None
+            and first.source == second.source
+            and second.clip is not None
+            and second.clip.by in ("mask", "cutout")
+        )
+
     def _validate_layer(self) -> Self:
         """One layer, one picture mass: two pictures or two sources are refused."""
 
@@ -400,7 +418,7 @@ class Primitive(CuratedModel):
             return pictures, sources
 
         pictures, sources = walk(self.children)
-        if pictures > 1:
+        if pictures > 1 and not self._one_art_cut_twice():
             raise ValueError("a layer holds one picture mass, not two")
         if len(sources) > 1 or (self.source is not None and sources - {self.source}):
             raise ValueError("a layer holds one stated source")

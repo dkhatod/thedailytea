@@ -194,7 +194,16 @@ try {
       // Counted from the plan and the router, never from the DOM: the reader hides a failed
       // image (`Primitive.svelte`: `showImage = !!src && !broken`), so three empty frames
       // reported "0 pictures, 0 broken" and read as a clean page (NX2, 1 Dec p8).
-      result.pages.push({ n, path, ...pictureTally(plan, n, served, external) });
+      result.pages.push({
+        n,
+        path,
+        ...pictureTally(plan, n, served, external),
+        // G23b: a picture whose file did not arrive draws a stated plate; the shot counts them,
+        // so a page of quiet plates is a fact in the report, not an empty frame nobody sees.
+        missingFrames: await page
+          .locator(`.curated-page[data-page="${n}"] [data-missing='true']`)
+          .count(),
+      });
     }
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),

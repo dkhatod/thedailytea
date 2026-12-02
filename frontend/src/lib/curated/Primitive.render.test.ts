@@ -64,6 +64,17 @@ describe("house effects", () => {
     expect(source).toContain("linear-gradient");
   });
 
+  it("states a picture that did not arrive, never a lit empty frame (G23b)", () => {
+    const gone = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, type: "picture", role: "picture", src: null, alt: "Apothecary cover" },
+        palette,
+      },
+    }).body;
+    expect(gone).toContain('data-missing="true"');
+    expect(gone).toContain("Apothecary cover");
+  });
+
   it("prints a picture credit in the plan's light paper ink, not a black slab", () => {
     const credit = render(PrimitiveView, {
       props: {

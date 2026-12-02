@@ -29,6 +29,8 @@ SCRIPTS = REPO / "scripts"
 #: A real night and a page that prints words and no pictures: its ink can only be type.
 DAY = "2026-11-28"
 PAGE = 2
+#: The night whose colophon page is the largest record (the section-selected falsifier's day).
+SECTION_DAY = "2026-12-01"
 #: A pixel is ink when a channel is this far from the page's own ground.
 INK_DISTANCE = 40
 #: A page of this size prints thousands of ink pixels; a lost-text shot prints none.
@@ -64,10 +66,40 @@ def _shot(tmp_path: Path) -> tuple[Path, dict[str, object]]:
     return out / "a4" / f"page-{PAGE:02d}.png", plan
 
 
-def _page_of(plan: dict[str, object]) -> dict[str, object]:
+def _page_of(plan: dict[str, object], page_n: int = PAGE) -> dict[str, object]:
     frames = plan["frames"]
     a4 = next(one for one in frames if one["frame"]["frame_id"] == "a4")  # type: ignore[union-attr]
-    return next(page for page in a4["plan"]["pages"] if page["n"] == PAGE)
+    return next(page for page in a4["plan"]["pages"] if page["n"] == page_n)
+
+
+def _shot_page(tmp_path: Path, selection: list[str]) -> tuple[Path, dict[str, object], int] | None:
+    """One page chosen by name or by section; None when the night prints none."""
+    out = tmp_path / "shot"
+    subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "page_png.py"),
+            "--day",
+            SECTION_DAY,
+            *selection,
+            "--frames",
+            "a4",
+            "--no-cache",
+            "--allow-missing-pictures",
+            "--out",
+            str(out),
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=600,
+    )
+    shots = sorted((out / "a4").glob("page-*.png"))
+    if not shots:
+        return None
+    plan = json.loads((out / "plan.json").read_text())
+    return shots[0], plan, int(shots[0].stem.split("-")[1])
 
 
 def _ground(image: Image.Image) -> tuple[int, int, int]:
@@ -104,6 +136,31 @@ def _rule_boxes(page: dict[str, object]) -> list[tuple[int, int, int, int]]:
         for one in page["primitives"]  # type: ignore[union-attr]
         if one["type"] in ("rule", "line")
     ]
+
+
+@pytest.mark.slow
+def test_a_page_selected_by_section_draws_its_words(tmp_path: Path) -> None:
+    """`--sections colophon` must draw the same page as `--pages 25` (NX3's defect, 2 Dec).
+
+    A section-selected shot reached the page through the same `--pages` argument, so a page that
+    lost its type only when a section named it points at the document, not at the wait: the shot
+    is taken from a plan whose page numbers the section filter resolved. This falsifier shoots
+    the colophon by section and by number and compares the two PNGs' ink.
+    """
+    section = _shot_page(tmp_path / "section", ["--sections", "colophon"])
+    assert section is not None, "the night prints a colophon page"
+    png, plan, page_n = section
+    image = Image.open(png).convert("RGB")
+    ground = _ground(image)
+    boxes = _text_boxes(_page_of(plan, page_n))
+    assert boxes, "the colophon page prints type"
+    assert _ink_inside(image, boxes, ground) >= FLOOR, (
+        f"the section-selected colophon page ({page_n}) lost its words"
+    )
+    direct = _shot_page(tmp_path / "direct", ["--pages", str(page_n)])
+    assert direct is not None
+    other = Image.open(direct[0]).convert("RGB")
+    assert other.tobytes() == image.tobytes(), "section and number draw one page"
 
 
 @pytest.mark.slow

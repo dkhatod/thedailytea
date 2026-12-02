@@ -254,3 +254,25 @@
 		line-height: 12px;
 		overflow: hidden;
 	}
+/* G23b: a picture whose file did not arrive. The plate is the paper's own quieter tone and a
+   hairline, with the plan's words in the soft ink — a stated absence, not a lit frame. */
+.curated-picture[data-missing='true'] {
+	background: var(--curated-paper, transparent);
+	border-color: var(--curated-soft, currentColor);
+	border-style: dashed;
+}
+.curated-missing {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: flex-end;
+	padding: 6px;
+	box-sizing: border-box;
+	font-family: var(--curated-face-body);
+	font-size: 9px;
+	line-height: 11px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--curated-soft, currentColor);
+	overflow: hidden;
+}

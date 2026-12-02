@@ -29,6 +29,11 @@
 		broken = false;
 	});
 	const showImage = $derived(!!primitive.src && !broken);
+	// G23b: a picture whose file does not arrive is a STATED state, never a lit empty frame.
+	// The plate is the page's own quiet tone with the plan's own words (alt, else credit), and
+	// the shooter counts it (`data-missing`), so a missing picture reads as one at a glance.
+	const missing = $derived(!showImage);
+	const missingWords = $derived(primitive.alt ?? primitive.credit ?? '');
 
 	const marks = $derived(primitive.form);
 	const ground = $derived(primitive.role === 'ground');
@@ -114,6 +119,7 @@
 	data-plane={marks?.plane ?? undefined}
 	data-credit={primitive.credit ?? undefined}
 	data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
+	data-missing={missing ? 'true' : undefined}
 	style={drawn}
 	style:left="{primitive.x_px}px"
 	style:top="{primitive.y_px}px"
@@ -157,6 +163,10 @@
 		/>
 	{:else if primitive.alt}
 		<span class="curated-picture-label">{primitive.alt}</span>
+	{/if}
+	{#if missing}
+		<!-- The stated absence: a quiet plate and the plan's words, never a bright box. -->
+		<span class="curated-missing" data-missing-words>{missingWords || 'no picture'}</span>
 	{/if}
 	{#if primitive.play}
 		<!-- A video's still says so: a play mark, and its length over the corner. -->
