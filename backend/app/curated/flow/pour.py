@@ -21,14 +21,14 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import compose_page, paging
+from . import compose_page, paging, plate
 from .block_layout import height_of
 from .blocks import Part
 from .columns import Item, fill_column, need
 from .crown import CrownedFiller
 from .driver import drive
 from .errors import FlowError
-from .fits import Growable, grow, share_gaps, share_px
+from .fits import share_gaps, share_px
 from .head_split import head_pages
 from .pieces import gap
 from .plan import Edition
@@ -376,47 +376,13 @@ class _Pour:
 
     def _record_grow(self, head: Sequence[Part], start: int, top_px: int) -> None:
         """Remember a head's picture that may take the room the page leaves (§7.5 step 2)."""
-        for index, part in enumerate(head):
-            if part.type != "picture" or not part.grow_to_px or not part.height_px:
-                continue
-            room = self._grow_room(part)
-            if room <= part.w_px:
-                continue
-            self.page.grow = Growable(
-                picture=start + index,
-                head_from=start,
-                head_to=start + len(head),
-                top_px=top_px + part.y_px,
-                width_px=part.w_px,
-                height_px=part.height_px,
-                grow_to_px=min(part.grow_to_px, room),
-            )
-            return
-
-    def _grow_room(self, picture: Part) -> int:
-        """How wide a head's picture may grow: to the content's right edge, never past it.
-
-        `flow.js` grows a notice's picture into the row and lets the words narrow; our pour
-        does not reflow a row, so the growth is bounded by the page's own edge here - a picture
-        400 px wide in a 342 px phone column printed past the paper (the manager's review,
-        round 12). Reflowing the row is the next step, and it needs the block re-rendered.
-        """
-        return self.frame.content_px - picture.x_px
+        self.page.grow = plate.record(self.frame, tuple(head), start, top_px)
 
     def _grow(self) -> None:
         """§7.5 step 2: the picture in the page's head takes the room the page leaves."""
-        if self.page.grow is None:
-            return
-        primitives, moved, record = grow(
-            self.page.primitives,
-            self.page.grow,
-            bottom_px=self.bottom,
-            line_px=self.frame.line_px,
+        self.page, _moved, _record = plate.grow_head(
+            self.page, self.frame, self.bottom, self.frame.line_px
         )
-        self.page.primitives = primitives
-        self.page.y += moved
-        if record is not None:
-            self.page.fit.append(record)
 
     def _filler(self) -> None:
         """A page that falls short starts the rundown rows of its own group (§7.4 step 6).
