@@ -257,8 +257,13 @@ and to one spotlight band of stories that did not make the paper's pages (items 
 only be listed in More, from any desk), set as `mockups/curated-edition/mixed.html` sets its
 "Also today" rows: a hairline rule, a kicker from `words.json` that says these are from More, and
 for each story its headline, a blurb of two or three lines from its own standfirst or description,
-and its source and minutes. The band is set in type only, with no thumbnails, so it stays compact
-and reads like More itself. The band
+and its source and minutes. The band is a small family of candidate forms (ADR-0114), not one rule,
+and the material chooses among them and states why: rows in type only, compact like More itself; a
+spotlight and rows, as the Long reads page of `mixed.html` sets it (one story with its own clean
+picture, headline, byline and blurb, then rows with a one-line excerpt), which an imageless page earns
+for variety; and short briefs side by side when the space is wide and low. A band carries at most one
+picture, only one that passes the crop rules (no picture whose words are its subject), and
+neighbouring bands do not repeat a form. The band
 is structured, never a filler: it prints only on a read's last page, at most once per read, only below
 the end mark; a story without a real blurb cannot join it; its height has a ceiling; a story it
 spotlights leaves the More list; and two bands in one edition do not repeat a story. Among More's
