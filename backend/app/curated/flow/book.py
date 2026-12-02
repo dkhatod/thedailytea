@@ -53,7 +53,7 @@ from .page_names import (
     section_name,
 )
 from .pieces import pictures_of, src_key
-from .plan import Edition, page_plan
+from .plan import Edition, page_plan, palette_for_look
 from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
 from .sections import build, lead_on_cover
@@ -262,6 +262,41 @@ def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
     return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
 
 
+def _grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[Page]:
+    """Every page takes the ground its desk states: the Look's palette and its stock.
+
+    A page's palette is an **empty model** when nothing states one, and an empty model is
+    truthy, so `page.palette or look_palette` kept the blank and no desk ever printed on its
+    Look's ground (the 1 Dec YouTube pages: `stock` true, cream paper). This is the one place
+    that resolves a page's ground from its desk row — a desk that states a Look gets that
+    Look's palette and its stock; a desk that states none keeps the paper.
+    """
+    out: list[Page] = []
+    for page in pages:
+        record = style.desk_row(page.desk) if page.desk else None
+        if record is None or record.look is None:
+            out.append(page)
+            continue
+        look = style.look(record.look)
+        if look is None:
+            out.append(page)
+            continue
+        out.append(
+            page.model_copy(
+                update={
+                    "palette": palette_for_look(style, look),
+                    "stock": record.stock or lookup_stock(style, page),
+                }
+            )
+        )
+    return out
+
+
+def lookup_stock(style: Style, page: Page) -> bool:
+    """Whether the page already stands on a stock ground (a cover, a staged desk page)."""
+    return bool(page.stock)
+
+
 def _with_colophon(
     style: Style,
     plan: EditorialPlan,
@@ -397,7 +432,7 @@ def _compose_at(
         offset=offset,
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
-    body = list(poured.pages)
+    body = _grounded(style, plan, list(poured.pages))
     recipe = RecipePass.start(
         plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
     )
