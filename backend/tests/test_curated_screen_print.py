@@ -423,3 +423,40 @@ def test_second_consumer_a_board_sized_by_its_own_fact_prints_at_print_size() ->
     assert bigger, "no board screen read a form bigger than the 320 px copy"
     weights = {str(one.params.get("weight")) for one in paper.findings if one.code == "wall.band"}
     assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"
+
+
+def test_a_screen_prints_only_an_address_its_item_states() -> None:
+    """A printed picture's file is one of the item's OWN stated addresses, never an invented one.
+
+    The product invariant (§2.10, `test_curated_real_pictures`): a picture primitive names the item
+    whose picture it is, and its `src` is one of that item's own addresses. The engine's negotiation
+    may choose a different *form* of the same picture — the facts state those forms in
+    `PictureFacts.renditions` — but a host that resamples a width (a CDN's `,w_450,`) hands back an
+    address nobody stated. This is the red that shows it: the screen must print the stated address,
+    not the rewritten one.
+    """
+    from app.curated.contracts.picture_facts import of
+
+    address = (
+        "https://substackcdn.com/image/fetch/,w_450,c_limit/"
+        "https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fplate.jpeg"
+    )
+    picture = legacy_picture(url=address, kind="photograph", px_w=450, px_h=337)
+    item = videos(1)[0].model_copy(
+        update={"picture": picture.model_copy(update={"facts": picture.facts})}
+    )
+    stated = {picture.url} | {one.url for one in of(picture).renditions}
+    screen = _screen(item, (74, 107, 646, 400))
+    assert screen is not None
+    assert screen.src in stated, (
+        f"the screen prints {screen.src!r}, which the item's facts never state "
+        f"(stated: {sorted(stated)})"
+    )
+
+
+def _screen(item, cell: tuple[int, int, int, int]):
+    """One screen from the fixture item at a box, through the wall's own path."""
+    from app.curated.flow.screen_picture import at
+
+    style = walled_style(FORM_DESK)
+    return at(style, item, cell, max_factor=1.0)

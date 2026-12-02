@@ -16,10 +16,11 @@ ladder; the answer is what fits, and every number it used is stated in a reason.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Box, Reason
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
@@ -28,7 +29,7 @@ from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import visible_share
 
-from .picture_width import need_px, negotiated, offered, rendition_reasons
+from .picture_width import need_px, negotiated, offered, rendition_reasons, stated_at
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,17 @@ def at(
     box_w = min(width, max(1, round((ceiling.px_w or width) * max_factor)))
     box_h = min(height, max(1, round((content_h(ceiling) or height) * max_factor)))
     written = negotiated(picture, Box(0, 0, box_w, box_h), density=per_px)
+    addresses = {picture.url} | {one.url for one in of(picture).renditions}
+    if written.url not in addresses:
+        # A printed picture is one of its item's OWN stated addresses (§2.10): a host that resamples
+        # a width hands back an address nobody stated (,w_900, for a picture the facts hold at
+        # ,w_450,), so the screen keeps the largest stated form that holds the box and says which
+        # address it refused.
+        refused = written.url
+        written = _stated_form(picture, (box_w, box_h), per_px)
+        reasons_unstated = (refused, written.url)
+    else:
+        reasons_unstated = None
     capacity = of(written).capacity
     # The negotiation's answer may still fall short of the box (no form holds it, or a picture the
     # source states no pixels for): the box takes what the file holds, and the reason says which.
@@ -112,6 +124,19 @@ def at(
             per_px,
         )
     )
+    if reasons_unstated is not None:
+        refused, kept = reasons_unstated
+        reasons.append(
+            Reason(
+                kind="art",
+                code="art.rendition.unstated_address",
+                params={
+                    "refused": refused.rsplit("/", 1)[-1][:60],
+                    "kept": kept.rsplit("/", 1)[-1][:60],
+                    "box": f"{box_w}x{box_h}",
+                },
+            )
+        )
     focal: tuple[float, float] | None = None
     if subject_trust(written).trusted:
         choice = ask(
@@ -134,6 +159,28 @@ def at(
         focal=focal,
         reasons=tuple(reasons),
     )
+
+
+def _stated_form(picture: Picture, box: tuple[int, int], density: float) -> Picture:
+    """The picture at the smallest STATED form whose own content holds the box, else its largest.
+
+    Only the forms the facts state (`PictureFacts.renditions`, derived from the source's own
+    published ladder) are candidates, so the address a page prints is always one of the item's.
+    A picture that states no form keeps the address it has.
+    """
+    renditions = sorted(of(picture).renditions, key=lambda one: one.w_px * one.h_px)
+    if not renditions:
+        return picture
+    want = (math.ceil(box[0] * density), math.ceil(box[1] * density))
+    held = next(
+        (
+            one
+            for one in renditions
+            if one.content_px[0] >= want[0] and one.content_px[1] >= want[1]
+        ),
+        None,
+    )
+    return stated_at(picture, held or renditions[-1])
 
 
 def content_h(capacity: object) -> int | None:
