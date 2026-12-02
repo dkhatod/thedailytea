@@ -50,7 +50,7 @@ export interface Clip {
 
 /** A tone treatment from the picture's own palette: two inks, one ink, or a screen. */
 export interface Filter {
-  kind: "duotone" | "screentone" | "one_colour";
+  kind: "duotone" | "screentone" | "one_colour" | "noise";
   dark_hex?: string | null;
   light_hex?: string | null;
   ink_hex?: string | null;

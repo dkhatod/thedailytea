@@ -40,7 +40,7 @@ Blend = Literal["normal", "multiply"]
 
 #: The closed set of tone treatments (ADR-0122 item 5): every one takes its inks from the
 #: picture's measured palette, so no treatment invents a colour.
-FilterKind = Literal["duotone", "screentone", "one_colour"]
+FilterKind = Literal["duotone", "screentone", "one_colour", "noise"]
 
 #: What a clip is cut by. `shape` is a mark stated on the clip; `mask` is a picture's own
 #: subject mask carried by the plan; `cutout` is a matting model's alpha offer (MK1).
@@ -258,6 +258,12 @@ class Filter(CuratedModel):
                 raise ValueError("a one-colour treatment states its `ink`")
             if self.dark or self.dark_hex or self.light or self.light_hex or self.pitch_px:
                 raise ValueError("a one-colour treatment states one ink and no screen")
+        elif self.kind == "noise":
+            # Film grain: one ink, its own scale, isotropic. No screen angle.
+            if (self.ink or self.ink_hex) is None or self.pitch_px is None:
+                raise ValueError("a noise treatment states its `ink` and its `pitch_px`")
+            if self.dark or self.dark_hex or self.light or self.light_hex:
+                raise ValueError("a noise treatment states one ink")
         else:
             if (self.ink or self.ink_hex) is None or self.pitch_px is None:
                 raise ValueError("a screentone states its `ink` and its `pitch_px`")

@@ -133,7 +133,11 @@ def _stamp_scrim(writes: _Writes, ctx: _Context) -> None:
                 "right" if primitive.group == "sky:" else ctx.direction.palette.scrim_side or "left"
             )
         ),
-        feather_px=int(ctx.direction.palette.feather_px or 0),
+        feather_px=int(
+            primitive.feather_px
+            if primitive.feather_px is not None
+            else (ctx.direction.palette.feather_px or 0)
+        ),
         scrim_core_px=int(primitive.scrim_core_px or 0),
     )
 

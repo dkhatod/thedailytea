@@ -55,7 +55,23 @@
 	<defs>
 		{#each unique as [id, filter] (id)}
 			<filter id={id} color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
-				{#if filter.kind === 'screentone'}
+				{#if filter.kind === 'noise'}
+					<!-- Film grain: isotropic fractal noise, fine and low, over the art's own colour. -->
+					<feTurbulence
+						type="fractalNoise"
+						baseFrequency={(filter.pitch_px ?? 0.8) / 100}
+						numOctaves="3"
+						seed="7"
+						result="grain"
+					/>
+					<feColorMatrix
+						in="grain"
+						type="matrix"
+						values="0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.18 0"
+						result="soft-grain"
+					/>
+					<feBlend in="SourceGraphic" in2="soft-grain" mode="overlay" />
+				{:else if filter.kind === 'screentone'}
 					<feColorMatrix
 						in="SourceGraphic"
 						type="matrix"
