@@ -6,8 +6,14 @@ a section carries the block renderer's `Part`/`Item` — two shapes of one thing
 the single translation between them, so a new page procedure never has to learn the section
 model, and no section learns a procedure's vocabulary.
 
-One responsibility: `parts_of(primitives)` and `items_of(primitives, …)`. The parts keep the
-positions the procedure measured; the item states the page it belongs on.
+**The coordinate contract, stated once.** A page procedure draws in **page space**: its
+primitives carry the x the reader draws, from the page's left edge (0) to its right edge. A
+section, though, is poured into the **content box**, so the pour adds the frame's left margin
+to every part it places. This module is the one conversion: `parts_of(primitives, origin_x)`
+takes the page-space x and subtracts the content origin, so a part's x is *content space* and
+the page shows exactly what the procedure measured. A bleed primitive (x 0) therefore converts
+to a negative x on purpose — it starts before the content box — and the section states that
+with `bleed=True` on the item, so nothing reads it as a mistake.
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ _ROLE = {
 }
 
 
-def part_of(primitive: Primitive) -> Part:
+def part_of(primitive: Primitive, *, origin_x: int = 0) -> Part:
     """One page primitive as the part a block renderer would have measured."""
     return Part(
         type="picture"
@@ -49,7 +55,7 @@ def part_of(primitive: Primitive) -> Part:
         caps=primitive.caps,
         tracking_px=primitive.tracking_px,
         group_id=primitive.group_id,
-        x_px=primitive.x_px,
+        x_px=primitive.x_px - origin_x,
         y_px=primitive.y_px,
         lines=tuple(primitive.lines),
         alt=primitive.alt,
@@ -62,18 +68,20 @@ def part_of(primitive: Primitive) -> Part:
     )
 
 
-def parts_of(primitives: Sequence[Primitive]) -> tuple[Part, ...]:
-    """A page procedure's primitives, as the parts one section can carry."""
-    return tuple(part_of(one) for one in primitives)
+def parts_of(primitives: Sequence[Primitive], *, origin_x: int = 0) -> tuple[Part, ...]:
+    """A page procedure's page-space primitives, as parts in the content box."""
+    return tuple(part_of(one, origin_x=origin_x) for one in primitives)
 
 
-def items_of(primitives: Sequence[Primitive], *, group_id: str = "page") -> tuple[Item, ...]:
+def items_of(
+    primitives: Sequence[Primitive], *, group_id: str = "page", origin_x: int = 0
+) -> tuple[Item, ...]:
     """The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.
 
     The item's height is the deepest part it prints, so the section measures the page the way it
     measures every other block, and its parts keep the absolutely placed x the procedure chose.
     """
-    parts = parts_of(primitives)
+    parts = parts_of(primitives, origin_x=origin_x)
     if not parts:
         return ()
     depth = max(one.y_px + one.height_px for one in parts)

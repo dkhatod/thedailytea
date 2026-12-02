@@ -241,13 +241,13 @@ def test_a_frame_that_states_only_minutes_keeps_its_minute_line() -> None:
     assert "36:46" not in words
 
 
-def test_the_house_style_states_the_film_form_on_a_desk_with_a_plane() -> None:
-    """The real style's film desk has the plane its page reads, and it is one desk."""
+def test_the_house_style_states_a_form_on_the_desk_that_prints_it() -> None:
+    """The real style states a form row on a desk with a plane: film today, wall when it prints."""
     house = load_style()
-    sheets = [one for one in house.desks if one.form == "film"]
-    assert len(sheets) == 1
-    assert sheets[0].plane is not None
-    assert sheets[0].form == "film"
+    formed = [one for one in house.desks if one.form != "list"]
+    assert len(formed) == 1
+    assert formed[0].plane is not None
+    assert formed[0].form in ("film", "wall")
 
 
 def test_a_sheet_desk_with_no_second_page_changes_nothing() -> None:
@@ -267,3 +267,31 @@ def test_a_sheet_desk_with_no_second_page_changes_nothing() -> None:
 
 
 _ = DeskPlan  # the plan's own type, named so the import is used by the annotations above
+
+
+def test_a_page_procedure_s_primitives_lie_inside_the_page() -> None:
+    """The falsifier for the coordinate contract: no part of a drawn page leaves the page.
+
+    A page procedure draws in page space and `page_parts` converts to the content box in one
+    place; this is the cheap, permanent guard that a conversion bug shows on a plain pytest run
+    instead of on a screenshot (the 1 Dec feature page was shifted by the left margin).
+    """
+    from app.curated.flow.page_parts import parts_of
+
+    primitives = [
+        Primitive(
+            type="text",
+            role="title",
+            x_px=0,
+            y_px=0,
+            w_px=794,
+            h_px=20,
+            size_px=16,
+            cut="fraunces-600-opsz44",
+            lines=[TextLine(text="A bleed title", width_px=700)],
+        ),
+        Primitive(type="rule", role="rule", x_px=74, y_px=40, w_px=646, h_px=1, tone="ink"),
+    ]
+    parts = parts_of(primitives, origin_x=74)
+    assert [one.x_px for one in parts] == [-74, 0]
+    assert all(one.x_px + one.w_px <= 794 - 74 for one in parts)

@@ -271,7 +271,13 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
             make_section(
                 state,
                 name=desk.format,
-                items=items_of(page.primitives, group_id=f"feature:{desk.desk_id}"),
+                items=items_of(
+                    page.primitives,
+                    group_id=f"feature:{desk.desk_id}",
+                    origin_x=next(
+                        one for one in state.style.frames if one.content_px == state.frame_width
+                    ).margin_left_px,
+                ),
                 width_px=state.frame_width,
                 **_character(state, desk),
                 finding=page.reasons[0] if page.reasons else None,
@@ -307,7 +313,13 @@ def _wall(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
             make_section(
                 state,
                 name=desk.format,
-                items=items_of(drawn.primitives, group_id=f"wall:{desk.desk_id}"),
+                items=items_of(
+                    drawn.primitives,
+                    group_id=f"wall:{desk.desk_id}",
+                    origin_x=next(
+                        one for one in state.style.frames if one.content_px == state.frame_width
+                    ).margin_left_px,
+                ),
                 width_px=state.frame_width,
                 **_character(state, desk),
                 finding=drawn.reasons[-1] if drawn.reasons else None,
