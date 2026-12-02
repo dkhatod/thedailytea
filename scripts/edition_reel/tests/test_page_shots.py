@@ -102,20 +102,32 @@ def _shot_page(tmp_path: Path, selection: list[str]) -> tuple[Path, dict[str, ob
     return shots[0], plan, int(shots[0].stem.split("-")[1])
 
 
+def _rgb(colour: object) -> tuple[int, int, int]:
+    """One pixel as three channels: an RGB image gives a tuple, a grey one a bare value."""
+    if isinstance(colour, tuple):
+        return (int(colour[0]), int(colour[1]), int(colour[2]))
+    level = int(colour) if isinstance(colour, (int, float)) else 0
+    return (level, level, level)
+
+
 def _ground(image: Image.Image) -> tuple[int, int, int]:
     """The page's own colour: its most common pixel, which a page of ink cannot outvote."""
-    colours = image.getcolors(maxcolors=1 << 24) or []
-    return max(colours)[1]
+    colours = image.convert("RGB").getcolors(maxcolors=1 << 24) or []
+    return _rgb(max(colours)[1])
 
 
-def _ink_inside(image: Image.Image, boxes: list[tuple[int, int, int, int]], ground) -> int:
+def _ink_inside(
+    image: Image.Image, boxes: list[tuple[int, int, int, int]], ground: tuple[int, int, int]
+) -> int:
     """How many pixels inside these boxes differ from the page's ground: the printed ink."""
-    pixels = image.load()
+    picture = image.convert("RGB")
+    pixels = picture.load()
+    assert pixels is not None, "a loaded Pillow image exposes its pixels"
     found = 0
     for x, y, w, h in boxes:
-        for py in range(max(0, y), min(image.height, y + h)):
-            for px in range(max(0, x), min(image.width, x + w)):
-                pixel = pixels[px, py]
+        for py in range(max(0, y), min(picture.height, y + h)):
+            for px in range(max(0, x), min(picture.width, x + w)):
+                pixel = _rgb(pixels[px, py])
                 if max(abs(pixel[at] - ground[at]) for at in range(3)) >= INK_DISTANCE:
                     found += 1
     return found

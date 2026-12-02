@@ -508,9 +508,16 @@ def _layer(
         # column it was solved in. A hero column is wider than the plate its art allows at
         # the wall's height, and a spine measured to the column floated in the gutter beside
         # its own picture.
-        plate_w = max((part.w_px for part in out if part.anchor == "top"), default=0)
+        hung = [part for part in out if part.anchor == "top"]
+        plate_w = max((part.w_px for part in hung), default=0)
+        plate_h = max((part.height_px for part in hung), default=0)
+        if out and not hung:
+            # G1: a layer whose art states no `anchor: top` still gives its words the art's own
+            # box — the numeral and the cut-out stand on the plate they name, not on the column
+            # it was solved in. A layer that states `top` keeps that plate (the shipped pages).
+            plate_w = max((part.w_px for part in out), default=0)
+            plate_h = max((part.height_px for part in out), default=0)
         inner_w = max(0, (plate_w or w_px) - pad[3] - right)
-        plate_h = max((part.height_px for part in out if part.anchor == "top"), default=0)
         box_h = plate_h or ctx.box_h_px
         inner_h = max(0, box_h - top - bottom) if box_h else 0
         stack_y = y_px + top

@@ -13,11 +13,13 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from app.curated.contracts.block_language import Block, Primitive
+from app.curated.contracts.block_language import Block
+from app.curated.contracts.block_language import Primitive as Row
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.effect_recipe import EffectRecipe, SetStep, StampStep
-from app.curated.contracts.facts import Entry, EntryTitles
+from app.curated.contracts.facts import Entry, EntryTitles, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Style
 from app.curated.editor.plan import make_plan
 from app.curated.flow.block_layout import render
@@ -34,7 +36,7 @@ CUTS = cuts_for(STYLE)
 SCRIMMED = Block(
     needs=[],
     primitives=[
-        Primitive(
+        Row(
             type="picture",
             source="picture",
             effects=("scrim",),
@@ -116,7 +118,7 @@ def _entry() -> Entry:
     )
 
 
-def _item():
+def _item() -> ItemFacts:
     item = facts("i1", kind="video", title="Watching · Anime", minutes=10, picture=True)
     return item.model_copy(
         update={"shape": "programme", "entries": (_entry(),), "lead_colour": "#e4a128"}

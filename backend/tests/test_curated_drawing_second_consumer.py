@@ -19,6 +19,8 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryTitles, ItemFacts
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.shapes import Metric
 from app.curated.contracts.style import Style
 from app.curated.dev.review import one_day_edition
@@ -112,7 +114,7 @@ def _hosts() -> tuple[ItemFacts, ItemFacts]:
     return first[1], second[1]
 
 
-def _page(item: ItemFacts, style: Style, entries: tuple[Entry, ...]) -> list[object]:
+def _page(item: ItemFacts, style: Style, entries: tuple[Entry, ...]) -> list[Primitive]:
     """One host's rows, measured and compiled exactly as the composer does it.
 
     The host's own picture and its measured subject are untouched; only the *rows* the series
@@ -136,7 +138,7 @@ def _page(item: ItemFacts, style: Style, entries: tuple[Entry, ...]) -> list[obj
         style, style.blocks["consumer-probe"].primitives, ctx, 240, CUTS
     ).parts
     direction = _direction(style, item)
-    plans = []
+    plans: list[Primitive] = []
     for part in parts:
         if part.source is None:
             continue
@@ -230,7 +232,7 @@ def _entries(code: str, value: float) -> tuple[Entry, ...]:
     )
 
 
-def _direction(style: Style, item: ItemFacts):
+def _direction(style: Style, item: ItemFacts) -> FormDirection:
     by_id = {item.item_id: item}
     plan = make_plan(
         edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
