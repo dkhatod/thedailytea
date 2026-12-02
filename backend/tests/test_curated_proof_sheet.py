@@ -42,6 +42,17 @@ CLIPS_DESK = {
     "plane": "plane.watch",
 }
 
+#: The same desk of pictures, but its remainder is a wall sized by running time.
+WALLED_DESK = {
+    **CLIPS_DESK,
+    "form": "wall",
+    "wall": {
+        "weight": "facts.length",
+        "floor_px": {"a4": 160, "phone": 120},
+        "mullion_px": 3,
+    },
+}
+
 #: One 320x180 mqdefault still: the size every warm-cache YouTube still states.
 STILL = {
     "url": "https://i.ytimg.com/vi/fixture/mqdefault.jpg",
@@ -318,3 +329,31 @@ def test_a_page_procedure_s_primitives_lie_inside_the_page() -> None:
     parts = parts_of(primitives, origin_x=74)
     assert [one.x_px for one in parts] == [-74, 0]
     assert all(one.x_px + one.w_px <= 794 - 74 for one in parts)
+
+
+def test_the_wall_reaches_a_page_of_the_paper() -> None:
+    """The wall's falsifier, first: a desk that states a wall prints a page of screens.
+
+    Measured before the fix: the wall draws (30 primitives, 6 screens on 1 Dec) and the pour
+    prints them (9 wall primitives on the first candidate), yet the plan the reader gets has
+    none — the candidate the paper finally keeps is composed without the desk's new sections.
+    This test is the bar's red line and it runs on a fixture, so it costs a second, not a corpus.
+    """
+    document = copy.deepcopy(style_document())
+    document["desks"].append(dict(WALLED_DESK))
+    walled = Style.model_validate(document)
+    items = _videos(8)
+    plan = make_plan(
+        edition(*items, source_desks={"src1": "clips"}), cut_rule=HOUSE_RULE, style=walled
+    )
+    facts_by_id = {item.item_id: item for item in items}
+    from app.services.curated_compose import compose_plans
+
+    paper = compose_plans(style=walled, editorial=plan, facts=facts_by_id).lead_frame
+    walls = [
+        page.n
+        for page in paper.pages
+        for one in page.primitives
+        if "wall:" in str(one.group_id or "")
+    ]
+    assert walls, "a desk that states a wall prints no page of screens"

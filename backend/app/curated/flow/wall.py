@@ -464,7 +464,7 @@ def wall(
     items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
     reasons: list[Reason] = []
     if not items:
-        return Wall(reasons=reasons)
+        return Wall(primitives=[], reasons=reasons)
     weights = _normalise([weight_of(one, spec.weight) or 1.0 for one in items])
     # The floor is an ASK on the layout, not a filter on the material (ADR-0121): every screen
     # is given at least the floor's own area before the treemap runs, so a one-minute clip is a
