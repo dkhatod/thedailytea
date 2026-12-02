@@ -110,6 +110,11 @@ shared contract/ledger edit while the seam is held: `desk_records`, `desk_forms`
 4. Real-night shots, A4 + phone, item manifests, then EVIDENCE.
 
 ## Progress
+- 2026-12-02 (later): the rendition authority is decided and fixed — a printed picture is one of
+  its item's own STATED addresses (`Picture.url` plus `PictureFacts.renditions`), the engine refuses
+  an address the facts never state, and the real-pictures test reads the fact it documents. The
+  `size_floor` candidate is re-judged and REVERSED to 0.4 on the corrected geometry (evidence in
+  Claims); PG3's print-once is still unlanded, so the pool it was measured on is duplicated.
 - 2026-12-02: task opened by the manager's instruction after the lane had already landed two
   commits (transparency: the work predates the task file). Landed: `75545644` (rendition
   negotiation, wall fill, clock), `1bcaccfc` (falsifiers moved to this lane's own module),
@@ -133,7 +138,8 @@ shared contract/ledger edit while the seam is held: `desk_records`, `desk_forms`
 | The wall's head states one total, in one unambiguous unit, on both frames | 1 Dec `plan.json` head text | `11 screens · 3 h 04 min to watch` on A4 and phone, same 11 ids | the total is what the page prints, not the desk's whole tape; a page that cannot seat a screen states `wall.overflow` |
 | The wall's words print at the sizes its rows and the read floor declare | `test_the_wall_s_words_print_at_the_sizes_its_rows_declare` | pass; the band's 9 px timecode became its row's 12 px | the reader's true glyph widths are not measured here (the composer's metrics stand in) |
 | The feature's still is asked at print size through the ladder | `test_the_feature_s_still_prints_at_the_rendition_its_card_needs`; 1 Dec A4 p19 | card 465 px wide from a bigger form (was 320) | the card is bounded by the room above the band; a full-bleed feature needs `_earns_bleed` (a subject the facts do not state — named gap) |
-| The desk's `size_floor` row decides dominance | scratch `/tmp/yt2/floor_ab.py` renders, in-memory style override | 0.25: 9 screens + band 2, lead 642x360, fill 98.8 %; 0.30: 11 screens, lead 320x179, fill 88 % | scratch only — the row is not edited (PG3 holds it); 0.25 is a candidate to re-judge after print-once membership is final |
+| The desk's `size_floor` row decides dominance | scratch `/tmp/yt2/floor_ab.py` renders (in-memory override) + `/tmp/yt2/critic_probe.py` (the paper's own judge) | **re-judged, reversed:** with the corrected band/floor geometry 0.25 fills 99 % by shrinking the sheet's screens (212 -> 158 px) and printing one 276x155 band frame, while 0.4 seats all 11 at >=212 px with 89 % fill; the critic's badness on the YouTube pages is worse at 0.25 (110292.6 vs 110212.6 on a4, phone identical). Ship 0.4 | scratch only — the row is not edited; the reversal holds for today's duplicated pool and is re-judged when print-once is final |
+| A printed picture is one of its item's own stated addresses | `/tmp/yt2/probe_invariant.py <day>` (the real-pictures test's own `_addresses` and loop) on `fullstory-2026-11-16` | base e5327812: 41 pictures, 11 outside; this tip: 41, **0** outside. `test_a_screen_prints_only_an_address_its_item_states` was red first (a CDN `,w_900,` for a picture the facts hold at `,w_450,`) and is green | the module cannot run end to end on this branch: the legacy compose asserts `facts must collapse edge dividers` (`flow/pieces.py:214`), identical at base e5327812 (38 s); and 2 owner-less `data:` SVG plates print on that day, also at base |
 | The touched modules are clean under the root gates | `uv run ruff check app`; `ruff format --check`; `scripts/check_sizes.py`; `lint-imports`; `pyrefly check` over the six touched modules; 35 tests | all pass; pyrefly 0 errors in those files | not the whole-repo `make verify-fast`/pyrefly (other lanes in flight) |
 
 ## Blockers
