@@ -370,7 +370,8 @@
         "band_spread_gap": 1,
         "band_min_share": 0.30,
         "band_max_share": 0.45,
-        "blurb_min_chars": 80
+        "blurb_min_chars": 80,
+        "band_columns": {"a4": 2, "phone": 1}
       }
     },
     "contents": {

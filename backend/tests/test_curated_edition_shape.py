@@ -234,9 +234,11 @@ def _with_spares(style, materials: int = 4, spares: int = 3):
         with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
         for index in range(materials)
     ]
+    # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its
+    # first sentence fits a two-line cell, so the band can print a brief at every measure.
     clean = (
-        "The harbour's own crews rebuilt the eastern pier over one winter, and the "
-        "town's fishing fleet came home to a quay that no longer leaked."
+        "The harbour's crews rebuilt the eastern pier in one winter. "
+        "The fleet came home to a quay that no longer leaked."
     )
     pool += [
         facts(
@@ -300,12 +302,30 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     """A second reading desk's read takes the same rationed band, from the same rows."""
     style = _second_consumer(STYLE)
     shape = style.pages.shape("short")
-    generous = shape.model_copy(update={"band_min_share": 0.0, "band_max_per_edition": 1})
+    # Two reads print, so one band can take the first page end and the ration must state
+    # the second: a one-read shape can never prove a per-edition ration.
+    frames = dict(shape.frames)
+    frames["a4"] = frames["a4"].model_copy(update={"reads_max": 2})
+    generous = shape.model_copy(
+        update={
+            "band_min_share": 0.0,
+            "band_max_per_edition": 1,
+            "frames": frames,
+        }
+    )
     style = style.model_copy(
         update={"pages": style.pages.model_copy(update={"shapes": {"short": generous}})}
     )
+    # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate),
+    # so the essays state a real sentence that fits the cell the band will give it.
+    clean = (
+        "The harbour's crews rebuilt the eastern pier in one winter. "
+        "The fleet came home to a quay that no longer leaked."
+    )
     pool = [
-        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        with_a_stated_break(
+            facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}")
+        ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
     plan = edit(
@@ -324,7 +344,124 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
         facts={item.item_id: item for item in pool},
         frame_id="a4",
     )
+    assert len(paper.printed_bodies) == 2, "the second shape row opens two reads"
     assert _bands(paper), "the essays desk's read carries a band at share 0"
-    assert any(one.code == "page_end.band_rationed" for one in paper.findings), (
-        "and the ration states why a second band did not print"
-    )
+    refused = [one for one in paper.findings if one.code == "page_end.band_rationed"]
+    assert refused, "and the ration states why a second band did not print"
+    assert refused[0].params["band_max_per_edition"] == 1, "the refusal names the row"
+
+
+def _band_cells(paper) -> set[str]:
+    """The pool stories a band prints as cells, one per column."""
+    return {
+        primitive.item_id
+        for page in paper.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("preview:band:") and primitive.item_id
+    }
+
+
+def _with_band_columns(style, columns: int):
+    """The same style with the band's column row changed. Data only."""
+    shape = style.pages.shape("long")
+    changed = shape.model_copy(update={"band_columns": {"a4": columns, "phone": 1}})
+    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
+    return style.model_copy(update={"pages": pages})
+
+
+def test_knob_band_columns_reshape_the_band() -> None:
+    """`band_columns` is the knob: one column prints one cell, two print two, no code change."""
+    wide = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 2)
+    narrow = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 1)
+    wide_plan, wide_facts = _with_spares(wide)
+    narrow_plan, narrow_facts = _with_spares(narrow)
+    wide_paper = compose(style=wide, plan=wide_plan, facts=wide_facts, frame_id="a4")
+    narrow_paper = compose(style=narrow, plan=narrow_plan, facts=narrow_facts, frame_id="a4")
+    assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
+    assert len(_band_cells(narrow_paper)) == 1, "one column prints one story"
+
+
+def test_band_cell_prints_its_brief_never_a_bare_headline() -> None:
+    """D172/D174: a band cell is a story (credit, headline, line, minutes), never a headline."""
+    style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
+    plan, facts = _with_spares(style)
+    paper = compose(style=style, plan=plan, facts=facts, frame_id="a4")
+    cells = _band_cells(paper)
+    assert cells, "the band prints a cell"
+    printed = [
+        primitive
+        for page in paper.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("preview:band:") and primitive.lines
+    ]
+    for item_id in cells:
+        texts = [one for one in printed if one.item_id == item_id]
+        assert len(texts) >= 4, (item_id, "credit, headline, brief and minutes")
+
+
+def test_every_read_that_continues_closes_with_its_coda() -> None:
+    """D170: a read the paper prints in part always ends on the mark and its coda line."""
+    paper = _composed(STYLE)
+    continuing = {
+        item_id for item_id, body in paper.printed_bodies.items() if body.cut.kind == "at_break"
+    }
+    assert continuing, "the fixture cuts reads"
+    coda = {
+        primitive.item_id
+        for page in paper.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "") == "tail"
+    }
+    assert continuing <= coda, "every continuing read states how it continues, once"
+
+
+def _fake_paper(*pages: tuple[int, str, int]):
+    """A paper-shaped stand-in: one body paragraph of `words` on each stated page."""
+    from types import SimpleNamespace
+
+    from app.curated.contracts.page_plan import Primitive, TextLine
+
+    built = []
+    for number, item_id, words in pages:
+        text = " ".join(["word"] * words)
+        built.append(
+            SimpleNamespace(
+                n=number,
+                primitives=[
+                    Primitive(
+                        type="text",
+                        x_px=0,
+                        y_px=0,
+                        w_px=300,
+                        h_px=20,
+                        role="body",
+                        cut="newsreader-400-opsz16",
+                        size_px=13.5,
+                        line_px=20,
+                        item_id=item_id,
+                        group_id="body:0",
+                        lines=[TextLine(text=text, width_px=300)],
+                    )
+                ],
+            )
+        )
+    return SimpleNamespace(pages=built)
+
+
+def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:
+    """D198: a shortening may remove the last page's words, never a kept page's words.
+
+    The numbers are the 1 Dec home offices read: at end 13 it printed 218 words on its first
+    page and 238 on its last; the floor lowered it to end 3, where the kept page held 115.
+    """
+    from app.curated.flow.page_keep import keeps_pages
+
+    before = _fake_paper((3, "a", 218), (4, "a", 238))
+    one_page = _fake_paper((3, "a", 218))
+    reflowed = _fake_paper((3, "a", 115))
+    assert keeps_pages(before, one_page, "a"), "ending one page earlier keeps the ink"
+    assert not keeps_pages(before, reflowed, "a"), "a changed kept page loses words"
+    later = _fake_paper((3, "a", 218), (4, "a", 238), (5, "a", 40))
+    assert keeps_pages(before, later, "a"), "a longer read keeps every page it keeps"
+    reflowed_later = _fake_paper((3, "a", 200), (4, "a", 238), (5, "a", 60))
+    assert keeps_pages(before, reflowed_later, "a"), "a later move may reflow, never lose"

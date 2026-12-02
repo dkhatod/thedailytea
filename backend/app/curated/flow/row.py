@@ -150,11 +150,15 @@ def preview_grid(
     grid: PreviewGrid,
     principal: str = "preview",
     type_scale: TypeScale | None = None,
+    one_credit: bool = False,
 ) -> Item:
     """One uniform preview block: outlet, headline, first lines and minutes per cell.
 
     No cell carries a picture and every cell uses the same style blocks and the same box
     height. The grid is one make-up unit, so the pour cannot leave a hole in the middle.
+    `one_credit` prints the story's one publisher: a source whose own name is a chain of
+    newsletters names the first on a narrow cell, where the whole chain would run to three
+    lines and read as a label, not a credit (the page-end band).
     """
     cells = [facts[identifier] for identifier in ids if identifier in facts]
     cells = cells[: grid.columns * grid.rows]
@@ -166,12 +170,15 @@ def preview_grid(
     out: list[Part] = []
     boxes: list[list[Part]] = []
     for cell in cells:
+        credit = source_display_name(cell) or ""
+        if one_credit:
+            credit = credit.split("|", 1)[0].strip()
         blocks = (
             _render(
                 style,
                 cuts,
                 grid.kicker_block,
-                {"item.kicker": source_display_name(cell) or ""},
+                {"item.kicker": credit},
                 cell,
                 cell_width,
                 type_scale,

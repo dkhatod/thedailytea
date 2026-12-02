@@ -27,6 +27,7 @@ from app.curated.contracts.style import Style
 from . import cut_trace
 from .choices import Composed, Variant
 from .errors import FlowError
+from .page_keep import keeps_pages
 
 Compose = Callable[[EditorialPlan, bool, Mapping[str, int] | None, tuple[Variant, ...]], Composed]
 Pinned = Callable[[EditorialPlan, Composed, Mapping[str, int] | None], PagePlan]
@@ -68,6 +69,8 @@ def settle_winner(
     capped: dict[str, int] = {}
     #: Each read the empty floor shortened, and the end it printed before the floor bit.
     shortened: dict[str, int] = {}
+    #: Reads whose floor move was refused because it would change a page the reader keeps.
+    floor_refused: set[str] = set()
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
     if plan.ledger is not None and plan.ledger.numbers:
@@ -134,18 +137,27 @@ def settle_winner(
                         caps = next_caps
                         stable = 0
                         continue
-                empty = _under_floor(plan, style, paper)
+                empty = tuple(
+                    one for one in _under_floor(plan, style, paper) if one not in floor_refused
+                )
                 if empty:
                     # A last page under the floor: the read ends one page earlier and the paper
-                    # says why (owner, D183). The cap only ever moves earlier.
+                    # says why (owner, D183). The cap only ever moves earlier, and the move is
+                    # refused when it would change a page the reader keeps (owner, D198: the
+                    # floor may remove only the words that were on the last page, never more).
                     next_caps = _lower_to_paragraphs(plan, facts, style, caps, empty, paper)
-                    if next_caps != caps:
-                        for item in empty:
-                            if next_caps.get(item) != caps.get(item):
+                    moved = [one for one in empty if next_caps.get(one) != caps.get(one)]
+                    if moved:
+                        candidate = again(next_caps)
+                        if all(keeps_pages(paper, candidate, one) for one in moved):
+                            for item in moved:
                                 shortened.setdefault(item, paper.printed_bodies[item].end_block)
-                        caps = next_caps
-                        stable = 0
-                        continue
+                            caps = next_caps
+                            stable = 0
+                            continue
+                        # The shortening would take words from the page it keeps: the page
+                        # keeps its ink and states its air instead of printing a stub.
+                        floor_refused.update(moved)
             # The end the page prints is the promise: the record and the byline both read
             # it. Write that end back before any filling end may be preferred, so a pass
             # can never price a cut the paper did not reach.
@@ -614,6 +626,8 @@ def _fill_kept(
     for item_id, end in moves.items():
         body = after.printed_bodies.get(item_id)
         if body is None or body.end_block != end:
+            return None
+        if not keeps_pages(before, after, item_id):
             return None
         frame = next((one for one in style.frames if one.frame_id == body.frame_id), None)
         page, old = _last_body_page(after, item_id), _last_body_page(before, item_id)

@@ -82,6 +82,13 @@ class EditionShape(CuratedModel):
     blurb_min_chars: int = Field(
         default=80, ge=0, description="A blurb shorter than this cannot bid: no clean standfirst."
     )
+    band_columns: dict[str, int] = Field(
+        default_factory=lambda: {"a4": 2, "phone": 1},
+        description=(
+            "The band's cells across, per frame: two rows of stories on a sheet, one full-width "
+            "story on a phone (owner, D182). A frame the row omits prints one column."
+        ),
+    )
     end_mark: EndMark | None = Field(
         default=None,
         description=(
