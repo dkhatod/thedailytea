@@ -58,6 +58,7 @@ from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
+from .style_findings import with_style_findings
 from .versions import require_current_inputs
 
 
@@ -246,7 +247,8 @@ def compose(
         pinned=pinned,
         cut_ends=cut_ends,
     )
-    return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables, strict=strict)
+    paper = refolio(settled, plan=plan, style=style, frame=frame, cuts=tables, strict=strict)
+    return with_style_findings(paper, style, strict=strict)
 
 
 def printed_cut_ends(paper: PagePlan) -> dict[str, int]:

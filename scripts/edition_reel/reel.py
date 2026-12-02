@@ -69,6 +69,14 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
         if missing:
             raise FileNotFoundError(f"no corpus day(s): {', '.join(missing)}")
         days = [day for day in days if day in chosen]
+    if not days:
+        # A command that warmed nothing must not exit 0 and say it warmed nothing (G41): the
+        # real nights live in `corpus/measured`, and a folder with no `day-*.json` is one the
+        # caller named, never a night with no paper.
+        raise FileNotFoundError(
+            f"no day-*.json in {corpus}: the real nights live in {DEFAULT_MEASURED} (pass"
+            " --corpus, or leave it out and `warm` reads them there)"
+        )
     return sorted(days, reverse=True)
 
 
@@ -212,7 +220,7 @@ def run(args: argparse.Namespace) -> None:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     previous = Path(args.previous or args.out).resolve()
-    corpus = Path(args.corpus).resolve()
+    corpus = corpus_of(args)
     measured = Path(args.measured).resolve()
     engine = git_sha()
     style_hash = style_sha256()
@@ -386,7 +394,7 @@ def warm(args: argparse.Namespace) -> None:
     """The only network tier: fill the picture cache from this tree's bundles."""
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    corpus = Path(args.corpus).resolve()
+    corpus = corpus_of(args)
     measured = Path(args.measured).resolve()
     days = corpus_days(corpus, args.days.split(",") if args.days else None)
     _, reused, compose_seconds = reuse_or_compose(
@@ -415,16 +423,26 @@ def warm(args: argparse.Namespace) -> None:
         check=True,
     )
     print(
-        f"warmed {len(days)} days ({len(reused)} bundles reused), "
+        f"warmed {len(days)} days from {corpus} ({len(reused)} bundles reused), "
         + f"compose {compose_seconds:.1f}s -> {cache}"
     )
 
 
-def main(argv: list[str] | None = None) -> None:
+def parser() -> argparse.ArgumentParser:
+    """The command line: `run`, `warm` and `serve` over the same common arguments.
+
+    `warm` defaults `--corpus` to the measured corpus, because the real nights live there
+    (G41); a folder with no `day-*.json` fails loudly in `corpus_days` instead of warming
+    nothing and exiting 0.
+    """
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--out", default=str(DEFAULT_OUT))
     common.add_argument("--previous", default=None)
-    common.add_argument("--corpus", default=str(DEFAULT_CORPUS))
+    common.add_argument(
+        "--corpus",
+        default=None,
+        help="the corpus a command reads: `run` reads corpus/real, `warm` corpus/measured",
+    )
     common.add_argument("--measured", default=str(DEFAULT_MEASURED))
     common.add_argument("--cache", default=str(DEFAULT_CACHE))
     common.add_argument("--ledger", default=str(DEFAULT_LEDGER))
@@ -437,7 +455,22 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("run", "warm", "serve"):
         commands.add_parser(name, parents=[common])
-    args = parser.parse_args(argv)
+    return parser
+
+
+def corpus_of(args: argparse.Namespace) -> Path:
+    """The corpus a command reads: the flag, else the one its own command names.
+
+    `warm` is the network tier for the real nights, and those live in `corpus/measured` (G41);
+    `run` composes the review station's days, which live in `corpus/real`. One resolver, so the
+    default is stated where the command is, not in a shared flag.
+    """
+    chosen = args.corpus or (DEFAULT_MEASURED if args.command == "warm" else DEFAULT_CORPUS)
+    return Path(chosen).resolve()
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
     if args.command == "run":
         run(args)
     elif args.command == "warm":

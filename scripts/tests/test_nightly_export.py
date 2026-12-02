@@ -11,7 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +30,7 @@ from nightly_export import (  # pyrefly: ignore[missing-import]
     measure_printed,
     mornings_between,
     pending_mornings,
+    predated,
     review_morning,
     stated_source_desks,
     summarize_days,
@@ -360,3 +361,51 @@ class WarmSummaryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_the_status_states_the_fields_a_stored_version_predates(self) -> None:
+        """A version is append-only: the status says which field it predates, once (G19)."""
+        from app.curated.contracts.common import Reason
+
+        reason = Reason(
+            kind="facts",
+            code="fact.absent",
+            params={
+                "field": "native",
+                "source": "anilist",
+                "version_predates": "2026-11-28",
+                "versions": 2,
+            },
+        )
+        status = build_status([], {}, [], absent=[reason])
+        self.assertEqual(
+            status["alerts"],
+            [
+                {
+                    "kind": "facts",
+                    "code": "fact.absent",
+                    "params": {
+                        "field": "native",
+                        "source": "anilist",
+                        "version_predates": "2026-11-28",
+                        "versions": 2,
+                    },
+                }
+            ],
+        )
+
+    def test_a_predating_version_two_days_share_is_counted_once(self) -> None:
+        """The store is the subject, not a day: thirty of November's poster is one version."""
+        item = {
+            "item_id": "a",
+            "version_id": "v-a",
+            "plugin": "anilist",
+            "payload": {"media_id": 195516, "episode": 9},
+        }
+        found = predated(
+            [{"items": [item]}, {"items": [item]}, {"items": []}],
+            clock_map={"v-a": datetime(2026, 11, 28, 19, 56, 44, tzinfo=UTC)},
+        )
+        self.assertEqual(len(found), 2)  # `native` and `image_extra_large`, the two rows
+        native = next(one for one in found if one.params["field"] == "native")
+        self.assertEqual(native.params["versions"], 1)
+        self.assertEqual(native.params["version_predates"], "2026-11-28")

@@ -59,9 +59,10 @@ for beside in (REPO / "backend", REPO / "scripts"):
     if str(beside) not in sys.path:
         sys.path.insert(0, str(beside))
 
+from curated_store import clocks as version_clocks  # noqa: E402  # pyrefly: ignore[missing-import]
+from curated_store import database_url  # noqa: E402  # pyrefly: ignore[missing-import]
+
 from app.curated.facts.predates import Stored, load_policy, pending  # noqa: E402
-from curated_store import clocks as version_clocks  # noqa: E402
-from curated_store import database_url  # noqa: E402
 
 PINNED = REPO / "harness-local" / "corpus" / "real"
 NIGHTLY = REPO / "harness-local" / "corpus" / "nightly"
@@ -895,7 +896,11 @@ def main(argv: list[str] | None = None) -> int:
     # it — one policy, one scan, two hosts.
     absent: list[Any] = []
     clock_map = version_clocks(
-        [str(item.get("version_id")) for document in documents for item in document.get("items") or []]
+        [
+            str(item.get("version_id"))
+            for document in documents
+            for item in document.get("items") or []
+        ]
     )
     if clock_map is None:
         print("predates: the store stated no clock, so no field is called predating")

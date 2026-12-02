@@ -24,7 +24,9 @@ from app.curated.contracts.facts import Length
 from app.curated.contracts.minutes import clock_text
 from app.curated.facts import StoredVersion, build_facts
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sources" / "itunes-listening" / "recorded-2026-12-02.json"
+FIXTURE = (
+    Path(__file__).parent / "fixtures" / "sources" / "itunes-listening" / "recorded-2026-12-02.json"
+)
 
 #: A film YouTube's Data API states as `contentDetails.duration: PT36M46S`.
 FILM_SECONDS = 36 * 60 + 46

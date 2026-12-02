@@ -42,14 +42,16 @@ def clocks(
         return {}
     try:
         open_connection = connect or _psycopg_connect()
-        with open_connection(url or database_url(), connect_timeout=8) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SET TRANSACTION READ ONLY")
-                cursor.execute(
-                    "SELECT id::text, fetched_at FROM item_versions WHERE id = ANY(%s::uuid[])",
-                    (wanted,),
-                )
-                rows: Mapping[str, datetime] = {str(row[0]): row[1] for row in cursor.fetchall()}
+        with (
+            open_connection(url or database_url(), connect_timeout=8) as connection,
+            connection.cursor() as cursor,
+        ):
+            cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.execute(
+                "SELECT id::text, fetched_at FROM item_versions WHERE id = ANY(%s::uuid[])",
+                (wanted,),
+            )
+            rows: Mapping[str, datetime] = {str(row[0]): row[1] for row in cursor.fetchall()}
         return dict(rows)
     except Exception:  # a store that is away states no clock
         return None

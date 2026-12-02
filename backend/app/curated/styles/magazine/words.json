@@ -102,7 +102,7 @@
     "colophon.stat.pictures": "pictures on the pages, every one measured",
     "colophon.stat.pictures.unmeasured": "pictures, {measured} of them measured",
     "colophon.stat.more": "stories kept for More",
-    "colophon.stat.none": "\u2014",
+    "colophon.stat.none": "—",
     "colophon.chart.desks": "Pages by desk",
     "colophon.inks.headline": "{page} took the {colour} of its own photograph; the rest of the paper kept the house ink.",
     "colophon.inks.headline.none": "Every page looked for a colour in its own pictures and kept the house ink.",
@@ -800,6 +800,14 @@
     "desk.listing": {
       "says": "The next {days} days hold {printed} of the {claimed} dates this desk states, each under its own day.",
       "control": "The format lists the days its listing_days reaches."
+    },
+    "anime.native_absent": {
+      "says": "The source states no title in the show's own script for {cell}, so the poster's spine is not set.",
+      "control": "A stored version that predates the field is re-fetched, and the spine prints the show's own words (scripts/refetch_predating.py)."
+    },
+    "fact.absent": {
+      "says": "{versions} stored version(s) of {source} predate the field {field} (before {version_predates}), so the paper states no {field} for them.",
+      "control": "The rows in facts/predates.json decide which fields a night re-fetches, and the export states what is still absent in export-status.json."
     }
   },
   "options": [

@@ -151,7 +151,6 @@ query ($ids: [Int]) {
 RESTATE_PAGE = 50
 
 
-
 @dataclass(frozen=True)
 class Config:
     """The settings this fetch will use, already validated."""

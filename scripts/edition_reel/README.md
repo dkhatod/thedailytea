@@ -26,7 +26,11 @@ ln -s /path/to/main/harness-local/corpus harness-local/corpus
 ```
 
 The reel reads `harness-local/corpus/real/day-*.json` (`reel.py:44`). The four Edition-1 nights are
-not there: they are `harness-local/corpus/measured/day-*.json`, so compose them with
+not there: they are `harness-local/corpus/measured/day-*.json`. `warm` therefore reads
+`corpus/measured` by default, and `run` reads `corpus/real`; `--corpus` names either. A corpus
+that holds no `day-*.json` fails loudly with the folder it looked in, never "warmed 0 days"
+(G41, 2 Dec 2026: `make reel-warm` exited 0 having fetched nothing). To compose the measured
+nights with `run`, still state the flag:
 `--corpus harness-local/corpus/measured --measured harness-local/corpus/measured`.
 
 All commands accept `ARGS="--out DIR --previous DIR --days day,day --workers 3 --port 4193"`.

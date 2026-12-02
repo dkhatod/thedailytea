@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
@@ -24,7 +26,7 @@ from loop import (  # noqa: E402
     style_error,
     targets,
 )
-from reel import corpus_days  # noqa: E402
+from reel import DEFAULT_CORPUS, DEFAULT_MEASURED, corpus_days, corpus_of, parser  # noqa: E402
 
 GRID = {"columns": 3, "width": 794, "gap": 24, "pad": 24}
 
@@ -512,3 +514,24 @@ def _run(block: int, *, first_line: int, lines: int) -> dict:
         "h_px": 24 * lines,
         "lines": [{"text": f"line {n}", "width_px": 280} for n in range(lines)],
     }
+
+
+def test_a_corpus_with_no_day_files_fails_loudly(tmp_path: Path) -> None:
+    """`warm` exited 0 having fetched nothing when the folder held no days (G41).
+
+    A silent success is the bug: the folder is named in the error, with the folder the real
+    nights live in, so the next person does not debug an empty cache.
+    """
+    (tmp_path / "export-status.json").write_text("{}")
+    with pytest.raises(FileNotFoundError) as found:
+        corpus_days(tmp_path, None)
+    assert str(tmp_path) in str(found.value)
+    assert "measured" in str(found.value)
+
+
+def test_the_warm_default_reads_the_corpus_the_real_nights_live_in() -> None:
+    """`make reel-warm` names no flag, so its own default must be the measured corpus (G41)."""
+    assert corpus_of(parser().parse_args(["warm"])) == DEFAULT_MEASURED.resolve()
+    assert corpus_of(parser().parse_args(["run"])) == DEFAULT_CORPUS.resolve()
+    stated = corpus_of(parser().parse_args(["warm", "--corpus", "somewhere-else"]))
+    assert stated == Path("somewhere-else").resolve()

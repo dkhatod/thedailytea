@@ -37,6 +37,8 @@ for beside in (ROOT / "backend", ROOT / "scripts"):
     if str(beside) not in sys.path:
         sys.path.insert(0, str(beside))
 
+from curated_store import clocks as version_clocks  # noqa: E402  # pyrefly: ignore[missing-import]
+
 from app.curated.facts.adapters.anilist import media_id_of  # noqa: E402
 from app.curated.facts.predates import (  # noqa: E402
     FieldRow,
@@ -46,7 +48,6 @@ from app.curated.facts.predates import (  # noqa: E402
     pending,
 )
 from app.fetch import build_client  # noqa: E402
-from curated_store import clocks as version_clocks  # noqa: E402
 
 CORPUS = ROOT / "harness-local" / "corpus"
 DAY_DIRS = ("real", "refetched", "measured", "nightly")
@@ -109,9 +110,9 @@ def clocks(version_ids: list[str]) -> dict[str, datetime | None]:
 
 async def fetch_fields(
     rows: tuple[FieldRow, ...], wanted: list[Stored]
-) -> dict[str, tuple[int, dict[str, dict[str, object]]]]:
+) -> dict[str, tuple[int, dict[int, dict[str, object]]]]:
     """Ask each plugin again for the media the wanted versions name: `plugin -> (ids, stated)`."""
-    out: dict[str, tuple[int, dict[str, dict[str, object]]]] = {}
+    out: dict[str, tuple[int, dict[int, dict[str, object]]]] = {}
     async with build_client() as http:
         ctx = SimpleNamespace(now=lambda: datetime.now(UTC), http=http)
         for plugin in dict.fromkeys(row.plugin for row in rows):
@@ -178,7 +179,9 @@ def restated(
             json.dumps([item["item_id"], sorted(fresh)], sort_keys=True).encode()
         ).hexdigest()[:16]
         item["payload"] = {**payload, **fresh}
-        item["version_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"refetch:{item['item_id']}:{digest}"))
+        item["version_id"] = str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"refetch:{item['item_id']}:{digest}")
+        )
         changed += 1
     return changed
 
@@ -209,13 +212,19 @@ def main(argv: list[str] | None = None) -> int:
     replaced = 0
     for plugin, (asked, stated) in answered.items():
         if asked > policy.per_night_cap:
-            print(f"refetch: {plugin} asked about {asked} media, over the cap {policy.per_night_cap}")
+            print(
+                f"refetch: {plugin} asked about {asked} media, over the cap {policy.per_night_cap}"
+            )
         keys = {row.path.split(".")[0] for row in rows if row.plugin == plugin}
         replaced += restated(document, plugin, stated, keys)
-        print(f"refetch: {plugin} stated {len(stated)} of {asked} media; {replaced} versions written")
+        print(
+            f"refetch: {plugin} stated {len(stated)} of {asked} media; {replaced} versions written"
+        )
 
-    out = Path(args.out).expanduser().resolve() if args.out else source.with_name(
-        f"{source.stem}-refetched.json"
+    out = (
+        Path(args.out).expanduser().resolve()
+        if args.out
+        else source.with_name(f"{source.stem}-refetched.json")
     )
     asked_fields = sorted({row.field for row in rows if row.plugin in answered})
     document["name"] = out.stem
