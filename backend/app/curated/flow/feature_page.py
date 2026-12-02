@@ -137,6 +137,7 @@ def feature_page(
     box_top = frame.margin_top_px
     width = frame.content_px
     height = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+    strip_h = int(height * spec.strip_share)
     reasons = [
         Reason(
             kind="layout",
@@ -170,17 +171,54 @@ def feature_page(
     picture = chosen.picture
     capacity = of(picture).capacity
     native = capacity.px_w or width
-    still_h = round(width * 9 / 16)
-    still_w = min(width, native)
-    focus_h = int(height * 0.62)
+    native_h = capacity.px_h or round(native * 9 / 16)
+    # The tape strip takes the page's foot; the title and the still share the room above it.
+    strip_h = int(height * spec.strip_share)
+    strip_top = frame.height_px - frame.margin_bottom_px - strip_h
+    title_cut = (
+        style.types["archivo-narrow-600"].cut
+        if "archivo-narrow-600" in style.types
+        else style.types["feature-title"].cut
+    )
+    usable = max(1, int(width * spec.title_fit_share))
+    size = TITLE_CEIL_PX
+    lines: list = []
+    while size > spec.title_floor_px:
+        lines = _fitted_lines(
+            chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines
+        )
+        if lines and all(one.width_px <= usable for one in lines):
+            break
+        size -= 2
+    title_h = int(size * 1.05) * max(1, len(lines))
+    band_h = title_h + KICKER_PX + 26
+    band_top = strip_top - band_h
+    reasons.append(
+        Reason(
+            kind="layout",
+            code="feature.title_fit",
+            params={"size": size, "lines": len(lines), "chars": len(chosen.title or "")},
+        )
+    )
+    # The still: a bleed when the bleed is earned, and otherwise an OBJECT framed whole at its
+    # own aspect in the room above the band — never a slice of a card whose words are its art.
+    if type_led:
+        wide = max(80, min(width, native, round((band_top - box_top - 24) * native / native_h)))
+        still_w, still_h = wide, round(wide * native_h / native)
+        still_x = box_left + (width - still_w) // 2
+        still_y = box_top
+    else:
+        still_w = width
+        still_h = max(int(height * 0.62), round(width * native_h / native))
+        still_x, still_y = 0, 0
     out.append(
         Primitive(
             type="picture",
             role="picture",
-            x_px=0 if not type_led else box_left + (width - still_w) // 2,
-            y_px=0 if not type_led else box_top,
-            w_px=frame.width_px if not type_led else still_w,
-            h_px=focus_h if not type_led else still_h,
+            x_px=still_x,
+            y_px=still_y,
+            w_px=still_w,
+            h_px=still_h,
             src=picture.url,
             alt=picture.label or chosen.title,
             picture_item_id=chosen.item_id,
@@ -188,59 +226,39 @@ def feature_page(
             group_id=f"feature:{chosen.item_id}",
         )
     )
-    # The scrim: the film title stands on the picture's own dark, as a title card does, and it
-    # is as deep as the title it carries — a band shorter than its own title cuts the last line.
-    scrim_h = int(focus_h * 0.62)
+    # The band: the dark the title card stands on, and the words it carries.
     out.append(
         Primitive(
             type="rule",
             role="rule",
             x_px=0,
-            y_px=box_top + focus_h - scrim_h,
+            y_px=band_top,
             w_px=frame.width_px,
-            h_px=scrim_h,
+            h_px=band_h + 8,
             tone="stock",
         )
     )
-    kicker = _text(
-        "label",
-        style.labels.get(spec.kicker, "Tonight's feature presentation"),
-        x=0,
-        y=0,
-        w=width,
-        h=KICKER_PX + 3,
-        size=KICKER_PX,
-        cut=style.types["label"].cut,
-        tone="accent",
-        caps=True,
-        tracking=2.0,
-    )
-    title_cut = (
-        style.types["archivo-narrow-600"].cut
-        if "archivo-narrow-600" in style.types
-        else style.types["feature-title"].cut
-    )
-    size = TITLE_CEIL_PX
-    usable = max(1, int(width * spec.title_fit_share))
-    lines: list = []
-    while size > TITLE_FLOOR_PX:
-        lines = _fitted_lines(chosen.title or "", usable, size, title_cut, limit=3)
-        if lines and all(one.width_px <= usable for one in lines):
-            break
-        size -= 4
-    title_h = int(size * 1.05) * max(1, len(lines))
-    need = title_h + KICKER_PX + 30
-    if need > scrim_h:
-        scrim_h = min(int(focus_h * 0.92), need)
-        out[1] = out[1].model_copy(update={"y_px": box_top + focus_h - scrim_h, "h_px": scrim_h})
-    kicker_top = box_top + focus_h - scrim_h + 14
+    cursor = band_top + 10
     out.append(
         _place(
-            kicker,
+            _text(
+                "label",
+                style.labels.get(spec.kicker, "Tonight's feature presentation"),
+                x=0,
+                y=0,
+                w=width,
+                h=KICKER_PX + 3,
+                size=KICKER_PX,
+                cut=style.types["label"].cut,
+                tone="accent",
+                caps=True,
+                tracking=2.0,
+            ),
             x=box_left,
-            y=kicker_top,
+            y=cursor,
         )
     )
+    cursor += KICKER_PX + 8
     out.append(
         _place(
             _text(
@@ -257,10 +275,11 @@ def feature_page(
                 caps=True,
             ),
             x=box_left,
-            y=kicker_top + KICKER_PX + 10,
+            y=cursor,
         )
     )
-    # The on-screen display: the running time, and the channel, as a screen states them.
+    cursor += title_h + 6
+    # The on-screen display and the channel: in the band, under the title, never over the art.
     minutes = weight_of(chosen, "facts.length")
     osd_cut = (
         style.types["archivo-narrow-400"].cut
@@ -279,46 +298,41 @@ def feature_page(
                 size=OSD_PX,
                 cut=osd_cut,
                 tone="chalk",
-                align="right",
                 caps=True,
                 tracking=3.0,
             ),
             x=box_left,
-            y=box_top + 12,
+            y=cursor,
         )
     )
     name = (getattr(chosen.creator, "name", "") or chosen.outlet or "").upper()
-    channel = spec.channel_word.format(number=3, name=name)
     out.append(
         _place(
             _text(
                 "label",
-                channel,
+                spec.channel_word.format(number=3, name=name),
                 x=0,
                 y=0,
-                w=width,
+                w=width - OSD_PX * 4,
                 h=KICKER_PX + 3,
                 size=KICKER_PX,
                 cut=style.types["label"].cut,
-                tone="chalk",
+                tone="accent",
                 caps=True,
                 tracking=2.0,
             ),
             x=box_left,
-            y=box_top + 12,
+            y=cursor + 6,
         )
     )
-    # The rest of the tape: one strip of frames, the last deliberately running off the page.
-    rest = [one for one in items if one.item_id != chosen.item_id][: spec.strip_frames]
-    strip_top = box_top + height - int(height * spec.strip_fraction)
-    strip_h = int(height * spec.strip_fraction) - 12
+    # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
+    # its own frame's foot inside the measure.
+    rests = [one for one in items if one.item_id != chosen.item_id]
     floor = spec.strip_floor_px.get(frame.frame_id, 120)
-    fits = max(1, width // (floor + 6))
-    rest = rest[:fits]
-    frames = len(rest)
+    frames = min(len(rests), max(1, width // (floor + 6)))
     if frames:
         frame_w = (width - (frames - 1) * 6) // frames
-        for index, item in enumerate(rest):
+        for index, item in enumerate(rests[:frames]):
             out.extend(
                 _strip_frame(
                     style,
@@ -326,7 +340,7 @@ def feature_page(
                     x=box_left + index * (frame_w + 6),
                     y=strip_top,
                     w=frame_w,
-                    h=strip_h,
+                    h=strip_h - 18,
                     weight=weight_of(item, "facts.length"),
                     cut=style.types["row-meta"].cut,
                 )
@@ -334,11 +348,8 @@ def feature_page(
         reasons.append(
             Reason(
                 kind="layout",
-                code="feature.strip_overflows",
-                params={
-                    "frames": frames,
-                    "px": max(0, box_left + frames * (frame_w + 6) - frame.width_px),
-                },
+                code="feature.strip_fits",
+                params={"frames": frames, "floor_px": floor, "px": frame_w},
             )
         )
     return Feature(primitives=out, chosen=chosen.item_id, reasons=reasons)

@@ -112,6 +112,12 @@ class FeatureSpec(CuratedModel):
     #: committed metrics measure (a cut states advances, a woff2 states outlines), so a title
     #: fitted to 100 % clips at the right edge; the share keeps it inside its box.
     title_fit_share: float = Field(default=0.86, gt=0.5, le=1.0)
+    #: The smallest a film title may set, and the most lines it may take. Below the floor the
+    #: page sets the display smaller than a display reads, so the floor is the style's own.
+    title_floor_px: int = Field(default=44, ge=24, le=96)
+    title_max_lines: int = Field(default=4, ge=1, le=6)
+    #: The tape strip's share of the page's height, at its foot.
+    strip_share: float = Field(default=0.26, gt=0.0, le=0.5)
     #: The rest of the tape, as one strip: how many frames and how wide each prints.
     strip_frames: int = Field(default=8, ge=0, le=16)
     strip_fraction: float = Field(default=0.32, gt=0.0, le=0.6)
