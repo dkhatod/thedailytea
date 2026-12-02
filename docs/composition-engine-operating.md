@@ -1,0 +1,132 @@
+# Operating the engine: commands, proofs and the tests that keep it extensible
+
+| | |
+|---|---|
+| **Status** | Current (2 December 2026). The commands and conventions as the tree ships them. |
+| **Audience** | A contributor who has read [`composition-engine.md`](composition-engine.md) and now wants to see, shoot or extend a paper. |
+| **Source of truth for** | How to produce and read a paper end to end; what each command proves and does not prove; how a corpus day resolves; the `*knob*` and `*second_consumer*` test convention and the gate that greps it. |
+
+The engine is described in [`composition-engine.md`](composition-engine.md). The style author's
+worked examples are in [`style-authoring.md`](style-authoring.md). This file is the operator's page:
+what to run, what it tells you, and what it cannot tell you.
+
+## The ways to see a paper
+
+| Command | What it is | What it proves | What it does not prove |
+|---|---|---|---|
+| `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page of one night, composed by **this worktree's** engine, shot at the frame's own pixels through the real SvelteKit reader. | The page a reader would see from this code, and which pictures are missing by name. | The whole edition, the reader's chrome, or a night not in the corpus. |
+| `uv run python scripts/edition_reel/reel.py warm` | The **network** tier: fills the picture cache from the nights' real picture addresses. | The cache can serve every printed picture offline. | Nothing about the paper: `warm` does not compose. |
+| `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
+| `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
+| `GET /v1/editions/{id}/plan?frame=a4` (via `/api/editions/{id}/plan/a4`) | The plan API: the stored artifact, unchanged. | What was stored, and that another reader gets 404. | That it draws: the route serves the bytes, the reader draws them. |
+| `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
+
+### `page_png.py`
+
+```bash
+uv run python scripts/page_png.py --day live-2026-11-16 --pages 9,10 --frames a4,phone
+uv run python scripts/page_png.py --day 2026-11-30 --pages 2 --no-cache --out /tmp/pg1
+```
+
+It composes with the real engine and the reel's own cache key, writes the frame plans where the dev
+route reads them, and saves each asked page at the frame's own pixels
+(`scripts/page_png.py:1-22`). Flags: `--pages`, `--sections`, `--frames` (default `a4,phone`),
+`--out`, `--no-cache` (compose into a throwaway directory), `--cache`, `--port`,
+`--allow-missing-pictures` (`scripts/page_png.py:242-266`).
+
+A picture that did not draw is **counted, named and printed**, and the run exits non-zero unless the
+caller tolerates it: `pictures N/N drawn` is the page's own authority
+(`scripts/page_png.py:341-352`; `scripts/edition_reel/pictures.mjs:88-96`). A CSS mask is not in that
+count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+
+### The reel
+
+```bash
+make reel-warm          # the network tier
+make reel               # the offline tier
+make reel-serve         # open the latest reel
+```
+
+`warm` is the explicit network command; `run` is offline and never fetches. Two tiers exist so a
+review never depends on the network (`scripts/edition_reel/reel.py:1-6`). `run` writes to
+`harness-local/evidence/edition-reel/latest` by default.
+
+### The edition route and the plan API
+
+The product route loads the edition, the reader's prefs and — when a compose failed — the reason it
+failed (`frontend/src/routes/papers/[slug]/editions/[number]/+page.server.ts`). A curated edition
+carries only a `planUrl`; the plan itself is fetched after the reader mounts, from
+`/api/editions/<id>/plan/a4`, which asks the internal API as the signed-in reader and returns the plan
+gzipped (`frontend/src/lib/server/editions.ts:164`;
+`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). The reader then asks for `phone`
+instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:831`).
+
+The stored plan is served **as written**; the writer's contract gates what is stored, not what the
+reader may read (`backend/app/api/v1/editions.py:460-489`).
+
+## Corpus day resolution: the trap
+
+A day can be named by a corpus name (`live-2026-11-16`) or by a bare date (`2026-11-30`), and the two
+resolvers are not the same:
+
+- `page_png.py` looks a name up in `real`, `refetched`, `measured`, `nightly`, **in that order**, then
+  matches a date against `day-<date>` and `*-<date>*` in every directory. Exactly one match wins; two
+  matches is an error that lists them, never a guess (`scripts/page_png.py:53,77-101`).
+- `reel.py` reads only `day-*.json`, takes each file's **stem**, and a `--days` entry must equal that
+  stem exactly. A hashed night is `day-2026-12-02@9d0c627befb1` — the date alone will not match
+  (`scripts/edition_reel/reel.py:60-79`).
+
+Consequences: a bare date that exists in both `measured` and `nightly` resolves to **measured** in
+`page_png.py`; and a date argument copied from a `page_png` run may silently name no day in `reel.py`.
+Print the resolved name — both tools print it — before comparing two runs.
+
+## The tests that keep the engine extensible
+
+Two test names are a **land gate**, not a style preference. When a lane changes the engine's forms,
+style or contracts, `harness-local/agent-workflow/land.sh` reads the added test names and refuses
+unless one contains `knob` and one matches `second_(consumer|desk|source)` or `another_(desk|source)`
+(`harness-local/agent-workflow/land.sh:46-55`). A byte-identical refactor or a pure bug fix may pass
+with `EXT_WAIVER="<reason>"`, and the reason is logged.
+
+- **The knob test.** Change only data (one style row), and assert the composed paper changes. It is the
+  falsifier for "choices are data": if the paper does not move, the value is still a constant in code.
+  Examples: `backend/tests/test_curated_page_compositions.py:74`
+  (`test_knob_a_desk_row_chooses_its_page_composition`), `backend/tests/test_shot_consumers.py:68`
+  (`test_knob_shot_preference_changes_the_crop`).
+- **The second-consumer test.** Another desk or source uses the same mechanism with data only, and the
+  paper still composes. It is the falsifier for "the mechanism is general": if the second consumer needs
+  code, the mechanism is a one-desk branch with a name.
+
+Both are cheap to write and expensive to skip: they are the difference between a style system and a
+pile of special cases. A lane that cannot honestly write one states the waiver; inventing a test to
+satisfy the grep hides a hardcoded path.
+
+## Extending the engine without code
+
+The rule: a new desk, form, block, number or word is a **row**, not a branch.
+
+| You want | Where the row goes | Then prove it |
+|---|---|---|
+| A new desk, or a desk's page compositions | `backend/app/curated/styles/magazine/desks.json` (`DeskRecord`, `DeskComposition`) | A knob test on that row, a second-consumer test on another desk, and a `page_png` shot. |
+| A new form for a route | `forms.json` (route, rungs, predicates), `blocks.json` (the blocks it draws), `effects.json` if it needs a new look | The same three, plus a fit refusal when the form does not fit. |
+| A new house value | `tokens.json` (colour, grid, type role, floor, spacing) | The reference resolves; a missing reference raises with its path. |
+| A new picture treatment | `rules.json` / the picture contract's rows | The knob test moves the printed crop or tone. |
+
+[`style-authoring.md`](style-authoring.md) has four worked examples and the error each mistake prints.
+The contracts that gate a style are in `backend/app/curated/contracts/` (the `Style` model, `rules.py`,
+`form_route.py`, `form_recipe.py`, `effect_recipe.py`, `desk_records.py`).
+
+## What "green" means here
+
+`make verify-fast` runs ruff, pyrefly, import-linter, the backend and harness fast tests and
+svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `make verify-docs` runs
+the harness seam check, `scrub` and the harness tests (`Makefile:49-52,67-78,104-107`). CI runs the
+Playwright `@smoke` subset, so the full local suite is not covered by that job.
+
+On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the
+same 19 reproduce at `HEAD` in a clean worktree); the seam check and the 169 harness tests pass. Read
+the finding before assuming your diff made it.
+
+The suite is not all green on this tip. The known red tests, with node ids and the reason each is
+expected, are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do
+not treat a red there as your regression, and do not fix it in a lane that does not own it.

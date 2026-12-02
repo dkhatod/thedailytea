@@ -141,6 +141,17 @@ quality on the real paper (cover A, the atelier), News pages as compositions aft
 YouTube's feature choice and wall, and failing tests and visible defects to zero. Next: the cover family on the real paper,
 the Listening desk, the Local agenda, then the Edition 1 run.
 
+## The engine as built
+
+These three document what the code does on this tip, not what it should do. Read them before you
+change a stage, run a night, or plan work on a gap.
+
+| File | What it is |
+|---|---|
+| [`composition-engine.md`](composition-engine.md) | The curated engine as built: every stage in order and what it decides, the writer's contract against what the reader trusts, the style system as data, the `PagePlan`, and where the reader draws it. |
+| [`composition-engine-operating.md`](composition-engine-operating.md) | Operating the engine: the commands a person runs and what each proves, the corpus day-resolution trap, and the `*knob*`/`*second_consumer*` tests that keep a form extensible. |
+| [`composition-engine-gaps.md`](composition-engine-gaps.md) | The verified extensibility gaps with their symptom, code location and seam, what is deliberately not in the engine, and the red tests on this tip. |
+
 ## Read in this order
 
 The first four explain the system. The rest are reference.

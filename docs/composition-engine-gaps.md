@@ -1,0 +1,207 @@
+# Composition engine: the extensibility gaps, verified
+
+| | |
+|---|---|
+| **Status** | Current (2 December 2026). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
+| **Audience** | The owner, the manager, and any contributor who is about to add a desk, a form or a number. |
+| **Source of truth for** | Where the engine is not yet data-driven or not yet correct; the seam each gap should become; what is deliberately not in the engine; the red tests on this tip. |
+
+This file owns the engine's seams. The drawing vocabulary's own unshot moves are a different list
+([`drawing-vocabulary.md`](drawing-vocabulary.md) G1–G23b); the pipeline those seams sit in is
+[`composition-engine.md`](composition-engine.md).
+
+How to read a row: **Symptom** is what a reader or a lane sees; **Location** is the code that causes
+it; **Seam** is what the fix should become (a row, a contract field, a negotiation), not a patch.
+A row with no code location was not confirmed and is not here.
+
+## The register
+
+### GAP-01 · Print-once ownership is not landed
+
+**Symptom.** On the real 2 December A4 plan the critic's `once` rule reports **8 rows**: 6 items print
+as a feature and again as a row on More; one aggregate row says the editorial plan promised 79 items
+that no page prints; one says 27 printed items are not in the editorial plan
+(`harness-local/cache/compose/*/day-2026-12-02@9d0c627befb1.json` → `critic.frames.a4.by_rule.once = 8`,
+rows in `critic.findings` with codes `once.twice`, `once.missing`, `once.foreign`). The same six
+duplicates are on the phone frame.
+
+**Location.** The rule is `backend/app/curated/critic/rules/membership.py:39`. The duplicate is made by
+two decisions that never meet: the More set is built from the ids the body printed
+(`flow/more_entries.py:105`, `printed_ids` at `:240`) while the accepted "From More" band on a cut
+story's last page (`flow/page_end.py:241`) prints a More entry on a body page. The only reservation in
+the engine is the cover's still, `flow/book.py:531` (`_cover_claim`); nothing owns an **item** across
+pages.
+
+**Seam.** One reservation ledger (a one-placer): an item, once placed, is refused to every later
+placer, and the refusal is a `once.*` reason the colophon can print. **That mechanism is not in the
+engine on this tip** — no branch of it exists — so the `once` rule is a report, not a law. To reproduce:
+compose the night (`make reel ARGS="--days day-2026-12-02@9d0c627befb1"`) and read `critic` in its
+bundle.
+
+### GAP-02 · The contents prints the cover's "Also today" cast
+
+**Symptom.** The cover and the contents both print the same cast rows under the same label. A reader
+meets every one of those items twice before page 2.
+
+**Location.** `flow/furniture/contents_extras.py:41-51` builds the contents' band from
+`cover_cast_rows(...)`, the cover's own cast function; the cover prints the same rows and label at
+`flow/furniture/cover.py:210-215`. The two labels are two word rows with one value
+(`styles/magazine/words.json:188-189`).
+
+**Seam.** One front owns the cast. The contents' band is either removed (the corrected state a base
+that lacks it is already in) or it prints only what the cover did not, and a test holds the two fronts
+to it.
+
+### GAP-03 · A story's pictures are hoisted into a plate, and one picture names no item
+
+**Symptom.** On the real 1 December A4 plan, page 6 prints a story's three pictures in one band at the
+top of the page (`group_id: exhibit:story`, all at `y_px 227`), not at their authored positions in the
+body. A fourth picture on the same page (`group_id: card`, `y_px 665`) names the picture's owner
+(`picture_item_id`) but no `item_id`
+(`harness-local/cache/compose/*/day-2026-12-01.json`, frame `a4`, page 6).
+
+**Location.** The story plate is deliberate (`flow/exhibit.py:1-25`: a featured story "when at least
+three of its own pictures are still undrawn"); suites are staged by `flow/section_exhibits.py:22`. The
+owner-less picture is a plan-level inconsistency: `item_id` and `picture_item_id` are separate fields
+(`contracts/page_plan.py:232,284`), and a picture may state only the second.
+
+**Seam.** The exhibit should be a **page shape the plan asks for** (a row the section's route names),
+so a News read can keep its author's order and refuse the plate; and every picture primitive should
+state the item it belongs to, with the picture's own owner as a second field or the same one. The
+address half of the invariant is clean: the `src` is one of the owner's stated addresses.
+
+### GAP-04 · Two taste numbers are code constants
+
+**Symptom.** The style system claims every number a designer would tune is a row. Two are not.
+
+- **The contact sheet's row floor.** `ROW_FLOOR_SHARE = 0.62` is a Python constant
+  (`flow/sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
+  `contracts/desk_records.py:111` `size_floor` defaults to 0.62 and the shipped Watching wall row sets
+  `0.4` (`styles/magazine/desks.json:546`). A designer cannot move the row floor without a code change.
+- **The reader's frame breakpoint.** `width < 700` chooses `phone`, else `a4`, as a literal in
+  `frontend/src/lib/reader/state.svelte.ts:831`. A device that is 699 px wide gets a different paper
+  than one 701 px wide, and no row states why.
+
+**Seam.** A `sheet` row in the style (the share, with its reason), and a frame rule the style declares
+(`frames[].min_width_px`) so the reader's split is data like every other frame value.
+
+### GAP-05 · A mask that fails to load is silent
+
+**Symptom.** A cut-out plate that does not arrive draws the picture **uncut**, with no reason, and the
+shoot's picture count still says "N/N pictures drawn" because a CSS mask is not a picture.
+
+**Location.** `frontend/src/lib/curated/drawing.ts:54-59`: when the resolved reference is null the
+style contributes nothing, on purpose ("the picture prints uncut rather than masked by a url nobody
+serves"), but nothing records that it happened. `frontend/src/lib/curated/picture-src.ts:41-49`
+returns null for an absolute or owner-less reference. The tally counts only `type === "picture"` with
+an `http(s)` `src` (`scripts/edition_reel/pictures.mjs:65-80`). The composer's only clip refusal is
+**too small**, `clip.mask_too_small` (`flow/draw.py:225-232`); there is no `clip.unavailable` anywhere.
+
+**Seam.** One reason, `clip.unavailable`, stated when a stated mask cannot be drawn (the reader can
+detect the failed image load), and a tally that counts a stated mask as a picture that must draw. A
+page that lost its cut-out is then a page that says so.
+
+### GAP-06 · The crop law keeps the break-out design-only, and the fill experiment is closed
+
+**Symptom.** A hero crop that would cut a subject is refused, so the manga break-out — a figure that
+breaks its frame, recorded as a form whose capability is missing (ADR-0114) — is designed and never
+printed. A lower sheet floor (**0.25**) was tried as a candidate and **closed**: it buys fill by
+shrinking screens, and the judge did not prefer the page. The shipped Watching wall floor is **0.4**
+(`styles/magazine/desks.json:546`). No record of the 0.25 experiment ships in `docs/`.
+
+**Location.** `contracts/picture_crop_rules.py:65`: `keep_share = 0.99`, the measure's own rounding
+(`facts.picture_keeps.KEPT_MIN`), so any crop that removes a subject pixel is an amputation and is
+refused (`contracts/shots.py:197-210`). The mask/cut-out vocabulary is built
+(`contracts/page_draw.py:160-200`, ADR-0122) and delivered (`services/cutouts.py`, ADR-0125), but **no
+shipping style block draws a mask or a cut-out clip**: `grep -c 'mask\|cutout'
+backend/app/curated/styles/magazine/blocks.json` is 0. [ADR-0114](adr/0114-a-count-band-holds-several-forms.md)
+§Consequences already says such forms "stay in the style with unmet needs".
+
+**Seam.** A mask that holds print size (the foundation the break-out needs), then the break-out as a
+form row with its needs stated. The 0.25 experiment has **no ADR and no shipped record**; the 0.4 row
+is the state of the art on this tip.
+
+### GAP-07 · The feature slot has no duration floor, and the art scores are code
+
+**Symptom.** Nothing in the feature path measures a video's duration. `enough_to_read` returns `True`
+for any item that is not an article, so a two-minute short passes the feature gate the same way a
+forty-minute video does, and the five item signals never weigh the minutes a video costs.
+
+**Location.** `editor/modes.py:70-80` (`enough_to_read`) measures **reading only**: a video or a track
+returns `True` by design, because "a video or a track keeps its notice: its length is watching time".
+Combined with `can_feature` (`editor/modes.py:110`), a video shorter than the paper's own preview is
+admitted to the feature pool. The art and lead numbers are still code too: `POSTER_MARGIN`,
+`PLATE_ASPECT`, `DENSE_SECTION_ITEMS`, `TEXT_RUN_WORDS` at `editor/direction.py:51-65`, and the signal
+weights' **prices** are rows (`styles/magazine/bid_terms.json`) while their measurements are code.
+
+**Seam.** A duration signal as a priced row (the bid-term shape already exists), and a per-kind feature
+floor as a style row, so "a feature is worth the minutes it costs" is data. The poster margin belongs
+in the art rows.
+
+Correction to a common claim: **scoring rows are landed** for the five item signals
+(`bid_terms.json`); what is missing is a duration measure and a per-kind floor, not the row mechanism.
+
+### GAP-08 · The colophon prints generated SVG as a picture with no owner
+
+**Symptom.** The colophon draws two generated pictures — the ink strip and the desk chart — as
+`picture` primitives whose `src` is a `data:image/svg+xml` string and whose owner is absent. The
+invariant test that every picture names the item whose picture it is therefore cannot pass.
+
+**Location.** `flow/furniture/colophon.py:392-405` (the inks strip) and `:431-459` (the desk chart)
+build the `Primitive(type="picture", role="ground", src="data:image/svg+xml,…")`.
+`backend/tests/test_curated_real_pictures.py:136`
+(`test_every_picture_names_the_item_whose_picture_it_is`) asserts an owner for **every** picture on
+every real night.
+
+**Seam.** A generated chart is a **shape series** (ADR-0119 amendment 01), not a picture; or the
+contract states a third owner kind (`generated`) and the invariant learns it. Either way the test must
+be able to pass, because a permanent red is not an invariant.
+
+### GAP-09 · Known red tests on this tip
+
+Read them; do not fix them in a lane that does not own them. Each was run on this tip
+(`uv run pytest <node> -q`, 2 December 2026):
+
+| Node id | What it says when it fails | Why it is expected |
+|---|---|---|
+| `backend/tests/test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | `assert refused` is empty on both frames: no `fit.shape_refused` reaches the plan | The test asks for the refusal's record. Whether the diptych now fits, or the fallback stops stating why, is **not proved** by this lane |
+| `backend/tests/test_curated_release_page_land.py::test_a_counted_minute_never_prints_as_an_anime_runtime` | `assert '29 min' in []`: the continuation returns no lines for the plan | It asks that a stated 29-minute runtime prints; the plan it builds returns no lines. Why is **not proved** here |
+| `backend/tests/test_curated_pairing_reading_page.py::test_a_reading_page_prints_no_other_story` | A reading page carries another story's words | Consistent with the accepted "From More" band landing on a reading page (GAP-01); the ruling that accepts it is not in `docs/` |
+| `backend/tests/test_curated_pairing_reading_page.py::test_more_does_not_repeat_an_item_an_earlier_page_printed` | `More repeats a printed item` on `live-2026-11-16` and `day-2026-11-30`, both frames | Same: the band is accepted, the assertion predates it |
+| `backend/tests/test_curated_page_compositions.py::test_only_the_composed_desk_s_pages_move` | 41 pages of two refetched nights moved: cover, contents and other desks, not only the composed desk | The oracle is a byte baseline; it needs the accepted changes re-baselined, or the isolation it names is broken |
+
+### GAP-10 · A day resolves differently in the two scripts
+
+**Symptom.** A bare date and a full stem are not interchangeable. `page_png.py` resolves a bare date to
+exactly one file (`real`, `refetched`, `measured`, `nightly`, in that order, then a substring match);
+`reel.py` reads only `day-*.json` stems and needs the full stem, hash included
+(`day-2026-12-02@9d0c627befb1`).
+
+**Location.** `scripts/page_png.py:53,77-101`; `scripts/edition_reel/reel.py:60-79`.
+
+**Seam.** One resolver in `scripts/edition_reel/compose_days.py`, used by both, that returns the
+resolved day **and** the way it was named. Doctrine and the command examples are in
+[`composition-engine-operating.md`](composition-engine-operating.md#corpus-day-resolution-the-trap).
+
+## Deliberately not in the engine yet
+
+These are not defects found by accident; they are the state the owner and the lanes already stated.
+Do not read a document that omits them as claiming they exist.
+
+- **A reservation ledger / one-placer.** Not in the engine (GAP-01). It reserves one picture address
+  (the cover's still) and no item.
+- **An item scoring model.** The five signals score a cut with prices as rows; a model that replaces
+  the rule is design only (`editor/__init__.py:1-10`, design §7.3).
+- **The body picture-set redesign.** A featured story's pictures still become one plate (GAP-03).
+- **A mask that holds print size.** The break-out waits for it (GAP-06).
+- **Debloat of `backend/app/composition/`.** The old pipeline still has live callers for legacy
+  editions. It is not dead; [`composition.md`](composition.md) covers it and is marked partly expired.
+
+## What this file cannot tell you
+
+- The record for the sheet-floor experiment (0.25 closed, 0.4 shipping, GAP-06) is **not in
+  `docs/adr/`**. If that decision must bind future work, it needs an ADR; this file does not invent one.
+- The `once` counts are a snapshot of one real night. They will move as the lanes land; re-read
+  `critic.frames.a4.by_rule.once` rather than quoting this file's number later.
+- The known-red list is the set this lane measured. A full-suite inventory lives in the integration
+  health run, not here.
