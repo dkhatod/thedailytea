@@ -181,7 +181,22 @@ def test_author_divider_outranks_a_subhead() -> None:
 
 
 def test_build_states_scored_breaks_with_real_reasons() -> None:
-    long = " ".join(f"word{i}" for i in range(79)) + "."
+    long = " ".join(
+        [
+            "The committee met on Tuesday evening to weigh the harbour proposal, and the room "
+            "filled with neighbours who had read the plan in the paper and come to say what "
+            "they thought of it.",
+            "Half of them spoke about the ferries, the timetables and the long wait at the pier "
+            "on a wet morning, which nobody on the panel had costed.",
+            "The chair answered that the budget allows for one berth this year and that a "
+            "second would need a decision from the county, which sits again in March.",
+            "Outside, the tide was coming in over the slipway, and the last speaker said the "
+            "water will settle the argument before any of them do.",
+        ]
+    )
+    # A synthetic `word0 word1 …` fixture is not neutral: `facts/body_text.py` strips a digit
+    # welded to a lower-case word (`Pump1`), so ten numbered placeholders collapse into one
+    # repeated token and the whole body reads as the page's furniture (gate 23).
     facts = build_facts(
         version(
             [
