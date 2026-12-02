@@ -15,7 +15,6 @@ from app.curated.contracts.style import Frame
 
 from .blocks import Part
 from .columns import Item
-from .draw import Drawn
 from .errors import FlowError
 from .pick_and_crop import shot_fit
 
