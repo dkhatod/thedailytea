@@ -422,12 +422,20 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     assert right.x_px > left.x_px
 
 
-def _pair_with_a_premiere(episodes: tuple[int, int], style: Any = None) -> Any:
-    """Two shows, each its own franchise, at the episodes the caller states."""
+def _pair_with_a_premiere(
+    episodes: tuple[int, int], style: Any = None, titles: Any = None
+) -> Any:
+    """Two shows, each its own franchise, at the episodes the caller states.
+
+    `titles` is the source's own title record, when the caller states one: the Anime diptych's
+    spine prints only when `titles.native` exists (D128 Q1).
+    """
+    extra = {"titles": titles} if titles is not None else {}
     rows = tuple(
         Entry(
             entry_id=f"anilist:{195516 + index}:{episode:02d}",
             series=f"Show {index + 1}",
+            **extra,
             series_id=f"anilist:{195516 + index}",
             episode=episode,
             of=12,
@@ -489,6 +497,52 @@ def test_a_premiere_night_prints_the_diptych_and_states_the_fact_that_did_not_se
     }
     widths = _plate_widths(premiere)
     assert len(widths) == 2 and widths[0] == widths[1], widths
+
+
+def test_an_absent_native_title_collapses_the_spines_strip() -> None:
+    """A spine with no words leaves no strip: the whole poster prints, and the page says so.
+
+    The diptych drew a 44 px scrim under the source's own title; on 30 Nov the fact is empty
+    (`titles.native`), so the strip printed dark and blank (owner ruling D128 Q1). The plate
+    now states which layer it uses: the spine and its scrim when the title exists, the whole
+    poster when it does not, with `anime.native_absent` on the page.
+    """
+    plans = _pair_with_a_premiere((9, 9))
+    primitives = next(
+        page.primitives
+        for page in plans.page_plans["a4"].pages
+        if any(one.type == "picture" and one.role == "ground" for one in page.primitives)
+    )
+    pictures = [one for one in primitives if one.type == "picture" and one.role == "ground"]
+    assert len(pictures) == 2, f"the diptych printed {len(pictures)} plates"
+    # `plane_art` is the ground treatment that carries no strip and still allows the poster
+    # its 1.6x width (`rules.json` picture_tolerances); `scrim` would draw the empty band.
+    treatments = {one.picture_scale.treatment for one in pictures if one.picture_scale}
+    assert treatments == {"plane_art"}, f"a blank strip still prints: {treatments}"
+    codes = [reason.code for reason in plans.page_plans["a4"].findings]
+    assert codes.count("anime.native_absent") == 2, codes
+
+
+def test_a_stated_native_title_keeps_the_spine_and_its_scrim() -> None:
+    """The other half of the rule: a title the source states keeps its strip and its type."""
+    from app.curated.contracts.facts import EntryTitles
+
+    plans = _pair_with_a_premiere((9, 9), titles=EntryTitles(native="薬屋のひとりごと"))
+    primitives = next(
+        page.primitives
+        for page in plans.page_plans["a4"].pages
+        if any(one.type == "picture" and one.role == "ground" for one in page.primitives)
+    )
+    treatments = {
+        one.picture_scale.treatment
+        for one in primitives
+        if one.type == "picture" and one.role == "ground" and one.picture_scale
+    }
+    assert treatments == {"scrim"}, treatments
+    words = " ".join(line.text for one in primitives for line in (one.lines or ())).replace(" ", "")
+    assert "薬屋" in words, f"the spine's own words did not print: {words[:120]}"
+    codes = [reason.code for reason in plans.page_plans["a4"].findings]
+    assert "anime.native_absent" not in codes, codes
 
 
 def test_a_rung_that_states_a_rule_still_earns_that_shape() -> None:

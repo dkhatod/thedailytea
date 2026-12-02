@@ -4039,6 +4039,49 @@
                                   "writing_mode": "vertical",
                                   "group": "subject:{entry}:spine"
                                 }
+                              ],
+                              "requires": [
+                                {
+                                  "path": "entry.native",
+                                  "op": "present"
+                                }
+                              ],
+                              "states": "anime.native_absent"
+                            },
+                            {
+                              "type": "layer",
+                              "source": "entry.picture",
+                              "align_anchor": "start",
+                              "pad_px": {
+                                "a4": [
+                                  18,
+                                  12,
+                                  0,
+                                  0
+                                ],
+                                "phone": [
+                                  10,
+                                  7,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "picture",
+                                  "picture_role": "ground",
+                                  "picture_fit": "width",
+                                  "picture_anchor": "top",
+                                  "scale_step": 0,
+                                  "group": "franchise:{entry}",
+                                  "picture_treatment": "plane_art"
+                                }
+                              ],
+                              "requires": [
+                                {
+                                  "path": "entry.native",
+                                  "op": "absent"
+                                }
                               ]
                             }
                           ]
@@ -4090,7 +4133,51 @@
                                   "group": "subject:{entry}:spine"
                                 }
                               ],
-                              "entry": 1
+                              "entry": 1,
+                              "requires": [
+                                {
+                                  "path": "entry.native",
+                                  "op": "present"
+                                }
+                              ],
+                              "states": "anime.native_absent"
+                            },
+                            {
+                              "type": "layer",
+                              "source": "entry.picture",
+                              "align_anchor": "start",
+                              "pad_px": {
+                                "a4": [
+                                  18,
+                                  12,
+                                  0,
+                                  0
+                                ],
+                                "phone": [
+                                  10,
+                                  7,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "picture",
+                                  "picture_role": "ground",
+                                  "picture_fit": "width",
+                                  "picture_anchor": "top",
+                                  "scale_step": 0,
+                                  "group": "franchise:{entry}",
+                                  "picture_treatment": "plane_art"
+                                }
+                              ],
+                              "entry": 1,
+                              "requires": [
+                                {
+                                  "path": "entry.native",
+                                  "op": "absent"
+                                }
+                              ]
                             }
                           ],
                           "entry": 1

@@ -242,6 +242,15 @@ class Primitive(CuratedModel):
     max_rows: int | None = Field(default=None, ge=1)
     #: Who may fill this part, in the one rule language a form route already speaks.
     requires: tuple[FormPredicate, ...] = ()
+    states: str | None = Field(
+        default=None,
+        pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$",
+        description=(
+            "The reason code this node states when its `requires` rules leave it out: a shape "
+            "says what it did not print in its own words (`anime.native_absent`), not only the "
+            "generic cell fact. None states the generic `fact.cell.absent`."
+        ),
+    )
     #: The inset its children stand at, in CSS order (top, right, bottom, left): a page's
     #: margin inside its row, or an overlay's stack inset from the plate it stands on.
     #: A frame cell (`{"a4": (...), "phone": (...)}`) states a margin per frame, the way a

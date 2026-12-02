@@ -39,7 +39,7 @@ def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -
             findings.append(
                 Reason(
                     kind="facts",
-                    code="fact.cell.absent",
+                    code=node.states or "fact.cell.absent",
                     params={
                         "cell": str(node.id or node.style or node.type),
                         "path": predicate.path,
