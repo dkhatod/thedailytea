@@ -6,22 +6,50 @@
  * three widths). Furniture art names no item, so it keeps its raw url: only a reader's own
  * pictures are proxied.
  */
-import type { PictureMode } from './picture-mode';
-import type { Primitive } from './page-plan';
+import type { PictureMode } from "./picture-mode";
+import type { Primitive } from "./page-plan";
 
 const RETINA = 2;
 
-export function pictureSrc(primitive: Primitive, mode: PictureMode = 'proxy'): string | null {
-	const raw = primitive.src ?? null;
-	if (!raw) return null;
-	// A surface with no reader session (the review station) draws the url as it stands: a proxy
-	// url there is a 401 and an empty box.
-	if (mode === 'raw') return raw;
-	// A furniture picture (cover list, notice still, pairing still) names the item whose picture
-	// it prints; a story's own picture names itself (ADR-0090 §5).
-	const owner = primitive.picture_item_id ?? primitive.item_id;
-	if (!owner) return raw;
-	const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
-	const item = encodeURIComponent(owner);
-	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
+export function pictureSrc(
+  primitive: Primitive,
+  mode: PictureMode = "proxy",
+): string | null {
+  const raw = primitive.src ?? null;
+  if (!raw) return null;
+  // A surface with no reader session (the review station) draws the url as it stands: a proxy
+  // url there is a 401 and an empty box.
+  if (mode === "raw") return raw;
+  // A furniture picture (cover list, notice still, pairing still) names the item whose picture
+  // it prints; a story's own picture names itself (ADR-0090 §5).
+  const owner = primitive.picture_item_id ?? primitive.item_id;
+  if (!owner) return raw;
+  const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
+  const item = encodeURIComponent(owner);
+  return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
+}
+
+/**
+ * Where a picture's matte cut-out is drawn from (ADR-0125).
+ *
+ * The plan states the derived store's own reference (`/cutouts/<digest>.webp`). In the reader that
+ * reference goes through the same-origin cut-out route, scoped to the item whose picture it is: a
+ * digest is a hash of public bytes, so the server — not the plan — decides whether this reader may
+ * have the plate. An absolute `https://` cut-out is NOT proxied (a third host would learn the
+ * reader's address and nothing proves the file is theirs), and a reference with no owning item is
+ * not drawn: the picture prints uncut, which the critic and the colophon can state. The review
+ * station keeps `raw` mode, where the reference is drawn as it stands — a diagnostic, not a reader
+ * path.
+ */
+export function cutoutSrc(
+  primitive: Primitive,
+  mode: PictureMode = "proxy",
+): string | null {
+  const raw = primitive.clip?.cutout_src ?? null;
+  if (!raw) return null;
+  if (mode === "raw") return raw;
+  if (!raw.startsWith("/cutouts/")) return null;
+  const owner = primitive.picture_item_id ?? primitive.item_id;
+  if (!owner) return null;
+  return `/api/cutouts/${encodeURIComponent(owner)}?url=${encodeURIComponent(raw)}`;
 }
