@@ -62,6 +62,11 @@ TOOLS = Path(
 #: The plate's format. Lossless: a lossy alpha would fray every hair the model found.
 PLATE_FORMAT = "WEBP"
 
+#: The fact's own shape, in the key: a vocabulary change (FD1's `kind` set is `portrait|object|
+#: general`, not the material's `photo|anime`) must re-measure a plate instead of serving the old
+#: words under the same digest. Bump when the stored fact's fields or their values move.
+FACTS_VERSION = "2"
+
 
 @dataclass(frozen=True)
 class MatteRow:
@@ -216,7 +221,9 @@ def digest(model: str, body: bytes) -> str:
     A model change re-measures loudly (NR1c): a new row states a new model name, so the key moves
     and the next run re-cuts the picture instead of serving an offer that is no longer true.
     """
-    return hashlib.sha256(model.encode() + b"\0" + hashlib.sha256(body).digest()).hexdigest()
+    return hashlib.sha256(
+        model.encode() + b"\0" + FACTS_VERSION.encode() + b"\0" + hashlib.sha256(body).digest()
+    ).hexdigest()
 
 
 @dataclass(frozen=True)

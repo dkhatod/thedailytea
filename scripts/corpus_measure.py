@@ -98,10 +98,12 @@ async def measure_day(
     spent_requests = 0
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-        # One budget for the whole night, not one per source: the ceilings a row states are a
-        # night's candles and megabytes, and a per-source budget would spend them per source.
-        passes = DecodePasses(SubjectBudget(max_enlarged=2 if enlarge else 0), MatteBudget())
+        # One budget per source run, exactly as `services/ingest.py` makes it: a source's leads are
+        # what a run may cut, and the night's cost is the sum of the runs (printed and returned).
+        night_mattes = 0
+        night_seconds = 0.0
         for (name, plugin), batch in sorted(groups(items).items()):
+            passes = DecodePasses(SubjectBudget(max_enlarged=2 if enlarge else 0), MatteBudget())
             headers = HeaderBudget(_headers_from(client))
             desk = QualityBudget(_whole_from(client))
             for item in batch:
@@ -113,18 +115,23 @@ async def measure_day(
                 )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads
+            night_mattes += passes.matte.made
+            night_seconds += passes.matte.seconds
             print(
                 f"  {name} / {plugin}: {len(batch)} items | "
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
                 f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {passes.subject.reads} "
                 f"| cut-outs {passes.matte.made} ({passes.matte.seconds:.0f} s)"
             )
+        print(f"  NIGHT: {night_mattes} cut-outs, {night_seconds:.0f} s of matting")
     if spent_requests > max_requests:
         raise Budget(f"{spent_requests} requests passed the run's ceiling of {max_requests}")
     stats = {
         "requests": spent_requests,
         "seconds": round(time.monotonic() - started, 1),
         "items": len(items),
+        "cut_outs": night_mattes,
+        "matting_seconds": round(night_seconds, 1),
     }
     day["overlay"] = {
         "note": (
