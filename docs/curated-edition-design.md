@@ -920,6 +920,19 @@ list above after the first real mornings. Where they differ, they win.
   - *Scope.* The engine perfects the current sources (news and long reads, local events, anime,
     YouTube) before new ones; Spotify follows when its plugin exists. TV series, films and sport
     fixtures are later sources, and the composition must accept them as data when they come.
+  - *The evening of 1 December (owner).* Edition 1 comes first and its scope is fixed
+    (`curated-edition-implementation-plan.md` §0); YouTube and the Local agenda print in it even
+    when plain. News is one structure per page and a different shape across pages; the v7 read is
+    the target for a picture-led feature, not a template. Foundations come before features: a
+    picture's colour, its treatment and a page's rhythm are shared by every desk (ADR-0113); a
+    count band holds several candidate forms, so a night of one to twelve shows always has a page
+    that fits (ADR-0114); a crop is a shot the picture offers, and the upscaler serves every desk
+    (ADR-0116). The owner liked Anime forms A1, A4, A5, A7 and A8 (not A2); they are built after
+    Edition 1. A title repeated inside a cover picture is accepted until the paper can read the
+    words in a picture. The owner welcomes libraries, models and sources that serve the art: a
+    model enters only after it beats the current one on the paper's own pictures, and an anime
+    art source keyed by the AniList id (logos, transparent character art, key art, episode stills)
+    is the first source after Edition 1.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
