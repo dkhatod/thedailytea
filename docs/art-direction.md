@@ -298,7 +298,8 @@ NOT, and the owner's mark wins.
 | A treatment is earned | treatments as style rows over picture facts (ADR-0113) | the chosen treatment's reason |
 | Pages differ | a shape signature per page (ADR-0113) | `rhythm.repeat` |
 | A night chooses its form | candidate forms per count band (ADR-0114) | `form.chosen`, `form.needs_unmet`, `form.recent` |
-| A crop is a shot | the shot list a picture offers (ADR-0116) | `crop.subject`, `crop.subject_untrusted`, `crop.fit_whole` |
+| A crop is a shot | the shot list a picture offers (ADR-0116) | `crop.subject`, `crop.subject_untrusted`, `crop.fit_whole`, `art.picture.whole_fit` (built: SC1, SC1b; the shot list itself is SH1) |
+| The edition holds | one check of the whole edition, last (ADR-0117) | `edition.folio_mismatch`, `edition.item_twice`, `edition.reading_page_foreign`, `edition.picture_missing`, `edition.dead_page`, `edition.glyph_overlap`, `edition.word_cut` |
 
 Every check above is one rule in `backend/app/curated/critic/art/`, run by the critic and
 stated as a structured reason. Its limits are style rows (`contracts/art.py`,

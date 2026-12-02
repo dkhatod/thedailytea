@@ -72,7 +72,7 @@ direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; all accepted by the owner on 1 December 2026), ADR-0100 (sections are records), ADR-0107 (one token
 sheet is the house style), ADR-0113 (a picture's colour, its treatment and a page's rhythm are shared
 foundations), ADR-0114 (a count band holds several forms), ADR-0115 (the front matter has one author),
-ADR-0116 (a crop is a shot the picture offers) and `extension-seams.md` (the reserved seams). When one of these
+ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last) and `extension-seams.md` (the reserved seams). When one of these
 and an older document disagree, these win.
 
 **Where the build stands (1 December 2026, night).** Landed since the afternoon: clean article text
@@ -87,6 +87,19 @@ engine. In progress for Edition 1: the accent drawn in ink and the News read, cr
 subject or print the picture whole, the Anime page on the phone and the cover's foot, then every
 failing test at zero (slow tests included). After Edition 1: the Anime form family, the shot list,
 an anime art source keyed by the AniList id, a model bake-off, and reading the words in a picture.
+
+**Where the build stands (1 December 2026, late night).** Landed since the evening: the article's accent
+drawn in ink (kicker, drop cap, pull-quote rule, end mark) with stale picture measurements made loud; a drop
+cap in its own three lines, sized from the face's capital height; a named colour searched in the story's own
+pictures; crops that keep a trusted subject, where a picture whose lettering is 10 % or more keeps its words
+(the subject stays whole at 3:2 for 3 227 of 4 864 pictures, from 2 410); the rule and the geometry for a
+picture that prints whole in its own rectangle; one command that draws any page of any night through the
+reader (`scripts/page_png.py`); a morning review that names every picture it could not fetch; the script
+tests in the fast gate; and failing tests down to 12, each owned by a running lane. In progress: the Anime
+diptych with its followers and the cover's foot, folios drawn from their place, a reading page that carries
+only its own article, link rows and inline code that no longer reach the page, and the whole-fit picture on
+the real nights' pages. Next: the edition's invariants in one place (ADR-0117), failing tests at zero, then
+the Edition 1 run.
 
 ## Read in this order
 

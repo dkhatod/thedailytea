@@ -933,6 +933,16 @@ list above after the first real mornings. Where they differ, they win.
     model enters only after it beats the current one on the paper's own pictures, and an anime
     art source keyed by the AniList id (logos, transparent character art, key art, episode stills)
     is the first source after Edition 1.
+  - *The night of 1 December (owner and art director).* An item prints once in the edition, and a
+    reading page prints only its own article; the stories a reading page no longer carries go to More
+    with a reason, unless another page printed them. The edition's length counts only the words printed
+    to read (no video time, not More). A preset's name is a reader setting and never prints as the
+    day's label. A page's number is drawn last, from its place. The nightly never withholds the paper:
+    a missing picture or a broken rule is named in the morning review, so no page is judged with an
+    unknown fault (ADR-0117). An opener that runs to the edge is a shot the picture offers (a wide band
+    that keeps its subject), never the whole picture forced to the page's width. A drop cap takes its
+    own lines and is sized from the face's capital height. A picture whose words are its subject
+    keeps its words: it prints whole, in its own rectangle, and the spare is stated as designed air.
 - **Every printed story is checked.** A story the editor prints in full shows at least its
   chosen cut; a page other than the paper's last is never more than 25% empty; a story prints
   once.
