@@ -371,6 +371,28 @@ def fill_last_page(
         primitives.extend(closing["coda"])  # type: ignore[arg-type]
         primitives.extend(closing["own"])  # type: ignore[arg-type]
         choice = choices.get(page.n)
+        if choice is None and not closing["own"]:  # type: ignore[index]
+            # No offer took this page: the coda moves into the calm field it leaves, centred,
+            # so the air is the page's rest and not a hole the reader cannot name.
+            mark = next(
+                (
+                    one
+                    for one in page.primitives
+                    if one.end_mark is not None and one.item_id == closing["story"]
+                ),
+                None,
+            )
+            field_top = (mark.y_px + mark.h_px) if mark is not None else top
+            primitives = [one for one in primitives if (one.group_id or "") != "tail"]
+            primitives.extend(
+                _calm_field(
+                    style,
+                    paper.printed_bodies[str(closing["story"])],
+                    frame,
+                    field_top,
+                    foot,
+                )
+            )
         if choice is not None:
             parts = [
                 part.model_copy(
@@ -434,6 +456,62 @@ def _coda_parts(style: Style, body: object, x_px: int, y_px: int, width: int) ->
             tone="ink",
             numbers=list(keyed.numbers),
         )
+    ]
+
+
+def _calm_field(
+    style: Style, body: object, frame: object, top_px: int, foot: int
+) -> list[Primitive]:
+    """The end mark and coda set in a stated calm field: a book's last page, centred optically.
+
+    A page that keeps more air than the floor is not left as a silent hole: its coda moves into
+    the field at the optical centre (a little above the middle), under a short centred rule, so
+    the white reads as the page's rest and not as a page that failed to fill (owner, D221/D224).
+    """
+    from .printed_body import label as cut_label
+
+    printed_number = getattr(body, "printed_number", None)
+    total_number = getattr(body, "total_number", None)
+    if printed_number is None or total_number is None:
+        return []
+    keyed = cut_label(style, "labels.body_cut.tail", printed_number, total_number)
+    if not keyed.text:
+        return []
+    type_row = style.types["meta"]
+    width = max(40, len(keyed.text) * 7)
+    field = max(0, foot - top_px)
+    mid = top_px + int(field * 0.42)
+    centre = int(getattr(frame, "width_px", 0) // 2)
+    cut = style.fonts[type_row.cut].metrics_id
+    return [
+        Primitive(
+            type="rule",
+            role="rule",
+            tone="soft",
+            x_px=centre - 60,
+            y_px=mid,
+            w_px=120,
+            h_px=1,
+            cut=cut,
+            size_px=1,
+            line_px=1,
+        ),
+        Primitive(
+            type="text",
+            role="credit",
+            x_px=centre - width // 2,
+            y_px=mid + 16,
+            w_px=width,
+            h_px=int(type_row.size_px) + 4,
+            cut=cut,
+            size_px=type_row.size_px,
+            line_px=int(type_row.size_px) + 4,
+            lines=[TextLine(text=keyed.text, width_px=width)],
+            item_id=getattr(body, "item_id", None),
+            group_id="tail",
+            tone="ink",
+            numbers=list(keyed.numbers),
+        ),
     ]
 
 

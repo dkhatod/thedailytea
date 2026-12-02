@@ -11,7 +11,7 @@ page but cannot be placed states `page_end.band_unplaced`.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.common import Reason
@@ -93,19 +93,20 @@ def choose_band(
     type_scale: TypeScale | None,
     used: frozenset[str] | set[str],
 ) -> tuple[BandChoice | None, list[Reason]]:
-    """Choose the form the hole and the material earn, in the family's preference order."""
+    """Choose the form that leaves this page the least air, at the least taste.
+
+    Every viable form is measured, not taken by a fixed order: a form that anchors to the foot
+    fills the page to the foot, while a card after the coda leaves the air under it, so the
+    measured page air decides first (owner, D224: no page gets worse). A form this edition
+    already printed carries a small penalty, so variety holds where the page's air is equal;
+    the family's preference breaks the last tie. A hard window or need still refuses a form
+    outright, and the reason names it.
+    """
     reasons: list[Reason] = []
+    best: tuple[float, BandChoice] | None = None
     candidates = sorted(shape.band_forms, key=lambda one: -one.preference)
-    # Variety is a preference, not a gate (ADR-0114's recency term): a form this edition
-    # printed is kept for the page that has no other form, so a tall hole is filled rather
-    # than left as air (the owner's no-empty-page rule outranks a repeated form).
-    repeats = [
-        form
-        for form in candidates
-        if form.name in used and _refusal(form, share, page_has_picture, set()) is None
-    ]
     for form in candidates:
-        cause = _refusal(form, share, page_has_picture, used)
+        cause = _refusal(form, share, page_has_picture, frozenset())
         if cause is not None:
             reasons.append(form_reason(story, page, share, form.name, cause, shape))
             continue
@@ -125,26 +126,18 @@ def choose_band(
         if band is None:
             reasons.append(form_reason(story, page, share, form.name, refusal, shape))
             continue
-        return band, reasons
-    for form in repeats:
-        band, refusal = _fitted(
-            style,
-            shape,
-            frame_id,
-            cuts,
-            facts,
-            ids,
-            form=form,
-            story=story,
-            width=width,
-            type_scale=type_scale,
-            hole_px=hole_px,
+        air = (
+            FOOT_AIR_PX / max(1, hole_px)
+            if band.anchor == "foot"
+            else max(0, hole_px - KICKER_AIR_PX - band.height_px) / max(1, hole_px)
         )
-        if band is None:
-            reasons.append(form_reason(story, page, share, form.name, refusal, shape))
-            continue
-        return band.model_copy(update={"cause": "chosen_repeat"}), reasons
-    return None, reasons
+        score = air + (0.03 if form.name in used else 0.0) - form.preference * 0.0001
+        if best is None or score < best[0]:
+            cause_name = "chosen_repeat" if form.name in used else "chosen"
+            best = (score, replace(band, cause=cause_name))
+    if best is None:
+        return None, reasons
+    return best[1], reasons
 
 
 def _fitted(
