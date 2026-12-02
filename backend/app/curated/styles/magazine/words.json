@@ -186,7 +186,6 @@
     "contents.order": "In reading order.",
     "cover.lone_label": "Only story today",
     "cover.also_today": "Also today",
-    "contents.also_today": "Also today",
     "contents.weights": "How the day is weighted",
     "room.heavy_day": "A busy day for {name}.",
     "room.lead": "{name} opens the paper.",

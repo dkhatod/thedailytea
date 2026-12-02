@@ -144,6 +144,70 @@ def test_every_held_item_gets_one_row_with_title_source_and_minutes() -> None:
         assert "min" in words
 
 
+def test_a_more_row_prints_no_preview_picture() -> None:
+    """The More list is a numbered column, not a gallery (owner, 2 December 2026).
+
+    A long item used to print its own still inside its row: a `mqdefault` video screenshot at
+    76x42 (52x29 below the large tier), which at 100 % is a burnt-in caption and a face ten
+    pixels high, and which only five of the day's 33 rows could even supply. The owner turned
+    that preview off: the row keeps its number, title and minutes, and the title takes the
+    column the picture reserved, so the list prints no empty box where a still used to be.
+    """
+    from app.curated.flow.furniture.more import more_pages
+    from app.curated.flow.more_entries import collect_more
+
+    pictured = facts("v1", kind="video", minutes=65, source="src2", picture=True)
+    short = facts("r1", minutes=2, source="src1")
+    plan = edit(edition(*[pictured, short], source_desks={"src1": "news", "src2": "watching"}))
+    by_id = {"v1": pictured, "r1": short}
+    spilled = {"desk.watching.spilled": _number("desk.watching.spilled", ("v1",))}
+    left = {"desk.news.left": _number("desk.news.left", ("r1",))}
+    entries = collect_more(
+        plan,
+        by_id,
+        Ledger(numbers={**left, **spilled}),
+        printed=frozenset(),
+        spilled=spilled,
+        style=STYLE,
+    )
+    assert set(entries.item_ids) == {"r1", "v1"}, entries.item_ids
+    for frame_id in ("a4", "phone"):
+        page = more_pages(STYLE, plan, by_id, entries, FRAMES[frame_id], CUTS)[0]
+        assert not [one for one in page.primitives if one.type == "picture"], frame_id
+        titles = {
+            item_id: next(
+                one
+                for one in page.primitives
+                if one.item_id == item_id
+                and one.lines
+                and planted in " ".join(line.text for line in one.lines)
+            )
+            for item_id, planted in (("v1", pictured.title), ("r1", short.title))
+        }
+        numbers = {
+            item_id: next(
+                one
+                for one in page.primitives
+                if one.item_id == item_id and one.lines and one.lines[0].text.strip().isdigit()
+            )
+            for item_id in ("v1", "r1")
+        }
+        for item_id, title in titles.items():
+            # The title starts just past its number, as an imageless row's does: the picture's
+            # column is reclaimed, never left as an empty box (a 52 or 76 px hole).
+            number = numbers[item_id]
+            assert number.x_px + number.w_px <= title.x_px <= number.x_px + number.w_px + 12, (
+                frame_id,
+                item_id,
+                number.x_px,
+                number.w_px,
+                title.x_px,
+            )
+        words = _words(page)
+        assert "65 min" in words, frame_id
+        assert pictured.title in words, frame_id
+
+
 def test_a_column_that_fills_carries_its_remaining_rows_to_the_next_page() -> None:
     """ADR-0101 §1: a day over the page's room continues, never drops a row."""
     from app.curated.flow.furniture.more import more_pages

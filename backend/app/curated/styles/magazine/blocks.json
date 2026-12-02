@@ -5303,7 +5303,6 @@
               "type": "row",
               "shares": [
                 "fit",
-                52,
                 0,
                 52
               ],
@@ -5313,14 +5312,6 @@
                   "type": "text",
                   "style": "more-row-number",
                   "text": "{more.row_number}"
-                },
-                {
-                  "type": "picture",
-                  "min_px": 52,
-                  "ideal_px": 52,
-                  "max_px": 52,
-                  "scale_step": 0,
-                  "picture_fit": "cover"
                 },
                 {
                   "type": "text",
@@ -5361,7 +5352,6 @@
               "type": "row",
               "shares": [
                 "fit",
-                76,
                 0,
                 52
               ],
@@ -5371,14 +5361,6 @@
                   "type": "text",
                   "style": "more-row-number",
                   "text": "{more.row_number}"
-                },
-                {
-                  "type": "picture",
-                  "min_px": 76,
-                  "ideal_px": 76,
-                  "max_px": 76,
-                  "scale_step": 0,
-                  "picture_fit": "cover"
                 },
                 {
                   "type": "text",

@@ -203,7 +203,13 @@ def test_thin_more_is_one_page_with_a_typographic_index_to_the_foot() -> None:
     assert any((p.group_id or "") == "more:note" for p in content)
 
 
-def test_picture_tiers_cover_the_frame_so_a_video_keeps_no_letterbox() -> None:
+def test_the_length_tiers_print_type_only() -> None:
+    """A long item's row keeps its length tier and prints no preview picture.
+
+    The owner turned the More previews off (2 December 2026): the tier forms carried the
+    item's own still at 52 and 76 px wide, and a video's `mqdefault` screenshot is not a
+    picture at that size. The tier still ranks a row by its minutes, and the row is type.
+    """
     blocks = STYLE.blocks
     for name in ("more-row-mid", "more-row-large"):
         assert name in blocks
@@ -214,21 +220,46 @@ def test_picture_tiers_cover_the_frame_so_a_video_keeps_no_letterbox() -> None:
                     yield primitive
                 yield from walk(getattr(primitive, "children", ()))
 
-        pictures = list(walk(blocks[name].primitives))
-        assert pictures, name
-        assert pictures[0].picture_fit == "cover", name
+        assert not list(walk(blocks[name].primitives)), name
+    pool = [facts("p1", minutes=65, kind="video", picture=True, source="src1")]
+    _, _, _, pages = _compose(pool)
+    assert not [p for page in pages for p in page.primitives if p.type == "picture"]
+    words = _page_text(pages[0])
+    assert "A title for p1" in words and "65 min" in words
 
 
-def test_no_picture_box_prints_without_a_picture_file() -> None:
+def test_a_pictured_row_prints_no_empty_picture_box() -> None:
+    """The row keeps the picture's column: the title starts just past its number.
+
+    With the preview off, the 76 px the still held is given back to the headline. A row that
+    reserved the column and printed nothing there would be the empty box the owner saw.
+    """
     pool = [
         facts("p1", minutes=65, picture=True, source="src1"),
-        facts("p2", minutes=58, picture=False, source="src1"),
+        facts("p2", minutes=2, picture=False, source="src1"),
     ]
     for frame in (A4, PHONE):
         _, _, _, pages = _compose(pool, frame=frame)
-        pictures = [p for page in pages for p in page.primitives if p.type == "picture"]
-        assert len(pictures) == 1, frame.frame_id
-        assert pictures[0].src and pictures[0].item_id == "p1"
+        page = pages[0]
+        assert not [p for p in page.primitives if p.type == "picture"], frame.frame_id
+        for item_id in ("p1", "p2"):
+            number = next(
+                p
+                for p in page.primitives
+                if p.item_id == item_id and p.lines and p.lines[0].text.strip().isdigit()
+            )
+            title = next(
+                p
+                for p in page.primitives
+                if p.item_id == item_id and p.lines and f"A title for {item_id}" in _text(p)
+            )
+            assert number.x_px + number.w_px <= title.x_px <= number.x_px + number.w_px + 12, (
+                frame.frame_id,
+                item_id,
+                number.x_px,
+                number.w_px,
+                title.x_px,
+            )
 
 
 def test_coming_up_prints_only_with_real_items_and_once_at_mores_foot() -> None:
@@ -254,16 +285,6 @@ def test_a_refused_transcript_keeps_its_reason_in_more() -> None:
     assert any(
         reason.code == "lead_refused" and reason.params.get("form") == "transcript"
         for reason in entries.reasons
-    )
-
-
-def test_more_picture_carries_no_video_length_badge() -> None:
-    pool = [facts("p1", minutes=65, kind="video", picture=True, source="src1")]
-    _, _, _, pages = _compose(pool)
-    pictures = [p for page in pages for p in page.primitives if p.type == "picture"]
-    assert pictures
-    assert all(p.badge is None and not p.play for p in pictures), (
-        "a minute already prints in the row; the art carries no player mark"
     )
 
 

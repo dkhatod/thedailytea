@@ -212,15 +212,24 @@ def test_contents_never_prints_page_zero() -> None:
     assert not any(text.strip() == "0" for text in texts), texts[:12]
 
 
-def test_contents_carries_also_today_and_the_day_weights() -> None:
-    """The contents sells the day: four cast lines and bars from the ledger, not literals."""
+def test_contents_prints_the_desks_and_the_weights_but_no_also_today_band() -> None:
+    """The cover's `Also today` cast is printed once, on the cover; the contents has no copy.
+
+    The owner, 2 December 2026, reading the real day-2026-12-01-refetched contents (A4 page 2):
+    the desk rows print the day, and directly below them the old contents variant printed the
+    same cast the cover already prints. One paper, one `Also today` list.
+    """
     plan = _plan_with_desks()
     facts = _facts("a1", "a2", "a3", "a4")
     pages = contents_pages(
         STYLE, plan, facts, CUTS, A4, desk_pages={"news": 3, "local": 5, "watch": 6}
     )
+    groups = {prim.group_id or "" for page in pages for prim in page.primitives}
     texts = " ".join(line.text for page in pages for prim in page.primitives for line in prim.lines)
-    assert "also today" in texts.lower(), texts[:200]
+    assert "also today" not in texts.lower(), texts[:400]
+    assert not [group for group in groups if group.startswith("contents:also")], groups
+    # The day's own furniture still prints: the desk rows and the weights band.
+    assert [group for group in groups if group == "contents:list"], groups
     assert "how the day is weighted" in texts.lower(), texts[:200]
     bars = [
         prim for page in pages for prim in page.primitives if prim.group_id == "contents:weight"

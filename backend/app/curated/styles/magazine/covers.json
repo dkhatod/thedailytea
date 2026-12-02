@@ -2002,55 +2002,6 @@
       ]
     },
     {
-      "id": "contents-also-head",
-      "needs": [],
-      "primitives": [
-        {
-          "type": "text",
-          "style": "label",
-          "text": "{contents.label}",
-          "tone": "ink"
-        }
-      ]
-    },
-    {
-      "id": "contents-also-row",
-      "needs": [
-        "title"
-      ],
-      "primitives": [
-        {
-          "type": "row",
-          "shares": [
-            42,
-            0,
-            120
-          ],
-          "gap_px": 12,
-          "children": [
-            {
-              "type": "text",
-              "style": "contents-number",
-              "text": "{also.number}",
-              "tone": "accent",
-              "align": "right"
-            },
-            {
-              "type": "text",
-              "style": "contents-deck",
-              "text": "{also.title}"
-            },
-            {
-              "type": "text",
-              "style": "row-meta",
-              "text": "{also.meta}",
-              "align": "right"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "id": "contents-weights-head",
       "needs": [],
       "primitives": [

@@ -1,7 +1,7 @@
-"""The contents' also-today cast and the day's weights (ADR-0088 amendment 27).
+"""The day's weights band under the contents' desk rows (ADR-0088 amendment 27).
 
-One responsibility: add the sales pitch below the desk rows, from the same plan the
-front reads. The fitter may drop this whole band before it drops a desk row.
+One responsibility: draw how the day is weighted, from the same plan the front reads. The
+fitter may drop this whole band before it drops a desk row.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from app.curated.typeset import Cut
 
 from ..desks import reading_minutes
 from ..keyed import keyed
-from .cover_cast import cast as cover_cast_rows
 from .desk_contents import Tail
 from .page import render, stack
 
@@ -30,47 +29,14 @@ def extras(
     *,
     compact: bool = False,
 ) -> tuple[Tail, ...]:
-    """The contents' also-today cast and the day's weights, both from the same plan.
+    """The day's weights, from the plan the front reads.
 
-    `compact` is the fit's last move: a frame too short for the day's own furniture
-    keeps the desk rows and their minutes, not a second-page sales pitch.
+    `compact` is the fit's last move: a frame too short for the day's own furniture keeps the
+    desk rows and their minutes, not the weights band under them.
     """
     if compact:
         return ()
     out: list[Tail] = []
-    rows = cover_cast_rows(style, plan, facts, pages).rows
-    if rows:
-        out.append(
-            (
-                "contents:also",
-                render(
-                    style,
-                    "contents-also-head",
-                    {"contents.label": style.labels.get("contents.also_today", "Also today")},
-                    frame.content_px,
-                    cuts,
-                    type_scale=frame.type_scale,
-                ),
-            )
-        )
-        for row in rows[:4]:
-            out.append(
-                (
-                    "contents:also",
-                    render(
-                        style,
-                        "contents-also-row",
-                        {
-                            "also.number": str(row.number),
-                            "also.title": row.title,
-                            "also.meta": row.meta,
-                        },
-                        frame.content_px,
-                        cuts,
-                        type_scale=frame.type_scale,
-                    ),
-                )
-            )
     weights = [
         (desk, reading_minutes(plan.ledger, desk.desk_id, desk.given_minutes))
         for desk in plan.desks

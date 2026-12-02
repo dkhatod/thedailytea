@@ -944,9 +944,12 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     assert decks[0][:40] in roomy_text, "the full row prints the deck"
     assert all(deck[:40] not in tight_text for deck in decks), "the tight row drops it"
     moves = {move.code for move in tight.fit}
-    # The new contents bands take the last of the room, so the tight row can reach
-    # continuation directly; the deck is still dropped on the measured tight row.
-    assert "fit.contents_continued" in moves, moves
+    # The contents' old also-today band is deleted (owner, 2 Dec 2026), so the weekend's tight
+    # row now stands inside the sheet's own page: the move on it is the tight row alone. The
+    # ladder's continuation rung is pinned by
+    # `test_a_contents_that_cannot_fit_one_page_continues_on_a_second`.
+    assert "fit.contents_tight" in moves, moves
+    assert "fit.contents_continued" not in moves, moves
     assert all(move.step == 1 for move in tight.fit), tight.fit
 
 
