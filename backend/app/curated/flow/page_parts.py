@@ -25,6 +25,7 @@ from app.curated.contracts.page_plan import Primitive
 
 from .blocks import Part
 from .columns import Item
+from .draw import Drawn
 
 #: The role a part draws in, from the primitive's own role: the reader's name is the part's.
 _ROLE = {
@@ -43,9 +44,18 @@ _ROLE = {
 def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Part:
     """One page primitive as the part a block renderer would have measured."""
     return Part(
-        type="picture"
-        if primitive.type == "picture"
-        else ("rule" if primitive.type == "rule" else "text"),
+        # A page primitive's own kind, both ways: a shape that came back as `text` lost the
+        # geometry it was drawn with (ADR-0122 item 1; FD1b's review, 2 Dec).
+        type=(
+            "picture"
+            if primitive.type == "picture"
+            else "rule"
+            if primitive.type == "rule"
+            else "shape"
+            if primitive.type == "shape"
+            else "text"
+        ),
+        drawn=Drawn(shape=tuple(primitive.shape)) if primitive.type == "shape" else None,
         role=_ROLE.get(primitive.role, "body"),  # type: ignore[arg-type]
         tone=primitive.tone,
         cut=primitive.cut or "",

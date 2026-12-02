@@ -16,6 +16,7 @@ from app.curated.contracts.style import Frame
 from .blocks import Part
 from .columns import Item
 from .draw import Drawn
+from .errors import FlowError
 from .pick_and_crop import shot_fit
 
 
@@ -164,8 +165,16 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         # `ShapeGeometry`) are the reader's `shape` primitive (ADR-0122 item 1). Without this
         # branch the part fell through to the text writer below and printed an empty box: the
         # language stated a shape and the plan carried none of its geometry.
-        drawn = part.drawn or Drawn()
-        return Primitive(type="shape", role=part.role, shape=list(drawn.shape), **common)
+        #
+        # A part that says it is a shape and holds no mark is a bug in the part, not a page: it
+        # would draw nothing and say nothing. It is refused by name, so the block and the part
+        # that made it are the finding (FD1b's review, 2 Dec).
+        if part.drawn is None or not part.drawn.shape:
+            raise FlowError(
+                "a shape part states no geometry: it draws nothing and names no identity "
+                f"(role {part.role!r}, group {part.group_id!r})"
+            )
+        return Primitive(type="shape", role=part.role, shape=list(part.drawn.shape), **common)
     if part.type == "rows":
         return Primitive(
             type="rows",
