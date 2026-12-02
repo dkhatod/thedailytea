@@ -43,6 +43,17 @@ def continuing_reads(plan: EditorialPlan, printed: Mapping[str, object]) -> set[
     return found
 
 
+def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
+    """The words one composed frame decided, per cut story: each body's printed end block.
+
+    The print frame composes first and states what every later frame lays out (ruling D134:
+    "the print frame decides the words; every later frame lays out the same words"). It is the
+    same number `PrintedBody.end_block` records, so the reader, the critic and the next frame
+    read one figure.
+    """
+    return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
+
+
 def mark_cut_stories(paper: PagePlan, plan: EditorialPlan, style: Style) -> PagePlan:
     """Put the story's end mark on the last line of every read the paper prints in part.
 

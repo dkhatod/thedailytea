@@ -16,13 +16,16 @@ from pydantic import ValidationError
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
-from app.curated.flow import page_end
+from app.curated.dev.review import one_day_plans
+from app.curated.flow import book, page_end
 from app.curated.flow.book import cuts_for
 from app.curated.flow.page_offers import own_picture
 from app.curated.flow.pieces import body_items
 from app.curated.flow.write import column_primitives
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_fixture import load_editions, load_facts
+from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -491,3 +494,62 @@ def test_a_page_with_room_keeps_the_coda_in_its_centred_calm_field() -> None:
     assert tail.y_px >= body.y_px + body.h_px, "the field begins below the deepest ink"
     assert tail.y_px + tail.h_px <= FOOT, "and inside the foot"
     assert not _overlaps(tail, body)
+
+
+def test_the_non_desk_walk_hands_the_page_end_one_cache_per_request(monkeypatch) -> None:
+    """A plan whose desks are off walks `book.compose`'s own scale loop, not the detached drawer.
+
+    That loop is a second way into `_compose_at`; when it forgot the request's `MoreWords`, a
+    desks-off edition still read every blurb on every hole of every candidate. One compose, one
+    cache: every page-end call in the walk gets the same object, never `None`.
+    """
+    seen: list[object] = []
+    real = page_end.fill_last_page
+
+    def spy(paper, plan, style, facts_, cuts, **kwargs):
+        seen.append(kwargs.get("words"))
+        return real(paper, plan, style, facts_, cuts, **kwargs)
+
+    monkeypatch.setattr(page_end, "fill_last_page", spy)
+    plan = next(one for one in load_editions() if one.edition_id == "days-reading")
+    plan = plan.model_copy(update={"desks": ()})
+    facts_by_id = load_facts()
+    book.compose(
+        style=STYLE,
+        plan=plan,
+        facts=facts_by_id,
+        cuts=CUTS,
+        frame_id="a4",
+    )
+
+    assert seen, "the non-desk walk composes at least one candidate"
+    assert all(isinstance(one, page_end.MoreWords) for one in seen), seen
+    assert len({id(one) for one in seen}) == 1, "one cache per request, shared by the walk"
+
+
+@requires_corpus
+def test_the_non_desk_compose_reads_each_blurb_once(monkeypatch) -> None:
+    """The cache is not merely passed there: an a4 desks-off night reads far fewer blurbs.
+
+    Without the wiring this night asks `blurb_of` tens of thousands of times per frame; with
+    one cache per compose it reads each distinct material once.
+    """
+    calls = {"n": 0}
+    real_blurb = page_end.blurb_of
+
+    def counting(item, min_chars):
+        calls["n"] += 1
+        return real_blurb(item, min_chars)
+
+    monkeypatch.setattr(page_end, "blurb_of", counting)
+    _, plan, pool = one_day_plans("live-2026-11-16", directory=CORPUS, desks=False)[0]
+    paper = book.compose(
+        style=STYLE,
+        plan=plan,
+        facts={item.item_id: item for item in pool},
+        cuts=CUTS,
+        frame_id="a4",
+    )
+
+    assert len(paper.pages) >= 20
+    assert 0 < calls["n"] < 5_000, f"the cache was bypassed: {calls['n']} blurb reads"
