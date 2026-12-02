@@ -17,6 +17,7 @@ from typing import Any
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import DeskPlan
+from app.curated.contracts.facts import Length
 from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
@@ -207,6 +208,39 @@ def test_the_sheet_s_tape_is_the_sum_of_stated_minutes() -> None:
         if one.length is not None and one.length.source == "stated"
     )
     assert format_minutes(stated) in words or f"{stated} min" in words
+
+
+def test_the_edge_print_states_the_source_s_own_second() -> None:
+    """A source that states 36:46 prints 36:46 on the frame's edge, not a rounded minute (G25).
+
+    The owner's reference: a film's edge print reads `36:46`, and the YouTube desk's said
+    `37 MIN` for the same 2206 seconds. The second is the source's own statement.
+    """
+    style = _style()
+    items = _videos(5)
+    film = items[-1].model_copy(
+        update={"length": Length(value=37, unit="watch", source="stated", seconds=36 * 60 + 46)}
+    )
+    items = [*items[:-1], film]
+    drawn, _plan = _continued(items, first=2, tail=3, style=style)
+    words = " ".join(line.text for one in drawn.pages[1].primitives for line in (one.lines or ()))
+    assert "36:46" in words
+    # Positive control: the frame is on this page, so the words above are its edge print.
+    assert film.item_id in {one.item_id for one in drawn.pages[1].primitives}
+
+
+def test_a_frame_that_states_only_minutes_keeps_its_minute_line() -> None:
+    """A version fetched before the source stated seconds prints the minute it states."""
+    style = _style()
+    items = _videos(5)
+    film = items[-1].model_copy(
+        update={"length": Length(value=37, unit="watch", source="stated")}
+    )
+    items = [*items[:-1], film]
+    drawn, _plan = _continued(items, first=2, tail=3, style=style)
+    words = " ".join(line.text for one in drawn.pages[1].primitives for line in (one.lines or ()))
+    assert "37 MIN" in words
+    assert "36:46" not in words
 
 
 def test_the_house_style_states_the_sheet_on_a_desk_with_a_plane() -> None:

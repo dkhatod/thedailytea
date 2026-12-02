@@ -382,7 +382,17 @@ def _length(
         stated = stated_minutes(draft.stated_seconds)
         if stated is None:
             return None, "implausible"
-        return Length(value=stated, unit=draft.stated_unit, source="stated"), None
+        # The source's own second travels beside the minute: a film states 36:46, and the
+        # minutes a page already reads stay 37 (`contracts/facts.py::Length.seconds`).
+        return (
+            Length(
+                value=stated,
+                unit=draft.stated_unit,
+                source="stated",
+                seconds=draft.stated_seconds,
+            ),
+            None,
+        )
     if draft.stated_words is not None:
         hinted = reading_minutes(draft.stated_words)
         if hinted is None:

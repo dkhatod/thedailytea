@@ -281,6 +281,11 @@ class Length(CuratedModel):
     value: int = Field(ge=0)
     unit: LengthUnit
     source: Literal["stated", "counted"]
+    #: The source's own statement to the second, when it makes one: YouTube's
+    #: `contentDetails.duration` (`PT36M46S`) is 2206. The edge print reads it (`36:46`),
+    #: and `value` stays the whole minutes every consumer that already read minutes
+    #: gets. A version fetched before the source stated one states none, never a zero.
+    seconds: int | None = Field(default=None, ge=0)
 
 
 class ItemFacts(ShapeFacts):

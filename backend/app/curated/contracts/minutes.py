@@ -250,6 +250,19 @@ def format_minutes(value: float) -> str:
     return f"{whole if whole else ''}{QUARTER_GLYPHS[quarter]}"
 
 
+def clock_text(seconds: int) -> str:
+    """A stated running time in the words a film's edge print uses: `36:46`.
+
+    One form for every stated second: whole minutes and the seconds left over, minutes
+    counted past the hour rather than split into hours, because that is how the sources
+    and the sleeves state them (`63:54` for a record, `80:38` for a podcast). A film
+    whose source states 2206 seconds reads `36:46`; the minute line (`37 min`) is the
+    fallback only for a version that states no second at all.
+    """
+    whole, rest = divmod(max(0, int(seconds)), 60)
+    return f"{whole}:{rest:02d}"
+
+
 def whole_minutes(value: float) -> int:
     """A minute count rounded to the nearest whole minute, halves upward."""
     return floor(value + 0.5)

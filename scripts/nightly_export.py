@@ -50,6 +50,19 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 REPO = Path(__file__).resolve().parents[1]
+
+# The export reads the engine's own policy rows and scan (`facts/predates.py`), so the status
+# names exactly what the engine running beside it would re-fetch. This is this tree's backend:
+# the reel's compose happens in `--engine`, but a policy is data, and both hosts read the one
+# copy that sits beside the command.
+for beside in (REPO / "backend", REPO / "scripts"):
+    if str(beside) not in sys.path:
+        sys.path.insert(0, str(beside))
+
+from app.curated.facts.predates import Stored, load_policy, pending  # noqa: E402
+from curated_store import clocks as version_clocks  # noqa: E402
+from curated_store import database_url  # noqa: E402
+
 PINNED = REPO / "harness-local" / "corpus" / "real"
 NIGHTLY = REPO / "harness-local" / "corpus" / "nightly"
 TOOL = REPO / "harness-local" / "freeze" / "capture_day.py"
@@ -145,8 +158,15 @@ def build_status(
     days: list[dict[str, Any]],
     fetched_at_by_day: dict[str, int],
     missing_days: list[str],
+    absent: Iterable[Any] = (),
 ) -> dict[str, Any]:
-    """One object of counts and alerts; no item text and no wall clock."""
+    """One object of counts and alerts; no item text and no wall clock.
+
+    `absent` is what the stored versions predate (`facts/predates.py`, G19): a field the plugin
+    began asking for after a version was stored is absent from it for ever, and the status
+    states it as one `{kind, code, params}` alert per field — the paper's blank always has a
+    stated cause.
+    """
     alerts = [
         {
             "kind": "ingest_empty",
@@ -161,6 +181,10 @@ def build_status(
                 if n == 0 and date.fromisoformat(d) >= FIRST_MORNING
             }
         )
+    ]
+    alerts += [
+        {"kind": reason.kind, "code": reason.code, "params": dict(reason.params)}
+        for reason in absent
     ]
     return {
         "schema": 1,
@@ -181,10 +205,29 @@ def build_status(
 
 
 def _database_url() -> str:
-    match = re.search(r"^DATABASE_URL=(.+)$", (REPO / ".env").read_text(), re.M)
-    if match is None:
-        raise RuntimeError("DATABASE_URL is absent from .env")
-    return match.group(1)
+    return database_url(REPO / ".env")
+
+
+def predated(documents: Iterable[dict[str, Any]], *, clock_map: Mapping[str, Any]) -> list[Any]:
+    """The fields the stored versions in these days predate, one reason per field (G19).
+
+    One scan over every version the days hold, deduplicated by version: the store is the
+    subject, not a day, so a version two days share is counted once.
+    """
+    versions: dict[str, Any] = {}
+    for document in documents:
+        for item in document.get("items") or []:
+            version_id = str(item.get("version_id") or "")
+            if not version_id or version_id in versions:
+                continue
+            versions[version_id] = Stored(
+                plugin=str(item.get("plugin") or ""),
+                item_id=str(item.get("item_id") or ""),
+                version_id=version_id,
+                fetched_at=clock_map.get(version_id),
+                payload=item.get("payload") or {},
+            )
+    return list(pending(versions.values(), load_policy()).findings)
 
 
 def _load_tool() -> Any:
@@ -847,7 +890,20 @@ def main(argv: list[str] | None = None) -> int:
 
     documents = [json.loads(path.read_text()) for path in NIGHTLY.glob("day-*.json")]
     days = summarize_days(documents)
-    status = build_status(days, fetched, missing)
+    # The fields these stored versions predate (G19): stated in the status, never repaired here.
+    # This job is read-only on the store, so the repair is `scripts/refetch_predating.py` beside
+    # it — one policy, one scan, two hosts.
+    absent: list[Any] = []
+    clock_map = version_clocks(
+        [str(item.get("version_id")) for document in documents for item in document.get("items") or []]
+    )
+    if clock_map is None:
+        print("predates: the store stated no clock, so no field is called predating")
+    else:
+        absent = predated(documents, clock_map=clock_map)
+        for reason in absent:
+            print(f"predates: {reason.code} {json.dumps(reason.params, ensure_ascii=False)}")
+    status = build_status(days, fetched, missing, absent)
     temporary = STATUS.with_name(STATUS.name + ".tmp")
     temporary.write_text(json.dumps(status, sort_keys=True, ensure_ascii=False) + "\n")
     temporary.replace(STATUS)

@@ -33,6 +33,7 @@ from dataclasses import dataclass, replace
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import FormTokenValues
+from app.curated.contracts.minutes import clock_text
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
@@ -107,10 +108,18 @@ def _channel_line(item: ItemFacts) -> str:
 
 
 def _fact_line_short(item: ItemFacts) -> str:
-    """The stated running time, in its own words: the edge print's third column and the foot."""
-    if item.length is None or item.length.source != "stated" or item.length.value <= 0:
+    """The stated running time, in its own words: the edge print's third column and the foot.
+
+    A source that states its own second prints it (`36:46`, `contracts/minutes.py::clock_text`);
+    one that states only minutes keeps the minute line (`37 min`), so a version fetched
+    before the source stated a second reads as it always read.
+    """
+    length = item.length
+    if length is None or length.source != "stated" or length.value <= 0:
         return ""
-    return f"{int(item.length.value)} min"
+    if length.seconds is not None:
+        return clock_text(length.seconds)
+    return f"{int(length.value)} min"
 
 
 def _frame_width(item: ItemFacts, want: int) -> int:

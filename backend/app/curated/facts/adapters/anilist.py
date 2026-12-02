@@ -145,6 +145,22 @@ def _native_title(payload: Mapping[str, Any]) -> str | None:
     return native.strip() if isinstance(native, str) and native.strip() else None
 
 
+def media_id_of(payload: object) -> int | None:
+    """The work's AniList id: the plugin's own key, else the address it wrote.
+
+    A re-fetch asks the source about the works these stored versions name, and a version
+    stored before the plugin wrote `media_id` still states the work's own address
+    (`https://anilist.co/anime/195516`). One reader for both, so the id is never re-parsed
+    twice (`scripts/refetch_predating.py`).
+    """
+    key = _key(payload, "media_id")
+    if key is not None:
+        return key
+    url = payload.get("url") if isinstance(payload, Mapping) else None
+    found = _MEDIA.match(url if isinstance(url, str) else "")
+    return int(found.group(1)) if found else None
+
+
 def _series_cover(payload: Mapping[str, Any]) -> Picture | None:
     """The largest cover the source states: its extraLarge wins over its large.
 

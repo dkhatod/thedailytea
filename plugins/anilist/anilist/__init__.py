@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -122,6 +123,33 @@ query ($type: MediaType, $perPage: Int) {
   }
 }
 """
+
+#: A stored version is append-only, so a key this plugin began writing later is absent from
+#: every older version for ever. This query answers those keys for the media those versions
+#: name, and nothing else: the same art statement `art_of` writes for a fetch.
+RESTATE_QUERY = """
+query ($ids: [Int]) {
+  Page(perPage: 50) {
+    media(id_in: $ids, type: ANIME) {
+      id
+      isAdult
+      title { english romaji native }
+      coverImage { large extraLarge color }
+      bannerImage
+      studios(isMain: true) { nodes { id name isAnimationStudio } }
+      season
+      seasonYear
+      nextAiringEpisode { episode airingAt }
+      relations { edges { relationType node { id title { english romaji } } } }
+    }
+  }
+}
+"""
+
+#: How many media one re-fetch page asks about: the source's own page size, so a re-fetch of
+#: 200 versions costs four requests and the policy's cap bounds them (`facts/predates.json`).
+RESTATE_PAGE = 50
+
 
 
 @dataclass(frozen=True)
@@ -580,6 +608,39 @@ def description_blocks(html: str) -> list[dict[str, object]]:
     while blocks and _SOURCE_CREDIT.match(str(blocks[-1].get("text", "")).strip()):
         blocks.pop()
     return [block for block in blocks if block.get("kind") != "image"]
+
+
+async def restate(ctx, media_ids: Sequence[int]) -> dict[int, dict[str, object]] | TypedFailure:
+    """The keys this plugin writes for these media, as the source states them now.
+
+    A stored version is append-only (`docs/data-model.md`), so a key this plugin began writing
+    after that version was stored is absent from it for ever; only a new version carries it.
+    This answers the art statement (`art_of`) and the relations per media id, in pages of
+    `RESTATE_PAGE`, and states nothing for a medium the source refuses or marks adult — the
+    caller's policy rows decide which absence is worth a re-fetch.
+    """
+    wanted = sorted(
+        {one for one in media_ids if isinstance(one, int) and not isinstance(one, bool)}
+    )
+    out: dict[int, dict[str, object]] = {}
+    for start in range(0, len(wanted), RESTATE_PAGE):
+        answer = await _query(ctx, RESTATE_QUERY, {"ids": wanted[start : start + RESTATE_PAGE]})
+        if isinstance(answer, TypedFailure):
+            return answer
+        page = answer.get("Page")
+        rows = page.get("media") if isinstance(page, dict) else None
+        for media in rows if isinstance(rows, list) else []:
+            if not isinstance(media, dict) or media.get("isAdult") is not False:
+                continue
+            media_id = media.get("id")
+            if not isinstance(media_id, int):
+                continue
+            stated = art_of(media, title_of(media))
+            relations = relations_of(media)
+            if relations:
+                stated["relations"] = relations
+            out[media_id] = stated
+    return out
 
 
 # --- Shared pieces -------------------------------------------------------------
