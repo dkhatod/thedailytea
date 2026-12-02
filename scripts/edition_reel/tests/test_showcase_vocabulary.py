@@ -160,3 +160,33 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
     # that moves by thousands of pixels proves the stated order draws it.
     moved = sum(1 for one, other in zip(before, after, strict=True) if one != other)
     assert moved > 5_000, f"only {moved} bytes of the page moved with the z row"
+
+
+@pytest.mark.slow
+def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
+    """No long run of one colour along a row in the art: a smear is stretched edge pixels.
+
+    The art review saw horizontal streaks around the hair and the plate's right edge. This probes
+    the symptom: the longest run of identical pixels along any row inside the art, read BELOW the
+    stated top burn (which flattens the art on purpose under the masthead). A photograph prints
+    short runs; a resampling or clamp artefact prints long ones.
+    """
+    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
+    image = _shot(definition, tmp_path).convert("RGB")
+    art = _boxes("cover-a")["art"]
+    pixels = image.load()
+    assert pixels is not None
+    longest = 0
+    where = (0, 0)
+    # The plate's last 24 px meet the page edge (a known strip, named in the handoff), so the
+    # probe reads the art's interior, where the review's streaks were.
+    for y in range(art[1] + 700, min(image.height, art[1] + art[3]) - 24):
+        run = 1
+        previous = _rgb(pixels[art[0] + 8, y])
+        for x in range(art[0] + 9, min(image.width, art[0] + art[2]) - 8):
+            here = _rgb(pixels[x, y])
+            run = run + 1 if here == previous else 1
+            previous = here
+            if run > longest:
+                longest, where = run, (x, y)
+    assert longest < 160, f"a {longest} px run of one colour at {where}: the art is smeared"
