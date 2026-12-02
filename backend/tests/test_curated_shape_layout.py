@@ -422,9 +422,7 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     assert right.x_px > left.x_px
 
 
-def _pair_with_a_premiere(
-    episodes: tuple[int, int], style: Any = None, titles: Any = None
-) -> Any:
+def _pair_with_a_premiere(episodes: tuple[int, int], style: Any = None, titles: Any = None) -> Any:
     """Two shows, each its own franchise, at the episodes the caller states.
 
     `titles` is the source's own title record, when the caller states one: the Anime diptych's
