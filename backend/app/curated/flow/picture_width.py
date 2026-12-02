@@ -369,14 +369,23 @@ def _short(rendition: PrintedRendition, need: tuple[int, int]) -> bool:
 def rendition_of(picture: Picture, box: tuple[int, int]) -> PrintedRendition | None:
     """The plan's statement of the size this picture prints at, and the box it had to hold.
 
-    None when the picture offers no size ladder: a plan stored before a picture stated its
-    renditions says nothing new, so the plan's bytes do not change for it (YT1).
+    The rendition the picture now holds when one names it; otherwise the size its facts state, so
+    every sized picture can say whether its file reaches the density the style asked for. None only
+    for a picture that states no size at all — nothing was measured, so nothing is claimed.
     """
     for one in of(picture).renditions:
         if one.url == picture.url:
             return PrintedRendition(
                 w_px=one.w_px, h_px=one.h_px, box_px=box, content_box=one.content_box
             )
+    capacity = of(picture).capacity
+    if capacity.px_w and capacity.px_h:
+        return PrintedRendition(
+            w_px=capacity.px_w,
+            h_px=capacity.px_h,
+            box_px=box,
+            content_box=capacity.frame,
+        )
     return None
 
 

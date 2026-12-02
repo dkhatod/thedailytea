@@ -66,6 +66,8 @@ def pick_for(
 def crop_findings(crop: Crop, w_px: int, h_px: int) -> list[Reason]:
     """The crop's own reasons: what it chose, and the honest plate when pixels run short."""
     out = [crop.reason]
+    if crop.short is not None:
+        out.append(crop.short)
     if crop.px_low and crop.hold is not None:
         out.append(
             Reason(

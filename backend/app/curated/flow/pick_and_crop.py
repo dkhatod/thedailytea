@@ -19,6 +19,7 @@ plugs in with no change here.
 from __future__ import annotations
 
 import hashlib
+import math
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Box, Reason
@@ -56,6 +57,8 @@ class Crop:
     reason: Reason
     px_low: bool = False
     hold: tuple[int, int] | None = None
+    short: Reason | None = None
+    """The density the host cannot reach, when it cannot: `rendition.below_density` (D187)."""
 
 
 def subject_boxes(picture: Picture) -> list[tuple[float, float, float, float]]:
@@ -204,6 +207,9 @@ def score(
         score=round(total, 3),
         px_low=holds == 0.0,
         hold=(round(source_w), round(source_h)) if holds == 0.0 and measured else None,
+        short=_below_density(picture, (round(source_w), round(source_h)), box, density)
+        if holds == 0.0 and measured
+        else None,
         reason=Reason(
             kind="art",
             code="art.crop.picked",
@@ -218,6 +224,31 @@ def score(
                 "score": round(total, 2),
             },
         ),
+    )
+
+
+def _below_density(
+    picture: Picture,
+    have: tuple[int, int],
+    box: tuple[int, int, int, int],
+    density: float,
+) -> Reason:
+    """Why a poster prints the largest file its host has: the density it asked for and did not get.
+
+    The pixels are the crop's own (`have`), not the file's whole frame, so the shortfall names what
+    the page spends instead of a number a reader cannot check (D187).
+    """
+    need = (math.ceil(box[2] * density), math.ceil(box[3] * density))
+    return Reason(
+        kind="art",
+        code="art.rendition.below_density",
+        params={
+            "have": f"{have[0]}x{have[1]}",
+            "need": f"{need[0]}x{need[1]}",
+            "density": density,
+            "box": f"{box[2]}x{box[3]}",
+            "url": (picture.url or "").rsplit("/", 1)[-1] or "none",
+        },
     )
 
 
@@ -259,6 +290,7 @@ def pick(
         score=chosen.score,
         px_low=chosen.px_low,
         hold=chosen.hold,
+        short=chosen.short,
         reason=chosen.reason.model_copy(
             update={
                 "params": {

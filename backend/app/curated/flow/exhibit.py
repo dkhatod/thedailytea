@@ -30,9 +30,11 @@ from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
+from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style, TypeScale
+from app.curated.contracts.type_ground import frame_share, visible_share
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
@@ -42,7 +44,7 @@ from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
-from .picture_width import negotiated
+from .picture_width import need_px, negotiated, rendition_reason
 from .pieces import item_words, length_label, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
@@ -543,6 +545,26 @@ def _picture_part(
     # scale, never a letterbox bar. One helper, three builders.
     box, scale = whole_fit_scale(picture, Box(x_px, y_px, w_px, h_px), scale)
     x_px, y_px, w_px, h_px = box
+    window = frame_share(picture) if scale.fit == "whole" else visible_share(picture, box)
+    need = need_px((w_px, h_px), window, density)
+    scale = scale.model_copy(
+        update={
+            "reasons": (
+                *scale.reasons,
+                rendition_reason(
+                    PrintedRendition(
+                        w_px=of(picture).capacity.px_w or 0,
+                        h_px=of(picture).capacity.px_h or 0,
+                        box_px=(w_px, h_px),
+                        content_box=of(picture).capacity.frame,
+                    ),
+                    picture.url,
+                    need,
+                    density,
+                ),
+            )
+        }
+    )
     return Part(
         type="picture",
         role="picture",

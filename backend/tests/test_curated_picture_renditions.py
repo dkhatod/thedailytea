@@ -132,11 +132,16 @@ def test_the_box_is_solved_against_the_largest_form_offered() -> None:
 
 
 def test_a_picture_with_one_file_is_its_own_answer() -> None:
-    """No ladder: the chooser changes nothing, and the plan states no rendition."""
+    """No ladder: the chooser changes nothing, and the plan states the one file it has.
+
+    The statement is what lets a plate under the density say why it is: its own pixels are the
+    `have`, the style's ask is the `need`.
+    """
     only = a_still(renditions=())
     assert offered(only).url == only.url
     assert smallest_that_holds(only, (900, 500)).url == only.url
-    assert rendition_of(only, (900, 500)) is None
+    stated = rendition_of(only, (900, 500))
+    assert stated is not None and (stated.w_px, stated.h_px) == (320, 180)
 
 
 def test_the_plan_states_the_form_and_the_box_it_holds() -> None:
