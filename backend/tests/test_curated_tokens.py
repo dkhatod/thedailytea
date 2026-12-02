@@ -35,7 +35,7 @@ from app.curated.styles import load_style, style_document
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _exporter():
+def _exporter_module():
     """The exporter as a module: it lives in `scripts/`, which is a tool and not a package."""
     import importlib.util
 
@@ -44,7 +44,12 @@ def _exporter():
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.export
+    return module
+
+
+def _exporter():
+    """The exporter's `export` function, for a test that only writes the file."""
+    return _exporter_module().export
 
 
 MOCKUPS = ROOT / "docs" / "mockups" / "curated-edition"
@@ -138,6 +143,52 @@ def test_the_committed_css_is_exactly_what_the_sheet_exports() -> None:
                 )
         pytest.fail("tokens.generated.css is stale (a line count differs)")
     assert list(sheet.type), "the sheet names at least one role"
+
+
+def test_every_token_named_as_a_text_colour_clears_the_text_floor_on_the_paper() -> None:
+    """D225: the mockups' type prints in readable colour, and an ornament is never type.
+
+    Read from the *committed* CSS, not from the exporter's own numbers: the file a designer
+    copies is what must read. `--soft` is the deep gold at the lowest share that clears 4.5:1
+    (the mockups' remembered 62 % measured 2.49:1, which is where G39 started); the lit gold
+    is an ornament — a fill, a rule or a mark, never a word.
+    """
+    from app.curated.contracts.common import contrast_ratio, mix
+
+    exporter = _exporter_module()
+    css = GENERATED.read_text()
+
+    def value(token: str) -> str:
+        found = re.search(rf"^  {re.escape(token)}: (#[0-9a-f]{{6}}|var\(--[a-z-]+\));", css, re.M)
+        assert found, f"{token} is not stated in the generated CSS"
+        name = found.group(1)
+        if name.startswith("var(--"):
+            return value("--" + name[len("var(--") : -1])
+        return name
+
+    paper = value("--paper")
+    resolved = {
+        "--ink": value("--ink"),
+        "--accent-paper": value("--accent-paper"),
+    }
+    soft = re.search(
+        r"^  --soft: color-mix\(in srgb, var\(--gold-deep\) (\d+)%, var\(--paper\)\);",
+        css,
+        re.M,
+    )
+    assert soft, "--soft is not a measured mix of the deep gold into the paper"
+    resolved["--soft"] = mix(paper, value("--gold-deep"), int(soft.group(1)) / 100)
+    for token in exporter.TEXT_TOKENS:
+        ratio = contrast_ratio(resolved[token], paper)
+        assert ratio >= exporter.TEXT_FLOOR, (token, resolved[token], round(ratio, 2))
+
+    assert "--accent-ornament:" in css and "ORNAMENT ONLY" in css
+    # No mockup may print a word in the ornament colour (D225): it is for fills, rules and
+    # marks, and a label that used it now prints `--soft` (on a dark stock, its own `--soft`).
+    for mockup in MOCKUPS.glob("*.html"):
+        text = mockup.read_text()
+        assert "color:var(--accent-ornament)" not in text, mockup.name
+        assert "color:var(--accent-soft)" not in text, mockup.name
 
 
 def test_a_hand_edit_of_the_sheet_fails_the_export() -> None:

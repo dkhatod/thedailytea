@@ -717,8 +717,13 @@
   /* the mockups' own names for the same values, so a switch moves no geometry */
   --accent: var(--gold-lit);
   --accent-paper: var(--gold-deep);
-  --accent-soft: color-mix(in srgb, var(--gold-lit) 62%, var(--paper));
-  --soft: color-mix(in srgb, var(--gold-deep) 62%, var(--paper));
+  /* ORNAMENT ONLY: a fill, a rule or a mark, never type. On the paper the lit gold
+     measures 1.42:1; a label prints --soft (D225). */
+  --accent-ornament: color-mix(in srgb, var(--gold-lit) 62%, var(--paper));
+  /* the quiet ink, at the lowest share of the deep gold that clears the type floor on
+     the paper (97%, measured: 4.52:1). A label, a data line or a kicker
+     prints this, and TEXT_TOKENS below is the list the test holds to the floor. */
+  --soft: color-mix(in srgb, var(--gold-deep) 97%, var(--paper));
   --rule: var(--rule-mid);
   --rule-strong: var(--rule-head);
   --hair: var(--rule-hair);

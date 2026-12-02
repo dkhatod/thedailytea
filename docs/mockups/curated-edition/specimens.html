@@ -88,7 +88,7 @@
   .byline{font-family:var(--text);font-size:13.5px;line-height:1.45;margin:0;color:color-mix(in srgb, var(--ink) 78%, transparent)}
   .page[data-stock="green"] .byline{color:color-mix(in srgb, var(--chalk) 82%, transparent)}
   .label{font-family:var(--display);font-weight:600;font-size:12px;line-height:1.2;letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
-  .page[data-stock="green"] .label{color:var(--accent-soft)}
+  .page[data-stock="green"] .label{color:var(--soft)}
   .label--ink{color:color-mix(in srgb, var(--ink) 62%, transparent)}
   .page[data-stock="green"] .label--ink{color:color-mix(in srgb, var(--chalk) 70%, transparent)}
   .rh{
@@ -151,7 +151,7 @@
   .cover .cover-rest{display:flex;flex-direction:column;gap:6px}
   .cover .cover-lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
   .cover .cover-lines li{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--rule)}
-  .cover .cl-n{font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--accent-soft);font-variant-numeric:lining-nums}
+  .cover .cl-n{font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--soft);font-variant-numeric:lining-nums}
   .cover .cl-title{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.14}
   .cover .cl-len{font-family:var(--text);font-size:12.5px;color:color-mix(in srgb, var(--chalk) 78%, transparent);white-space:nowrap}
   .cover .cover-more .label{color:color-mix(in srgb, var(--chalk) 68%, transparent)}
@@ -172,7 +172,7 @@
   /* ---------- margin notes ---------- */
   .note{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:8px 0 0;border-top:1px solid var(--rule-strong);margin-top:10px;break-inside:avoid}
   .note .n{font-family:var(--display);font-weight:600;font-size:12.5px;line-height:1.2;color:var(--accent)}
-  .page[data-stock="green"] .note .n{color:var(--accent-soft)}
+  .page[data-stock="green"] .note .n{color:var(--soft)}
   .note .says{font-size:12.5px;line-height:1.34;color:color-mix(in srgb, var(--ink) 84%, transparent)}
   .page[data-stock="green"] .note .says{color:color-mix(in srgb, var(--chalk) 88%, transparent)}
   .note .ctl{font-family:var(--display);font-weight:600;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 55%, transparent);display:block;margin-bottom:2px}
@@ -191,7 +191,7 @@
   .band--tall .art{width:54%;margin-left:auto;margin-right:auto}
   .band--wide .art{width:100%}
   .fav{color:var(--accent);margin-left:2px}
-  .page[data-stock="green"] .fav{color:var(--accent-soft)}
+  .page[data-stock="green"] .fav{color:var(--soft)}
   .sample{font-family:var(--display);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;padding:1px 4px;vertical-align:1px;margin-left:6px}
   .open{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-bottom:1px solid transparent;transition:border-color 140ms var(--ease-out)}
   .open:hover{border-bottom-color:currentColor}
@@ -294,7 +294,7 @@
     .spread{position:static;transform:none!important;display:block;opacity:1!important}
     .page{width:794px;height:1123px;box-shadow:none;margin:0 auto;break-after:page;page-break-after:always}
     .page:last-child{break-after:auto;page-break-after:auto}
-    :root{--stock:#fff;--accent:#000;--paper:#fff;--ink:#000;--chalk:#000;--accent-soft:#3d3d3d}
+    :root{--stock:#fff;--accent:#000;--paper:#fff;--ink:#000;--chalk:#000;--soft:#3d3d3d}
   }
 
   /* ---------- reader overlay ---------- */

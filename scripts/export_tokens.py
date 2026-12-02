@@ -19,6 +19,7 @@ SHEET = ROOT / "backend" / "app" / "curated" / "styles" / "magazine" / "tokens.j
 
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.curated.contracts.common import contrast_ratio, mix  # noqa: E402
 from app.curated.contracts.tokens import TokenSheet  # noqa: E402
 
 #: The face stacks the mockups name. A cut the sheet uses must be here, so a stack cannot
@@ -51,6 +52,31 @@ CUT_STACK = {
     "shippori-mincho-kana-400": "watching-native",
 }
 
+#: The text floor the mockups' type must clear on the paper (art-direction §2, WCAG 1.4.3).
+TEXT_FLOOR = 4.5
+
+#: The mockup tokens that are TYPE: a label, a data line, a kicker prints in one of these, so
+#: each must clear `TEXT_FLOOR` on the paper the mockups stand on (D225). A token not named
+#: here is an ornament: a fill, a rule or a mark, and an ornament never carries a word.
+TEXT_TOKENS = ("--ink", "--accent-paper", "--soft")
+
+
+def quiet_share(colour) -> int:
+    """The lowest share of the deep gold in the paper that still clears the type floor.
+
+    The mockups' quiet ink is a colour a reader reads, so the share is measured from the
+    sheet's own two colours, never remembered: at 62 % the gold measured 2.49:1, and the
+    first share that clears 4.5:1 is what this returns (D225).
+    """
+    for percent in range(1, 101):
+        if (
+            contrast_ratio(mix(colour.paper, colour.gold["deep"], percent / 100), colour.paper)
+            >= TEXT_FLOOR
+        ):
+            return percent
+    return 100
+
+
 HEADER = """/* The house style, generated from backend/app/curated/styles/magazine/tokens.json.
    Do not edit: `uv run --project python scripts/export_tokens.py` writes this file, and
    `backend/tests/test_curated_tokens.py` fails when the two disagree. */"""
@@ -65,6 +91,10 @@ def export(sheet: TokenSheet) -> str:
     """The generated file's text, from the sheet alone."""
     lines = [HEADER, ":root {"]
     colour = sheet.colour
+    soft = quiet_share(colour)
+    soft_ratio = round(
+        contrast_ratio(mix(colour.paper, colour.gold["deep"], soft / 100), colour.paper), 2
+    )
     lines += [
         "  /* the house colours */",
         f"  --paper: {colour.paper};",
@@ -91,8 +121,8 @@ def export(sheet: TokenSheet) -> str:
     ]
     for tone, share in sheet.rule.shares().items():
         share_px = _number(share * 100)
-        mix = f"color-mix(in srgb, var(--type) {share_px}%, var(--ground))"
-        lines.append(f"  --rule-{tone}: {mix};")
+        recipe = f"color-mix(in srgb, var(--type) {share_px}%, var(--ground))"
+        lines.append(f"  --rule-{tone}: {recipe};")
     lines += [
         "",
         "  /* the spacing scale and the two floors */",
@@ -170,8 +200,13 @@ def export(sheet: TokenSheet) -> str:
         "  /* the mockups' own names for the same values, so a switch moves no geometry */",
         "  --accent: var(--gold-lit);",
         "  --accent-paper: var(--gold-deep);",
-        "  --accent-soft: color-mix(in srgb, var(--gold-lit) 62%, var(--paper));",
-        "  --soft: color-mix(in srgb, var(--gold-deep) 62%, var(--paper));",
+        "  /* ORNAMENT ONLY: a fill, a rule or a mark, never type. On the paper the lit gold",
+        "     measures 1.42:1; a label prints --soft (D225). */",
+        "  --accent-ornament: color-mix(in srgb, var(--gold-lit) 62%, var(--paper));",
+        "  /* the quiet ink, at the lowest share of the deep gold that clears the type floor on",
+        f"     the paper ({soft}%, measured: {soft_ratio}:1). A label, a data line or a kicker",
+        "     prints this, and TEXT_TOKENS below is the list the test holds to the floor. */",
+        f"  --soft: color-mix(in srgb, var(--gold-deep) {soft}%, var(--paper));",
         "  --rule: var(--rule-mid);",
         "  --rule-strong: var(--rule-head);",
         "  --hair: var(--rule-hair);",

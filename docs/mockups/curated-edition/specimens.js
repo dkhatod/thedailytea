@@ -1270,7 +1270,7 @@ function fromLead() {
 function setColour(key) {
   const c = key === "lead" ? fromLead() : COLOURS[key];
   const root = document.documentElement.style;
-  for (const [k, v] of Object.entries(c)) root.setProperty("--" + (k === "soft" ? "accent-soft" : k), v);
+  for (const [k, v] of Object.entries(c)) root.setProperty("--" + k, v);
   document.documentElement.dataset.colour = key;
   document.querySelectorAll("[data-colour]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.colour === key)));
 }
