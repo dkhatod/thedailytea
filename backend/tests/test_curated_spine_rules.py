@@ -63,6 +63,64 @@ def test_cover_air_spreads_a_row_as_one_band() -> None:
     assert bands == sorted(bands), "the stack kept its order"
 
 
+def test_cover_air_spends_all_the_spare() -> None:
+    """The spare is shared between the bands' gaps, so the last band lands on the foot.
+
+    Red on the 28 Nov cover: `spread` divided the spare by the parts, not by the gaps (a cast
+    row has three children), so it moved the last band 14 px up and left ~200 px of dead air
+    under the list (`cover-11-28.png`, the judge's foot finding).
+    """
+    parts = [_part(0), _part(100), _part(200)]
+    cover_air.spread(parts, 400)
+
+    bands = sorted({part.y_px for part in parts})
+    foot = max(part.y_px + part.height_px for part in parts)
+    assert foot == 400, f"the stack stops {400 - foot} px above its foot"
+    gaps = [b - a for a, b in zip(bands, bands[1:])]
+    assert max(gaps) - min(gaps) <= 1, f"the air is uneven: {gaps}"
+
+
+def test_a_night_cover_leaves_no_hole_at_its_foot() -> None:
+    """The judge's foot finding, on the night the judge read beside the paper.
+
+    `cover-11-28.png` (review/progress-2026-12-01-eve §2): the type cover's list stopped at
+    869 while the contents page beside it reached 966, so ~200 px of air sat under the last
+    row. `spread` divided the spare by the parts instead of the gaps, so it moved the last
+    band 14 px and left the rest as a hole. The paper's own furniture page is the measure: a
+    cover's last band stands no higher than the contents' by more than `FOOT_HOLE_PX`.
+    """
+    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.flow import compose
+    from app.curated.flow.book import cuts_for
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent")
+
+    def deepest(page: Page) -> int:
+        """The lowest band a page prints: a rule and the folio are furniture, not ink."""
+        return max(
+            one.y_px + one.h_px
+            for one in page.primitives
+            if one.type != "rule" and one.role != "folio"
+        )
+
+    style = load_style()
+    cuts = cuts_for(style)
+    name, plan, pool = next(
+        one for one in real_day_plans() if one[0] == "live-2026-11-28"
+    )
+    facts = {item.item_id: item for item in pool}
+    for frame in style.frames:
+        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id)
+        cover, furniture = composed.pages[0], composed.pages[1]
+        assert cover.role == "cover", (name, frame.frame_id, cover.role)
+        assert furniture.role == "contents", (name, frame.frame_id, furniture.role)
+        hole = deepest(furniture) - deepest(cover)
+        assert hole <= cover_air.FOOT_HOLE_PX, (
+            f"{name}/{frame.frame_id}: the cover stops {hole} px above the contents' foot"
+        )
+
+
 def _spread_calls(monkeypatch: pytest.MonkeyPatch, run) -> list[list[tuple[int, int]]]:
     """Every `spread` call as (y before, y after) per part, in the order the part stood."""
     calls: list[list[tuple[int, int]]] = []

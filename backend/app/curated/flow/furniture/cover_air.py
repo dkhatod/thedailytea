@@ -17,6 +17,12 @@ from ..block_layout import height_of
 from ..blocks import Part
 from .head import PageBox
 
+#: The deepest band of air a cover may leave between two printed bands, in px.
+#: The critic reads a cell hole deeper than 48 px as dead air (`critic.fill.CELL_HOLE_PX`);
+#: a cover's own foot is not a cell, so the number is stated here as well, and the composed
+#: cover is held to it (`test_a_composed_cover_leaves_no_hole_at_its_foot`).
+FOOT_HOLE_PX = 48
+
 
 def to_the_foot(parts: list[Part], room: int) -> list[Part]:
     """The end block on the foot: the row that closes the page is the lowest thing it prints.
@@ -105,12 +111,15 @@ def quiet_air(
 
 
 def spread(parts: list[Part], available_px: int) -> None:
-    """Give the cover its spare height, evenly between its bands (page kit §8).
+    """Give the cover its spare height, evenly between its bands' gaps (page kit §8).
 
     A band is every part that shares a y: a row's left and right children are one thing the
     reader reads across, so they move together. Spreading by part index (as this did) dropped
     a row's right child `extra` px below its left - the 7 px masthead sag on the live a4 cover
-    and the 1 px one on the phone (r11 review, live p01).
+    and the 1 px one on the phone (r11 review, live p01). And dividing the spare by the parts
+    instead of the gaps spent ~1 px per band, so a 200 px spare left a 200 px hole at the
+    foot (the judge's 28 Nov cover). The spare is shared by the gaps and the remainder is
+    given one pixel each from the top, so the last band ends on the foot.
     """
     spare = available_px - height_of(parts)
     if spare <= 0 or len(parts) < 2:
@@ -118,10 +127,13 @@ def spread(parts: list[Part], available_px: int) -> None:
     bands = sorted({part.y_px for part in parts})
     if len(bands) < 2:
         return
-    extra = spare // len(parts)
+    gaps = len(bands) - 1
+    extra = spare // gaps
+    rest = spare - extra * gaps
     index_of = {y: index for index, y in enumerate(bands)}
     for index, part in enumerate(parts):
-        parts[index] = replace(part, y_px=part.y_px + extra * index_of[part.y_px])
+        band = index_of[part.y_px]
+        parts[index] = replace(part, y_px=part.y_px + extra * band + min(rest, band))
 
 
 def breathe(parts: list[Part], after: int, available_px: int) -> None:
