@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
@@ -45,6 +46,10 @@ from .section_types import (
     Sections,
     make_section,
 )
+
+#: The name a dropped section's finding carrier takes: never a desk, never a format.
+SECTION_DROPPED = "dropped"
+
 
 #: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
 #: where its 58 px row is measured (a title stands on one line there; at a 306 px column it
@@ -132,13 +137,35 @@ def build(
         # A section with no story, no filler and no item-bearing head can only print
         # a desk label and a rule. On a short desk that label landed on the previous
         # department's page (Watching inside News on heavy-14); it is a contents line.
-        state.sections[:] = [
+        kept = [
             section
             for section in state.sections
             if section.items
             or section.pages is not None
             or any(part.item_id for part in section.head)
         ]
+        # A section the paper drops says so: a desk's page whose shape prints nothing (a
+        # procedure that measured no material, a page built from parts the pour could not
+        # take) must not vanish silently. The next desk reads the reason, not a screenshot.
+        dropped = len(state.sections) - len(kept)
+        if dropped:
+            state.sections[:] = kept
+            state.sections.append(
+                make_section(
+                    state,
+                    name=SECTION_DROPPED,
+                    section_id=SECTION_DROPPED,
+                    items=(),
+                    width_px=state.frame_width,
+                    finding=Reason(
+                        kind="layout",
+                        code="flow.section_dropped",
+                        params={"count": dropped, "reason": "no items, no pages, no item head"},
+                    ),
+                )
+            )
+            kept.append(state.sections[-1])
+        state.sections[:] = kept
         return Sections(arc(state), [*state.pairing_returns, *state.read_demoted])
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
