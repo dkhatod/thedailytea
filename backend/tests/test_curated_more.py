@@ -333,8 +333,11 @@ def test_compose_puts_the_back_last_with_the_fronts_spill_count(monkeypatch) -> 
     monkeypatch.setattr(book, "printed_ids", lambda *_pages: frozenset({"a1", "r1"}))
     composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id="a4")
     # Decision 33 moves the edition's last page to the colophon; More stands immediately
-    # before it and still owns the mark and its rows.
-    last = composed.pages[-2]
+    # before it and still owns the mark and its rows. The record may take more than one page
+    # (it states its name, two charts with their sentences and the making-of), so the pin
+    # names the colophon's first page, not the paper's last.
+    first_colophon = next(i for i, page in enumerate(composed.pages) if page.section == "colophon")
+    last = composed.pages[first_colophon - 1]
     assert last.section == "more"
     assert composed.pages[-1].section == "colophon"
     assert "v1" in _rows(last)
@@ -385,10 +388,13 @@ def test_the_edition_has_one_ending_at_the_foot_of_the_back() -> None:
     words = _words(last)
     assert any(primitive.alt == END_MARK for primitive in last.primitives)
     assert goodbye in words
-    # Decision 33 adds the colophon after More; the two last pages are excluded here,
-    # and the mark exists on More alone.
+    # Decision 33 adds the colophon after More; every page of it carries no mark, so the
+    # edition closes once however many pages the record takes.
     assert not any(
-        primitive.alt == END_MARK for page in composed.pages[:-2] for primitive in page.primitives
+        primitive.alt == END_MARK
+        for page in composed.pages
+        if page.section == "colophon"
+        for primitive in page.primitives
     ), "the edition closed twice"
     # One quiet foot: the goodbye stands above the mark, and the mark above the folio.
     mark = next(p for p in last.primitives if p.alt == END_MARK)

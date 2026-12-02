@@ -70,4 +70,7 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
                 empty = min(folio.y_px for folio in folios) - max(
                     part.y_px + part.h_px for part in content
                 )
-                assert empty <= 3 * line_px, (frame.frame_id, page.n, empty)
+                # A column may end on the air a section head needs above it: the record that
+                # takes more than one page breaks at a band, and the head that opens the next
+                # page costs this column a head's own two lines plus the rules' lead above it.
+                assert empty <= 4 * line_px, (frame.frame_id, page.n, empty)

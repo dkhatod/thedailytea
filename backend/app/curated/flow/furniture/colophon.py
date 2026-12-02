@@ -142,6 +142,20 @@ def _units(
         head_parts = tuple(replace(part, y_px=part.y_px + drop_px) for part in head_parts)
     head = _Unit(tuple(head_parts), "colophon:head")
     units: list[_Unit] = []
+    if not continued:
+        # The record's own opening: the page says its name and shows its charts above, then
+        # this sentence says what the reader is looking at — the deck of a back page (D138).
+        units.append(
+            _unit(
+                style,
+                "colophon-lede",
+                {"colophon.lead": record.lead},
+                width,
+                cuts,
+                scale,
+                "colophon:lead",
+            )
+        )
     reasons = tuple(
         _unit(
             style,
@@ -291,18 +305,15 @@ def _unit(
 #: The printer's colour bar: thin enough to read as a strip of inks, not as a line of type.
 INK_BAR_PX = 10
 #: The air a chart's own sentence keeps from its chart: close enough to read as its caption.
-CHART_NOTE_AIR_PX = 6
+CHART_NOTE_AIR_PX = 5
 #: The air between one chart's sentence and the next chart's own marks.
-CHART_BLOCK_AIR_PX = 18
+CHART_BLOCK_AIR_PX = 10
 #: The air a column keeps above the folio: a record that pours to the last pixel prints into the
 #: page's foot, and the critic's frame rule refuses it (measured on the 30 November render).
 COLOPHON_FOOT_AIR_PX = 26
 
 #: The block one chart's sentence prints in: the record's own note, so its type is the page's.
 CHART_NOTE_BLOCK = "colophon-note"
-#: The deck under the page's title: what the record says it is, in the style's own lede type.
-DECK_BLOCK = "colophon-lede"
-DECK_GROUP = "colophon:lead"
 
 
 def _above(
@@ -317,7 +328,6 @@ def _above(
     100 % on 1 December). The answer's second number is the page-y where the record's first
     line goes, measured as drawn, so a long sentence cannot print on the title.
     """
-    width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     above, y = written(
         head.parts,
         frame,
@@ -325,33 +335,19 @@ def _above(
         top_px=frame.margin_top_px,
     )
     y += CHART_BLOCK_AIR_PX
-    deck = render(
-        style,
-        DECK_BLOCK,
-        {"colophon.lead": record.lead},
-        width,
-        cuts,
-        type_scale=frame.type_scale,
-    )
-    placed, y = written(
-        deck,
-        frame,
-        owners=[(None, DECK_GROUP)] * len(deck),
-        top_px=y,
-    )
-    above.extend(placed)
-    y += CHART_BLOCK_AIR_PX
     for chart in record.charts:
         marks = [one.model_copy(update={"y_px": y}) for one in _chart_marks(frame, record, chart)]
         if not marks:
             continue
         above.extend(marks)
         y += marks[0].h_px + CHART_NOTE_AIR_PX
+        # The sentence is the chart's own caption, set at the chart's own measure: one line
+        # under a full-width chart, so it reads as its headline and costs the record no air.
         parts = render(
             style,
             CHART_NOTE_BLOCK,
             {"colophon.note": chart.headline},
-            width,
+            frame.content_px,
             cuts,
             type_scale=frame.type_scale,
         )
@@ -538,7 +534,9 @@ def _pour(
                     break
                 height += left[0].height()
                 taken.append(left.pop(0))
-            balanced.append(_with_its_row(taken, left))
+            # The balanced pour is where a head can end a column with one row under it: give
+            # the head back so it opens the next column with its rows (D138, read at 100 %).
+            balanced.append(_with_two_rows(_with_its_row(taken, left), left))
         if not left:
             return balanced, []
         left = [unit for column in balanced for unit in column]
@@ -571,7 +569,7 @@ def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
             left.insert(0, taken.pop())
             continue
         taken.pop()
-    return _with_two_rows(taken, left)
+    return taken
 
 
 def _with_two_rows(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
