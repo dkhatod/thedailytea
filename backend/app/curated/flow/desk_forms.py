@@ -87,12 +87,27 @@ def desk_forms(
         if not forms or not desk.item_ids:
             continue
         own = _own_pages(out, desk.desk_id)
-        if not own:
+        # A desk whose page the pour never made (the candidate that won was rebuilt by a
+        # recipe) still gets the pages its row pays for, after the page that last names one of
+        # its items: the form is the desk's page, not a decoration on somebody else's.
+        anchor = own[-1] if own else _mentions(out, desk)
+        if not own and anchor is None:
             continue
+        template = out[own[0]] if own else out[anchor]
         look = style.look(record.look) if record.look is not None else None
-        palette = palette_for_look(style, look) if look is not None else out[own[0]].palette
-        section = record.section or out[own[0]].section or desk.format
-        out, slots = _budgeted(out, own, forms, record, findings, desk_id=desk.desk_id)
+        palette = palette_for_look(style, look) if look is not None else template.palette
+        section = record.section or template.section or desk.format
+        out, slots = _budgeted(
+            out,
+            own,
+            forms,
+            record,
+            findings,
+            desk_id=desk.desk_id,
+            anchor=anchor if anchor is not None else 0,
+            palette=palette,
+            section=section,
+        )
         if not slots:
             continue
         out = _draw(
@@ -124,6 +139,24 @@ def desk_forms(
 def _cap(record: DeskRecord) -> int:
     """The desk's page budget: its row's `page_cap`, one when it states none."""
     return max(1, record.page_cap or 1)
+
+
+def _mentions(pages: Sequence[Page], desk: DeskPlan) -> int | None:
+    """The last page that names one of the desk's items: where its form takes its place.
+
+    A desk's rows can land on another desk's page (the pour continues a rundown across a
+    page break), so the place a desk's own pages stand is the last page that prints one of
+    its items, and never the back matter: More and the colophon are the paper's, not a
+    department's.
+    """
+    ids = set(desk.item_ids)
+    found: int | None = None
+    for index, page in enumerate(pages):
+        if str(page.section or "") in ("more", "colophon", "contents", "cover"):
+            continue
+        if any(one.item_id in ids for one in page.primitives if one.item_id):
+            found = index
+    return found
 
 
 def _own_pages(pages: Sequence[Page], desk_id: str) -> list[int]:
@@ -167,6 +200,9 @@ def _budgeted(
     findings: list[Reason],
     *,
     desk_id: str,
+    anchor: int,
+    palette: Palette | None,
+    section: str,
 ) -> tuple[list[Page], list[Slot]]:
     """The forms that fit the desk's budget, each with the pages it got; insert what it needs.
 
@@ -180,16 +216,11 @@ def _budgeted(
     # last one, so the desk's pages stay together and no other desk's page is displaced.
     slots = list(own[:take])
     while len(slots) < take:
-        at = slots[-1] + 1
-        template = out[slots[-1]]
+        at = (slots[-1] if slots else anchor) + 1
+        template = out[max(0, at - 1)]
         out.insert(
             at,
-            _blank(
-                template,
-                desk_id=desk_id,
-                section=str(template.section or ""),
-                palette=template.palette,
-            ),
+            _blank(template, desk_id=desk_id, section=section, palette=palette),
         )
         # Every page after the insertion point is now one place further down the paper.
         slots = [index if index < at else index + 1 for index in slots]

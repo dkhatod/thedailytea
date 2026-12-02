@@ -315,14 +315,6 @@ def _picture(
     still = still_of(item)
     if picture is None or still is None:
         return []
-    if not still.trusted:
-        reason.append(
-            Reason(
-                kind="layout",
-                code="crop.subject_untrusted",
-                params={"item": item.item_id, "crop": "centre"},
-            )
-        )
     capacity = of(picture).capacity
     native = capacity.px_w or width
     native_h = capacity.px_h or height
@@ -730,6 +722,17 @@ def wall(
     # the row's height, so the wall never crops a screen to fill a cell it does not fit and no
     # cell holds the air a smaller picture left (ADR-0121: the layout changes to the material).
     stills = [still_of(item, margin=spec.envelope_margin) for item in items]
+    untrusted = [one for one in stills if one is not None and not one.trusted]
+    if untrusted:
+        # The crop law does not trust the subject of these stills, so the wall crops them from
+        # the centre and says once how many, never a reason per picture.
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="crop.subject_untrusted",
+                params={"count": len(untrusted), "crop": "centre"},
+            )
+        )
     aspects = [envelope_aspect(still) if still is not None else 16 / 9 for still in stills]
     caps = [
         (still.native_px[1] * spec.max_factor) if still is not None and still.native_px else 1e6
@@ -750,6 +753,15 @@ def wall(
             least_px=screen_floor,
             caption_px=spec.caption_px,
         )
+    # The sheet stands in the middle of the room it could not fill: a contact sheet printed on
+    # a page has a margin above and below it, never a hole under it. The air is stated.
+    spare = max(0, box[3] - used)
+    if spare > 8:
+        shift = spare // 2
+        frames = [
+            None if one is None else (one[0], one[1] + shift, one[2], one[3]) for one in frames
+        ]
+        used += shift
     # The negotiation: a frame is one screen, and a picture takes the largest frame its crop
     # envelope survives. A picture no frame can hold prints whole on that frame's mat
     # (`crop.fit_whole`), never a crop that cuts a face or a word.

@@ -424,6 +424,9 @@ def _strip_frame(
     native_h = capacity.px_h or round(w * 9 / 16)
     native_w = native
     drawn = min(w, native)
+    # A frame of the tape keeps its still's own shape: the strip is a row of frames, not a row
+    # of boxes each still is cropped into.
+    frame_h = max(1, min(h, round(drawn * native_h / native_w)))
     return [
         Primitive(
             type="picture",
@@ -431,7 +434,7 @@ def _strip_frame(
             x_px=max(0, x),
             y_px=max(0, y),
             w_px=max(1, drawn),
-            h_px=max(1, h),
+            h_px=frame_h,
             src=picture.url,
             alt=picture.label or item.title,
             picture_item_id=item.item_id,
@@ -454,6 +457,6 @@ def _strip_frame(
             ),
             x=x,
             # The label stands on the frame's own foot, wherever the writer drew it.
-            y=y + min(h, round(drawn * (native_h / native_w))) - 16,
+            y=y + frame_h - 16,
         ),
     ]
