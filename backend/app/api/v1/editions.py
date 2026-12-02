@@ -475,12 +475,19 @@ async def get_edition_plan(
     plan = await stored_page_plan(session, user_id=user.id, edition_id=edition_id, frame_id=frame)
     if plan is None:
         raise NotFoundError("page plan")
-    body = EditionPagePlanResponse(
-        edition_id=str(edition_id),
-        frame_id=frame,
-        schema_version=str(plan.get("schema_version", "")),
-        page_plan=plan,
-    ).model_dump(mode="json")
+    # The stored row is the artifact, served as it was written (ADR-0089 §6, §8): the
+    # contract gates the writer, not the reader. A plan stored before a field was removed
+    # still carries that field, and a frozen plan re-validated through today's contract
+    # turns a readable edition into a 500 (measured: the dev paper's No. 5 carries the
+    # removed `hard_edge` on 477 primitives and `continued_on` on 30 pages). The plan's own
+    # `schema_version` says which contract wrote it; the reader draws what it knows and
+    # ignores the rest. `response_model` still documents the current plan for openapi.json.
+    body = {
+        "edition_id": str(edition_id),
+        "frame_id": frame,
+        "schema_version": str(plan.get("schema_version", "")),
+        "page_plan": plan,
+    }
     return await _etag_body(body, _IMMUTABLE_CACHE)
 
 

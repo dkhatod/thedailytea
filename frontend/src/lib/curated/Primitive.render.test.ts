@@ -99,6 +99,43 @@ describe("house effects", () => {
   });
 });
 
+describe("a printed title is the door to its article", () => {
+	const title = {
+		...line,
+		role: "title" as const,
+		src: null,
+		lines: [{ text: "The harbour note", width_px: 200 }]
+	};
+
+	it("makes a title with an item a native button naming that item", () => {
+		const html = render(PrimitiveView, {
+			props: { primitive: { ...title, item_id: "item-1" }, palette, interactive: true }
+		}).body;
+		expect(html).toContain('type="button"');
+		expect(html).toContain('data-article-control="item-1"');
+		// The page decides, the item id alone does not: a sheet that is not the reader's
+		// own stays print (control: the same title, the switch off).
+		const print = render(PrimitiveView, {
+			props: { primitive: { ...title, item_id: "item-1" }, palette, interactive: false }
+		}).body;
+		expect(print).not.toContain("data-article-control");
+	});
+
+	it("leaves a title with no item as plain text, never a dead link", () => {
+		const html = render(PrimitiveView, {
+			props: { primitive: title, palette, interactive: true }
+		}).body;
+		expect(html).not.toContain("data-article-control");
+		expect(html).not.toContain("<button");
+	});
+
+	it("does not make body text a control its item would open", () => {
+		const body = { ...title, role: "body" as const, item_id: "item-1" };
+		const html = render(PrimitiveView, { props: { primitive: body, palette, interactive: true } }).body;
+		expect(html).not.toContain("data-article-control");
+	});
+});
+
 describe("the cut numeral", () => {
   it("clips its art fill to the plan box, and leaves other words alone", () => {
     const numeral = render(PrimitiveView, { props: { primitive: line, palette } }).body;
