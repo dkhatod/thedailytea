@@ -363,3 +363,22 @@ def test_a_recorded_404_falls_back_to_the_next_size_and_states_it() -> None:
     assert fallback[0].params["from"] == "sddefault.jpg"
     assert fallback[0].params["to"] == "maxresdefault.jpg"
     assert fallback[0].params["status"] == "404"
+
+
+def test_second_consumer_an_anilist_poster_reads_the_density_row() -> None:
+    """D187's second consumer: the SAME density row, read by a second host, with data only.
+
+    YouTube's still and an AniList cover share one style row and one rule table. At 2x the 174 px
+    phone cell takes the 460 px cover (the largest AniList publishes), and at 1x the same cell
+    keeps the 230 px one — the host row and the density row, no engine line per host.
+    """
+    cell = Box(0, 0, 174, 246)
+    generous = negotiated(a_cover(), cell, density=2.0)
+    thrifty = negotiated(a_cover(), cell, density=1.0)
+    assert generous.url == ANILIST.replace("/cover/medium/", "/cover/large/")
+    assert thrifty.url == ANILIST, "1x keeps the small file the cell can hold"
+    stated = rendition_of(generous, (174, 246))
+    assert stated is not None
+    reasons = rendition_reasons(generous, stated, (348, 492), 2.0)
+    assert reasons[0].code == "art.rendition", "the 460 px cover holds a 174 px cell at 2x"
+    assert reasons[0].params["rule"] == "anilist-cover"
