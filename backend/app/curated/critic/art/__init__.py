@@ -39,7 +39,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
 from ..rules.base import Context, RuleRow
-from . import ghost, lineage, ma, movements, off_page, ration, subject
+from . import depth, ghost, lineage, ma, movements, off_page, ration, subject
 from .legible import legible
 
 #: Every art rule, keyed by the name its findings carry, in the law's order. A new rule is
@@ -57,6 +57,7 @@ ART_RULES: dict[str, Callable[[Context], list[RuleRow]]] = {
     "stills": subject.stills,
     "movements": movements.movements,
     "off_page": off_page.off_page,
+    "depth": depth.title_covered,
 }
 
 

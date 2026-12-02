@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
-from app.curated.contracts.page_plan import Page, Primitive
+from app.curated.contracts.page_plan import Page, Primitive, drawn_box
 from app.curated.contracts.style import Frame
 
 
@@ -160,8 +160,8 @@ def furniture_area(frame: Frame) -> Box:
 
 
 def boxes_of(page: Page) -> list[Box]:
-    """One page's primitives, as rectangles."""
-    return [Box(p.x_px, p.y_px, p.w_px, p.h_px, p) for p in page.primitives]
+    """One page's primitives, as the rectangles the reader paints into (transform bounds)."""
+    return [Box(*drawn_box(p), p) for p in page.primitives]
 
 
 #: The pages that print a running head: a body page and the contents. The cover and the back

@@ -179,14 +179,33 @@ def _chords(ctx: Context, allowed: set[str], page: Page) -> set[str]:
 
 def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks]]:
     """Every colour a page's primitives state, with the field that carries it."""
+
+def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks | None]]:
+    """Every colour a page's primitives state, with the field that carries it.
+
+    Three families now (ADR-0122 item 5): the form marks a recipe stamps, a shape's own
+    measured fill or stroke, and a tone filter's two inks. A colour printed through any of
+    them must trace to the page's art, its section token or the house hand, or the finding
+    names the field — the reader draws these as surely as it draws a numeral's fill.
+    """
     for primitive in page.primitives:
         form = primitive.form
-        if form is None:
-            continue
-        for name in FORM_COLOURS:
-            value = getattr(form, name, None)
-            if is_hex(value):
-                yield name, value.lower(), form
+        if form is not None:
+            for name in FORM_COLOURS:
+                value = getattr(form, name, None)
+                if is_hex(value):
+                    yield name, value.lower(), form
+        for index, mark in enumerate(primitive.shape):
+            for name in ("fill_hex", "stroke_hex"):
+                value = getattr(mark, name, None)
+                if is_hex(value):
+                    yield f"shape[{index}].{name}", value.lower(), form
+        treatment = primitive.filter
+        if treatment is not None:
+            for name in ("dark_hex", "light_hex", "ink_hex"):
+                value = getattr(treatment, name, None)
+                if is_hex(value):
+                    yield f"filter.{name}", value.lower(), form
 
 
 def lineage(ctx: Context) -> list[RuleRow]:

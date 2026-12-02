@@ -138,6 +138,32 @@ def samples_under(
     return out
 
 
+def printed_ink(
+    ink: str,
+    back: str,
+    *,
+    opacity: float | None = None,
+    blend_mode: str | None = None,
+) -> str:
+    """The colour a reader sees where a run's ink meets its ground.
+
+    `opacity` composites the ink over the ground (the page's own alpha); `blend="multiply"` is
+    an **overprint**, the one ink behaviour the vocabulary accepts beside a knockout, so the
+    printed colour is the product of the two inks. A critic that measured the stated hex and
+    not this colour would pass a run the reader cannot read (ADR-0122, art-direction §2).
+    """
+    printed = ink
+    if blend_mode == "multiply":
+        channels = [
+            round(int(ink[at : at + 2], 16) * int(back[at : at + 2], 16) / 255)
+            for at in (1, 3, 5)
+        ]
+        printed = "#" + "".join(f"{min(255, max(0, one)):02x}" for one in channels)
+    if opacity is not None and opacity < 1.0:
+        printed = blend(back, printed, opacity)
+    return printed
+
+
 def worst(colour: str, backdrops: list[str]) -> float:
     """The lowest contrast the ink reaches anywhere under its run."""
     return min((contrast_ratio(colour, one) for one in backdrops), default=21.0)
@@ -149,6 +175,7 @@ __all__ = [
     "DISPLAY_PX",
     "blend",
     "frame_share",
+    "printed_ink",
     "samples_under",
     "scrim_alpha",
     "tone_grey",

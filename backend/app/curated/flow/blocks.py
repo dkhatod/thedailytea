@@ -11,7 +11,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.curated.contracts.common import Reason, Tone
@@ -27,6 +27,7 @@ from app.curated.contracts.type_spec import TypeSpec
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
 from app.curated.typeset.lines import Line
 
+from .draw import DEFAULT_TONE, Drawn, clip_of, expand_series
 from .errors import FlowError
 from .keyed import Keyed
 from .marks import marks_width as marks_width
@@ -266,6 +267,10 @@ class Part:
     """The row that drew this part. A page shape compiles each part's effects from its own
     row (bleed, edges, the numeral's fill), so the caller never guesses which row a part
     came from. It is not on the plan: the plan states the compiled fields."""
+    drawn: Drawn | None = None
+    """The marks this part draws, measured here: a shape row's geometry (a stated mark or a
+    data series expanded), and the clip its picture's offers resolved to. None for a part
+    that draws no new ink. The plan states these; the reader resolves nothing."""
 
 
 @dataclass(frozen=True)
@@ -372,8 +377,11 @@ def leaf(
     findings: list[Reason],
 ) -> Part | None:
     """One part that draws something, measured at `w_px`; its place is set by `_place`."""
+    if primitive.type == "shape":
+        return _shape(style, primitive, ctx, w_px, glue, findings)
     if primitive.type == "picture":
-        return _picture(style, primitive, ctx, w_px, glue)
+        picture = _picture(style, primitive, ctx, w_px, glue)
+        return picture if picture is None else _with_clip(style, primitive, ctx, picture, findings)
     if primitive.type == "rule":
         return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue_px=glue)
     if primitive.type == "marks":
@@ -396,7 +404,66 @@ def leaf(
         return _rows(style, primitive, ctx, w_px, glue, cuts)
     if primitive.type != "text":
         raise FlowError(f"a block may not print a `{primitive.type}` part")
-    return _text(style, primitive, ctx, w_px, cuts, glue, findings)
+    text = _text(style, primitive, ctx, w_px, cuts, glue, findings)
+    return text if text is None else _with_clip(style, primitive, ctx, text, findings)
+
+
+def _shape(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    glue: int,
+    findings: list[Reason],
+) -> Part | None:
+    """One shape part: its own marks or a data series, measured in its box.
+
+    The height is the row's `aspect` of its width (a square vinyl states 1.0); a shape fills or
+    strokes in the row's tone. A series with no values in the item draws nothing and states no
+    part: an empty chart is not a chart.
+    """
+    height = max(1, round(w_px * (primitive.aspect or 1.0)))
+    tone = primitive.tone or DEFAULT_TONE
+    marks = (
+        tuple(primitive.shape)
+        if primitive.shape
+        else expand_series(primitive.series, ctx.item, w_px, height, tone)
+        if primitive.series is not None
+        else ()
+    )
+    if not marks:
+        return None
+    part = Part(
+        "shape",
+        "ground",
+        tone,
+        "",
+        0,
+        0,
+        w_px,
+        height,
+        glue_px=glue,
+        drawn=Drawn(shape=marks),
+    )
+    return _with_clip(style, primitive, ctx, part, findings)
+
+
+def _with_clip(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    part: Part,
+    findings: list[Reason],
+) -> Part:
+    """Resolve the row's clip against the picture's own offers, and state a refusal."""
+    clip, refusal = clip_of(primitive.clip, ctx.picture, part.w_px, style)
+    if refusal is not None:
+        findings.append(refusal)
+        part = replace(part, finding=part.finding or refusal)
+    if clip is None and part.drawn is None:
+        return part
+    drawn = part.drawn or Drawn()
+    return replace(part, drawn=replace(drawn, clip=clip) if clip is not None else drawn)
 
 
 def _text(

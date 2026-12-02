@@ -28,6 +28,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
 from .blocks import Part
+from .draw import filter_of, transform_of
 from .errors import FlowError
 from .form_method import art_contrast, chord_of, house_night
 from .plan import palette_for_look
@@ -259,6 +260,49 @@ def _set_constant(step: SetStep, writes: _Writes) -> None:
     writes.fields[field_name] = value
 
 
+def _drawing_fields(
+    primitive: StylePrimitive,
+    part: Part | Primitive,
+    plan: Primitive,
+    style: Style,
+    desk_id: str,
+    writes: _Writes,
+) -> None:
+    """The row's own drawing rows on the plan, before any recipe adjusts them.
+
+    A recipe composes **on top of** the row: the row states what the part is (its marks, its
+    clip, its transform, its stated print properties), and an effect may then change one of
+    them (a numeral recipe sets the role, a look sets a tone). Nothing here is invented: a field
+    the row does not state is not written.
+    """
+    drawn = part.drawn if isinstance(part, Part) else None
+    if drawn is not None:
+        if drawn.shape:
+            writes.fields["shape"] = drawn.shape
+        if drawn.clip is not None:
+            writes.fields["clip"] = drawn.clip
+    turned = transform_of(primitive.transform, plan.x_px, plan.y_px, plan.w_px, plan.h_px)
+    if turned is not None:
+        writes.fields["transform"] = turned
+    if primitive.opacity is not None:
+        writes.fields["opacity"] = primitive.opacity
+    if primitive.blend is not None:
+        writes.fields["blend"] = primitive.blend
+    if primitive.z is not None:
+        writes.fields["z"] = primitive.z
+    if primitive.stroke_only:
+        writes.fields["stroke_only"] = True
+        writes.fields["stroke_px"] = primitive.stroke_px
+        writes.fields["stroke_tone"] = primitive.stroke_tone
+    if primitive.writing_mode != "horizontal":
+        writes.fields["writing_mode"] = primitive.writing_mode
+    look = style.look_for_desk(desk_id)
+    palette = palette_for_look(style, look) if look is not None else None
+    treatment = filter_of(primitive, palette)
+    if treatment is not None:
+        writes.fields["filter"] = treatment
+
+
 def compile_effects(
     primitive: StylePrimitive,
     part: Part | Primitive,
@@ -306,6 +350,10 @@ def compile_effects(
             form=FormMarks(route_id=direction.route_id, form=direction.form),
         )
     writes = _Writes()
+    _drawing_fields(primitive, part, plan, style, desk_id, writes)
+    if writes.fields:
+        # The recipes read the plan the reader would draw: the row's own box and marks first.
+        plan = plan.model_copy(update=writes.fields)
     context = _Context(
         plan=plan,
         primitive=primitive,

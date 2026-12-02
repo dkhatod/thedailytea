@@ -470,6 +470,18 @@ class Look(CuratedModel):
     )
 
 
+class MaskRules(CuratedModel):
+    """What a subject mask's edge holds, as the style's row (ADR-0122 item 9).
+
+    The hold belongs to the mask, and a matte offer states its own (`PictureCutout.holds_px`).
+    This row is the **legacy fallback** for today's small saliency mask, which states none:
+    `MASK_COLUMNS` cells at this many printed pixels each. When an offer states a hold, the
+    offer wins (owner, D214).
+    """
+
+    print_px_per_cell: float = Field(default=8.0, gt=0, le=40)
+
+
 class Style(CuratedModel):
     """The top-level model of the style contract."""
 
@@ -539,6 +551,9 @@ class Style(CuratedModel):
     #: so the contract's version stays at 1 (ADR-0094 amendment 01) and a style that states none
     #: still composes.
     picture_density: float = Field(default=2.0, ge=1.0, le=4.0)
+    #: What today's small subject mask holds at print (ADR-0122 item 9): a legacy row, because a
+    #: matte offer states its own hold and wins. Additive and optional.
+    mask: MaskRules = Field(default_factory=MaskRules)
     #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.

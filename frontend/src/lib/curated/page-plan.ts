@@ -8,7 +8,55 @@
  */
 
 export type PrimitiveType =
-  "text" | "line" | "picture" | "rule" | "marks" | "rows";
+  "text" | "line" | "picture" | "rule" | "marks" | "rows" | "shape";
+
+/** One mark in a shape primitive's own box, in px from its top-left (ADR-0122 item 1). */
+export interface ShapeGeometry {
+  kind: "path" | "circle" | "arc" | "polygon";
+  d?: string | null;
+  cx?: number | null;
+  cy?: number | null;
+  r?: number | null;
+  start_deg?: number | null;
+  sweep_deg?: number | null;
+  points?: [number, number][];
+  fill?: Tone | null;
+  fill_hex?: string | null;
+  stroke?: Tone | null;
+  stroke_hex?: string | null;
+  stroke_px?: number;
+  opacity?: number | null;
+}
+
+/** A stated rotation/skew and the axis-aligned bounds the composer measured after it. */
+export interface Transform {
+  rotate_deg?: number;
+  skew_x_deg?: number;
+  skew_y_deg?: number;
+  origin: [number, number];
+  bounds_px: [number, number, number, number];
+}
+
+/** What cuts a primitive's drawing: a shape, a subject mask, or a matting model's cut-out. */
+export interface Clip {
+  shape?: ShapeGeometry | null;
+  mask?: string | null;
+  mask_columns?: number | null;
+  mask_model?: string | null;
+  cutout_src?: string | null;
+  cutout_model?: string | null;
+  holds_px?: number | null;
+}
+
+/** A tone treatment from the picture's own palette: two inks, one ink, or a screen. */
+export interface Filter {
+  kind: "duotone" | "screentone" | "one_colour";
+  dark_hex?: string | null;
+  light_hex?: string | null;
+  ink_hex?: string | null;
+  pitch_px?: number | null;
+  angle_deg?: number;
+}
 
 export type PrimitiveRole =
   | "masthead"
@@ -145,6 +193,24 @@ export interface Primitive {
   align?: "left" | "right";
   /** The one form mark this part carries, stamped before the reader sees the plan. */
   form?: FormPrimitiveMarks | null;
+  // ── The drawing vocabulary (ADR-0122). Every field is optional: a plan stored before it
+  //    draws exactly as it did. ────────────────────────────────────────────────────────────
+  /** A shape primitive's marks: grooves, bars, a slant band, a loupe. */
+  shape?: ShapeGeometry[];
+  transform?: Transform | null;
+  clip?: Clip | null;
+  /** The drawing order, stated. Absent keeps the plan's own document order. */
+  z?: number | null;
+  opacity?: number | null;
+  /** `normal` is a knockout, `multiply` an overprint. */
+  blend?: "normal" | "multiply" | null;
+  filter?: Filter | null;
+  /** A vertical run: the lines are one glyph each, measured by the composer. */
+  writing_mode?: "horizontal" | "vertical";
+  /** Type drawn as an outline with no fill (the atelier's numeral). */
+  stroke_only?: boolean;
+  stroke_px?: number | null;
+  stroke_tone?: Tone;
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */

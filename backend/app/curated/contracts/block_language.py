@@ -229,6 +229,7 @@ class Primitive(CuratedModel):
     #: A text part drawn as an outline: the atelier's numeral between the art and the figure.
     stroke_only: bool = False
     stroke_px: float | None = Field(default=None, ge=0.0)
+    stroke_tone: Tone = "ink"
     #: Which edges a `bleed` claims. A field claims the left edge and the frame's
     #: width; a poster claims the top and left edges at its own honest size.
     bleed_to: tuple[Literal["top", "left", "right", "width"], ...] = ("left", "width")

@@ -5,6 +5,7 @@
 	 * here is interactive (page kit §2).
 	 */
 	import Primitive from './Primitive.svelte';
+	import Filters from './primitives/Filters.svelte';
 	import { faceVar } from './faces';
 	import { ensureNativeFace, nativeStack } from './native-face';
 	import {
@@ -30,6 +31,11 @@
 	let { page, plan, frame, first = false, interactiveItems = [] }: Props = $props();
 
 	const primitives = $derived(orderedPrimitives(plan, page));
+	// Every tone treatment this page draws, once: the filters are a page document, not a
+	// primitive's, because two primitives may share one treatment (ADR-0122 item 5).
+	const filters = $derived(
+		primitives.map((one) => one.filter).filter((one): one is NonNullable<typeof one> => !!one)
+	);
 	// The edition's own Mincho, when the plan carries one: a Japanese title is one hand
 	// (art-direction §8). The face is document-wide, so the plan's pages share it.
 	$effect(() => ensureNativeFace(plan.native_face));
@@ -76,6 +82,7 @@
 	style:--curated-face-native={nativeStack(plan.native_face, page.section)}
 	aria-label={`Page ${page.n}`}
 >
+	<Filters {filters} />
 	{#each primitives as primitive, index (index)}
 		<Primitive {primitive} {palette} eager={first} interactive={!!primitive.item_id && interactiveItems.includes(primitive.item_id)} />
 	{/each}

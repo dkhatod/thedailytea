@@ -19,9 +19,10 @@ that cannot see the ground must not report a pass.
 from __future__ import annotations
 
 from app.curated.contracts.common import Box as Paper
+from app.curated.contracts.common import contrast_ratio
 from app.curated.contracts.page_plan import Palette
 from app.curated.contracts.picture_facts import of
-from app.curated.contracts.type_ground import samples_under, worst
+from app.curated.contracts.type_ground import printed_ink, samples_under
 
 from ..contrast import _floor, _text_colour
 from ..geometry import Box
@@ -76,7 +77,21 @@ def legible(ctx: Context) -> list[RuleRow]:
                 colour = _ink(palette, primitive, background=background, stocked=page.stock)
                 size = float(primitive.size_px or 0.0)
                 floor = _floor(size, ctx.art)
-                ratio = worst(colour, backdrops)
+                # The reader draws the composited ink, so the judge measures it: an alpha or an
+                # overprint changes what the eye reads, never the stated hex (D217).
+                printed = [
+                    printed_ink(
+                        colour, back, opacity=primitive.opacity, blend_mode=primitive.blend
+                    )
+                    for back in backdrops
+                ]
+                ratio = min(
+                    (
+                        contrast_ratio(ink, back)
+                        for ink, back in zip(printed, backdrops, strict=True)
+                    ),
+                    default=21.0,
+                )
                 if ratio < floor:
                     rows.append(
                         row(

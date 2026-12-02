@@ -39,7 +39,9 @@ const line = {
 };
 
 describe("house effects", () => {
-  const source = readFileSync(new URL("./Primitive.svelte", import.meta.url), "utf8");
+  // The scrim is a picture's own ink, and it moved with the picture into its own component
+  // (ADR-0122 item 8): the source this rule reads is the one that draws it.
+  const source = readFileSync(new URL("./primitives/Picture.svelte", import.meta.url), "utf8");
 
   it("never invents a gradient field when the picture is missing", () => {
     const ground = render(PrimitiveView, {
