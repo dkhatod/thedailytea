@@ -15,6 +15,7 @@ from app.curated.contracts.facts import Entry, EntryRelation
 from app.curated.editor.dedup import catalog_key
 from app.curated.editor.plan import make_plan
 from app.curated.facts.franchise import canonical_id
+from app.curated.flow.form_method import house_night
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
@@ -269,7 +270,7 @@ def test_palette_and_arrangement_are_rules_over_typed_facts() -> None:
         }
     )
     assert ground_of(wide_cover).code == "art.sky.cover"
-    chord = chord_of(lead, direction)
+    chord = chord_of(lead, direction, night=house_night(style))
     assert contrast_ratio(chord.night, chord.ink) >= direction.palette.contrast_floor
     assert contrast_ratio(chord.night, chord.accent) >= direction.palette.contrast_floor
     for count in (1, 5, 13):
