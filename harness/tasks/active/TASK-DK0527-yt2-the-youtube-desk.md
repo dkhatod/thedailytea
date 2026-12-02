@@ -110,6 +110,8 @@ shared contract/ledger edit while the seam is held: `desk_records`, `desk_forms`
 4. Real-night shots, A4 + phone, item manifests, then EVIDENCE.
 
 ## Progress
+- 2026-12-02 (ruling): **.25 candidate closed 2 Dec: buys fill, loses dominance and pixels, judge
+  not better; ship 0.4.** The row's own value stands and no style row changes for it.
 - 2026-12-02 (later): the rendition authority is decided and fixed — a printed picture is one of
   its item's own STATED addresses (`Picture.url` plus `PictureFacts.renditions`), the engine refuses
   an address the facts never state, and the real-pictures test reads the fact it documents. The
