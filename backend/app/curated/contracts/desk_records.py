@@ -94,6 +94,30 @@ class WallSpec(CuratedModel):
     rank_weight: float = Field(default=0.4, ge=0.0, le=1.0)
     #: The word a lower-third prints over a channel's number: `CH 03 · NAME`.
     channel_word: str = "CH {number:02d} · {name}"
+    #: The type rows a screen's words set in (a token row's name, never a face in code): the
+    #: caption's title, its channel, its corner timecode, and the wall's running head.
+    title_type: str = "screen-title"
+    meta_type: str = "screen-meta"
+    timecode_type: str = "screen-timecode"
+    head_type: str = "wall-head"
+    #: The pages the wall needs: a board of thirty screens states two, and the screens are dealt
+    #: across them in the desk's own order. The desk's `page_cap` is the budget every one of
+    #: them is counted against, so a form never prints more pages than its desk's row allows.
+    pages: int = Field(default=1, ge=1, le=6)
+    #: How small the least-watched screen may print beside the most-watched, as a share of the
+    #: most-watched one's height. A wall of near-equal screens reads as a contact sheet; a
+    #: floor near 0 lets a one-minute clip become a stamp.
+    size_floor: float = Field(default=0.62, gt=0.1, le=1.0)
+    #: The height of the short-clips strip under the wall: the screens the sheet had no room
+    #: for, one frame each, so a clip under the floor still prints on the page.
+    strip_px: int = Field(default=44, ge=24, le=120)
+    #: The height of the words under each screen. A caption stands on the page's ground under
+    #: its picture, never over the still: a thumbnail's own burned-in title is its art.
+    caption_px: int = Field(default=52, ge=24, le=160)
+    #: The share of a caption's measure a line may fill. The reader's face draws wider than the
+    #: committed metrics (the same gap the film title hits), so a line fitted to 100 % runs
+    #: past its box; the share keeps every caption inside its frame.
+    caption_fit_share: float = Field(default=0.86, gt=0.4, le=1.0)
 
 
 class FeatureSpec(CuratedModel):
@@ -101,9 +125,11 @@ class FeatureSpec(CuratedModel):
 
     #: The form plane whose floors and cuts the page reads (a token id, not a desk).
     plane: str = Field(min_length=1)
-    #: The block that sets the title as a film title, and the one that sets the on-screen time.
-    title_block: str = Field(default="film-title")
-    osd_block: str = Field(default="film-osd")
+    #: The type rows the page sets its words in (a token row's name, never a face in code): the
+    #: film title, the on-screen time as a display, and the channel line under it.
+    title_type: str = Field(default="film-title")
+    osd_type: str = Field(default="film-osd")
+    meta_type: str = Field(default="film-meta")
     #: The kicker above the title, from the style's words.
     kicker: str = "feature.kicker"
     #: The channel as a screen states it: `CH 03 · NAME`.
@@ -160,7 +186,10 @@ class DeskRecord(CuratedModel):
     #: style's first frame, the one the edition counts its pages on (ruling D128/D131). None
     #: states no cap: a long read keeps its length. The composer cuts the body at the last of
     #: the editor's legal endings that lands inside the cap, never mid-paragraph, and the
-    #: reading floor wins where the two disagree (`flow.compose_settle`).
+    #: reading floor wins where the two disagree (`flow.compose_settle`). It is also the budget
+    #: the desk's **stated forms** draw on (`flow.desk_forms`): a desk that states a feature page
+    #: and a wall prints two pages when it states two, and one page plus a stated refusal
+    #: otherwise. One number, so a designer tunes the desk and the paper's page count follows.
     page_cap: int | None = Field(default=None, ge=1)
     form_routes: tuple[str, ...] = ()
     #: Opt-in: the paper leaves this desk out until the reader states a room for it

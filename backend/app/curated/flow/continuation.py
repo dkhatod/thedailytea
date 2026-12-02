@@ -23,6 +23,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .composition_facts import floor_of
+from .desk_forms import desk_forms, stated_forms
 from .errors import FlowError
 from .form_primitives import _lines, _text
 from .plan import palette_for_look
@@ -359,173 +360,6 @@ def page_foot(frame: Frame) -> int:
     return frame.height_px - frame.margin_bottom_px
 
 
-def _names(page: Page, desk_id: str) -> bool:
-    """Whether a page's own primitives name this desk (`<desk>:feature:<item>`, `<desk>:wall:`)."""
-    prefix = f"{desk_id}:"
-    return any(str(one.group_id or "").startswith(prefix) for one in page.primitives)
-
-
-def _desk_forms(
-    pages: list[Page],
-    editorial: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    style: Style,
-    frame: Frame,
-) -> tuple[list[Page], list[Reason]]:
-    """Give a desk that states a feature page or a wall its pages, on the paper that prints.
-
-    A desk's own form is built while the paper is composed, and the candidate the search keeps
-    can be a paper composed without it (measured 1 Dec: the pour prints 9 wall primitives on a
-    29-page candidate, the reader gets 23 pages and none). This pass runs on the composed paper
-    (book.py calls it after the composition), so a desk's stated form always reaches the page
-    that prints, whichever candidate won.
-    """
-    from .feature_page import feature_page
-    from .wall import wall as draw_wall
-
-    out = list(pages)
-    findings: list[Reason] = []
-    for desk in editorial.desks:
-        record = style.desk_row(desk.desk_id)
-        if record is None or (record.feature is None and record.wall is None):
-            continue
-        own = [
-            index
-            for index, page in enumerate(out)
-            if page.desk == desk.desk_id or _names(page, desk.desk_id)
-        ]
-        if not own:
-            continue
-        first = out[own[0]]
-        # What the desk already printed there leaves: its own form replaces it.
-        kept = [
-            one
-            for one in first.primitives
-            if not (one.item_id and one.item_id in desk.item_ids)
-            and not str(one.group_id or "").startswith(f"rundown:desk:{desk.desk_id}:")
-        ]
-        floor = min((one.y_px for one in kept if one.role in FURNITURE), default=page_foot(frame))
-        top = max((one.y_px + one.h_px for one in kept), default=frame.margin_top_px)
-        look = style.look(record.look) if record.look is not None else None
-        palette = palette_for_look(style, look) if look is not None else first.palette
-        printed: list[Primitive] = []
-        chosen = ""
-        if record.feature is not None:
-            page = feature_page(
-                style,
-                facts,
-                desk.item_ids,
-                frame=frame,
-                spec=record.feature,
-                cuts={},
-                desk_id=desk.desk_id,
-            )
-            printed.extend(page.primitives)
-            chosen = page.chosen
-            findings.extend(page.reasons)
-        out[own[0]] = first.model_copy(
-            update={
-                "primitives": [*kept, *printed],
-                "stock": record.stock or first.stock,
-                "palette": palette,
-                "desk": desk.desk_id,
-                "section": record.section or first.section,
-            }
-        )
-        if record.wall is not None:
-            tape = [one for one in desk.item_ids if one != chosen]
-            box = (
-                0,
-                0,
-                frame.width_px,
-                frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
-            )
-            drawn = draw_wall(
-                style,
-                facts,
-                tape,
-                box=box,
-                spec=record.wall,
-                cuts={},
-                frame=frame,
-                desk_id=desk.desk_id,
-            )
-            findings.extend(drawn.reasons)
-            if drawn.primitives and len(own) == 1:
-                # A desk with one page of its own: the wall follows its form on the same page.
-                below = max((one.y_px + one.h_px for one in printed), default=0)
-                out[own[0]] = out[own[0]].model_copy(
-                    update={
-                        "primitives": [
-                            *out[own[0]].primitives,
-                            *(
-                                one.model_copy(update={"y_px": one.y_px + below + 12})
-                                for one in drawn.primitives
-                                if one.y_px + one.h_px + below + 12 < frame.height_px - 40
-                            ),
-                        ]
-                    }
-                )
-            elif drawn.primitives and len(own) < max(1, record.page_cap or 1):
-                # The desk's page budget is its row's `page_cap` (the one number the reading
-                # front and the settle already read): a desk that states two pages gets the
-                # second for the wall, and the plan's page list states it, never the bundle's
-                # alone.
-                pages_after = len(out)
-                out.insert(
-                    own[0] + 1,
-                    out[own[0]].model_copy(
-                        update={
-                            "n": out[own[0]].n + 1,
-                            "primitives": [
-                                *(one for one in out[own[0]].primitives if one.role in FURNITURE),
-                                *(
-                                    one.model_copy(
-                                        update={"group_id": f"{desk.desk_id}:{one.group_id}"}
-                                    )
-                                    for one in drawn.primitives
-                                ),
-                            ],
-                            "stock": True,
-                            "palette": palette,
-                            "desk": desk.desk_id,
-                            "section": record.section or out[own[0]].section,
-                        },
-                    ),
-                )
-                findings.append(
-                    Reason(
-                        kind="layout",
-                        code="desk.page_budget",
-                        params={
-                            "desk": desk.desk_id,
-                            "cap": record.page_cap or 1,
-                            "pages": min(pages_after + 1, record.page_cap or 1),
-                        },
-                    )
-                )
-            elif drawn.primitives and len(own) > 1:
-                # The wall takes the desk's own next page (never a page inserted: the plan's
-                # page count and the bundle's must agree, or the reader draws one page fewer).
-                target = out[own[-1]]
-                out[own[-1]] = target.model_copy(
-                    update={
-                        # The page is the wall's own: another section's rows do not stay on it,
-                        # only the furniture every page carries (its folio, its running head).
-                        "primitives": [
-                            *(one for one in target.primitives if one.role in FURNITURE),
-                            *drawn.primitives,
-                        ],
-                        "stock": record.stock or target.stock,
-                        "palette": palette,
-                        "desk": desk.desk_id,
-                        "section": record.section or target.section,
-                    }
-                )
-        _ = floor, top
-    return out, findings
-
-
 def with_continuation(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -534,11 +368,15 @@ def with_continuation(
     frame: Frame,
 ) -> PagePlan:
     """Continue every desk that states one on the pages the desk owns."""
-    pages, form_findings = _desk_forms(list(plan.pages), editorial, facts, style, frame)
+    pages, form_findings = desk_forms(list(plan.pages), editorial, facts, style, frame)
     findings: list[Reason] = [*form_findings]
     for desk in editorial.desks:
         record = style.desk_row(desk.desk_id)
         if record is None or not (record.continuation or record.form != "list"):
+            continue
+        if stated_forms(record):
+            # The desk's own forms ARE its continuation (`flow/desk_forms.py`): a wall or a
+            # feature page replaces the numbered list, so no row of it prints over the form.
             continue
         if record.plane is None:
             raise FlowError(f"desks.json: desks[{desk.desk_id!r}] continues with no plane row")

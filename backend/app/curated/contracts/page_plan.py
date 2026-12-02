@@ -131,7 +131,13 @@ class Palette(CuratedModel):
 
 
 def _print_palette() -> Palette:
-    """Print always uses None: white paper and black ink (page kit §6)."""
+    """Print always uses None: white paper and black ink (page kit §6).
+
+    Every slot the model permits is stated, not only the ten a sheet prints today: a page that
+    states `hair`, `mid` or `head` — a screen's hairline, a lower third's bar, a running head —
+    must resolve on the print palette too, or the critic that checks "print is neutral" reads a
+    missing colour and fails on a plan that prints perfectly well.
+    """
     return Palette(
         stock="#ffffff",
         accent="#000000",
@@ -143,6 +149,12 @@ def _print_palette() -> Palette:
         muted_stock="#000000",
         mat="#ffffff",
         mat_stock="#ffffff",
+        hair="#000000",
+        mid="#000000",
+        head="#000000",
+        hair_stock="#000000",
+        mid_stock="#000000",
+        head_stock="#000000",
     )
 
 

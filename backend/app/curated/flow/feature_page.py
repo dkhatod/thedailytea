@@ -175,11 +175,11 @@ def feature_page(
     # The tape strip takes the page's foot; the title and the still share the room above it.
     strip_h = max(120, min(260, int(height * spec.strip_share)))
     strip_top = frame.height_px - frame.margin_bottom_px - strip_h
-    title_cut = (
-        style.types["archivo-narrow-600"].cut
-        if "archivo-narrow-600" in style.types
-        else style.types["feature-title"].cut
-    )
+    # The film title's face is a token row the desk names (`FeatureSpec.title_type`), so a
+    # second desk sets its own display and no page procedure names a font.
+    title_cut = _cut_of(style, spec.title_type, fallback="feature-title")
+    osd_cut = _cut_of(style, spec.osd_type, fallback="label")
+    meta_cut = _cut_of(style, spec.meta_type, fallback="label")
     usable = max(1, int(width * spec.title_fit_share))
     size = TITLE_CEIL_PX
     lines: list = []
@@ -315,11 +315,6 @@ def feature_page(
     cursor = band_top + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
     minutes = weight_of(chosen, "facts.length")
-    osd_cut = (
-        style.types["archivo-narrow-400"].cut
-        if "archivo-narrow-400" in style.types
-        else style.types["label"].cut
-    )
     out.append(
         _place(
             _text(
@@ -350,7 +345,7 @@ def feature_page(
                 w=width - OSD_PX * 4,
                 h=KICKER_PX + 3,
                 size=KICKER_PX,
-                cut=style.types["label"].cut,
+                cut=meta_cut,
                 tone="accent",
                 caps=True,
                 tracking=2.0,
@@ -387,6 +382,12 @@ def feature_page(
             )
         )
     return Feature(primitives=out, chosen=chosen.item_id, reasons=reasons)
+
+
+def _cut_of(style: Style, name: str, *, fallback: str) -> str:
+    """The cut a type row names, or the fallback row's: a face is never written in code here."""
+    row = style.types.get(name) or style.types[fallback]
+    return row.cut
 
 
 def _house_density(style: Style) -> float:

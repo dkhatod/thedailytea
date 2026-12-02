@@ -172,12 +172,11 @@
         "floor_px": {"a4": 160, "phone": 120},
         "mullion_px": 3,
         "caption": "lower_third",
-        "timecode": true
+        "timecode": true,
+        "size_floor": 0.4
       },
       "feature": {
         "plane": "plane.watch",
-        "title_block": "film-title",
-        "osd_block": "film-osd",
         "kicker": "feature.kicker",
         "strip_frames": 8,
         "strip_fraction": 0.32,
