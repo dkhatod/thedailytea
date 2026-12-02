@@ -292,9 +292,7 @@ def _engine_sha(engine: Path) -> str:
 NAMED_MISSING = 8
 
 
-def printed_pictures(
-    reel_dir: Path, days: Iterable[str], cache: Path = CACHE
-) -> dict[str, Any]:
+def printed_pictures(reel_dir: Path, days: Iterable[str], cache: Path = CACHE) -> dict[str, Any]:
     """What the shoot drew, and which printed pictures were not in the warm cache.
 
     The shooter serves a picture from the cache by the hash of its address
@@ -583,10 +581,7 @@ def _run_reel(
         status["measure"] = {"ok": False, "error": "not run (--no-measure)"}
     # The pictures the shoot could not show: a named count, never a silent empty frame (NX1).
     status["pictures"] = printed_pictures(reel_out, exported[:3])
-    print(
-        f"pictures: {status['pictures']['draws']} drawn, "
-        f"{status['pictures']['missing']} missing"
-    )
+    print(f"pictures: {status['pictures']['draws']} drawn, {status['pictures']['missing']} missing")
     review = _load_review()
     built = review.build(
         morning, reel_out, review_out, json.loads(REVIEW_WORDS.read_text()), status
