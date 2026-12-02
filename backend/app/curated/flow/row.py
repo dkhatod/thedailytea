@@ -39,6 +39,9 @@ MAX_BRIEF_LINES = 3
 CELL_GAP_PX = 6
 GUTTER_PX = 16
 
+#: How much a brief may share with its own headline before it is a repeat, not a line.
+TITLE_ECHO = 0.8
+
 #: A sentence ends here; a clause at the comma, the semicolon or the dash.
 _SENTENCE_END = (". ", "! ", "? ")
 _CLAUSE_END = ("; ", ", ", " — ")
@@ -281,6 +284,17 @@ def _brief(
     )
 
 
+def echoes_title(text: str, title: str) -> bool:
+    """Whether a brief only restates its headline: a line the reader already has is no line."""
+    from difflib import SequenceMatcher
+
+    left = " ".join((text or "").casefold().split())
+    right = " ".join((title or "").casefold().split())
+    if not left or not right:
+        return False
+    return SequenceMatcher(None, left, right).ratio() >= TITLE_ECHO
+
+
 def fit_brief(
     style: Style,
     cuts: Mapping[str, Cut],
@@ -296,6 +310,8 @@ def fit_brief(
     keeps its title and its foot. A brief never ends in an ellipsis.
     """
     text = str(item_words(style, item)["item.brief"])
+    if echoes_title(text, item.title):
+        return ""
     if _lines(style, cuts, text, item, width, type_scale) <= lines:
         return text
     kept = ""

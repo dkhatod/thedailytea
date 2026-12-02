@@ -1,0 +1,404 @@
+"""The page-end count band: More's unprinted stories, in the form the hole and material fit.
+
+The band is one negotiation (ADR-0121) inside the family ADR-0114 names. The material offers
+stories with a printable line (and, for a spotlight, one clean picture); the layout asks for a
+cell, a column count and a hole; `choose_band` takes the highest preference whose needs hold,
+and skips a form this edition already printed so neighbouring bands vary. Every choice is a row
+in the shape (`band_forms`) and states `page_end.band_form {form, cause}`; a band that wins its
+page but cannot be placed states `page_end.band_unplaced`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from app.curated.contracts.body_cut import PreviewGrid
+from app.curated.contracts.common import Reason
+from app.curated.contracts.edition_shape import BandForm, EditionShape
+from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.style import Style, TypeScale
+from app.curated.typeset import Cut
+
+from .pieces import block_item, item_words
+from .row import fit_brief, preview_grid
+from .write import item_primitives
+
+#: The label's height and the space under it: the hairline, the kicker, then the cells.
+LABEL_H_PX = 32
+#: The air the band keeps under the foot and above the last body line.
+FOOT_AIR_PX = 18
+KICKER_AIR_PX = 8
+
+
+@dataclass(frozen=True)
+class BandChoice:
+    """One band the hole accepts: its form, its rendered parts and the stories it prints."""
+
+    form: str
+    parts: list[Primitive]
+    stories: tuple[str, ...]
+    height_px: int
+    anchor: str = "foot"
+
+
+def band_grid(style: Style, form: BandForm, shape: EditionShape, frame_id: str) -> PreviewGrid:
+    """The form's preview grid for this frame: its own columns capped by the frame's row."""
+    columns = max(1, min(form.columns, shape.band_columns.get(frame_id, 1)))
+    return style.body_cut.preview.model_copy(
+        update={"columns": columns, "rows": 1, "brief_lines": form.brief_lines}
+    )
+
+
+def cell_width(width: int, grid: PreviewGrid) -> int:
+    """One cell's measure: the frame's measure, split by the grid's own columns."""
+    return (width - grid.gutter_px * (grid.columns - 1)) // grid.columns
+
+
+def printable(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    grid: PreviewGrid,
+    width: int,
+    type_scale: TypeScale | None,
+) -> list[str]:
+    """The stories whose own line fits the cell the form gives them (no bare headlines)."""
+    cell = cell_width(width, grid)
+    return [
+        item_id
+        for item_id in ids
+        if item_id in facts
+        and fit_brief(style, cuts, facts[item_id], cell, type_scale, grid.brief_lines)
+    ]
+
+
+def choose_band(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    story: str,
+    page: int,
+    page_has_picture: bool,
+    share: float,
+    hole_px: int,
+    width: int,
+    type_scale: TypeScale | None,
+    used: frozenset[str] | set[str],
+) -> tuple[BandChoice | None, list[Reason]]:
+    """Choose the form the hole and the material earn, in the family's preference order."""
+    reasons: list[Reason] = []
+    candidates = sorted(shape.band_forms, key=lambda one: -one.preference)
+    # Variety is a preference, not a gate (ADR-0114's recency term): a form this edition
+    # printed is kept for the page that has no other form, so a tall hole is filled rather
+    # than left as air (the owner's no-empty-page rule outranks a repeated form).
+    repeats = [
+        form for form in candidates if _refusal(form, share, page_has_picture, set()) is None
+    ]
+    for form in candidates:
+        cause = _refusal(form, share, page_has_picture, used)
+        if cause is not None:
+            reasons.append(_form_reason(story, page, share, form.name, cause, shape))
+            continue
+        band = _rendered(
+            style,
+            shape,
+            frame_id,
+            cuts,
+            facts,
+            ids,
+            form=form,
+            story=story,
+            width=width,
+            type_scale=type_scale,
+        )
+        if isinstance(band, str):
+            reasons.append(_form_reason(story, page, share, form.name, band, shape))
+            continue
+        if band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0) > hole_px:
+            reasons.append(
+                _unplaced(story, page, share, form.name, "band_too_tall", band.height_px)
+            )
+            continue
+        reasons.append(_form_reason(story, page, share, form.name, "chosen", shape))
+        return band, reasons
+    for form in repeats:
+        band = _rendered(
+            style,
+            shape,
+            frame_id,
+            cuts,
+            facts,
+            ids,
+            form=form,
+            story=story,
+            width=width,
+            type_scale=type_scale,
+        )
+        if isinstance(band, str):
+            reasons.append(_form_reason(story, page, share, form.name, band, shape))
+            continue
+        if band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0) > hole_px:
+            reasons.append(
+                _unplaced(story, page, share, form.name, "band_too_tall", band.height_px)
+            )
+            continue
+        reasons.append(_form_reason(story, page, share, form.name, "chosen_repeat", shape))
+        return band, reasons
+    return None, reasons
+
+
+def _refusal(
+    form: BandForm, share: float, page_has_picture: bool, used: frozenset[str] | set[str]
+) -> str | None:
+    """Why a form is not in this page's family, or None when it is."""
+    if not form.min_share <= share <= form.max_share:
+        return "no_window"
+    if form.without_picture and page_has_picture:
+        return "page_has_picture"
+    if form.name in used:
+        return "form_recent"
+    return None
+
+
+def _rendered(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    form: BandForm,
+    story: str,
+    width: int,
+    type_scale: TypeScale | None,
+) -> BandChoice | str:
+    """The form's parts for this pool, or the cause that refused it."""
+    grid = band_grid(style, form, shape, frame_id)
+    pool = printable(style, cuts, facts, ids, grid, width, type_scale)
+    if not pool:
+        return "no_line_fits"
+    if form.picture:
+        return _spotlight(
+            style,
+            shape,
+            frame_id,
+            cuts,
+            facts,
+            pool,
+            form=form,
+            story=story,
+            width=width,
+            type_scale=type_scale,
+        )
+    # The layout asks for the cells the material can fill: a story whose line fits no cell
+    # did not bid, and a band of one story prints it across the measure, never half-width.
+    grid = grid.model_copy(update={"columns": min(grid.columns, len(pool))})
+    label = _label(style, len(pool[: grid.columns]), width)
+    cells = _grid(
+        style,
+        cuts,
+        facts,
+        pool[: grid.columns],
+        grid,
+        principal=f"band:{story}",
+        width=width,
+        type_scale=type_scale,
+    )
+    parts = label + cells
+    return BandChoice(
+        form=form.name,
+        parts=parts,
+        stories=tuple(pool[: grid.columns]),
+        height_px=_height(parts),
+        anchor=form.anchor,
+    )
+
+
+def _spotlight(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    pool: Sequence[str],
+    *,
+    form: BandForm,
+    story: str,
+    width: int,
+    type_scale: TypeScale | None,
+) -> BandChoice | str:
+    """One story's own picture and words, then a row or two of one-line excerpts."""
+    first = next((one for one in pool if has_still(facts[one])), "")
+    if not first:
+        return "no_picture"
+    values = item_words(style, facts[first])
+    if not values.get("item.deck"):
+        # A video states no deck; the source's own first sentence is the line its card prints.
+        values["item.deck"] = values.get("item.description", "")
+    card = block_item(
+        style,
+        "preview",
+        values,
+        width,
+        cuts,
+        item=facts[first],
+        item_id=first,
+        group_id=f"band:{story}",
+        type_scale=type_scale,
+    )
+    head, depth = item_primitives(card, 0, LABEL_H_PX, width)
+    if not any(one.type == "picture" and one.src for one in head):
+        # The crop rules refused the still: the spotlight cannot earn its picture, so the
+        # form does not bid (the next form prints rows instead).
+        return "picture_refused"
+    rest = [one for one in pool if one != first]
+    rows: list[Primitive] = []
+    if rest:
+        rows_grid = style.body_cut.preview.model_copy(
+            update={
+                "columns": max(
+                    1,
+                    min(2, len(rest), shape.band_columns.get(frame_id, 1)),
+                ),
+                "rows": 1,
+                "brief_lines": form.rows_brief_lines,
+            }
+        )
+        # A row is a headline with its excerpt or it does not print: the same gate
+        # the band's own cells pass (a bare headline is an ad, not a story).
+        rest = printable(style, cuts, facts, rest, rows_grid, width, type_scale)[: form.rows]
+        if rest:
+            rows_grid = rows_grid.model_copy(update={"columns": min(rows_grid.columns, len(rest))})
+            rows = _grid(
+                style,
+                cuts,
+                facts,
+                rest,
+                rows_grid,
+                principal=f"band-rows:{story}",
+                width=width,
+                type_scale=type_scale,
+                top=LABEL_H_PX + depth + 12,
+            )
+    # Only the stories the rows actually print are claimed: the label counts what a reader
+    # can find, and a story the grid could not hold stays in More.
+    printed = (first, *rest[: rows_grid.columns if rest else 0])
+    label = _label(style, len(printed), width)
+    parts = label + head + rows
+    return BandChoice(
+        form=form.name,
+        parts=parts,
+        stories=printed,
+        height_px=_height(parts),
+        anchor=form.anchor,
+    )
+
+
+def _grid(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    grid: PreviewGrid,
+    *,
+    principal: str,
+    width: int,
+    type_scale: TypeScale | None,
+    top: int = LABEL_H_PX,
+) -> list[Primitive]:
+    """A preview grid's primitives at the band's own origin."""
+    cell = cell_width(width, grid)
+    band = preview_grid(
+        style,
+        cuts,
+        facts,
+        list(ids),
+        [cell] * grid.columns,
+        grid=grid,
+        principal=principal,
+        type_scale=type_scale,
+        one_credit=True,
+    )
+    primitives, _ = item_primitives(band, 0, top, width)
+    return primitives
+
+
+def _label(style: Style, count: int, width: int) -> list[Primitive]:
+    """The band's hairline and kicker: 'From More · n' (owner, D172)."""
+    template = style.labels.get("reading.also", "From More · {count}")
+    text = template.format(count=count)
+    type_row = style.types["label"]
+    line = TextLine(text=text, width_px=min(width, max(40, len(text) * 7)))
+    return [
+        Primitive(
+            type="rule",
+            role="rule",
+            tone="soft",
+            x_px=0,
+            y_px=0,
+            w_px=width,
+            h_px=1,
+            cut=style.fonts[type_row.cut].metrics_id,
+            size_px=1,
+            line_px=1,
+        ),
+        Primitive(
+            type="text",
+            role="label",
+            x_px=0,
+            y_px=6,
+            w_px=width,
+            h_px=int(type_row.size_px) + 4,
+            cut=style.fonts[type_row.cut].metrics_id,
+            size_px=type_row.size_px,
+            line_px=int(type_row.size_px) + 4,
+            lines=[line],
+        ),
+    ]
+
+
+def _height(parts: Sequence[Primitive]) -> int:
+    """The band's own height, from its top rule to its lowest line."""
+    return max(one.y_px + one.h_px for one in parts) - min(one.y_px for one in parts)
+
+
+def _form_reason(
+    story: str, page: int, share: float, form: str, cause: str, shape: EditionShape
+) -> Reason:
+    """Why a form was chosen or skipped: the measured facts, never prose (D182/D183)."""
+    return Reason(
+        kind="editor",
+        code="page_end.band_form",
+        params={
+            "item": story,
+            "page": page,
+            "hole_share": round(share, 3),
+            "form": form,
+            "cause": cause,
+            "family": ",".join(one.name for one in shape.band_forms),
+        },
+    )
+
+
+def _unplaced(story: str, page: int, share: float, form: str, cause: str, height: int) -> Reason:
+    """Why a band that won its page still did not print: the measure that refused it."""
+    return Reason(
+        kind="layout",
+        code="page_end.band_unplaced",
+        params={
+            "item": story,
+            "page": page,
+            "hole_share": round(share, 3),
+            "form": form,
+            "cause": cause,
+            "band_height_px": height,
+        },
+    )

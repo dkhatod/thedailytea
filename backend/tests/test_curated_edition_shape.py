@@ -235,10 +235,10 @@ def _with_spares(style, materials: int = 4, spares: int = 3):
         for index in range(materials)
     ]
     # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its
-    # first sentence fits a two-line cell, so the band can print a brief at every measure.
+    # first sentence fits the narrowest cell the family gives it (three across).
     clean = (
-        "The harbour's crews rebuilt the eastern pier in one winter. "
-        "The fleet came home to a quay that no longer leaked."
+        "The pier is rebuilt. "
+        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
     )
     pool += [
         facts(
@@ -282,8 +282,6 @@ def _with_band_share(style, share: float, *, per_edition: int = 2):
 
 def test_knob_band_ration_prints_a_different_paper() -> None:
     """`band_min_share` and `band_max_per_edition` are the knobs: change them, the paper changes."""
-    from app.curated.flow.page_end import _band_grid  # noqa: F401  (the band's grid is the style's)
-
     generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
     open_plan, open_facts = _with_spares(generous)
@@ -319,8 +317,8 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     # The band prints the story's own line: a word-salad fixture cannot bid (the blurb gate),
     # so the essays state a real sentence that fits the cell the band will give it.
     clean = (
-        "The harbour's crews rebuilt the eastern pier in one winter. "
-        "The fleet came home to a quay that no longer leaked."
+        "The pier is rebuilt. "
+        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
     )
     pool = [
         with_a_stated_break(
@@ -346,6 +344,15 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     )
     assert len(paper.printed_bodies) == 2, "the second shape row opens two reads"
     assert _bands(paper), "the essays desk's read carries a band at share 0"
+    chosen = [
+        one
+        for one in paper.findings
+        if one.code == "page_end.band_form" and one.params.get("cause") == "chosen"
+    ]
+    assert chosen, "the band states the form its hole earned"
+    assert chosen[0].params["form"] in {row.name for row in generous.band_forms}, (
+        "the form is one the shape's own rows name"
+    )
     refused = [one for one in paper.findings if one.code == "page_end.band_rationed"]
     assert refused, "and the ration states why a second band did not print"
     assert refused[0].params["band_max_per_edition"] == 1, "the refusal names the row"
@@ -367,6 +374,47 @@ def _with_band_columns(style, columns: int):
     changed = shape.model_copy(update={"band_columns": {"a4": columns, "phone": 1}})
     pages = style.pages.model_copy(update={"shapes": {"long": changed}})
     return style.model_copy(update={"pages": pages})
+
+
+def _with_band_family(style, *, rows_min: float | None = None, preferences=None):
+    """The same style with the family's own rows changed. Data only."""
+    shape = style.pages.shape("long")
+    forms = [
+        one.model_copy(
+            update={
+                "min_share": rows_min
+                if one.name == "rows" and rows_min is not None
+                else one.min_share,
+                "preference": (preferences or {}).get(one.name, one.preference),
+            }
+        )
+        for one in shape.band_forms
+    ]
+    changed = shape.model_copy(update={"band_forms": forms})
+    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
+    return style.model_copy(update={"pages": pages})
+
+
+def test_knob_band_family_preference_chooses_the_form() -> None:
+    """Two forms fit the hole; the preference row alone decides which one prints."""
+    base = _with_band_family(
+        _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), rows_min=0.20
+    )
+    rows_first = _with_band_family(base, preferences={"rows": 20, "briefs": 10})
+    briefs_first = _with_band_family(base, preferences={"rows": 10, "briefs": 20})
+    forms = []
+    for style in (rows_first, briefs_first):
+        plan, facts = _with_spares(style)
+        paper = compose(style=style, plan=plan, facts=facts, frame_id="a4")
+        forms.append(
+            [
+                one.params["form"]
+                for one in paper.findings
+                if one.code == "page_end.band_form" and one.params.get("cause") == "chosen"
+            ]
+        )
+    assert forms[0] == ["rows"], forms
+    assert forms[1] == ["briefs"], forms
 
 
 def test_knob_band_columns_reshape_the_band() -> None:

@@ -1,0 +1,53 @@
+"""The page end's furniture and the drop cap that opens a read (NR1f/NR1g, owner D170/D185).
+
+The drop cap is a typographer's measure: its ink spans `initial_lines` body lines, by the face's
+own cap-height metric (`flow.blocks._initial_font_px`), and a paragraph that opens on a quotation
+mark takes none (`flow.pieces`' `cap_index`). These are the fixture that proves the 'L' the
+handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
+"""
+
+from __future__ import annotations
+
+from app.curated.contracts.facts import BodyBlock
+from app.curated.contracts.page_plan import Primitive
+from app.curated.flow.book import cuts_for
+from app.curated.flow.pieces import body_items
+from app.curated.flow.write import column_primitives
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import facts
+
+STYLE = load_style()
+CUTS = cuts_for(STYLE)
+
+
+def _opening(text: str) -> Primitive:
+    """The printed first line of a body that opens with `text`, capped as the opener is."""
+    block = BodyBlock(kind="paragraph", text=text, words=len(text.split()))
+    item = facts("ell", minutes=6, words=600, ways=1).model_copy(update={"body": (block,)})
+    items = body_items(STYLE, item, CUTS, 306, drop_cap=True)
+    first = next(one for one in items if one.kind == "line")
+    primitives, _ = column_primitives([first], 74, 107, 306)
+    return primitives[0]
+
+
+def test_drop_cap_L_is_drawn_at_the_style_s_own_measure() -> None:
+    """A body that opens on 'L' draws the cap L, carved out of the line, at the row's size."""
+    cap = _opening(
+        "Long before the pier was rebuilt, the harbour's crews rowed out at dawn and "
+        "counted the boats that had come home."
+    )
+    row = STYLE.types["body-dropcap"]
+    assert cap.initial_text == "L"
+    assert cap.initial_lines == row.initial_lines
+    assert cap.initial_w_px is not None and cap.initial_w_px > 0
+    assert cap.initial_font_px is not None and cap.initial_font_px > cap.size_px * 2
+    assert not cap.lines[0].text.startswith("L"), "the cap is carved out, never drawn inside"
+
+
+def test_a_quoted_opening_takes_no_cap() -> None:
+    """A paragraph that opens on a quotation mark takes none: the letter belongs to the quote."""
+    cap = _opening(
+        "“Long before the pier was rebuilt,” the keeper said, “the crews rowed out at dawn "
+        "and counted the boats that had come home.”"
+    )
+    assert cap.initial_text is None

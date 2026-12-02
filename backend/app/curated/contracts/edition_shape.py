@@ -7,7 +7,7 @@ paper of more or fewer reads, is a style edit and never a code change.
 
 from __future__ import annotations
 
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -23,6 +23,42 @@ class FrameShape(CuratedModel):
     )
     reads_min: int = Field(default=2, ge=0, description="The reads a desk opens with, at least.")
     reads_max: int = Field(default=6, ge=0, description="The reads a desk opens with, at most.")
+
+
+class BandForm(CuratedModel):
+    """One form a page end's count band may take (ADR-0114's candidate mechanism, banded).
+
+    A form states the hole it needs (`min_share`..`max_share`) and the material it needs
+    (`picture`, `without_picture`); a page-end chooses the highest `preference` whose needs
+    hold and which this edition has not printed yet. A new form is a row, never a branch.
+    """
+
+    name: str = Field(min_length=1, description="The form's own name, for the reason.")
+    min_share: float = Field(ge=0, le=1, description="The smallest hole this form takes.")
+    max_share: float = Field(ge=0, le=1, description="The largest hole this form takes.")
+    preference: int = Field(default=0, description="Higher wins when two forms both fit.")
+    columns: int = Field(default=2, ge=1, le=4, description="The cells across it asks for.")
+    brief_lines: int = Field(default=2, ge=1, le=5, description="The excerpt's line count.")
+    picture: bool = Field(default=False, description="Prints the first story's own clean picture.")
+    without_picture: bool = Field(
+        default=False, description="Only when the page above the hole prints no picture."
+    )
+    rows: int = Field(
+        default=0, ge=0, le=3, description="One-line story rows under a spotlight's picture."
+    )
+    rows_brief_lines: int = Field(
+        default=1,
+        ge=1,
+        le=3,
+        description="The line count of the one-line excerpts under a spotlight's picture.",
+    )
+    anchor: Literal["after", "foot"] = Field(
+        default="foot",
+        description=(
+            "Where the band stands: a list is furniture and anchors to the foot; a spotlight "
+            "is a story module and follows the coda, as the reference's card does."
+        ),
+    )
 
 
 class EditionShape(CuratedModel):
@@ -83,10 +119,17 @@ class EditionShape(CuratedModel):
         default=80, ge=0, description="A blurb shorter than this cannot bid: no clean standfirst."
     )
     band_columns: dict[str, int] = Field(
-        default_factory=lambda: {"a4": 2, "phone": 1},
+        default_factory=lambda: {"a4": 3, "phone": 1},
         description=(
-            "The band's cells across, per frame: two rows of stories on a sheet, one full-width "
-            "story on a phone (owner, D182). A frame the row omits prints one column."
+            "The most band cells a frame allows: a sheet may print three across, a phone one "
+            "full-width story (owner, D182). A form's own columns are capped by this row."
+        ),
+    )
+    band_forms: list[BandForm] = Field(
+        default_factory=list,
+        description=(
+            "The forms a page end's band may take, tried by preference (ADR-0114). Empty "
+            "states no family; a shape that names none prints no forms."
         ),
     )
     end_mark: EndMark | None = Field(

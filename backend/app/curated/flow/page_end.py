@@ -16,6 +16,8 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
 
+from .band import FOOT_AIR_PX, KICKER_AIR_PX, choose_band
+
 
 def look(style: Style, depth: str = "") -> EndMark | None:
     """The shape's end-mark look: size, gap, shape and ink, all style data (owner, D162)."""
@@ -83,12 +85,6 @@ def _closed(primitive: Primitive, mark: EndMark) -> Primitive:
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
 
 
-def band_label(style: Style, count: int) -> str:
-    """The band's kicker: 'From More · n' (owner, D172): the stories the pages could not hold."""
-    template = style.labels.get("reading.also", "From More · {count}")
-    return template.format(count=count)
-
-
 def blurb_of(item: object, min_chars: int) -> str:
     """The story's own clean summary, when it is long enough to print (D170/D172).
 
@@ -97,14 +93,17 @@ def blurb_of(item: object, min_chars: int) -> str:
     paragraph. A story with no such line of `min_chars` cannot bid: the band never slots in a
     headline with nothing under it (owner, D183's 'not ad-like' rule).
     """
+    from .row import echoes_title
+
+    title = str(getattr(item, "title", "") or "")
     summary = (getattr(item, "brief", None) or getattr(item, "deck", None) or "").strip()
-    if len(summary) >= min_chars:
+    if len(summary) >= min_chars and not echoes_title(summary, title):
         return summary
     for block in getattr(item, "body", ()):
         if getattr(block, "kind", "") != "paragraph":
             continue
         text = (getattr(block, "text", "") or "").strip()
-        if len(text) >= min_chars:
+        if len(text) >= min_chars and not echoes_title(text, title):
             return text
     return ""
 
@@ -145,17 +144,6 @@ def more_pool(
     return [item_id for _, _, item_id in ranked[:limit]]
 
 
-def band_bids(style: Style, hole_px: int, hole_share: float, depth: str = "") -> bool:
-    """Whether the hole is big enough for one band, and not so big a band would swallow the page."""
-    shape = style.pages.shape(depth or style.pages.default_shape)
-    if shape.band_max <= 0:
-        return False
-    return shape.band_min_share <= hole_share <= shape.band_max_share
-
-
-# ------------------------------------------------------- the page's end, filled (D170/D172)
-
-
 def fill_last_page(
     paper: PagePlan,
     plan: EditorialPlan,
@@ -173,9 +161,6 @@ def fill_last_page(
     neighbouring spreads, and only past `band_min_share`; every refusal states
     `page_end.band_rationed` with the fact that refused it.
     """
-    from .row import fit_brief, preview_grid
-    from .write import item_primitives
-
     shape = style.pages.shape(plan.inputs.preset.time)
     if not page_end_marks(paper):
         return paper
@@ -238,18 +223,20 @@ def fill_last_page(
             max(0, foot - content_top) / max(1, foot),
             coda,
         )
-    # 2. The ration: the largest holes win, one band per spread, never two editions over.
+    # 2. The ration: the largest holes win, one band per spread, never two an edition; the
+    #    family chooses the form by measured need, and a form this edition printed is skipped.
     reasons: list[Reason] = []
     chosen: list[int] = []
+    choices: dict[int, object] = {}
+    taken: set[str] = set()
+    used_forms: set[str] = set()
+    by_number = {one.n: one for one in paper.pages}
     ranked = sorted(holes, key=lambda number: -holes[number][2])
     for number in ranked:
-        story, _, share, _ = holes[number]
+        story, top, share, _ = holes[number]
         name = shape.name or shape.default_name
-        if shape.band_max <= 0 or share < shape.band_min_share:
-            reasons.append(_rationed(story, number, share, shape, "hole_too_small", name))
-            continue
-        if share > shape.band_max_share:
-            reasons.append(_rationed(story, number, share, shape, "hole_too_large", name))
+        if shape.band_max <= 0:
+            reasons.append(_rationed(story, number, share, shape, "no_family", name))
             continue
         if len(chosen) >= shape.band_max_per_edition:
             reasons.append(_rationed(story, number, share, shape, "edition_rationed", name))
@@ -257,10 +244,54 @@ def fill_last_page(
         if any(abs(number - other) <= shape.band_spread_gap for other in chosen):
             reasons.append(_rationed(story, number, share, shape, "neighbouring_spread", name))
             continue
+        if share < shape.band_min_share:
+            reasons.append(_rationed(story, number, share, shape, "hole_too_small", name))
+            continue
+        if share > shape.band_max_share:
+            reasons.append(_rationed(story, number, share, shape, "hole_too_large", name))
+            continue
+        pool = [
+            item_id
+            for item_id in more_pool(
+                plan,
+                printed | taken,
+                shape.band_max,
+                facts,
+                min_blurb_chars=shape.blurb_min_chars,
+            )
+            if item_id in facts
+        ]
+        page = by_number[number]
+        has_picture = any(
+            primitive.type == "picture" and primitive.item_id == story
+            for primitive in page.primitives
+        )
+        choice, causes = choose_band(
+            style,
+            shape,
+            paper.frame_id,
+            cuts,  # type: ignore[arg-type]
+            facts,  # type: ignore[arg-type]
+            pool,
+            story=story,
+            page=number,
+            page_has_picture=has_picture,
+            share=share,
+            hole_px=foot - top,
+            width=width,
+            type_scale=type_scale,  # type: ignore[arg-type]
+            used=used_forms,
+        )
+        reasons.extend(causes)
+        if choice is None:
+            reasons.append(_rationed(story, number, share, shape, "no_form_fits", name))
+            continue
         chosen.append(number)
+        choices[number] = choice
+        used_forms.add(choice.form)
+        taken.update(choice.stories)
     # 3. The placement: the coda under the last body line, the band bottom-anchored on its own
     #    foot under its hairline and kicker.
-    taken: set[str] = set()
     pages: list[Page] = []
     for page in paper.pages:
         primitives = list(page.primitives)
@@ -268,66 +299,24 @@ def fill_last_page(
         if closing is None:
             pages.append(page)
             continue
-        story, top, share, coda = closing
+        _, top, _, coda = closing
         primitives.extend(coda)
-        if page.n in chosen:
-            grid = _band_grid(style, shape, paper.frame_id)
-            gutter = grid.gutter_px
-            cell = (width - gutter * (grid.columns - 1)) // grid.columns
-            pool = [
-                item_id
-                for item_id in more_pool(
-                    plan,
-                    printed | taken,
-                    shape.band_max,
-                    facts,
-                    min_blurb_chars=shape.blurb_min_chars,
+        choice = choices.get(page.n)
+        if choice is not None:
+            parts = [
+                part.model_copy(
+                    update={
+                        "x_px": part.x_px + frame.margin_left_px,
+                        "y_px": part.y_px + top + KICKER_AIR_PX,
+                    }
                 )
-                # The layout asks for a row a reader can read: a story whose own line fits no
-                # cell of this measure cannot bid, so the band never prints a bare headline
-                # (owner, D172/D174: a headline with nothing under it is an ad, not a story).
-                if item_id in facts
-                and fit_brief(
-                    style,
-                    cuts,  # type: ignore[arg-type]
-                    facts[item_id],  # type: ignore[arg-type]
-                    cell,
-                    type_scale,  # type: ignore[arg-type]
-                    grid.brief_lines,
-                )
+                for part in choice.parts
             ]
-            if pool:
-                band = preview_grid(
-                    style,
-                    cuts,  # type: ignore[arg-type]
-                    facts,  # type: ignore[arg-type]
-                    pool,
-                    [cell] * grid.columns,
-                    grid=grid,
-                    principal=f"band:{story}",
-                    type_scale=type_scale,  # type: ignore[arg-type]
-                    one_credit=True,
-                )
-                label = band_label(style, min(len(pool), grid.columns))
-                parts = _label_parts(style, label, frame.margin_left_px, top + 8, width)
-                cells, _ = item_primitives(band, frame.margin_left_px, top + 32, width)
-                parts.extend(cells)
+            if choice.anchor == "foot":
                 bottom = max(part.y_px + part.h_px for part in parts)
-                raised = min(part.y_px for part in parts)
-                slide = max(0, (foot - 18) - bottom)
-                if raised + slide >= top + 8 and bottom - raised <= foot - top:
-                    primitives.extend(
-                        part.model_copy(update={"y_px": part.y_px + slide}) for part in parts
-                    )
-                    taken.update(pool)
-                else:
-                    reasons.append(
-                        _band_unplaced(
-                            story, page.n, share, shape, "band_too_tall", bottom - raised
-                        )
-                    )
-            else:
-                reasons.append(_band_unplaced(story, page.n, share, shape, "no_line_fits", 0))
+                slide = max(0, (foot - FOOT_AIR_PX) - bottom)
+                parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
+            primitives.extend(parts)
         pages.append(page.model_copy(update={"primitives": primitives}))
     filled = paper.model_copy(update={"pages": pages})
     return filled.model_copy(update={"findings": [*filled.findings, *reasons]})
@@ -370,24 +359,6 @@ def _coda_parts(style: Style, body: object, x_px: int, y_px: int, width: int) ->
     ]
 
 
-def _band_unplaced(
-    story: str, page: int, share: float, shape: object, cause: str, height: int
-) -> Reason:
-    """Why a band that won its page still did not print: the measure that refused it."""
-    return Reason(
-        kind="layout",
-        code="page_end.band_unplaced",
-        params={
-            "item": story,
-            "page": page,
-            "hole_share": round(share, 3),
-            "shape": getattr(shape, "name", ""),
-            "cause": cause,
-            "band_height_px": height,
-        },
-    )
-
-
 def _rationed(story: str, page: int, share: float, shape: object, reason: str, name: str) -> Reason:
     """Why one band did not print: the fact that refused it, never prose (owner, D183)."""
     return Reason(
@@ -414,42 +385,3 @@ def page_end_marks(paper: PagePlan) -> list[tuple[int, str]]:
             if primitive.end_mark is not None and primitive.item_id:
                 found.append((page.n, primitive.item_id))
     return found
-
-
-def _band_grid(style: Style, shape: object, frame_id: str):
-    """The band's grid for this frame: the shape's own column row (data, never a constant)."""
-    columns = max(1, int(getattr(shape, "band_columns", {}).get(frame_id, 1)))
-    return style.body_cut.preview.model_copy(update={"columns": columns, "rows": 1})
-
-
-def _label_parts(style: Style, text: str, x_px: int, y_px: int, width: int) -> list[Primitive]:
-    """The band's hairline and its kicker: one rule, one label, in the style's own type."""
-    type_row = style.types["label"]
-    cut = style.fonts[type_row.cut].metrics_id
-    line = TextLine(text=text, width_px=min(width, max(40, len(text) * 7)))
-    return [
-        Primitive(
-            type="rule",
-            role="rule",
-            tone="soft",
-            x_px=x_px,
-            y_px=y_px,
-            w_px=width,
-            h_px=1,
-            cut=cut,
-            size_px=1,
-            line_px=1,
-        ),
-        Primitive(
-            type="text",
-            role="label",
-            x_px=x_px,
-            y_px=y_px + 6,
-            w_px=width,
-            h_px=int(type_row.size_px) + 4,
-            cut=cut,
-            size_px=type_row.size_px,
-            line_px=int(type_row.size_px) + 4,
-            lines=[line],
-        ),
-    ]
