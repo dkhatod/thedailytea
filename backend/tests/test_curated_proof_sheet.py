@@ -365,7 +365,7 @@ def test_the_wall_reaches_a_page_of_the_paper() -> None:
 def _sharpened(count: int) -> list[Any]:
     """`count` videos whose stills measure a different sharpness, so rank and art disagree."""
     sharpness = {0: 0.6, 1: 1.0, 2: 0.2}
-    sharpness.update({index: 0.5 for index in range(3, count)})
+    sharpness.update(dict.fromkeys(range(3, count), 0.5))
     items = _videos(count)
     return [
         one.model_copy(
@@ -408,7 +408,8 @@ def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> Non
     Neither the composer's roll nor any live crown uses this branch today (the page always passes
     `pulled`): this pins the call, not a printed page.
     """
-    from app.curated.flow import feature_page, proof_sheet as sheet_module
+    from app.curated.flow import feature_page
+    from app.curated.flow import proof_sheet as sheet_module
 
     items = _sharpened(3)
     style = _style()
