@@ -36,6 +36,12 @@ export const routePictures = async (page, cache, external = new Set(), served = 
 };
 
 // Every picture address in one plan page, at any depth of the block tree.
+//
+// A `picture` primitive is one the reader draws as an image (`Primitive.svelte`: the `<img>` and
+// its `object-fit`). A text primitive may also state a `src` — a numeral filled with a show's own
+// cover — and the reader asks for it only when the form's glyph fill is on; an Anime page's
+// numerals print as type, so their cover was never requested and the shoot reported two "missing
+// pictures" on a complete page (YT1). The tally counts what the page draws.
 export const pagePictures = (plan, pageNumber) => {
   const page = (plan.pages ?? []).find((one) => one.n === pageNumber);
   if (!page) return [];
@@ -43,7 +49,7 @@ export const pagePictures = (plan, pageNumber) => {
   const walk = (value) => {
     if (Array.isArray(value)) { for (const one of value) walk(one); return; }
     if (!value || typeof value !== 'object') return;
-    if (typeof value.src === 'string' && /^https?:\/\//.test(value.src)) {
+    if (value.type === 'picture' && typeof value.src === 'string' && /^https?:\/\//.test(value.src)) {
       found.push({
         src: value.src,
         name: (value.alt || value.picture_item_id || value.item_id || '').trim(),
