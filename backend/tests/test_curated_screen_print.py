@@ -118,6 +118,7 @@ def test_a_screen_prints_from_the_rendition_its_box_needs() -> None:
     paper = _paper(_laddered(9), desks=(FORM_DESK,))
     screens = _screens(_wall_page(paper))
     biggest = _biggest(screens)
+    assert biggest.src is not None, "a screen states the file it prints"
     assert biggest.src.endswith(("hqdefault.jpg", "sddefault.jpg", "maxresdefault.jpg")), (
         f"the biggest screen prints {biggest.src.rsplit('/', 1)[-1]}, not a larger form"
     )
@@ -172,6 +173,7 @@ def test_the_feature_s_still_prints_at_the_rendition_its_card_needs() -> None:
         for one in _feature_page(paper).primitives
         if one.type == "picture" and str(one.group_id or "").startswith("feature:")
     )
+    assert still.src is not None, "the feature states the file it prints"
     assert still.src.endswith(("hqdefault.jpg", "sddefault.jpg", "maxresdefault.jpg")), (
         f"the feature prints {still.src.rsplit('/', 1)[-1]}"
     )
@@ -250,7 +252,9 @@ def test_the_band_names_its_channel_under_each_frame() -> None:
 
     style = walled_style(FORM_DESK)
     frame = next(one for one in style.frames if one.frame_id == "a4")
-    spec = style.desk_row("clips").wall
+    row = style.desk_row("clips")
+    assert row is not None and row.wall is not None, "the clips row states its wall"
+    spec = row.wall
     tape = _laddered(14, minutes=list(range(60, 46, -1)))
     facts = {one.item_id: one for one in tape}
     drawn = wall(
@@ -357,7 +361,11 @@ def test_the_wall_states_one_total_of_the_screen_s_own_time() -> None:
     assert "h" in head or "min" in head, f"the total states no unit: {head!r}"
     # The total is the screens the page prints, not the desk's tape: the feature's own item is
     # the feature page's, and a head that added it would claim a screen the wall does not hold.
-    total = sum(one.length.value for one in tape if one.item_id in printed)
+    total = sum(
+        one.length.value
+        for one in tape
+        if one.item_id in printed and one.length is not None and one.length.value is not None
+    )
     hours, rest = divmod(total, 60)
     want = f"{hours} h {rest:02d} min" if hours else f"{rest} min"
     assert want in head, f"the head prints {head!r}, not the tape's own total {want!r}"
@@ -385,7 +393,7 @@ def test_the_wall_s_words_print_at_the_sizes_its_rows_declare() -> None:
     channels = [one for one in words if (one.group_id or "").startswith("wall:")]
     assert any(one.size_px == meta for one in channels), (
         f"no channel line prints at the style's screen-meta row ({meta} px): "
-        f"{sorted({one.size_px for one in channels})}"
+        f"{sorted({one.size_px for one in channels if one.size_px is not None})}"
     )
 
 
@@ -445,9 +453,10 @@ def test_a_screen_prints_only_an_address_its_item_states() -> None:
     item = videos(1)[0].model_copy(
         update={"picture": picture.model_copy(update={"facts": picture.facts})}
     )
-    stated = {picture.url} | {one.url for one in of(picture).renditions}
+    stated = {url for url in ({picture.url} | {one.url for one in of(picture).renditions}) if url}
     screen = _screen(item, (74, 107, 646, 400))
     assert screen is not None
+    assert screen.src is not None, "the screen states its address"
     assert screen.src in stated, (
         f"the screen prints {screen.src!r}, which the item's facts never state "
         f"(stated: {sorted(stated)})"
