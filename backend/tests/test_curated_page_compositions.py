@@ -19,6 +19,7 @@ import json
 import re
 from pathlib import Path
 
+from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.dev import review
@@ -52,7 +53,7 @@ def _codes(plan: PagePlan) -> list[str]:
     return [one.code for one in plan.findings]
 
 
-def _composition_of(plan: PagePlan, desk: str) -> dict[str, object]:
+def _composition_of(plan: PagePlan, desk: str) -> dict[str, JsonScalar]:
     """The composition the paper states for one desk, from the plan's own record."""
     found = [
         dict(one.params)

@@ -20,7 +20,7 @@ from app.core.subject_mask import available as subject_available
 from app.core.text_detect import available as text_available
 from app.curated.contracts.picture_facts import PictureCapacity, facts_for
 from app.curated.facts.pictures import lead_picture
-from app.services.picture_passes import _state_subject, state_poster_facts
+from app.services.picture_passes import SubjectBudget, _state_subject, state_poster_facts
 
 
 def _record() -> dict[str, Any]:
@@ -123,7 +123,7 @@ def _blank() -> bytes:
     return buffer.getvalue()
 
 
-class _AlwaysAdmits:
+class _AlwaysAdmits(SubjectBudget):
     """The budget, spent: this test measures placement, not an allowance."""
 
     def admit(self) -> bool:
