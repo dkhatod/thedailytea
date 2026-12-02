@@ -202,6 +202,21 @@
 </script>
 
 {#if primitive.type === 'text'}
+	<!-- A drop cap is its own box (NR1d): a sibling of the text block, not a glyph floated
+	     inside it, so the plan's lines start at the block's own top and no cap ink touches them. -->
+	{#if primitive.initial_text && primitive.initial_lines}
+		<span
+			class="curated-cap"
+			aria-hidden="true"
+			style:left={box.left}
+			style:top={box.top}
+			style:font-size="{(primitive.size_px ?? 0) * primitive.initial_lines}px"
+			style:line-height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
+			style:height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
+			style:color="var(--curated-accent, {colour})"
+		>{primitive.initial_text}</span
+		>
+	{/if}
 	<svelte:element
 		this={tag}
 		class="curated-text"
@@ -239,20 +254,8 @@
 		style:text-align={primitive.align ?? 'left'}
 	>
 		{#snippet lines()}
-			{#if primitive.initial_text && primitive.initial_lines}
-				<!-- The drop cap is its own box (NR1d): carved out of the lines, at the drawn size,
-				     with its baseline on the last line it occupies. The first lines indent past it,
-				     so no glyph of the cap can touch body ink. -->
-				<span
-					class="curated-cap"
-					aria-hidden="true"
-					style:font-size="{(primitive.size_px ?? 0) * primitive.initial_lines}px"
-					style:line-height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
-					style:height="{(primitive.line_px ?? 0) * primitive.initial_lines}px"
-					style:color="var(--curated-accent, {colour})"
-				>{primitive.initial_text}</span
-				>
-			{/if}
+			<!-- No whitespace before this block: the text is pre-set, so a template newline
+			     would push the first line down one line (the cap sibling replaced it). -->
 			{#each primitive.lines ?? [] as line, index (index)}
 				<span
 					class="curated-line"
@@ -522,8 +525,6 @@
 	   first glyph, so its ink box and the first lines' boxes never share a pixel. */
 	.curated-cap {
 		position: absolute;
-		left: 0;
-		top: 0;
 		white-space: pre;
 		pointer-events: none;
 	}
