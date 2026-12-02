@@ -16,10 +16,10 @@ from app.curated.styles import load_style
 from app.curated.typeset import load_cut
 from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
-Box = tuple[int, int, int, int]
+Box = tuple[float, float, float, float]
 
 
-def _box(x: int, y: int, w: int, h: int) -> Box:
+def _box(x: float, y: float, w: float, h: float) -> Box:
     """A rectangle as (left, top, right, bottom)."""
     return (x, y, x + w, y + h)
 

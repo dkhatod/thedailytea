@@ -188,9 +188,11 @@ def test_knob_end_mark_look_draws_as_stated() -> None:
     """The mark's size and shape are the shape row's: change them and the plan changes."""
     shipped = _marked(_composed(_one_page_cap(STYLE)))
     assert shipped, "a cut read closes on its mark"
-    assert shipped[0].size_px == STYLE.pages.shape("long").end_mark.size_px
+    mark = STYLE.pages.shape("long").end_mark
+    assert mark is not None, "the long read's shape states its mark"
+    assert shipped[0].size_px == mark.size_px
 
-    look = STYLE.pages.shape("long").end_mark.model_copy(update={"size_px": 17, "shape": "circle"})
+    look = mark.model_copy(update={"size_px": 17, "shape": "circle"})
     shape = STYLE.pages.shape("long").model_copy(update={"end_mark": look})
     changed = STYLE.model_copy(
         update={"pages": STYLE.pages.model_copy(update={"shapes": {"long": shape}})}
@@ -524,17 +526,23 @@ def test_every_read_that_continues_closes_with_its_coda() -> None:
 
 
 def _fake_paper(*pages: tuple[int, str, int]):
-    """A paper-shaped stand-in: one body paragraph of `words` on each stated page."""
-    from types import SimpleNamespace
+    """A real page plan: one body paragraph of `words` on each stated page.
 
-    from app.curated.contracts.page_plan import Primitive, TextLine
+    A `SimpleNamespace` stood here, and `keeps_pages` reads `PagePlan`: the fake was a
+    different shape from the object the rule reads, so the test proved the rule against a
+    stand-in. It builds the contract now (`test_curated_critic_fixture.plan_of`).
+    """
+    from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
+    from tests.test_curated_critic_fixture import palette_of, provenance_of
 
     built = []
     for number, item_id, words in pages:
         text = " ".join(["word"] * words)
         built.append(
-            SimpleNamespace(
+            Page(
                 n=number,
+                role="body",
+                slack_px=0,
                 primitives=[
                     Primitive(
                         type="text",
@@ -553,7 +561,17 @@ def _fake_paper(*pages: tuple[int, str, int]):
                 ],
             )
         )
-    return SimpleNamespace(pages=built)
+    # The pages are numbered 3, 4, 5 on purpose (a move is judged on the pages it keeps), and a
+    # contract-built plan must run 1..N: the fixture states its own numbers, so it constructs the
+    # plan without that one ordering validator and every other field as the contract states it.
+    return PagePlan.model_construct(
+        schema_version="1",
+        edition_id="probe",
+        frame_id=STYLE.frames[0].frame_id,
+        provenance=provenance_of(),
+        palette=palette_of(),
+        pages=built,
+    )
 
 
 def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:

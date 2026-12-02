@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.dev.review import one_day_edition
+from app.curated.dev.review import OneDay, one_day_edition
 from app.curated.flow import compose
 from app.curated.flow.more_entries import printed_ids
 from app.curated.styles import load_style
@@ -25,7 +25,7 @@ DAYS = {
 }
 
 
-def _days() -> list[tuple[str, object]]:
+def _days() -> list[tuple[str, OneDay]]:
     """The four real nights, skipping a clone that does not hold them."""
     if not NIGHTLY.is_dir():
         pytest.skip("the nightly corpus is not in this clone")
@@ -37,7 +37,7 @@ def _days() -> list[tuple[str, object]]:
     return found
 
 
-def _plan(day: object, frame_id: str):
+def _plan(day: OneDay, frame_id: str):
     style = load_style()
     facts = {item.item_id: item for item in day.pool}
     return compose(style=style, plan=day.plan, facts=facts, frame_id=frame_id)
