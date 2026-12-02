@@ -66,6 +66,29 @@
   font-display: block;
   src: url("../../../frontend/static/fonts/curated/newsreader-400i-opsz16.woff2") format("woff2");
 }
+/* The watching desk's own cuts (faces.json `scope: watching`), so a diptych role's cut
+ * resolves here as the house cuts do. They ship as static woff2 files in the frontend. */
+@font-face {
+  font-family: "curated-archivo-narrow-400";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/archivo-narrow-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-archivo-narrow-600";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/archivo-narrow-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-shippori-mincho-kana-400";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/shippori-mincho-kana-400.woff2") format("woff2");
+}
 
 html {
   font-optical-sizing: none;

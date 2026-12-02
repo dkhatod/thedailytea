@@ -29,6 +29,12 @@ STACKS = {
     "mast": '"curated-fraunces-600-opsz96", Georgia, "Times New Roman", serif',
     "text": '"curated-newsreader-400-opsz16", Georgia, "Times New Roman", serif',
     "italic": '"curated-newsreader-400i-opsz16", Georgia, "Times New Roman", serif',
+    # The watching desk's own three cuts (faces.json `scope: watching`): the Anime page's
+    # numeral, title and billing are Archivo Narrow, and its native title is Shippori
+    # Mincho. They ship as woff2 files like the house cuts, so a role may name them.
+    "watching-display": '"curated-archivo-narrow-600", "Arial Narrow", sans-serif',
+    "watching-billing": '"curated-archivo-narrow-400", "Arial Narrow", sans-serif',
+    "watching-native": '"curated-shippori-mincho-kana-400", "Hiragino Mincho ProN", serif',
 }
 
 #: A role's cut, mapped to the stack variable a mockup uses for it. An unknown cut fails the
@@ -40,6 +46,9 @@ CUT_STACK = {
     "newsreader-400-opsz16": "text",
     "newsreader-400i-opsz16": "italic",
     "newsreader-600-opsz16": "text",
+    "archivo-narrow-400": "watching-billing",
+    "archivo-narrow-600": "watching-display",
+    "shippori-mincho-kana-400": "watching-native",
 }
 
 HEADER = """/* The house style, generated from backend/app/curated/styles/magazine/tokens.json.
