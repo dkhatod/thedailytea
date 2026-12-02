@@ -29,8 +29,11 @@ from .common import (
 )
 from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
+from .page_draw import Blend, Clip, Filter, ShapeGeometry, Share, Transform
+from .page_plan_parts import EndMark as EndMark
+from .page_plan_parts import PictureRendition as PictureRendition
+from .page_plan_parts import TextLine as TextLine
 from .page_roles import PageRole  # generated from page_roles.json
-from .picture_facts import Box as FrameBox
 from .picture_scale import PictureScale
 from .score import EditionScore
 
@@ -143,62 +146,10 @@ def _print_palette() -> Palette:
     )
 
 
-class TextLine(CuratedModel):
-    """One line, already broken by the composer, with its measured width."""
-
-    text: str
-    width_px: Px
-    indent_px: Px = Field(
-        default=0,
-        ge=0,
-        description=(
-            "How far this line starts past the primitive's left edge. A drop cap's first "
-            "lines carry the cap's width here, so no glyph of the cap touches body ink "
-            "(NR1d). A plan stored before the field existed indents nothing."
-        ),
-    )
-
-
-class EndMark(CuratedModel):
-    """One story's end mark, as the style states it (owner, D138/D162).
-
-    A printer's tombstone is a box of ink after the last word, never a character, so no face is
-    asked for a glyph it does not ship. The look is data: the style's shape row states the size
-    (from the face's cap height), the ink, the shape and the air after the last word.
-    """
-
-    size_px: TypePx = Field(gt=0, description="The box's side, from the style's cap height.")
-    gap_px: Px = Field(default=8, ge=0, description="The air after the last word.")
-    shape: Literal["square", "circle", "diamond"] = "square"
-    tone: Tone = "accent"
-
-
-class PictureRendition(CuratedModel):
-    """The size of the file a page prints, and the box it was chosen for (ADR-0116 amendment 01).
-
-    The plan's own statement, next to `src`: a critic reads what the page spent without
-    measuring the source, and the box is the one the choice was made for, which a later
-    layout change does not rewrite.
-    """
-
-    w_px: Px
-    h_px: Px
-    box_px: tuple[Px, Px] = Field(
-        description="The printed box's `(w, h)` in page pixels: the size the file had to hold."
-    )
-    content_box: FrameBox | None = Field(
-        default=None,
-        description=(
-            "The picture's own box inside the file, `(x0, y0, x1, y1)` as shares, when the "
-            "chosen form carries bars."
-        ),
-    )
-
-
 class Primitive(CuratedModel):
     """One positioned thing on a page. The reader draws it and measures nothing."""
 
-    type: Literal["text", "line", "picture", "rule", "marks", "rows"]
+    type: Literal["text", "line", "picture", "rule", "marks", "rows", "shape"]
     x_px: Px
     y_px: Px
     w_px: Px
@@ -370,6 +321,75 @@ class Primitive(CuratedModel):
             "`ArtDirection.forms` before the reader sees the plan; the reader never decides."
         ),
     )
+    #: The drawing vocabulary (ADR-0122). Every field is optional: a plan stored before the
+    #: vocabulary existed validates and draws exactly as it did, so `SCHEMA_VERSION` stays.
+    shape: tuple[ShapeGeometry, ...] = Field(
+        default=(),
+        description=(
+            "A `shape` primitive's marks, in the primitive's own box, in draw order: grooves, "
+            "bars, a slant band, a loupe. Empty on every other type and on every older plan."
+        ),
+    )
+    transform: Transform | None = Field(
+        default=None,
+        description=(
+            "A rotation or skew with the axis-aligned bounds the composer measured after it "
+            "(ADR-0122 item 2): the invariants measure `bounds_px`, never the unrotated box."
+        ),
+    )
+    clip: Clip | None = Field(
+        default=None,
+        description=(
+            "What cuts this primitive's drawing: a shape, the picture's subject mask, or a "
+            "matting model's cut-out. A mask states its model and the size its edge holds."
+        ),
+    )
+    z: int | None = Field(
+        default=None,
+        description=(
+            "This primitive's drawing order, stated, never implied (ADR-0122 item 4). A text "
+            "primitive states one too: the reader interleaves HTML text and the art planes by "
+            "`z-index`, so a masthead can stand over the art and under the figure. None keeps "
+            "the plan's document order, which is what every older plan draws."
+        ),
+    )
+    opacity: Share | None = Field(
+        default=None,
+        description=(
+            "How strongly this primitive prints: the critic measures the composited ink, so a "
+            "run at 0.6 is judged at 0.6 and not at its stated hex."
+        ),
+    )
+    blend: Blend | None = Field(
+        default=None, description="How this primitive's ink combines with what is under it."
+    )
+    filter: Filter | None = Field(
+        default=None,
+        description=(
+            "A tone treatment from the picture's own palette (ADR-0113 lineage): duotone, "
+            "screentone or one colour, with every printed tone stated."
+        ),
+    )
+    writing_mode: Literal["horizontal", "vertical"] = Field(
+        default="horizontal",
+        description=(
+            "A property of the text, not an emulation (ADR-0122 item 6): a vertical run's "
+            "lines are one glyph each, measured by the composer, so the reader draws the spine."
+        ),
+    )
+    stroke_only: bool = Field(
+        default=False,
+        description=(
+            "Type drawn as an outline with no fill (the atelier's numeral between art and "
+            "figure): the stroke is ink, the glyph's inside is the art under it."
+        ),
+    )
+    stroke_px: float | None = Field(
+        default=None, ge=0.0, description="An outlined run's stroke width, from the face's stem."
+    )
+    stroke_tone: Tone = Field(
+        default="ink", description="The palette slot an outlined run's stroke draws in."
+    )
 
     @model_validator(mode="after")
     def _marks_state_their_counts(self) -> Self:
@@ -400,6 +420,48 @@ class Primitive(CuratedModel):
             )
         if self.type == "text" and self.cut is None:
             raise ValueError("a text primitive needs a cut")
+        return self
+
+    @model_validator(mode="after")
+    def _a_shape_prints_shapes(self) -> Self:
+        """One rule: a shape primitive states its marks, and no other type states any."""
+        if (self.type == "shape") != bool(self.shape):
+            raise ValueError(
+                "a shape primitive states at least one mark"
+                if self.type == "shape"
+                else f"a {self.type} primitive cannot carry shape marks"
+            )
+        if self.type == "shape" and self.src is not None:
+            raise ValueError("a shape primitive draws marks, never a picture")
+        return self
+
+    @model_validator(mode="after")
+    def _a_transform_states_its_bounds(self) -> Self:
+        """One rule: the stated bounds contain the box the primitive was placed in."""
+        if self.transform is None:
+            return self
+        x, y, w, h = self.transform.bounds_px
+        if x > self.x_px or y > self.y_px or x + w < self.x_px + self.w_px:
+            raise ValueError("a transform's bounds contain the primitive's box")
+        if y + h < self.y_px + self.h_px:
+            raise ValueError("a transform's bounds contain the primitive's box")
+        return self
+
+    @model_validator(mode="after")
+    def _the_drawing_fields_hold_their_types(self) -> Self:
+        """One rule per field: outline type is text, a treatment is art, a clip is a cut."""
+        if self.writing_mode != "horizontal" and self.type != "text":
+            raise ValueError("only a text primitive states a writing mode")
+        if self.stroke_only and self.type != "text":
+            raise ValueError("only a text primitive is drawn as an outline")
+        if self.stroke_only and self.stroke_px is None:
+            raise ValueError("an outlined run states its `stroke_px`")
+        if self.stroke_px is not None and not self.stroke_only:
+            raise ValueError("a `stroke_px` belongs to an outlined run")
+        if self.filter is not None and self.type not in ("picture", "shape"):
+            raise ValueError(f"a {self.type} primitive takes no tone treatment")
+        if self.clip is not None and self.type not in ("picture", "shape", "text"):
+            raise ValueError(f"a {self.type} primitive is not clipped")
         return self
 
 

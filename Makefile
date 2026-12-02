@@ -102,7 +102,7 @@ verify-tally: warm-compose
 	uv run python scripts/verify_tally.py --jobs $(JOBS) --timeout $(TIMEOUT)
 
 verify-full: verify-fast
-	uv run pytest backend/tests harness/tests -q -m slow
+	uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -q -m slow
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 

@@ -58,11 +58,49 @@ const kill = () => {
   rmSync(pidFile, { force: true });
 };
 
-// Images count as settled whether they loaded or failed: a broken picture is a fact to report,
-// not a reason to wait out the timeout.
-const settle = (node) => Promise.all([...node.querySelectorAll('img')]
-  .filter((image) => !image.complete)
-  .map((image) => new Promise((done) => { image.onload = done; image.onerror = done; })));
+// Paint-ready, not a sleep. One self-contained function, because `locator.evaluate` ships the
+// function's source alone: a helper beside it in this module would not exist in the page.
+//
+// The reader declares its cuts with `font-display: block` (a printed page never shows a fallback
+// face), so **a face that has not loaded is invisible type**: a fresh compose can screenshot
+// every rule and mark of a page and none of its words (NR1g reproduced it three times; FD1's
+// baseline caught one on 2 Dec). `document.fonts.ready` alone is a one-shot promise and misses a
+// face whose load starts after it resolved, so this waits until every family a text node is set in
+// answers `document.fonts.check(...)`, no face is still loading, every picture is decoded (an
+// `<img>`, or a CSS background on a span: a ground picture and a numeral fill), and two animation
+// frames have committed the layout that arrived with them.
+const settle = async (node) => {
+  const ready = [];
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const fontsLoading = document.fonts.status !== 'loaded'
+      || [...document.fonts].some((face) => face.status === 'loading');
+    const unloaded = [...node.querySelectorAll('*')].some((element) => {
+      if (!element.textContent || !element.textContent.trim()) return false;
+      const style = getComputedStyle(element);
+      return !document.fonts.check(`${style.fontSize} ${style.fontFamily}`);
+    });
+    const images = [...node.querySelectorAll('img')].some((image) => !image.complete);
+    const BACKGROUND = /url\((?:"|')?(.*?)(?:"|')?\)/g;
+    const urls = new Set();
+    for (const element of node.querySelectorAll('*')) {
+      for (const match of getComputedStyle(element).backgroundImage.matchAll(BACKGROUND)) {
+        if (match[1] && !match[1].startsWith('data:')) urls.add(match[1]);
+      }
+    }
+    const pending = [...urls].filter((url) => !ready.includes(url));
+    if (!fontsLoading && !unloaded && !images && !pending.length) break;
+    await Promise.all(pending.map((url) => new Promise((done) => {
+      const probe = new Image();
+      probe.onload = () => { ready.push(url); done(); };
+      probe.onerror = () => { ready.push(url); done(); };
+      probe.src = url;
+      if (probe.complete) { ready.push(url); done(); }
+    })));
+    await new Promise((done) => requestAnimationFrame(done));
+  }
+  await document.fonts.ready;
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+};
 
 let result = { frame, pages: [] };
 try {
@@ -91,7 +129,9 @@ try {
       waitUntil: 'domcontentloaded',
     });
     if (!response?.ok()) throw new Error(`no page plan ${day}-${frame} (${response?.status()})`);
-    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(
+      () => new Promise((done) => document.fonts.ready.then(() => done())),
+    );
     // The one page per row: the view scales the sheet to fit the window, and a page's own
     // pixels are what a lane crops. The override is the one authority (a Svelte style beats
     // an inline one, measured in `shoot.mjs`).
@@ -134,9 +174,23 @@ try {
       // 21 on the paper and never "the 21st element": a lane names a page, not an offset.
       const element = page.locator(`.curated-page[data-page="${n}"]`);
       await element.scrollIntoViewIfNeeded();
-      await element.evaluate(settle);
+      // The page's own settle: fonts, pictures, backgrounds, then two frames (see `settle`).
+      await page.locator(`.curated-page[data-page="${n}"]`).evaluate(settle);
       const path = resolve(out, `page-${String(n).padStart(2, '0')}.png`);
-      await element.screenshot({ path });
+      // A stable frame, not a single grab. A cold page can serve a stale tile whose type was
+      // never rasterised ("rules drawn, no words": NR1g's defect and FD1's first baseline), and
+      // the first grab is also what forces the compositor to paint this region. So: paint, settle,
+      // grab; grab again; if the two differ the page was still moving, so settle and grab once
+      // more and keep the frame that repeated. Three is the ceiling: a fourth grab of a moving
+      // page is a page that never settles, and that is worth a red, not a loop.
+      await element.screenshot();
+      let previous = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await page.locator(`.curated-page[data-page="${n}"]`).evaluate(settle);
+        const frame = await element.screenshot({ path });
+        if (previous && previous.equals(frame)) break;
+        previous = frame;
+      }
       // Counted from the plan and the router, never from the DOM: the reader hides a failed
       // image (`Primitive.svelte`: `showImage = !!src && !broken`), so three empty frames
       // reported "0 pictures, 0 broken" and read as a clean page (NX2, 1 Dec p8).

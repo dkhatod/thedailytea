@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 
 from .common import CODE, CuratedModel, Edge, Px, Tone
 from .form_route import FactPath, FormPredicate
+from .page_draw import Blend, ClipRow, Filter, ShapeGeometry, ShapeSeries, Share, TransformRow
 from .picture_scale import PictureFit, PictureRole, PictureTreatment
 
 #: The facts of an item a block may need (page kit §5, "Needs").
@@ -50,14 +51,22 @@ PrimitiveType = Literal[
     "regions",
     "region",
     "repeat",
+    "shape",
 ]
 
 #: Which box of the frame a page shape stands on: the art area or the content measure.
 Box = Literal["art", "content"]
 
-#: The closed set of composition effects. A new look states these values; it does
-#: not add an effect code or a page primitive.
-EffectCode = Literal["field.from_palette", "scrim", "numeral.clip", "bleed"]
+#: One composition effect, as a **recipe id**: the name of an ordered combination of the
+#: drawing steps the engine owns, shipped by the style in `effects.json` (ADR-0122 item 7).
+#: The closed list is now the set of shipped recipes; a new look states one more row, and the
+#: style loader refuses a block whose effect names no recipe (that refusal is the knob test).
+type EffectCode = str
+
+#: The recipes every style ships today: the four the closed set held. A style file that omitted
+#: them would fail to load its own blocks, which is exactly the falsifier that proves the
+#: compiler reads data and not code.
+SHIPPED_EFFECTS: tuple[str, ...] = ("field.from_palette", "scrim", "numeral.clip", "bleed")
 
 #: Where a layer's child stack stands: the measured quiet region, the whole
 #: picture frame, or the paper when the picture states no usable region.
@@ -195,8 +204,31 @@ class Primitive(CuratedModel):
     )
     #: The one mass this layer owns, so two franchises cannot share a layer.
     group: str | None = None
-    #: The closed effect set, compiled onto existing plan fields by flow.
+    #: The recipe ids this part composes, in order: each names an ordered list of drawing
+    #: steps the style ships (`effects.json`), so a look is data and never an engine branch.
     effects: tuple[EffectCode, ...] = ()
+    #: A shape part's marks, in the part's own box: a groove, a bar, a slant band, a loupe.
+    #: A style states palette slots; the plan states the resolved tones (ADR-0107).
+    shape: tuple[ShapeGeometry, ...] = ()
+    #: A shape part drawn from a fact list: the vinyl's grooves, a chart's bars, a dial's ticks.
+    #: The composer expands it into marks, so the reader computes nothing.
+    series: ShapeSeries | None = None
+    #: How tall the part stands for each pixel of width (a square vinyl is 1.0).
+    aspect: float | None = Field(default=None, gt=0, le=8)
+    #: A stated rotation/skew; the composer measures the bounds the plan carries.
+    transform: TransformRow | None = None
+    #: What cuts this part: a shape of its own, the picture's subject mask, or a cut-out offer.
+    clip: ClipRow | None = None
+    #: This part's drawing order, stated (ADR-0122 item 4). None keeps the block's own order.
+    z: int | None = None
+    #: How strongly the part prints; the critic reads the composited ink.
+    opacity: Share | None = None
+    blend: Blend | None = None
+    #: A tone treatment from the picture's palette: duotone, screentone or one colour.
+    filter: Filter | None = None
+    #: A text part drawn as an outline: the atelier's numeral between the art and the figure.
+    stroke_only: bool = False
+    stroke_px: float | None = Field(default=None, ge=0.0)
     #: Which edges a `bleed` claims. A field claims the left edge and the frame's
     #: width; a poster claims the top and left edges at its own honest size.
     bleed_to: tuple[Literal["top", "left", "right", "width"], ...] = ("left", "width")
@@ -276,6 +308,26 @@ class Primitive(CuratedModel):
                     )
         if self.type != "layer" and self.anchor is not None:
             raise ValueError("only a layer can name a picture anchor")
+        if (self.type == "shape") != bool(self.shape or self.series):
+            raise ValueError(
+                "a shape part states its marks or a series"
+                if self.type == "shape"
+                else f"a {self.type} part cannot carry shape marks"
+            )
+        if self.series is not None and not self.shape:
+            pass  # a series is the marks; the block states its geometry in the series rows
+        if self.aspect is not None and self.type not in ("shape", "picture"):
+            raise ValueError(f"a {self.type} part states no aspect")
+        if self.filter is not None and self.type not in ("picture", "shape"):
+            raise ValueError(f"a {self.type} part takes no tone treatment")
+        if self.clip is not None and self.type not in ("picture", "shape", "text"):
+            raise ValueError(f"a {self.type} part is not clipped")
+        if self.stroke_only and self.type != "text":
+            raise ValueError("only a text part is drawn as an outline")
+        if self.stroke_only and self.stroke_px is None:
+            raise ValueError("an outlined part states its `stroke_px`")
+        if self.stroke_px is not None and not self.stroke_only:
+            raise ValueError("a `stroke_px` belongs to an outlined part")
         if self.align_items != "start" and self.type not in ("row", "stack"):
             raise ValueError("only a row or a stack states where its items stand: `align_items`")
         if self.writing_mode != "horizontal" and self.type != "text":
@@ -377,6 +429,33 @@ class Block(CuratedModel):
                     walk(primitive.children, primitive.type)
 
         walk(self.primitives, None)
+        return self
+
+    @model_validator(mode="after")
+    def _style_rows_name_tones_not_hexes(self) -> Self:
+        """One rule: a style states palette slots; the plan states the resolved colours.
+
+        A block that wrote `#e4a128` would be a colour with no lineage: the tone is the
+        style's word, the hex is the plan's resolution of it (ADR-0107, ADR-0088 §6c).
+        """
+
+        def walk(primitives: Sequence[Primitive]) -> None:
+            for primitive in primitives:
+                for mark in primitive.shape:
+                    if mark.fill_hex is not None or mark.stroke_hex is not None:
+                        raise ValueError("a style shape names a palette tone, never a hex")
+                if primitive.filter is not None and any(
+                    one is not None
+                    for one in (
+                        primitive.filter.dark_hex,
+                        primitive.filter.light_hex,
+                        primitive.filter.ink_hex,
+                    )
+                ):
+                    raise ValueError("a style filter names palette tones, never hexes")
+                walk(primitive.children)
+
+        walk(self.primitives)
         return self
 
 
