@@ -420,6 +420,8 @@ def _strip_frame(
         return []
     capacity = of(picture).capacity
     native = capacity.px_w or w
+    native_h = capacity.px_h or round(w * 9 / 16)
+    native_w = native
     drawn = min(w, native)
     return [
         Primitive(
@@ -450,6 +452,7 @@ def _strip_frame(
                 caps=True,
             ),
             x=x,
-            y=y + h - 16,
+            # The label stands on the frame's own foot, wherever the writer drew it.
+            y=y + min(h, round(drawn * (native_h / native_w))) - 16,
         ),
     ]
