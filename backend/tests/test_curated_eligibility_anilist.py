@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app.curated.dev import review
 
-CORPUS = Path("/Users/dkat/Documents/cs/thedailytea/harness-local/corpus/nightly")
+CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "nightly"
 
 
 def test_the_day29_anilist_card_does_not_take_the_cover_lead() -> None:

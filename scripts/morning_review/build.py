@@ -32,7 +32,7 @@ sys.path.insert(0, str(REPO / "scripts" / "edition_reel"))
 
 from sheet_geometry import page_crop, sheet_pad  # noqa: E402
 
-DURABLE = Path("/Users/dkat/Documents/cs/thedailytea/harness-local/evidence/morning-review")
+DURABLE = REPO / "harness-local" / "evidence" / "morning-review"
 DEFAULT_WORDS = REPO / "backend" / "app" / "curated" / "styles" / "magazine" / "words.json"
 FONT_NAMES = (
     "fraunces-600-opsz96.woff2",

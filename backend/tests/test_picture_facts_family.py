@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import os
 from pathlib import Path
 
 import pytest
@@ -27,11 +28,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _local(relative: str) -> Path:
-    """The harness data in this worktree, or in the owner's main checkout."""
+    """The harness data in this worktree, or in the checkout `TDT_HOME` names.
+
+    The second place is a checkout that keeps the grabbed assets, which a worktree does not
+    carry: the variable names it, and its default is the owner's main checkout.
+    """
     here = ROOT / "harness-local" / relative
     if here.exists():
         return here
-    return Path("/Users/dkat/Documents/cs/thedailytea/harness-local") / relative
+    home = Path(os.environ.get("TDT_HOME", Path.home() / "Documents" / "cs" / "thedailytea"))
+    return home / "harness-local" / relative
 
 
 ASSETS = _local("review/shots/news-art/round3/assets")

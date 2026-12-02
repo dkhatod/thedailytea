@@ -95,10 +95,17 @@ envelope adapter.
 
 ## 2. The editorial plan
 
-`edit(edition)` reads facts, the reader's preset, favourites, the source desks and treatments, and one
-week of history. It writes one `EditorialPlan`: the lead, the features with their `mode` (a body, a
-notice, a piece), the reading order, the pairings, the rundown groups, the "still to come" notices and
-the extent (`backend/app/curated/contracts/editorial.py:1`).
+`edit(edition)` accepts facts, a preset, favourites, source desks and treatments, and history. The
+production `CuratedComposeService._edition` supplies the default preset, no favourites or desk-room
+choices, source desks and treatments, and one week of featured/opened history. The editor can accept
+more than this caller supplies (`backend/app/services/curated_compose.py`). It writes one
+`EditorialPlan`: the lead, the features with their `mode` (a body, a notice, a piece), the reading
+order, the pairings, the rundown groups, the "still to come" notices and the extent
+(`backend/app/curated/contracts/editorial.py:1`).
+
+[The decision reference](composition-engine-decisions.md) traces the production inputs, story
+grouping, article cuts and picture passes to their owners. It separates editor capabilities from
+inputs supplied by the production service.
 
 It knows no pixels. It prints no sentence of its own: every sentence a reason becomes is a style label
 in `styles/magazine/words.json` (`editor/__init__.py:1-10`).

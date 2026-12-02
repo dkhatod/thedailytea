@@ -209,7 +209,7 @@ def test_the_real_anthropic_transcript_leaves_long_reads() -> None:
 
     from app.curated.dev import review
 
-    corpus = Path("/Users/dkat/Documents/cs/thedailytea/harness-local/corpus/nightly")
+    corpus = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "nightly"
     raw = json.loads((corpus / "day-2026-11-28.json").read_text())
     known = next(item for item in raw["items"] if "Can Anthropic afford" in item["title"])
     edition_data = review.one_day_edition("day-2026-11-28", directory=corpus, desks=True)

@@ -9,7 +9,7 @@ and Playwright (the latter is used only for the lane's 100% proof shot, not by t
     uv run python scripts/morning_review/serve.py --morning 2026-11-29 --port 4181 --open
 
 `build.py` writes to the durable root
-`/Users/dkat/Documents/cs/thedailytea/harness-local/evidence/morning-review/`: one interactive
+`harness-local/evidence/morning-review/`: one interactive
 HTML page, one static HTML page (same reading content, no mark controls), one `data/<morning>.json`
 for sealed scoring, and native page crops under `pages/<morning>/`. `serve.py` serves that root;
 POST `/marks` appends a versioned JSON file and returns the sealed agree/disagree lines.
