@@ -680,7 +680,9 @@ finish line. They do not change the four parts above.
   release band; it prints as a quiet strip at the foot of More.
 - **More** is a numbered catalogue on plain paper: grouped by section and source, one
   figure for the minutes left, Watching rows with whole pictures in size tiers by minutes,
-  titles that wrap and are never cut. No ruled ground, and one way to show minutes.
+  titles that wrap and are never cut. No ruled ground, and one way to show minutes. (Owner, 2
+  December 2026: More stays as it is for now; thumbnails done well belong in it. Its refinements
+  wait until after Edition 1.)
 - **The cover** is the arrival: the day's strongest piece from any section, in one of the
   existing cover families, chosen by the material. The day's loudest page may sit in any
   section. A morning may change the paper's shape when that measurably improves its rhythm.
@@ -967,8 +969,12 @@ list above after the first real mornings. Where they differ, they win.
     that did not make the paper's pages: items from More, from any desk, as a structured band in the
     manner of `mockups/curated-edition/mixed.html` ("Also today"): below the end mark, a rule and a
     kicker that says they come from More, then one to three stories, each with its headline, a blurb
-    from its own standfirst or description, and its source and minutes, set in type only with no
-    thumbnails so the band stays compact. News is already short, so the
+    from its own standfirst or description, and its source and minutes. The band has variations chosen by
+    the material (owner, 2 December): compact type-only rows; a spotlight with its own picture and then
+    rows, as the Long reads page of `mixed.html` (it adds variety to a page with no picture); or briefs
+    side by side. At most one picture per band, and neighbouring bands vary. It is rationed so it never
+    feels crowded or reads like advertising: only where a large space would otherwise be empty, a few
+    times an edition at most, never on neighbouring spreads, the spotlight at most once an edition. News is already short, so the
     band gives More's stories their moment, not News a second helping. It is structured and not
     overdone: one band per read, last page only, every story with a real blurb, a height ceiling, a
     story spotlighted once and then gone from the More list. The editor's rank chooses; kinship to the

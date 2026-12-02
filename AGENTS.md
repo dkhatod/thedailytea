@@ -20,8 +20,11 @@ laws, and review refuses a change that breaks one:
 4. **Every choice states its reason** (`{kind, code, params}`, naming its knob), so the colophon can explain the paper.
 5. **Foundations before features.** A defect seen twice is a missing foundation: record it in an ADR before a third fix.
 6. **Judge the page in the real reader at 100 %**, beside a world-class reference. Tidy is not done.
-A visual change starts from an idea, references from other art forms and a mock with real material, and ends with
-self-review rounds until the page is good enough to publish. Read `.agents/skills/be-ambitious/SKILL.md` before you plan.
+Every task states its bar, and the contributor works until the work passes it; it stops early only for a decision, a
+blocker outside its files, or the end of its turns. For a visual change the bar includes what a world-class art director
+must see at 100 %: it starts from an idea, references from other art forms and a mock with real material, and is
+reviewed, fixed and re-rendered with no round limit, aiming for work that stops the reader. For engine and backend work
+the bar is evidence: a falsifier that fails first, the real consumer proved, and the gate green. Read `.agents/skills/be-ambitious/SKILL.md` before you plan.
 
 ## Before you start: understand and align
 
