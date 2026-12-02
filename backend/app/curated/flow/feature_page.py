@@ -25,7 +25,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .form_primitives import _lines, _text
-from .wall import weight_of
+from .wall import still_of, weight_of
 
 #: The title's own room: it may set between these sizes and never below the body floor.
 TITLE_FLOOR_PX = 34
@@ -89,7 +89,17 @@ def feature_page(
     items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
     if not items:
         return Feature()
-    chosen, fields = strongest(items)
+    # The bleed ask: a still that survives four-edge bleed, and never a title card, a logo or a
+    # picture whose words are its subject (art-direction §5: a title card is framed as an object).
+    bleedable = [
+        one
+        for one in items
+        if not still_of(one).lettering  # type: ignore[union-attr]
+        and getattr(one.picture.kind if one.picture else None, "lower", lambda: "")()
+        not in ("title card", "avatar_or_logo")
+    ]
+    chosen, fields = strongest(bleedable or items)
+    type_led = not bleedable
     box_left = frame.margin_left_px
     box_top = frame.margin_top_px
     width = frame.content_px
@@ -98,9 +108,17 @@ def feature_page(
         Reason(
             kind="layout",
             code="feature.chosen",
-            params={"item": chosen.item_id, **fields},
+            params={"item": chosen.item_id, **fields, "bleed": not type_led},
         )
     ]
+    if type_led:
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="feature.type_led",
+                params={"reason": "no still survives the bleed", "items": len(items)},
+            )
+        )
     out: list[Primitive] = []
     picture = chosen.picture
     capacity = of(picture).capacity
@@ -112,10 +130,10 @@ def feature_page(
         Primitive(
             type="picture",
             role="picture",
-            x_px=box_left + (width - still_w) // 2,
-            y_px=box_top,
-            w_px=still_w,
-            h_px=max(still_h, focus_h),
+            x_px=0 if not type_led else box_left + (width - still_w) // 2,
+            y_px=0 if not type_led else box_top,
+            w_px=frame.width_px if not type_led else still_w,
+            h_px=focus_h if not type_led else still_h,
             src=picture.url,
             alt=picture.label or chosen.title,
             picture_item_id=chosen.item_id,
@@ -241,9 +259,12 @@ def feature_page(
     rest = [one for one in items if one.item_id != chosen.item_id][: spec.strip_frames]
     strip_top = box_top + height - int(height * spec.strip_fraction)
     strip_h = int(height * spec.strip_fraction) - 12
+    floor = spec.strip_floor_px.get(frame.frame_id, 120)
+    fits = max(1, width // (floor + 6))
+    rest = rest[:fits]
     frames = len(rest)
     if frames:
-        frame_w = (frame.width_px - box_left) // frames + 6
+        frame_w = (width - (frames - 1) * 6) // frames
         for index, item in enumerate(rest):
             out.extend(
                 _strip_frame(
