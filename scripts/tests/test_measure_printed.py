@@ -152,4 +152,6 @@ def test_the_ceilings_are_arguments_with_the_stated_defaults() -> None:
     """A caller states its ceiling; the tool's default is the one measured on 1 December."""
     assert measure_printed.MAX_REQUESTS == 120
     assert measure_printed.MAX_BYTES == 40_000_000
-    assert measure_printed.PICTURES_PER_ITEM == 1
+    # D161: a page's accent reads the story's own photography, so a run measures the
+    # first three of each printed item; the request ceiling above bounds the cost.
+    assert measure_printed.PICTURES_PER_ITEM == 3

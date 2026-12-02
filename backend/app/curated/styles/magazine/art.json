@@ -13,6 +13,9 @@
     "native_titles_per_page": 1,
     "subject_cover_share": 0.02,
     "stills_cut_share": 0.02,
+    "accent_chroma_floor": 0.1,
+    "accent_min_contrast": 4.5,
+    "accent_min_share": 0.015,
     "severity": {
       "ghost": "error",
       "lineage": "error",

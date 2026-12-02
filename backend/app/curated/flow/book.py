@@ -21,6 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace, page_end
+from .accent import accent_knobs
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
 from .colophon_facts import accents_of, inks_of
@@ -295,6 +296,12 @@ def _with_colophon(
             (desk_id, sum(1 for page in composed.pages if page.desk == desk_id))
             for desk_id in (desk.desk_id for desk in plan.desks)
         ),
+        pictures=sum(
+            1
+            for page in composed.pages
+            for one in page.primitives
+            if one.type == "picture" and one.role in ("picture", "ground")
+        ),
         ink=str(composed.palette.ink) if composed.palette is not None else "",
         paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
@@ -492,7 +499,12 @@ def _compose_at(
     composed = with_continuation(composed, plan, facts, style, frame)
     # The article's accent is its own pictures' colour (ADR-0113 §2); the folio that states it
     # is drawn after, so one pass has the last word on both the palette and the words.
-    composed = accent_pages(composed, facts, base=composed.palette)
+    composed = accent_pages(
+        composed,
+        facts,
+        base=composed.palette,
+        knobs=accent_knobs(style),
+    )
     composed = align_folios(style, plan, frame, tables, composed)
     composed = composed.model_copy(
         update={

@@ -71,6 +71,9 @@ RETRY_SCHEDULE: tuple[int, ...] = (5, 10, 20, 40, 80, 160, 300, 300, 300)
 #: What one morning may spend measuring the pictures its paper prints (24 requests, 2.8 s, 922 MB
 #: measured on the 1 December day). A run that would pass one of these writes nothing.
 MEASURE_REQUESTS = 120
+#: How many of each printed item's own pictures the measure step reads (D161: the accent reads
+#: the story's photography). Bounded here, and by the request ceiling above.
+MEASURE_PICTURES = 3
 MEASURE_BYTES = 40_000_000
 #: One day composes at a time: two composers beside the shooter took the tree to 1.3 GB on the
 #: 1 December dry run, and a morning has no reason to be quick at that price.
@@ -648,6 +651,8 @@ def measure_printed(
         str(max_requests),
         "--max-bytes",
         str(max_bytes),
+        "--pictures-per-item",
+        str(MEASURE_PICTURES),
         "--replace",
         "--json",
     ]
