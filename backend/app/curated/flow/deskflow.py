@@ -20,6 +20,7 @@ from dataclasses import replace
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.style import Style
 
 from . import program, templates
 from .columns import Item
@@ -588,6 +589,8 @@ def _reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) ->
     if not pours:
         return []
     room = _reading_room(state, desk)
+    depth = state.plan.inputs.preset.time
+    allowance = read_allowance(state.style, desk, depth)
     spends = _ledger_numbers(state)
     taken: list[Feature] = []
     spent = 0.0
@@ -597,13 +600,66 @@ def _reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) ->
             # An unpriced cut (a plan without a ledger) prints as a brief: the paper never
             # promises a read it cannot length.
             continue
+        if len(taken) >= allowance:
+            break
         if taken and spent + minutes > room:
             break
         taken.append(feature)
         spent += minutes
+    taken_ids = {feature.item_id for feature in taken}
+    for feature in pours:
+        if feature.item_id in taken_ids:
+            continue
+        state.read_demoted.append(
+            Reason(
+                kind="editor",
+                code="news.read_demoted",
+                params={
+                    "item": feature.item_id,
+                    "desk": desk.desk_id,
+                    "cause": "read_max",
+                    "shape": state.style.pages.shape(depth).name,
+                    "page_target": _target(state.style, depth),
+                    "reads_max": allowance,
+                },
+            )
+        )
     # The reads print in the reader's order, never in the order they were chosen.
     order = {feature.item_id: index for index, feature in enumerate(features)}
     return sorted(taken, key=lambda one: order[one.item_id])
+
+
+def read_allowance(style: Style, desk: DeskPlan, depth: str = "") -> int:
+    """How many reads this desk may open with: the edition shape's own numbers (D150/D151).
+
+    The shape is the reader's length (`preset.time`), and it states the page target and the read
+    bounds for the PRINT frame — the frame the edition counts its pages on, `style.frames[0]`.
+    Every frame reads the same numbers, so the phone opens the same reads as the sheet. One read
+    costs at most its desk's `page_cap` pages and the rest of the paper takes about as many pages
+    again, so the reads may take half the budget. A style that states no target lets the reading
+    room decide alone.
+    """
+    shape = style.pages.shape(depth)
+    frame = next(
+        (one for one in shape.frames if one == style.frames[0].frame_id),
+        next(iter(shape.frames), ""),
+    )
+    numbers = shape.frames.get(frame)
+    if numbers is None:
+        return 1
+    row = style.desk_row(desk.desk_id)
+    cap = max(1, (row.page_cap if row is not None and row.page_cap else 1))
+    if numbers.page_target <= 0:
+        return max(1, numbers.reads_max)
+    affordable = numbers.page_target // (2 * cap)
+    return max(numbers.reads_min, min(numbers.reads_max, affordable))
+
+
+def _target(style: Style, depth: str) -> int:
+    """The print frame's page target, for a reason's parameters."""
+    shape = style.pages.shape(depth)
+    numbers = shape.frames.get(style.frames[0].frame_id)
+    return numbers.page_target if numbers is not None else 0
 
 
 def _reading_room(state: Built, desk: DeskPlan) -> float:

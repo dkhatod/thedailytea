@@ -131,6 +131,9 @@ class Built:
     frame_id: str = "a4"
     #: The frame's current cap for each edited cut, when fit has lowered one (`book.py`).
     cut_ends: dict[str, int] = field(default_factory=dict)
+    #: Stories printed as briefs because the paper's page budget allowed only so many reads
+    #: (owner, D150): one structured reason each, named on the plan.
+    read_demoted: list[Reason] = field(default_factory=list)
     openers_used: list[str] = field(default_factory=list)
     opener_refused: dict[str, str] = field(default_factory=dict)
     """Rows refused for a measured reason, by item: `room` today."""

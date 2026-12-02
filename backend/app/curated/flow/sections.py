@@ -139,7 +139,7 @@ def build(
             or section.pages is not None
             or any(part.item_id for part in section.head)
         ]
-        return Sections(arc(state), state.pairing_returns)
+        return Sections(arc(state), [*state.pairing_returns, *state.read_demoted])
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)

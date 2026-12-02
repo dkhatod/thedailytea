@@ -190,7 +190,7 @@ def settle_winner(
             paper = again(caps)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
-    return _with_cap_findings(plan, style, paper, capped) if capped else paper
+    return _with_read_findings(plan, style, paper, capped) if capped else paper
 
 
 #: The share of a page's working area a body must fill for the page to earn its place.
@@ -294,10 +294,10 @@ def _over_cap(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[str, 
     )
 
 
-def _with_cap_findings(
+def _with_read_findings(
     plan: EditorialPlan, style: Style, paper: PagePlan, moved: Mapping[str, int]
 ) -> PagePlan:
-    """State the page cap's decision on the plan: which end it moved, and what it reached."""
+    """State the reads' decisions on the plan: the cap's move, and the air a last page keeps."""
     stated: list[Reason] = []
     for item_id, before in moved.items():
         body = paper.printed_bodies.get(item_id)
@@ -319,6 +319,28 @@ def _with_cap_findings(
                     "to_break": body.end_block,
                     # The reading floor outranks the cap: 1 is the stated conflict.
                     "over_cap": 1 if pages > cap else 0,
+                },
+            )
+        )
+    # A read's last page under the shape's fill target states its air, so a hole is a decision
+    # the colophon can print and never an accident (owner, D138/D149; the target is data).
+    target = style.pages.shape(_depth(plan)).reading_fill
+    for item_id in paper.printed_bodies:
+        if _desk_page_cap(plan, style, item_id) is None:
+            continue
+        share = _fill_share(paper, style, item_id)
+        if share >= target:
+            continue
+        page = _last_body_page(paper, item_id)
+        stated.append(
+            Reason(
+                kind="layout",
+                code="layout.reading_air",
+                params={
+                    "item": item_id,
+                    "page": page.n if page is not None else 0,
+                    "fill": round(share, 3),
+                    "target": target,
                 },
             )
         )
@@ -364,10 +386,9 @@ def _section_end(
     return deepest if deepest < fitted else None
 
 
-#: How much of page 2 a section end may cost before the fuller paragraph end wins: three lines
-#: of the frame's own type (owner, D149: "prefer a section end only when it fills within a few
-#: lines of that").
-FEW_LINES = 3
+def _depth(plan: EditorialPlan) -> str:
+    """The reader's length, as the edition shape names it (`preset.time`)."""
+    return plan.inputs.preset.time
 
 
 def _fill_share(paper: PagePlan, style: Style, item_id: str) -> float:
@@ -382,13 +403,14 @@ def _fill_share(paper: PagePlan, style: Style, item_id: str) -> float:
     return _fill(page, frame, item_id)
 
 
-def _lines_share(style: Style, frame_id: str) -> float:
-    """Three lines of this frame's type, as a share of a page's working height."""
+def _lines_share(style: Style, frame_id: str, depth: str = "") -> float:
+    """The shape's `section_end_lines`, as a share of this frame's working height (D149/D151)."""
     frame = next((one for one in style.frames if one.frame_id == frame_id), None)
     if frame is None:
         return 0.05
     working = max(1, frame.height_px - frame.margin_top_px - frame.margin_bottom_px)
-    return FEW_LINES * frame.line_px / working
+    lines = style.pages.shape(depth).section_end_lines
+    return lines * frame.line_px / working
 
 
 def _section_ends(
@@ -417,7 +439,7 @@ def _section_ends(
             continue
         before = _fill_share(paper, style, item_id)
         after = _fill_share(moved, style, item_id)
-        if before - after > _lines_share(style, body.frame_id):
+        if before - after > _lines_share(style, body.frame_id, _depth(plan)):
             continue
         caps, paper = {**caps, item_id: end}, moved
     return caps, paper

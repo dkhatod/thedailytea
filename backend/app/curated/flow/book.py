@@ -501,6 +501,7 @@ def _compose_at(
     )
     findings = [
         *(candidate.reasons if candidate is not None else ()),
+
         *picture_reasons,
         *built.pairing_returns,
         *glyph_findings(built),
