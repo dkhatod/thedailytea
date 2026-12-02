@@ -162,15 +162,31 @@ def _still_parts(
     return out, height, trimmed
 
 
-def _edge_word(style: Style, item: ItemFacts, number: str, *, select: bool) -> str:
-    """The edge print's words: the frame's number, its channel and its stated running time."""
+def _edge_word(style: Style, item: ItemFacts, number: str, *, select: bool, width: int = 0) -> str:
+    """The edge print's words: the frame's number, its channel and its stated running time.
+
+    A film's edge print is one line: on a narrow frame the time gives way first, then the
+    channel, so the print never wraps into the frame or the caption below it.
+    """
     word = style.labels.get("sheet.edge", "{number}  {channel}  {time}")
     channel = (_channel(item) or "").upper()
     time = _fact_line_short(item).upper()
-    text = word.format(number=number, channel=channel, time=time)
-    if select:
-        text = f"{text} · {style.labels.get('sheet.select', 'SELECT')}"
-    return text
+    mark = f" · {style.labels.get('sheet.select', 'SELECT')}" if select else ""
+    for text in (
+        word.format(number=number, channel=channel, time=time) + mark,
+        word.format(number=number, channel=channel, time="").strip() + mark,
+        f"{number}{mark}",
+    ):
+        if not width or _one_line(style, text, width):
+            return text
+    return f"{number}{mark}"
+
+
+def _one_line(style: Style, text: str, width: int) -> bool:
+    """Whether the edge print's words break on one line at the frame's own measure."""
+    spec = style.types["more-source"]
+    lines = _lines(text, width, spec.size_px or 12, spec.cut, spec.tracking_px or 0.0, limit=1)
+    return bool(lines) and lines[0].text.strip() == " ".join(text.split())
 
 
 def _caption(style: Style, item: ItemFacts, *, width: int) -> list[Primitive]:
@@ -302,7 +318,7 @@ def _strip(
             item,
             width=cell,
             cuts=cuts,
-            edge=_edge_word(style, item, number, select=cut_cell),
+            edge=_edge_word(style, item, number, select=cut_cell, width=cell),
             still=not cut_cell,
         )
         if trimmed:
@@ -338,9 +354,10 @@ def _strip(
             out.append(_mark(x + cell - 1, frame_top, 1, frame_h, "soft"))
         written, _deep = parts_primitives(parts, x, frame_top, cell)
         if cut_cell:
-            # The cut cell drew no frame, so its edge print stands at the frame's foot.
-            foot_y = frame_top + round(cell * FRAME_SHRINK) + 4
-            written = [_at(one, y_px=foot_y) for one in written]
+            # The cut cell drew no frame, so its edge print stands at the frame's foot; the
+            # words keep their own measured box, which is two lines on the narrow frame.
+            shift = round(cell * FRAME_SHRINK)
+            written = [_at(one, y_px=one.y_px + shift) for one in written]
         out.extend(
             _at(one, item_id=item.item_id, group_id=f"sheet:{item.item_id}") for one in written
         )
