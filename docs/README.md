@@ -9,6 +9,11 @@ Do not read these cover to cover. Each file states its own "Source of truth
 for:" line at the top. When two files disagree, the one that owns the topic
 wins, and the other is drift — fix it.
 
+## The drawing vocabulary
+
+`docs/drawing-vocabulary.md` is the specimen book for ADR-0122: every art move the page can draw,
+the style row that draws it, the tradition it answers to and the marks not yet printed.
+
 ## Current direction
 
 The owner retired the previous composition direction on 13 November 2026. The
