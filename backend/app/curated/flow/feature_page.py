@@ -169,8 +169,24 @@ def feature_page(
     capacity = of(picture).capacity
     native = capacity.px_w or width
     native_h = capacity.px_h or round(native * 9 / 16)
-    # The tape strip takes the page's foot; the title and the still share the room above it.
-    strip_h = max(120, min(260, int(height * spec.strip_share)))
+    # The tape strip takes the page's foot, and it takes exactly the height its own frames need:
+    # the row's share is its ceiling, the frames are its floor. A strip that reserves a fixed
+    # share of the page and prints a 70 px row inside it leaves the page's foot empty — measured
+    # on 1 Dec, 167 px of dark under the tape.
+    rests = [one for one in items if one.item_id != chosen.item_id]
+    floor = spec.strip_floor_px.get(frame.frame_id, 120)
+    frames = min(len(rests), max(1, width // (floor + 6)))
+    frame_w = (width - (frames - 1) * 6) // frames if frames else width
+    tallest = 0
+    for one in rests[:frames]:
+        if one.picture is None:
+            continue
+        px = of(one.picture).capacity
+        aspect_h = px.px_h or 9
+        aspect_w = px.px_w or 16
+        tallest = max(tallest, round(frame_w * aspect_h / aspect_w))
+    strip_h = min(int(height * spec.strip_share), tallest + 26) if frames else 0
+    strip_h = max(strip_h, 0 if not frames else spec.strip_floor_px.get(frame.frame_id, 120) // 2)
     strip_top = frame.height_px - frame.margin_bottom_px - strip_h
     # The film title's face is a token row the desk names (`FeatureSpec.title_type`), so a
     # second desk sets its own display and no page procedure names a font.
@@ -357,9 +373,6 @@ def feature_page(
     )
     # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
     # its own frame's foot inside the measure.
-    rests = [one for one in items if one.item_id != chosen.item_id]
-    floor = spec.strip_floor_px.get(frame.frame_id, 120)
-    frames = min(len(rests), max(1, width // (floor + 6)))
     if frames:
         frame_w = (width - (frames - 1) * 6) // frames
         for index, item in enumerate(rests[:frames]):
