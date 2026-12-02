@@ -74,9 +74,7 @@ def crop_window(picture: Picture, aspect: float, rules: ShotRules | None = None)
     if fits_whole(picture, aspect, rules_for_crop):
         # No placement of this aspect keeps the words: print the picture whole, never half a title.
         why = trust.why if trust.why is not None else "no_subject"
-        return Crop(
-            frame, "lettering", "whole", kept(picture, frame), len(words), str(why), "wide"
-        )
+        return Crop(frame, "lettering", "whole", kept(picture, frame), len(words), str(why), "wide")
     trusted_box = subject.box if trust.trusted and subject is not None else None
     best = max(
         candidates(size, anchor_at, trusted_box, words),
@@ -86,7 +84,9 @@ def crop_window(picture: Picture, aspect: float, rules: ShotRules | None = None)
     share = kept_share(subject.box, box) if trust.trusted and subject is not None else 1.0
     basis: Basis = "subject" if trust.trusted else ("lettering" if words else "focus")
     why = None if trust.trusted else str(trust.why)
-    return Crop(box, basis, "cover", share, len(words), why, "medium" if trust.trusted else "detail")
+    return Crop(
+        box, basis, "cover", share, len(words), why, "medium" if trust.trusted else "detail"
+    )
 
 
 def kept(picture: Picture, box: Frame) -> float:
@@ -187,14 +187,13 @@ def area(box: Frame) -> float:
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
 
 
-
 def window_at(box: Frame, aspect: float, own: float) -> Frame:
     """The largest box of `aspect` inside `box`, centred: what a host's `cover` crop shows.
 
     `own` is the box's pixel aspect (its shares' aspect times the file's), because a share of the
     width and a share of the height are not the same length on a frame that is not square.
     """
-    width, height = _span(box)
+    width, height = span(box)
     if not width or not height:
         return box
     current = (width / height) * own

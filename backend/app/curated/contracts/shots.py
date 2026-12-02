@@ -51,12 +51,16 @@ from .picture_crop_rules import subject_trust as subject_trust
 from .picture_facts import of
 from .shot_names import PREFER, Basis, ShotName
 from .type_ground import frame_share
+from .windows import area as area
 from .windows import centre as centre
 from .windows import clamp as clamp
+from .windows import crop_window as crop_window
+from .windows import inside as inside
 from .windows import kept_share as kept_share
 from .windows import span as span
 from .windows import window as window
 from .windows import window_at as window_at
+from .windows import words_kept as words_kept
 
 #: Frame shares: `(x0, y0, x1, y1)`, every term a share of the picture's content frame.
 Frame = tuple[float, float, float, float]
@@ -455,7 +459,6 @@ def _pixel_aspect(box: Frame, shot: Shot, file_aspect: float) -> float:
     return round((width / height) * file_aspect, 4)
 
 
-
 def _kept(picture: Picture, box: Frame) -> float:
     """The share of the picture's trusted subject a window keeps."""
     subject = of(picture).capacity.subject
@@ -502,20 +505,16 @@ __all__ = [
     "Ask",
     "Basis",
     "Choice",
-    "Crop",
     "Shot",
     "ShotName",
     "ShotRules",
-    "anchor",
     "area",
     "ask",
-    "candidates",
     "crop_window",
     "inside",
     "kept_share",
     "offer",
     "offers",
-    "score",
-    "window",
+    "window_at",
     "words_kept",
 ]

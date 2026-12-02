@@ -693,4 +693,5 @@ def with_refusal(facts: PictureFacts, refusal: PictureRefusal | None) -> Picture
         }
     )
 
+
 from .plates import src_key as src_key  # noqa: E402  (a reader's path, one owner)

@@ -21,7 +21,6 @@ if TYPE_CHECKING:  # a name only: the runtime read is an object's own `url`
     from .blocks import Picture
 
 
-
 def src_key(src: str | None) -> str:
     """The address that decides "the same picture": the host and the path, no query.
 

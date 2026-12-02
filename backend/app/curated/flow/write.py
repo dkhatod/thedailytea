@@ -134,9 +134,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             if air is not None:
                 common["x_px"], common["y_px"] = _pixel(fitted.x), _pixel(fitted.y)
                 common["w_px"], common["h_px"] = _pixel(fitted.w), _pixel(fitted.h)
-                scale = scale.model_copy(
-                    update={"fit": "whole", "reasons": (*scale.reasons, air)}
-                )
+                scale = scale.model_copy(update={"fit": "whole", "reasons": (*scale.reasons, air)})
         return Primitive(
             type="picture",
             role="picture",

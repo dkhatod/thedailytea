@@ -87,7 +87,7 @@ def crop_of(picture: Picture, aspect: float, *, rules: PictureCropRules | None =
     """The box of `aspect` (width over height) a plate draws, with the fact that chose it.
 
     `aspect` is the box the plate fills. The answer is the same whatever the file's size: every
-    box is in shares of the frame. The window itself is `contracts/windows.crop_window`'s, so a plate
+    box is in shares of the frame. The window itself is `windows.crop_window`'s, so a plate
     and the page negotiation cannot disagree.
     """
     chosen = rules or PictureCropRules()

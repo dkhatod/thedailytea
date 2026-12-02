@@ -325,9 +325,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     main_ending(state, feature, item)
     section = lede(style, SECTION_ARTICLE)
     pull = feature.pull
-    exhibit = story_exhibit(
-        item, state.drawn, frames=1 if feature.paced else FRAMES
-    )
+    exhibit = story_exhibit(item, state.drawn, frames=1 if feature.paced else FRAMES)
     if exhibit is not None:
         head = story_head(
             style,

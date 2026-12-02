@@ -366,7 +366,9 @@ def _story(lead: Picture, body: list[Picture]) -> ItemFacts:
 def test_the_lead_wins_the_anchor_when_it_can_print() -> None:
     """D211: the article's own photograph is the anchor wherever it can print."""
     lead = _photo("https://example.test/lead.jpg", (0.2, 0.1, 0.6, 0.9))
-    item = _story(lead, [_photo("https://example.test/b1.jpg"), _photo("https://example.test/b2.jpg")])
+    item = _story(
+        lead, [_photo("https://example.test/b1.jpg"), _photo("https://example.test/b2.jpg")]
+    )
     exhibit = story_exhibit(item)
     assert exhibit is not None
     assert exhibit.pictures[0] is lead

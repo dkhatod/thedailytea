@@ -136,8 +136,10 @@ def test_second_consumer_an_exhibit_frame_and_the_card_ask_the_same_procedure() 
         one.code in ("shot.chosen", "shot.refused") for one in frame_choice.reasons
     )
     card_h, card_choice = frame_height(STYLE, wide_subject, 342, 643)
-    assert card_h == 643 or card_choice is None or any(
-        one.code == "shot.refused" for one in card_choice.reasons
+    assert (
+        card_h == 643
+        or card_choice is None
+        or any(one.code == "shot.refused" for one in card_choice.reasons)
     )
 
 
