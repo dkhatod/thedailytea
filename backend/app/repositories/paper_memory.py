@@ -66,20 +66,15 @@ class PaperMemoryRepository(BaseRepository):
         super().__init__(session, user_id=user_id)
 
     async def report(self, *, profile_id: uuid.UUID) -> MemoryReport:
-        row = (
-            (
-                await self.session.execute(
-                    _REPORT,
-                    {
-                        "user_id": self.user_id,
-                        "profile_id": profile_id,
-                        "recent": RECENT_EDITIONS,
-                    },
-                )
-            )
-            .mappings()
-            .one()
+        result = await self.session.execute(
+            _REPORT,
+            {
+                "user_id": self.user_id,
+                "profile_id": profile_id,
+                "recent": RECENT_EDITIONS,
+            },
         )
+        row = result.mappings().one()
         return MemoryReport(placed=row["placed"], opened=row["opened"], editions=row["editions"])
 
     async def forget(self, *, profile_id: uuid.UUID) -> int:

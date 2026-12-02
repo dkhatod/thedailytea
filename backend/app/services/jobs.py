@@ -53,7 +53,7 @@ async def enqueue(
     profile_id: uuid.UUID,
     slot: str,
     run_at: datetime,
-    payload: dict[str, str] | None = None,
+    payload: dict[str, object] | None = None,
 ) -> int:
     """Enqueue a `kind` job for a paper's slot, or return the active one for its key."""
     row = await session.execute(
@@ -93,7 +93,7 @@ async def enqueue_compose(
         profile_id=profile_id,
         slot=slot,
         run_at=now,
-        payload={"trigger": "manual"},
+        payload={"trigger": "manual", **({"first_edition": True} if slot == "onboarding" else {})},
     )
 
 

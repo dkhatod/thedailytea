@@ -116,6 +116,18 @@ def test_a_one_form_day_keeps_its_body_and_names_the_new_findings(monkeypatch) -
     assert "editor.lead_eligible" in codes
 
 
+def test_a_rundown_only_day_has_an_incumbent_without_a_lead() -> None:
+    from app.curated.editor.plan import make_plan_set
+    from tests.curated_editor_fixtures import facts
+
+    style = load_style()
+    day = edition(facts("listed", minutes=10), source_treatment={"src1": "list_only"})
+    variants = make_plan_set(day, cut_rule=style.body_cut, style=style).variants
+    assert len(variants) == 1
+    assert variants[0].plan.lead is None
+    assert any("listed" in group.item_ids for group in variants[0].plan.rundown)
+
+
 def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
     from app.curated.editor.plan import make_plan_set
 

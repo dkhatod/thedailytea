@@ -619,7 +619,8 @@ def make_plan_set(
     facts = items_by_id(edition)
     lead_reason = _lead_reason(base, facts)
     variants = [PlanVariant(base, "incumbent", lead_reason, lead_reason)]
-    for choice in eligible_leads(_placements(base, facts))[1:]:
+    placements = _placements(base, facts)
+    for choice in eligible_leads(placements)[1:] if placements else ():
         alternate = make_plan(
             edition,
             cut_rule=cut_rule,

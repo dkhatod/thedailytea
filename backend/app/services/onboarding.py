@@ -12,11 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule, layout_preset
 from app.core.schedule import compute_next_compose_at
-from app.onboarding.catalog import STARTER_SOURCES, StarterSource
+from app.onboarding.catalog import STARTER_SOURCES
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import SourceRepository
 from app.services.job_lifecycle import JobState, active_states
 from app.services.jobs import enqueue_compose
+from app.services.onboarding_setup import select_first_composer
+from app.services.onboarding_setup import starter_catalog as starter_catalog
 from app.services.papers import get_or_create_default
 from app.services.sources import add_substack
 
@@ -26,11 +28,6 @@ class OnboardingResult:
     profile_id: uuid.UUID
     job_id: int
     created: bool
-
-
-def starter_catalog() -> tuple[StarterSource, ...]:
-    """Return the immutable catalog entries used for the onboarding preview."""
-    return STARTER_SOURCES
 
 
 async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> Profile:
@@ -72,6 +69,8 @@ async def prepare_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> P
                 "u": user_id,
             },
         )
+
+    await select_first_composer(session, user_id, profile.id, account["onboarded_at"])
 
     sources = SourceRepository(session, user_id=user_id)
     if account["onboarded_at"] is None and not await sources.ever_linked(profile.id):

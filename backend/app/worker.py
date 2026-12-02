@@ -129,6 +129,7 @@ class _Job:
     slot: datetime | None
     # Set on an `ingest` job made by "Fetch now": fetch only this source.
     source_id: uuid.UUID | None = None
+    first_edition: bool = False
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -154,6 +155,7 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         trigger=trigger,
         slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
         source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
+        first_edition=data.get("first_edition") is True,
     )
 
 
@@ -294,8 +296,10 @@ async def _refresh(
     secrets_key: str | None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    *,
+    first_edition: bool = False,
 ) -> None:
-    from app.services.refresh import refresh_profile_sources
+    from app.services.refresh import DEFAULT_DEADLINE_S, refresh_profile_sources
 
     if plugins is None:
         return
@@ -306,6 +310,8 @@ async def _refresh(
             profile_id=profile_id,
             plugins=plugins,
             http=client,
+            deadline_s=30.0 if first_edition else DEFAULT_DEADLINE_S,
+            settle_after_s=10.0 if first_edition else None,
             fresh_since=fresh_since,
             secrets_key=secrets_key,
             render=render.render if render else None,
@@ -438,6 +444,7 @@ async def _run_compose(
                 secrets_key,
                 render,
                 provider_apps,
+                first_edition=job.first_edition,
             )
         stage = "compose"
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)

@@ -32,6 +32,7 @@ from app.plugins.sdk import RenderedPage
 from app.repositories.sources import LinkedSource, SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest import IngestResult, run_ingest
+from app.services.refresh_wait import wait_for_sources
 
 logger = logging.getLogger("app.refresh")
 
@@ -46,6 +47,7 @@ async def refresh_profile_sources(
     plugins: Mapping[str, LoadedPlugin],
     http: httpx.AsyncClient,
     deadline_s: float = DEFAULT_DEADLINE_S,
+    settle_after_s: float | None = None,
     now: Callable[[], dt.datetime] = utcnow,
     fresh_since: dt.datetime | None = None,
     secrets_key: str | None = None,
@@ -96,10 +98,4 @@ async def refresh_profile_sources(
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:
         return []
-    done, pending = await asyncio.wait(tasks, timeout=deadline_s)
-    for task in pending:
-        task.cancel()
-    if pending:
-        await asyncio.gather(*pending, return_exceptions=True)
-        logger.info("refresh profile=%s: %d source(s) over the deadline", profile_id, len(pending))
-    return [r for task in done if (r := task.result()) is not None]
+    return await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
