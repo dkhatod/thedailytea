@@ -13,7 +13,7 @@ from collections.abc import Mapping
 
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive
+from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
 
 
@@ -207,9 +207,17 @@ def fill_last_page(
                 principal=f"band:{story}",
                 type_scale=type_scale,  # type: ignore[arg-type]
             )
-            cell, measured = item_primitives(band, frame.margin_left_px, top + 12, width)
+            # Bottom-anchored: the band sits on the page's foot, never floating under the text
+            # with a hole beneath it (owner, D166/D174). Its hairline and kicker open it.
+            probe, measured = item_primitives(band, frame.margin_left_px, 0, width)
+            label = band_label(style, len(pool))
+            label_px = 24
+            block = measured + label_px + 10
+            band_top = foot - 18 - block
             ceiling = top + int(foot * shape.band_max_share)
-            if measured <= min(foot, top + hole) and measured <= ceiling:
+            if band_top >= top + 8 and block <= hole and band_top + measured <= ceiling:
+                primitives.extend(_label_parts(style, label, frame.margin_left_px, band_top, width))
+                cell, _ = item_primitives(band, frame.margin_left_px, band_top + label_px, width)
                 primitives.extend(cell)
                 taken.update(pool)
         pages.append(page.model_copy(update={"primitives": primitives}))
@@ -229,3 +237,36 @@ def page_end_marks(paper: PagePlan) -> list[tuple[int, str]]:
 def _band_grid(style: Style):
     """The band's grid: the style's own preview grid, two cells across."""
     return style.body_cut.preview.model_copy(update={"columns": 2, "rows": 1})
+
+
+def _label_parts(style: Style, text: str, x_px: int, y_px: int, width: int) -> list[Primitive]:
+    """The band's hairline and its kicker: one rule, one label, in the style's own type."""
+    type_row = style.types["label"]
+    cut = style.fonts[type_row.cut].metrics_id
+    line = TextLine(text=text, width_px=min(width, max(40, len(text) * 7)))
+    return [
+        Primitive(
+            type="rule",
+            role="rule",
+            tone="hair",
+            x_px=x_px,
+            y_px=y_px,
+            w_px=width,
+            h_px=1,
+            cut=cut,
+            size_px=1,
+            line_px=1,
+        ),
+        Primitive(
+            type="text",
+            role="label",
+            x_px=x_px,
+            y_px=y_px + 6,
+            w_px=width,
+            h_px=int(type_row.size_px) + 4,
+            cut=cut,
+            size_px=type_row.size_px,
+            line_px=int(type_row.size_px) + 4,
+            lines=[line],
+        ),
+    ]
