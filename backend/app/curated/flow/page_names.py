@@ -18,7 +18,6 @@ from app.curated.typeset import Cut
 
 from .furniture.head import folio
 from .item_lengths import length_label
-from .page_accent import folio_note
 
 
 def section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
@@ -120,12 +119,8 @@ def align_folios(
             ),
             "",
         )
-        note = _accent_note(page)
         label = printed or _printed_folio_label(page)
         if not label:
-            pages.append(page)
-            continue
-        if not printed and not note:
             pages.append(page)
             continue
         kept = [primitive for primitive in page.primitives if primitive.role != "folio"]
@@ -137,7 +132,6 @@ def align_folios(
             cuts=cuts,
             section=label,
             cover=page.role == "cover",
-            note=note,
         )
         pages.append(page.model_copy(update={"primitives": [*kept, *below]}))
     return composed.model_copy(update={"pages": pages})
@@ -164,11 +158,3 @@ def _printed_folio_label(page: Page) -> str:
         (word for word in reversed(words) if word and word != str(page.n) and not word.isdigit()),
         "",
     )
-
-
-def _accent_note(page: Page) -> str:
-    """The folio's one clause for the page's accent, or empty when it prints the house ink."""
-    for reason in page.reasons:
-        if reason.kind == "accent":
-            return folio_note(reason)
-    return ""

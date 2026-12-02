@@ -226,7 +226,7 @@ def run(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
-        strict=getattr(args, 'strict', True),
+        strict=getattr(args, "strict", True),
     )
     if not days:
         raise ValueError("no days to reel")

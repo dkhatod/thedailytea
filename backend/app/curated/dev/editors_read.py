@@ -298,7 +298,7 @@ def editors_read(
                         params={"desk_id": desk.desk_id},
                     )
                 elif not any(text.casefold() == desk.name.casefold() for text in folios[2:]):
-                    preset = any(
+                    preset = bool(editorial.label) and any(
                         text.casefold() == editorial.label.casefold() for text in folios[2:]
                     )
                     add(

@@ -5,7 +5,8 @@ its key, so the critic can compare the words with the number. The contents numbe
 desks that print; a desk with no sitting minutes prints no minutes row; a desk that spent more
 than its share says so and does not claim a transfer; the contents' day count and the cover's
 statement are keyed; a singular count reads "1 item"; the folio names the page's section, the
-preset prints once on the cover, and the phone's folio does not wrap the paper's name.
+cover prints the day's own movement word or nothing, and the phone's folio does not wrap the
+paper's name.
 
 These tests read the composed page plan, not the model that was supposed to produce it.
 """
@@ -191,13 +192,25 @@ def _folio_texts(frame_id: str, *, cover: bool, section: str) -> list[str]:
     return [_text(primitive) for primitive in primitives if primitive.lines]
 
 
-def test_the_folio_names_the_section_on_a_page_and_the_preset_on_the_cover() -> None:
-    """ADR §8: the folio prints the section's name; the preset prints once, on the cover."""
+def test_the_folio_names_the_section_and_the_cover_prints_only_the_day_s_own_word() -> None:
+    """ADR §8 / D132: a page prints its section; the cover prints the day's movement, or nothing.
+
+    A preset is the reader's setting, so its name is not the day's label: the plan states a
+    movement word or states none, and an empty one leaves the cover's folio with the paper's
+    name and the number only.
+    """
     page = [text.upper() for text in _folio_texts("a4", cover=False, section="Long reads")]
     assert "LONG READS" in page, page
     assert plan_label().upper() not in page, page
-    cover = [text.upper() for text in _folio_texts("a4", cover=True, section="")]
-    assert plan_label().upper() in cover, cover
+
+    quiet = [text.upper() for text in _folio_texts("a4", cover=True, section="")]
+    assert quiet == ["THE DAILY TEA", "3"], quiet
+
+    frame = _frame("a4")
+    stated = _plan().model_copy(update={"label": "The quiet week"})
+    primitives = folio(STYLE, stated, frame, 3, cuts=CUTS, cover=True, section="")
+    texts = [text.upper() for text in (_text(one) for one in primitives) if text]
+    assert "THE QUIET WEEK" in texts, texts
 
 
 def plan_label() -> str:

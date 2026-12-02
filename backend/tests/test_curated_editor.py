@@ -668,7 +668,9 @@ def test_a_plan_names_the_edition_and_the_choices_it_was_cut_for() -> None:
     plan = edit(edition(facts("a", minutes=2)))
     assert plan.edition_id == "ed-1"
     assert plan.date == DAY
-    assert plan.label == DEFAULT_PRESET
+    # D132: a preset is a reader setting, never the day's label. The plan states a movement
+    # word or states none; the editor never fills it with the preset's name.
+    assert plan.label == ""
     assert plan.inputs.reader_name == "Dhruv"
     assert plan.inputs.preset == PRESETS[DEFAULT_PRESET]
 

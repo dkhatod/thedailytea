@@ -14,7 +14,7 @@ the folio's band, because nothing else reserves that room. Both numbers are the 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.curated.contracts.editorial import EditorialPlan
@@ -38,7 +38,6 @@ HEAD_BAND_PX = 50
 #: token sheet's grid): 34 px on the sheet, 18 px on the phone, where a foot is nearer the edge.
 
 #: The mark a folio prints when the label cannot hold the accent's own words (v7's own mark).
-ACCENT_MARK = "\u25a0"
 
 
 @dataclass(frozen=True)
@@ -166,34 +165,26 @@ def folio(
     cuts: Mapping[str, Cut],
     section: str = "",
     cover: bool = False,
-    note: str = "",
 ) -> list[Primitive]:
     """The foot: the paper's name at the left, the page's number, and the page's own label.
 
-    ADR §8: the folio prints the section's name, and the preset's name prints once, on the
-    cover. So a body page's folio states its section (`section`), the cover's states the
-    preset (`plan.label`), and the internal shape names (`Cover · sections`) never print:
-    they were the cover's own vocabulary, not the reader's. More5's back rooms (`More`,
+    ADR §8 / D132: the folio prints the page's section, and the cover prints the day's own
+    movement word — or nothing, when the plan states none, because a preset is the reader's
+    setting and never the day's label. The internal shape names (`Cover · sections`) never
+    print: they were the cover's own vocabulary, not the reader's. More5's back rooms (`More`,
     `Colophon`) are their own rooms: flow passes that word as `section`, so the reader knows
-    where they are instead of reading the weekend's name on the back of the paper.
+    where they are.
 
-    `note` is the page's one clause about a choice it made: the accent its article's pictures
-    lent it (ADR-0113 §2), written as "colour: green, named in the text". It joins the
-    right-hand label, which is the slot the reference's own folio uses
-    (`harness-local/review/eye-2026-12-01/`). A clause the label cannot hold on one line falls
-    back to the accent mark alone, so a wider folio never prints into the flow above it.
+    A page's accent is not part of its foot (D132): `flow.furniture.colophon` lists every
+    page's colour and why, and the folio stays the paper's name, the number and the section.
     """
     words = {
         **edition_words(style, plan),
         "page.n": str(n),
-        "edition.label": plan.label if cover else _labelled(section, note),
+        "edition.label": plan.label if cover else section,
         "cover.shape": "",
     }
     parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
-    if note and _wraps(parts, style, frame):
-        # The clause did not fit the label's line: the folio keeps the accent's mark.
-        words["edition.label"] = _labelled(section, ACCENT_MARK)
-        parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
     reserve = max((part.height_px for part in parts), default=0)
     top = frame.height_px - frame.folio_bottom_px - reserve
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
@@ -229,16 +220,3 @@ def folio_height(
 def head_band(parts: list[Part]) -> int:
     """How much room the head takes from the top of a page, rule and gap included."""
     return HEAD_BAND_PX
-
-
-def _labelled(section: str, note: str) -> str:
-    """The folio's right-hand label: the page's own name, and its one clause about itself."""
-    if not note:
-        return section
-    return f"{section} \u00b7 {note}" if section else note
-
-
-def _wraps(parts: Sequence[Part], style: Style, frame: Frame) -> bool:
-    """Whether the drawn folio takes more than its one reserved line."""
-    line = frame.type_scale.spec("folio", style.types["folio"]).line_px
-    return max((part.height_px for part in parts), default=0) > line

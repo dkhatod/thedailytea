@@ -10,17 +10,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from urllib.parse import quote
 
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..block_layout import height_of
 from ..blocks import Part
-from ..colophon_facts import ColophonFacts, colophon_facts
+from ..colophon_facts import ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
 from .page import render, written
 
@@ -48,6 +49,8 @@ def colophon_pages(
     cuts: Mapping[str, Cut],
     *,
     findings: Sequence[Reason],
+    accents: Sequence[tuple[int, Reason]] = (),
+    inks: Sequence[ColophonInk] = (),
     printed: frozenset[str] | set[str],
     more_page: int,
     first: int,
@@ -69,6 +72,8 @@ def colophon_pages(
             facts,
             printed=printed,
             findings=findings,
+            accents=accents,
+            inks=inks,
             page_count=estimate,
             more_page=more_page,
         )
@@ -77,7 +82,14 @@ def colophon_pages(
         offset = 0
         while True:
             pending = all_units[offset:]
-            page, left = _page(style, frame, head, pending, first=first + len(written_pages))
+            page, left = _page(
+                style,
+                frame,
+                head,
+                pending,
+                first=first + len(written_pages),
+                inks=record.inks if not written_pages else (),
+            )
             written_pages.append(page)
             if not left:
                 break
@@ -139,10 +151,14 @@ def _units(
         )
         for row in record.reasons
     )
+    # The making-of's bands, in the reference's order (D138): what the paper printed, the
+    # choices that made it yours, the numbers, then every page that left the house colour.
     for section, rows, note in (
+        ("numbers", record.stats, ""),
         ("paper", record.paper, record.minutes_note),
         ("settings", record.settings, record.memory_note),
         ("why", (), ""),
+        ("colours", record.accents, ""),
         ("sources", record.sources, record.quiet_note),
     ):
         units.append(
@@ -238,6 +254,47 @@ def _unit(
     return _Unit(tuple(render(style, block, values, width, cuts, type_scale=scale)), group, starts)
 
 
+#: The printer's colour bar: thin enough to read as a strip of inks, not as a line of type.
+INK_BAR_PX = 10
+
+
+def _ink_bar(frame: Frame, inks: Sequence[ColophonInk]) -> list[Primitive]:
+    """Every ink the edition used, in page order, as one full-bleed strip at the head.
+
+    The reference is a press sheet's colour bar: the reader sees the paper's whole palette
+    before reading a word of the record. The plan states each page's ink; the strip is drawn
+    as one picture so a frame cannot disagree with itself about how many segments it holds.
+    """
+    if not inks:
+        return []
+    # The press sheet's strip runs the whole page; the page kit allows no ink outside the
+    # content box (`critic/rules/space.py::frame`), so the bar takes the content width and
+    # sits at the content's own top edge.
+    width = frame.content_px
+    share = 1000.0 / len(inks)
+    rects = "".join(
+        f'<rect x="{index * share:.2f}" y="0" width="{share + 0.02:.2f}" height="{INK_BAR_PX}" '
+        f'fill="{one.ink or "none"}"/>'
+        for index, one in enumerate(inks)
+    )
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{INK_BAR_PX}" '
+        f'viewBox="0 0 1000 {INK_BAR_PX}" preserveAspectRatio="none">{rects}</svg>'
+    )
+    return [
+        Primitive(
+            type="picture",
+            x_px=frame.margin_left_px,
+            y_px=frame.margin_top_px,
+            w_px=width,
+            h_px=INK_BAR_PX,
+            role="rule",
+            src="data:image/svg+xml;charset=utf-8," + quote(svg, safe=""),
+            alt="The inks this edition printed, in page order",
+        )
+    ]
+
+
 def _page(
     style: Style,
     frame: Frame,
@@ -245,6 +302,7 @@ def _page(
     rest: Sequence[_Unit],
     *,
     first: int,
+    inks: Sequence[ColophonInk] = (),
 ) -> tuple[Page, list[_Unit]]:
     """One page's columns, its measured record, and what the next page must carry."""
     del style  # the units are already measured; a page re-derives no width
@@ -265,6 +323,7 @@ def _page(
             owners.extend([(None, unit.group)] * len(unit.parts))
             y += unit.height()
     primitives, deepest = written(parts, frame, owners=owners)
+    primitives = [*_ink_bar(frame, inks), *primitives]
     bottom = frame.height_px - frame.margin_bottom_px
     slack = max(bottom - deepest, 0)
     page = Page(

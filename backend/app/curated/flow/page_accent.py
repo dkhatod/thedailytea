@@ -11,10 +11,10 @@ takes the accent resolved from that feature's pictures, as `accent` (marks, rule
 `accent_paper` (type on the paper). A page whose article states no usable colour keeps the
 edition's own palette and no reason: a page never invents a colour to look designed.
 
-The reason rides the page (`Page.reasons`) and the folio states it in the one clause it has
-room for (`flow.page_names.align_folios`). The palette's own mount (`mat`) is re-tinted from
-the new accent, because it is that accent mixed into the paper, and a stale mount is a
-colour with no lineage.
+The reason rides the page (`Page.reasons`) and the colophon is its one writer
+(`flow.furniture.colophon`), because a page's foot is its number and its desk, not a sentence
+about itself (D132). The palette's own mount (`mat`) is re-tinted from the new accent, because
+it is that accent mixed into the paper, and a stale mount is a colour with no lineage.
 """
 
 from __future__ import annotations
@@ -74,23 +74,23 @@ def article_accent(item: ItemFacts) -> Accent:
     return accent_of(pictures_of(item), words_of(item), scope="article", item=item.item_id)
 
 
-def folio_note(reason: Reason) -> str:
-    """The one clause a folio prints for an accent reason, or empty when the page prints ink.
+def accent_words(reason: Reason) -> tuple[str, str]:
+    """A page's accent as the colophon states it: its colour word, and how it was found.
 
-    The folio states the colour in words, as v7 does ("Colour: the green of the car's
-    hands-free icon"). The engine's folio slot holds a clause of about twenty tracked capitals,
-    not a sentence, so the words are the colour and how it was found; the exact hue, chroma,
-    share, source hex and contrast ride the reason's own params for the judge and the log. A
-    longer sentence needs a folio slot the style does not have.
+    One writer for the printed clause (D132): the fact rides the page's own reason, and the
+    colophon lists every page's accent and why ("p7 · blue — the article's own pictures").
+    The folio prints no colour clause: it is the page's number and its desk, nothing else.
+    The exact hue, chroma, share, source hex and contrast stay in the reason's params for the
+    judge and the log.
     """
     params = reason.params or {}
     if params.get("source_hex") is None:
-        return ""
+        return ("", "")
     if reason.code == "accent.named_by_text" and params.get("word"):
-        return f"{params['word']}, named"
+        return (str(params["word"]), "named_by_text")
     hue = params.get("hue")
     word = hue_word(float(hue)) if isinstance(hue, int | float) else ""
-    return f"colour: {word}" if word else ""
+    return (word, "from_pictures") if word else ("", "")
 
 
 def _recoloured(palette: Palette, accent: Accent) -> Palette:
@@ -144,8 +144,8 @@ def accent_pages(
 
 __all__ = [
     "accent_pages",
+    "accent_words",
     "article_accent",
-    "folio_note",
     "hue_word",
     "words_of",
 ]
