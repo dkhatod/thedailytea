@@ -90,36 +90,142 @@ def coda_words(style: Style, source: str, printed: str, total: str) -> str:
     return template.format(source=source, printed=printed, total=total)
 
 
-def band_label(style: Style, desk: str, count: int) -> str:
-    """The band's kicker: 'Also in <desk> · n' (owner, D170; mixed.html spread 2)."""
-    template = style.labels.get("reading.also", "Also in {desk} · {count}")
-    return template.format(desk=desk, count=count)
+def band_label(style: Style, count: int) -> str:
+    """The band's kicker: 'From More · n' (owner, D172): the stories the pages could not hold."""
+    template = style.labels.get("reading.also", "From More · {count}")
+    return template.format(count=count)
 
 
-def unprinted_same_desk(
+def more_pool(
     plan: EditorialPlan,
-    desk_of: Mapping[str, str],
-    desk_id: str,
     printed: frozenset[str] | set[str],
     limit: int,
+    *,
+    kinship: frozenset[str] | set[str] = frozenset(),
 ) -> list[str]:
-    """The desk's own stories that printed nothing yet: what a band may name (D170).
+    """The stories a band may spotlight: More's pool, ranked by the editor's own rank (D172).
 
-    A story prints once: a brief the paper already printed as a row cannot join a band, and one
-    the band takes leaves More and the brief list (the caller hands them on as printed).
+    Any desk bids — News is already short, so the band reaches what More would list and the
+    paper's pages could not hold. A story prints once: anything already printed (a read, a row, a
+    brief, an earlier band) is out. Kinship to the read's topic breaks a near tie, never a rank
+    gap: the editor's rank is the order, and a related story may pass one a single rank away.
     """
-    found: list[str] = []
+    ranked: list[tuple[int, int, str]] = []
     for feature in plan.features:
         item_id = feature.item_id
-        if desk_of.get(item_id) != desk_id or item_id in printed:
+        if item_id in printed:
             continue
-        found.append(item_id)
-        if len(found) >= limit:
-            break
-    return found
+        near = 0 if item_id in kinship else 1
+        ranked.append((-int(feature.weight), near, item_id))
+    ranked.sort()
+    return [item_id for _, _, item_id in ranked[:limit]]
 
 
 def band_bids(style: Style, hole_px: int, hole_share: float, depth: str = "") -> bool:
     """Whether the hole is big enough for one band, and not so big a band would swallow the page."""
     shape = style.pages.shape(depth or style.pages.default_shape)
-    return shape.band_max > 0 and shape.band_min_share <= hole_share <= shape.band_max_share
+    if shape.band_max <= 0:
+        return False
+    return shape.band_min_share <= hole_share <= shape.band_max_share
+
+
+# ------------------------------------------------------- the page's end, filled (D170/D172)
+
+
+def fill_last_page(
+    paper: PagePlan,
+    plan: EditorialPlan,
+    style: Style,
+    facts: Mapping[str, object],
+    cuts: Mapping[str, object],
+    *,
+    type_scale: object = None,
+) -> PagePlan:
+    """One read's last page: its furniture, then the best offer that fits the hole.
+
+    Order is the owner's: the end mark (already on the last primitive), then the coda line, then
+    the hole's offers — the 'From More' band today. Everything is bottom-anchored above the foot
+    and never crosses the band's own share of the page (owner, D170/D172).
+    """
+    from .row import preview_grid
+    from .write import item_primitives
+
+    shape = style.pages.shape(plan.inputs.preset.time)
+    depth = plan.inputs.preset.time
+    marked = page_end_marks(paper)
+    if not marked:
+        return paper
+    printed = set(paper.printed_bodies)
+    pages: list[Page] = []
+    taken: set[str] = set()
+    for page in paper.pages:
+        story = next(
+            (
+                primitive.item_id
+                for primitive in page.primitives
+                if primitive.end_mark is not None and primitive.item_id
+            ),
+            None,
+        )
+        if story is None:
+            pages.append(page)
+            continue
+        body = paper.printed_bodies.get(story)
+        if body is None:
+            pages.append(page)
+            continue
+        frame = next(one for one in style.frames if one.frame_id == paper.frame_id)
+        foot = frame.height_px - frame.margin_bottom_px
+        # The hole is under the STORY's ink, never under the page's furniture: the folio and
+        # the running head sit at the foot and would make every hole zero.
+        top = max(
+            (
+                primitive.y_px + primitive.h_px
+                for primitive in page.primitives
+                if primitive.item_id == story
+                and (primitive.group_id or "").startswith(("body:", "tail", "pull:"))
+            ),
+            default=frame.margin_top_px,
+        )
+        hole = max(0, foot - top)
+        share = hole / max(1, foot)
+        primitives = list(page.primitives)
+        width = frame.width_px - frame.margin_left_px - frame.margin_right_px
+        pool = [
+            item_id
+            for item_id in more_pool(plan, printed | taken, shape.band_max)
+            if item_id in facts
+        ]
+        if pool and band_bids(style, hole, share, depth):
+            band = preview_grid(
+                style,
+                cuts,  # type: ignore[arg-type]
+                facts,  # type: ignore[arg-type]
+                pool,
+                [width // 2 - 8, width // 2 - 8],
+                grid=_band_grid(style),
+                principal=f"band:{story}",
+                type_scale=type_scale,  # type: ignore[arg-type]
+            )
+            cell, measured = item_primitives(band, frame.margin_left_px, top + 12, width)
+            ceiling = top + int(foot * shape.band_max_share)
+            if measured <= min(foot, top + hole) and measured <= ceiling:
+                primitives.extend(cell)
+                taken.update(pool)
+        pages.append(page.model_copy(update={"primitives": primitives}))
+    return paper.model_copy(update={"pages": pages})
+
+
+def page_end_marks(paper: PagePlan) -> list[tuple[int, str]]:
+    """The reads that closed on their mark, with the page each closed on."""
+    found: list[tuple[int, str]] = []
+    for page in paper.pages:
+        for primitive in page.primitives:
+            if primitive.end_mark is not None and primitive.item_id:
+                found.append((page.n, primitive.item_id))
+    return found
+
+
+def _band_grid(style: Style):
+    """The band's grid: the style's own preview grid, two cells across."""
+    return style.body_cut.preview.model_copy(update={"columns": 2, "rows": 1})

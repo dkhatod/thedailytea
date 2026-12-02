@@ -502,6 +502,10 @@ def _compose_at(
     # The page's end: a story the paper cut closes on its own mark, decided on the PRINTED pages
     # so no later pass can lose it (owner, D138/D162).
     composed = page_end.mark_cut_stories(composed, plan, style)
+    # …and the hole below it takes the one offer that fits: today the 'From More' band (D172).
+    composed = page_end.fill_last_page(
+        composed, plan, style, facts, tables, type_scale=frame.type_scale
+    )
     findings = [
         *(candidate.reasons if candidate is not None else ()),
         *picture_reasons,
