@@ -53,6 +53,8 @@ export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 /** A paper of its own for the page-settings spec (TASK-DK0121). */
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** The v5 settings spec's paper: the only one the v5 fixture writes (ADR-0126). */
+export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
 /** Papers of their own for the two other specs that WRITE a layout: parallel
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
@@ -163,6 +165,12 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[OUTLINE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[V5_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -417,6 +425,66 @@ const paperLayouts = {
 	[PREVIEW_PROFILE]: paperLayout(),
 	[LEGACY_PROFILE]: legacyLayout()
 };
+/**
+ * The v5 settings fixture (ADR-0126). One paper, in memory: a treatment or
+ * desk write changes this paper's row only, and Forget changes this reader's
+ * opens on this paper only. Only this id resolves; every other paper is a 404,
+ * as it is in the API. `__layout-reset` restores the whole fixture.
+ */
+const v5Paper = () => ({
+	memory: { placed: 41, opened: 6, editions: 14 },
+	sources: [
+		{
+			id: '30000000-0000-4000-8000-000000000001',
+			name: 'The Long Margin', alias: 'long-margin', in_paper: true,
+			desk: 'news', treatment: null, muted: false,
+			kinds: ['article'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000002',
+			name: 'New River Dispatch', alias: 'new-river', in_paper: true,
+			desk: null, treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'ok',
+			failing: false, quiet: true, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000003',
+			name: 'Harbour Watch', alias: 'harbour-watch', in_paper: false,
+			desk: null, treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'ok',
+			failing: false, quiet: false, changed: false
+		}
+	]
+});
+const v5Papers = { [V5_PROFILE]: v5Paper() };
+
+function v5LibraryPage(paper, url) {
+	const all = url.searchParams.get('all_sources') === 'true';
+	const q = (url.searchParams.get('q') ?? '').toLowerCase();
+	const inScope = paper.sources.filter((source) => all || source.in_paper);
+	const matched = inScope.filter((source) => !q || [source.name, source.alias, ...source.kinds, ...source.tags]
+		.some((value) => (value ?? '').toLowerCase().includes(q)));
+	const count = (key) => matched.filter((source) => key(source)).length;
+	return {
+		items: matched.slice(0, 100).map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
+		total: matched.length,
+		next_name: null,
+		next_id: null,
+		summary: {
+			total: matched.length,
+			in_paper: count((source) => source.in_paper),
+			changed: count((source) => source.changed),
+			failing: count((source) => source.failing),
+			quiet: count((source) => source.quiet),
+			by_desk: [...new Set(matched.map((source) => source.desk).filter(Boolean))]
+				.map((key) => ({ key, count: count((source) => source.desk === key) })),
+			by_kind: [...new Set(matched.flatMap((source) => source.kinds))]
+				.map((key) => ({ key, count: count((source) => source.kinds.includes(key)) }))
+		}
+	};
+}
+
 const paperSources = {
 	[SETTINGS_PROFILE]: [
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
@@ -966,13 +1034,15 @@ const server = http.createServer(async (req, res) => {
 					PAGE_PROFILE,
 					WORKSPACE_PROFILE,
 					PREVIEW_PROFILE,
-					LEGACY_PROFILE
+					LEGACY_PROFILE,
+					V5_PROFILE
 				];
 		for (const id of ids) {
 			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
 			// The schedule is settings too, and a spec that saves one must not
 			// change what another file reads next (TASK-DK0108).
 			if (schedules[id]) schedules[id] = defaultSchedule();
+			if (v5Papers[id]) v5Papers[id] = v5Paper();
 		}
 		return send(res, 200, { reset: ids });
 	}
@@ -1614,6 +1684,8 @@ const server = http.createServer(async (req, res) => {
 				next_cursor: null
 			});
 		}
+		// The v5 loader asks for one edition's number, not a cursor page.
+		if (v5Papers[list[1]]) return send(res, 200, [{ number: v5Papers[list[1]].memory.editions }]);
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
@@ -1634,6 +1706,56 @@ const server = http.createServer(async (req, res) => {
 			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
 			: [];
 		return send(res, 200, { status, notes });
+	}
+	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
+	if (v5Library) {
+		const paper = v5Papers[v5Library[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, v5LibraryPage(paper, url));
+		return send(res, 405, { code: 'method_not_allowed' });
+	}
+	const v5Source = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources\/([^/]+)$/);
+	if (v5Source) {
+		const paper = v5Papers[v5Source[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		const source = paper.sources.find((one) => one.id === v5Source[2]);
+		if (!source) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || typeof body !== 'object' ||
+				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
+				('treatment' in body && !['always_feature', 'list_only', null].includes(body.treatment)) ||
+				('muted' in body && typeof body.muted !== 'boolean')) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
+			source.in_paper = true;
+			source.changed = true;
+			return send(res, 200, {
+				source_id: source.id, profile_id: v5Source[1], alias: source.alias,
+				desk: source.desk, treatment: source.treatment, muted: source.muted
+			});
+		}
+		if (req.method === 'DELETE') {
+			// The account keeps the source; only this paper's link goes away.
+			source.in_paper = false;
+			source.changed = true;
+			res.writeHead(204, { 'cache-control': 'private, no-store' });
+			return res.end();
+		}
+		return send(res, 405, { code: 'method_not_allowed' });
+	}
+	const v5Memory = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/memory$/);
+	if (v5Memory) {
+		const paper = v5Papers[v5Memory[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, { ...paper.memory });
+		if (req.method === 'DELETE') {
+			paper.memory.opened = 0;
+			res.writeHead(204, { 'cache-control': 'private, no-store' });
+			return res.end();
+		}
+		return send(res, 405, { code: 'method_not_allowed' });
 	}
 	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {

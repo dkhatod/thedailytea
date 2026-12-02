@@ -254,3 +254,71 @@ class AssignTagsResponse(BaseModel):
     # Sources whose channel list changed. A source that already had the channel
     # is unchanged and not counted.
     updated: int
+
+
+class LibrarySourceOut(BaseModel):
+    """One Library row: account facts plus this paper's own choices."""
+
+    id: uuid.UUID
+    name: str
+    alias: str | None
+    in_paper: bool
+    desk: str | None
+    treatment: str | None
+    muted: bool
+    kinds: list[str]
+    tags: list[str]
+    health: str
+    failing: bool
+    quiet: bool
+    changed: bool
+
+
+class LibraryCountOut(BaseModel):
+    key: str | None
+    count: int
+
+
+class LibrarySummaryOut(BaseModel):
+    total: int
+    in_paper: int
+    changed: int
+    failing: int
+    quiet: int
+    by_desk: list[LibraryCountOut]
+    by_kind: list[LibraryCountOut]
+
+
+class LibraryPageOut(BaseModel):
+    items: list[LibrarySourceOut]
+    total: int
+    next_name: str | None
+    next_id: uuid.UUID | None
+    summary: LibrarySummaryOut
+
+
+class PaperSourceChange(BaseModel):
+    """A paper's choice on one source. A key left out keeps its stored value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    desk: Annotated[str | None, Field(max_length=128)] | None = None
+    treatment: str | None = None
+    muted: bool | None = None
+
+
+class PaperSourceOut(BaseModel):
+    source_id: uuid.UUID
+    profile_id: uuid.UUID
+    alias: str
+    desk: str | None
+    treatment: str | None
+    muted: bool
+
+
+class MemoryOut(BaseModel):
+    """Counts over this paper's recent editions and this reader's opens."""
+
+    placed: int
+    opened: int
+    editions: int
