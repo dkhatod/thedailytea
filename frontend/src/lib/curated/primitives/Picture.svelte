@@ -67,15 +67,28 @@
 		`linear-gradient(to bottom, #000 0%, #000 ${featherAt}%, transparent 100%)`
 	);
 	const scrimSide = $derived(marks?.scrim_side ?? 'left');
+	// A top burn or a bottom band runs down the box; a side scrim across it.
+	const along_height = scrimSide === 'bottom' || scrimSide === 'top';
 	const scrimWidth = $derived(
-		Math.min(marks?.scrim_px ?? 0, scrimSide === 'bottom' ? primitive.h_px : primitive.w_px)
+		Math.min(marks?.scrim_px ?? 0, along_height ? primitive.h_px : primitive.w_px)
 	);
 	const scrimCore = $derived(Math.min(marks?.scrim_core_px ?? 0, scrimWidth));
 	const scrimCorePct = $derived(
 		scrimWidth > 0 ? Math.round((scrimCore / scrimWidth) * 100) : 0
 	);
 	const scrimStyle = $derived(
-		scrimSide === 'bottom'
+		scrimSide === 'top'
+			? {
+					// The darkroom's burn: solid under the letters, fading down to the eye line.
+					top: '0px',
+					width: '100%',
+					height: `${scrimWidth}px`,
+					left: '0px',
+					right: undefined,
+					bottom: undefined,
+					background: `linear-gradient(to bottom, ${alpha(night, 0.94)} 0%, ${alpha(night, 0.94)} ${scrimCorePct}%, ${alpha(night, 0)} 100%)`
+				}
+			: scrimSide === 'bottom'
 			? {
 					top: 'auto',
 					width: '100%',

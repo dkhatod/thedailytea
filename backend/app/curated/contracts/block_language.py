@@ -263,7 +263,9 @@ class Primitive(CuratedModel):
     #: Which side of a ground this row's scrim covers: a band with its words on the right
     #: states the right, so its gradient never darkens the art it is not over (r7). A koma
     #: panel states the bottom, so its art stays whole above the type's solid band.
-    scrim_side: Literal["left", "right", "bottom"] | None = None
+    #: Which side of a ground the scrim covers. `top` is a burn across the top band: a
+    #: masthead at display size sits in it, densest under the letters, fading by the eye line.
+    scrim_side: Literal["left", "right", "bottom", "top"] | None = None
     #: How far the scrim reaches, and how much of it is solid before it fades: a shape
     #: states the column its type stands in and the gradient's length, so the words never
     #: sit in the tail and the art past the fade keeps its light (docs §13, "Type on art").

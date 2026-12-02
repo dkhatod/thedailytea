@@ -123,10 +123,14 @@ def test_the_masthead_clears_the_art_it_stands_on(tmp_path: Path) -> None:
     image = _shot(definition, tmp_path)
     box = _boxes("cover-a")["masthead"]
     pixels = _inside(image, box)
-    # The glyphs are the lightest tenth of the box's pixels; the ground under them is the
-    # median of the darkest half (the art behind the run, not the pale hair it crosses).
+    # The glyphs are the pixels printed in the chalk tone itself (the head's pale hair is in the
+    # same box and is not type); the ground under them is the darkest quartile of the box.
+    chalk = (0xF4, 0xF1, 0xE8)
+    glyphs = [
+        one for one in pixels if max(abs(one[at] - chalk[at]) for at in range(3)) <= 26
+    ]
+    assert len(glyphs) > 200, f"only {len(glyphs)} chalk pixels in the masthead's box"
     ordered = sorted(pixels, key=_luminance)
-    glyphs = ordered[int(len(ordered) * 0.9) :]
     ground = ordered[len(ordered) // 4]
     worst = min(_contrast(one, ground) for one in glyphs)
     assert worst >= 4.5, f"the masthead's chalk reads {worst:.2f}:1 on its art"

@@ -128,7 +128,9 @@ def samples_under(
             cell_x = min(5, max(0, int(share_x * 6)))
             cell_y = min(5, max(0, int(share_y * 6)))
             grey = tone_grey(float(cells[cell_y * 6 + cell_x].L))
-            if side == "bottom":
+            if side == "top":
+                along = py - box.y
+            elif side == "bottom":
                 along = box.bottom - py
             elif side == "right":
                 along = box.right - px
