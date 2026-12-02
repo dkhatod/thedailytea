@@ -180,13 +180,18 @@ def row_span(text: str, labels: ChromeLabels | None = None) -> tuple[int, int] |
 
 
 def _address(token: str, table: ChromeLabels) -> bool:
-    """Whether the whole token is a path, a file name with a known extension, or a host."""
+    """Whether the whole token is a path, a file name with a known extension, or a host.
+
+    A **host** is printed in lower case (a page never sets `Open-todo.app`), so a mixed-case
+    token with an unknown extension is a file name (`Jack.cab`), not an address: the paper
+    keeps it, because the corpus says a listing of files is the writer's own material.
+    """
     if " " in token or token.endswith((".", "!", "?")):
         return False
     tail = token.rsplit("/", 1)[-1]
     if "." in tail and tail.rsplit(".", 1)[-1].casefold() in table.path_extensions:
         return True
-    return _HOST.fullmatch(token.casefold()) is not None
+    return token == token.casefold() and _HOST.fullmatch(token) is not None
 
 
 def _label_row(piece: str, table: ChromeLabels) -> bool:

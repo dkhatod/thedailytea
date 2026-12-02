@@ -661,3 +661,16 @@ def test_a_row_is_read_from_the_data_file() -> None:
     assert row_span(ROW, table) == (0, len(ROW))
     narrower = ChromeLabels.model_validate({**table.model_dump(), "labels": ("install", "docs")})
     assert row_span(ROW, narrower) is None
+
+
+def test_a_file_name_is_not_a_host() -> None:
+    """A host is printed in lower case; a mixed-case token with an unknown extension stays.
+
+    Measured on the five days: the one paragraph this rule would newly cut is `Jack.cab`, a
+    file in a disc's listing — the writer's own material, not the page's address. A file name
+    whose extension the table names (`MANUAL.TXT`) is the ruling's other half and does go.
+    """
+    for line in ("Jack.cab", "WINUDF.EXE"):
+        assert page_chrome(line) is False, line
+    for line in ("open-todo.app", "MANUAL.TXT", "docs/openapi.json"):
+        assert page_chrome(line) is True, line
