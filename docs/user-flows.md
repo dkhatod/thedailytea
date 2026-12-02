@@ -120,6 +120,13 @@ sequenceDiagram
 ingest. A slow source degrades its own slot. The edition still ships. This is
 the "fail small" principle, made concrete.
 
+**When the paper is late or missing**, the home page says why. SvelteKit reads
+`GET /v1/profiles/{id}/status` and shows at most one message: the press is
+stopped, the paper cannot be printed (with a reference), this edition failed
+(with the next slot and a link to generate now), or the paper is running late.
+A catch-up edition carries a "Late edition" note. Codes and precedence:
+docs/composition.md §5; decision: ADR-0044.
+
 ---
 
 ## 2a. Add a Substack, then generate now

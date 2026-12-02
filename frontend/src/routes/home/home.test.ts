@@ -50,6 +50,14 @@ describe('newsstand loader', () => {
 				.mockResolvedValueOnce(mode === 'failure' ? { ok: false, status: 503 } : { ok: true, data: mode === 'cycle' ? { items: [], next_cursor: 'next' } : {} });
 			expect(await load(event())).toMatchObject({ editions: null, latest: { number: 3 }, error: null });
 		});
+	it('reads the paper status last, and leaves it out when it fails', async () => {
+		const status = { status: { kind: 'paper_status', code: 'running_late', params: {} }, notes: [] };
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: true, data: status });
+		expect(await load(event())).toMatchObject({ username: 'ada', paperStatus: status, error: null });
+		expect(api).toHaveBeenLastCalledWith(expect.anything(), '/v1/profiles/paper/status');
+		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: 'ada' } }).mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: false, status: 503 });
+		expect(await load(event())).toMatchObject({ paperStatus: null, error: null });
+	});
 		it('keeps an empty shelf distinct from a failed edition lookup', async () => {
 		api.mockResolvedValueOnce({ ok: true, data: { id: 'paper' } }).mockResolvedValueOnce({ ok: true, data: { username: null } }).mockResolvedValueOnce({ ok: true, data: [] });
 		expect(await load(event())).toMatchObject({ latest: null, error: null });

@@ -243,6 +243,22 @@ each: a module cap truncation is a story the paper chose not to run, a ceiling
 overage is a story the paper chose not to fit, and a dangling pointer is an
 item the composer could not place. These are the same category as `cut_cap`.
 
+**Paper status reasons** (ADR-0044). `GET /v1/profiles/{id}/status` returns at
+most one status reason (`kind: "paper_status"`) and notes on the latest edition
+(`kind: "edition_note"`). They are derived on every read from the worker
+heartbeat, `profiles.next_compose_at`, the paper's latest due scheduled compose
+job, and its latest edition; nothing is stored. When more than one status
+applies, the first in this table wins. A job is settled, and raises nothing,
+once an edition was composed at or after it was due.
+
+| Code | Meaning |
+|---|---|
+| `press_stopped` | No worker heartbeat within 60 s: no paper can be made. |
+| `unavailable` | The catch-all for what the reader cannot fix: no next slot, a `dead` job, or a failed job whose error is not `compose_failed`. `params.ref` is a short code such as `no_schedule` or `dead:<job id>`; it carries no content. |
+| `edition_failed` | The slot's compose job failed with `compose_failed`. `params.next_compose_at` is the next slot. |
+| `running_late` | The slot passed and its edition is not here yet. `params.slot` is the slot. |
+| `catchup` (note) | The latest edition was a catch-up (`trigger = catchup`). `params.edition_number`, `params.composed_at`. |
+
 ## 6. Writes
 
 One transaction writes the edition, `edition_items`, `edition_cuts` and new

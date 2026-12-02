@@ -9,6 +9,7 @@
 
 	import { readerPath } from '../../lib/paper/routes';
 	import DeliveryScene from './DeliveryScene.svelte';
+	import { describeNote, describeStatus } from '../../lib/paper/status';
 		import { getDeliveryLifecycle } from '../../lib/delivery';
 	import type { HomePageData } from './+page.server';
 	import { nightCopy } from './night-copy';
@@ -66,6 +67,12 @@
 		? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: readerTimezone }).format(new Date(data.latest.composed_at)) : null);
 	const href = $derived(data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null);
 	const count = $derived(data.latest?.item_count);
+	// Why today's paper is late or missing (TASK-U0004), in the reader's timezone.
+	const statusMessage = $derived(describeStatus(data.paperStatus?.status, timeZone));
+	const lateNote = $derived.by(() => {
+		const note = data.paperStatus?.notes.find((n) => n.code === 'catchup' && n.params.edition_number === data.latest?.number);
+		return note ? describeNote(note, timeZone) : null;
+	});
 
 	onMount(() => {
 		readerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -93,6 +100,9 @@
 			<p class="night-greeting">{nightCopy[theme].greeting}</p>
 			<p class="section-head" title="Editions composed today for your current paper: new contains items; quiet contains none.">Today’s editions{localNow ? '' : ' (UTC)'} · {totals ? `${totals.fresh} new, ${totals.quiet} quiet` : 'Counts unavailable'}</p>
 
+			{#if statusMessage && !data.error}
+				<section class="paper-status" role="status" aria-labelledby="paper-status-title" data-status={statusMessage.code} data-testid="paper-status"><h2 id="paper-status-title">{statusMessage.headline}</h2><p>{statusMessage.body}</p>{#if statusMessage.action}<a href={statusMessage.action.href}>{statusMessage.action.label} <span aria-hidden="true">→</span></a>{/if}</section>
+			{/if}
 			{#if data.error}
 				<section class="empty" aria-labelledby="load-error"><h3 id="load-error">The newsstand is unavailable.</h3><p role="alert">{data.error}</p><a class="btn" href="/home" data-sveltekit-reload>Try again</a></section>
 			{:else if data.paper && data.latest && href}
@@ -114,12 +124,12 @@
 						<aside class="hero-side" aria-label="Edition details">
 							<svg class="teacup" viewBox="0 0 120 100" width="90" height="75" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 40h60v25a30 22 0 0 1-60 0ZM82 44h10q20 14-9 23M12 90h90M40 28q-12-12 0-23M58 28q12-12 0-23"/></svg>
 							<p class="kicker">On your shelf</p><p class={['reading-status', { 'is-read': readStatus === 'read' }]} role="status" title="Read means opened in this browser, not necessarily finished.">{readLabel}</p><h3>{data.paper.name}</h3>
-							<dl><div><dt>Issue</dt><dd>No. {data.latest.number}</dd></div>{#if composed}<div><dt>Composed</dt><dd>{composed}</dd></div>{/if}{#if count !== undefined}<div><dt>Inside</dt><dd>{count} item{count === 1 ? '' : 's'}</dd></div>{/if}</dl>
+							<dl><div><dt>Issue</dt><dd>No. {data.latest.number}</dd></div>{#if composed}<div><dt>Composed</dt><dd>{composed}</dd></div>{/if}{#if count !== undefined}<div><dt>Inside</dt><dd>{count} item{count === 1 ? '' : 's'}</dd></div>{/if}</dl>{#if lateNote}<p class="late-note" data-testid="late-note">{lateNote}</p>{/if}
 							<a class="read-link" {href}>Settle in and read <span aria-hidden="true">→</span></a><p class="meta">No endless feed. This edition has an end.</p>
 						</aside>
 					</div>
 				{:else}
-					<div class="list"><a class="row" {href}><span class="sw" aria-hidden="true">{data.paper.name.slice(0, 1)}</span><span><h3>{data.paper.name}</h3><span class="r-tag">Edition No. {data.latest.number}{composed ? ` · ${composed}` : ''}</span>{#if count !== undefined}<span class="r-src">{count} item{count === 1 ? '' : 's'}</span>{/if}</span><span class={['chip', { 'is-read': readStatus === 'read' }]} title="Read means opened in this browser, not necessarily finished.">{readLabel}</span><span class="r-go">Read →</span></a><a class="paper-settings-link" href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a></div>
+					<div class="list"><a class="row" {href}><span class="sw" aria-hidden="true">{data.paper.name.slice(0, 1)}</span><span><h3>{data.paper.name}</h3><span class="r-tag">Edition No. {data.latest.number}{composed ? ` · ${composed}` : ''}</span>{#if count !== undefined}<span class="r-src">{count} item{count === 1 ? '' : 's'}</span>{/if}{#if lateNote}<span class="r-src late-note">{lateNote}</span>{/if}</span><span class={['chip', { 'is-read': readStatus === 'read' }]} title="Read means opened in this browser, not necessarily finished.">{readLabel}</span><span class="r-go">Read →</span></a><a class="paper-settings-link" href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a></div>
 				{/if}
 			{:else}
 				<section class="empty" aria-labelledby="empty-title"><svg viewBox="0 0 160 100" width="160" height="100" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 90V30h120v60M10 30 30 6h100l20 24ZM50 90V50h60v40M12 95h136M35 19h90"/><path d="M40 6v24M65 6v24M90 6v24M115 6v24"/></svg><h3 id="empty-title">Your newsstand is waiting.</h3>{#if data.paper}<p>No editions yet</p>{/if}<p>{data.paper ? 'Your first edition starts with the sources you choose. Add a source and compose your paper.' : 'Set up your paper to make this little corner of the world your own.'}</p><a class="btn" href="/sources">{data.paper ? 'Prepare your first edition' : 'Set up your paper'}</a>{#if data.paper}<br /><a class="paper-settings-link" href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a>{/if}</section>
@@ -208,6 +218,12 @@
 	.reading-status { display: inline-block; margin-top: 9px; font: 600 10px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #8a3926; }
 	.stamp.is-read, .chip.is-read { color: #47664e; border-color: #7f9683; }
 	.reading-status.is-read { color: #47664e; }
+	.paper-status { max-width: 900px; margin: 18px auto 6px; border: 1px solid #a4472d; border-left-width: 5px; background: #fbf9f4e6; padding: 16px 20px; }
+	.paper-status h2 { margin: 0; font: 600 22px/1.25 'Playfair Display', Georgia, serif; }
+	.paper-status p { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--home-soft); }
+	.paper-status a { display: inline-block; margin-top: 10px; font: 600 12px system-ui, sans-serif; letter-spacing: .06em; text-underline-offset: 5px; color: inherit; }
+	.late-note { margin: -12px 0 20px; font-size: 13px; font-style: italic; color: #8a3926; }
+	.r-src.late-note { margin: 4px 0 0; }
 	.empty { max-width: 580px; margin: 30px auto; border: 2px dashed #a9825a; padding: 36px 24px; text-align: center; background: #fbf9f499; }
 	.empty svg { margin: 0 auto 20px; color: #a9825a; }
 	.empty h3 { font: 600 30px 'Playfair Display', Georgia, serif; }
