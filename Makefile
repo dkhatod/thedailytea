@@ -54,6 +54,10 @@ verify-docs:
 # The edition reel owns its falsifiers; they run with the other fast tests so a
 # future lane cannot change the diff or verdict boundary unnoticed.
 export REEL_TESTS := scripts/edition_reel/tests
+# The scripts' own tests: the nightly export, the morning line, the tally's instrument. They were
+# in no gate until gate NX1 (`make verify-fast` never named this directory), so a change to a
+# script's boundary could land unmeasured. 52 tests in 6 s on 1 Dec 2026.
+export SCRIPTS_TESTS := scripts/tests
 
 # The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
 # shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
@@ -70,7 +74,7 @@ verify-fast: warm-compose faces-check
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
-	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
+	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
 .PHONY: reel reel-warm reel-serve reel-tests
