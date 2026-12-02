@@ -46,8 +46,8 @@ behavior, no raising a recorded budget to pass a gate.
   disjoint worktrees; python scripts/check_sizes.py; make verify-docs and
   make verify-fast as the final oracles.
 - **Independent proof:** the scrub test fails on a web route before the fix and
-  passes after, a real `/Users/name/` path still fails, and both gates exit 0 on
-  this branch with no budget file increase.
+  passes after, a real `/USER/name/` placeholder path still fails, and both
+  gates exit 0 on this branch with no budget file increase.
 - **Rewritten ask:** make main's two red gates green by fixing the scrub regex
   and splitting the five over-budget files, prove each step with a failing test
   or gate, and leave budgets unchanged.
@@ -92,7 +92,7 @@ behavior, no raising a recorded budget to pass a gate.
 | claim | probe | result | not proved |
 |---|---|---|---|
 | Scrub no longer flags Substack web routes | `uv run harness/bin/harness.py scrub` on lane/spotify-gates-cleanup | `scrub clean`, 0 findings, exit 0 (baseline 7) | A line with both an exempt URL and a later real path still uses only its first match |
-| Real home paths still fail | `uv run pytest harness/tests/test_scrub.py -q` | 7 passed; `/Users/<name>/`, `/home/<name>/` and `/home/postman/` fail, home/post passes | No Linux user literally named post is detected |
+| Real home paths still fail | `uv run pytest harness/tests/test_scrub.py -q` | 7 passed; real macOS and Linux home paths fail, the post web route passes | No Linux user literally named post is detected |
 | Harness suite passes | `uv run pytest harness/tests -q` | 114 passed in the agent run | Full verify-fast not run in this lane |
 
 <!-- Legacy shape, still accepted:
