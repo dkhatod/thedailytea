@@ -163,3 +163,65 @@ def test_second_consumer_a_new_desk_and_shape_take_the_same_rules() -> None:
     assert demoted[0].params["shape"] == "a morning paper"
     assert demoted[0].params["reads_max"] == 1
     assert demoted[0].params["page_target"] == 12
+
+
+def _marked(paper) -> list:
+    """Every end mark the composed paper prints."""
+    return [
+        primitive.end_mark
+        for page in paper.pages
+        for primitive in page.primitives
+        if primitive.end_mark is not None
+    ]
+
+
+def _one_page_cap(style):
+    """The same style, with one page per read: every read the paper prints is cut short."""
+    desks = [
+        row.model_copy(update={"page_cap": 1}) if row.id == "news" else row for row in style.desks
+    ]
+    return style.model_copy(update={"desks": desks})
+
+
+def test_knob_end_mark_look_draws_as_stated() -> None:
+    """The mark's size and shape are the shape row's: change them and the plan changes."""
+    shipped = _marked(_composed(_one_page_cap(STYLE)))
+    assert shipped, "a cut read closes on its mark"
+    assert shipped[0].size_px == STYLE.pages.shape("long").end_mark.size_px
+
+    look = STYLE.pages.shape("long").end_mark.model_copy(update={"size_px": 17, "shape": "circle"})
+    shape = STYLE.pages.shape("long").model_copy(update={"end_mark": look})
+    changed = STYLE.model_copy(
+        update={"pages": STYLE.pages.model_copy(update={"shapes": {"long": shape}})}
+    )
+    drawn = _marked(_composed(_one_page_cap(changed)))
+    assert drawn, "the changed look still marks the read"
+    assert (drawn[0].size_px, drawn[0].shape) == (17, "circle")
+
+
+def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
+    """Another desk's read closes on the same mark, from the same row: data only."""
+    style = _second_consumer(STYLE)
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    marks = _marked(paper)
+    assert marks, "the new desk's read closes on the same mark"
+    assert marks[0].size_px == style.pages.shape("short").end_mark.size_px

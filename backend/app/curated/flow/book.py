@@ -20,7 +20,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
-from . import cut_trace
+from . import cut_trace, page_end
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
 from .colophon_facts import accents_of, inks_of
@@ -499,6 +499,9 @@ def _compose_at(
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
         }
     )
+    # The page's end: a story the paper cut closes on its own mark, decided on the PRINTED pages
+    # so no later pass can lose it (owner, D138/D162).
+    composed = page_end.mark_cut_stories(composed, plan, style)
     findings = [
         *(candidate.reasons if candidate is not None else ()),
         *picture_reasons,

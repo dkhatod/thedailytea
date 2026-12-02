@@ -19,7 +19,6 @@ from dataclasses import replace
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import EndMark
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
@@ -373,20 +372,6 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     )
 
 
-def _end_mark(style: Style, cut: BodyCut | None, end_block: int | None) -> EndMark | None:
-    """The story's end mark, when the paper cut it short and the shape states a look.
-
-    The look is style data (`pages.shapes.<length>.end_mark`): the size comes from the face's cap
-    height so a reader's cut change never resizes the box, the ink is the shape's tone, and the air
-    after the last word is the shape's gap (owner, D138/D162).
-    """
-    if cut is None or end_block is None or cut.end_block is None or end_block >= cut.end_block:
-        return None
-    # The look is the style's own row: its size is stated beside the cap height it is drawn
-    # from, so a shape that wants a heavier or lighter tombstone changes one number.
-    return style.pages.shape(style.pages.default_shape).end_mark
-
-
 def _stream_of(
     state: Built,
     feature: Feature,
@@ -487,22 +472,6 @@ def _stream_of(
                     numbers=tail_words.numbers if tail_words else (),
                 )
             )
-        mark = _end_mark(state.style, cut, end_block)
-        if mark is not None:
-            # The story is cut, so it closes on its own mark: one printer's tombstone of ink
-            # drawn after the last word the paper prints (owner, D138/D162). It rides the last
-            # paragraph's own item, so the pour can never take the words and leave the mark, and
-            # it is a box, never a glyph: no face is asked for a character it does not ship.
-            last = next(
-                (
-                    index
-                    for index in range(len(items) - 1, -1, -1)
-                    if items[index].kind == "text"
-                ),
-                None,
-            )
-            if last is not None:
-                items[last] = replace(items[last], end_mark=mark)
     note_items = _note_items(state, notes)
     if notes_first:
         items = [*[part for note in note_items for part in (gap(12), note)], *items]
