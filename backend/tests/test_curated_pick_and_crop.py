@@ -69,7 +69,7 @@ def test_a_whole_fit_picture_takes_its_own_rectangle_inside_the_slot() -> None:
     assert fit.air.code == "art.picture.whole_fit"
     assert fit.air.params["axis"] == "height"
     assert fit.air.params["spare_px"] == 500 - h
-    assert fit.air.params["why"] == "words"
+    assert fit.air.params["why"] == "word_cut", "the plate cuts a word: the sharper of the two why values"
 
 
 def test_a_picture_that_may_be_cropped_has_no_whole_fit() -> None:

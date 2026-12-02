@@ -23,7 +23,12 @@ from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_crop_rules import PictureCropRules, fits_whole, subject_trust
+from app.curated.contracts.picture_crop_rules import (
+    PictureCropRules,
+    fits_whole,
+    mattering,
+    subject_trust,
+)
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import frame_share, visible_share
 
@@ -273,23 +278,33 @@ class WholeFit:
 def whole_fit(
     picture: Picture,
     slot: tuple[int, int, int, int],
+    focal: tuple[float, float] | None = None,
     rules: PictureCropRules | None = None,
 ) -> WholeFit | None:
-    """The rectangle a whole-fit picture prints in, or `None` when the picture may be cropped.
+    """The rectangle a whole-fit picture prints in, or `None` when the page may crop it.
 
-    The picture's own aspect decides the rectangle: the whole frame of the picture whose words no
-    crop of this slot could keep (`facts.picture_crop.crop_of(...).fit == "whole"`) prints at its
-    own proportion inside the slot, and the page keeps the rest as air. A picture that states no
-    pixels keeps the slot: nobody invents a proportion for a file that states none.
+    Two questions, and either answer is "print it whole":
+
+    1. **this plate cuts a word** — the window the reader sees (`visible_share` at `focal`, the
+       renderer's own cover crop) puts any mattering lettering box outside itself. This is the
+       ruled falsifier: no printed plate that states mattering lettering may cross a word's edge;
+    2. **no crop of this aspect keeps the words** (`contracts.picture_crop_rules.fits_whole`) —
+       the stronger fact, for a caller that states no focal.
+
+    A picture that states no pixels keeps the slot: nobody invents a proportion for a file that
+    states none.
     """
     chosen = rules or PictureCropRules()
     left, top, width, height = slot
     if width < 1 or height < 1:
         return None
-    why = subject_trust(picture, chosen).why
-    if not fits_whole(picture, width / height, chosen):
-        return None
     capacity = of(picture).capacity
+    words = mattering(picture, chosen)
+    cuts = bool(words) and any(
+        not _inside(one, visible_share(picture, slot, focal)) for one in words
+    )
+    if not cuts and not fits_whole(picture, width / height, chosen):
+        return None
     if not capacity.px_w or not capacity.px_h:
         return None
     native = capacity.px_w / capacity.px_h
@@ -301,6 +316,7 @@ def whole_fit(
     axis = "height" if drawn_h < height else "width"
     x = left + (width - drawn_w) // 2
     y = top + round((height - drawn_h) * chosen.optical_share)
+    trust = subject_trust(picture, chosen)
     return WholeFit(
         box=(x, y, drawn_w, drawn_h),
         air=Reason(
@@ -311,7 +327,17 @@ def whole_fit(
                 "axis": axis,
                 "aspect": round(native, 3),
                 "optical": chosen.optical_share,
-                "why": str(why or "words"),
+                "why": "word_cut" if cuts else str(trust.why or "words"),
             },
         ),
+    )
+
+
+def _inside(box: tuple, window: tuple) -> bool:
+    """Whether a lettering box is wholly inside the window the reader sees."""
+    return (
+        box[0] >= window[0] - 1e-6
+        and box[1] >= window[1] - 1e-6
+        and box[2] <= window[2] + 1e-6
+        and box[3] <= window[3] + 1e-6
     )

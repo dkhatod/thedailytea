@@ -31,6 +31,7 @@ from app.curated.typeset.lines import Line
 from .errors import FlowError
 from .keyed import Keyed
 from .marks import marks_width as marks_width
+from .pick_and_crop import whole_fit
 from .picture_width import (
     context_picture,
     grow_to,
@@ -733,6 +734,16 @@ def _picture(
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink)
+    scale = picture_scale(style, primitive, picture, width, height)
+    whole = whole_fit(picture, (0, 0, width, height), ctx.focal)
+    if whole is not None:
+        # The picture states mattering words no crop of this slot can keep: it prints its own
+        # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
+        # (`art.picture.whole_fit`), never a letterbox bar.
+        width, height = whole.box[2], whole.box[3]
+        scale = picture_scale(style, primitive, picture, width, height).model_copy(
+            update={"fit": "whole", "reasons": (*scale.reasons, whole.air)}
+        )
     return Part(
         type="picture",
         role="picture",
@@ -752,7 +763,7 @@ def _picture(
         focal=ctx.focal,
         anchor=primitive.picture_anchor,
         grow_to_px=grow_to(style, primitive, picture, width, shrink),
-        picture_scale=picture_scale(style, primitive, picture, width, height),
+        picture_scale=scale,
     )
 
 

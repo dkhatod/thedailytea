@@ -39,6 +39,7 @@ from .block_layout import height_of, render
 from .blocks import BlockContext, Part
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
+from .pick_and_crop import whole_fit
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
 from .pieces import item_words, length_label, printed_length_of_cut, src_key
@@ -526,8 +527,18 @@ def _picture_part(
     exhibit: Exhibit,
     desk_id: str,
 ) -> Part:
-    """One frame's picture, at the shape its fact states, with the reason the frame chose."""
+    """One frame's picture, at the shape its fact states, with the reason the frame chose.
+
+    A picture whose mattering words no crop of this frame keeps prints its own rectangle inside it
+    (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the scale, never
+    a letterbox bar.
+    """
+    whole = whole_fit(picture, (x_px, y_px, w_px, h_px))
+    if whole is not None:
+        x_px, y_px, w_px, h_px = whole.box
     scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
+    if whole is not None:
+        scale = scale.model_copy(update={"fit": "whole", "reasons": (*scale.reasons, whole.air)})
     return Part(
         type="picture",
         role="picture",
