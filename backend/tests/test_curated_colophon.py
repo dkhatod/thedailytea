@@ -245,6 +245,21 @@ def test_the_tombstone_is_not_a_page_number() -> None:
     assert mark.w_px == mark.h_px == STYLE.tokens.cap_height_px
 
 
+def test_the_tombstone_draws_the_page_s_accent() -> None:
+    """ADR-0113 §2: the end mark is the page's one accent, not furniture grey.
+
+    The plan states the tone (`accent`); the reader resolves it to the page's token, so a page
+    whose article lends a colour closes in it and a house page closes in the house accent.
+    """
+    page = next(
+        page
+        for page in reversed(_compose("a4").pages)
+        if any(p.alt == END_MARK for p in page.primitives)
+    )
+    mark = next(p for p in page.primitives if p.alt == END_MARK)
+    assert mark.tone == "accent", "the tombstone reads the page's accent token"
+
+
 def test_there_is_one_surface_for_the_colophon() -> None:
     """Decision 33 deletes More3's dev view and the href that pointed to it."""
     root = Path(__file__).parents[2]

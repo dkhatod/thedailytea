@@ -69,6 +69,7 @@
 	style:width="{frame.width_px}px"
 	style:height="{frame.height_px}px"
 	style:background={background}
+	style:--curated-accent={palette.accent}
 	style:--curated-face-display={faceVar('display', page.section)}
 	style:--curated-face-numeral={faceVar('numeral', page.section)}
 	style:--curated-face-billing={faceVar('billing', page.section)}

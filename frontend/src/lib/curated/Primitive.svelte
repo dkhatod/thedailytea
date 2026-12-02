@@ -502,11 +502,15 @@
 		overflow: hidden;
 	}
 	/* A drop cap is a type role: the composer broke the lines around its measured width. */
+	/* A drop cap is a type role: the composer broke the lines around its measured width,
+	   and its ink is the page's one accent (ADR-0113 2): the page states that token, so the
+	   cap reads it and a page that lends no colour keeps the body's own ink. */
 	.curated-line.curated-initial::first-letter {
 		float: left;
 		font-size: var(--curated-initial-size, 1em);
 		line-height: 0.78;
 		padding-right: 2px;
+		color: var(--curated-accent, currentColor);
 	}
 	/* A row part is the same reset type as a text part: whole lines, one per row. */
 	.curated-rows {

@@ -153,7 +153,7 @@ def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> li
     part = Part(
         type="rule",
         role="rule",
-        tone="ink",
+        tone="accent",
         cut=style.fonts[style.types["body"].cut].metrics_id,
         size_px=size,
         line_px=size,
