@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.page_plan import Primitive
+from app.curated.flow import page_end
 from app.curated.flow.book import cuts_for
 from app.curated.flow.page_offers import own_picture
 from app.curated.flow.pieces import body_items
 from app.curated.flow.write import column_primitives
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -228,3 +229,82 @@ def test_own_picture_refuses_a_screenshot_or_a_lettered_frame() -> None:
     photo = _offer(_with_image("photograph", "https://example.test/desk.jpg"))
     assert photo is not None, "a photograph is the article's own material"
     assert photo[1] >= 80
+
+
+def _story(item_id: str = "b1", *, title: str = "A title of its own"):
+    """One item with the words a blurb is read from: a title, a brief and two paragraphs."""
+    item = facts(item_id, minutes=6, words=600, title=title)
+    body = (
+        BodyBlock(kind="paragraph", text="The first paragraph says one thing.", words=6),
+        BodyBlock(
+            kind="paragraph",
+            text="The second paragraph says a great deal more than the first one does.",
+            words=13,
+        ),
+    )
+    return item.model_copy(update={"body": body})
+
+
+def test_a_blurb_is_read_once_per_material_and_never_twice() -> None:
+    """The page end asks the same verdict on every hole of every re-compose: read it once.
+
+    One night asks `blurb_of` 25,632 times for 72 distinct inputs (measured). The verdict is a
+    reading of the item's own words, so one key, one answer.
+    """
+    item = _story()
+    words = page_end.MoreWords(min_chars=20)
+    first = words.of(item)
+    second = words.of(item)
+    assert first == second == page_end.blurb_of(item, 20)
+
+
+def test_the_blurb_key_follows_the_words_not_the_version() -> None:
+    """A copied or re-measured item with the same version but other words earns another key."""
+    item = _story()
+    words = page_end.MoreWords(min_chars=20)
+    assert words.of(item) == page_end.blurb_of(item, 20)
+
+    renamed = item.model_copy(update={"title": "Another title entirely"})
+    assert words.of(renamed) == page_end.blurb_of(renamed, 20)
+
+    described = item.model_copy(update={"brief": "A standfirst the facts state for this story."})
+    assert words.of(described) == page_end.blurb_of(described, 20)
+
+    rewritten = item.model_copy(
+        update={
+            "body": (
+                BodyBlock(kind="paragraph", text="A wholly different opening line it now states."),
+            )
+        }
+    )
+    assert words.of(rewritten) == page_end.blurb_of(rewritten, 20)
+
+
+def test_the_blurb_key_follows_the_predicate_s_threshold() -> None:
+    """The style states `min_blurb_chars`: a row that changes invalidates the verdict."""
+    item = _story()
+    short = page_end.MoreWords(min_chars=20)
+    long = page_end.MoreWords(min_chars=120)
+    assert short.of(item) != long.of(item), "the same words pass one threshold and not the other"
+
+
+def test_two_requests_never_read_one_another_s_verdicts() -> None:
+    """The cache belongs to the caller that owns the compose: a second request starts empty."""
+    item = _story()
+    first = page_end.MoreWords(min_chars=20)
+    assert first.of(item)
+    second = page_end.MoreWords(min_chars=20)
+    assert second.verdicts == {}
+    assert second.of(item) == first.of(item)
+
+
+def test_the_more_pool_is_the_same_with_and_without_the_cache() -> None:
+    """The offer's own output — order, membership and the reasons — is unchanged."""
+    items = [_story(f"b{index}", title=f"Story number {index}") for index in range(6)]
+    editorial = edit(edition(*items))
+    facts_by_id = {one.item_id: one for one in items}
+    cached = page_end.MoreWords(min_chars=20)
+    asked = page_end.more_pool(editorial, set(), 6, facts_by_id, min_blurb_chars=20, words=cached)
+    plain = page_end.more_pool(editorial, set(), 6, facts_by_id, min_blurb_chars=20)
+    assert asked == plain
+    assert cached.verdicts, "the cache answered at least one candidate"

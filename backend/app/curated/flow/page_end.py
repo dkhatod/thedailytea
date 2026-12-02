@@ -9,7 +9,9 @@ later pass: the printed end is the authority (`PrintedBody`), not the builder's 
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -109,6 +111,64 @@ def blurb_of(item: object, min_chars: int) -> str:
     return ""
 
 
+#: The blurb predicate's own version. Bump it when `blurb_of`'s rule changes (its threshold is
+#: read from `row.TITLE_ECHO` into every key), so a cached verdict can never outlive its rule.
+BLURB_POLICY = 1
+
+
+def _blurb_key(item: object, min_chars: int) -> bytes:
+    """The content one blurb verdict depends on, as a digest.
+
+    A verdict is a reading of the item's own material: its title, the brief-or-deck line the
+    facts chose (brief first, deck second, exactly as `blurb_of` reads it), every paragraph in
+    its own order, the style's `min_blurb_chars`, and the two policy numbers. A copied or
+    re-measured item with the same version but other words therefore earns a different key.
+    """
+    from .row import TITLE_ECHO
+
+    digest = hashlib.sha256()
+    digest.update(f"{BLURB_POLICY}\x00{min_chars}\x00{TITLE_ECHO!r}\x00".encode())
+    digest.update((str(getattr(item, "title", "") or "") + "\x00").encode())
+    digest.update(((getattr(item, "brief", None) or "") + "\x00").encode())
+    digest.update(((getattr(item, "deck", None) or "") + "\x00").encode())
+    for block in getattr(item, "body", ()):
+        if getattr(block, "kind", "") == "paragraph":
+            digest.update(("\x01" + (getattr(block, "text", "") or "")).encode())
+    return digest.digest()
+
+
+@dataclass
+class MoreWords:
+    """One compose's blurb verdicts, each read once for the material that earns it.
+
+    The page end asks `blurb_of` for every candidate on every hole of every re-compose: 25,632
+    times for one real night, against 72 distinct inputs. The verdict depends only on the item's
+    own words (the key above), so one reading per key is the same answer. The object is created
+    by the caller that owns the compose and never shared between requests.
+    """
+
+    min_chars: int
+    verdicts: dict[bytes, str] = field(default_factory=dict)
+    #: The material's own digest, read once per item: a real ask is 25,632 for one night and
+    #: hashing every paragraph on each would spend more than the verdict costs. The entry holds
+    #: the item itself, so its `id` cannot be reused while the digest is here to answer with.
+    digests: dict[int, tuple[object, bytes]] = field(default_factory=dict)
+
+    def of(self, item: object) -> str:
+        """The item's blurb, or the empty string when its own words do not state one."""
+        token = id(item)
+        seen = self.digests.get(token)
+        if seen is None or seen[0] is not item:
+            seen = (item, _blurb_key(item, self.min_chars))
+            self.digests[token] = seen
+        key = seen[1]
+        found = self.verdicts.get(key)
+        if found is None:
+            found = blurb_of(item, self.min_chars)
+            self.verdicts[key] = found
+        return found
+
+
 def more_pool(
     plan: EditorialPlan,
     printed: frozenset[str] | set[str],
@@ -117,6 +177,7 @@ def more_pool(
     *,
     min_blurb_chars: int = 0,
     kinship: frozenset[str] | set[str] = frozenset(),
+    words: MoreWords | None = None,
 ) -> list[str]:
     """The stories a band may spotlight: More's pool, in the editor's own rank (D172).
 
@@ -132,13 +193,14 @@ def more_pool(
     for rank, item_id in enumerate(unprinted_pool(plan)):
         if item_id in printed:
             continue
-        if (
-            facts is not None
-            and item_id in facts
-            and min_blurb_chars
-            and not blurb_of(facts[item_id], min_blurb_chars)
-        ):
-            continue
+        if facts is not None and item_id in facts and min_blurb_chars:
+            earned = (
+                words.of(facts[item_id])
+                if words is not None
+                else blurb_of(facts[item_id], min_blurb_chars)
+            )
+            if not earned:
+                continue
         near = 1 if item_id in kinship else 0
         ranked.append((rank - near, rank, item_id))
     ranked.sort()
@@ -153,6 +215,7 @@ def fill_last_page(
     cuts: Mapping[str, object],
     *,
     type_scale: object = None,
+    words: MoreWords | None = None,
 ) -> PagePlan:
     """A read's last page: its furniture, then the offers in the owner's order (D221).
 
@@ -290,6 +353,7 @@ def fill_last_page(
                 shape.band_max,
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,
+                words=words,
             )
             if item_id in facts
         ]

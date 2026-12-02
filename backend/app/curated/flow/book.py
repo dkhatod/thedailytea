@@ -111,6 +111,13 @@ def compose(
             return paper
         return paper.model_copy(update={"findings": [*paper.findings, *reader(paper, frame)]})
 
+    # One blurb cache per request: the page end asks the same questions on every candidate of
+    # the scale walk and every settling re-compose, and the answers depend only on the items'
+    # own words (`page_end.MoreWords`). Nothing outlives this call.
+    more_words = page_end.MoreWords(
+        min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
+    )
+
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
 
@@ -141,6 +148,7 @@ def compose(
                 cut_ends=cut_ends,
                 candidate=chosen,
                 drawer=chosen.treatment("recipe"),
+                words=more_words,
             )
             return _with_axis_findings(paper, judge, frame)
 
@@ -337,6 +345,7 @@ def _compose_at(
     cut_ends: Mapping[str, int] | None = None,
     candidate: Candidate | None = None,
     drawer: str | None = None,
+    words: page_end.MoreWords | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -503,7 +512,7 @@ def _compose_at(
     composed = page_end.mark_cut_stories(composed, plan, style)
     # …and the hole below it takes the one offer that fits: today the 'From More' band (D172).
     composed = page_end.fill_last_page(
-        composed, plan, style, facts, tables, type_scale=frame.type_scale
+        composed, plan, style, facts, tables, type_scale=frame.type_scale, words=words
     )
     findings = [
         *(candidate.reasons if candidate is not None else ()),
