@@ -89,6 +89,11 @@ router disabled.
 6. `docs/auth-and-api.md` gains the route; draft ADR is merged by the owner.
 
 ## Progress
+- 2026-12-02 (final): **code accepted FOR THE COMBINED CANDIDATE at `4aa48f1f`** (manager,
+  independent confirmation: `03f81b35` is an ancestor; the canonical `/cutouts/<digest>.webp` and
+  the bare `<digest>.webp` accepted, external/traversal/wrong-prefix rejected). **No promotion, no
+  READY, not PRINT**: PG3 owns the joint candidate, merges this accepted tip, and runs the one
+  combined gate plus the ordinary-reader smoke. Nothing on this branch changes until then.
 - 2026-12-02 (later): A′ built. `de491be1` = the provenance record + the key's split formula + the
   hit-path verify/backfill + `services/cutouts.served_for` + `GET /v1/items/{item_id}/cutout` +
   the SvelteKit proxy + `cutoutSrc()`. `ed16e297` = the reader-mode plumbing (`PagePlanView` takes
