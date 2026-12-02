@@ -265,6 +265,14 @@ def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
     )
 
 
+def desk_pages_of(pages: Sequence[Any], plan: EditorialPlan) -> tuple[tuple[str, int], ...]:
+    """Each desk and how many pages it took, in the paper's own desk order: the chart's bars."""
+    return tuple(
+        (desk_id, sum(1 for page in pages if page.desk == desk_id))
+        for desk_id in (desk.desk_id for desk in plan.desks)
+    )
+
+
 def pictures_printed(pages: Sequence[Any]) -> int:
     """The pictures the paper printed: every picture and ground a page draws, once each.
 

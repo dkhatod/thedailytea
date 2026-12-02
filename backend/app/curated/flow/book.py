@@ -24,7 +24,7 @@ from . import cut_trace, page_end
 from .accent import accent_knobs
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
-from .colophon_facts import accents_of, inks_of, pictures_printed
+from .colophon_facts import accents_of, desk_pages_of, inks_of, pictures_printed
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .desk_more_count import restated_details
@@ -292,10 +292,7 @@ def _with_colophon(
         findings=composed.findings,
         accents=accents,
         inks=inks,
-        desk_pages=tuple(
-            (desk_id, sum(1 for page in composed.pages if page.desk == desk_id))
-            for desk_id in (desk.desk_id for desk in plan.desks)
-        ),
+        desk_pages=desk_pages_of(composed.pages, plan),
         pictures=pictures_printed(composed.pages),
         ink=str(composed.palette.ink) if composed.palette is not None else "",
         paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
