@@ -149,6 +149,11 @@ def _printed_folio_label(page: Page) -> str:
     The folio's three slots are the paper's name, the page's number and the page's label; the
     label is whichever slot still states words that are neither of the first two (a
     continuation page prints none, and a re-draw must not turn its own page number into one).
+
+    A bare number is never a label. A page furnished before a later pass moved it prints the
+    number it had then, and reading that number back as the label made a re-draw print two
+    numbers: "page 4 prints the folio 4" was really page 4 stating 4 and its old 3 (anime
+    look, 1 Dec 2026). The label slot holds words; only `refolio` owns the number.
     """
     words = [
         " ".join(line.text for line in primitive.lines).strip()
@@ -156,7 +161,11 @@ def _printed_folio_label(page: Page) -> str:
         if primitive.role == "folio" and primitive.type == "text"
     ][1:]
     return next(
-        (word for word in reversed(words) if word and word != str(page.n)),
+        (
+            word
+            for word in reversed(words)
+            if word and word != str(page.n) and not word.isdigit()
+        ),
         "",
     )
 

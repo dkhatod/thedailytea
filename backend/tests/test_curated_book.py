@@ -480,3 +480,31 @@ def test_an_unreconcilable_folio_raises_in_dev_and_is_a_finding_in_the_nightly(
     assert "edition.folio_mismatch" in codes, codes
     mismatch = next(r for r in tolerated.findings if r.code == "edition.folio_mismatch")
     assert mismatch.kind == "layout" and {"page", "printed", "n"} <= set(mismatch.params)
+
+
+def test_a_page_moved_after_its_folio_was_drawn_keeps_one_number() -> None:
+    """A page furnished before a later pass moved it is redrawn to its own number, once.
+
+    The back cover of the anime-look fixture was page 3 when its folio was drawn and page 4
+    after a desk's pages landed: the redraw read the stale `3` as the page's *label* and printed
+    `4` beside it, so the guard saw two numbers on a page that states one ("page 4 prints the
+    folio 4", 1 Dec 2026). A numeral is never a label; only `refolio` owns the number.
+    """
+    from app.curated.flow import folios
+
+    composed = plan()
+    page = next(one for one in composed.pages if one.role == "body")
+    moved = page.model_copy(update={"n": page.n + 1})
+    composed = composed.model_copy(
+        update={"pages": [moved if one is page else one for one in composed.pages]}
+    )
+    editorial = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
+
+    redrawn = folios.refolio(composed, plan=editorial, style=style(), frame=frame(), cuts=cuts())
+    after = next(one for one in redrawn.pages if one.n == moved.n)
+    words = [
+        " ".join(line.text for line in part.lines).strip()
+        for part in after.primitives
+        if part.role == "folio" and part.type == "text"
+    ]
+    assert [word for word in words if word.isdigit()] == [str(moved.n)], words
