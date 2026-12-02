@@ -118,6 +118,14 @@ When a file and this list disagree, the file wins.
 opens the work owns its task and records its evidence. Personal delegation
 procedures in `harness-local/AGENTS.md` do not replace this workflow.
 
+**Managing lanes is a skill, not improvisation.** Framing a lane, writing a
+brief, taking an exit as evidence, waiving a red, rotating a context-limited
+agent and landing to integration are mechanics this repo has learned the hard
+way. Read `.agents/skills/pioneer/SKILL.md` when you do any of them, and copy
+`BRIEF-TEMPLATE.md` from the same directory: an unfilled brief line is a
+returned brief. The skill states the anti-patterns we have already paid for;
+it does not repeat the laws above.
+
 1. **Frame and create the task.** Read the ambition skill and align with the
    owner as required above. Run `harness task new` (requires git `user.name`),
    then answer every `## Definition` field before Plan or implementation. The
