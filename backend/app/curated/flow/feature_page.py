@@ -19,13 +19,13 @@ from dataclasses import dataclass, field
 from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import FeatureSpec
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .form_primitives import _lines, _text
+from .form_primitives import _text
 from .wall import still_of, survives, weight_of
 
 #: The title's own room: it may set between these sizes and never below the body floor.
@@ -86,6 +86,24 @@ def _earns_bleed(item: ItemFacts) -> bool:
     if still is None:
         return False
     return survives((0, 0, 794, 696), still, 2.2)
+
+
+def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> list:
+    """A display title's lines, each with its TRUE drawn width, at most `limit` of them.
+
+    `form_primitives._lines` clamps a line's recorded width to the measure, so a fit loop that
+    reads it can never see an overflow — the 1 Dec title clipped at the right edge with a green
+    test. This measures with the same metrics the reader draws and keeps the width honest; the
+    falsifier reads the same function.
+    """
+    from app.curated.typeset import break_lines
+
+    from .form_primitives import _cut
+
+    rows = break_lines(text, _cut(cut), size, width)
+    if len(rows) > limit:
+        rows = rows[:limit]
+    return [TextLine(text=row.text, width_px=round(row.width_px)) for row in rows]
 
 
 def _clock(minutes: float) -> str:
@@ -204,8 +222,8 @@ def feature_page(
     size = TITLE_CEIL_PX
     lines: list = []
     while size > TITLE_FLOOR_PX:
-        lines = _lines(chosen.title or "", width, size, title_cut, 0.0, limit=3)
-        if len(lines) <= 3 and all(one.width_px <= width for one in lines):
+        lines = _fitted_lines(chosen.title or "", width, size, title_cut, limit=3)
+        if lines and all(one.width_px <= width for one in lines):
             break
         size -= 4
     title_h = int(size * 1.05) * max(1, len(lines))

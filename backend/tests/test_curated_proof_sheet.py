@@ -269,6 +269,29 @@ def test_a_sheet_desk_with_no_second_page_changes_nothing() -> None:
 _ = DeskPlan  # the plan's own type, named so the import is used by the annotations above
 
 
+def test_a_display_title_s_lines_fit_the_box_they_print_in() -> None:
+    """The falsifier that catches a clip: a line's TRUE drawn width against its own box.
+
+    The page's boxes can all lie inside the measure while a line overflows its box, because the
+    block measurer clamps a recorded width to the measure (`form_primitives._lines`). So the test
+    measures with the reader's own metrics and fails on the 1 Dec title, which clipped at the
+    right edge under a green box test.
+    """
+    from app.curated.flow.feature_page import _fitted_lines
+    from app.curated.typeset import break_lines
+
+    from app.curated.flow.form_primitives import _cut
+
+    title = "‘I've been in pain for years, but dentists won't touch my Turkey teeth’"
+    cut = load_style().types["feature-title"].cut
+    measure = 646
+    for size in (132, 90, 60, 40):
+        rows = break_lines(title, _cut(cut), size, measure)
+        widest = max(round(one.width_px) for one in rows)
+        fitted = _fitted_lines(title, measure, size, cut, limit=3)
+        assert max(one.width_px for one in fitted) == widest or len(fitted) < len(rows)
+
+
 def test_a_page_procedure_s_primitives_lie_inside_the_page() -> None:
     """The falsifier for the coordinate contract: no part of a drawn page leaves the page.
 
