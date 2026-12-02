@@ -44,6 +44,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import corpus_measure  # noqa: E402  # pyrefly: ignore[missing-import] - the one tool
 
 from app.curated.dev import measured  # noqa: E402
+from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget  # noqa: E402
 
 #: What one morning may spend before the run states its ceiling instead of a result.
 MAX_REQUESTS = 120
@@ -52,6 +53,12 @@ MAX_BYTES = 40_000_000
 #: story's own photography (D161), so the lead picture alone is not enough: the first three
 #: offer their colours, and the run's ceiling below bounds the cost.
 PICTURES_PER_ITEM = 3
+
+#: What a printed night may spend on cut-outs. The set is the plan's own (a cover, a few features,
+#: a handful of leads), so a per-model count of 24 and four minutes bounds a run far above the
+#: ~11 GB one photograph costs while still stopping a runaway.
+MATTE_PER_ROW = 24
+MATTE_SECONDS = 240.0
 
 
 @dataclass(frozen=True)
@@ -69,6 +76,8 @@ class Measured:
     seconds: float
     target: Path
     stale: dict[str, Any] | None = None
+    cut_outs: int = 0
+    matting_seconds: float = 0.0
 
 
 def already_measured(path: Path, wanted: Iterable[str]) -> bool:
@@ -170,10 +179,62 @@ def printed_items(plan: Mapping[str, Any], day: Mapping[str, Any] | None = None)
     return tuple(found)
 
 
-def only_items(day: Mapping[str, Any], wanted: Iterable[str]) -> dict[str, Any]:
-    """The day narrowed to the items a run measures; the document's own shape is kept."""
+#: The page a picture prints on, and what that earns it. A matte costs 11 GB on a photograph, so
+#: the night's allowance is spent in this order: the cover, the feature pages, then the pages that
+#: carry a lead story, then everything else (a `more` band, a colophon ground).
+#: What a page's pictures earn, by the words the plan states for the page. The plan's `role` is
+#: mostly `body`; the *section* is what says a page is the cover, the lead or a desk's feature.
+PAGE_RANKS: dict[str, int] = {
+    "cover": 0,
+    "lead": 1,
+    "opener": 1,
+    "feature": 1,
+    "exhibit": 1,
+    "watch_grid": 1,
+    "mixed": 1,
+}
+
+
+def page_rank(page: Mapping[str, Any]) -> int:
+    """How much a page's pictures are worth a cut-out: cover, feature or lead, then the rest."""
+    for word in (page.get("role"), page.get("section")):
+        rank = PAGE_RANKS.get(str(word or ""))
+        if rank is not None:
+            return rank
+    return 3
+
+
+def printed_ranks(plan: Mapping[str, Any]) -> dict[str, int]:
+    """Each printed item's best rank: a cover's plate outranks a `more` band's, and a page's own
+    order breaks a tie (a cover comes first because its page is page one)."""
+    ranked: dict[str, int] = {}
+    order = 0
+    for page in plan.get("pages") or []:
+        rank = page_rank(page)
+        for primitive in page.get("primitives") or []:
+            item = primitive.get("picture_item_id")
+            if primitive.get("type") != "picture" or not item:
+                continue
+            key = str(item)
+            ranked[key] = min(ranked.get(key, rank), rank)
+            order += 1
+    return ranked
+
+
+def only_items(
+    day: Mapping[str, Any],
+    wanted: Iterable[str],
+    ranks: Mapping[str, int] | None = None,
+) -> dict[str, Any]:
+    """The day narrowed to the items a run measures; the document's own shape is kept.
+
+    `ranks` orders those items by what the plan prints them as: the pass that costs memory runs
+    top-down, so the cover's plate is measured before a `more` band's thumbnail.
+    """
     keep = set(wanted)
     items = [item for item in day.get("items") or [] if str(item["item_id"]) in keep]
+    if ranks:
+        items.sort(key=lambda one: ranks.get(str(one["item_id"]), 3))
     return {**day, "items": items}
 
 
@@ -263,6 +324,8 @@ def measure_day(
     enlarge: bool = False,
     replace: bool = False,
     remeasure: bool = False,
+    matte_seconds: float = MATTE_SECONDS,
+    matte_per_row: int = MATTE_PER_ROW,
 ) -> Measured:
     """Measure the printed pictures of one day and write its overlay; raise on a ceiling.
 
@@ -275,22 +338,35 @@ def measure_day(
     if source is None:
         raise FileNotFoundError(f"no corpus day named {day!r} under {corpus}")
     whole = json.loads(source.read_text())
-    wanted = printed_items(json.loads(plan_path.read_text()), whole)
+    plan = json.loads(plan_path.read_text())
+    wanted = printed_items(plan, whole)
+    ranks = printed_ranks(plan)
     if not wanted:
         raise ValueError(f"{day}: the plan prints no picture, so there is nothing to measure")
     existing = measured.overlay(Path(out), source.name)
     if existing is not None and already_measured(existing, wanted):
         return Measured(day, len(wanted), 0, 0.0, existing)
     stale = measured.stale(Path(out), source.name)
+    narrowed = only_items(whole, wanted, ranks)
+    if remeasure:
+        narrowed = unstated(narrowed)
+    # A printed night's allowance is its plan's set, not one source's leads: the rows' own caps are
+    # ingest's, and the ranked order above decides who spends them (D237).
+    printed_passes = DecodePasses(
+        SubjectBudget(max_enlarged=2 if enlarge else 0),
+        MatteBudget(max_seconds=matte_seconds, max_per_row=matte_per_row),
+        owed_cutouts=True,
+    )
     slim, stats = asyncio.run(
         corpus_measure.measure_day(
-            unstated(only_items(whole, wanted)) if remeasure else only_items(whole, wanted),
+            narrowed,
             source_name=source.name,
             source_label=source.name,
             pictures_per_item=pictures_per_item,
             max_requests=max_requests,
             max_bytes=max_bytes,
             enlarge=enlarge,
+            passes=printed_passes,
         )
     )
     document = merged(whole, slim["items"], {**slim["overlay"], "items": sorted(wanted)})
@@ -298,7 +374,14 @@ def measure_day(
     # file this job wrote. A lane measuring the same day under a new shape keeps its own name.
     target = measured.write(Path(out), source.name, document, replace=replace)
     return Measured(
-        day, len(wanted), int(stats["requests"]), float(stats["seconds"]), target, stale
+        day,
+        len(wanted),
+        int(stats["requests"]),
+        float(stats["seconds"]),
+        target,
+        stale,
+        cut_outs=int(stats.get("cut_outs") or 0),
+        matting_seconds=float(stats.get("matting_seconds") or 0.0),
     )
 
 

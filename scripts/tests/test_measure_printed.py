@@ -195,3 +195,59 @@ def test_the_ceilings_are_arguments_with_the_stated_defaults() -> None:
     # D161: a page's accent reads the story's own photography, so a run measures the
     # first three of each printed item; the request ceiling above bounds the cost.
     assert measure_printed.PICTURES_PER_ITEM == 3
+
+
+def test_a_printed_night_spends_its_cut_out_allowance_in_page_rank_order() -> None:
+    """The cover's plate is measured before a feature's, and a `more` band's last (D237).
+
+    One matte costs ~11 GB and ~10 s, so the order is the whole budget decision: a night that ran
+    out would have measured the cover and the features, and a `more` band's thumbnail not at all.
+    """
+    plan = {
+        "pages": [
+            {
+                "n": 20,
+                "role": "body",
+                "section": "more",
+                "primitives": [{"type": "picture", "picture_item_id": "band"}],
+            },
+            {
+                "n": 3,
+                "role": "body",
+                "section": "lead",
+                "primitives": [{"type": "picture", "picture_item_id": "lead"}],
+            },
+            {
+                "n": 14,
+                "role": "body",
+                "section": "exhibit",
+                "primitives": [{"type": "picture", "picture_item_id": "feature"}],
+            },
+            {
+                "n": 1,
+                "role": "cover",
+                "section": "cover",
+                "primitives": [{"type": "picture", "picture_item_id": "cover"}],
+            },
+        ]
+    }
+    ranks = measure_printed.printed_ranks(plan)
+    assert ranks == {"band": 3, "lead": 1, "feature": 1, "cover": 0}
+    day = {"items": [{"item_id": name} for name in ("band", "lead", "feature", "cover")]}
+    ordered = measure_printed.only_items(day, ("band", "lead", "feature", "cover"), ranks)
+    assert [item["item_id"] for item in ordered["items"]] == ["cover", "lead", "feature", "band"]
+
+
+def test_a_printed_night_states_its_own_allowance_not_one_sources() -> None:
+    """The rows' caps are ingest's (one source's leads); a printed night states its own ceiling."""
+    from app.services.picture_passes import MatteBudget
+
+    class Row:
+        model = "an-example-model"
+        max_per_run = 4
+
+    narrow = MatteBudget(max_per_row=2)
+    assert narrow.admit(Row()) and narrow.admit(Row()) and not narrow.admit(Row())
+    printed = MatteBudget(max_per_row=24)
+    assert sum(printed.admit(Row()) for _ in range(24)) == 24
+    assert not printed.admit(Row())

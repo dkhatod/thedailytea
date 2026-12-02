@@ -62,10 +62,13 @@ class MatteBudget:
     not a budget. A repeat costs nothing (the digest cache answers before the budget is asked).
     """
 
-    def __init__(self, max_seconds: float | None = None) -> None:
+    def __init__(self, max_seconds: float | None = None, max_per_row: int | None = None) -> None:
         from app.core.matte import tools
 
         self._max_seconds = tools().max_seconds if max_seconds is None else max(0.0, max_seconds)
+        # A caller that already narrowed the set to what a page prints states its own ceiling: the
+        # rows' caps are an ingest run's (one source's leads), not a printed night's (a plan's set).
+        self._cap = max_per_row
         self._per_row: dict[str, int] = {}
         self.seconds = 0.0
         self.made = 0
@@ -73,7 +76,8 @@ class MatteBudget:
 
     def admit(self, row: Any) -> bool:
         """Whether this run may spend one matte pass of this row's model."""
-        if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= row.max_per_run:
+        cap = row.max_per_run if self._cap is None else max(0, self._cap)
+        if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= cap:
             self.refused += 1
             return False
         self._per_row[row.model] = self._per_row.get(row.model, 0) + 1
@@ -95,10 +99,31 @@ class MatteBudget:
 
 @dataclass
 class DecodePasses:
-    """One run's allowance of the model passes a decode may spend: the subject and the cut-out."""
+    """One run's allowance of the model passes a decode may spend: the subject and the cut-out.
+
+    `owed_cutouts` is the printed night's rule (D237): a picture a page prints is re-read until it
+    states a cut-out or the reason it has none, even when every other measurement is already there.
+    Ingest leaves it off: a measured picture is measured once, and the cut-out pass rides on that
+    decode or waits for the night that prints it.
+    """
 
     subject: SubjectBudget = field(default_factory=SubjectBudget)
     matte: MatteBudget = field(default_factory=MatteBudget)
+    owed_cutouts: bool = False
+
+    def owes_cutout(self, picture: dict[str, Any], *, lead: bool = True) -> bool:
+        """Whether this picture still owes a cut-out offer or a stated reason for having none."""
+        if not self.owed_cutouts:
+            return False
+        if not lead:
+            from app.core.matte import tools
+
+            if tools().lead_only:
+                return False
+        facts = picture.get("picture_facts")
+        if not isinstance(facts, dict):
+            return True
+        return "cutout" not in facts and "cutout_absent" not in facts
 
 
 def _state_enlargement(

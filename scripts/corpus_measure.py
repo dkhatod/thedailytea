@@ -89,6 +89,7 @@ async def measure_day(
     max_requests: int,
     max_bytes: int,
     enlarge: bool = True,
+    passes: DecodePasses | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """One day's payloads, measured through the real path, with the run's own counters.
 
@@ -98,12 +99,16 @@ async def measure_day(
     spent_requests = 0
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-        # One budget per source run, exactly as `services/ingest.py` makes it: a source's leads are
-        # what a run may cut, and the night's cost is the sum of the runs (printed and returned).
+        # ONE budget for the whole day: this tool is a night runner, and a night's ceilings (the
+        # rows') are what bound the cost of every source in it (D223, D237). `services/ingest.py`
+        # is the per-source path, and a nightly job hands it one budget for the same reason.
         night_mattes = 0
         night_seconds = 0.0
+        night_passes = passes or DecodePasses(
+            SubjectBudget(max_enlarged=2 if enlarge else 0), MatteBudget()
+        )
         for (name, plugin), batch in sorted(groups(items).items()):
-            passes = DecodePasses(SubjectBudget(max_enlarged=2 if enlarge else 0), MatteBudget())
+            run_passes = night_passes
             headers = HeaderBudget(_headers_from(client))
             desk = QualityBudget(_whole_from(client))
             for item in batch:
@@ -111,17 +116,18 @@ async def measure_day(
                     item["payload"], headers._read, limit=pictures_per_item
                 )
                 payload, _ = await record_quality(
-                    payload, desk._read, limit=pictures_per_item, passes=passes
+                    payload, desk._read, limit=pictures_per_item, passes=run_passes
                 )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads
-            night_mattes += passes.matte.made
-            night_seconds += passes.matte.seconds
+            night_mattes += run_passes.matte.made
+            night_seconds += run_passes.matte.seconds
             print(
                 f"  {name} / {plugin}: {len(batch)} items | "
                 f"headers {headers.reads} (skipped {headers.skipped}) | "
-                f"decodes {desk.reads} (skipped {desk.skipped}) | subjects {passes.subject.reads} "
-                f"| cut-outs {passes.matte.made} ({passes.matte.seconds:.0f} s)"
+                f"decodes {desk.reads} (skipped {desk.skipped}) "
+                f"| subjects {run_passes.subject.reads} "
+                f"| cut-outs {run_passes.matte.made} ({run_passes.matte.seconds:.0f} s)"
             )
         print(f"  NIGHT: {night_mattes} cut-outs, {night_seconds:.0f} s of matting")
     if spent_requests > max_requests:

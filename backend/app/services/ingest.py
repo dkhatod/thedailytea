@@ -186,6 +186,7 @@ async def run_ingest(
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    passes: DecodePasses | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
@@ -196,6 +197,10 @@ async def run_ingest(
     A plugin whose manifest declares an `[auth] provider` gets a fresh
     `access_token` for the source's `connection_id`, using the instance's app
     from `provider_apps` (docs/adr/0118). A refused token gets one retry.
+
+    `passes` is the run's allowance of the two model passes a decode may spend (the subject and the
+    cut-out). A nightly job that runs many sources hands them ONE, so a night's ceilings are a
+    night's; a lone run makes its own, bounded by the tools rows (ADR-0094 amendment 07).
     """
     sources = SourceRepository(session, user_id=user_id)
     names = SourceNameRepository(session, user_id=user_id)
@@ -269,7 +274,9 @@ async def run_ingest(
         stated_name: str | None = None
         pictures = budget_for(http)
         desk = desk_for(http)
-        passes = DecodePasses()
+        # A nightly job that runs several sources hands them ONE budget, so a night's ceilings are
+        # a night's; a lone source run makes its own, bounded by the rows.
+        passes = passes or DecodePasses()
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1

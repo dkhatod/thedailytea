@@ -364,7 +364,9 @@ async def _measured(
     `lead` is the payload's own shape: the item's `image` (and its larger form) is a lead, a body
     block is not, so a cut-out's budget is spent where a page could print the result.
     """
-    if allowed <= 0 or all(picture.get(number) is not None for number in MEASURED_KEYS):
+    measured = all(picture.get(number) is not None for number in MEASURED_KEYS)
+    owed = passes.owes_cutout(picture, lead=lead) if passes is not None else False
+    if allowed <= 0 or (measured and not owed):
         return picture, False
     url = picture.get("url")
     if not isinstance(url, str) or not url.strip():
