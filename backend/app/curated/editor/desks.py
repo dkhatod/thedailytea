@@ -11,9 +11,27 @@ from collections.abc import Mapping
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Reason
+from app.curated.contracts.desk_records import DeskRecord
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import passes_predicate, resolve_fact
 from app.curated.contracts.style import Style
+
+
+def open_desks(style: Style, rooms: Mapping[str, str] | None = None) -> tuple[DeskRecord, ...]:
+    """The desks this paper places items on, in print order.
+
+    A desk the style marks `hidden` is opt-in: the paper leaves it out until the reader states
+    a room for it (design §13, ruling D131). The reader's rooms are `Edition.desk_rooms`, the
+    one place a reader's per-desk choice lives (ADR-0100); a desk with no row is never hidden
+    and needs no room. The fallback desk is always open: it is where the rest goes.
+    """
+    stated = rooms or {}
+    return tuple(
+        sorted(
+            (row for row in style.desks if row.fallback or not row.hidden or row.id in stated),
+            key=lambda row: (row.position, row.id),
+        )
+    )
 
 
 def desk_for(
@@ -21,9 +39,16 @@ def desk_for(
     source_desks: Mapping[str, str | None],
     cut_rule: CutRule,
     style: Style,
+    *,
+    rooms: Mapping[str, str] | None = None,
 ) -> tuple[str, Reason]:
-    """Return the item's desk and the one rule that chose it."""
-    ids = style.desk_ids()
+    """Return the item's desk and the one rule that chose it.
+
+    `rooms` is the reader's stated choice per desk: the only way a `hidden` (opt-in) desk is
+    tried at all, so an unasked desk claims nothing and its items fall to an open desk.
+    """
+    rows = open_desks(style, rooms)
+    ids = tuple(row.id for row in rows)
     stated = source_desks.get(item.source_id)
 
     for rule in style.desk_rules:
@@ -32,11 +57,11 @@ def desk_for(
     if stated is not None and stated in ids:
         return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
 
-    rows = sorted(
-        (row for row in style.desks if not row.fallback),
+    ordered = sorted(
+        (row for row in rows if not row.fallback),
         key=lambda row: (-int(row.length_min_minutes is not None), -row.priority, row.position),
     )
-    for row in rows:
+    for row in ordered:
         if any(
             passes_predicate(predicate, resolve_fact(predicate.path, [item], ()))
             for predicate in row.subject_claim

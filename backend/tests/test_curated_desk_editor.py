@@ -11,13 +11,13 @@ from tests.test_curated_editor import edition, facts
 def test_explicit_desks_classify_items_and_record_reasons() -> None:
     pool = [facts("short", minutes=4), facts("long", minutes=15), facts("video", kind="video")]
     plan = edit(replace(edition(*pool), source_desks={}))
+    # Long reads is opt-in (ruling D131), so an unasked paper places no item on it.
     assert [d.desk_id for d in plan.desks] == [
         "news",
         "local",
         "watching",
         "youtube",
         "listening",
-        "long_reads",
         "more",
     ]
     assert {i: r.code for i, r in plan.desk_reasons.items()} == {
@@ -41,7 +41,6 @@ def test_listening_desk_owns_listen_kinds_and_keeps_empty_desks() -> None:
         "watching",
         "youtube",
         "listening",
-        "long_reads",
         "more",
     ]
     listening = next(desk for desk in plan.desks if desk.desk_id == "listening")
@@ -73,7 +72,13 @@ def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
     preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
     plan = edit(
         replace(
-            edition(lead, same_desk, preset=preset, favourites=(["src1:ana-ruiz"], [])),
+            edition(
+                lead,
+                same_desk,
+                preset=preset,
+                favourites=(["src1:ana-ruiz"], []),
+                desk_rooms={"long_reads": "usual"},
+            ),
             source_desks={},
         )
     )
@@ -91,8 +96,10 @@ def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
 def test_unused_share_is_pooled_without_exceeding_desk_cap() -> None:
     # ADR-0088 a10 §1: state enough printed words to spend the room, so the unused
     # share really is pooled. A 200-word brief now costs 0.75 min, not its 4 source minutes.
+    # Two reading desks: pooling needs a second desk with room to pool into (the Long reads
+    # desk is opt-in, ruling D131, so the test asks for it).
     pool = [facts(f"short{i}", minutes=4, words=1000, ways=2) for i in range(20)]
-    plan = edit(replace(edition(*pool), source_desks={}))
+    plan = edit(replace(edition(*pool, desk_rooms={"long_reads": "usual"}), source_desks={}))
     news = next(d for d in plan.desks if d.desk_id == "news")
     by_id = {item.item_id: item for item in pool}
     # ADR-0088 a10 §1: the desk's room holds the exact printed minutes, not the

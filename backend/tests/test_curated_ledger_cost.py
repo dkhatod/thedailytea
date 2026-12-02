@@ -113,9 +113,13 @@ def test_every_items_estimate_prices_the_editor_cut() -> None:
 
 
 def test_a_desks_estimated_printed_minutes_are_its_items_not_its_room() -> None:
-    """The printed key names the sum of the item estimates, not the 30-minute room."""
+    """The printed key names the sum of the item estimates, not the room.
+
+    One reading desk is open (Long reads is opt-in, ruling D131), so News holds the whole
+    60-minute sitting's room; its printed minutes are still its own items'.
+    """
     plan, _ = _sitting()
     desk = next(d for d in plan.desks if d.desk_id == "news")
     items = sum(plan.ledger.numbers[f"item.{item_id}.printed"].value for item_id in desk.item_ids)
     assert plan.ledger.numbers["desk.news.printed"].value == pytest.approx(items)
-    assert plan.ledger.numbers["desk.news.room"].value == pytest.approx(30)
+    assert plan.ledger.numbers["desk.news.room"].value == pytest.approx(60)

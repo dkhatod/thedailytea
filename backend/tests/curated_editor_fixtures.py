@@ -235,8 +235,13 @@ def edition(
     day: date = DAY,
     source_desks: dict[str, str | None] | None = None,
     source_treatment: dict[str, str | None] | None = None,
+    desk_rooms: dict[str, str] | None = None,
 ) -> Edition:
-    """One cut of one day, with the reader's choices."""
+    """One cut of one day, with the reader's choices.
+
+    `desk_rooms` states the reader's per-desk choice: the only way an opt-in desk (the style's
+    `hidden` row, today Long reads) is opened (ruling D131).
+    """
     favourites = favourites or ([], [])
     return Edition(
         edition_id="ed-1",
@@ -249,6 +254,7 @@ def edition(
         history=history or History(),
         source_desks=source_desks,
         source_treatment=source_treatment or {},
+        desk_rooms=desk_rooms or {},
     )
 
 

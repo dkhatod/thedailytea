@@ -52,7 +52,10 @@ def _plan():
     return edit(
         replace(
             edition(
-                *_pool(), source_desks={"src1": "news", "src2": "watching", "src3": "long_reads"}
+                *_pool(),
+                source_desks={"src1": "news", "src2": "watching", "src3": "long_reads"},
+                # Long reads is opt-in (ruling D131): this is the two-reading-desk day.
+                desk_rooms={"long_reads": "usual"},
             )
         )
     )

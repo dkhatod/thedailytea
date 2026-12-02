@@ -89,8 +89,17 @@ class DeskRecord(CuratedModel):
     position: int = Field(ge=1)
     templates: tuple[str, ...] = ()
     arrangements: tuple[str, ...] = ()
+    #: The pages one of this desk's reading pieces may print, counted on the print frame — the
+    #: style's first frame, the one the edition counts its pages on (ruling D128/D131). None
+    #: states no cap: a long read keeps its length. The composer cuts the body at the last of
+    #: the editor's legal endings that lands inside the cap, never mid-paragraph, and the
+    #: reading floor wins where the two disagree (`flow.compose_settle`).
     page_cap: int | None = Field(default=None, ge=1)
     form_routes: tuple[str, ...] = ()
+    #: Opt-in: the paper leaves this desk out until the reader states a room for it
+    #: (`Edition.desk_rooms`, ADR-0100). An unasked opt-in desk claims nothing and takes no
+    #: share, so its items fall to an open desk (ruling D131). A desk with no row is never
+    #: opt-in, and the fallback desk is always open.
     hidden: bool = False
     length_min_minutes: int | None = Field(default=None, ge=1)
     priority: int = 0

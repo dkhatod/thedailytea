@@ -143,7 +143,14 @@ def test_the_desks_together_never_spend_more_than_the_sitting() -> None:
         facts("long", minutes=20, source="src2", creator="Bea"),
         facts("film", kind="video", minutes=90, source="src3", creator="Cy"),
     ]
-    plan = edit(edition(*pool, source_desks={"src1": "news", "src2": "long_reads"}))
+    # The Long reads desk is opt-in (ruling D131): this test measures two reading desks' shares.
+    plan = edit(
+        edition(
+            *pool,
+            source_desks={"src1": "news", "src2": "long_reads"},
+            desk_rooms={"long_reads": "usual"},
+        )
+    )
     sitting = SITTING_MINUTES[PRESETS["Weekend"].time]
     assert plan.extent.read <= sitting
     # Amendment 12: shares are SEATS, while `edition.read` floors the words the paper

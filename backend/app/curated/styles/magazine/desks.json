@@ -83,6 +83,7 @@
       "templates": [],
       "arrangements": [],
       "form_routes": [],
+      "page_cap": 2,
       "hidden": false,
       "priority": 10,
       "subject_claim": [
@@ -210,7 +211,7 @@
       "templates": [],
       "arrangements": [],
       "form_routes": [],
-      "hidden": false
+      "hidden": true
     },
     {
       "id": "more",

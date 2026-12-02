@@ -24,7 +24,7 @@ from app.curated.contracts.style import Style
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
 from .desk_listing import listing_rows, listing_spec, untimed_listings, with_listing
-from .desks import desk_for
+from .desks import desk_for, open_desks
 from .ledger import build as build_ledger
 from .ledger import room_shares, room_weights
 from .modes import printed_cost, printed_cut, read_cost
@@ -286,9 +286,12 @@ def make_desk_plan(
     """Build the global partition and its stable desk ownership."""
     from .plan import _feature, _inputs
 
-    desk_ids = style.desk_ids()
-    desk_meta = {row.id: (row.name, row.format) for row in style.desks}
-    reading_desks = tuple(row.id for row in style.desks if style.formats[row.format].costs_minutes)
+    # The desks this reader's paper places items on: an opt-in desk the reader did not ask for
+    # claims nothing and takes no share (ruling D131), so every article falls to the open one.
+    open_rows = open_desks(style, edition.desk_rooms)
+    desk_ids = tuple(row.id for row in open_rows)
+    desk_meta = {row.id: (row.name, row.format) for row in open_rows}
+    reading_desks = tuple(row.id for row in open_rows if style.formats[row.format].costs_minutes)
 
     if edition.source_desks is None:
         raise ValueError("desk plans require an explicit source mapping")
@@ -302,7 +305,10 @@ def make_desk_plan(
     prepared = prepare(cut, day=edition.date)
     selection = replace(edition, pool=cut)
     matches = {
-        item.item_id: desk_for(item, edition.source_desks, cut_rule, style) for item in edition.pool
+        item.item_id: desk_for(
+            item, edition.source_desks, cut_rule, style, rooms=edition.desk_rooms
+        )
+        for item in edition.pool
     }
     membership = {item_id: match[0] for item_id, match in matches.items()}
     # Only principals reach the selector: one score and one print for each story. The

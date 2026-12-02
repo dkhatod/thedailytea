@@ -8,14 +8,16 @@ from app.curated.styles import load_style
 from tests.test_curated_editor import facts
 
 
-# `medium_max_minutes` is inclusive: a 15-minute article is a medium, a 16-minute one is long.
+# `medium_max_minutes` is inclusive: a 15-minute article is a medium, a 16-minute one is long —
+# but only in a paper whose reader asked for the Long reads desk (ruling D131: it is opt-in).
 @pytest.mark.parametrize(
     ("kind", "minutes", "expected", "code"),
     [
         ("video", 5, "youtube", "desk.kind"),
         ("episode", 5, "watching", "desk.kind"),
         ("event", 5, "local", "desk.kind"),
-        ("article", 16, "long_reads", "desk.length"),
+        ("article", 16, "news", "desk.kind"),
+        ("article", 55, "news", "desk.kind"),
         ("article", 15, "news", "desk.kind"),
         ("article", 14, "news", "desk.kind"),
         ("podcast", 5, "listening", "desk.kind"),
@@ -34,6 +36,23 @@ def test_fact_rules(kind: str, minutes: int, expected: str, code: str) -> None:
     desk, reason = desk_for(item, {}, HOUSE_RULE, load_style())
     assert desk == expected
     assert reason.code == code
+
+
+def test_an_opt_in_desk_claims_nothing_until_the_reader_opens_it() -> None:
+    """A 16-minute article is a long read only in a paper that asked for Long reads."""
+    item = facts(kind="article", minutes=16)
+    style = load_style()
+    assert desk_for(item, {}, HOUSE_RULE, style)[0] == "news"
+    desk, reason = desk_for(item, {}, HOUSE_RULE, style, rooms={"long_reads": "usual"})
+    assert (desk, reason.code) == ("long_reads", "desk.length")
+
+
+def test_a_stated_opt_in_desk_is_not_opened_by_the_source_mapping() -> None:
+    """A source routed to a closed desk falls through, exactly like an unknown desk."""
+    item = facts(kind="article", minutes=16)
+    desk, reason = desk_for(item, {"src1": "long_reads"}, HOUSE_RULE, load_style())
+    assert (desk, reason.code) == ("news", "desk.fallback")
+    assert reason.params["stated"] == "long_reads"
 
 
 def test_stated_desk_wins_and_unknown_falls_back() -> None:
