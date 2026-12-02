@@ -117,8 +117,17 @@ def test_the_three_real_hero_pictures_are_refused_in_built_facts() -> None:
 
 
 def test_a_real_photograph_stays_a_work_of_art() -> None:
-    """The name families must not swallow a real picture from the same publisher."""
-    assert refusal_of(build_facts(_stored(PHOTO))) is None
+    """The name families must not swallow a real picture from the same publisher.
+
+    Restated at gate 23. The case read `refusal_of(…) is None`, and that is not what it is
+    about: ADR-0094 amendment 02 §2 gives a picture that holds no number the same
+    `missing_file` code a gone file gets, and this payload carries no manufactured
+    measurement. What the name families must never do is convict this address of
+    `source_chrome` — that is the fact this case guards, and the suite asserts it now.
+    """
+    refusal = refusal_of(build_facts(_stored(PHOTO)))
+    assert refusal != "source_chrome", "a photograph's own address is not page chrome"
+    assert refusal == "missing_file", "nobody decoded it yet, so it holds no number"
 
 
 def test_a_refused_picture_cannot_dominate_even_when_it_is_large() -> None:
