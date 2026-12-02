@@ -68,6 +68,13 @@ from .chrome_pictures import (
 )
 from .clean import readable
 
+# The crop law (BRIEF-SC1): one module, one responsibility. Its box is `safe_crop`, so a caller
+# that has always imported `facts.pictures.safe_crop` keeps its path and its answer.
+from .picture_crop import Crop as Crop
+from .picture_crop import crop_of as crop_of
+from .picture_crop import safe_crop as safe_crop
+from .picture_crop import subject_trust as subject_trust
+
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
 
@@ -555,37 +562,6 @@ def _unit(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return min(1.0, max(0.0, float(value)))
-
-
-def safe_crop(picture: Picture, aspect: float) -> tuple[float, float, float, float]:
-    """The crop box of a target aspect that keeps a picture's subject: `(x0, y0, x1, y1)`.
-
-    Fractions of the frame, so the answer is the same whatever the file's size. The box is
-    the largest of the target shape that fits, slid as far towards the subject as the frame
-    allows without leaving it — and never placed where it would cut the subject out. A
-    picture that states no focus is cropped about its centre: nothing here invents a
-    subject, and a centred crop is the honest default.
-    """
-    capacity = of(picture).capacity
-    focus = capacity.focus or (0.5, 0.5)
-    wide = capacity.px_w or 1
-    tall = capacity.px_h or 1
-    frame_aspect = wide / tall if tall else 1.0
-    if aspect <= 0 or frame_aspect <= 0:
-        return (0.0, 0.0, 1.0, 1.0)
-    if aspect >= frame_aspect:
-        # A wider box: full width, a band of the height.
-        height = frame_aspect / aspect
-        y0 = _edge(focus[1] - height / 2, height)
-        return (0.0, y0, 1.0, y0 + height)
-    width = aspect / frame_aspect
-    x0 = _edge(focus[0] - width / 2, width)
-    return (x0, 0.0, x0 + width, 1.0)
-
-
-def _edge(start: float, size: float) -> float:
-    """A box's start, slid inside the frame rather than through its edge."""
-    return min(max(0.0, start), max(0.0, 1.0 - size))
 
 
 def lead_picture(payload: Any) -> Picture | None:

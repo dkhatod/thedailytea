@@ -161,3 +161,13 @@ def test_a_real_watching_day_states_every_picture_scale_and_passes() -> None:
         for row in check(composed, editorial, facts, style)
         if row.code.startswith("fit.picture")
     ] == []
+
+
+def test_a_whole_fit_states_the_factor_that_fits_inside_the_box() -> None:
+    """`whole` is SC1's fit-whole outcome (BRIEF-SC1, ADR-0116's `wide`): the picture is fitted
+    inside the box and the paper bands are not picture, so the factor is the smaller of the two."""
+    from app.curated.contracts.picture_scale import scale_of
+
+    assert scale_of((400, 200), (800, 800), "cover") == 0.5
+    assert scale_of((400, 200), (800, 800), "whole") == 0.25
+    assert scale_of((400, 400), (800, 400), "whole") == 0.5

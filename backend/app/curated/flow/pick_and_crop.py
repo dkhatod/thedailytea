@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import frame_share, visible_share
 
@@ -102,10 +103,18 @@ def union_box(picture: Picture) -> tuple[float, float, float, float] | None:
 
 
 def _focal(picture: Picture) -> tuple[float, float]:
-    """The crop's centre: the subject union's middle, else the measured focus, else centre."""
-    union = union_box(picture)
-    if union is not None:
-        return ((union[0] + union[2]) / 2, (union[1] + union[3]) / 2)
+    """The crop's centre: the subject union's middle, else the measured focus, else centre.
+
+    A subject the crop law cannot trust is not followed (`facts.picture_crop.subject_trust`): a
+    screenshot's text line, a logotype's glyph or a game frame's HUD is not a figure, and zooming
+    the reader's cover crop onto it is how a frame with nothing in the middle is chosen. Untrusted
+    reads the measured focus — the frame's centre of detail — and a picture that states none
+    centres.
+    """
+    if subject_trust(picture).trusted:
+        union = union_box(picture)
+        if union is not None:
+            return ((union[0] + union[2]) / 2, (union[1] + union[3]) / 2)
     focus = of(picture).capacity.focus
     return focus if focus is not None else (0.5, 0.5)
 

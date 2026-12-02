@@ -70,12 +70,19 @@ def test_a_crop_that_cuts_the_subject_states_the_reason_and_the_share() -> None:
     assert 0.5 < kept < 1.0, "the band keeps the middle of the figure and cuts both ends"
 
 
-def test_a_crop_that_misses_the_subject_entirely_states_zero() -> None:
-    # The figure sits at the bottom of the frame; the crop takes the top band.
+def test_the_crop_follows_the_subject_and_not_the_focus() -> None:
+    """The figure sits at the bottom of the frame and the focus at the top. The law at base
+    followed the focus and missed the figure entirely (`kept 0.0`); it now follows the figure,
+    so a plate of that shape states nothing."""
     plate = picture([0.3, 0.8, 0.7, 1.0], focus=(0.5, 0.05), width=1200, height=800)
-    reason = subject_absent(plate, aspect=16 / 4)
-    assert reason is not None
-    assert reason.params["kept"] == 0.0
+    assert subject_absent(plate, aspect=16 / 4) is None
+
+
+def test_a_subject_the_crop_cannot_trust_states_no_reason() -> None:
+    """A speck (0.4 % of the frame) is not a figure the crop follows, so it cannot be lost: a
+    fact about a measure the law does not trust is not a fact (BRIEF-SC1 §3)."""
+    speck = picture([0.48, 0.48, 0.52, 0.52], focus=None, width=1200, height=800)
+    assert subject_absent(speck, aspect=16 / 9) is None
 
 
 def test_the_tolerance_cannot_do_the_work() -> None:

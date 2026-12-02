@@ -19,8 +19,11 @@ from pydantic import Field, model_validator
 from .common import CuratedModel, Px, Reason
 
 #: How the picture fills the box it was given. `cover` is the reader's current
-#: `object-fit`; `width` and `height` are the round-7 sky's background-size modes.
-PictureFit = Literal["cover", "width", "height"]
+#: `object-fit`; `width` and `height` are the round-7 sky's background-size modes; `whole`
+#: fits the picture inside the box and letterboxes it on the paper — the outcome
+#: `facts.picture_crop` states as `fit="whole"` when no crop of the aspect keeps the
+#: picture's words (BRIEF-SC1; ADR-0116's `wide` shot). No renderer draws `whole` yet.
+PictureFit = Literal["cover", "width", "height", "whole"]
 
 #: What the picture is for. A detail is read as a photograph; a ground is architecture.
 PictureRole = Literal["detail", "ground"]
@@ -129,13 +132,20 @@ def stated(
 
 
 def scale_of(drawn: tuple[int, int], native: tuple[int, int], fit: PictureFit = "cover") -> float:
-    """Drawn px ÷ native px, by the mode the plan states (round-7's own formula)."""
+    """Drawn px ÷ native px, by the mode the plan states (round-7's own formula).
+
+    `cover` fills the box from the picture's edges, so the factor is the larger of the two;
+    `whole` fits the picture inside the box, so it is the smaller — the box's paper bands are not
+    the picture and no pixel is stretched into them.
+    """
     width, height = drawn
     native_w, native_h = native
     if fit == "width":
         return width / native_w
     if fit == "height":
         return height / native_h
+    if fit == "whole":
+        return min(width / native_w, height / native_h)
     return max(width / native_w, height / native_h)
 
 
@@ -155,7 +165,9 @@ def fit_width(
         return 0
     native_w, native_h = native
     ceiling = native_w if fit == "width" else native_h / shrink
-    if fit == "cover":
+    if fit in ("cover", "whole"):
+        # Both need the picture's own pixels to hold the box in both directions; they differ in
+        # which edge the picture meets, not in the size it may draw at.
         ceiling = min(native_w, native_h / shrink)
     drawn = min(width, int(limit * ceiling))
     while drawn > 1 and scale_of((drawn, round(drawn * shrink)), native, fit) > limit:

@@ -106,6 +106,27 @@ record supplies the facts. The shape states the rule and its reason.
 - Never crop a picture through its subject. Never generate pixels on journalism
   (`art-direction.md` §5 and §8).
 
+## 6a. The crop law (SC1)
+
+`facts.picture_crop.crop_of(picture, aspect)` is the box a plate draws, and the fact that chose it.
+`safe_crop(picture, aspect)` is that box alone, for a caller that owns its fit.
+
+| field | what it states |
+|---|---|
+| `box` | `(x0, y0, x1, y1)` in frame shares: the largest box of the plate's aspect that keeps the subject whole when the subject can be trusted, then the picture's *mattering* lettering, then sits nearest the subject's middle (or, untrusted, the measured focus). |
+| `reason` | `{kind: facts, code: crop.subject | crop.subject_untrusted | crop.fit_whole, params}`. `crop.subject` carries `kept` and `words_kept`; `crop.subject_untrusted` carries `why` and `words_kept`; `crop.fit_whole` carries `why`. |
+| `fit` | `cover` crops the picture to the box; `whole` fits the picture inside it, letterboxed on the paper. `fit="whole"` is the one outcome where the box is the whole frame. |
+
+`subject_trust(picture)` states whether the crop may follow the subject at all, and the fact that
+says not: `kind` (a screenshot or an identity mark's address), `no_subject`, `speck` (the subject's
+box is under 4 % of the frame), or `words` (mattering lettering covers 10 % or more: the picture is
+its words). The numbers are one row, `contracts/picture_crop_rules.py::PictureCropRules`, measured
+on 26 real pictures of the four nights (`harness-local/agent-workflow/evidence/crops/`); a caller
+passes its own row to change them. *Mattering* lettering is a box of 2 % of the frame or more: the
+detector states a box on 56 % of pictures, and 2 % is the floor that separates words from scene
+lettering. A subject the law cannot trust states no `plate.subject_absent`: the crop was never
+following it.
+
 ## 7. The poster's facts (build 9)
 
 The poster rung (B1) needs four facts beyond the first six. They are additive; an older stored
