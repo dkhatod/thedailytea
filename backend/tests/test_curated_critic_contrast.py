@@ -120,6 +120,30 @@ def test_text_contrast_reads_the_muted_slot_the_plan_states() -> None:
     assert contrast.text_contrast(world_of([page(1, [body])], palette=fixed).context) == []
 
 
+def test_text_contrast_measures_the_pages_own_quiet_ink_not_the_editions() -> None:
+    """A page in a department's Look prints that Look's mute; the edition's would pass it.
+
+    The law's number (art-direction §2, 4.5:1) is about the colour a reader sees. G39: a page
+    whose own `soft` is the 62 % mix (4.34:1) was measured against the edition's 68 % mute
+    (5.26:1) and passed, because this rule read the plan's palette (found 2 December).
+    """
+    body = text(LEFT, TOP, tone="soft")
+    # The edition prints the readable mute; this page prints 62 % of its ink.
+    world = world_of(
+        [page(1, [body]).model_copy(update={"palette": palette_of(paper=CREAM, soft="#6d706a")})],
+        palette=palette_of(paper=CREAM, ink=INK, soft="#60635e"),
+    )
+    rows = contrast.text_contrast(world.context)
+    assert [row.code for row in rows] == ["text_contrast.below_floor"]
+    assert rows[0].params["fg"] == "#6d706a"
+
+    honest = world_of(
+        [page(1, [body]).model_copy(update={"palette": palette_of(paper=CREAM, soft="#60635e")})],
+        palette=palette_of(paper=CREAM, ink=INK, soft="#60635e"),
+    )
+    assert contrast.text_contrast(honest.context) == []
+
+
 def test_text_contrast_reads_the_stock_mute_on_a_stocked_page() -> None:
     """A cover credit is muted from the stock's chalk, so the plan states `muted_stock`."""
     credit = text(LEFT, TOP, role="credit", tone="soft")

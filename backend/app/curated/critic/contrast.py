@@ -80,10 +80,16 @@ def _look_paper(look: Look, style: Style) -> str:
 
 
 def text_contrast(ctx: Context) -> list[RuleRow]:
-    """Every text primitive under its floor on the ground it prints on."""
-    palette = ctx.plan.palette
+    """Every text primitive under its floor on the ground it prints on.
+
+    The palette is the *page's*: a department prints its own Look and a page that took its
+    article's accent prints that ink, so the edition's slots would measure a colour the reader
+    never draws. G39's quiet ink was passed this way: a page's own 62 % mute at 4.34:1 was
+    measured against the edition's 68 % mute at 5.26:1 (found 2 December).
+    """
     rows: list[RuleRow] = []
     for page in ctx.plan.pages:
+        palette = page.palette or ctx.plan.palette
         background = palette.stock if page.stock else palette.paper
         for primitive in page.primitives:
             if primitive.type not in TEXT_TYPES:
