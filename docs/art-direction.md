@@ -294,6 +294,11 @@ NOT, and the owner's mark wins.
 | Movements | the edition plan's order and stock per section | `movements` (`critic/art/movements.py`), `rhythm.density_alternates` |
 | Picture earns its size | picture facts and kind; per-kind floors; fit scoring across candidates | the picture floor rows, `stills`, `hidden` (`critic/art/subject.py`) |
 | The page is a structure | shape regions on the one grid | `ma` (`critic/art/ma.py`), `dominant`, column foot |
+| The picture lends its accent | two tones per picture and one accent resolver (ADR-0113) | `accent.*` reasons, the folio states the source |
+| A treatment is earned | treatments as style rows over picture facts (ADR-0113) | the chosen treatment's reason |
+| Pages differ | a shape signature per page (ADR-0113) | `rhythm.repeat` |
+| A night chooses its form | candidate forms per count band (ADR-0114) | `form.chosen`, `form.needs_unmet`, `form.recent` |
+| A crop is a shot | the shot list a picture offers (ADR-0116) | `crop.subject`, `crop.subject_untrusted`, `crop.fit_whole` |
 
 Every check above is one rule in `backend/app/curated/critic/art/`, run by the critic and
 stated as a structured reason. Its limits are style rows (`contracts/art.py`,

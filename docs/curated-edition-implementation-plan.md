@@ -1,12 +1,35 @@
 # The curated edition: implementation plan
 
-**Status:** draft for the owner's review, November 2026 (TASK-DK0363; revised for step 0 in
-TASK-DK0366). Not an ADR. No code exists for it. The design is `docs/curated-edition-design.md`. The pages are specified in
+**Status:** accepted direction; §0 is current (1 December 2026). §1–§10 are the November plan (TASK-DK0363,
+TASK-DK0366) and are kept as its record; where they disagree with §0, an accepted ADR or `art-direction.md`, those win. Not an ADR. The design is `docs/curated-edition-design.md`. The pages are specified in
 `docs/curated-edition-page-kit.md`. The target is `docs/mockups/curated-edition/magazine.html`.
 
 **How to read the marks.** *(decided)* is the owner's decision. *(proposed)* is this plan's
 recommendation and is open to change. *(to verify)* depends on a fact about the code that
 has not been confirmed yet.
+
+## 0. The Edition 1 milestone (owner, 1 December 2026)
+
+Edition 1 is the first edition the paper prints with every section present and correct. Some
+sections are plain. It is done when all of these hold:
+
+| Gate | What must be true | Where it is decided |
+|---|---|---|
+| Sections | Cover, contents, News, Anime, YouTube, the Local agenda, Long reads, More and the colophon print on every real night with no refusal. | this section |
+| News | A calm read: pictures where the author placed them, the opener bleed, a modest pull quote in the flow, the article's accent drawn in ink, an end mark; neighbouring pages differ in shape. | `art-direction.md` §9, ADR-0113 |
+| Anime | The diptych prints at PRINT on paper and on the phone. | ADR-0114 (later forms) |
+| Pictures | A crop keeps a trusted subject or prints the picture whole; it never cuts burned-in words. | ADR-0116 |
+| Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
+| Cover | No hole at the foot. | ADR-0115 |
+| Tests | 0 failing tests, slow tests included. | `testing-and-deployment.md` |
+| Nightly | The 05:30 edition composes with the current engine. | — |
+| Finish line | Three real mornings that the owner marks PRINT with no hand-tuning. | — |
+
+After Edition 1, in order: an anime art source keyed by the AniList id (logos, transparent character
+art, key art, episode stills), a model bake-off on the paper's own pictures, the Anime form family
+(ADR-0114), the shot list and the upscaler for every desk (ADR-0116), YouTube's lead frame as
+material, the News loupe, pair, strip and duotone, reading the words in a picture, then the timeline,
+the photo essay, the thread, the mosaic and the collage cover. The work is tracked as harness tasks.
 
 ## 1. The problem, stated plainly
 

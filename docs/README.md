@@ -18,9 +18,9 @@ product is being rebuilt on a new engine. These files define it.
 |---|---|
 | [`curated-edition-design.md`](curated-edition-design.md) | The new direction, part one: the feel, the shape of an edition, the reader's choices, how the engine selects. §13 states the decisions. |
 | [`curated-edition-page-kit.md`](curated-edition-page-kit.md) | The page kit the new direction builds to: the page, its parts, its rules. |
-| [`curated-edition-implementation-plan.md`](curated-edition-implementation-plan.md) | The draft plan to build it: five shaping decisions, the steps, the proofs, the risks. |
-| [`adr/0088-amendment-10-the-edited-paper.md`](adr/0088-amendment-10-the-edited-paper.md) | The edited-paper rules (proposed): one ledger for every number, the front and the back, scored breaks, stories, form, covers, desk fronts. |
-| [`art-direction.md`](art-direction.md) | The one direction every page follows (proposed): the house hand and the material's voice, colour lineage, the signature numeral, the edition in movements, and the checks for each. |
+| [`curated-edition-implementation-plan.md`](curated-edition-implementation-plan.md) | The plan to build it. §0 states the Edition 1 milestone and its gates; the later sections are the original shaping decisions and steps. |
+| [`adr/0088-amendment-10-the-edited-paper.md`](adr/0088-amendment-10-the-edited-paper.md) | The edited-paper rules (accepted): one ledger for every number, the front and the back, scored breaks, stories, form, covers, desk fronts. |
+| [`art-direction.md`](art-direction.md) | The one direction every page follows (approved): the house hand and the material's voice, colour lineage, the signature numeral, the edition in movements, and the checks for each. |
 | [`style-authoring.md`](style-authoring.md) | The guide for the person who adds a section, a subsection, a cover family or a bid term: four worked examples, the error each mistake prints, and the command to see the paper. |
 | [`mockups/curated-edition/README.md`](mockups/curated-edition/README.md) | The browser mockups that test the look and the page structure. **`mixed.html` is the visual target.** |
 | [`mockups/curated-edition/references/README.md`](mockups/curated-edition/references/README.md) | The owner-approved reference pages per section (anime r7, the two-show page, News Board A, More r3): what to keep and what to beat. |
@@ -69,10 +69,24 @@ or from a colour its words name. The bold Anime page, the timeline, the photo es
 the mosaic and the collage cover come after Edition 1. The scope until the finish line is the
 design's §13 sections "The engine direction (29 November 2026)" and "The reading and watching
 direction (30 November 2026)". The engine's decisions are
-ADR-0088 and its amendments (`adr/0088-amendment-*.md`; the newest drafts are proposed until
-a human merges them with their code), ADR-0100 (sections are records), ADR-0107 (one token
-sheet is the house style) and `extension-seams.md` (the reserved seams). When one of these
+ADR-0088 and its amendments (`adr/0088-amendment-*.md`; all accepted by the owner on 1 December 2026), ADR-0100 (sections are records), ADR-0107 (one token
+sheet is the house style), ADR-0113 (a picture's colour, its treatment and a page's rhythm are shared
+foundations), ADR-0114 (a count band holds several forms), ADR-0115 (the front matter has one author),
+ADR-0116 (a crop is a shot the picture offers) and `extension-seams.md` (the reserved seams). When one of these
 and an older document disagree, these win.
+
+**Where the build stands (1 December 2026, night).** Landed since the afternoon: clean article text
+(a page's "Read the full story" pointer is cut, a caption's credit is split from its words), picture
+kinds (story, head shot, icon, logo, screenshot, illustration), a subject and lettering stated for
+the pictures of the four real nights, a plate that states when its crop loses its subject, the shared
+picture foundations of ADR-0113 (two tones per picture, one accent resolver, treatments as style rows,
+a shape signature per page and the `rhythm.repeat` finding), the page accent named in the folio, the
+Anime diptych at PRINT on paper (the hero-and-second shape is withdrawn until ADR-0114 brings it back as
+a candidate), and the Local agenda page for events. The nightly edition now composes with the current
+engine. In progress for Edition 1: the accent drawn in ink and the News read, crops that keep a trusted
+subject or print the picture whole, the Anime page on the phone and the cover's foot, then every
+failing test at zero (slow tests included). After Edition 1: the Anime form family, the shot list,
+an anime art source keyed by the AniList id, a model bake-off, and reading the words in a picture.
 
 ## Read in this order
 
