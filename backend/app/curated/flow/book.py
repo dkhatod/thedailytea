@@ -305,6 +305,12 @@ def _with_colophon(
         findings=composed.findings,
         accents=accents,
         inks=inks,
+        desk_pages=tuple(
+            (desk_id, sum(1 for page in composed.pages if page.desk == desk_id))
+            for desk_id in (desk.desk_id for desk in plan.desks)
+        ),
+        ink=str(composed.palette.ink) if composed.palette is not None else "",
+        paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
         more_page=last,
         first=last + 1 + len(closing),

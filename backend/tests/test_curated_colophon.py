@@ -474,9 +474,9 @@ def test_the_colophon_states_each_page_s_ink_and_the_numbers_it_can_read() -> No
     rows = [(row.label, row.value) for row in record.accents]
     assert rows == [("p7", "blue — the article's own pictures")], rows
     assert [one.page_n for one in record.inks] == [1, 7], record.inks
-    assert record.stats[0].label == "8", record.stats
-    labels = [row.label for row in record.stats]
-    assert any(one.isdigit() for one in labels), labels
+    figures = [stat.figure for stat in record.stats]
+    assert figures[0] == "8", figures
+    assert all(stat.caption for stat in record.stats), "a figure without words is a riddle"
 
 
 def test_the_first_colophon_page_carries_the_ink_bar_across_its_content_width() -> None:
@@ -484,12 +484,14 @@ def test_the_first_colophon_page_carries_the_ink_bar_across_its_content_width() 
     plan = _compose("a4")
     frame = FRAMES["a4"]
     first = next(page for page in plan.pages if page.section == "colophon")
-    bar = [
+    pictures = [
         primitive
         for primitive in first.primitives
         if primitive.type == "picture" and str(primitive.src or "").startswith("data:image/svg")
     ]
-    assert len(bar) == 1, "one bar, never a segment per frame"
-    assert bar[0].x_px >= frame.margin_left_px
-    assert bar[0].w_px == frame.content_px
-    assert bar[0].y_px == frame.margin_top_px
+    assert len(pictures) == 2, "the inks and the desk chart: two pictures, never a segment each"
+    bar, chart = pictures
+    assert bar.x_px >= frame.margin_left_px and bar.w_px == frame.content_px
+    assert bar.y_px == frame.margin_top_px
+    assert chart.y_px > bar.y_px, "the chart sits under the strip, never through the title"
+    assert "Pages by desk" in str(chart.alt), chart.alt

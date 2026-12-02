@@ -100,6 +100,8 @@
     "colophon.stat.pictures": "pictures, every one measured",
     "colophon.stat.pictures.unmeasured": "pictures, {measured} of them measured",
     "colophon.stat.more": "stories kept for More",
+    "colophon.stat.none": "\u2014",
+    "colophon.chart.desks": "Pages by desk",
     "colophon.ink.house": "the house ink, on every other page",
     "colophon.colours": "Every page's colour",
     "colophon.accent.from_pictures": "the article's own pictures",

@@ -227,12 +227,13 @@ def spill_sentences(findings: list[dict[str, Any]], words: dict[str, Any]) -> li
 
 
 def _picture_name(row: Any) -> str:
-    """A missing picture in the reader's words: its story's title and desk, else its id."""
+    """A missing picture in the reader's words: the name the nightly stated, else its own."""
     if isinstance(row, Mapping):
+        stated = str(row.get("name") or "").strip()
+        if stated:
+            return stated
         title = str(row.get("title") or "").strip()
-        desk = str(row.get("desk") or "").strip()
-        name = f"{title} ({desk.title()})" if title and desk else title
-        return name or str(row.get("item") or "a picture")
+        return title or str(row.get("item") or "a picture")
     return str(row)
 
 
@@ -538,7 +539,7 @@ def build(
                 prior_label if before else "",
                 morning,
                 f"{date.fromisoformat(morning):%d %b}",
-                marks,
+                picture_marks,
             )
         )
 

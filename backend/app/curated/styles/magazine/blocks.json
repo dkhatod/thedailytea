@@ -3508,6 +3508,105 @@
         }
       ]
     },
+    "colophon-stats": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "gap_px": 24,
+              "children": [
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "colophon-figure",
+                      "text": "{stat.one.figure}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "colophon-caption",
+                      "text": "{stat.one.caption}"
+                    }
+                  ]
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "colophon-figure",
+                      "text": "{stat.two.figure}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "colophon-caption",
+                      "text": "{stat.two.caption}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "gap_px": 24,
+              "children": [
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "colophon-figure",
+                      "text": "{stat.three.figure}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "colophon-caption",
+                      "text": "{stat.three.caption}"
+                    }
+                  ]
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "colophon-figure",
+                      "text": "{stat.four.figure}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "colophon-caption",
+                      "text": "{stat.four.caption}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              },
+              "tone": "hair"
+            }
+          ]
+        }
+      ]
+    },
     "colophon-lede": {
       "needs": [],
       "primitives": [

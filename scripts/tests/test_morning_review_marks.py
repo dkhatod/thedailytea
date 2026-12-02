@@ -32,7 +32,8 @@ def _missing() -> dict:
             {
                 "item": "28e5d302-d07f-4e1f-b965-d50223ecf4c6",
                 "title": "The real reason your taste matters",
-                "desk": "news",
+                "desk": "long_reads",
+                "name": "The real reason your taste matters (Long reads)",
                 "cause": "http-404",
             }
         ]
@@ -52,7 +53,7 @@ def test_the_mark_names_the_story_and_its_desk_and_stays_out_of_the_disclosure()
 
     assert marks, "the spread carries its own warning"
     names, sentence = marks
-    assert names == "p2 The real reason your taste matters (News) · http-404", names
+    assert names == "p2 The real reason your taste matters (Long reads) · http-404", names
     assert "Do not judge its art." in sentence
     assert all(heading != "Picture missing" for heading, _ in rows), rows
     assert all("28e5d302" not in text for _, text in rows), "no uuid reaches the disclosure"

@@ -357,7 +357,13 @@ def warm_summary(cache: Path) -> dict[str, Any]:
 
 
 def _day_names(corpus: Path, day: str) -> dict[str, tuple[str, str]]:
-    """Each item's (title, desk) that day: a missing picture is named in the words it prints."""
+    """Each item's (title, desk) that day: a missing picture is named in the words it prints.
+
+    The title is the corpus item's; the desk is the editor's own statement
+    (`bundle["editorial"]["desks"]`), never the page's shape word — a page that continues an
+    article states `section: article`, and "The real reason (article)" names the layout, not
+    the desk (NX2).
+    """
     path = corpus / f"{day}.json"
     if not path.is_file():
         return {}
@@ -371,11 +377,61 @@ def _day_names(corpus: Path, day: str) -> dict[str, tuple[str, str]]:
             continue
         item_id = str(item.get("item_id") or "")
         if item_id:
-            names[item_id] = (
-                str(item.get("title") or "").strip(),
-                str(item.get("desk") or item.get("section") or "").strip(),
-            )
+            names[item_id] = (str(item.get("title") or "").strip(), "")
     return names
+
+
+def _readable(title: str, desk: str, item: str) -> str:
+    """One missing picture's name: its story's title and desk, or the id the plan states.
+
+    One writer for the words: the morning's sentence and the spread's mark both print this.
+    """
+    if title:
+        return f"{title} ({desk.replace('_', ' ').capitalize()})" if desk else title
+    if item not in ("?", ""):
+        return item
+    return "a picture the plan does not name"
+
+
+def _desk_of(reel_dir: Path, day: str) -> dict[str, str]:
+    """Every item id the editor placed under a desk, by the desk's own id."""
+    bundle = reel_dir / f"{day}.json"
+    if not bundle.is_file():
+        return {}
+    try:
+        document = json.loads(bundle.read_text())
+    except (OSError, ValueError):
+        return {}
+    editorial = document.get("editorial") or {}
+    desks: dict[str, str] = {}
+    for desk in editorial.get("desks") or ():
+        if not isinstance(desk, dict):
+            continue
+        desk_id = str(desk.get("desk_id") or "")
+        for item_id in desk.get("item_ids") or ():
+            desks[str(item_id)] = desk_id
+    return desks
+
+
+def _series_names(corpus: Path, day: str) -> dict[str, str]:
+    """A show's own title by its source series id, for an entry id that names no item."""
+    path = corpus / f"{day}.json"
+    if not path.is_file():
+        return {}
+    try:
+        document = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    titles: dict[str, str] = {}
+    for item in document.get("items") or ():
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").split("?")[0]
+        for part in url.split("/"):
+            if part.isdigit():
+                titles[f"anilist:{part}"] = str(item.get("title") or "").strip()
+                break
+    return titles
 
 
 def printed_pictures(
@@ -400,18 +456,19 @@ def printed_pictures(
     cached = {path.stem for path in cache.iterdir() if path.is_file()} if cache.is_dir() else set()
     causes = _warm_causes(cache)
     draws = 0
-    names: dict[str, tuple[str, str]] = {}
     pages: dict[str, list[dict[str, str]]] = {}
     named: list[str] = []
     for day in days:
-        names.update(_day_names(corpus or NIGHTLY, day))
+        day_names = _day_names(corpus or NIGHTLY, day)
+        desks = _desk_of(reel_dir, day)
+        series = _series_names(corpus or NIGHTLY, day)
         for frame in ("a4", "phone"):
             plan_path = reel_dir / f"{day}-{frame}.json"
             if not plan_path.is_file():
                 continue
             plan = json.loads(plan_path.read_text())
             for page in plan.get("pages") or ():
-                desk = str(page.get("desk") or page.get("section") or "").strip()
+                desk = str(page.get("desk") or "").strip()
                 for primitive in _picture_sources(page.get("primitives") or []):
                     src = str(primitive.get("src") or "")
                     draws += 1
@@ -419,11 +476,15 @@ def printed_pictures(
                     if digest in cached:
                         continue
                     item = str(primitive.get("picture_item_id") or primitive.get("item_id") or "?")
-                    title, item_desk = names.get(item, ("", ""))
+                    title, _ = day_names.get(item, ("", ""))
+                    if not title:
+                        title = series.get(":".join(item.split(":")[:2]), "")
+                    item_desk = desks.get(item, "")
                     row = {
                         "item": item,
                         "title": title,
                         "desk": item_desk or desk,
+                        "name": _readable(title, item_desk or desk, item),
                         "cause": causes.get(digest[:16], "not-warmed"),
                     }
                     key = f"{frame}:{page.get('n')}"
@@ -437,10 +498,7 @@ def printed_pictures(
     labels: dict[str, str] = {}
     for rows in pages.values():
         for one in rows:
-            labels.setdefault(
-                one["item"],
-                f"{one['title']} ({one['desk']})" if one["title"] else one["item"],
-            )
+            labels.setdefault(one["item"], one["name"])
     ordered = [labels.get(item, item) for item in named]
     return {
         "draws": draws,
