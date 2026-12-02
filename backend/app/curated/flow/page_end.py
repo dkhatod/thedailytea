@@ -207,19 +207,25 @@ def fill_last_page(
                 principal=f"band:{story}",
                 type_scale=type_scale,  # type: ignore[arg-type]
             )
-            # Bottom-anchored: the band sits on the page's foot, never floating under the text
-            # with a hole beneath it (owner, D166/D174). Its hairline and kicker open it.
-            probe, measured = item_primitives(band, frame.margin_left_px, 0, width)
-            label = band_label(style, len(pool))
-            label_px = 24
-            block = measured + label_px + 10
-            band_top = foot - 18 - block
-            ceiling = top + int(foot * shape.band_max_share)
-            if band_top >= top + 8 and block <= hole and band_top + measured <= ceiling:
-                primitives.extend(_label_parts(style, label, frame.margin_left_px, band_top, width))
-                cell, _ = item_primitives(band, frame.margin_left_px, band_top + label_px, width)
-                primitives.extend(cell)
-                taken.update(pool)
+            # Bottom-anchored: build the block where the hole starts, then slide it down on the
+            # page's own foot, measured from the primitives actually drawn (owner, D166/D174).
+            label = band_label(style, min(len(pool), _band_grid(style).columns))
+            block_parts = _label_parts(style, label, frame.margin_left_px, top + 8, width)
+            cells, _ = item_primitives(band, frame.margin_left_px, top + 8 + 24, width)
+            block_parts.extend(cells)
+            if block_parts:
+                bottom = max(part.y_px + part.h_px for part in block_parts)
+                raised = min(part.y_px for part in block_parts)
+                height = bottom - raised
+                slide = max(0, (foot - 18) - bottom)
+                if raised + slide >= top + 8 and height <= min(
+                    hole, int(foot * shape.band_max_share)
+                ):
+                    primitives.extend(
+                        part.model_copy(update={"y_px": part.y_px + slide, "h_px": part.h_px})
+                        for part in block_parts
+                    )
+                    taken.update(pool)
         pages.append(page.model_copy(update={"primitives": primitives}))
     return paper.model_copy(update={"pages": pages})
 
@@ -248,7 +254,7 @@ def _label_parts(style: Style, text: str, x_px: int, y_px: int, width: int) -> l
         Primitive(
             type="rule",
             role="rule",
-            tone="hair",
+            tone="soft",
             x_px=x_px,
             y_px=y_px,
             w_px=width,
