@@ -108,6 +108,8 @@ to Spotify. No claim that unmerged stack code exists on spotify-connect.
 | verify-docs is red from inherited scrub findings | `make verify-docs` at main and tip | same 7 `/home/post/` findings at both refs | Findings about real personal data |
 | ADR-0111 is claimed by two branches | `git ls-tree -r --name-only <ref> docs/adr/` | spotify: 0111-connected-accounts; lane/news-n2: 0111-columns-are-data | Merge order and final number |
 | Local dev DB is upgraded to the stack head | `psql -d dailytea -Atc 'select version_num from alembic_version'` | 000000000002 → 000000000022; two new tables | App startup with your real `SECRETS_KEY` |
+| Final gates pass on the integrated tip | `make verify-fast`; `make verify-docs` | both exit 0 | OpenAPI drift and Docker boot still run in CI |
+| DB and browser suites pass | slow pytest on a fresh head-0022 DB; `npm run test:unit -- --run`; two Playwright files | 621 slow passed; 1460 Vitest passed; 20 e2e passed | No real Spotify account; no full Playwright suite |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -123,18 +125,16 @@ to Spotify. No claim that unmerged stack code exists on spotify-connect.
 -->
 
 ## Blockers
-- `make verify-fast` and `make verify-docs` fail on debt inherited from
-  origin/main; the stack does not introduce those breaches but raises 17
-  recorded budgets, two of which erase inherited failures without a code fix.
-- ADR-0111 collides with an accepted ADR-0111 on another open branch.
-- Owner must decide the final local DB layout: `dailytea_test` remains at 024.
+- Ratchet reversals are in flight on lane/spotify-ratchet-cleanup; final gates
+  are green with the restored budgets not yet merged.
+- No push was made; the four PR branches are ahead of their remotes locally.
+- `dailytea_test` remains at 024; a fresh disposable DB was used for proof.
 
 ## Terminal Status
-- **Current state:** review complete; PR comments delivered to the owner.
-  No code, branch or PR was changed. `dailytea` upgraded 002→022 with a dump
-  backup; `dailytea_test` untouched.
-- **Next action:** owner resolves the ADR number, budget ratchets and inherited
-  gates before merging the stack.
+- **Current state:** all review findings fixed locally; PR comments delivered;
+  gates green on the integrated tip; nothing pushed.
+- **Next action:** finish ratchet reversals, re-run gates if files change, then
+  hand the local commits to the owner for push.
 - **PR:** #112-#115
 - **Merge commit:** none
 
