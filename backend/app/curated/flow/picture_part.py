@@ -1,0 +1,120 @@
+"""A block's picture part: its box, its scale, and whether it prints whole (SC1b/3).
+
+One responsibility, split out of `flow/blocks.py` when the whole-fit wire pushed that file past
+its 700-line ceiling: the part a picture makes inside a block — the width the slot allows, the
+height its own proportion asks for, the scale the critic reads, and the one case where the box is
+the picture's own rectangle with the spare stated as air. The block builder calls `picture_part`;
+nothing else changed.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from app.curated.contracts.editorial import format_minutes
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import of
+from app.curated.contracts.style import Primitive as StylePrimitive
+from app.curated.contracts.style import Style
+
+from .pick_and_crop import whole_fit
+
+if TYPE_CHECKING:  # a cycle, broken where it is only a name
+    from .blocks import BlockContext, Part
+
+from .picture_width import (
+    context_picture,
+    grow_to,
+    picture_scale,
+    picture_width,
+    shrink_for,
+)
+
+
+def picture_part(
+    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int
+) -> Part | None:
+    """A picture's box: the slot's width within the style's limits, at its own aspect.
+
+    The edition's scale (§7.5 step 3) moves a picture that follows it by one step a setting,
+    inside the slot's own limits. A picture the size of its column states `scale_step: 0`; a
+    column picture that grew would be wider than the column it stands in.
+    """
+    # `Part` and `BlockContext` are `blocks.py`'s own: it imports this module, so the one name the
+    # body constructs is imported here rather than at module load (a cycle, broken in the smallest
+    # place). The annotations above are strings (`from __future__ import annotations`).
+    from .blocks import Part
+
+    picture = context_picture(ctx)
+    if (
+        picture is None
+        or of(picture).affordance.refusal == "missing_file"
+        or not (picture.url or "").strip()
+    ):
+        # Ingest stated that the file could not be fetched or was refused (DK0402's
+        # `Picture.missing`), or the picture is a label and a colour with no file at all (a
+        # fixture cover's placeholder). A frame that never fills is worse than the space: a
+        # box drawn empty is a defect (plan §8.0, the owner's rule).
+        return None
+    shrink = shrink_for(style, primitive, picture)
+    width = picture_width(style, primitive, ctx, w_px, shrink)
+    if ctx.hold_w_px:
+        # The art-led fallback: the crop's own source width is the ceiling, so the
+        # picture prints at 1:1 instead of stretched past its pixels (docs §13).
+        width = min(width, ctx.hold_w_px)
+    height = round(width * shrink)
+    scale = picture_scale(style, primitive, picture, width, height)
+    whole = whole_fit(picture, (0, 0, width, height), ctx.focal)
+    if whole is not None:
+        # The picture states mattering words no crop of this slot can keep: it prints its own
+        # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
+        # (`art.picture.whole_fit`), never a letterbox bar.
+        width, height = whole.box[2], whole.box[3]
+        scale = picture_scale(style, primitive, picture, width, height).model_copy(
+            update={"fit": "whole", "reasons": (*scale.reasons, whole.air)}
+        )
+    return Part(
+        type="picture",
+        role="picture",
+        tone=primitive.tone or "ink",
+        cut="",
+        size_px=0,
+        line_px=0,
+        w_px=width,
+        height_px=height,
+        glue_px=glue,
+        alt=picture.label,
+        src=picture.url,
+        play=is_video(ctx.item),
+        badge=length_label_of(ctx.item),
+        picture_item_id=ctx.item.item_id if ctx.item is not None else None,
+        picture=picture,
+        focal=ctx.focal,
+        anchor=primitive.picture_anchor,
+        grow_to_px=grow_to(style, primitive, picture, width, shrink),
+        picture_scale=scale,
+    )
+
+
+def is_video(item: ItemFacts | None) -> bool:
+    """Whether an item is a video: its still takes a play mark and its length over it (§5).
+
+    The owner's decisions of 16 November 2026 hang off this one fact (plan §8.0): a video lead's
+    page is the cover, and a video's length prints once, over its still.
+    """
+    return item is not None and item.kind == "video"
+
+
+def length_label_of(item: ItemFacts | None) -> str | None:
+    """A still's length over it, as the paper writes it: `18:24`, or None.
+
+    The value is the item's own length in minutes, because that is what the facts state; a
+    style may print the words beside the title instead (`watch` does), and this is the badge
+    a reader may draw over the picture.
+    """
+    if item is None or item.length is None:
+        return None
+    if item.length.unit != "watch":
+        return None
+    value = format_minutes(item.length.value)
+    return f"{value} min" if value else None
