@@ -1,0 +1,23 @@
+# plugins/spotify/plugin.toml: first-party Spotify plugin (docs/adr/0118).
+#
+# Reads a connected Spotify account: new releases from the artists the user
+# follows, and new episodes of the podcasts they have saved (`article@1`).
+# The host signs the plugin in: it hands `fetch` an `access_token` for the
+# source's `connection_id`, for that one fetch.
+
+id = "spotify"
+name = "Spotify"
+version = "1.0.0"
+sdk = ">=1.3,<2.0"
+produces = ["article@1"]
+# What it reads is the user's own account, not public data.
+data_class = "personal"
+# One request for the followed artists, one per artist (four at a time) and the
+# same for saved shows.
+timeout_s = 45
+
+[config]
+schema = "config.schema.json"
+
+[auth]
+provider = "spotify"

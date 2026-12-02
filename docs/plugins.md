@@ -20,7 +20,23 @@ timeout_s = 30                # the fetch budget, enforced by the host
 
 [config]                       # JSON Schema: validates JSON config and drives the settings UI
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
+
+[auth]                         # optional: the outside account the host signs the plugin in with
+provider = "spotify"           # the only provider so far (docs/adr/0118)
 ```
+
+`[auth]` means the plugin reads a **connected account** instead of public data.
+The source's config carries the account as `connection_id` (a read-only
+identity field). At each fetch the worker loads that connection **through the
+source's owner**, refreshes the access token if it is about to expire, and
+passes `access_token` in the config for that call only. The plugin never sees
+the refresh token or the app's secret, and the token is never stored in the
+source. A connection that needs signing in again fails the source
+`auth_required` without calling the plugin; the provider's account service
+being down is `unreachable`. If the provider returns `401` during the fetch,
+the host forces one token refresh and retries that fetch once; a second `401`
+or any other authentication failure is `auth_required`. See docs/adr/0118 and
+docs/connect-spotify.md.
 
 `config.schema.json` (JSON Schema, Draft 2020-12) is the contract for a
 source's settings (docs/adr/0014). It generates the settings form, drives
@@ -85,7 +101,10 @@ manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
   a write-only secret), paid posts they subscribe to come in full from
   `/api/v1/posts/<slug>` and do print. Unless the source sets `include_paid`,
   proven paid posts are not stored at all. A refused login fails the run as
-  `auth_required` (docs/adr/0043, 0044, 0061, 0070).
+  `auth_required` (docs/adr/0043, 0044, 0061, 0070). A source may also follow
+  a writer's profile, `https://substack.com/@<name>`: each fetch asks
+  Substack's public profile which publication it writes (`primaryPublication`)
+  and reads that feed (docs/adr/0077).
 - `anilist` — one public AniList user, through AniList's public GraphQL API
   (no key). New episodes of the shows on their Watching list, a daily
   "Coming up on your list" box, and trending anime and manga, all `article`
@@ -108,6 +127,19 @@ manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
   states no category, and the **channel** is the grouping key that costs
   nothing: every video states its channel (203 of 203), and the paper's facts
   carry it as the item's creator.
+- `google_news` — one Google News topic (World, U.S., Business, Technology,
+  Entertainment, Sports, Science, Health) or search, in a chosen country
+  `edition`, from Google News's public RSS. One `article` headline per story:
+  the outlet line and the related coverage Google clusters with it are the
+  body; everything else is under `payload.news`. Google's feed has no article
+  text, and its links reach the publisher only in a browser (docs/adr/0078).
+- `spotify` — one connected Spotify account, through the Web API and the `[auth]`
+  block above (ADR-0118). New releases from the artists the account follows,
+  and new episodes of the podcasts it has saved; one `article@1` item per
+  release or episode, linking to its `open.spotify.com` page. Requests are
+  capped (artists, 50 saved shows, four at a time) so a fetch stays inside the
+  timeout and Spotify's rate limit. A refused token fails the run
+  `auth_required`; one artist or show that cannot be read is left out.
 - `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
   recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
   `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
@@ -329,10 +361,14 @@ they can be set. The setup card takes the identity from the schema's first
 through `ctx.render` (ADR-0036). `anilist` is the second: one source per
 AniList username, stored lowercase (AniList names are case-insensitive).
 `youtube` is the third: one source per channel or playlist address, in one
-canonical form the setup card writes from any YouTube link.
+canonical form the setup card writes from any YouTube link. `google_news` is
+the fourth: one source per topic or search (`topic:TECHNOLOGY`,
+`search:climate change`); the edition is a setting, so changing it keeps the
+source.
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
-plugin with its name, version, config schema and `timeout_s`.
+plugin with its name, version, config schema, `timeout_s` and `auth_provider`
+(`null` unless the manifest has `[auth]`).
 
 ## 5. Shared fetch layer
 

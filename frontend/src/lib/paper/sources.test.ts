@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	anilistUserFromInput,
+	googleNewsFromInput,
+	googleNewsName,
+	parseGoogleNewsLink,
 	parseYoutubeLink,
 	youtubeFromInput,
 	youtubeName,
@@ -39,11 +42,12 @@ describe('plugins that get a generic setup card', () => {
 		const ids = setupPlugins([
 			plugin('all_events'),
 			plugin('anilist'),
+			plugin('google_news'),
 			plugin('rss'),
 			plugin('substack'),
 			plugin('youtube')
 		]).map((p) => p.id);
-		expect(ids).toEqual(['all_events', 'anilist', 'rss', 'youtube']);
+		expect(ids).toEqual(['all_events', 'anilist', 'google_news', 'rss', 'youtube']);
 	});
 });
 
@@ -202,6 +206,31 @@ describe('a YouTube source that did not answer', () => {
 		for (const detail of [null, 'http 503', 'youtube feed answered 404']) {
 			expect(unreachable(detail)).not.toMatch(/avoids it|will fix|always/i);
 		}
+	});
+});
+
+describe('a Spotify source that needs a connection', () => {
+	// The plugin gives the same typed code for a revoked token and for an
+	// account outside this app's allowlist. Only the detail says who can fix it.
+	const authRequired = (last_run_error_detail: string) =>
+		errorNote({
+			health: 'failed',
+			last_run_status: 'failed',
+			last_run_error: 'auth_required',
+			last_run_error_detail,
+			plugin_id: 'spotify'
+		});
+
+	it('sends an account outside the app allowlist to the operator (ADR-0118)', () => {
+		expect(authRequired('http 403: account not allowed for this app')).toBe(
+			'This Spotify account has not been added to this app yet. Ask whoever runs this instance.'
+		);
+	});
+
+	it('still asks for Reconnect when the connection was revoked', () => {
+		expect(authRequired('no access token')).toBe(
+			'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.'
+		);
 	});
 });
 
@@ -501,7 +530,71 @@ describe('a YouTube link, as the youtube plugin stores it', () => {
 	});
 });
 
+describe('a Google News topic or search, as the google_news plugin stores it', () => {
+	const topicId = 'CAAqKggKIiRDQkFTRlFvSUwyMHZNRGRqTVhZU0JXVnVMVlZUR2dKVlV5Z0FQAQ';
+
+	it('reads search and topic links, with or without /rss', () => {
+		expect(parseGoogleNewsLink('https://news.google.com/search?q=climate%20change&hl=en-US')).toEqual({
+			feed: 'search:climate change'
+		});
+		expect(parseGoogleNewsLink('news.google.com/rss/search?q=  taylor   swift ')).toEqual({
+			feed: 'search:taylor swift'
+		});
+		expect(parseGoogleNewsLink(`https://news.google.com/topics/${topicId}?hl=en-US`)).toEqual({
+			feed: `topic-id:${topicId}`
+		});
+		expect(
+			parseGoogleNewsLink('https://news.google.com/rss/headlines/section/topic/technology')
+		).toEqual({ feed: 'topic:TECHNOLOGY' });
+	});
+
+	it('names what to do for a Google News page with no topic or search', () => {
+		for (const link of [
+			'https://news.google.com/',
+			'https://news.google.com/search?q=',
+			'https://news.google.com/rss/articles/CBMi',
+			'https://news.google.com/rss/headlines/section/topic/POLITICS'
+		]) {
+			expect(parseGoogleNewsLink(link)).toHaveProperty('error');
+		}
+		// Other hosts are not Google News, look-alikes included.
+		expect(parseGoogleNewsLink('https://www.google.com/search?q=x')).toBeNull();
+		expect(parseGoogleNewsLink('https://news.google.com.evil.example/search?q=x')).toBeNull();
+	});
+
+	it('takes a topic name, an alias, a link, or else search words in the setup card', () => {
+		expect(googleNewsFromInput('Technology')).toEqual({ feed: 'topic:TECHNOLOGY' });
+		expect(googleNewsFromInput('tech')).toEqual({ feed: 'topic:TECHNOLOGY' });
+		expect(googleNewsFromInput('U.S.')).toEqual({ feed: 'topic:NATION' });
+		expect(googleNewsFromInput('  climate   change ')).toEqual({ feed: 'search:climate change' });
+		expect(googleNewsFromInput('')).toHaveProperty('error');
+		expect(googleNewsFromInput('x'.repeat(201))).toEqual({
+			error: 'Those search words are too long.'
+		});
+		expect(googleNewsFromInput('https://example.com/x')).toEqual({
+			error: 'That link is not a Google News topic or search.'
+		});
+	});
+
+	it('names a new source from its topic or search', () => {
+		expect(googleNewsName('topic:TECHNOLOGY')).toBe('Google News · Technology');
+		expect(googleNewsName('search:climate change')).toBe('Google News · climate change');
+		expect(googleNewsName(`topic-id:${topicId}`)).toBe('Google News topic');
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('takes a Google News link as a Google News source, before the unsupported list', () => {
+		expect(detectSource('https://news.google.com/search?q=climate')).toEqual({
+			kind: 'google_news',
+			feed: 'search:climate'
+		});
+		// Google's other pages still have no plugin.
+		expect(detectSource('https://www.google.com/search?q=x')).toEqual({
+			error: 'No plugin found for google.com.'
+		});
+	});
+
 	it('takes an AniList profile link as an AniList source', () => {
 		expect(detectSource('https://anilist.co/user/Reader/')).toEqual({
 			kind: 'anilist',
@@ -550,6 +643,31 @@ describe('which plugin takes a pasted link', () => {
 		expect(detectSource('https://name.substack.com/p/a-post')).toEqual({ kind: 'substack' });
 	});
 
+	it('takes every Substack link a reader copies as a Substack (ADR-0077)', () => {
+		// A writer's profile, the app's share link, and a post on a custom domain.
+		expect(detectSource('https://substack.com/@astralcodexten')).toEqual({ kind: 'substack' });
+		expect(detectSource('https://www.substack.com/@caseynewton/posts')).toEqual({
+			kind: 'substack'
+		});
+		expect(detectSource('https://open.substack.com/pub/astralcodexten/p/a-post')).toEqual({
+			kind: 'substack'
+		});
+		expect(detectSource('https://www.slowboring.com/p/a-post?utm_source=x')).toEqual({
+			kind: 'substack'
+		});
+		// A custom domain's home page could be any site: it is still tried as a feed.
+		expect(detectSource('https://www.slowboring.com')).toEqual({ kind: 'feed' });
+	});
+
+	it('names what to paste for a Substack page that is no publication', () => {
+		for (const link of ['https://substack.com/home/post/p-12345', 'https://substack.com/']) {
+			expect(detectSource(link)).toEqual({
+				error:
+					'That Substack link is to a page in the app, not a publication. Paste the publication’s own link, like name.substack.com, or the writer’s profile, substack.com/@name.'
+			});
+		}
+	});
+
 	it('takes any other link as a feed', () => {
 		expect(detectSource('https://hnrss.org/frontpage')).toEqual({ kind: 'feed' });
 		expect(detectSource('simonwillison.net/atom/everything')).toEqual({ kind: 'feed' });
@@ -557,9 +675,20 @@ describe('which plugin takes a pasted link', () => {
 
 	it('names a platform that has no plugin yet', () => {
 		expect(detectSource('vimeo.com/123')).toEqual({ error: 'No plugin found for vimeo.com.' });
-		expect(detectSource('https://open.spotify.com/show/1')).toEqual({
-			error: 'No plugin found for open.spotify.com.'
-		});
+	});
+
+	it('sends a Spotify link to Connect Spotify instead of reading it as a feed', () => {
+		for (const link of ['https://open.spotify.com/show/1', 'spotify.com/artist/2']) {
+			const result = detectSource(link);
+			expect('error' in result && result.error).toMatch(/Spotify is added by connecting/);
+		}
+	});
+
+	it('groups and explains Spotify sources', () => {
+		const spotify = src({ plugin_id: 'spotify', feed_url: null });
+		expect(groupOf(spotify)).toEqual({ key: 'music', label: 'Spotify' });
+		const failing = { ...spotify, health: 'failed', last_run_status: 'failed' };
+		expect(errorNote({ ...failing, last_run_error: 'auth_required' })).toMatch(/connected again/);
 	});
 
 	it('refuses common sites that can never be a feed, with no fetch', () => {
@@ -581,7 +710,11 @@ describe('which plugin takes a pasted link', () => {
 	});
 
 	it('still tries a blocked site that serves feeds when the address is a feed', () => {
-		expect(detectSource('https://news.google.com/rss')).toEqual({ kind: 'feed' });
+		// Google News's own feeds go to the google_news plugin (ADR-0078); its front
+		// page is not a topic or search, so the reader is told what to paste.
+		expect(detectSource('https://news.google.com/rss')).toEqual({
+			error: 'Pick a topic, like Technology, or type the words to search for.'
+		});
 		expect(detectSource('https://vimeo.com/channels/staffpicks/videos/rss')).toEqual({
 			kind: 'feed'
 		});

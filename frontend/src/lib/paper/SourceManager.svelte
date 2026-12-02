@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { sourceSettingsPath } from './routes';
+	import ConnectedAccountCard from './ConnectedAccountCard.svelte';
 	import {
 		asSourceResult,
 		detectSource,
@@ -17,7 +18,8 @@
 		statusLabel,
 		type ActionResultLike
 	} from './sources';
-	import type { PluginOut, Source, StarterSource } from './types';
+	import type { Connection, PluginOut, ProviderStatus, Source, StarterSource } from './types';
+	import { CARD_COPY } from './pluginCopy';
 
 	/**
 	 * The paper's sources: a container per platform with the creators followed
@@ -31,6 +33,9 @@
 		sources,
 		catalog,
 		plugins = [],
+		providers,
+		connections,
+		notice = null,
 		form,
 		actionPath = '',
 		showHeading = true,
@@ -43,6 +48,12 @@
 		catalog: StarterSource[];
 		/** The loaded plugins: each gets its own platform and setup card. */
 		plugins?: PluginOut[];
+		/** Which outside accounts the instance has set up. Omit where they were not loaded. */
+		providers?: ProviderStatus[] | null;
+		/** This user's connected accounts. Omit where they were not loaded. */
+		connections?: Connection[] | null;
+		/** What to say after a return from a provider's sign-in. */
+		notice?: { kind: 'connected' | 'error'; message: string } | null;
 		form?: ActionResultLike | null;
 		/** The route that owns the actions: '' for the current page, '/sources' from another. */
 		actionPath?: string;
@@ -70,43 +81,15 @@
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
 	/** Which platform's sources the add panel is showing; null is the list of platforms. */
-	let platform = $state<string | null>(null);
+	// A return from a sign-in opens on that platform, so the notice is next to its card.
+	// svelte-ignore state_referenced_locally
+	let platform = $state<string | null>(notice ? 'spotify' : null);
 
 	/**
 	 * The card copy for a plugin the catalog offers. A plugin with no entry
 	 * still gets a platform and a card, named from its manifest: the panel must
 	 * not need a frontend change to show a new plugin (docs/plugins.md §3).
 	 */
-	const CARD_COPY: Record<string, { label: string; genre: string; host: string; blurb: string }> = {
-		all_events: {
-			label: 'Local events',
-			genre: 'Local events',
-			host: 'allevents.in',
-			blurb:
-				'What is on in a city, from allevents.in. Pick the city when you add it — a pasted link or just the city name.'
-		},
-		anilist: {
-			label: 'AniList',
-			genre: 'Anime & manga',
-			host: 'anilist.co',
-			blurb:
-				'New and upcoming episodes of the shows you are watching, and what is trending in anime and manga. Add your public AniList profile.'
-		},
-		youtube: {
-			label: 'YouTube',
-			genre: 'Video',
-			host: 'youtube.com',
-			blurb:
-				'New videos from a channel or playlist. Works with no setup; an optional API key adds length, comments, tags and more.'
-		},
-		web_recipe: {
-			label: 'Web recipe',
-			genre: 'Any page',
-			host: 'Your recipe box',
-			blurb:
-				'Follow a page that has no feed. Use a saved recipe, or write one that points at the list and the fields inside each story.'
-		}
-	};
 	const copyFor = (plugin: PluginOut) =>
 		CARD_COPY[plugin.id] ?? {
 			label: plugin.name,
@@ -116,7 +99,11 @@
 		};
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
-	const SOON = [{ key: 'spotify', label: 'Spotify' }];
+	const WANTED = [{ key: 'spotify', label: 'Spotify' }];
+	/** The ones still without a loaded plugin (Spotify leaves once its plugin is loaded). */
+	const SOON = $derived(
+		WANTED.filter((option) => !configurable.some((plugin) => plugin.id === option.key))
+	);
 
 	/** Loaded plugins without a platform of their own (not `substack`). */
 	const configurable = $derived(setupPlugins(plugins));
@@ -174,7 +161,7 @@
 	/** The tags typed with the link; blank keeps the platform's own tag. */
 	let tagsDraft = $state('');
 	// svelte-ignore state_referenced_locally
-	let addOpen = $state(addError !== null);
+	let addOpen = $state(addError !== null || notice !== null);
 	// Later rejections restore the field and open the panel the same way.
 	$effect(() => {
 		if (addError?.source) draft = addError.source;
@@ -350,6 +337,18 @@
 					{:else}
 						{#each configurable.filter((plugin) => plugin.id === shown) as plugin (plugin.id)}
 							{@const copy = copyFor(plugin)}
+							{#if plugin.auth_provider}
+								<ConnectedAccountCard
+									plugin={{ ...plugin, auth_provider: plugin.auth_provider }}
+									genre={copy.genre}
+									blurb={copy.blurb}
+									{providers}
+									{connections}
+									{notice}
+									{form}
+									{actionPath}
+								/>
+							{:else}
 							<ul class="cards">
 								<li class="card">
 									<div class="card-top">
@@ -374,6 +373,7 @@
 									{/if}
 								</li>
 							</ul>
+							{/if}
 						{/each}
 					{/if}
 				{/if}

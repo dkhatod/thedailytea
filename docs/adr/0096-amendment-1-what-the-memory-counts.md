@@ -117,7 +117,7 @@ get" a two-store question. That is the duplication `AGENTS.md` rule 4 forbids.
 
 ### 3.2 The DDL
 
-Migration `000000000024` (`backend/migrations/versions/`), one table, no data moved:
+Migration `000000000030` (`backend/migrations/versions/`), one table, no data moved:
 
 ```sql
 -- An open is no longer the only act that writes a row: a page seen unopened writes one too,

@@ -1,8 +1,7 @@
 """Shared helpers for database-backed tests.
 
-`verify-fast` excludes anything marked `slow` (§13), so every test here runs
-against a real Postgres and skips when `TEST_DATABASE_URL` is unset. A
-contributor without a database sees skips, not failures.
+`verify-fast` excludes `slow` tests (§13); the rest need a real Postgres and
+skip without `TEST_DATABASE_URL`, so contributors see skips, not failures.
 
 This module holds plain functions: settings for a test app, and the row helpers
 a test seeds and sweeps with. The async fixtures (`database`, `session`,
@@ -21,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.core.auth.passwords import hash_password
+from tests.connection_settings import connection_settings
 from tests.db_server import db_url
 
 # A valid, well-above-the-minimum passphrase for fixtures. Not a credential.
@@ -34,6 +34,7 @@ def app_settings(
     login_attempts_per_user_per_hour: int = 1000,
     environment: Literal["development", "test", "production"] = "development",
     allowed_origins: str = "",
+    connections: bool = False,
 ) -> Settings:
     """Settings for database tests, built explicitly rather than from `.env`.
 
@@ -49,6 +50,7 @@ def app_settings(
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
+        **connection_settings(connections),
     )
 
 

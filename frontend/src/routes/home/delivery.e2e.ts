@@ -1,6 +1,6 @@
 import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
-import { CITY, EDITION, LATEST, LOCATION_KEY, backdropCases, delivery, expectTheme, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
+import { EDITION, LATEST, PARIS, backdropCases, delivery, expectTheme, mockWeatherPrefs, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -15,19 +15,7 @@ for (const weather of backdropCases.filter(({ theme }) =>
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.addInitScript(
-      ({ key, city }) =>
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            label: city,
-            latitude: 48.86,
-            longitude: 2.35,
-          }),
-        ),
-      { key: LOCATION_KEY, city: CITY },
-    );
+    await mockWeatherPrefs(page, { location: PARIS, unit: 'F' });
     await page.route("https://api.open-meteo.com/**", (route) =>
       route.fulfill({
         json: {
@@ -161,29 +149,18 @@ test("delivery preserves original rider, throw and unfold keyframe timing", asyn
   expect(unfold).toEqual([0, 0.28, 0.38, 0.66, 1]);
 });
 
-test('delivery paints above the entire masthead and reveals it through the existing fade', async ({ page }) => {
+test('delivery reveals the masthead as the skip fade starts', async ({ page }) => {
   await page.goto('/home');
   await expect(delivery(page)).toBeVisible();
   await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
   await expect(page.locator('.delivery-scene')).toHaveCSS('opacity', '1');
-  const order = await page.evaluate(() => {
-    const mastbar = document.querySelector<HTMLElement>('.mastbar')!;
-    const brand = document.querySelector<HTMLElement>('.mastbar .brand')!;
-    const bounds = brand.getBoundingClientRect();
-    // Include inert masthead links in hit testing for this synchronous paint-order probe.
-    // Restore inertness before yielding; no user interaction can occur in between.
-    mastbar.inert = false;
-    try {
-      const stack = document.elementsFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-      return { scene: stack.findIndex(el => el.classList.contains('delivery-scene')), brand: stack.indexOf(brand) };
-    } finally { mastbar.inert = true; }
-  });
-  expect(order.scene).toBeGreaterThanOrEqual(0);
-  expect(order.brand).toBeGreaterThan(order.scene);
+  await expect(page.locator('.mastbar')).toBeHidden();
   await page.keyboard.press('Tab');
   await expect(skipButton(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.delivery-scene')).toHaveClass(/done/);
+  await expect(page.locator('.mastbar')).toHaveCSS('visibility', 'visible');
+  await expect(page.locator('.mastbar')).toHaveCSS('transition-duration', '0.7s');
   await expect(page.locator('.delivery-scene')).toHaveCSS('transition-duration', '0.7s, 0.7s');
   await expect(delivery(page)).toBeHidden();
   await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
@@ -257,6 +234,7 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
     scene.evaluate((element) => element.classList.contains("play")),
   );
   await expect(delivery(page)).toBeVisible();
+  await expect(page.locator('.mastbar')).toBeHidden();
   const entered = await page.evaluate(() => Date.now());
 
   // The entrance ends 4.7 s later, inside one sampling step of it.
@@ -268,6 +246,8 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
   expect(await page.evaluate(() => Date.now()) - entered).toBeGreaterThan(4000);
   await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
   await expect(page.locator(".mastbar")).toHaveAttribute("inert", "");
+  await expect(page.locator(".mastbar")).toHaveCSS('visibility', 'visible');
+  await expect(page.locator(".mastbar")).toHaveCSS('transition-duration', '0.7s');
 
   // The fade is 0.7 s of transition on both layers, and the page stays inert for
   // all of it, then the paper is released.

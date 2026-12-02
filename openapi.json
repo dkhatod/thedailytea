@@ -434,6 +434,262 @@
         }
       }
     },
+    "/v1/me/appearance": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Read Prefs",
+        "operationId": "read_prefs_v1_me_appearance_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearancePrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save Prefs",
+        "operationId": "save_prefs_v1_me_appearance_put",
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "*",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Appearance-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by an appearance GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearancePrefsPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearancePrefsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid appearance session token"
+          },
+          "412": {
+            "description": "An appearance preference already exists"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/weather": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Read Prefs",
+        "operationId": "read_prefs_v1_me_weather_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save Prefs",
+        "operationId": "save_prefs_v1_me_weather_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Weather-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by a weather GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeatherPrefsPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPrefsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid weather session token"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/substack": {
       "post": {
         "tags": [
@@ -1520,6 +1776,307 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TagDryRunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/providers": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Get Providers",
+        "operationId": "get_providers_v1_connections_providers_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderOut"
+                  },
+                  "title": "Response Get Providers V1 Connections Providers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Get Connections",
+        "operationId": "get_connections_v1_connections_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionOut"
+                  },
+                  "title": "Response Get Connections V1 Connections Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/{provider}/start": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Post Start",
+        "operationId": "post_start_v1_connections__provider__start_post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/{provider}/callback": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Post Callback",
+        "operationId": "post_callback_v1_connections__provider__callback_post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/{connection_id}/disconnect": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Post Disconnect",
+        "operationId": "post_disconnect_v1_connections__connection_id__disconnect_post",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Connection Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
                 }
               }
             }
@@ -4567,6 +5124,65 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/status": {
+      "get": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Get Paper Status Route",
+        "operationId": "get_paper_status_route_v1_profiles__profile_id__status_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/layout": {
       "get": {
         "tags": [
@@ -5114,6 +5730,101 @@
         ],
         "title": "AddSubstackRequest"
       },
+      "AlcoveRule": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "worth": {
+            "type": "number",
+            "title": "Worth"
+          },
+          "art_capacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Art Capacity"
+          },
+          "treatment": {
+            "$ref": "#/components/schemas/Treatment"
+          },
+          "quiet_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Share"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "worth",
+          "art_capacity",
+          "treatment",
+          "reason"
+        ],
+        "title": "AlcoveRule",
+        "description": "The item the editor's lead chose, with the art facts the choice read."
+      },
+      "AppearancePrefsPayload": {
+        "properties": {
+          "time_preference": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "day",
+              "night"
+            ],
+            "title": "Time Preference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "time_preference"
+        ],
+        "title": "AppearancePrefsPayload"
+      },
+      "AppearancePrefsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/AppearancePrefsPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "write_token",
+          "saved",
+          "preferences"
+        ],
+        "title": "AppearancePrefsResponse"
+      },
       "AssignTagsRequest": {
         "properties": {
           "source_ids": {
@@ -5214,7 +5925,8 @@
           "quote",
           "list",
           "image",
-          "code"
+          "code",
+          "divider"
         ]
       },
       "BlockRef": {
@@ -5250,6 +5962,330 @@
         ],
         "title": "BlockRef",
         "description": "A block group kept visible in the plan, so the checker can name it (\u00a72.2)."
+      },
+      "BodyBlock": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/BlockKind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "A quote's attribution."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption",
+            "description": "A figure's own words beside its picture, as the source wrote them."
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words",
+            "description": "The block's own word count, so a preview is priced from facts."
+          },
+          "divider_copies": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Divider Copies",
+            "description": "Marks collapsed into one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "BodyBlock",
+        "description": "One block of a source's body, in the source's order.\n\nA quote keeps its attribution. A heading keeps its level. A list keeps its\nitems. A picture block keeps its own picture and, when the source wrote one,\nthe figure's caption beside it."
+      },
+      "BodyCut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "full",
+              "at_break"
+            ],
+            "title": "Kind"
+          },
+          "end_block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Index"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_block": {
+            "$ref": "#/components/schemas/Index",
+            "description": "The story's first real paragraph: the chrome a page leaves at the head of a body (a username list, a TL;DR summary) is not the article, so no cut prices it and the pour never prints it (M2, ruling 30 Nov 2026).",
+            "default": 0
+          },
+          "block_indices": {
+            "items": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "type": "array",
+            "title": "Block Indices",
+            "default": []
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BodyBlock"
+            },
+            "type": "array",
+            "title": "Blocks",
+            "default": []
+          },
+          "body_words": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Body Words"
+          },
+          "total_words": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Words"
+          },
+          "break_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Break"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "label_key": {
+            "type": "string",
+            "title": "Label Key",
+            "default": ""
+          },
+          "endings": {
+            "items": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "type": "array",
+            "title": "Endings",
+            "description": "The editor's good endings, latest first; rank 0 is end_block."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "body_words",
+          "total_words",
+          "reason"
+        ],
+        "title": "BodyCut",
+        "description": "The editor's decision for one reading article, in source block order.\n\nA `full` cut prints every body block. An `at_break` cut prints the prefix through\n`end_block`. `blocks` and `block_indices` are copies of the facts prefix, so flow\nnever re-derives an end from a paragraph count or a preset."
+      },
+      "Box": {
+        "prefixItems": [
+          {
+            "$ref": "#/components/schemas/Share"
+          },
+          {
+            "$ref": "#/components/schemas/Share"
+          },
+          {
+            "$ref": "#/components/schemas/Share"
+          },
+          {
+            "$ref": "#/components/schemas/Share"
+          }
+        ],
+        "type": "array",
+        "maxItems": 4,
+        "minItems": 4
+      },
+      "Break": {
+        "properties": {
+          "after_block": {
+            "type": "integer",
+            "title": "After Block"
+          },
+          "words_before": {
+            "type": "integer",
+            "title": "Words Before"
+          },
+          "minutes_after": {
+            "type": "integer",
+            "title": "Minutes After"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/BreakReason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "after_block",
+          "words_before",
+          "minutes_after",
+          "score"
+        ],
+        "title": "Break",
+        "description": "A place a preview may end, after a block, with its score and stated reasons."
+      },
+      "BreakReason": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "BreakReason",
+        "description": "One stated reason for a break's score, with the values that made it."
+      },
+      "CallbackRequest": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "State"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "CallbackRequest"
+      },
+      "CallbackResponse": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/ConnectionOut"
+          },
+          "return_to": {
+            "type": "string",
+            "title": "Return To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connection",
+          "return_to"
+        ],
+        "title": "CallbackResponse"
       },
       "ChosenBlock": {
         "properties": {
@@ -5318,6 +6354,91 @@
         ],
         "title": "ChosenBlock",
         "description": "What a person set, and `None` for each key they left to the paper (Q70).\n\nA key the person left alone is `null`, never the value the composer will use:\nthe surface tells those apart by looking at which keys the layout holds."
+      },
+      "ConnectionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Connected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "display_name",
+          "status",
+          "scopes",
+          "connected_at"
+        ],
+        "title": "ConnectionOut"
+      },
+      "ContourReading": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadingSource"
+          },
+          "loudness": {
+            "items": {
+              "$ref": "#/components/schemas/Loudness"
+            },
+            "type": "array",
+            "title": "Loudness",
+            "default": []
+          },
+          "peaks": {
+            "type": "integer",
+            "title": "Peaks",
+            "default": 0
+          },
+          "repeats": {
+            "type": "integer",
+            "title": "Repeats",
+            "default": 0
+          },
+          "flatness": {
+            "type": "number",
+            "title": "Flatness",
+            "default": 0.0
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "ContourReading",
+        "description": "Peaks, repeats and flatness at one resolution, with the cost they make."
       },
       "DecidedByAutomatic": {
         "properties": {
@@ -5608,6 +6729,15 @@
           "tags"
         ],
         "title": "DraftSectionIn"
+      },
+      "Edge": {
+        "type": "string",
+        "enum": [
+          "top",
+          "left",
+          "right",
+          "bottom"
+        ]
       },
       "EditionDetailResponse": {
         "properties": {
@@ -6304,6 +7434,95 @@
         "title": "EditionPreviewResponse",
         "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
       },
+      "EditionScore": {
+        "properties": {
+          "desk_order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Desk Order"
+          },
+          "page_sequence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Page Sequence",
+            "default": []
+          },
+          "alcove": {
+            "$ref": "#/components/schemas/AlcoveRule"
+          },
+          "day_hue": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Hue"
+          },
+          "predicted": {
+            "$ref": "#/components/schemas/ContourReading"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContourReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "Turns",
+            "default": []
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "binding": {
+            "type": "string",
+            "title": "Binding",
+            "default": ""
+          },
+          "peak_budget": {
+            "type": "integer",
+            "title": "Peak Budget",
+            "default": 2
+          },
+          "peak_threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Peak Threshold",
+            "default": 0.7
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "desk_order",
+          "alcove"
+        ],
+        "title": "EditionScore",
+        "description": "The one ledger a composed frame carries: choice, prediction, measurement, reasons."
+      },
       "FacetArt": {
         "properties": {
           "url": {
@@ -6428,6 +7647,9 @@
         ],
         "title": "FacetView",
         "description": "The one typed view of an item a look draws (ADR-0039, design \u00a74.1)."
+      },
+      "FactPath": {
+        "type": "string"
       },
       "FailedPaperJobResponse": {
         "properties": {
@@ -6584,6 +7806,49 @@
         ],
         "title": "FieldStatusOut"
       },
+      "FillFallback": {
+        "properties": {
+          "tone": {
+            "type": "string",
+            "enum": [
+              "chalk",
+              "ink",
+              "gold"
+            ],
+            "title": "Tone"
+          },
+          "edge_px": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Edge Px"
+          },
+          "ink": {
+            "items": {
+              "$ref": "#/components/schemas/InkSource"
+            },
+            "type": "array",
+            "title": "Ink",
+            "default": [
+              "paper"
+            ]
+          },
+          "display_floor": {
+            "type": "number",
+            "maximum": 21.0,
+            "minimum": 1.0,
+            "title": "Display Floor",
+            "default": 3.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tone",
+          "edge_px"
+        ],
+        "title": "FillFallback",
+        "description": "The honest fallback when a stated picture is absent, or cannot be filled."
+      },
       "FitCode": {
         "properties": {
           "step": {
@@ -6614,6 +7879,312 @@
         ],
         "title": "FitCode",
         "description": "One move the composer made to close a short page.\n\nStep numbers are the page kit's \u00a77.5 table, not `flow.js`'s\n(`docs/curated-edition-implementation-plan.md` \u00a72.10)."
+      },
+      "FormId_a-z__a-z0-9_________a-z0-9________": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+      },
+      "FormMarks": {
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "title": "Route Id"
+          },
+          "form": {
+            "$ref": "#/components/schemas/FormId_a-z__a-z0-9_________a-z0-9________"
+          },
+          "plane": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plane"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cross": {
+            "type": "boolean",
+            "title": "Cross",
+            "default": false
+          },
+          "fill_src": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactPath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fill_focal": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "maximum": 1.0,
+                    "minimum": 0.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 1.0,
+                    "minimum": 0.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Focal"
+          },
+          "fill_colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fill_fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FillFallback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fill_ink": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fill_treatment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "plane_art",
+                  "scrim",
+                  "numeral_fill",
+                  "column",
+                  "plate",
+                  "bleed",
+                  "strip",
+                  "pair",
+                  "loupe",
+                  "on_paper",
+                  "duotone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Treatment"
+          },
+          "fill_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focal": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "maximum": 1.0,
+                    "minimum": 0.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 1.0,
+                    "minimum": 0.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focal"
+          },
+          "monumental": {
+            "type": "boolean",
+            "title": "Monumental",
+            "default": false
+          },
+          "scale_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "display",
+                  "small"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Role"
+          },
+          "tint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "night": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ink": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feather_px": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Feather Px",
+            "default": 0
+          },
+          "scrim_px": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scrim Px",
+            "default": 0
+          },
+          "scrim_core_px": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scrim Core Px",
+            "default": 0
+          },
+          "scrim_side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "bottom"
+            ],
+            "title": "Scrim Side",
+            "default": "left"
+          },
+          "kicker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kicker"
+          },
+          "effects": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "field.from_palette",
+                "scrim",
+                "numeral.clip",
+                "bleed"
+              ]
+            },
+            "type": "array",
+            "title": "Effects",
+            "default": []
+          },
+          "art_area_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Area Pct"
+          },
+          "bleed": {
+            "type": "boolean",
+            "title": "Bleed",
+            "default": false
+          },
+          "rhythm": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rhythm",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "route_id",
+          "form"
+        ],
+        "title": "FormMarks",
+        "description": "One primitive's share of the form: a layer, a fill, a scale, a colour, a word."
       },
       "HTTPValidationError": {
         "properties": {
@@ -6806,9 +8377,27 @@
         "type": "object",
         "title": "HighlightPatch"
       },
+      "HueUse": {
+        "type": "string",
+        "enum": [
+          "none",
+          "kicker",
+          "rule",
+          "atmosphere"
+        ]
+      },
       "Index": {
         "type": "integer",
         "minimum": 0.0
+      },
+      "InkSource": {
+        "type": "string",
+        "enum": [
+          "accent",
+          "light",
+          "ink",
+          "paper"
+        ]
       },
       "ItemCandidateOut": {
         "properties": {
@@ -7394,7 +8983,7 @@
           "sitting_minutes"
         ],
         "title": "LedgerNumber",
-        "description": "One printed number and the key that authorises it (ADR amendment 10 \u00a71).\n\nA number carries the sitting it belongs to and the items it counts, so a judge\ncan bind a printed figure to an edition and to an item without parsing prose.\n`destination` is the nullable home of the items a desk left for the back; the\nback itself belongs to DK0455."
+        "description": "One printed number and the key that authorises it (ADR amendment 10 \u00a71).\n\nLives next to the arithmetic that prices it; `editorial` re-exports it for the many\ncallers that read it from there."
       },
       "LoginRequest": {
         "properties": {
@@ -7451,6 +9040,91 @@
           "onboarded"
         ],
         "title": "LoginResponse"
+      },
+      "Loudness": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ReadingSource"
+          },
+          "at": {
+            "type": "integer",
+            "title": "At"
+          },
+          "value": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "basis": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Basis",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "at",
+          "value"
+        ],
+        "title": "Loudness",
+        "description": "One reading of one block: a desk index before the pour, or a page after it."
+      },
+      "NativeFace": {
+        "properties": {
+          "hash": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Hash",
+            "description": "The glyph set's hash: the cache key, so two editions that print the same glyphs carry byte-identical faces under one name."
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Family",
+            "description": "The CSS family the reader declares."
+          },
+          "base": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Base",
+            "description": "The shipped cut this face extends: its kana, its Latin, its design."
+          },
+          "glyphs": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Glyphs",
+            "description": "The characters this face adds, in code-point order, as a string."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Bytes"
+          },
+          "woff2_b64": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Woff2 B64",
+            "description": "The subset woff2, base64, as the plan carries it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hash",
+          "family",
+          "base",
+          "glyphs",
+          "bytes",
+          "woff2_b64"
+        ],
+        "title": "NativeFace",
+        "description": "The Mincho cut to this frame's own native titles, carried in the plan.\n\n`docs/art-direction.md` \u00a78: a Japanese title is set in one hand. The kana cut cannot\ndraw a kanji, so at compose time the movement's Mincho is cut to exactly the glyphs of\nthe edition's native titles (`app.curated.typeset.native_face`) and the plan carries\nthe result. The plan carries the bytes because a font is part of what the reader draws\nand the browser talks only to SvelteKit: no route, no cache and no second request to\nkeep in step with the composed plan.\n\nThe face adds glyphs; it never replaces the movement's own cut. `base` is the cut it\nextends (one generation of the same file), so the reader stacks this face first and\nlets the base, then the style's fallback tail, draw everything else."
       },
       "NoParams": {
         "properties": {},
@@ -7746,14 +9420,7 @@
             "title": "N"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "cover",
-              "contents",
-              "body",
-              "back-cover"
-            ],
-            "title": "Role"
+            "$ref": "#/components/schemas/PageRole"
           },
           "section": {
             "type": "string",
@@ -7761,10 +9428,37 @@
             "description": "The section's id, or empty.",
             "default": ""
           },
+          "desk": {
+            "type": "string",
+            "title": "Desk",
+            "description": "The one desk whose section printed this page, or empty when the page is not one desk's (the cover, the contents, More, or a page two departments share). A form compiles its marks on its own desk's pages, and a desk's composition replaces its own pages and keeps the rest (EXTENSIBILITY-GAPS G16/G17).",
+            "default": ""
+          },
           "stock": {
             "type": "boolean",
             "title": "Stock",
             "default": false
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Palette"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
           },
           "slack_px": {
             "$ref": "#/components/schemas/Px"
@@ -7830,6 +9524,14 @@
               }
             ],
             "description": "A page that shows a rule's limit, named as a structured reason."
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "The choices this page states about itself, as structured reasons: the accent its article's pictures lend it (ADR-0113 \u00a72) and the treatment each picture earned (ADR-0113 \u00a73). `finding` is a rule's limit; these are the page's own decisions."
           }
         },
         "additionalProperties": false,
@@ -7910,6 +9612,13 @@
               }
             ]
           },
+          "printed_bodies": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PrintedBody"
+            },
+            "type": "object",
+            "title": "Printed Bodies"
+          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Reason"
@@ -7917,6 +9626,26 @@
             "type": "array",
             "title": "Findings",
             "description": "What the edition had to accept rather than refuse, as structured reasons \u2014 one per thing, not one per item: a character the typeface has no glyph for is set as `typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November)."
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_face": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NativeFace"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -7931,6 +9660,17 @@
         ],
         "title": "PagePlan",
         "description": "The top-level model of the page plan contract."
+      },
+      "PageRole": {
+        "type": "string",
+        "enum": [
+          "cover",
+          "contents",
+          "body",
+          "closing",
+          "back-cover",
+          "colophon"
+        ]
       },
       "Palette": {
         "properties": {
@@ -7973,6 +9713,94 @@
               }
             ],
             "description": "The muted ink on `stock` (ADR-0088 \u00a76c): the stock's own chalk at the same strength as `soft`, stated so a critic can measure a muted credit on a cover."
+          },
+          "mat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pale mount a whole picture stands on (DK0471): a light tint of `paper`, never the muted ink. Absent on a plan stored before the mat tone existed."
+          },
+          "mat_stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mat on a stocked page: a lighter step of the Look's `stock`, stated so the reader resolves no colour (ADR-0088 \u00a76c's two-ground precedent)."
+          },
+          "hair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A hairline on the inner sheet: the page's own ink at the sheet's hair share of the type (`tokens.json` `rule.hair`, 14%). Absent on a plan stored before the rule tones were data, and the reader keeps the ink."
+          },
+          "mid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A group rule: ink at 24%."
+          },
+          "head": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A head rule: ink at 62%."
+          },
+          "hair_stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hairline on the Look's stock: its type at 14%."
+          },
+          "mid_stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group rule on the stock."
+          },
+          "head_stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The head rule on the stock."
           }
         },
         "additionalProperties": false,
@@ -7987,6 +9815,41 @@
         ],
         "title": "Palette",
         "description": "The resolved colours of the edition. A name here would need the style."
+      },
+      "PaletteCluster": {
+        "properties": {
+          "hex": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "L": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "C": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "C"
+          },
+          "H": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "H"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hex",
+          "share",
+          "L",
+          "C",
+          "H"
+        ],
+        "title": "PaletteCluster",
+        "description": "One quantised colour of the whole frame, in OKLCH and as the printer's hex."
       },
       "PaperOut": {
         "properties": {
@@ -8006,6 +9869,33 @@
           "name"
         ],
         "title": "PaperOut"
+      },
+      "PaperStatusOut": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/StatusReason"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "notes"
+        ],
+        "title": "PaperStatusOut"
       },
       "PasswordChange": {
         "properties": {
@@ -8032,6 +9922,987 @@
         ],
         "title": "PasswordChange"
       },
+      "Picture": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "photograph",
+                  "key art",
+                  "video still",
+                  "sleeve",
+                  "screenshot",
+                  "illustration",
+                  "avatar_or_logo",
+                  "title_card",
+                  "animated"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "The placeholder's own words."
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit",
+            "description": "The picture's stated credit. An alt never supplies one."
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption",
+            "description": "The page's own words beside the picture, its credit removed (`GAP 10`)."
+          },
+          "credit_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "photo",
+                  "photograph",
+                  "image",
+                  "illustration",
+                  "video",
+                  "credit",
+                  "copyright"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Label",
+            "description": "The word the caption put before the credit: a stated medium, not a guess."
+          },
+          "facts": {
+            "$ref": "#/components/schemas/PictureFacts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Picture",
+        "description": "A picture's identity and the one fact record measured from its own pixels.\n\nAn item's lead picture states what it is and where it came from. Everything a layout\nneeds to place it \u2014 pixels, shape, focus, tones, palette and the first refusal \u2014 lives in\n`facts`. The flat keys are accepted at the boundary so a stored payload or an older test\nfixture states the same fact once; they are not stored on the model."
+      },
+      "PictureAffordance": {
+        "properties": {
+          "usable_work_art": {
+            "type": "boolean",
+            "title": "Usable Work Art"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measured": {
+            "type": "boolean",
+            "title": "Measured"
+          },
+          "unmeasured_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnmeasuredReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "usable_work_art",
+          "refusal",
+          "measured"
+        ],
+        "title": "PictureAffordance",
+        "description": "Whether the picture paints, the first structured rule that refused it, and why not.\n\n`unmeasured_reason` is additive and optional, so no `SCHEMA_VERSION` bump (ADR-0094\namendment 01's rule). It says why a picture states no numbers, never that it is broken:\na picture refused by a cost decision is not a missing file, and the critic may print the\ndifference."
+      },
+      "PictureBand": {
+        "type": "string",
+        "enum": [
+          "portrait",
+          "square",
+          "landscape",
+          "panorama",
+          "strip"
+        ],
+        "title": "PictureBand",
+        "description": "A picture's band: the one word every reader uses for its shape."
+      },
+      "PictureCapacity": {
+        "properties": {
+          "px_w": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Px"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "px_h": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Px"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aspect_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,5}:\\d{1,5}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect Label"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Share"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Share"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "sharpness": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpness"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast"
+          },
+          "ink": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ink"
+          },
+          "flat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flat"
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge"
+          },
+          "value_weight": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Weight"
+          },
+          "quiet_cells": {
+            "items": {
+              "$ref": "#/components/schemas/PictureQuietCell"
+            },
+            "type": "array",
+            "maxItems": 36,
+            "title": "Quiet Cells"
+          },
+          "quiet_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureQuietRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureSubject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "animated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Animated",
+            "description": "Whether the file holds more than one frame. `None`: not measured, which is never the same answer as `False`."
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Box"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The content's own box, `(x0, y0, x1, y1)` as shares. A crop and an aspect are taken from it; the file's own edges are not the picture's."
+          },
+          "bars": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pillar",
+                  "letter",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars",
+            "description": "The sides a bar was measured on: the blurred copy either side, or black bands."
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Burned-in captions: the share of the frame's height that reads as one band of text. A page crops it away or frames the picture as an object; it does not print it under its own headline."
+          },
+          "caption_top": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caption band's top edge, a share of the frame's height. A crop keeps a margin above it; a share alone rounds a line of text away."
+          },
+          "enlarged_from": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enlarged From",
+            "description": "The width and height the enlargement started from, in pixels."
+          },
+          "px_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PxSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The trust behind the pixel size: the decoded file, its header, the address's size token, or the payload's claim."
+          },
+          "baked_text": {
+            "items": {
+              "$ref": "#/components/schemas/Box"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Baked Text",
+            "description": "Burned-in lettering's boxes. A crop keeps clear of them; a title card may not print beside its own head. Empty: no lettering measured, never 'none exists'."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PictureCapacity",
+        "description": "What the picture can hold: pixels, shape, focus and the quiet map from one decode."
+      },
+      "PictureFacts": {
+        "properties": {
+          "capacity": {
+            "$ref": "#/components/schemas/PictureCapacity"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PicturePalette"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "affordance": {
+            "$ref": "#/components/schemas/PictureAffordance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "affordance"
+        ],
+        "title": "PictureFacts",
+        "description": "Everything a department may ask of one picture, measured once at ingest."
+      },
+      "PictureFigure": {
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Share"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "box",
+          "coverage"
+        ],
+        "title": "PictureFigure",
+        "description": "One figure in a picture: its own box and its share of the frame.\n\nA cover can hold two characters and the salient-object model answers one; the mask's components\nare what the fact states, so a crop keeps the union whole, or the dominant whole and a second\nfigure never cut mid-body."
+      },
+      "PicturePalette": {
+        "properties": {
+          "night": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "accent": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "chroma": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Chroma"
+          },
+          "vivid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vivid_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vivid_share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vivid_hue": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vivid Hue"
+          },
+          "white_share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sky_share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key_hue": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Hue"
+          },
+          "darkest_saturated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaletteCluster"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/PaletteCluster"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Clusters"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "night",
+          "accent",
+          "ink",
+          "chroma"
+        ],
+        "title": "PicturePalette",
+        "description": "The picture's own tones: the four printed colours unchanged, plus measured clusters.\n\n`night`, `accent`, `ink` and `chroma` are the round-3 look's HLS-derived values. Their\nbytes do not move when the new facts land. `key_hue` and the clusters are OKLCH: a hue\ncomparison across the two wheels must convert first."
+      },
+      "PictureQuietCell": {
+        "properties": {
+          "edge": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "L": {
+            "$ref": "#/components/schemas/Share"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edge",
+          "L"
+        ],
+        "title": "PictureQuietCell",
+        "description": "One cell of the coarse quiet map: fine detail and mean lightness, from the 64 px copy."
+      },
+      "PictureQuietRegion": {
+        "properties": {
+          "share": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "luma": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The region's mean OKLCH lightness."
+          },
+          "contrast_light": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Light",
+            "description": "Paper ink on the region: the WCAG ratio, worst case."
+          },
+          "contrast_dark": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Dark",
+            "description": "Light ink on the region: the WCAG ratio, worst case."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "share",
+          "box"
+        ],
+        "title": "PictureQuietRegion",
+        "description": "The largest quiet rectangle: where type can stand, measured.\n\n`share` and `box` say where it is. `luma` is its mean OKLCH lightness, and the two contrasts\nare its worst case against the house paper and the house ink (WCAG ratios, at the region's\nown 1st and 99th luminance percentiles), so a page picks a light or dark ink without decoding\nthe picture. The three numbers are additive and optional: an older stored fact states the box\nalone, and a consumer that needs them re-measures or waits for the next decode."
+      },
+      "PictureRefusal": {
+        "type": "string",
+        "enum": [
+          "no_picture",
+          "no_address",
+          "missing_file",
+          "author_image",
+          "source_chrome",
+          "beacon",
+          "void",
+          "unmeasured_past_ceiling"
+        ]
+      },
+      "PictureScale": {
+        "properties": {
+          "native_px": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Px"
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Factor"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "css_px",
+              "unstated"
+            ],
+            "title": "Basis",
+            "default": "css_px"
+          },
+          "fit": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "width",
+              "height",
+              "whole"
+            ],
+            "title": "Fit",
+            "default": "cover"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "detail",
+              "ground"
+            ],
+            "title": "Role",
+            "default": "detail"
+          },
+          "treatment": {
+            "type": "string",
+            "enum": [
+              "none",
+              "plane_art",
+              "scrim",
+              "numeral_fill",
+              "column",
+              "plate",
+              "bleed",
+              "strip",
+              "pair",
+              "loupe",
+              "on_paper",
+              "duotone"
+            ],
+            "title": "Treatment",
+            "default": "none"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "sharp",
+              "atmosphere"
+            ],
+            "title": "Layer",
+            "default": "sharp"
+          },
+          "blur_sigma_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blur Sigma Px"
+          },
+          "floor_px": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Px"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Px"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PictureScale",
+        "description": "One placed picture's scale, written on the plan next to its box.\n\nA picture whose source states no usable pixel pair gets `basis=\"unstated\"`; nobody\nguesses a native size, and no verdict is claimed for it. Every other placed picture\nstates the CSS-px factor the renderer will draw."
+      },
+      "PictureShape": {
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whole": {
+            "type": "boolean",
+            "title": "Whole",
+            "default": false
+          },
+          "card": {
+            "type": "boolean",
+            "title": "Card",
+            "description": "Sparse text on a flat colour ground: a still that says nothing new.",
+            "default": false
+          },
+          "stated": {
+            "type": "boolean",
+            "title": "Stated",
+            "description": "Whether the pixels state a size.",
+            "default": false
+          },
+          "aspect": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect",
+            "description": "The picture's width over its height."
+          },
+          "unmeasured": {
+            "type": "boolean",
+            "title": "Unmeasured",
+            "description": "Whether the whole rule's numbers are absent. A layout frames an unmeasured picture as whole: never crop what the engine cannot see.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PictureShape",
+        "description": "What a picture's own material is: its band, and whether it may be cropped.\n\nComputed once in the facts layer (`facts.pictures.shape`) and stored on the `Picture`\nfact, additive: no `SCHEMA_VERSION` bump (ADR-0094 amendment 01's rule for optional\nfields). `whole` is lettering, a chart or cover art \u2014 art whose meaning is the marks on\nit \u2014 and it is never cropped. `unmeasured` says the file states no `ink`/`flat`/`edge`,\nand the flow frames it as whole because a picture we cannot see must not be cropped."
+      },
+      "PictureSubject": {
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/Box"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "subject.region.benchmark",
+              "subject.mask.u2netp"
+            ],
+            "title": "Source"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/PictureFigure"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Figures"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 8.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "box",
+          "source"
+        ],
+        "title": "PictureSubject",
+        "description": "Where the subject is: its box, its share of the frame, and the mask it came from.\n\nMeasured once at ingest by a local saliency model (`core/subject_mask.py`, ADR-0094 amendment\n03). The poster puts the numeral and the title behind the figure and a scrim around it, and a\ncrop keeps the box whole; all three read these facts. `source` is a closed set, so a later\ndetector adds one vocabulary entry, not a new field."
+      },
       "PinnedKindParams": {
         "properties": {
           "kind": {
@@ -8046,6 +10917,14 @@
         ],
         "title": "PinnedKindParams",
         "description": "The one item kind the block's selection constrains every admitted item to."
+      },
+      "Plane": {
+        "type": "string",
+        "enum": [
+          "atmosphere",
+          "art",
+          "type"
+        ]
       },
       "PluginOut": {
         "properties": {
@@ -8076,6 +10955,17 @@
               }
             ],
             "title": "Timeout S"
+          },
+          "auth_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Provider"
           }
         },
         "type": "object",
@@ -8129,7 +11019,9 @@
               "picture",
               "rule",
               "marks",
-              "row"
+              "row",
+              "numeral",
+              "ground"
             ],
             "title": "Role"
           },
@@ -8159,7 +11051,7 @@
           "size_px": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Px"
+                "$ref": "#/components/schemas/TypePx"
               },
               {
                 "type": "null"
@@ -8169,7 +11061,7 @@
           "line_px": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Px"
+                "$ref": "#/components/schemas/TypePx"
               },
               {
                 "type": "null"
@@ -8194,6 +11086,53 @@
             "title": "Tracking Px",
             "description": "The gap the reader adds after each character, in px, already counted in every line's `width_px`: the plan is measured, so a tracked label never outgrows its box."
           },
+          "initial_lines": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Lines",
+            "description": "How many measured lines the first letter occupies: a type role, not an effect. The lines are already broken around the initial; the reader draws no new break."
+          },
+          "initial_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Text",
+            "description": "The first letter, carved out of `lines` so it takes its own box: the reader draws it at `x_px`, `initial_lines * line_px` tall, and the first lines carry its width as `indent_px`. None on a plan stored before the box existed."
+          },
+          "initial_w_px": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Px"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The initial's measured width at its drawn size, stated so the cap's box and the first lines' boxes cannot be asked to share ink (NR1d)."
+          },
+          "initial_font_px": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypePx"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The initial's drawn size, from the face's cap-height metric so its ink spans the lines (NR1d item 0b). None on a plan stored before the metric existed."
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TextLine"
@@ -8211,6 +11150,49 @@
               }
             ],
             "title": "Item Id"
+          },
+          "franchise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Franchise Id",
+            "description": "The canonical franchise this primitive belongs to, resolved from stated media relations in facts; one id appears once per frame (amendment 18)."
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lead",
+                  "follower",
+                  "index"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot",
+            "description": "Which slot of the form this primitive prints: the drawn hierarchy."
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "type": "array",
+            "title": "Edges",
+            "description": "The edges of this box that draw the one-pixel hard line. Every edge is hard unless the row says otherwise, so two plates that meet at a fold state the edges they earn and the seam draws no second line (RULING-LAND item 5).",
+            "default": [
+              "top",
+              "left",
+              "right",
+              "bottom"
+            ]
           },
           "block_index": {
             "anyOf": [
@@ -8285,6 +11267,18 @@
             "title": "Alt",
             "description": "The words a picture or placeholder prints."
           },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit",
+            "description": "The picture's stated credit, printed only when the source states one."
+          },
           "src": {
             "anyOf": [
               {
@@ -8327,6 +11321,27 @@
             "title": "Picture Item Id",
             "description": "The item whose picture this is, the way an item_id names a text's item: a body picture, a notice's still, a sleeve and the cover's picture all state it, so a reader opens the right article from a picture and no picture borrows a neighbour's id."
           },
+          "picture_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureScale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Drawn px \u00f7 native px, with its CSS basis and fit mode, written by flow. A reader and a critic never measure the source; they read this fact (amendment 17)."
+          },
+          "anchor": {
+            "type": "string",
+            "enum": [
+              "top",
+              "fill"
+            ],
+            "title": "Anchor",
+            "description": "Where a ground picture hangs in its box: `top` keeps a whole plate under the box's head (its own width, the spare ground below), `fill` covers the box.",
+            "default": "fill"
+          },
           "marks_filled": {
             "anyOf": [
               {
@@ -8360,6 +11375,17 @@
             "type": "array",
             "title": "Numbers",
             "description": "Every number this primitive prints, each with its ledger key: the reader formats the value it is given and computes nothing (ADR amendment 10 \u00a71)."
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormMarks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one form decision this drawn part carries. It is stamped from `ArtDirection.forms` before the reader sees the plan; the reader never decides."
           }
         },
         "additionalProperties": false,
@@ -8394,6 +11420,100 @@
         ],
         "title": "PrimitiveRef",
         "description": "A primitive's address in the plan, used to state the document order."
+      },
+      "PrintedBody": {
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Edition Id"
+          },
+          "frame_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Frame Id"
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "item_version_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Version Id"
+          },
+          "cut_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Cut Id"
+          },
+          "cut": {
+            "$ref": "#/components/schemas/BodyCut"
+          },
+          "end_block": {
+            "$ref": "#/components/schemas/Index"
+          },
+          "break_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Break"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printed_words": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Printed Words"
+          },
+          "body_words": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Body Words"
+          },
+          "printed_minutes": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Printed Minutes"
+          },
+          "printed_number": {
+            "$ref": "#/components/schemas/LedgerNumber"
+          },
+          "total_number": {
+            "$ref": "#/components/schemas/LedgerNumber"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "label_key": {
+            "type": "string",
+            "title": "Label Key",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edition_id",
+          "frame_id",
+          "item_id",
+          "item_version_id",
+          "cut_id",
+          "cut",
+          "end_block",
+          "break_at",
+          "printed_words",
+          "body_words",
+          "printed_minutes",
+          "printed_number",
+          "total_number",
+          "reason"
+        ],
+        "title": "PrintedBody",
+        "description": "What one frame printed of one cut, across every page that carried it."
       },
       "ProfileTagReportOut": {
         "properties": {
@@ -8466,9 +11586,37 @@
         "title": "Provenance",
         "description": "Which engine drew this plan, from which facts, style and contracts (\u00a72.10)."
       },
+      "ProviderOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "configured"
+        ],
+        "title": "ProviderOut"
+      },
       "Px": {
         "type": "integer",
         "minimum": 0.0
+      },
+      "PxSource": {
+        "type": "string",
+        "enum": [
+          "decoded",
+          "header",
+          "address",
+          "stated",
+          "enlarged"
+        ]
       },
       "QuietSection": {
         "properties": {
@@ -8616,11 +11764,19 @@
         ],
         "title": "ReaderPrefsPayload"
       },
+      "ReadingSource": {
+        "type": "string",
+        "enum": [
+          "predicted",
+          "measured"
+        ]
+      },
       "Reason": {
         "properties": {
           "kind": {
             "type": "string",
             "enum": [
+              "facts",
               "signal",
               "limit",
               "desk",
@@ -8628,7 +11784,11 @@
               "layout",
               "editor",
               "critic",
-              "art"
+              "art",
+              "faces",
+              "mood",
+              "body",
+              "accent"
             ],
             "title": "Kind"
           },
@@ -9320,7 +12480,16 @@
         "enum": [
           "1",
           "2",
-          "3"
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
         ]
       },
       "SecretStatus": {
@@ -9673,6 +12842,11 @@
         ],
         "title": "SettingsTagPage"
       },
+      "Share": {
+        "type": "number",
+        "maximum": 1.0,
+        "minimum": 0.0
+      },
       "SignupRequest": {
         "properties": {
           "username": {
@@ -9975,6 +13149,38 @@
         ],
         "title": "SourceTagsOut"
       },
+      "StartRequest": {
+        "properties": {
+          "return_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "StartRequest"
+      },
+      "StartResponse": {
+        "properties": {
+          "authorize_url": {
+            "type": "string",
+            "title": "Authorize Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorize_url"
+        ],
+        "title": "StartResponse"
+      },
       "StarterSourceResponse": {
         "properties": {
           "alias": {
@@ -10007,6 +13213,31 @@
           "feed_url"
         ],
         "title": "StarterSourceResponse"
+      },
+      "StatusReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "code",
+          "params"
+        ],
+        "title": "StatusReason",
+        "description": "A structured reason (docs/composition.md \u00a75); the UI owns the sentence."
       },
       "StyleParams": {
         "properties": {
@@ -10131,6 +13362,11 @@
           },
           "width_px": {
             "$ref": "#/components/schemas/Px"
+          },
+          "indent_px": {
+            "$ref": "#/components/schemas/Px",
+            "description": "How far this line starts past the primitive's left edge. A drop cap's first lines carry the cap's width here, so no glyph of the cap touches body ink (NR1d). A plan stored before the field existed indents nothing.",
+            "default": 0
           }
         },
         "additionalProperties": false,
@@ -10150,7 +13386,86 @@
           "accent",
           "stock",
           "soft",
-          "paper"
+          "paper",
+          "mat",
+          "hair",
+          "mid",
+          "head"
+        ]
+      },
+      "Treatment": {
+        "type": "string",
+        "enum": [
+          "collide",
+          "plate_alone",
+          "typographic_monument"
+        ]
+      },
+      "Turn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "at_desk": {
+            "type": "string",
+            "title": "At Desk"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TurnKind"
+          },
+          "hue_use": {
+            "$ref": "#/components/schemas/HueUse"
+          },
+          "delta": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Delta"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Options"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "at_desk",
+          "kind",
+          "hue_use",
+          "delta",
+          "reason"
+        ],
+        "title": "Turn",
+        "description": "One designed turn between sections, declared by style and described by reason."
+      },
+      "TurnKind": {
+        "type": "string",
+        "enum": [
+          "desk_front",
+          "plate_turn",
+          "quiet_bridge",
+          "quiet_coda"
+        ]
+      },
+      "TypePx": {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+      },
+      "UnmeasuredReason": {
+        "type": "string",
+        "enum": [
+          "refused",
+          "skipped",
+          "absent"
         ]
       },
       "UpdateSettingsRequest": {
@@ -10223,6 +13538,109 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeatherLocationPayload": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "label",
+          "latitude",
+          "longitude"
+        ],
+        "title": "WeatherLocationPayload"
+      },
+      "WeatherPrefsPayload": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherLocationPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "F",
+              "C"
+            ],
+            "title": "Unit"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "device"
+            ],
+            "title": "Mode",
+            "description": "Location source; omitted by older clients defaults to manual.",
+            "default": "manual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "unit"
+        ],
+        "title": "WeatherPrefsPayload"
+      },
+      "WeatherPrefsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/WeatherPrefsPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "write_token",
+          "saved",
+          "preferences"
+        ],
+        "title": "WeatherPrefsResponse"
       }
     }
   }

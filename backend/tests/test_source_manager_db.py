@@ -310,7 +310,7 @@ async def test_a_link_to_a_platform_with_no_plugin_is_refused_by_the_api(
     await sign_up(api, users)
     for route, body in (
         ("/v1/sources/feed", {"url": "https://www.youtube.com/@someone"}),
-        ("/v1/sources/substack", {"handle_or_url": "https://open.spotify.com/show/1"}),
+        ("/v1/sources/substack", {"handle_or_url": "https://vimeo.com/123"}),
     ):
         r = await api.post(route, json=body)
         assert r.status_code == 422, r.text

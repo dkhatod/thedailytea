@@ -25,7 +25,7 @@ __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtu
 
 pytestmark = pytest.mark.slow
 
-BEFORE = "000000000022"
+BEFORE = "000000000028"
 
 INSERT_USER = text(
     "INSERT INTO users (username, password_hash, role) VALUES (:u, 'x', 'user') RETURNING id"

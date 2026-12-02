@@ -18,6 +18,8 @@ import {
 	cityFromInput,
 	cityName,
 	citySlug,
+	googleNewsFromInput,
+	googleNewsName,
 	youtubeFromInput,
 	youtubeName
 } from '../paper/sources';
@@ -109,6 +111,22 @@ const INPUTS: Record<string, Omit<SetupInput, 'field'>> = {
 				'YouTube did not answer for that link. Check it, or try again in a while: YouTube’s public feed is sometimes down for hours.',
 			source_not_found: 'YouTube says that channel, playlist or video does not exist or is private.',
 			source_unreachable: 'YouTube did not answer. Try again in a while.'
+		}
+	},
+	google_news: {
+		label: 'Topic or search words',
+		placeholder: 'Technology — or any words, like climate change',
+		help:
+			'Type a topic (World, U.S., Business, Technology, Entertainment, Sports, Science, Health), ' +
+			'any words to search for, or paste a Google News topic or search link.',
+		parse: (value) => {
+			const parsed = googleNewsFromInput(value);
+			return 'error' in parsed ? { error: parsed.error } : { value: parsed.feed };
+		},
+		name: (value) => googleNewsName(value),
+		messages: {
+			unsupported_source: 'Google News did not return headlines for that. Try other words.',
+			source_not_found: 'Google News does not know that topic. Pick one from the list instead.'
 		}
 	}
 };

@@ -48,7 +48,12 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		let failForecast = false;
 		/** @type {{ release?: () => void }} */
 				const pending = {};
+		let preferences = { location: null, unit: 'F' };
 		await page.route('https://dailytea.test/**', route => route.fulfill({ contentType: 'text/html', body: '<button id="outside">Outside weather</button><div id="panel"></div><div id="backdrop"></div>' }));
+		await page.route('https://dailytea.test/api/weather/prefs', route => {
+			if (route.request().method() === 'PUT') preferences = route.request().postDataJSON();
+			return route.fulfill({ json: { user_id: 'test-user', write_token: 'weather-test-token', saved: true, preferences } });
+		});
 		await page.route('https://geocoding-api.open-meteo.com/**', route => {
 			searches++;
 			return route.fulfill({ json: { results: [{ id: 1, name: 'Paris', admin1: 'Île-de-France', country: 'France', latitude: 48.8566, longitude: 2.3522 }] } });
@@ -77,12 +82,14 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		await page.getByRole('button', { name: 'Paris, Île-de-France, France', exact: true }).waitFor();
 		assert.equal(forecasts, 0, 'Search requires explicit selection');
 		await page.getByRole('button', { name: 'Paris, Île-de-France, France', exact: true }).focus();
+		const saved = page.waitForResponse(response => response.url().endsWith('/api/weather/prefs') && response.request().method() === 'PUT');
 		await page.keyboard.press('Enter');
 		await page.getByText('70°F').waitFor();
+		await saved;
 		assert.equal(await page.getByRole('button', { name: 'Change location', exact: true }).evaluate(element => element === document.activeElement), true, 'City selection transfers removed result focus to Change location');
 		assert.equal(await page.evaluate(() => window.themes.at(-1)), 'clear');
-		const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('dailytea.weather.location.v1') ?? 'null'));
-		assert.deepEqual(stored, { version: 1, label: 'Paris, Île-de-France, France', latitude: 48.86, longitude: 2.35 });
+
+		assert.deepEqual(preferences.location, { version: 1, label: 'Paris, Île-de-France, France', latitude: 48.86, longitude: 2.35 });
 		assert.equal(await page.locator('.particle').first().evaluate(element => getComputedStyle(element).display), 'none');
 		assert.equal(await page.getByRole('button', { name: 'Pause weather animation', exact: true }).count(), 0, 'Motion control hidden under reduced motion');
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -125,7 +132,7 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		pending.release();
 		await page.waitForTimeout(100);
 		assert.equal(await page.evaluate(() => window.themes.at(-1)), 'neutral');
-		assert.equal(await page.evaluate(() => localStorage.getItem('dailytea.weather.location.v1')), null);
+		assert.equal(preferences.location, null);
 		assert.equal(await page.getByText('70°F').count(), 0, 'Cleared request cannot restore weather');
 		assert.deepEqual(errors, []);
 		console.log(`${name}: opt-in, denied geolocation, explicit city selection, persistence, restore, provider failure, clear/cancellation, callback, keyboard focus, pause/resume, reduced motion passed`);

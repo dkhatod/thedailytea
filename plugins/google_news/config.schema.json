@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Google News",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["feed"],
+  "properties": {
+    "feed": {
+      "type": "string",
+      "pattern": "^(topic:(WORLD|NATION|BUSINESS|TECHNOLOGY|ENTERTAINMENT|SPORTS|SCIENCE|HEALTH)|topic-id:[A-Za-z0-9_-]{10,200}|search:\\S.{0,199})$",
+      "readOnly": true,
+      "title": "Topic or search",
+      "description": "The Google News topic or search words this source follows. A different topic or search is a different source."
+    },
+    "edition": {
+      "type": "string",
+      "enum": ["US:en", "GB:en", "CA:en", "AU:en", "IN:en", "IE:en", "NZ:en", "SG:en"],
+      "default": "US:en",
+      "title": "Edition",
+      "description": "Which country's Google News to read: US:en is the US, GB:en the UK, CA:en Canada, AU:en Australia, IN:en India, IE:en Ireland, NZ:en New Zealand, SG:en Singapore (all in English)."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 15,
+      "title": "Headlines",
+      "description": "How many of the newest headlines to keep."
+    }
+  }
+}

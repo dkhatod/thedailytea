@@ -34,6 +34,13 @@ const ALL_EVENTS_SCHEMA = JSON.parse(
 		'utf8'
 	)
 );
+/** The Spotify plugin's real schema, for the same reason: no drift. */
+const SPOTIFY_SCHEMA = JSON.parse(
+	readFileSync(
+		fileURLToPath(new URL('../../plugins/spotify/config.schema.json', import.meta.url)),
+		'utf8'
+	)
+);
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 /** A paper of its own for the save-path spec (TASK-DK0108). */
@@ -247,6 +254,8 @@ const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_in
 function emptyNotebook() {
 	return {
 		preferences: new Map(),
+		weatherPreferences: new Map(),
+		appearancePreferences: new Map(),
 		preferenceStatus: 200,
 		notes: new Map(),
 		keptMarks: new Map(),
@@ -271,7 +280,7 @@ const sessionOf = (req) => (/tdt_session=([^;\s]+)/.exec(req.headers.cookie ?? '
  * session token; both accounts of one file (`-b`, and the bare `y` the appearance
  * cases use) read the same store, exactly as one global store used to.
  */
-const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-b$/, ''));
+const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-(?:b|again)$/, ''));
 
 function notebookFor(req) {
 	const key = storeKeyOf(sessionOf(req));
@@ -868,6 +877,24 @@ const RECIPES = [
 		updated_at: new Date(0).toISOString()
 	}
 ];
+
+/**
+ * Connected accounts (ADR-0118), per session, so each spec owns its own. It
+ * answers like `backend/app/api/v1/connections.py`: a one-time `state`, a
+ * connection that keeps its id when the same account connects again, and a
+ * disconnect that keeps the row as `needs_reconnect`. The backend tests own the
+ * real rules (PKCE, encryption, refresh); this only lets the page be driven.
+ */
+const connectionStores = new Map();
+function connectionsFor(req) {
+	const key = sessionOf(req) ?? 'none';
+	if (!connectionStores.has(key)) {
+		connectionStores.set(key, { configured: true, connections: [], states: new Set(), sources: [], n: 0 });
+	}
+	return connectionStores.get(key);
+}
+const ACCOUNT = { external: 'spotify_ada', display_name: 'Ada' };
+
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
@@ -953,6 +980,38 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
+	}
+	if (url.pathname === '/v1/me/appearance') {
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `appearance-${session}`;
+		if (req.method === 'PUT') {
+			if (req.headers['x-appearance-token'] !== write_token) return send(res, 409, { code: 'appearance_session_mismatch' });
+			if (req.headers['if-none-match'] === '*' && db.appearancePreferences.has(account)) return send(res, 412, { code: 'appearance_already_saved' });
+			const body = await readJson(req);
+			if (!body || !['auto', 'day', 'night'].includes(body.time_preference)) return send(res, 422, { code: 'validation_error' });
+			db.appearancePreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token, saved: db.appearancePreferences.has(account),
+			preferences: db.appearancePreferences.get(account) ?? { time_preference: 'auto' }
+		});
+	}
+	if (url.pathname === '/v1/me/weather') {
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `weather-${session}`;
+		if (req.method === 'PUT') {
+			if (req.headers['x-weather-token'] !== write_token) return send(res, 409, { code: 'weather_session_mismatch' });
+			const body = await readJson(req);
+			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
+			db.weatherPreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token,
+			saved: db.weatherPreferences.has(account),
+			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
+		});
 	}
 	if (url.pathname === '/v1/notebook/prefs') {
 		// Two fixture accounts, NOT token-derived cache keys: the second is the
@@ -1155,6 +1214,65 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
 	}
+	// Test-only: set what this session's instance and account look like.
+	if (url.pathname === '/__connections' && req.method === 'POST') {
+		const store = connectionsFor(req);
+		const body = (await readJson(req)) ?? {};
+		if (typeof body.configured === 'boolean') store.configured = body.configured;
+		if (body.reset) Object.assign(store, { connections: [], states: new Set(), sources: [], n: 0 });
+		return send(res, 200, { ok: true });
+	}
+	if (url.pathname === '/__connections' && req.method === 'GET') {
+		const store = connectionsFor(req);
+		return send(res, 200, { connections: store.connections, sources: store.sources });
+	}
+	if (url.pathname === '/v1/connections/providers') {
+		return send(res, 200, [{ provider: 'spotify', configured: connectionsFor(req).configured }]);
+	}
+	if (url.pathname === '/v1/connections' && req.method === 'GET') {
+		return send(res, 200, connectionsFor(req).connections.map(({ external, ...shown }) => shown));
+	}
+	if (url.pathname === '/v1/connections/spotify/start' && req.method === 'POST') {
+		const store = connectionsFor(req);
+		if (!store.configured) return send(res, 404, { code: 'provider_not_configured' });
+		const state = `state-${++store.n}`;
+		store.states.add(state);
+		const redirect = encodeURIComponent('http://localhost:4173/connect/spotify/callback');
+		return send(res, 200, {
+			authorize_url: `https://accounts.spotify.com/authorize?client_id=fake&response_type=code&redirect_uri=${redirect}&state=${state}`
+		});
+	}
+	if (url.pathname === '/v1/connections/spotify/callback' && req.method === 'POST') {
+		const store = connectionsFor(req);
+		const body = (await readJson(req)) ?? {};
+		const fresh = store.states.delete(body.state);
+		if (!fresh) return send(res, 400, { code: 'invalid_state' });
+		if (body.error || !body.code) return send(res, 400, { code: 'connection_refused' });
+		// The same Spotify account again is the same connection: its sources come back.
+		let connection = store.connections.find((c) => c.external === ACCOUNT.external);
+		if (!connection) {
+			connection = {
+				id: `50000000-0000-4000-8000-00000000000${store.connections.length + 1}`,
+				external: ACCOUNT.external,
+				provider: 'spotify',
+				display_name: ACCOUNT.display_name,
+				scopes: ['user-follow-read', 'user-library-read'],
+				connected_at: '2026-11-10T12:00:00Z'
+			};
+			store.connections.push(connection);
+		}
+		connection.status = 'connected';
+		const { external, ...shown } = connection;
+		return send(res, 200, { connection: shown, return_to: '/sources' });
+	}
+	const disconnect = url.pathname.match(/^\/v1\/connections\/([^/]+)\/disconnect$/);
+	if (disconnect && req.method === 'POST') {
+		const connection = connectionsFor(req).connections.find((c) => c.id === disconnect[1]);
+		if (!connection) return send(res, 404, { code: 'not_found' });
+		connection.status = 'needs_reconnect';
+		const { external, ...shown } = connection;
+		return send(res, 200, shown);
+	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
@@ -1188,7 +1306,11 @@ const server = http.createServer(async (req, res) => {
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
-		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
+		[
+			...Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })),
+			// Sources a connected Spotify account added in this session (ADR-0118).
+			...(anySources[1] === PROFILE ? connectionsFor(req).sources : [])
+		]);
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
@@ -1346,10 +1468,45 @@ const server = http.createServer(async (req, res) => {
 			version: '1.0.0',
 			config_schema: ALL_EVENTS_SCHEMA,
 			timeout_s: 180
+		},
+		{
+			id: 'spotify',
+			name: 'Spotify',
+			version: '1.0.0',
+			config_schema: SPOTIFY_SCHEMA,
+			timeout_s: 45,
+			auth_provider: 'spotify'
 		}
 	]);
 	if (url.pathname === '/v1/sources/plugin' && req.method === 'POST') {
 		const body = await readJson(req);
+		if (body?.plugin_id === 'spotify') {
+			const store = connectionsFor(req);
+			const owned = store.connections.find((c) => c.id === body?.config?.connection_id);
+			if (!owned) return send(res, 404, { code: 'not_found' });
+			const existing = store.sources.find((s) => s.connection_id === owned.id);
+			if (!existing) {
+				store.sources.push({
+					id: `60000000-0000-4000-8000-00000000000${store.sources.length + 1}`,
+					connection_id: owned.id,
+					alias: 'spotify',
+					name: body.name,
+					plugin_id: 'spotify',
+					health: 'unknown',
+					tags: []
+				});
+			}
+			return send(res, 201, {
+				source_id: '60000000-0000-4000-8000-000000000001',
+				profile_id: PROFILE,
+				alias: 'spotify',
+				name: body.name,
+				feed_url: null,
+				created: !existing,
+				already_following: Boolean(existing),
+				checked: false
+			});
+		}
 		const city = body?.config?.city;
 		// The backend validates the config against the plugin schema; the fake
 		// checks the identity it would store and records the create.
@@ -1460,6 +1617,23 @@ const server = http.createServer(async (req, res) => {
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
+	}
+	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
+	// each case seeds its own without shared state. Anything else is on track.
+	const paperStatus = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/status$/);
+	if (paperStatus && req.method === 'GET') {
+		const scenario = /^status-(.+)$/.exec(sessionOf(req) ?? '')?.[1] ?? null;
+		const reasons = {
+			running_late: { code: 'running_late', params: { slot: '2026-11-06T07:00:00+00:00' } },
+			press_stopped: { code: 'press_stopped', params: {} },
+			edition_failed: { code: 'edition_failed', params: { next_compose_at: '2026-11-09T07:00:00+00:00' } },
+			unavailable: { code: 'unavailable', params: { ref: 'dead:42' } }
+		};
+		const status = reasons[scenario] ? { kind: 'paper_status', ...reasons[scenario] } : null;
+		const notes = scenario === 'catchup'
+			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
+			: [];
+		return send(res, 200, { status, notes });
 	}
 	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {

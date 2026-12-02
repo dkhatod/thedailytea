@@ -72,7 +72,7 @@ direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; all accepted by the owner on 1 December 2026), ADR-0100 (sections are records), ADR-0107 (one token
 sheet is the house style), ADR-0113 (a picture's colour, its treatment and a page's rhythm are shared
 foundations), ADR-0114 (a count band holds several forms), ADR-0115 (the front matter has one author),
-ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0118 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
+ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0120 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
 and an older document disagree, these win.
 
 **Where the build stands (1 December 2026, night).** Landed since the afternoon: clean article text
@@ -121,6 +121,7 @@ The first four explain the system. The rest are reference.
 | [`user-flows.md`](user-flows.md) | End-to-end interaction sequences |
 | [`onboarding.md`](onboarding.md) | Guided onboarding, catalog, first-edition flow |
 | [`homepage-design.md`](homepage-design.md) | The `/home` and `/sources` separation |
+| [`connect-spotify.md`](connect-spotify.md) | Setting up Connect Spotify (ADR-0118): the Spotify app, its settings, local development on `127.0.0.1` |
 | [`extension-seams.md`](extension-seams.md) | Every reserved seam, the retention registry, the core/features split |
 | [`testing-and-deployment.md`](testing-and-deployment.md) | CI gates, test strategy, deployment, observability |
 | [`job-failure-observability-design.md`](job-failure-observability-design.md) | Job failure events, and what a log may never carry |

@@ -27,7 +27,7 @@ __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtu
 pytestmark = pytest.mark.slow
 
 #: The revision before the widened record: `item_reads` is `(user, edition, item, read_at)`.
-BEFORE = "000000000023"
+BEFORE = "000000000029"
 
 INSERT_USER = text(
     "INSERT INTO users (username, password_hash, role) VALUES (:u, 'x', 'user') RETURNING id"

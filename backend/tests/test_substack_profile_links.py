@@ -1,12 +1,19 @@
 """A Substack profile link, and Substack's own host (pure; no database).
 
-`substack.com/@<handle>` is the address a publication's page shows today. It is a
-profile, not a publication host: Substack answers `/feed` on it with 404 and
-redirects the profile page to its app, so the handle is what names the
-publication. A dev source stored as `substack.com/@<handle>/feed` failed ingest as
-`not_found` for a week while `<handle>.substack.com/feed` answered 200 with a live
-feed (TASK-DK0462). Kept beside `test_sources_rules.py`, whose file is at its size
-budget.
+`substack.com/@<handle>` is the address a publication's page shows today, and it is a
+**profile, not a publication host**: Substack answers `/feed` on it with 404 and
+redirects the profile page to its app. So the handle can never be turned into a feed
+address here — `@caseynewton` writes Platformer, and no rule turns that into
+`caseynewton.substack.com`.
+
+What the app does instead (ADR-0077): the profile link is stored as the source's
+`url`, and the `substack` plugin asks Substack's public profile which publication it
+writes (`primaryPublication`), then reads that feed. `test_plugin_substack.py` proves
+that resolution, including a custom domain and a profile that names none.
+
+Found the hard way (TASK-DK0462): a dev source stored as `substack.com/@<handle>/feed`
+failed ingest as `not_found` for a week, while the publication's own feed answered
+200. Kept beside `test_sources_rules.py`, whose file is at its size budget.
 """
 
 from __future__ import annotations
@@ -26,9 +33,9 @@ from app.core.sources.substack import normalize_substack
         "https://www.substack.com/@AstralCodexTen",
     ],
 )
-def test_a_substack_profile_link_names_the_publication(raw: str) -> None:
+def test_a_substack_profile_link_is_kept_for_the_plugin_to_resolve(raw: str) -> None:
     result = normalize_substack(raw)
-    assert result.feed_url == "https://astralcodexten.substack.com/feed"
+    assert result.feed_url == "https://substack.com/@astralcodexten"
     assert result.alias == "astralcodexten"
     assert result.name == "astralcodexten"
 

@@ -28,6 +28,15 @@ users ─┬─ sessions
   ADR-0001), optional email (unique when set), password hash, timezone,
   `interests` (text array), `role` (`user` | `admin`), `onboarded_at`,
   disabled flag.
+- `weather_prefs`: at most one row per user, deleted with the account. It stores
+  an `F` or `C` unit, a `manual` or `device` mode, and an optional versioned
+  location with a label and coordinates rounded to two decimal places. A null
+  location requires `manual` mode; legacy rows default to `manual`. It stores no observations or
+  forecasts. Rounding limits precision but does not anonymize a location; the
+  label and approximate coordinates remain visible to the server operator.
+- `appearance_prefs`: at most one row per user, deleted with the account.
+  `time_preference` is `auto`, `day` or `night`; an absent row means `auto`.
+  This preference is independent of weather preferences.
 - `sessions`: hashed token, user, expiry, last seen.
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply
@@ -38,6 +47,26 @@ users ─┬─ sessions
   `NULL` when the account is deleted, so the action, target and time survive.
   A null `actor_id` is expected, not a bug.
 - `worker_heartbeat`: one row per worker with a last-beat time.
+- `connections`: a user's connection to an outside provider (Spotify), one row
+  per provider account (ADR-0118). The provider's tokens are stored
+  **encrypted** with `SECRETS_KEY`, never in the clear. `status` is `connected`
+  or `needs_reconnect`. Disconnecting clears the tokens and keeps the row, so a
+  source that points at it works again when the same account is connected again.
+- `connection_states`: one row per sign-in that has been started: the `state`
+  as a hash (never the value), an encrypted PKCE verifier, where to return to,
+  an expiry, and a used-at. Single use, and tied to the user who began it.
+
+### Connected accounts (ADR-0118; migration 000000000022)
+
+`connections` and `connection_states` both carry `user_id` with a deletion
+cascade, so deleting an account deletes its connections and any sign-in it had
+started. `connections` is unique on `(user_id, provider, external_account_id)`
+(connecting the same account again reuses the row and its id) and on
+`(id, user_id)`, so a later table that points at a connection can pin its owner
+with a composite foreign key. Tokens are encrypted before they reach the
+repository, and the repository's read paths that do not need them do not select
+them. Every query is user-scoped: another user's connection is a 404, and a
+sign-in `state` can only be used by the user who began it. Tests assert each.
 
 ## 3. Papers
 
@@ -263,6 +292,7 @@ so a future ranker needs no schema change.
     | `item_reads` | keep while its edition exists; no prune. One row per piece of one edition the reader touched (open, depth, pass, dismiss): a dozen interactions a day is ~4k rows a year, and depth adds 2 bytes to each. It pins `item_versions` nowhere, so the registry does not carry it, and account deletion removes it with the edition (ADR-0096 §1, amendment 1 §3.4) |
     | `edition_page_plans` | keep while its edition exists; no prune. It is the edition's own drawing, and its `refs` is the memory's page index (ADR-0096 §1) |
     | `sessions` | delete expired or revoked rows |
+    | `connection_states` | delete used or expired rows; a user's own are also swept when they start another sign-in |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
     check runs *after* the window filter, so a seen row whose item is older than
     the longest permitted window plus a margin cannot change a compose outcome.

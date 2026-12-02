@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import secrets
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -27,7 +26,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import db
 from app.api.errors import install_error_handlers
 from app.api.v1.account import router as account_router
+from app.api.v1.appearance_prefs import router as appearance_prefs_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.connections import router as connections_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.item_search import router as item_search_router
@@ -42,29 +43,13 @@ from app.api.v1.reads import router as reads_router
 from app.api.v1.recipes import router as recipes_router
 from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
+from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
+from app.fetch import build_client
+from app.log_redaction import redact
 from app.logging_utils import safe_exception
 from app.migrations import alembic_config
-
-REDACTED = "[REDACTED]"
-
-# Bearer tokens and `name=value` / `name: value` credential pairs. Deliberate
-# small pattern set: this masks the common accidents, not arbitrary content.
-_URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
-_BEARER_RE = re.compile(r"Bearer\s+[A-Za-z0-9._\-]+")
-_CRED_RE = re.compile(
-    r"(?i)\b(password|passwd|token|secret|authorization|api_key)\b(\s*[:=]\s*)(\S+)"
-)
-
-
-def redact(message: str) -> str:
-    """Mask credential-shaped substrings in a log line."""
-    message = _URL_RE.sub(REDACTED, message)
-    message = _BEARER_RE.sub(f"Bearer {REDACTED}", message)
-    message = _CRED_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", message)
-    return message
-
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
@@ -138,6 +123,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    # The client for calls to a provider's account service (the sign-in code
+    # exchange). The shared fetch layer and its guard; tests swap in a fake.
+    app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.
     app.state.session_toucher = SessionToucher()
@@ -145,7 +133,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(auth_router)
     app.include_router(account_router)
+    app.include_router(appearance_prefs_router)
+    app.include_router(weather_prefs_router)
     app.include_router(sources_router)
+    app.include_router(connections_router)
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)

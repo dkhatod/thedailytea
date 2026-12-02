@@ -5,10 +5,7 @@
 	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PaperOverview } from '../../lib/paper/types';
 
-	/**
-	 * The paper overview: the content of the sources page. The route owns the head,
-	 * the popup and the actions; this owns only what the reader sees.
-	 */
+	/** The reader-visible sources page; the route owns the head and the actions. */
 	/** Every action on the sources route shares one `form`; this view only reads the
 	 * add/generate ones, so it accepts the union structurally and narrows by field. */
 	type ActionData = { action: string; message?: string; [key: string]: unknown } | null;
@@ -77,6 +74,9 @@
 				sources={data.sources}
 				catalog={data.catalog}
 				plugins={data.plugins}
+				providers={data.providers}
+				connections={data.connections}
+				notice={data.notice}
 				{form}
 				actionPath="/sources"
 				showHeading={false}

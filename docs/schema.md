@@ -769,6 +769,15 @@ ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
 Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
 
 ``` sql
+CREATE TABLE appearance_prefs (
+    user_id UUID NOT NULL,
+    time_preference TEXT NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
+);
+```
+
+``` sql
 CREATE TABLE auth_throttle (
     scope TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -776,6 +785,46 @@ CREATE TABLE auth_throttle (
     attempts INT DEFAULT 0 NOT NULL,
     PRIMARY KEY (scope, key, window_start),
     CHECK ((attempts >= 0))
+);
+```
+
+``` sql
+CREATE TABLE connection_states (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    state_hash TEXT NOT NULL,
+    code_verifier_encrypted BYTEA NOT NULL,
+    return_to TEXT DEFAULT '/sources' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    PRIMARY KEY (id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK (("left"(return_to, 1) = '/'::text)),
+    UNIQUE (state_hash)
+);
+```
+
+``` sql
+CREATE TABLE connections (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    external_account_id TEXT NOT NULL,
+    display_name TEXT DEFAULT '' NOT NULL,
+    scopes TEXT[] DEFAULT '{}' NOT NULL,
+    refresh_token_encrypted BYTEA,
+    access_token_encrypted BYTEA,
+    access_expires_at TIMESTAMPTZ,
+    status TEXT DEFAULT 'connected' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (user_id, provider, external_account_id),
+    UNIQUE (id, user_id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK ((status = ANY (ARRAY['connected'::text, 'needs_reconnect'::text])))
 );
 ```
 
@@ -850,6 +899,23 @@ CREATE TABLE recipes (
     CHECK ((name <> ''::text)),
     CHECK ((jsonb_typeof(recipe) = 'object'::text)),
     UNIQUE (user_id, name)
+);
+```
+
+``` sql
+CREATE TABLE weather_prefs (
+    user_id UUID NOT NULL,
+    location_version INT,
+    label TEXT,
+    latitude NUMERIC,
+    longitude NUMERIC,
+    unit TEXT NOT NULL,
+    mode TEXT DEFAULT 'manual' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((((location_version IS NULL) AND (label IS NULL) AND (latitude IS NULL) AND (longitude IS NULL)) OR ((location_version IS NOT NULL) AND (location_version = 1) AND (label IS NOT NULL) AND ((length(label) >= 1) AND (length(label) <= 200)) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))))),
+    CHECK ((mode = ANY (ARRAY['manual'::text, 'device'::text]))),
+    CHECK (((location_version IS NOT NULL) OR (mode = 'manual'::text))),
+    CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
 );
 ```
 

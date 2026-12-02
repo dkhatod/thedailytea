@@ -7,8 +7,7 @@ what their settings forms look like.
 
 One route, one model: the sources page fetches this once per load and opens a
 plugin's setup card from it. There is no separate per-plugin read — the list
-carries the schema, and a second route for the same four fields was a second
-contract to keep in step.
+carries the schema. A second per-plugin route would be another contract to keep in step.
 """
 
 from __future__ import annotations
@@ -36,6 +35,7 @@ class PluginOut(BaseModel):
     config_schema: dict[str, Any]
     # The plugin's own fetch budget; a client can say how long a check may take.
     timeout_s: int | None = None
+    auth_provider: str | None = None
 
 
 @router.get("/plugins", response_model=list[PluginOut])

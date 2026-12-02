@@ -45,7 +45,10 @@ const MESSAGES: Record<string, string> = {
 		'Settings for this source are not available yet. Start the worker, then try again.',
 	secrets_unreadable: 'Stored secrets for this source cannot be read. Ask the instance admin.',
 	session_expired: 'Your session expired. Sign in again.',
-	session_revoked: 'You are signed out. Sign in again.'
+	session_revoked: 'You are signed out. Sign in again.',
+	provider_not_configured: 'That is not set up on this instance. Ask whoever runs it.',
+	provider_unavailable: 'That service could not be reached. Try again in a little while.',
+	needs_reconnect: 'That connection needs to be connected again.'
 };
 
 export function messageFor(code: string | undefined): string {
@@ -146,11 +149,21 @@ export async function apiFetch<T>(
 	init: {
 		method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 		body?: Record<string, unknown>;
+		ifNoneMatch?: '*';
+		appearanceToken?: string;
+		weatherToken?: string;
+		/**
+		 * The Origin to send when the browser sent none: a top-level GET (the
+		 * return from Spotify) carries no Origin, but the API's CSRF check wants
+		 * one on a POST. Only a route that is not itself a form post may set it,
+		 * and it must be this site's own origin.
+		 */
+		origin?: string;
 	} = {}
 ): Promise<ApiResult<T>> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
 	const session = event.cookies.get('tdt_session');
-	const origin = event.request.headers.get('origin');
+	const origin = event.request.headers.get('origin') ?? init.origin ?? null;
 	let response: Response;
 	try {
 		response = await event.fetch(`${base}${path}`, {
@@ -159,6 +172,9 @@ export async function apiFetch<T>(
 				...(init.body ? { 'content-type': 'application/json' } : {}),
 				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				'x-forwarded-host': event.url.host,
+				...(init.ifNoneMatch ? { 'if-none-match': init.ifNoneMatch } : {}),
+				...(init.appearanceToken ? { 'x-appearance-token': init.appearanceToken } : {}),
+				...(init.weatherToken ? { 'x-weather-token': init.weatherToken } : {}),
 				...(origin ? { origin } : {})
 			},
 			body: init.body ? JSON.stringify(init.body) : undefined

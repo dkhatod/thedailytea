@@ -41,6 +41,35 @@ responses and profile pages use `Cache-Control: private, no-store`.
   non-interlaced 8-bit RGB/RGBA pixels up to 1024 × 1024. The API validates CRCs,
   bounds decompression, strips metadata and rejects animation/trailing data.
   Writes use atomic replacement. Avatar reads are not public file serving.
+- `GET /v1/me/weather` returns `{user_id, write_token, saved, preferences}` for the
+  signed-in user. Preferences contain a nullable versioned location, an `F` or
+  `C` unit, and a top-level `mode` of `manual` or `device`. An unsaved account
+  defaults to no location, `F`, and `manual`. `PUT /v1/me/weather` replaces the
+  full preferences and requires `X-Weather-Token` from a read in the same
+  session. A missing or mismatched token returns 409 `weather_session_mismatch`
+  without saving or returning the location. Expired sessions return 401.
+  The token is opaque, bound to the session rather than the user ID, and is not
+  the session cookie. Older payloads that omit `mode` default to `manual`, even
+  when replacing a device preference. A null location requires `manual` mode.
+  Responses are private and no-store; mutations require the origin check.
+  Both methods count as authenticated session activity, subject to the usual
+  cooldown-limited idle-expiry touch. The browser uses the SvelteKit proxy,
+  serializes writes across panel remounts, and never retries a rejected write
+  under a different session.
+  Legacy device preferences are not automatically imported into an account.
+- `GET /v1/me/appearance` returns `user_id`, `saved`, `preferences` and an
+  opaque session-bound `write_token`. An unsaved account defaults to
+  `{"time_preference": "auto"}`; valid choices are `auto`, `day` and `night`.
+  `PUT /v1/me/appearance` replaces the preference and requires the token in
+  `X-Appearance-Token`; a missing or mismatched token returns 409 without a
+  write. An explicit legacy import sends `If-None-Match: *` and returns 412
+  without a write if a preference already exists. Responses are private and
+  no-store. Both methods count as authenticated session activity and are
+  eligible for the usual cooldown-limited sliding-idle-expiry touch. The browser
+  uses the SvelteKit proxy and refreshes the account preference after client
+  navigation. Appearance controls stay disabled until the active account is
+  known; pending selections finish before a refresh. Mutations require the
+  origin check.
 - With JavaScript, the profile form resizes PNG/JPEG/WebP locally and converts
   to PNG before upload. Without JavaScript, upload a PNG within the API limits.
   Origin checks apply to mutations at both boundaries. No paper switcher is added.
@@ -105,7 +134,7 @@ URLs.
 | Area | Endpoints |
 |---|---|
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
-| Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
+| Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save; `GET /profiles/{id}/status` (why the paper is late or missing: one status reason plus notes; ADR-0044, docs/composition.md §5) |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
 | History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
@@ -115,6 +144,7 @@ URLs.
 | Catalog and presets | `GET /catalog` (static starter suggestions), `GET /presets` (paper presets) |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
 | Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition), `GET /onboarding/catalog` (the static starter suggestions) |
+| Connected accounts | `GET /connections/providers` (which providers this instance can connect), `GET /connections` (never tokens), `POST /connections/{provider}/start` (begin a sign-in; answers the provider page), `POST /connections/{provider}/callback` (finish it; called by SvelteKit with the session), `POST /connections/{id}/disconnect` (ADR-0118, `docs/connect-spotify.md`) |
 | Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |
 
 ## 5. SvelteKit side
@@ -159,7 +189,7 @@ not an outage; known attached state remains usable while a refresh waits.
 One typed settings object from environment variables: `DATABASE_URL`, optional
 `DATABASE_DIRECT_URL` (see `docs/testing-and-deployment.md`), `SECRETS_KEY`,
 `SIGNUP_MODE` (first-start default), `SIGNUP_ATTEMPTS_PER_HOUR`, `LOGIN_ATTEMPTS_PER_IP_PER_HOUR`,
-`LOGIN_ATTEMPTS_PER_USER_PER_HOUR`, `ALLOWED_ORIGINS` (required outside development), `PLUGINS_DIR`, `MODELS_DIR`, and the caps
+`LOGIN_ATTEMPTS_PER_USER_PER_HOUR`, `ALLOWED_ORIGINS` (required outside development), `PLUGINS_DIR`, `MODELS_DIR`, optionally `PUBLIC_BASE_URL`, `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` (all three set: users can Connect Spotify; `docs/connect-spotify.md`), and the caps
 above. The app fails fast at startup if a required value is missing or invalid.
 Secrets, paths and database URLs are env-only and never editable from the web.
 

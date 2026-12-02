@@ -1,8 +1,7 @@
 """Ingest one source into the pool (docs/plugins.md §2, §6; user-flows §2).
 
-Runs only in the worker. Calls the plugin's `fetch(ctx, config)` through the
-shared fetch layer, validates each item, and appends a version when content
-changed (`app.composition.versions`). Every run writes a `source_runs` row.
+Runs only in the worker: fetch through the shared layer, validate each item,
+append a version on change, and write a `source_runs` row.
 
 **Fail small.** Nothing a plugin does — a typed failure, a timeout, a network
 error, an exception — escapes `run_ingest`. It becomes a `failed` run and a
@@ -13,7 +12,6 @@ health change on that one source.
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
 import json
 import logging
@@ -26,9 +24,10 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.connections import ProviderApp
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.fetch.render import RenderError
-from app.fetch.scrape import ScrapeError, ScrapeService
+from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.repositories.pool import PoolRepository
@@ -37,9 +36,10 @@ from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_store import store_batch, version_row
 from app.services.picture_sizes import budget_for, desk_for
+from app.services.plugin_auth import prepare_for_plugin
+from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
-
 _DETAIL_MAX = 200
 
 _LOG_LEVELS = {
@@ -118,28 +118,6 @@ def _valid(item: object) -> bool:
     )
 
 
-async def _call_plugin(
-    plugin: LoadedPlugin, ctx: HostContext, config: dict[str, Any]
-) -> list[Any] | TypedFailure:
-    try:
-        result = await asyncio.wait_for(
-            plugin.module.fetch(ctx, config), timeout=plugin.manifest.timeout_s
-        )
-    except (TimeoutError, httpx.TimeoutException):
-        return TypedFailure("timeout", "fetch timed out")
-    except httpx.TransportError as exc:
-        return TypedFailure("unreachable", type(exc).__name__)
-    except (RenderError, ScrapeError) as exc:  # a fetch capability fails this source only (§6)
-        return TypedFailure(exc.kind, exc.detail)
-    except Exception as exc:  # fail small: a plugin crash is a typed failure
-        return TypedFailure("plugin_crash", type(exc).__name__)
-    if isinstance(result, TypedFailure):
-        return result
-    if not isinstance(result, list):
-        return TypedFailure("schema_violation", "fetch returned neither items nor a failure")
-    return result
-
-
 async def _plugin_config(
     sources: SourceRepository,
     source_id: uuid.UUID,
@@ -206,12 +184,17 @@ async def run_ingest(
     now: Callable[[], dt.datetime] = utcnow,
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
     `secrets_key` decrypts the source's secrets for the plugin (docs/adr/0014).
     A source with secrets and no key, or a key that does not fit, fails as
     `auth_required` without calling the plugin.
+
+    A plugin whose manifest declares an `[auth] provider` gets a fresh
+    `access_token` for the source's `connection_id`, using the instance's app
+    from `provider_apps` (docs/adr/0118). A refused token gets one retry.
     """
     sources = SourceRepository(session, user_id=user_id)
     names = SourceNameRepository(session, user_id=user_id)
@@ -220,16 +203,25 @@ async def run_ingest(
     plugin_state = await sources.get_plugin_state(source_id)
     scraper = ScrapeService(http=http, render=render)
 
-    # A disabled or archived source is a user choice, not a failure: no run
-    # row, no health change, nothing fetched.
+    # Disabled or archived is a user choice: no run row, no health change.
     if not source.enabled or source.archived:
         return IngestResult(source_id, "skipped", None, 0, 0, 0)
 
     clock = time.monotonic()
-    run_id = await pool.start_run(source_id, started_at=now())
-
     plugin = plugins.get(source.plugin_id)
     config = await _plugin_config(sources, source_id, dict(source.config), secrets_key)
+    provider, config = await prepare_for_plugin(
+        session,
+        user_id=user_id,
+        plugin=plugin,
+        config=config,
+        http=http,
+        secrets_key=secrets_key,
+        provider_apps=provider_apps,
+        now=now(),
+    )
+    run_id = await pool.start_run(source_id, started_at=now())
+
     if plugin is None:
         outcome: list[Any] | TypedFailure = TypedFailure(
             "plugin_crash", f"plugin not loaded: {source.plugin_id}"
@@ -245,7 +237,18 @@ async def run_ingest(
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
-        outcome = await _call_plugin(plugin, context, config)
+        outcome = await fetch_with_auth_retry(
+            session,
+            user_id=user_id,
+            provider=provider,
+            plugin=plugin,
+            ctx=context,
+            config=config,
+            http=http,
+            secrets_key=secrets_key,
+            provider_apps=provider_apps,
+            now=now(),
+        )
         await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = decodes = 0

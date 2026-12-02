@@ -36,7 +36,9 @@ export interface SourceGroup {
 export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
 	all_events: { key: 'events', label: 'Local events' },
 	anilist: { key: 'anime', label: 'Anime & manga' },
-	youtube: { key: 'video', label: 'Video' }
+	youtube: { key: 'video', label: 'Video' },
+	google_news: { key: 'news', label: 'News' },
+	spotify: { key: 'music', label: 'Spotify' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -55,7 +57,7 @@ export function groupOf(source: Source): { key: string; label: string } {
  * containers, any other plugin, then plain feeds. An empty container is left out.
  */
 export function groupSources(sources: Source[]): SourceGroup[] {
-	const order = ['substack', 'events', 'anime', 'video'];
+	const order = ['substack', 'news', 'events', 'anime', 'video'];
 	const groups = new Map<string, SourceGroup>();
 	for (const source of sources) {
 		const { key, label } = groupOf(source);
@@ -91,7 +93,6 @@ export function isAdded(entry: StarterSource, sources: Source[]): boolean {
 const UNSUPPORTED_HOSTS = [
 	'youtube.com',
 	'youtu.be',
-	'spotify.com',
 	'vimeo.com',
 	'twitch.tv',
 	'netflix.com',
@@ -138,6 +139,7 @@ export type Detected =
 	| { kind: 'allevents'; city: string }
 	| { kind: 'anilist'; username: string }
 	| { kind: 'youtube'; url: string }
+	| { kind: 'google_news'; feed: string }
 	| { kind: SourceKind }
 	| { error: string };
 
@@ -147,7 +149,8 @@ export type Detected =
  * `*.substack.com` address is a Substack. An `allevents.in/<city>` link is an
  * AllEvents source, and the city is read from the path. An
  * `anilist.co/user/<name>` link is an AniList source. A YouTube channel,
- * playlist or video link is a YouTube source (ADR-0046). Any other link is
+ * playlist or video link is a YouTube source (ADR-0046). A Google News topic or
+ * search link is a Google News source (ADR-0078). Any other link is
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
@@ -168,7 +171,9 @@ export function parseTags(text: string): string[] {
  * field blank will do. It mirrors the service's seed: `substack`, `feed`, or
  * the plugin's own id.
  */
-export function seedTagFor(kind: 'substack' | 'feed' | 'allevents' | 'anilist' | 'youtube'): string {
+export function seedTagFor(
+	kind: 'substack' | 'feed' | 'allevents' | 'anilist' | 'youtube' | 'google_news'
+): string {
 	if (kind === 'substack') return 'substack';
 	if (kind === 'allevents') return 'all_events';
 	// A plugin's own kind seeds its own tag, which is what a blank field means.
@@ -204,14 +209,44 @@ export function detectSource(typed: string): Detected {
 	if (youtube !== null) {
 		return 'error' in youtube ? { error: youtube.error } : { kind: 'youtube', url: youtube.url };
 	}
+	// Also before the unsupported list, which names google.com for the feed add.
+	const news = parseGoogleNewsLink(value);
+	if (news !== null) {
+		return 'error' in news ? { error: news.error } : { kind: 'google_news', feed: news.feed };
+	}
+	// Spotify is added by connecting an account, not by a link (ADR-0118): a link
+	// names one artist or show, and the source reads everything the account follows.
+	if (onList(host, ['spotify.com'])) {
+		return {
+			error:
+				'Spotify is added by connecting your account: open Add a source, then Spotify, then Connect Spotify.'
+		};
+	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
 		!(onList(host, SOME_FEEDS) && looksLikeFeedAddress(parts?.[2] ?? ''))
 	) {
 		return { error: `No plugin found for ${host}.` };
 	}
-	return { kind: host.endsWith('.substack.com') ? 'substack' : 'feed' };
+	const path = (parts?.[2] ?? '').split(/[?#]/)[0];
+	if (host === 'substack.com') {
+		// Substack's own site (ADR-0077): a writer's profile, `/@name`, is a
+		// Substack (the plugin looks up which publication it writes). Any other
+		// page, like the app's `/home/post/p-…`, names no publication.
+		return SUBSTACK_PROFILE.test(path) ? { kind: 'substack' } : { error: SUBSTACK_PAGE };
+	}
+	// `open.substack.com/pub/<name>/…` share links included.
+	if (host.endsWith('.substack.com')) return { kind: 'substack' };
+	// A post link, `/p/<slug>`, is Substack's shape on any domain: a custom-domain
+	// Substack. The plugin passes a feed Substack did not make through unfiltered.
+	if (SUBSTACK_POST.test(path)) return { kind: 'substack' };
+	return { kind: 'feed' };
 }
+
+const SUBSTACK_PROFILE = /^\/@[a-z0-9_][a-z0-9_-]{0,62}(?:\/|$)/i;
+const SUBSTACK_POST = /^\/p\/[^/]+\/?$/;
+const SUBSTACK_PAGE =
+	'That Substack link is to a page in the app, not a publication. Paste the publication’s own link, like name.substack.com, or the writer’s profile, substack.com/@name.';
 
 /**
  * A weather location label, or any city the user types, into the slug the
@@ -401,6 +436,90 @@ export function youtubeName(url: string): string {
 	return 'YouTube channel';
 }
 
+/**
+ * Google News's topics, as the `google_news` plugin names them (ADR-0078), with
+ * the words a reader may type for each.
+ */
+export const GOOGLE_NEWS_TOPICS: Record<string, string> = {
+	world: 'WORLD',
+	nation: 'NATION',
+	'u.s.': 'NATION',
+	us: 'NATION',
+	business: 'BUSINESS',
+	technology: 'TECHNOLOGY',
+	tech: 'TECHNOLOGY',
+	entertainment: 'ENTERTAINMENT',
+	sports: 'SPORTS',
+	science: 'SCIENCE',
+	health: 'HEALTH'
+};
+const NEWS_HOST = /^news\.google\.com$/i;
+const NEWS_TOPIC_ID = /^[A-Za-z0-9_-]{10,200}$/;
+const NEWS_SEARCH_MAX = 200;
+const NEWS_HELP = 'Pick a topic, like Technology, or type the words to search for.';
+
+/**
+ * One Google News parse for every caller: a pasted news.google.com link as the
+ * `feed` value the plugin stores. `null` when it is not a Google News address;
+ * a typed reason when it is one but names no topic or search (the front page,
+ * a single story).
+ */
+export function parseGoogleNewsLink(value: string): { feed: string } | { error: string } | null {
+	const trimmed = value.trim().replace(/^\/\//, 'https://');
+	const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	let url: URL;
+	try {
+		url = new URL(withScheme);
+	} catch {
+		return null;
+	}
+	if (!NEWS_HOST.test(url.hostname)) return null;
+	const segments = url.pathname.split('/').filter(Boolean);
+	const path = segments[0] === 'rss' ? segments.slice(1) : segments;
+	if (path[0] === 'search') return newsSearch(url.searchParams.get('q') ?? '');
+	if (path[0] === 'topics' && NEWS_TOPIC_ID.test(path[1] ?? '')) {
+		return { feed: `topic-id:${path[1]}` };
+	}
+	if (path[0] === 'headlines' && path[1] === 'section' && path[2] === 'topic') {
+		const topic = (path[3] ?? '').toUpperCase();
+		if (Object.values(GOOGLE_NEWS_TOPICS).includes(topic)) return { feed: `topic:${topic}` };
+	}
+	return { error: NEWS_HELP };
+}
+
+function newsSearch(words: string): { feed: string } | { error: string } {
+	const query = words.split(/\s+/).filter(Boolean).join(' ');
+	if (!query) return { error: NEWS_HELP };
+	if (query.length > NEWS_SEARCH_MAX) return { error: 'Those search words are too long.' };
+	return { feed: `search:${query}` };
+}
+
+/**
+ * The Google News setup card's input: a topic's name (any case, a few aliases),
+ * a Google News link, or else the words to search for.
+ */
+export function googleNewsFromInput(value: string): { feed: string } | { error: string } {
+	const trimmed = value.trim();
+	if (!trimmed) return { error: NEWS_HELP };
+	const topic = GOOGLE_NEWS_TOPICS[trimmed.toLowerCase()];
+	if (topic) return { feed: `topic:${topic}` };
+	const parsed = parseGoogleNewsLink(trimmed);
+	if (parsed !== null) return parsed;
+	if (/^(?:https?:)?\/\//i.test(trimmed)) {
+		return { error: 'That link is not a Google News topic or search.' };
+	}
+	return newsSearch(trimmed);
+}
+
+/** A new Google News source's name: "Google News · Technology", "… · climate change". */
+export function googleNewsName(feed: string): string {
+	const [kind, ...rest] = feed.split(':');
+	const value = rest.join(':');
+	if (kind === 'topic') return `Google News · ${value[0]}${value.slice(1).toLowerCase()}`;
+	if (kind === 'search') return `Google News · ${value}`.slice(0, 100);
+	return 'Google News topic';
+}
+
 /** An AniList username as the plugin stores it (`config.schema.json`). */
 const ANILIST_NAME = /^[a-z0-9_-]{1,20}$/;
 const ANILIST_HOST = /^(?:www\.)?anilist\.co$/i;
@@ -514,6 +633,23 @@ function youTubeUnreachable(detail: string): ErrorNote {
 	return { text: YOUTUBE_DOWN, retries: false };
 }
 
+const SPOTIFY_RECONNECT =
+	'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.';
+const SPOTIFY_NOT_ON_APP =
+	'This Spotify account has not been added to this app yet. Ask whoever runs this instance.';
+
+/**
+ * A Spotify `auth_required` has two remedies (ADR-0118 decision 7): the reader
+ * reconnects a revoked account, but only the operator can add an account that
+ * is not on this app's allowlist.
+ */
+function spotifyAuthRequired(detail: string): ErrorNote {
+	if (/account not allowed for this app/i.test(detail)) {
+		return { text: SPOTIFY_NOT_ON_APP, retries: false };
+	}
+	return { text: SPOTIFY_RECONNECT, retries: false };
+}
+
 /**
  * Where a code means something more specific for one plugin. AniList has no
  * login here (public profiles only, ADR-0045): `auth_required` is a private
@@ -527,6 +663,13 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 		},
 		not_found: { text: 'There is no AniList user with that name.', retries: false }
 	},
+	// A topic added from a link is Google's encoded id (ADR-0078).
+	google_news: {
+		not_found: {
+			text: 'Google News does not know that topic any more. Add it again from Google News.',
+			retries: false
+		}
+	},
 	// The API key is the only thing a YouTube source can have refused (ADR-0046).
 	youtube: {
 		// The public feed has outages of hours (ADR-0046). Which path failed is in
@@ -539,6 +682,15 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 		not_found: {
 			text: 'YouTube says this channel, playlist or video is missing or private.',
 			retries: false
+		}
+	},
+	// `auth_required` here is the connection, not a login typed into the source: it
+	// was disconnected or revoked, or the account is not allowed for this app.
+	spotify: {
+		auth_required: {
+			text: SPOTIFY_RECONNECT,
+			retries: false,
+			byDetail: spotifyAuthRequired
 		}
 	}
 };
