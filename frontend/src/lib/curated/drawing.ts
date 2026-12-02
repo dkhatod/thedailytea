@@ -32,7 +32,7 @@ function transformStyle(transform: Transform): Record<string, string> {
 	};
 }
 
-function clipStyle(clip: Clip): Record<string, string> {
+function clipStyle(clip: Clip, focal?: [number, number] | null): Record<string, string> {
 	if (clip.shape) {
 		const shape = clip.shape;
 		if (shape.kind === 'circle') {
@@ -54,8 +54,10 @@ function clipStyle(clip: Clip): Record<string, string> {
 		'mask-image': `url(${JSON.stringify(source)})`,
 		'-webkit-mask-size': 'cover',
 		'mask-size': 'cover',
-		'-webkit-mask-position': 'center',
-		'mask-position': 'center',
+		// A mask covers its box the way the image does, so a stated focal places both: a
+		// centred mask over an `object-position: bottom` image cut the wrong figure (FD1b).
+		'-webkit-mask-position': focal ? `${focal[0] * 100}% ${focal[1] * 100}%` : 'center',
+		'mask-position': focal ? `${focal[0] * 100}% ${focal[1] * 100}%` : 'center',
 		'-webkit-mask-repeat': 'no-repeat',
 		'mask-repeat': 'no-repeat',
 		'mask-mode': clip.cutout_src ? 'alpha' : 'luminance',
@@ -80,7 +82,7 @@ export function drawingStyle(primitive: Primitive): string {
 	}
 	if (primitive.blend) style['mix-blend-mode'] = primitive.blend;
 	if (primitive.transform) Object.assign(style, transformStyle(primitive.transform));
-	if (primitive.clip) Object.assign(style, clipStyle(primitive.clip));
+	if (primitive.clip) Object.assign(style, clipStyle(primitive.clip, primitive.picture_focal));
 	if (primitive.filter) style.filter = `url(#${filterId(primitive.filter)})`;
 	return css(style);
 }
