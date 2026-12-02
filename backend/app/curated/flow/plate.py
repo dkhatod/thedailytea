@@ -12,10 +12,13 @@ asks this module for it, and no other drawing changes.
 
 from __future__ import annotations
 
+from typing import Protocol
+
+from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame
 
 from .blocks import Part
-from .fits import Growable, grow
+from .fits import FitCode, Growable, grow
 
 
 def grow_room(frame: Frame, picture: Part) -> int:
@@ -48,27 +51,40 @@ def record(frame: Frame, head: tuple[Part, ...], start: int, top_px: int) -> Gro
     return None
 
 
-def grow_head(
-    page_state: object, frame: Frame, bottom_px: int, line_px: int
-) -> tuple[object, int, object]:
+class PouredPage(Protocol):
+    """The page a pour is filling, as much of it as `grow_head` touches.
+
+    Declared here rather than imported from the pour: this module keeps the arithmetic and
+    the pour keeps its state, so the two share a shape and not a class.
+    """
+
+    y: int
+    primitives: list[Primitive]
+    fit: list[FitCode]
+    grow: Growable | None
+
+
+def grow_head[PageStateT: PouredPage](
+    page_state: PageStateT, frame: Frame, bottom_px: int, line_px: int
+) -> tuple[PageStateT, int, FitCode | None]:
     """The page with its head picture grown, the room that moved, and the fit it records.
 
     `page_state` is the pour's own `_PageState`: this function touches `primitives`, `y` and
     `fit` only, so the pour keeps its state and this module keeps the arithmetic.
     """
-    growable = page_state.grow  # type: ignore[attr-defined]
+    growable = page_state.grow
     if growable is None:
         return page_state, 0, None
     primitives, moved, record = grow(
-        page_state.primitives,  # type: ignore[attr-defined]
+        page_state.primitives,
         growable,
         bottom_px=bottom_px,
         line_px=line_px,
     )
-    page_state.primitives = primitives  # type: ignore[attr-defined]
-    page_state.y += moved  # type: ignore[attr-defined]
+    page_state.primitives = primitives
+    page_state.y += moved
     if record is not None:
-        page_state.fit.append(record)  # type: ignore[attr-defined]
+        page_state.fit.append(record)
     return page_state, moved, record
 
 

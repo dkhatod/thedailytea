@@ -565,7 +565,10 @@ def wall(
         for cell_index in order:
             if cell_index in taken:
                 continue
-            if still is None or survives(frames[cell_index], still, spec.envelope_tolerance):
+            cell = frames[cell_index]
+            if cell is None:
+                continue
+            if still is None or survives(cell, still, spec.envelope_tolerance):
                 assignment[index] = cell_index
                 taken.add(cell_index)
                 if cell_index != index:

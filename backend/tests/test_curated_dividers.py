@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.curated.contracts.blocks import without_edge_dividers
 from app.curated.contracts.facts import BodyBlock
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import cleaned
@@ -296,3 +297,23 @@ def test_flow_refuses_a_divider_facts_should_have_collapsed() -> None:
     bad = facts.model_copy(update={"body": [BodyBlock(kind="divider"), *facts.body]})
     with pytest.raises(AssertionError, match="edge dividers"):
         body_items(STYLE, bad, CUTS, 646)
+
+
+def test_the_contract_helper_drops_edge_breaks_and_merges_a_run() -> None:
+    """The one edge rule, on the layer both the facts and the flow may read.
+
+    `contracts.blocks.without_edge_dividers` is what `facts.body.cleaned` now calls and what
+    the page end calls on a derived tail (flow may not import facts, pyproject's import-linter
+    contract): dropped at either edge, one break per run, `divider_copies` carrying the count.
+    """
+    blocks = [
+        BodyBlock(kind="divider", divider_copies=2),
+        BodyBlock(kind="paragraph", text="One."),
+        BodyBlock(kind="divider", divider_copies=1),
+        BodyBlock(kind="divider", divider_copies=3),
+        BodyBlock(kind="paragraph", text="Two."),
+        BodyBlock(kind="divider", divider_copies=1),
+    ]
+    kept = without_edge_dividers(blocks)
+    assert [block.kind for block in kept] == ["paragraph", "divider", "paragraph"]
+    assert kept[1].divider_copies == 4

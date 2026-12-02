@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.desk_records import FeatureSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
@@ -46,11 +46,16 @@ class Feature:
 
 def strongest(
     items: Sequence[ItemFacts], *, sharpness_weight: float = 0.6, rank_weight: float = 0.4
-) -> tuple[ItemFacts, dict[str, object]]:
-    """The frame that earns the page: measured sharpness and the desk's rank, weighted."""
+) -> tuple[ItemFacts, dict[str, JsonScalar]]:
+    """The frame that earns the page: measured sharpness and the desk's rank, weighted.
+
+    One procedure for every page that crowns a picture (the desk's page here, the proof
+    sheet's print in `flow.proof_sheet`); each caller states its own weights, so a change to
+    the desk's row moves the desk's page and leaves the sheet's print where it was.
+    """
     best = items[0]
     best_score = -1.0
-    fields: dict[str, object] = {}
+    fields: dict[str, JsonScalar] = {}
     for index, item in enumerate(items):
         capacity = of(item.picture).capacity if item.picture is not None else None
         sharpness = capacity.sharpness if capacity is not None else None

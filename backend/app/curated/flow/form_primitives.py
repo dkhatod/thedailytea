@@ -105,7 +105,7 @@ def _cut(cut: str):
     return load_cut(cut)
 
 
-def _width(text: str, cut: str, size: int, tracking: float = 0.0) -> int:
+def _width(text: str, cut: str, size: float, tracking: float = 0.0) -> int:
     """Drawn width of one line, from the shipped font's own advances."""
     face = _cut(cut)
     return round(sum(face.advance(char) for char in text) * size / face.upem + tracking * len(text))
@@ -240,7 +240,7 @@ def _text(
     y: int,
     w: int,
     h: int,
-    size: int,
+    size: float,
     cut: str,
     tone: str = "chalk",
     slot: str | None = None,

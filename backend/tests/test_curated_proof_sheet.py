@@ -22,6 +22,7 @@ from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.editor.plan import make_plan
+from app.curated.flow.book import cuts_for
 from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
@@ -181,7 +182,9 @@ def test_a_short_last_strip_ends_on_unexposed_film_and_states_it() -> None:
     drawn, _plan = _continued(_videos(6), first=2, tail=4, style=style)
     short = [one for one in drawn.findings if one.code == "sheet.short_strip"]
     assert short, [one.code for one in drawn.findings]
-    assert short[0].params["cells"] < short[0].params["across"]
+    cells, across = short[0].params["cells"], short[0].params["across"]
+    assert isinstance(cells, int) and isinstance(across, int)
+    assert cells < across
     bands = [
         one
         for one in drawn.pages[1].primitives
@@ -357,3 +360,103 @@ def test_the_wall_reaches_a_page_of_the_paper() -> None:
         if "wall:" in str(one.group_id or "")
     ]
     assert walls, "a desk that states a wall prints no page of screens"
+
+
+def _sharpened(count: int) -> list[Any]:
+    """`count` videos whose stills measure a different sharpness, so rank and art disagree."""
+    sharpness = {0: 0.6, 1: 1.0, 2: 0.2}
+    sharpness.update(dict.fromkeys(range(3, count), 0.5))
+    items = _videos(count)
+    return [
+        one.model_copy(
+            update={
+                "picture": legacy_picture(**{**STILL, "sharpness": sharpness.get(index, 0.5)}),
+            }
+        )
+        for index, one in enumerate(items)
+    ]
+
+
+def _direct_sheet(items: list[Any], style: Style):
+    """The sheet's own print, pulled by its own strength: the branch a `pulled` roll skips."""
+    from app.curated.contracts.form_route import FormTokenValues
+    from app.curated.flow.proof_sheet import proof_sheet
+
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    return proof_sheet(
+        style,
+        {one.item_id: one for one in items},
+        [one.item_id for one in items],
+        head=True,
+        pulled=None,
+        frame=frame,
+        token=FormTokenValues(),
+        cuts=cuts_for(style),
+        top=frame.margin_top_px + 40,
+        foot=frame.height_px - frame.margin_bottom_px,
+        first_number=1,
+    )
+
+
+def test_the_sheet_pins_the_shared_strength_weights_it_calls(monkeypatch) -> None:
+    """The sheet and the desk page share one strength measure; the sheet states its own weights.
+
+    Two facts, both needed. First the fixture is sensitive: called with the desk's *defaults*
+    changed to 0.5/0.5, the shared measure picks `v0` where 0.6/0.4 picks `v1` — so a sheet that
+    trusted the defaults would move. Second, with those defaults changed, the sheet's own print
+    (the direct, non-pulled branch) still picks `v1` at 0.8, because its call states both weights.
+    Neither the composer's roll nor any live crown uses this branch today (the page always passes
+    `pulled`): this pins the call, not a printed page.
+    """
+    from app.curated.flow import feature_page
+    from app.curated.flow import proof_sheet as sheet_module
+
+    items = _sharpened(3)
+    style = _style()
+    # The fixture states the disagreement before anything is patched.
+    winner, fields = feature_page.strongest(items)
+    assert (winner.item_id, fields["score"]) == ("v1", 0.8)
+    # The desk's defaults move the shared measure: the fixture can see the difference.
+    monkeypatch.setattr(
+        feature_page.strongest,
+        "__kwdefaults__",
+        {"sharpness_weight": 0.5, "rank_weight": 0.5},
+    )
+    moved, moved_fields = feature_page.strongest(items)
+    assert (moved.item_id, moved_fields["score"]) == ("v0", 0.8), "the defaults decide here"
+
+    # The sheet's call states its own weights, and `proof_sheet` holds its own binding: the spy
+    # is installed on THAT name, so a monkeypatch of `feature_page.strongest` cannot hide it.
+    seen: list[dict[str, float]] = []
+    plain = feature_page.strongest
+
+    def spy(items, **kwargs):
+        seen.append(kwargs)
+        return plain(items, **kwargs)
+
+    monkeypatch.setattr(sheet_module, "strongest", spy)
+    sheet = _direct_sheet(items, style)
+    assert sheet is not None and sheet.printed
+    printed = next(one for one in sheet.reasons if one.code == "sheet.print")
+    assert printed.params.get("item") == "v1", "the sheet's own weights still choose the art"
+    assert printed.params.get("score") == 0.8
+    assert seen and seen[0] == {"sharpness_weight": 0.6, "rank_weight": 0.4}, seen
+
+
+def test_the_kicker_box_rounds_a_half_label_half_up() -> None:
+    """A 10.5 px label's kicker is 17 px tall, not 16: a box edge follows `write._pixel`.
+
+    The label role states 10.5 on the phone and 13.5 on some A4 cells; the kicker's box is the
+    size plus 6 px of air. `round(16.5)` is 16 (banker's rounding), and the paper's own rule for
+    a coordinate is `int(v + 0.5)` — the same rule `write._pixel` states for every box.
+    """
+    from app.curated.contracts.form_route import FormTokenValues
+    from app.curated.flow.proof_sheet import _kicker
+
+    style = _style()
+    label = style.types["label"].model_copy(update={"size_px": 10.5, "line_px": 13.5})
+    half = style.model_copy(update={"types": {**style.types, "label": label}})
+    frame = next(one for one in half.frames if one.frame_id == "a4")
+    kicker = _kicker(half, _videos(2), frame=frame, token=FormTokenValues(), count=2)
+    assert kicker.size_px == 10.5
+    assert kicker.h_px == 17

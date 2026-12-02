@@ -374,3 +374,116 @@ def test_a_part_that_names_its_edge_says_so_in_the_plan() -> None:
     assert [part.align for part in parts] == ["left", "right"], "the default is the left edge"
     primitives, _ = item_primitives(box_of(parts), x_px=74, top_px=136, w_px=520)
     assert [primitive.align for primitive in primitives] == ["left", "right"]
+
+
+def test_a_shape_part_prints_a_shape_primitive_with_its_marks() -> None:
+    """ADR-0122 item 1: the block language's shape is a plan primitive, not an empty box.
+
+    `blocks.leaf` measured the marks, and the writer had no branch for the part, so it fell
+    through to the text writer: the plan carried a text primitive with no lines where the
+    shape stood. The reader draws a `shape` primitive (`Shape.svelte`), so the geometry the
+    block measured is what the page must get.
+    """
+    from app.curated.contracts.page_draw import ShapeGeometry
+    from app.curated.flow.write import parts_primitives
+
+    ring = ShapeGeometry(kind="circle", cx=60, cy=60, r=60, fill="ink")
+    parts = _parts(
+        Primitive(type="shape", shape=(ring,), aspect=1.0, tone="ink"),
+        w=120,
+    )
+    assert [part.type for part in parts] == ["shape"]
+    written, _depth = parts_primitives(parts, 0, 0, 120)
+    assert written[0].type == "shape"
+    assert [mark.kind for mark in written[0].shape] == ["circle"]
+    assert written[0].shape[0].r == 60
+
+
+def test_a_shape_part_with_no_geometry_is_refused_by_name() -> None:
+    """A part that says shape and holds no mark draws nothing: refuse it, and name the part.
+
+    The writer is the last place that can tell a shape part from the primitive it would have
+    written; without the guard it emitted `shape=[]` (an invisible primitive) or, before the
+    branch existed, fell through to the text writer and raised a field error that named a
+    column width instead of the part.
+    """
+    from app.curated.flow.errors import FlowError
+    from app.curated.flow.write import parts_primitives
+
+    bare = Part("shape", "ground", "ink", "", 0, 0, 120, 80, group_id="a-bare-shape")
+    with pytest.raises(FlowError, match="no geometry"):
+        parts_primitives([bare], 0, 0, 120)
+    with pytest.raises(FlowError, match="a-bare-shape"):
+        parts_primitives([bare], 0, 0, 120)
+
+
+def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
+    """A shape primitive that becomes a part and comes back is the same shape.
+
+    `page_parts.part_of` maps a desk page's primitives to parts for the pour, and the writer
+    maps them back. The reverse mapping read every shape as text, so a page that stated a
+    circle printed no circle (ADR-0122 item 1).
+    """
+    from app.curated.contracts.page_draw import ShapeGeometry
+    from app.curated.contracts.page_plan import Primitive as PagePrimitive
+    from app.curated.flow.page_parts import items_of
+    from app.curated.flow.write import parts_primitives
+
+    ring = ShapeGeometry(kind="circle", cx=30, cy=40, r=30, fill="accent")
+    page = [
+        PagePrimitive(
+            type="shape", role="marks", x_px=90, y_px=140, w_px=60, h_px=80, shape=(ring,)
+        )
+    ]
+    items = items_of(page, origin_x=90, origin_y=140)
+    assert [part.type for part in items[0].parts] == ["shape"]
+    written, _depth = parts_primitives(items[0].parts, 90, 140, 60)
+    assert written[0].type == "shape"
+    assert tuple(written[0].shape) == (ring,)
+    assert (written[0].x_px, written[0].y_px) == (90, 140)
+
+
+def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
+    """A type size and its line height are metrics (TypePx), not boxes: a half survives.
+
+    The sheet states 10.5 and 13.5 (`tokens.json`, `blocks._half_up` keeps them), so a page
+    primitive that a desk procedure states at those numbers must come back unchanged instead
+    of being quantised to 11 and 14 by the round trip.
+    """
+    from app.curated.contracts.page_plan import Primitive as PagePrimitive
+    from app.curated.contracts.page_plan import TextLine
+    from app.curated.flow.page_parts import items_of
+    from app.curated.flow.write import parts_primitives
+
+    page = [
+        PagePrimitive(
+            type="text",
+            role="label",
+            x_px=74,
+            y_px=100,
+            w_px=200,
+            h_px=27,
+            size_px=10.5,
+            line_px=13.5,
+            cut="archivo-narrow-600",
+            lines=[TextLine(text="A half-set label", width_px=120)],
+        )
+    ]
+    items = items_of(page, origin_x=74, origin_y=100)
+    written, _depth = parts_primitives(items[0].parts, 74, 100, 200)
+    assert written[0].size_px == 10.5
+    assert written[0].line_px == 13.5
+
+
+def test_a_half_pixel_line_lands_its_box_on_the_half_up_pixel() -> None:
+    """A box edge is a whole pixel, and the paper's rule rounds a half UP, not to even.
+
+    12.5 -> 13 and 13.5 -> 14: `write._pixel` is `int(v + 0.5)`, the rule the page has always
+    used for a coordinate. Python's `round` would give 12 and 14 (bankers), and a column's
+    foot would then drift by a pixel on half the rows that state a half.
+    """
+    from app.curated.flow.write import _pixel
+
+    assert _pixel(12.5) == 13
+    assert _pixel(13.5) == 14
+    assert _pixel(12.4) == 12

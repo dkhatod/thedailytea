@@ -8,6 +8,7 @@ from dataclasses import replace
 from .block_layout import height_of
 from .blocks import Part
 from .errors import FlowError
+from .write import _pixel
 
 
 def head_pages(
@@ -35,7 +36,10 @@ def head_pages(
                 if not top < cut < bottom:
                     continue
                 if part.type == "text" and part.lines and part.line_px:
-                    cut = min(cut, top + (cut - top) // part.line_px * part.line_px)
+                    # The line height is a type measurement (it may be a half); the cut is a
+                    # page coordinate, so it lands on a whole pixel (write's own rule).
+                    lines = (cut - top) // part.line_px
+                    cut = min(cut, _pixel(top + lines * part.line_px))
                 else:
                     cut = min(cut, top)
             if cut == previous:
@@ -50,20 +54,20 @@ def head_pages(
             start = max(top, cursor)
             stop = min(bottom, cut)
             if part.type == "text" and part.lines and part.line_px:
-                first = (start - top) // part.line_px
-                last = (stop - top) // part.line_px
+                first = int((start - top) // part.line_px)
+                last = int((stop - top) // part.line_px)
                 sliced.append(
                     replace(
                         part,
-                        y_px=start - cursor,
-                        height_px=stop - start,
+                        y_px=_pixel(start - cursor),
+                        height_px=_pixel(stop - start),
                         lines=part.lines[first:last],
                         finding=part.finding if first == 0 else None,
                         glyphs=part.glyphs if first == 0 else (),
                     )
                 )
             else:
-                sliced.append(replace(part, y_px=top - cursor))
+                sliced.append(replace(part, y_px=_pixel(top - cursor)))
         yield sliced, cut - cursor
         cursor = cut
         room = page_room

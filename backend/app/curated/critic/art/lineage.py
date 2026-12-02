@@ -147,7 +147,9 @@ def _mounts(allowed: set[str], page: Page) -> set[str]:
         (palette.paper, palette.accent_paper, palette.ink),
         (palette.stock, palette.accent, palette.chalk),
     ):
-        if not all(is_hex(value) and value.lower() in allowed for value in (ground, accent, chalk)):
+        if not (is_hex(ground) and is_hex(accent) and is_hex(chalk)):
+            continue
+        if not all(value.lower() in allowed for value in (ground, accent, chalk)):
             continue
         out.add(mount_tint(ground, accent, chalk))
     return out
@@ -175,10 +177,6 @@ def _chords(ctx: Context, allowed: set[str], page: Page) -> set[str]:
         ):
             out |= set(stated)
     return out
-
-
-def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks]]:
-    """Every colour a page's primitives state, with the field that carries it."""
 
 
 def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks | None]]:

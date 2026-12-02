@@ -16,7 +16,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
 
-from .band import FOOT_AIR_PX, KICKER_AIR_PX, choose_band, form_reason
+from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 
 
@@ -265,7 +265,7 @@ def fill_last_page(
     #    make their page legal are spent before the ones that only shrink a hole; then the
     #    edition cap and the spread gap decide. The largest hole is not automatically first:
     #    a band that cannot fill a page is no better than the page's own air (D221).
-    candidates: list[tuple[int, object, float, list[Reason]]] = []
+    candidates: list[tuple[int, BandChoice, float, list[Reason]]] = []
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
     for number in sorted(holes, key=lambda one: -float(holes[one]["share"])):  # type: ignore[arg-type]
@@ -331,7 +331,7 @@ def fill_last_page(
         )
     )
     chosen: list[int] = []
-    choices: dict[int, object] = {}
+    choices: dict[int, BandChoice] = {}
     taken: set[str] = set()
     for number, choice, _, causes in candidates:
         reasons.extend(causes)
@@ -346,18 +346,9 @@ def fill_last_page(
             continue
         chosen.append(number)
         choices[number] = choice
-        reasons.append(
-            form_reason(
-                story,
-                number,
-                share,
-                getattr(choice, "form", ""),
-                getattr(choice, "cause", "chosen"),
-                shape,
-            )
-        )
-        taken.update(getattr(choice, "stories", ()))
-        used_forms.add(getattr(choice, "form", ""))
+        reasons.append(form_reason(story, number, share, choice.form, choice.cause, shape))
+        taken.update(choice.stories)
+        used_forms.add(choice.form)
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []

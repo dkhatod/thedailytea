@@ -128,6 +128,19 @@ data. In progress: YouTube's feature page and wall on the dark Watching plane; t
 colophon; the Listening mockups; the drawing vocabulary of ADR-0122. Next: masks that hold print size (the model study),
 the invariants, failing tests at zero, then the Edition 1 run.
 
+**Where the build stands (2 December 2026, morning).** Landed: the drawing vocabulary of ADR-0122 (shapes, transforms with
+stated bounds, clips by shape, mask or cut-out, a stated order for every drawing including words, duotone, screentone, film
+grain, outline and vertical type, effects as style recipes; [`drawing-vocabulary.md`](drawing-vocabulary.md) is its specimen
+book); cut-outs that state the print size their edge holds, made only for the pictures a paper prints (ADR-0094 amendment 07);
+a crop is a shot the picture offers, and a box asks for one (ADR-0116 amendment 02); a desk states candidate page
+compositions as data and the book chooses one and says why, so the Anime atelier is the Anime desk's page with no engine
+line; YouTube's feature page and contact-sheet wall; a read's last page ends by design (balance, its own picture, a rationed
+band, or designed air); the accent from the article's own pictures and the colophon's charts; native titles, running time to
+the second, and loud failure for silent data. The masthead prints on the cover only. In progress: the showcases at print
+quality on the real paper (cover A, the atelier), News pages as compositions after `mockups/curated-edition/mixed.html`,
+YouTube's feature choice and wall, and failing tests and visible defects to zero. Next: the cover family on the real paper,
+the Listening desk, the Local agenda, then the Edition 1 run.
+
 ## Read in this order
 
 The first four explain the system. The rest are reference.

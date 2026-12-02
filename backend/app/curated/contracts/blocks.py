@@ -10,7 +10,7 @@ body itself (`docs/curated-edition-implementation-plan.md` §2.10, page kit §5a
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Self
 
 from pydantic import Field, model_validator
@@ -355,3 +355,35 @@ class BodyBlock(CuratedModel):
         if self.kind != "image" and self.caption is not None:
             raise ValueError(f"only an image block carries a caption, not a {self.kind}")
         return self
+
+
+def without_edge_dividers(blocks: Sequence[BodyBlock]) -> list[BodyBlock]:
+    """One author break per run, and none where a body starts or ends.
+
+    A break at the first or last block separates nothing: it is ornament at a column
+    edge, not a section the author made. Consecutive pictures become one break.
+
+    The rule belongs to the body, not to a layer: the facts keep a built body this way
+    (`facts.body`), and a page that derives a body from facts — the page end's tail, a
+    read's cut — keeps it the same way rather than resting on a second copy. `BodyBlock`
+    lives here, and the flow may import the contracts and not the facts.
+    """
+    kept: list[BodyBlock] = []
+    for block in blocks:
+        if block.kind != "divider":
+            kept.append(block)
+            continue
+        if not kept:
+            continue
+        if kept[-1].kind == "divider":
+            previous = kept[-1]
+            kept[-1] = previous.model_copy(
+                update={
+                    "divider_copies": (previous.divider_copies or 1) + (block.divider_copies or 1)
+                }
+            )
+        else:
+            kept.append(block)
+    while kept and kept[-1].kind == "divider":
+        kept.pop()
+    return kept
