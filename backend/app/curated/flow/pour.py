@@ -469,7 +469,10 @@ class _Pour:
                 rule_primitive(self.frame, self.page.y - self.style.tokens.spacing_px[2])
             )
             self.page.y += self.style.tokens.spacing_px[2]
-        continued = section.name == "lead" and height_of(section.head) > self.bottom - self.top
+        # A head taller than the page is sliced across pages, whatever the section is: a lead's
+        # ruptured head was the only one allowed to split, so an oversized exhibit head (a suite
+        # of three stories set for a phone column) printed whole and ran 73 px into the folio.
+        continued = bool(section.head) and height_of(section.head) > self.bottom - self.top
         if section.head:
             if continued:
                 self._continued_head(section)

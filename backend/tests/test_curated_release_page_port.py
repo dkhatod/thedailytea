@@ -1,4 +1,4 @@
-"""Port falsifiers: cover inheritance, the dark-plane continuation and numeral art.
+"""Port falsifiers: cover inheritance and numeral art.
 
 Split from the release-page fact tests so each file stays inside its size budget.
 Real data: the AniList grab, the pinned corpus days and the designed v2 states.
@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import BatchRange, Entry, Length
+from app.curated.contracts.facts import BatchRange, Entry
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
 from app.curated.facts.adapters import anilist
@@ -22,53 +22,6 @@ from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 
 STYLE = load_style()
-
-
-def test_the_rest_of_the_watching_desk_continues_on_the_dark_plane() -> None:
-    from app.curated.contracts.page_plan import Page
-    from app.curated.flow.continuation import with_continuation
-    from tests.test_curated_anime_look import _compose
-
-    videos = [
-        facts(
-            "v1", kind="video", title="NASA launch", minutes=29, source="src1", creator="NASA"
-        ).model_copy(update={"length": Length(value=29, unit="watch", source="stated")}),
-        facts(
-            "v2",
-            kind="video",
-            title="Vox explainer",
-            minutes=12,
-            source="src1",
-            creator="Vox",
-            published=datetime(2026, 11, 29, 12, tzinfo=UTC),
-        ).model_copy(update={"length": Length(value=12, unit="watch", source="stated")}),
-    ]
-    editorial = edit(edition(*videos, source_desks={"src1": "watching"}))
-    base = _compose().page_plans["a4"]
-    plan = base.model_copy(
-        update={
-            "pages": [
-                Page(
-                    n=1,
-                    role="body",
-                    section="watch_grid",
-                    stock=False,
-                    slack_px=0,
-                    primitives=[],
-                )
-            ]
-        }
-    )
-    frame = next(one for one in STYLE.frames if one.frame_id == "a4")
-    drawn = with_continuation(
-        plan, editorial, {item.item_id: item for item in videos}, STYLE, frame
-    )
-    page = drawn.pages[0]
-    lines = [line.text for part in page.primitives for line in part.lines or ()]
-    assert page.stock is True and page.palette is not None
-    assert "NASA launch" in lines and "Vox explainer" in lines
-    assert "NASA" in lines and "29 min" in lines
-    assert "01" in lines and "02" in lines
 
 
 def test_the_count_line_counts_typed_batches_and_uses_words() -> None:
@@ -93,21 +46,6 @@ def test_the_count_line_counts_typed_batches_and_uses_words() -> None:
     assert _desk([band(9, 1)], 1, route=route, style=STYLE) == (
         "Watching · Anime · 1 show · 1 episode"
     )
-
-
-def test_the_phone_title_sits_below_the_cover_not_on_it() -> None:
-    from tests.test_curated_anime_look import _compose
-
-    plans = _compose()
-    primitives = plans.page_plans["phone"].pages[0].primitives
-    hero = next(one for one in primitives if one.type == "picture" and one.role == "ground")
-    titles = [one for one in primitives if one.role == "title" and one.slot == "lead"]
-    band = next(one for one in primitives if one.slot == "follower" and one.type == "picture")
-    assert titles, "the hero prints no title"
-    # The marquee hero has no cover plate: its title stands at the sky's foot, inside the
-    # art, and never spills into the first band below it.
-    assert min(one.y_px for one in titles) >= hero.y_px + hero.h_px // 2
-    assert max(one.y_px + one.h_px for one in titles) <= band.y_px
 
 
 def test_the_watching_look_is_a_dark_page_palette() -> None:

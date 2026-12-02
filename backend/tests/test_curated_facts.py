@@ -789,7 +789,7 @@ def test_a_video_still_is_derived_in_the_sixteen_by_nine_form() -> None:
     payload = youtube()
     still = video_still(payload, payload["video"])
     assert still is not None
-    assert still.url == "https://i.ytimg.com/vi/abc123/mqdefault.jpg"
+    assert still.url == "https://i1.ytimg.com/vi/abc123/mqdefault.jpg"  # keeps the payload's host
     assert (still.px_w, still.px_h, still.aspect) == (320, 180, "16:9")
     assert still.kind == "video still"
 

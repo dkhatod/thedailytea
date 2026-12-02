@@ -20,7 +20,15 @@ from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed, keyed
 from ..more_entries import MoreEntries, MoreEntry
-from .end import END_FOOT_AIR_PX, END_MARK, END_MARK_GAP_PX, more_coming, more_cue, more_thin_note
+from .end import (
+    END_FOOT_AIR_PX,
+    END_MARK,
+    END_MARK_GAP_PX,
+    closed_slack,
+    more_coming,
+    more_cue,
+    more_thin_note,
+)
 from .page import Owner, blank, render, written
 
 #: Furniture words; air and group sizes stay style data.
@@ -668,23 +676,22 @@ def move_close(pages: list[Page], more: Page, frame: Frame) -> tuple[list[Page],
     mark_y = foot - (mark.h_px if mark else 0)
     moved: list[Primitive] = []
     if goodbye:
-        gap = END_MARK_GAP_PX
-        y = mark_y - gap - sum(one.h_px for one in goodbye) - gap * (len(goodbye) - 1)
+        y = mark_y - END_MARK_GAP_PX * len(goodbye) - sum(one.h_px for one in goodbye)
         for one in goodbye:
             moved.append(one.model_copy(update={"y_px": y}))
-            y += one.h_px + gap
+            y += one.h_px + END_MARK_GAP_PX
     if mark is not None:
-        # The mark closes the sentence, not the page: the goodbye sits above it, and the two
-        # read as one foot. A lone mark halfway down a field read as a second folio (the
-        # owner's fault 7); under the last words of the paper, at their own left edge, it is
-        # an end mark.
+        # The mark closes the sentence, not the page: the goodbye sits above it and the two read
+        # as one foot. A lone mark halfway down a field read as a second folio (owner fault 7);
+        # under the last words of the paper, at their own left edge, it is an end mark.
         left = moved[0].x_px if moved else mark.x_px
         moved.append(mark.model_copy(update={"y_px": mark_y, "x_px": left}))
-    content = max((p.y_px + p.h_px for p in more.primitives), default=0)
-    field = max(mark_y - content, 0)
+    closed = [*more.primitives, *moved]
+    field = max(mark_y - max((p.y_px + p.h_px for p in more.primitives), default=0), 0)
     return earlier, more.model_copy(
         update={
-            "primitives": [*more.primitives, *moved],
+            "primitives": closed,
+            "slack_px": closed_slack(closed, frame),
             "fit": [
                 *more.fit,
                 FitCode(step=5, code="fit.end_field", params={"field_px": field}),

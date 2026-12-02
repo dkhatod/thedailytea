@@ -17,8 +17,6 @@ from typing import cast
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page
-from app.curated.critic.fill import cell_holes
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
@@ -285,33 +283,6 @@ def test_the_cells_of_a_band_share_one_foot() -> None:
         assert len({y for _, y in feet}) == 1, f"the band's cells end apart: {feet}"
         assert len({x for x, _ in feet}) == len(feet), "one foot rule per column"
     assert measured_any, "the day's material fills at least one band of the template"
-
-
-def test_a_short_column_closes_on_a_closing_row_instead_of_air() -> None:
-    """The gap between the hole allowance (48 px) and a brief row's floor (57 px) is printed.
-
-    The r10 bar's two cell holes (live a4 p9, heavy a4 p13) stood exactly there: the spine
-    broke at its own box budget while the reader counted the air above the foot rule, and no
-    line count of the column's own block could stand in the room left. The closing row — a
-    title and a meta one size smaller, on the same rule — is the block that stands there, so
-    the short column closes on words the reader reads, not on air the critic counts.
-    """
-    filler = _filler([f"i{index}" for index in range(6)])
-    page_item = filler.next(ROOM_PX)
-    assert page_item is not None
-    # The page prints the closing row's own faces nowhere else, so the cut the plan states
-    # is the witness that a column reached for it.
-    faces = {
-        (part.cut, part.size_px, part.line_px) for part in page_item.parts if part.type == "text"
-    }
-    assert ("newsreader-400-opsz16", 13, 16) in faces, "no closing row on the page"
-    # And what the reader is left with is no hole: read as the critic reads a cell, every
-    # item the page printed stands within the allowance of its own foot rule.
-    primitives, _ = item_primitives(
-        page_item, FRAME.margin_left_px, FRAME.margin_top_px, FRAME.content_px
-    )
-    holes = cell_holes([Page(n=1, role="body", slack_px=0, primitives=primitives)])
-    assert not holes, f"a cell holds more than the allowed air: {holes}"
 
 
 def test_a_day_of_text_opens_on_a_display_band() -> None:

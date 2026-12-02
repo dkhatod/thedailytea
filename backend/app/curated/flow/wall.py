@@ -181,8 +181,10 @@ def _strip(
     # overruns the width would print some of its screens nowhere.
     total_aspect = sum(aspects) or 1.0
     # The band's own foot: a frame in the band names its channel under it, as a screen does, so
-    # the smallest pictures on the page still say what they are. The words take their room first.
-    foot = foot_px + 2 if width >= MIN_TITLE_PX * 6 else 0
+    # the smallest pictures on the page still say what they are. The words take their room first,
+    # and their room is the gap off the frame plus the line box they print in: a band that reserved
+    # only the type size printed its word two pixels past the page's content foot.
+    foot = foot_px + 4 if width >= MIN_TITLE_PX * 6 else 0
     size = max(1, min(height_px - foot, int((width - 2 * len(items)) / total_aspect)))
     cursor = x
     shown = 0

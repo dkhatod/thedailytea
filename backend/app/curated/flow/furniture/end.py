@@ -533,6 +533,18 @@ def _used(parts: Sequence) -> int:
     return max((part.y_px + part.height_px for part in parts), default=0)
 
 
+def closed_slack(primitives: Sequence[Primitive], frame: Frame) -> int:
+    """The room left under a page's last ink, and not a pixel more.
+
+    A page that takes its close after it was built (the mark, the goodbye) records the foot it
+    had before, so it claims air that the close now fills. The folio stands below the box, in the
+    margin, so it is not the page's last ink.
+    """
+    bottom = frame.height_px - frame.margin_bottom_px
+    deepest = max((part.y_px + part.h_px for part in primitives if part.role != "folio"), default=0)
+    return max(bottom - deepest, 0)
+
+
 def more_ending(style, frame, page: Page, goodbye: str) -> Page:
     """One mark and one goodbye on the last More page, without a separate end page.
 
@@ -576,9 +588,11 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
     # U+25A0, so the mark is the same rule box the end panel sets, at the page's own foot.
     mark, _depth = written(_mark(style, frame, frame.content_px, {}), frame, top_px=mark_y)
     primitives.extend(mark)
+    closed = [*page.primitives, *primitives]
     return page.model_copy(
         update={
-            "primitives": [*page.primitives, *primitives],
+            "primitives": closed,
+            "slack_px": closed_slack(closed, frame),
             "fit": [
                 *page.fit,
                 FitCode(step=5, code="fit.end_field", params={"field_px": field_px}),
