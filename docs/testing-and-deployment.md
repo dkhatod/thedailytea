@@ -30,7 +30,9 @@
   touched (about a minute) and prints `NEW RED` / `FIXED` / `STILL RED` at test-name level
   against the last full run, with each new red's premise; it exits 1 on a new red. `--diff`
   without `--changed` asks the same question of the whole suite. A `--changed` run writes a
-  `partial` marker, so it can never become the baseline it is measured against.
+  `partial` marker, so it can never become the baseline it is measured against. A run records its
+  `mode`: `fast` leaves out the `-m slow` modules, `--slow` measures them too, and a diff between
+  the two modes warns, because a red one of them never ran is not a red it fixed.
 - **Where the full Playwright suite runs.** `make verify-full` is the proof, and
   `harness task update --status READY_FOR_REVIEW` refuses without it, so the
   full suite runs on the machine making the change. On CI, pushes and PRs run

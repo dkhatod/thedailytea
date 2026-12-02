@@ -138,3 +138,19 @@ def test_a_changed_test_names_the_test_files_that_reach_it() -> None:
     chosen = verify_tally.tests_for(["backend/tests/test_curated_width_tables.py"], files)
     assert chosen == [files[1]], "a changed test names itself"
     assert verify_tally.tests_for(["backend/app/curated/editor/order.py"], files) == []
+
+
+def test_a_slow_run_is_marked_as_the_whole_suite(tmp_path: Path) -> None:
+    """A run that drops a mark measures less; the diff must not read it as more.
+
+    Measured 1 Dec 2026: a 21-red baseline that never ran `-m slow` hid four reds, so a
+    baseline now says which halves of the suite it measured, and a diff between two
+    modes warns instead of calling an unrun red fixed.
+    """
+    assert verify_tally.mode(tmp_path / "20260101T000000") == "fast", "a run from before the mark"
+    one = tmp_path / "20260102T000000"
+    one.mkdir()
+    (one / "mode").write_text("all\n", encoding="utf-8")
+    assert verify_tally.mode(one) == "all"
+    assert "not slow" in verify_tally.PYTEST_FLAGS
+    assert "not slow" not in verify_tally.PYTEST_FLAGS_ALL, "--slow drops the deselection only"

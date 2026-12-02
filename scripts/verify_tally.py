@@ -49,6 +49,9 @@ TREES = ("backend/tests", "harness/tests", "scripts/edition_reel/tests")
 #: The verify-fast pytest flags, minus `-x`: the point is to keep going.
 PYTEST_FLAGS = ("-q", "-m", "not slow", "-p", "no:randomly")
 
+#: `--slow` drops the deselection only: the whole suite, every mark.
+PYTEST_FLAGS_ALL = ("-q", "-p", "no:randomly")
+
 PRINT = threading.Lock()
 
 
@@ -89,10 +92,12 @@ def run_command(command: Sequence[str], *, timeout: float) -> tuple[int, bool]:
         return child.returncode if child.returncode is not None else -1, True
 
 
-def run(one: str, index: int, *, timeout: float) -> tuple[Path, bool]:
+def run(
+    one: str, index: int, *, timeout: float, flags: Sequence[str] = PYTEST_FLAGS
+) -> tuple[Path, bool]:
     """Run one test file in its own process; `(junit, killed)`."""
     report = OUT / f"{index:03d}-{Path(one).stem}.xml"
-    command = ["uv", "run", "pytest", one, *PYTEST_FLAGS, f"--junitxml={report}"]
+    command = ["uv", "run", "pytest", one, *flags, f"--junitxml={report}"]
     _, killed = run_command(command, timeout=timeout)
     return report, killed
 
@@ -283,6 +288,12 @@ def tests_for(paths: Sequence[str], files: Sequence[str]) -> list[str]:
 NEW_REDS: list[str] = []
 
 
+def mode(one: Path) -> str:
+    """Which halves of the suite a run measured; `all` includes the slow marks."""
+    said = one / "mode"
+    return said.read_text(encoding="utf-8").strip() if said.is_file() else "fast"
+
+
 def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = ()) -> None:
     """Print this run against a baseline run at test-name level, and record the new reds.
 
@@ -301,6 +312,13 @@ def report_diff(baseline: str | None, *, partial: bool, stems: Sequence[str] = (
             NEW_REDS.extend(sorted(names_from_causes(OUT / "causes.txt")))
             return
         reference = found
+    here, there = mode(OUT), mode(reference)
+    if here != there:
+        print(
+            f"\nWARNING: this run is '{here}' and the baseline {reference.name} is '{there}';"
+            " a mark one of them leaves out is not measured, so FIXED can list a red this"
+            " run never ran. Run the whole tally one way before trusting the diff."
+        )
     before = names_from_causes(reference / "causes.txt")
     after = names_from_causes(OUT / "causes.txt")
     if stems:
@@ -360,6 +378,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "(default: lane/integration)",
     )
     parser.add_argument(
+        "--slow",
+        action="store_true",
+        help="also run the modules verify-fast deselects with `-m not slow` (the whole suite)",
+    )
+    parser.add_argument(
         "--baseline",
         default=None,
         metavar="DIR",
@@ -385,12 +408,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.changed is not None:
         (OUT / "partial").write_text("\n".join(files) + "\n", encoding="utf-8")
     (OUT.parent / "latest").write_text(run_id + "\n", encoding="utf-8")
+    flags = PYTEST_FLAGS_ALL if args.slow else PYTEST_FLAGS
+    (OUT / "mode").write_text(("all" if args.slow else "fast") + "\n", encoding="utf-8")
     totals = [0.0, 0.0, 0.0]
     killed: list[str] = []
     attributed: list[str] = []
     with ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
         running = {
-            pool.submit(run, one, index, timeout=args.timeout): one
+            pool.submit(run, one, index, timeout=args.timeout, flags=flags): one
             for index, one in enumerate(files)
         }
         for done in as_completed(running):
