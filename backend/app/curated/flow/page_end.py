@@ -76,3 +76,50 @@ def mark_cut_stories(paper: PagePlan, plan: EditorialPlan, style: Style) -> Page
 def _closed(primitive: Primitive, mark: EndMark) -> Primitive:
     """One primitive with the mark on its last line."""
     return primitive.model_copy(update={"end_mark": mark})
+
+
+# --------------------------------------------------------------------------- the read's close
+#: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
+
+
+def coda_words(style: Style, source: str, printed: str, total: str) -> str:
+    """The one coda line: the source, the minutes printed of the full, and where the rest is."""
+    template = style.labels.get(
+        "body_cut.coda", "{source} · {printed} of {total} min · continues in More"
+    )
+    return template.format(source=source, printed=printed, total=total)
+
+
+def band_label(style: Style, desk: str, count: int) -> str:
+    """The band's kicker: 'Also in <desk> · n' (owner, D170; mixed.html spread 2)."""
+    template = style.labels.get("reading.also", "Also in {desk} · {count}")
+    return template.format(desk=desk, count=count)
+
+
+def unprinted_same_desk(
+    plan: EditorialPlan,
+    desk_of: Mapping[str, str],
+    desk_id: str,
+    printed: frozenset[str] | set[str],
+    limit: int,
+) -> list[str]:
+    """The desk's own stories that printed nothing yet: what a band may name (D170).
+
+    A story prints once: a brief the paper already printed as a row cannot join a band, and one
+    the band takes leaves More and the brief list (the caller hands them on as printed).
+    """
+    found: list[str] = []
+    for feature in plan.features:
+        item_id = feature.item_id
+        if desk_of.get(item_id) != desk_id or item_id in printed:
+            continue
+        found.append(item_id)
+        if len(found) >= limit:
+            break
+    return found
+
+
+def band_bids(style: Style, hole_px: int, hole_share: float, depth: str = "") -> bool:
+    """Whether the hole is big enough for one band, and not so big a band would swallow the page."""
+    shape = style.pages.shape(depth or style.pages.default_shape)
+    return shape.band_max > 0 and shape.band_min_share <= hole_share <= shape.band_max_share

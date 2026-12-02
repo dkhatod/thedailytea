@@ -28,6 +28,8 @@
     "continue.from": "Continued from page {n}",
     "rundown.continued": "The rundown, continued",
     "labels.body_cut.tail": "Printed {printed} of {total} min · continues in More",
+    "labels.body_cut.coda": "{source} · {printed} of {total} min · continues in More",
+    "labels.reading.also": "Also in {desk} · {count}",
     "pairing.creator": "Also from {creator}",
     "pairing.kind_day": "Also out today",
     "setby.favourites": "Set by: your favourites",

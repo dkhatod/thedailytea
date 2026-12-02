@@ -48,6 +48,24 @@ class EditionShape(CuratedModel):
             "its air rather than printing a hole (owner, D138/D149)."
         ),
     )
+    band_max: int = Field(
+        default=3, ge=0, description="The stories one 'Also in' band may name (owner, D170)."
+    )
+    band_min_share: float = Field(
+        default=0.18,
+        ge=0,
+        le=1,
+        description="The hole, as a share of the sheet, a band needs before it bids.",
+    )
+    band_max_share: float = Field(
+        default=0.45,
+        ge=0,
+        le=1,
+        description="The most of a page one band may take: structured, never overdone.",
+    )
+    blurb_min_chars: int = Field(
+        default=80, ge=0, description="A blurb shorter than this cannot bid: no clean standfirst."
+    )
     end_mark: EndMark | None = Field(
         default=None,
         description=(
