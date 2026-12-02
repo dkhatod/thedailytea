@@ -434,10 +434,16 @@ def _group_head(
     *,
     counted: bool = True,
 ) -> Item:
-    """One group's head: its name, and (when the format states it) how many rows it holds."""
+    """One group's head: its name, and (when the format states it) how many rows it holds.
+
+    The head is bound to the one row under it (`keep_with`): a page break that leaves "Saturday
+    5 December" standing alone at a page's foot has told the reader nothing (30 Nov a4 p8).
+    """
     total = _label(style, "desk.count", "{n}").replace("{n}", str(count)) if counted else ""
     values = {"group.label": label, "group.count": total}
-    return block_item(style, block, values, width, cuts, type_scale=type_scale)
+    return replace(
+        block_item(style, block, values, width, cuts, type_scale=type_scale), keep_with=1
+    )
 
 
 #: How many lines a tile's title may take: a grid cell is a picture and a line or two, and a

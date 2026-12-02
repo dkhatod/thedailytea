@@ -31,10 +31,10 @@ from .desks import (
     DeskPlan,
     format_spec,
     has_still,
+    listed,
     returned_rows,
 )
 from .desks import more as desk_more
-from .desks import listed
 from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
@@ -112,11 +112,12 @@ def build_desks(state: Built) -> None:
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
                 # week): its shape is the day head and the rows under it, not a dominant band
-                # and a cast, so it pours as one row section and the day heads lead each block.
-                # One section, not one a day: a section per day measured 9 events over three
-                # pages of gaps (29 Nov), because the pour closes each section on its own foot.
-                # A day that splits across a page break is the pour's own break; the pour is
-                # NR1's file and a continuation head is not this lane's to add.
+                # and a cast, so it pours as row sections and a day head leads each block.
+                # One section, not one a day: the pour prints a section's head once and
+                # continues its rows on the next page, so a day per section still splits a long
+                # day headlessly (30 Nov a4 p8 opened on "19:30 Cabaret") AND cost a page
+                # (30 Nov measured 2 pages as one section, 4 as one a day). A day head repeated
+                # on a continuation page is the pour's to print, and the pour is NR1's file.
                 _append_rows(
                     state,
                     desk,

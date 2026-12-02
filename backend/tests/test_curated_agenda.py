@@ -35,6 +35,7 @@ def _event(
     place: str = "The O2",
     source: str = "events",
     at_utc: datetime | None = None,
+    title: str | None = None,
 ) -> ItemFacts:
     """One listing as the source states it: a start, a room, and no body to read."""
     start = at_utc or datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
@@ -43,7 +44,7 @@ def _event(
         kind="event",
         minutes=None,
         words=0,
-        title=f"{item_id.capitalize()} at the hall",
+        title=title or f"{item_id.capitalize()} at the hall",
         source=source,
         creator="London events",
         outlet="London events",
@@ -99,7 +100,7 @@ def test_the_local_desk_prints_the_week_ahead_and_states_the_window() -> None:
     assert set(local.item_ids) <= set(_printed(paper))
     reason = next(reason for reason in local.reasons if reason.code == "desk.listing")
     assert reason.kind == "desk"
-    assert reason.params == {"days": 7, "printed": 2, "claimed": 4}
+    assert reason.params == {"days": 7, "printed": 2, "claimed": 4, "untimed": 0}
     assert {"past", "later"}.isdisjoint(local.item_ids)
 
 
@@ -147,3 +148,42 @@ def test_a_listing_row_prints_the_time_the_title_and_the_room() -> None:
     assert any("18:45" in line for line in printed)
     assert "Gig at the hall" in printed
     assert "The O2" in printed
+
+
+def test_one_night_two_listings_prints_once() -> None:
+    """An aggregator sends one show twice with different seller words; the paper prints one."""
+    paper, _facts = _day(
+        _event(
+            "one",
+            day=DAY,
+            hour=19,
+            minute=30,
+            place="The Lyceum Theatre",
+            title="Disney's The Lion King",
+        ),
+        _event(
+            "two",
+            day=DAY,
+            hour=19,
+            minute=30,
+            place="Lyceum Theatre",
+            title="The Lion King at Lyceum Theatre - London",
+        ),
+        _event("three", day=DAY, hour=19, minute=30, place="Lyceum Theatre", title="The Lion King"),
+    )
+    local = _desk(paper, "local")
+    assert len(local.item_ids) == 1, local.item_ids
+    merged = [reason for reason in local.reasons if reason.code == "duplicate"]
+    assert merged and merged[0].params["rule"] == "event_title+start"
+
+
+def test_a_listing_that_states_no_clock_stays_in_more() -> None:
+    """A date-only listing arrives at midnight; the agenda lists what is on at a time."""
+    paper, _facts = _day(
+        _event("timed", day=DAY, hour=19, minute=30),
+        _event("midnight", day=DAY, hour=0, minute=0, title="FAQs"),
+    )
+    local = _desk(paper, "local")
+    assert local.item_ids == ["timed"]
+    reason = next(one for one in local.reasons if one.code == "desk.listing")
+    assert reason.params["untimed"] == 1

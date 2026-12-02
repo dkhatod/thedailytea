@@ -45,6 +45,33 @@ REPEAT_RULE = "title_key+summary"
 #: An AniList catalogue record is named by its series id and episode, whatever account
 #: fetched it. Two accounts sending one record are one item, not a story match.
 CATALOG_RULE = "catalogue_record"
+#: One event, two listings. An events aggregator sends the same night twice with different
+#: seller words around it ("Disney's The Lion King" and "The Lion King at Lyceum Theatre -
+#: London", one show in one room at one time), and the paper prints one listing a night.
+EVENT_RULE = "event_title+start"
+
+#: The words a listing's title carries that name the seller, not the show. They are dropped
+#: from the COMPARISON only: the paper still prints the source's own words.
+LISTING_NOISE: frozenset[str] = frozenset(
+    {
+        "tickets",
+        "ticket",
+        "london",
+        "official",
+        "vip",
+        "experiences",
+        "final",
+        "live",
+        "at",
+        "in",
+        "the",
+        "a",
+        "and",
+        "of",
+        "2026",
+        "2027",
+    }
+)
 
 
 def summary_of(item: ItemFacts) -> str | None:
@@ -89,7 +116,46 @@ def catalog_key(item: ItemFacts) -> tuple[str, int | None, int | None] | None:
 
 def merge_rule(item: ItemFacts) -> str:
     """Which rule merged this item, for the reason the desk states."""
+    if event_of(item) is not None:
+        return EVENT_RULE
     return CATALOG_RULE if catalog_key(item) is not None else REPEAT_RULE
+
+
+def event_of(item: ItemFacts) -> tuple[str, str] | None:
+    """The night two listings both describe, or None when the paper cannot tell.
+
+    A listing states its own start, so the instant is a hard fact: two listings at different
+    times are different things to do, whatever they are called. The title enters as a set of
+    its words with the seller's words and the venue's own words taken out, because one
+    aggregator writes "Disney's The Lion King" where another writes "The Lion King at Lyceum
+    Theatre - London". Both sides must state a start and a place: without a room, two shows of
+    one name on one night cannot be shown to be one show.
+
+    This is a comparison only. Nothing here is written back: the paper prints the words the
+    source stated (`editor/dedup`, the second-fact rule).
+    """
+    if item.kind != "event" or item.when is None or not item.place:
+        return None
+    words = _listing_words(item.title) - _listing_words(item.place)
+    if not words:
+        return None
+    return (" ".join(sorted(words)), item.when.at.isoformat())
+
+
+def _listing_words(written: str) -> set[str]:
+    """A listing's words for comparing two listings: lower case, no punctuation, no chrome.
+
+    The possessive a seller puts first names the seller, not the show ("Disney's The Lion
+    King" at the Lyceum and "The Lion King at Lyceum Theatre - London" are one night), so it
+    is dropped before the words are set. Nothing here is printed.
+    """
+    # A source's own apostrophe may be the typographic one (U+2019): both name one word.
+    words = written.replace("\u2019", "'").replace("\u2018", "'").split()
+    if words and words[0].lower().endswith("'s"):
+        words = words[1:]
+    plain = " ".join(words).lower()
+    bare = "".join(character if character.isalnum() else " " for character in plain)
+    return {word for word in bare.split() if word not in LISTING_NOISE}
 
 
 def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[str, str]]:
@@ -110,6 +176,10 @@ def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[st
             story = story_of(item)
             if story is not None:
                 key = ("repeat", *story)
+        if key is None:
+            night = event_of(item)
+            if night is not None:
+                key = ("event", *night)
         if key is None:
             kept.append(item)
             continue

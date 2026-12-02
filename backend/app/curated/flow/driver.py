@@ -38,7 +38,16 @@ def drive(state: SectionPour, sections: Sequence[Section]) -> None:
         after = list(todo)
         wait = waiting_after(section, after) if id(section) not in settled else None
         rest = state.section(section, last=not todo, yields=wait is not None)
-        if todo and _hollow(state) and getattr(todo[0], "starts_page", False):
+        # A hollow page takes the next section (the fit law, §15 rule 2) - unless the next one
+        # prints on its own ground: a stock plate is a page of its own by design, and sharing
+        # it turned a Local page dark and drew Anime's head across the agenda's last rows
+        # (1 Dec a4 p10). The ground is the page's, so the page is the section's.
+        if (
+            todo
+            and _hollow(state)
+            and getattr(todo[0], "starts_page", False)
+            and not getattr(todo[0], "stock", False)
+        ):
             todo[0] = replace(todo[0], starts_page=False)
         if rest is not None and wait is not None:
             run = [todo.popleft() for _ in range(wait + 1)]

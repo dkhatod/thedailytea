@@ -85,11 +85,32 @@ def listing_rows(
             moment = stated_instant(spec.group_by, item)
             if moment is None or not first <= moment.date() < after:
                 continue
+            if _states_no_clock(moment):
+                # The source stated a day and no clock, and its midnight is not a time the
+                # reader can stand in a queue: the listing keeps its line in More instead of
+                # printing "00:00 FAQs" as if a room opened then (1 Dec, Royal Albert Hall).
+                continue
             timed.append((moment, item.item_id))
         if timed:
             timed.sort()
             out[desk] = [item_id for _moment, item_id in timed]
     return out
+
+
+def _states_no_clock(moment: datetime) -> bool:
+    """Whether a listing's own clock reads midnight, which is how a date-only listing arrives."""
+    return moment.hour == 0 and moment.minute == 0
+
+
+def untimed_listings(spec: FormatSpec, items: Sequence[ItemFacts]) -> int:
+    """How many of one desk's listings state a day and no clock, so the desk can say so."""
+    if spec.group_by is None:
+        return 0
+    return sum(
+        1
+        for item in items
+        if (moment := stated_instant(spec.group_by, item)) is not None and _states_no_clock(moment)
+    )
 
 
 def _listing_spec(style: Style, meta: tuple[str, str]) -> FormatSpec | None:
@@ -608,6 +629,10 @@ def make_desk_plan(
                         "days": spec.listing_days or 0,
                         "printed": len(listed_here),
                         "claimed": claimed,
+                        "untimed": untimed_listings(
+                            spec,
+                            [item for item in edition.pool if membership.get(item.item_id) == desk],
+                        ),
                     },
                 )
             )
@@ -635,7 +660,8 @@ def make_desk_plan(
         # The form states where a row id lands: a briefing's briefs, or a desk's rows.
         briefs = style.formats[fmt].list_form == "briefs"
         owned_rows = [i for i in row_ids if i in items]
-        rows = [] if briefs else [*listed_here, *(one for one in owned_rows if one not in listed_here)]
+        rest = [one for one in owned_rows if one not in listed_here]
+        rows = [] if briefs else [*listed_here, *rest]
         desks.append(
             DeskPlan(
                 desk_id=desk,
