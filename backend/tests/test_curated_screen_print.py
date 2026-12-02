@@ -211,3 +211,72 @@ def test_a_running_time_prints_as_the_source_stated_it() -> None:
         f"the wall's corner timecodes print {wall!r}: they do not read the one word a stated "
         "running time prints"
     )
+
+
+def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
+    """A page with no room for its tape states the overflow; its band is never an invisible line.
+
+    The band's floor is absolute as well as relative: a band the page cannot give room to is no
+    band (`complete = 0` in the sheet, `wall.overflow` on the page), so a page never reports a
+    screen seated at one pixel. Every screen either prints at a size a reader can meet or the
+    reason names it.
+    """
+    from app.curated.flow.sheet import _board
+
+    # A box with room for no row at all, and twelve screens to seat: nothing can print whole.
+    frames, _used, band = _board(
+        [1.778] * 12,
+        [720.0] * 12,
+        [float(12 - index) for index in range(12)],
+        (0, 0, 320, 90),
+        least_px=160,
+        caption_px=52,
+        size_floor=0.62,
+        gap_px=3,
+        band_floor_px=80,
+    )
+    assert band < 80, f"the sheet printed a {band} px band in a 90 px box and called it a page"
+    assert all(one is None for one in frames), "a row printed in a box that holds none"
+
+
+def test_the_band_names_its_channel_under_each_frame() -> None:
+    """A frame in the band carries its channel word under it, inside the page's measure.
+
+    The band is the smallest tier of the wall, and the reader must still know what it is looking
+    at: the mock names the channel under every frame, and a band frame without a word is a
+    thumbnail with no source. The words stand under the frame, on the page's ground.
+    """
+    from app.curated.flow.wall import wall
+
+    style = walled_style(FORM_DESK)
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    spec = style.desk_row("clips").wall
+    tape = _laddered(14, minutes=list(range(60, 46, -1)))
+    facts = {one.item_id: one for one in tape}
+    drawn = wall(
+        style,
+        facts,
+        [one.item_id for one in tape],
+        # A box that seats one row: the rest of the tape can only print in the band.
+        box=(74, 100, 646, 700),
+        spec=spec,
+        frame=frame,
+    )
+    band = [
+        one
+        for one in drawn.primitives
+        if one.type == "picture" and str(one.group_id or "").startswith("wall.strip:")
+    ]
+    assert band, f"the band printed nothing for a tape of fourteen in a 700 px box: {drawn.reasons}"
+    words = [
+        one
+        for one in drawn.primitives
+        if one.type == "text" and (one.group_id or "").startswith("wall.strip:")
+    ]
+    for picture in band:
+        below = [
+            one
+            for one in words
+            if one.y_px >= picture.y_px + picture.h_px and one.x_px < picture.x_px + picture.w_px
+        ]
+        assert below, f"the band frame at {picture.x_px},{picture.y_px} names no channel"

@@ -32,15 +32,17 @@ from dataclasses import dataclass, field
 from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import PictureCapacity, of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
 from .film_words import weight_word
-from .form_primitives import _lines, _text
+from .form_primitives import _text
 from .pick_and_crop import whole_fit
 from .picture_width import offered
+from .screen_furniture import CHANNEL_PX, MIN_TITLE_PX, cut_of, furniture, size_of
+from .screen_furniture import at as place_at
 from .screen_picture import at as screen_at
 from .screen_picture import content_h
 from .sheet import _board
@@ -57,17 +59,8 @@ class _Slot:
     h: int
 
 
-#: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
-PAD_PX = 7
-CHANNEL_PX = 8
-TIMECODE_PX = 11
-TITLE_GAP_PX = 3
-MIN_TITLE_PX = 11
-MAX_TITLE_PX = 22
 #: The air between the wall's running head and its first row of screens.
 HAIRLINE_GAP_PX = 12
-#: The most lines a screen's lower-third sets: a chyron names the clip, it does not print it.
-_LINE_LIMIT = 3
 
 
 @dataclass(frozen=True)
@@ -157,152 +150,6 @@ def _ceiling(spec: WallSpec, item: ItemFacts) -> float:
     return float(height) * spec.max_factor if height else 1e6
 
 
-def _caption(
-    style: Style, item: ItemFacts, width: int, height: int, spec: WallSpec
-) -> tuple[int, list[str], str]:
-    """The largest title a screen's caption strip can set: its size, its lines, its cut.
-
-    The words never shave: the title drops a size at one step and one line at the next, and a
-    screen keeps its channel and its timecode alone only when no readable size fits
-    (`wall.caption_fit`).
-    """
-    cut = _cut_of(style, spec.title_type, fallback="cell-title")
-    size = max(MIN_TITLE_PX, min(MAX_TITLE_PX, height // 9))
-    # The reader's face draws wider than the committed metrics (the same gap the film title
-    # hits), so a line fitted to the full measure still runs past its box: the caption fits
-    # to a stated share of it.
-    measure = max(1, int((width - 2 * PAD_PX) * spec.caption_fit_share))
-    while size >= MIN_TITLE_PX:
-        lines = _lines(item.title or "", measure, size, cut, 0.0, limit=_LINE_LIMIT)
-        band = (size + 2) * len(lines) + TITLE_GAP_PX + CHANNEL_PX + 4 + 2 * PAD_PX
-        if lines and band <= height:
-            return size, [one.text for one in lines], cut
-        size -= 2
-    return 0, [], cut
-
-
-def _furniture(
-    style: Style,
-    item: ItemFacts,
-    cell: tuple[int, int, int, int],
-    caption: tuple[int, int, int, int],
-    *,
-    spec: WallSpec,
-    channel: int,
-    reason: list[Reason],
-) -> list[Primitive]:
-    """One screen's furniture: a timecode in its picture's corner, its words under the picture.
-
-    A control room states a timecode in every screen's corner and names the channel under the
-    frame. The words stand on the page's own ground, never over the still: a thumbnail's burned-
-    in title is the still's own art, and a caption bar laid over the foot of the picture hides
-    exactly the words the clip is selling (art-direction §5, and the 1 Dec wall hid
-    "COMMERCIAL RESUPPLY SERVICES 25" under its own chyron).
-    """
-    x, y, width, _height = cell
-    out: list[Primitive] = []
-    if spec.timecode and width >= MIN_TITLE_PX * 6:
-        out.append(
-            _text(
-                "label",
-                weight_word(item, spec.weight),
-                x=x + PAD_PX,
-                y=y + PAD_PX,
-                w=width - 2 * PAD_PX,
-                h=TIMECODE_PX + 2,
-                size=TIMECODE_PX,
-                cut=_cut_of(style, spec.timecode_type, fallback="row-meta"),
-                tone="paper",
-                align="right",
-                group=f"wall:{item.item_id}",
-            ).model_copy(update={"item_id": item.item_id})
-        )
-    if spec.caption == "none":
-        return out
-    cx, cy, cw, ch = caption
-    # The screen's own hairline: the frame's foot, so the words read as a caption under a
-    # frame and the sheet has the mullions a contact sheet has.
-    out.append(
-        Primitive(
-            type="rule",
-            role="rule",
-            x_px=cx,
-            y_px=cy,
-            w_px=cw,
-            h_px=1,
-            tone="mid",
-            item_id=item.item_id,
-            group_id=f"wall:{item.item_id}",
-        )
-    )
-    size, lines, cut = _caption(style, item, cw, ch, spec)
-    if not lines:
-        reason.append(
-            Reason(
-                kind="layout",
-                code="wall.caption_fit",
-                params={"item": item.item_id, "mode": "none", "px": cw},
-            )
-        )
-        out.append(
-            _text(
-                "label",
-                spec.channel_word.format(
-                    number=channel, name=(getattr(item.creator, "name", "") or "").upper()
-                ),
-                x=cx + PAD_PX,
-                y=cy + 3,
-                w=cw - 2 * PAD_PX,
-                h=CHANNEL_PX + 2,
-                size=CHANNEL_PX,
-                cut=_cut_of(style, spec.meta_type, fallback="row-meta"),
-                tone="accent",
-                caps=True,
-                group=f"wall:{item.item_id}",
-            ).model_copy(update={"item_id": item.item_id})
-        )
-        return out
-    cursor = cy + 3
-    name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
-    out.append(
-        _text(
-            "label",
-            spec.channel_word.format(number=channel, name=name),
-            x=cx + PAD_PX,
-            y=cursor,
-            w=cw - 2 * PAD_PX,
-            h=CHANNEL_PX + 2,
-            size=CHANNEL_PX,
-            cut=_cut_of(style, spec.meta_type, fallback="row-meta"),
-            tone="accent",
-            caps=True,
-            group=f"wall:{item.item_id}",
-        ).model_copy(update={"item_id": item.item_id})
-    )
-    cursor += CHANNEL_PX + 2
-    out.append(
-        _text(
-            "title",
-            " ".join(lines),
-            x=cx + PAD_PX,
-            y=cursor,
-            w=cw - 2 * PAD_PX,
-            h=(size + 2) * len(lines),
-            size=size,
-            cut=cut,
-            lines=[TextLine(text=one, width_px=cw - 2 * PAD_PX) for one in lines],
-            tone="paper",
-            group=f"wall:{item.item_id}",
-        ).model_copy(update={"item_id": item.item_id})
-    )
-    return out
-
-
-def _at(one: Primitive, *, x: int, y: int) -> Primitive:
-    """A primitive placed at its cell's own corner."""
-    return one.model_copy(update={"x_px": max(0, x), "y_px": max(0, y)})
-
-
 def _total_word(minutes: float) -> str:
     """The sheet's total as one word: hours and minutes, `3:04`, summed from the desk's weights.
 
@@ -319,6 +166,7 @@ def _strip(
     style: Style,
     items: Sequence[ItemFacts],
     *,
+    channels: Mapping[str, int],
     box: tuple[int, int, int, int],
     top: int,
     height_px: int,
@@ -339,7 +187,15 @@ def _strip(
     for item in items:
         still = still_of(item, margin=spec.envelope_margin)
         aspects.append(envelope_aspect(still) if still is not None else 16 / 9)
-    size = height_px
+    # The band's frames are one justified row: its height is the room it was given, or the height
+    # at which every one of its frames still fits the measure, whichever is smaller. A band that
+    # overruns the width would print some of its screens nowhere.
+    total_aspect = sum(aspects) or 1.0
+    # The band's own foot: a frame in the band names its channel under it, as a screen does, so
+    # the smallest pictures on the page still say what they are. The words take their room first.
+    foot_px = size_of(style, spec.meta_type, fallback="row-meta") or CHANNEL_PX
+    foot = foot_px + 2 if width >= MIN_TITLE_PX * 6 else 0
+    size = max(1, min(height_px - foot, int((width - 2 * len(items)) / total_aspect)))
     cursor = x
     shown = 0
     for item, aspect in zip(items, aspects, strict=True):
@@ -353,7 +209,7 @@ def _strip(
             one.model_copy(update={"group_id": f"wall.strip:{item.item_id}"}) for one in drawn
         )
         out.append(
-            _at(
+            place_at(
                 _text(
                     "label",
                     weight_word(item, spec.weight),
@@ -362,14 +218,40 @@ def _strip(
                     w=frame_w - 6,
                     h=12,
                     size=9,
-                    cut=_cut_of(style, spec.meta_type, fallback="row-meta"),
+                    cut=cut_of(style, spec.meta_type, fallback="row-meta"),
                     tone="paper",
                     align="right",
+                    group=f"wall.strip:{item.item_id}",
                 ),
                 x=cursor,
                 y=top + size - 14,
-            )
+            ).model_copy(update={"item_id": item.item_id})
         )
+        if foot:
+            out.append(
+                place_at(
+                    _text(
+                        "label",
+                        spec.channel_word.format(
+                            number=channels.get(
+                                (getattr(item.creator, "name", "") or item.outlet or "").upper(), 1
+                            ),
+                            name=(getattr(item.creator, "name", "") or item.outlet or "").upper(),
+                        ),
+                        x=0,
+                        y=0,
+                        w=frame_w,
+                        h=foot_px + 2,
+                        size=foot_px,
+                        cut=cut_of(style, spec.meta_type, fallback="row-meta"),
+                        tone="accent",
+                        caps=True,
+                        group=f"wall.strip:{item.item_id}",
+                    ),
+                    x=cursor,
+                    y=top + size + 2,
+                ).model_copy(update={"item_id": item.item_id})
+            )
         cursor += frame_w + 2
         shown += 1
     hidden = len(items) - shown
@@ -381,12 +263,6 @@ def _strip(
         )
     )
     return out, shown
-
-
-def _cut_of(style: Style, name: str, *, fallback: str) -> str:
-    """The cut a type row names, or the fallback row's: a face is never written in code here."""
-    row = style.types.get(name) or style.types[fallback]
-    return row.cut
 
 
 def channel_numbers(items: Sequence[ItemFacts]) -> dict[str, int]:
@@ -423,7 +299,7 @@ def _head(
     the style's words (`style.labels["wall.head"]`), never a sentence in Python.
     """
     x, y, width, _height = box
-    size = 10
+    size = size_of(style, spec.head_type, fallback="label") or 10
     lines = int(share[0])
     total = _total_word(minutes)
     words = style.labels.get("wall.head", "{screens} screens · {total} to watch").format(
@@ -447,7 +323,7 @@ def _head(
             w=width,
             h=size + 4,
             size=size,
-            cut=_cut_of(style, spec.head_type, fallback="label"),
+            cut=cut_of(style, spec.head_type, fallback="label"),
             tone="accent",
             caps=True,
             tracking=2.0,
@@ -525,21 +401,17 @@ def wall(
         )
     aspects = [envelope_aspect(still) if still is not None else 16 / 9 for still in stills]
     caps = [_ceiling(spec, one) for one in items]
-    frames, used = _board(
-        aspects, caps, weights, box, least_px=screen_floor, caption_px=spec.caption_px
+    frames, used, band_h = _board(
+        aspects,
+        caps,
+        weights,
+        box,
+        least_px=screen_floor,
+        caption_px=spec.caption_px,
+        size_floor=spec.size_floor,
+        gap_px=spec.mullion_px,
+        band_floor_px=round((spec.floor_px.get(frame.frame_id, screen_floor)) / 2),
     )
-    if any(one is None for one in frames):
-        # The clips the sheet had no room for print as the strip under it, so the sheet gives
-        # the strip its room first: the page never loses a clip of the night to arithmetic.
-        strip_box = (box[0], box[1], box[2], max(1, box[3] - spec.strip_px - HAIRLINE_GAP_PX))
-        frames, used = _board(
-            aspects,
-            caps,
-            weights,
-            strip_box,
-            least_px=screen_floor,
-            caption_px=spec.caption_px,
-        )
     # The sheet stands in the middle of the room it could not fill: a contact sheet printed on
     # a page has a margin above and below it, never a hole under it. The air is stated.
     spare = max(0, box[3] - used)
@@ -592,14 +464,18 @@ def wall(
                 )
             )
         if cell[2] < screen_floor or cell[3] < 1:
+            # A screen the sheet could only give less than the row's floor is not dropped from the
+            # page: it prints in the band at the foot, which is what the band is for (`strip_px`:
+            # "so a clip under the floor still prints on the page").
             short.append(item.item_id)
+            strip_items.append(item)
             continue
         placed.append(item.item_id)
         screen = _mullioned(cell, spec.mullion_px)
         caption = (cell[0], cell[1] + cell[3], cell[2], spec.caption_px)
         primitives.extend(_picture(style, item, screen, spec=spec, reason=reasons))
         primitives.extend(
-            _furniture(
+            furniture(
                 style,
                 item,
                 screen,
@@ -613,14 +489,17 @@ def wall(
         )
     # The screens the sheet had no room for keep their place on the tape: they print as a
     # short-clips strip under it, at the strip's own floor, so no clip of the night vanishes.
-    # The band at the foot takes the room the sheet could not use: the screens a full row cannot
-    # hold print there at the height the page has left, so the wall fills its measure instead of
-    # leaving a third of it dark below a smaller row (`spec.strip_px` is the band's floor).
+    # The band at the foot prints the screens a full row could not hold, at the height the sheet
+    # and the band chose together (`_board`), so the page fills its measure and no screen is
+    # stretched across the width to meet a margin. `spec.strip_px` is the band's floor.
     strip_top = box[1] + used + HAIRLINE_GAP_PX
-    strip_room = max(spec.strip_px, box[1] + box[3] - strip_top)
+    # The band's height is the one the sheet chose, its stated floor, and never more room than the
+    # page has left: a band the page cannot hold is no band (`wall.overflow` states the screens).
+    strip_room = max(0, min(max(spec.strip_px, band_h), box[1] + box[3] - strip_top))
     band, band_shown = _strip(
         style,
         strip_items,
+        channels=channels,
         box=box,
         top=strip_top,
         height_px=strip_room,
@@ -637,6 +516,23 @@ def wall(
                 kind="layout",
                 code="wall.air",
                 params={"px": int(box[3] - filled), "screens": len(placed)},
+            )
+        )
+    if band_shown < len(strip_items):
+        # A screen the page could not seat, even in its band: the page says so, names the row that
+        # could hold it (a second page is `WallSpec.pages`), and the colophon prints the count. A
+        # screen is never dropped without a reason the reader can read.
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="wall.overflow",
+                params={
+                    "shown": band_shown,
+                    "unshown": len(strip_items) - band_shown,
+                    "pages": spec.pages,
+                    "band_px": strip_room,
+                    "floor_px": screen_floor,
+                },
             )
         )
     if short:
