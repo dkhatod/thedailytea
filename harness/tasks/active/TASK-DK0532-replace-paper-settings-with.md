@@ -140,10 +140,10 @@ No new mockup: `docs/mockups/curated-edition/settings-v5.html` is the target.
 - `make verify-fast` and `make verify-docs` were not green on the formatted revision; the owner waived a rerun and asked for the merge.
 
 ## Terminal Status
-- **Current state:** implementation complete on `lane/paper-settings-v5`; targeted backend, unit, render and Playwright checks pass.
-- **Next action:** merge into `lane/integration`; a human reviews and merges ADR-0126.
+- **Current state:** implementation complete and merged into `lane/integration`. Targeted backend, unit, render and Playwright checks pass.
+- **Next action:** a human reviews and merges ADR-0126; a full green gate run remains open because the owner waived it before the merge.
 - **PR:** none requested.
-- **Merge commit:** pending.
+- **Merge commit:** e37a9e6d.
 
 ## Verification
 
