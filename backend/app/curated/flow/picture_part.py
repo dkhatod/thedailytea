@@ -17,6 +17,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
+from app.curated.contracts.type_ground import frame_share, visible_share
 
 from .pick_and_crop import whole_fit_scale
 
@@ -72,16 +73,26 @@ def picture_part(
         # The art-led fallback: the crop's own source width is the ceiling, so the
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
-    height = round(width * shrink)
-    picture = smallest_that_holds(picture, (width, height))
-    shrink = shrink_for(style, primitive, picture)
-    height = round(width * shrink)
-    scale = picture_scale(style, primitive, picture, width, height)
+    height = round(width * shrink_for(style, primitive, most))
     # A picture that states mattering words no crop of this slot can keep prints its own
     # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
     # (`art.picture.whole_fit`), never a letterbox bar. One helper, three builders.
-    box, scale = whole_fit_scale(picture, Box(0, 0, width, height), scale, ctx.focal)
-    width, height = box.w, box.h
+    slot, held = whole_fit_scale(
+        most,
+        Box(0, 0, width, height),
+        picture_scale(style, primitive, most, width, height),
+        ctx.focal,
+    )
+    # The rendition must hold the SHOT the page prints, not the whole frame it happens to be
+    # (D160): a 400 px box cut from a tenth of the still needs 4 000 px of file, and a whole fit
+    # shows the frame's content. The window is in the picture's frame shares either way.
+    window = frame_share(most) if held.fit == "whole" else visible_share(most, slot, ctx.focal)
+    picture = smallest_that_holds(picture, (slot.w, slot.h), window)
+    shrink = shrink_for(style, primitive, picture)
+    width, height = slot.w, slot.h
+    scale = picture_scale(style, primitive, picture, width, height)
+    if held.fit == "whole":
+        scale = scale.model_copy(update={"fit": "whole", "reasons": held.reasons})
     return Part(
         type="picture",
         role="picture",

@@ -96,6 +96,27 @@ def test_a_box_no_form_holds_takes_the_largest_and_states_the_spend() -> None:
     assert picked.url.endswith("/maxresdefault.jpg")
 
 
+def test_a_crop_needs_the_pixels_the_crop_prints_at() -> None:
+    """D160: a 400 px box cut from a third of the still needs a 1 280 px file.
+
+    The window is the shot the page prints (`visible_share`), in frame shares. 400 / 0.3125 is
+    1 280, so the 480 px form that holds this box as a whole frame cannot hold this crop.
+    """
+    window = (0.34375, 0.0, 0.65625, 1.0)  # 0.3125 of the width, full height
+    cropped = smallest_that_holds(a_still(), (400, 225), window)
+    whole = smallest_that_holds(a_still(), (400, 225))
+    assert cropped.url.endswith("/maxresdefault.jpg"), "the crop needs the 1 280 px form"
+    assert whole.url.endswith("/hqdefault.jpg"), "the whole frame needs only 480 px"
+
+
+def test_a_tall_box_chooses_by_the_crop_it_shows() -> None:
+    """A 400 x 280 box on a 16:9 still shows 0.80 of the width: 400 / 0.80 > 480, so not hq."""
+    still = a_still()
+    window = visible_share(still, Box(0, 0, 400, 280))
+    picked = smallest_that_holds(still, (400, 280), window)
+    assert picked.url.endswith("/sddefault.jpg")
+
+
 def test_the_box_is_solved_against_the_largest_form_offered() -> None:
     """A plate's box must not be capped by the form the payload happened to name (YT1)."""
     largest = offered(a_still())

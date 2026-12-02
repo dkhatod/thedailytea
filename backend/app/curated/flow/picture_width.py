@@ -181,28 +181,46 @@ def offered(picture: Picture) -> Picture:
     return stated_at(picture, max(renditions, key=lambda one: one.w_px * one.h_px))
 
 
-def smallest_that_holds(picture: Picture, box: tuple[int, int]) -> Picture:
-    """The picture at the smallest rendition whose own pixels hold the box (D148, YT1).
+def smallest_that_holds(
+    picture: Picture, box: tuple[int, int], window: tuple[float, float, float, float] | None = None
+) -> Picture:
+    """The picture at the smallest rendition whose own pixels hold the printed box (D148, D160).
 
-    A rendition holds the box when its content's pixels are at least the box's, both directions:
-    a letterboxed form is measured inside its content box, so its bars are never counted as
-    picture. A picture that offers no rendition, or none large enough, keeps the picture it is;
-    the scale fact then states the enlargement the page spends, and the page never silently
-    prints a smaller file than the box it drew.
+    `window` is the shot the page prints, in the picture's frame shares — the reader's cover crop
+    (`type_ground.visible_share`) or a whole fit (`frame_share`). Only that window's pixels have to
+    hold the box: a 400 px box cut from the middle tenth of a still needs 4 000 px of width from
+    the file, while the same box showing the whole frame needs 400. None is the whole picture: the
+    content's own pixels are measured, and a letterboxed form's bars are never counted as picture.
+
+    A picture that offers no rendition, or none large enough, keeps the rendition it is; the scale
+    fact then states the enlargement the page spends, and the page never silently prints a smaller
+    file than the shot it drew.
     """
     renditions = of(picture).renditions
     if not renditions:
         return picture
     width, height = box
     ordered = sorted(renditions, key=lambda one: one.w_px * one.h_px)
-    chosen = next((one for one in ordered if _holds(one, width, height)), ordered[-1])
+    chosen = next((one for one in ordered if _holds(one, width, height, window)), ordered[-1])
     return stated_at(picture, chosen)
 
 
-def _holds(rendition: PictureRendition, width: int, height: int) -> bool:
-    """Whether a rendition's own content pixels hold a box, both directions."""
-    content_w, content_h = rendition.content_px
-    return content_w >= width and content_h >= height
+def _holds(
+    rendition: PictureRendition,
+    width: int,
+    height: int,
+    window: tuple[float, float, float, float] | None,
+) -> bool:
+    """Whether a rendition's own pixels hold a printed box, both directions.
+
+    Without a window the shot is the whole picture, measured inside its content box (a 4:3 form's
+    bars are not picture). With one, the source pixels are the file's span the window names.
+    """
+    if window is None:
+        content_w, content_h = rendition.content_px
+        return content_w >= width and content_h >= height
+    x0, y0, x1, y1 = window
+    return rendition.w_px * (x1 - x0) >= width and rendition.h_px * (y1 - y0) >= height
 
 
 def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
