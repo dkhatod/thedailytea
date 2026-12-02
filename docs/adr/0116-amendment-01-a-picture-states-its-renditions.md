@@ -38,3 +38,12 @@ per-host code path: a row states a published ladder (YouTube's four forms, AniLi
 width the host resamples to (Substack's `,w_1456,`), and the flow asks a width host for exactly the pixels its
 crop needs (`exact_sized`, the row's own bounds applied) before it falls back to the ladder. The choice states
 `art.rendition` on the plan, naming the rule row, the file's pixels and the box it holds (ADR-0121 §4).
+
+**Amendment 01, third paragraph (D187).** The ask is the crop at the style's **density** row
+(`Style.picture_density`, 2.0: design §13's twice the CSS pixel), so a plate behind type takes the
+file that is sharp on a 2x screen, not the one that merely reaches 100 %. A host that publishes
+nothing that large prints its largest and the plan states
+`art.rendition.below_density {have, need, density, box, rule}`; it is never upscaled unstated. A size
+the source publishes and answers nothing for is recorded by ingest (`image.forms_absent`), dropped
+from the ladder the page may print, and named in `art.rendition.fallback {from, to, status}` when a
+larger size takes its place: a missing file is never printed and never silently substituted.
