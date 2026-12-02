@@ -200,17 +200,14 @@ def _desk(
     return ""  # a line without a style word prints nothing
 
 
-def _credit(rows: Sequence[Entry], style: Style) -> str:
-    """Only stated credit parts; an empty studio list states no studio label."""
-    parts: list[str] = []
-    art = style.labels.get("watch.credit.art", "")
-    if art:
-        parts.append(art)
-    studios = list(dict.fromkeys(entry.studio for entry in rows if entry.studio))
-    studio_word = style.labels.get("watch.credit.studios", "")
-    if studios and studio_word:
-        parts.append(studio_word.format(studios=", ".join(studios)))
-    return " · ".join(parts)
+def _credit(style: Style) -> str:
+    """The page's art credit: what the pictures are and where they came from, never the maker.
+
+    The studio the record states prints once, under the show's own title
+    (`diptych.credit`); a credit that stands under a second name made the Anime page say
+    "OLM" three times (the owner's rule, 1 Dec: one name prints once).
+    """
+    return style.labels.get("watch.credit.art", "")
 
 
 def _nested(rows: Sequence[Entry], *, style: Style | None = None) -> str | None:

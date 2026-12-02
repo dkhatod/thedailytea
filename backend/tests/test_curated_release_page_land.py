@@ -68,11 +68,42 @@ def test_a_counted_minute_never_prints_as_an_anime_runtime() -> None:
     assert "Ep 07" in lines
 
 
-def test_an_empty_studio_list_does_not_leave_a_credit_label() -> None:
+def test_the_art_credit_credits_the_art_and_never_the_studio() -> None:
+    """The studio prints once, under the show's own title (owner, 1 Dec: one name prints once).
 
-    assert "Studios:" not in _credit((), STYLE)
-    one = Entry(entry_id="e1", episode=8, series="A show", studio="Studio Pierrot")
-    assert "Studios: Studio Pierrot" in _credit((one,), STYLE)
+    The page printed "OLM" three times (the title's credit, the STUDIO fact row, and this
+    line, `review/progress-2026-12-01-eve/anime-now.png`); the credit under the pictures
+    names the pictures, so the maker is not repeated here.
+    """
+    assert _credit(STYLE) == "Art: AniList covers and banners"
+    assert "Studios" not in _credit(STYLE)
+
+
+def test_the_diptych_prints_the_studio_in_one_place() -> None:
+    """One name prints once: the studio stands under the show's title, nowhere else.
+
+    The Anime page printed "OLM" three times — under the title, in the STUDIO fact row and
+    in the art credit line (`review/progress-2026-12-01-eve/anime-now.png`). The billing
+    strip now names what identifies the episode (its number and its source).
+    """
+    root = STYLE.blocks["watch.diptych"].primitives[0]
+    texts: list[tuple[str, str]] = []
+
+    def walk(node: object, region: str) -> None:
+        if node.type == "text":
+            texts.append((region, node.text or ""))
+        for child in node.children:
+            walk(child, region)
+
+    for region in root.children:
+        walk(region, region.id or "")
+    # One line per show, each under its own title: the two-show row states one each.
+    studio = {region for region, text in texts if "{entry.studio}" in text}
+    assert studio == {"words"}, studio
+    labels = [text.strip().lower() for _region, text in texts]
+    assert "studio" not in labels, "a fact row still labels the studio"
+    billing = {text for region, text in texts if region == "billing"}
+    assert billing == {"Episode", "{entry.episode}", "Source", "AniList"}, billing
 
 
 def test_a_bleeding_poster_layer_carries_the_reader_bleed_mark() -> None:

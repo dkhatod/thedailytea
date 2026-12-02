@@ -586,7 +586,9 @@ def _row(
 
     `align_items: end` stands every child's foot on the row's own foot (the box it was
     given, else the tallest child's), so two things of different heights hang from one
-    line: two one-sheets of different aspects, a timetable's columns.
+    line: two one-sheets of different aspects, a timetable's columns. `align_items:
+    center` puts their middles on the row's middle, so the spare height is divided above
+    and below the mass instead of hanging under one edge (the Anime diptych's wall).
     """
     gap = primitive.gap_px or 0
     placed: list[tuple[list[Part], int]] = []
@@ -600,11 +602,12 @@ def _row(
         tallest = max(tallest, height)
         cursor += width + gap
     out = [part for parts, _height in placed for part in parts]
-    if primitive.align_items == "end":
+    if primitive.align_items in ("end", "center"):
         # The row's own foot is the baseline: the box it was given, else its tallest child.
         baseline = ctx.box_h_px or tallest
+        divisor = 2 if primitive.align_items == "center" else 1
         out = [
-            replace(part, y_px=part.y_px + max(0, baseline - height))
+            replace(part, y_px=part.y_px + max(0, baseline - height) // divisor)
             for parts, height in placed
             for part in parts
         ]

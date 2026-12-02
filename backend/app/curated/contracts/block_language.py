@@ -141,13 +141,15 @@ class Primitive(CuratedModel):
             "right-hand column: a rundown row's length, a group's count."
         ),
     )
-    align_items: Literal["start", "end"] = Field(
+    align_items: Literal["start", "center", "end"] = Field(
         default="start",
         description=(
             "Where a row's children stand against its foot. `start` puts every child's top on "
             "the row's top; `end` puts every child's foot on the row's foot, so things of "
             "different heights hang from one line (two plates of different aspects, a "
-            "timetable's columns). A stack, a flow and a leaf have no baseline to share."
+            "timetable's columns); `center` puts every child's middle on the row's middle, so "
+            "a mass of different heights shares one optical centre and the spare height is "
+            "divided above and below it, never all left at one edge."
         ),
     )
     writing_mode: Literal["horizontal", "vertical"] = Field(

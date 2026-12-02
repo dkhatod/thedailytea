@@ -241,7 +241,6 @@
     "continuation.minutes": "{minutes} min",
     "continuation.episode": "Ep {episode:02d}",
     "watch.credit.art": "Art: AniList covers and banners",
-    "watch.credit.studios": "Studios: {studios}",
     "credit.aggregator_sources": "hnrss,reddit",
     "watch.running_head": "The Daily Tea · Watching · continued",
     "colophon.reason.fitted.ellipsis": "{n} stories · a title was stopped with an ellipsis instead of fitting.",

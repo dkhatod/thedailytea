@@ -106,7 +106,7 @@ def credit_words(route: RouteSelection, entries: Sequence[Entry], style: Style) 
         return label.format(studios=studios)
     from .form_primitives import _credit
 
-    return _credit(entries, style)
+    return _credit(style)
 
 
 def has_aired(entry: Entry, day: date) -> bool:

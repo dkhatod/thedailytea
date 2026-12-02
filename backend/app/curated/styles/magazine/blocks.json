@@ -3969,7 +3969,7 @@
                 {
                   "type": "row",
                   "gap_px": 10,
-                  "align_items": "end",
+                  "align_items": "center",
                   "pad_px": {
                     "a4": [
                       0,
@@ -4279,32 +4279,10 @@
                               "type": "row",
                               "shares": [
                                 0,
-                                0,
                                 0
                               ],
                               "gap_px": 16,
                               "children": [
-                                {
-                                  "type": "stack",
-                                  "requires": [
-                                    {
-                                      "path": "entry.studio",
-                                      "op": "present"
-                                    }
-                                  ],
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "style": "diptych.bill-label",
-                                      "text": "Studio"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "style": "diptych.bill-value",
-                                      "text": "{entry.studio}"
-                                    }
-                                  ]
-                                },
                                 {
                                   "type": "stack",
                                   "requires": [
@@ -4352,32 +4330,10 @@
                               "type": "row",
                               "shares": [
                                 0,
-                                0,
                                 0
                               ],
                               "gap_px": 16,
                               "children": [
-                                {
-                                  "type": "stack",
-                                  "requires": [
-                                    {
-                                      "path": "entry.studio",
-                                      "op": "present"
-                                    }
-                                  ],
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "style": "diptych.bill-label",
-                                      "text": "Studio"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "style": "diptych.bill-value",
-                                      "text": "{entry.studio}"
-                                    }
-                                  ]
-                                },
                                 {
                                   "type": "stack",
                                   "requires": [

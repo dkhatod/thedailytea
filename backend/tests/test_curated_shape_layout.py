@@ -81,6 +81,41 @@ def test_a_short_page_states_its_air_and_a_share_takes_the_rest() -> None:
     assert rows[1].h_px == 643
 
 
+def test_a_row_centres_its_children_on_its_own_optical_centre() -> None:
+    """`align_items: center` divides the spare height above and below the row's mass.
+
+    The Anime diptych's wall left ~200 px of dead air under the running head and none
+    under the plates (`review/progress-2026-12-01-eve/anime-now.png`): a row could hang
+    from its foot or its top, so all the spare stood at one edge. The two shows' plates
+    now share one optical centre, and each of the two fields takes half the spare.
+    """
+    from app.curated.flow.block_layout import render_primitives
+    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.book import cuts_for
+
+    style = load_style()
+    row = Primitive.model_validate(
+        {
+            "type": "row",
+            "shares": [0, 0],
+            "gap_px": 10,
+            "align_items": "center",
+            "children": [
+                {"type": "text", "style": "diptych.title", "text": "One"},
+                {"type": "text", "style": "diptych.flag", "text": "Two"},
+            ],
+        }
+    )
+    height = 300
+    parts = render_primitives(
+        style, [row], BlockContext(values={}), 500, cuts_for(style), box=(0, 0, 500, height)
+    ).parts
+    centres = {part.y_px + part.height_px / 2 for part in parts}
+    assert len(centres) == 1, f"the row's children share no centre: {sorted(centres)}"
+    assert centres == {height / 2}, centres
+    assert min(part.y_px for part in parts) > 0, "the spare still stands all above the mass"
+
+
 def test_a_display_cell_walks_its_fit_ladder_until_the_title_fits() -> None:
     """r7's marquee title steps down a ladder instead of being cut or overflowing.
 
