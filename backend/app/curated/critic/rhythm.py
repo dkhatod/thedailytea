@@ -150,8 +150,12 @@ MIN_EQUALS = 4
 #: How many blocks of one kind make a page monotonous even when nothing else prints on it.
 MIN_KIND_PAGE = 3
 
-#: Page roles that are designed rather than paced: the cover, the contents and the end panel.
-FRONT_MATTER = ("cover", "contents", "back-cover")
+#: Page roles that are designed rather than paced: the cover, the contents, the end panel, and
+#: the record. The colophon is the paper's own audit, not a reading page: a record that takes a
+#: second page (its blocks are measured; the charts above them cost the first page's room) must
+#: not become a second loud spread beside the back, or the paper refuses its own contour rule
+#: (`sequence.bind`: two peaks that touch are never a paper — the 30 November record, 2 December).
+FRONT_MATTER = ("cover", "contents", "back-cover", "colophon")
 
 #: The codes that say a spread's reader cannot get in: no dominant, no cast at two sizes, a run
 #: of one kind, a page of one kind, and a spread with no printed piece at all (`rhythm.entry`).
