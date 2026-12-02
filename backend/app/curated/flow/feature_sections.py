@@ -196,7 +196,6 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         item,
         _lead_drawn(state, item),
         frames=1 if feature.paced else FRAMES,
-        rows=state.style.exhibit_rules,
     )
     if exhibit is not None and _plate_refused(state, feature, item):
         # No opener row earned this item's art (a soft or small picture), so the plate would
@@ -327,7 +326,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     section = lede(style, SECTION_ARTICLE)
     pull = feature.pull
     exhibit = story_exhibit(
-        item, state.drawn, frames=1 if feature.paced else FRAMES, rows=state.style.exhibit_rules
+        item, state.drawn, frames=1 if feature.paced else FRAMES
     )
     if exhibit is not None:
         head = story_head(

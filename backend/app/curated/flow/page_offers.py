@@ -17,7 +17,6 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
-from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -246,7 +245,7 @@ def _fill_hole(
         picture,  # type: ignore[arg-type]
         Ask(
             aspect=part.w_px / max(1, asked),
-            prefer=tuple(style.shot_preference),
+            prefer=tuple(style.shot_rules.prefer),
             fill=True,
             px=(part.w_px, asked),
             density=style.picture_density,

@@ -28,8 +28,8 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.plates import body_pictures, printed_picture
 from app.curated.contracts.shots import ShotRules, kept_share
-from app.curated.contracts.type_ground import visible_share
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.type_ground import visible_share
 from app.curated.typeset import Cut
 
 from .errors import FlowError

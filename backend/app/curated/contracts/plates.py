@@ -15,12 +15,32 @@ a size query (`?w=640`) still finds its picture.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-from .blocks import Picture
-from .picture_facts import src_key
+if TYPE_CHECKING:  # a name only: the runtime read is an object's own `url`
+    from .blocks import Picture
 
 
-def printed_picture(src: str | None, lead: Picture | None, body: Sequence[Picture] = ()) -> Picture | None:
+
+def src_key(src: str | None) -> str:
+    """The address that decides "the same picture": the host and the path, no query.
+
+    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed both
+    printed one picture twice. A page's picture primitive carries only the address, so the key is
+    worked out from the address alone. It lives here, with the resolver that uses it, because the
+    composer and the judge both need it and the critic may not import the flow (import-linter).
+    """
+    url = src or ""
+    _scheme, _, rest = url.partition("://")
+    host, _, path = rest.partition("/")
+    if not host:
+        return url.partition("?")[0]
+    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
+
+
+def printed_picture(
+    src: str | None, lead: Picture | None, body: Sequence[Picture] = ()
+) -> Picture | None:
     """The record a plate prints: the lead or a body picture its address names.
 
     `src` is the primitive's own address. A plate that states no address (an older plan) keeps
@@ -48,4 +68,4 @@ def body_pictures(item: object) -> tuple[Picture, ...]:
     )
 
 
-__all__ = ["body_pictures", "printed_picture"]
+__all__ = ["body_pictures", "printed_picture", "src_key"]

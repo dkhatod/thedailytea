@@ -5,7 +5,7 @@ plate 47 % of the four nights' pictures lose their subject, and the sheet of 26 
 (`harness-local/agent-workflow/evidence/crops/sc1/`) shows the three ways it happens — a burned-in
 title cut to "PRISE UKRAINE VI", a logotype cut to "pv", a product's temple arm cut off.
 
-The geometry is not this module's: `contracts/shots.crop_window` is the one window chooser every
+The geometry is not this module's: `contracts/windows.crop_window` is the one window chooser every
 crop path shares (ADR-0116, ADR-0121), and it was moved there whole. What stays here is the page's
 own vocabulary:
 
@@ -54,11 +54,11 @@ from typing import Literal
 
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason
-from app.curated.contracts.picture_crop_rules import PictureCropRules, Trust, Why  # noqa: F401
+from app.curated.contracts.picture_crop_rules import PictureCropRules, Trust, Why
 from app.curated.contracts.picture_crop_rules import mattering as mattering
 from app.curated.contracts.picture_crop_rules import subject_trust as subject_trust
-from app.curated.contracts.shots import kept_share as kept_share
-from app.curated.contracts.shots import crop_window
+from app.curated.contracts.windows import crop_window
+from app.curated.contracts.windows import kept_share as kept_share
 
 Box = tuple[float, float, float, float]
 
@@ -87,7 +87,7 @@ def crop_of(picture: Picture, aspect: float, *, rules: PictureCropRules | None =
     """The box of `aspect` (width over height) a plate draws, with the fact that chose it.
 
     `aspect` is the box the plate fills. The answer is the same whatever the file's size: every
-    box is in shares of the frame. The window itself is `contracts.shots.crop_window`'s, so a plate
+    box is in shares of the frame. The window itself is `contracts/windows.crop_window`'s, so a plate
     and the page negotiation cannot disagree.
     """
     chosen = rules or PictureCropRules()
@@ -121,7 +121,7 @@ def safe_crop(picture: Picture, aspect: float) -> Box:
 
 def _words_kept(picture: Picture, box: Box) -> float:
     """The share of the mattering lettering's area a crop keeps, as the reason states it."""
-    from app.curated.contracts.shots import words_kept
+    from app.curated.contracts.windows import words_kept
 
     return words_kept(mattering(picture), box)
 

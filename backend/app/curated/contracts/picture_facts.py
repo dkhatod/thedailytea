@@ -693,21 +693,4 @@ def with_refusal(facts: PictureFacts, refusal: PictureRefusal | None) -> Picture
         }
     )
 
-def src_key(src: str | None) -> str:
-    """The address that decides "the same picture": the host and the path, no query.
-
-    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed both
-    printed one picture twice. A page's picture primitive carries only the address, so the key is
-    worked out from the address alone.
-
-    It lives in the contracts because the composer and the judge both need it: a plate's record is
-    found by the address it prints (`critic/art/base.picture_record`), and `flow` may not be
-    imported by the critic (import-linter).
-    """
-    url = src or ""
-    _scheme, _, rest = url.partition("://")
-    host, _, path = rest.partition("/")
-    if not host:
-        return url.partition("?")[0]
-    # The query asks the server for a size; it is not part of the file's identity.
-    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
+from .plates import src_key as src_key  # noqa: E402  (a reader's path, one owner)

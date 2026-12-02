@@ -33,7 +33,8 @@ from app.curated.contracts.picture_crop_rules import (
 )
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
-from app.curated.contracts.shots import Ask, ask, kept_share as kept_share_contract, offer
+from app.curated.contracts.shots import Ask, ShotName, ask, offer
+from app.curated.contracts.shots import kept_share as kept_share_contract
 from app.curated.contracts.type_ground import frame_share, visible_share
 
 from .picture_width import negotiated
@@ -132,7 +133,7 @@ def score(
     stated_side: str,
     density: float = 1.0,
     reference: str = "",
-    preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
+    preference: tuple[ShotName, ...] = ("medium", "close", "band", "wide"),
     rules: ShotRules | None = None,
     ground: bool = False,
 ) -> Crop:
@@ -288,7 +289,7 @@ def pick(
     stated_side: str,
     day_key: str,
     density: float = 1.0,
-    preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
+    preference: tuple[ShotName, ...] = ("medium", "close", "band", "wide"),
     rules: ShotRules | None = None,
     ground: bool = False,
 ) -> Crop:
@@ -309,7 +310,7 @@ def pick(
                 column_share,
                 stated_side,
                 density,
-                preference=preference,  # type: ignore[arg-type]
+                preference=preference,
                 rules=rules,
                 ground=ground,
             )
@@ -432,7 +433,11 @@ def whole_fit(
                 "axis": axis,
                 "aspect": round(native, 3),
                 "optical": chosen.optical_share,
-                "why": "word_cut" if cuts else ("subject_cut" if subject_cut else str(trust.why or "words")),
+                "why": (
+                    "word_cut"
+                    if cuts
+                    else ("subject_cut" if subject_cut else str(trust.why or "words"))
+                ),
             },
         ),
     )

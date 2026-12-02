@@ -67,7 +67,7 @@ def pick_for(
         side,
         scene.route.route_id + entry.entry_id,
         scene.style.picture_density,
-        tuple(scene.style.shot_preference),
+        tuple(scene.style.shot_rules.prefer),
         scene.style.shot_rules,
         ground=ground,
     )

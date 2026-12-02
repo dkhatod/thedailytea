@@ -31,6 +31,7 @@ from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
+from app.curated.contracts.picture_crop_rules import ExhibitRules
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.shots import Ask, ask
@@ -40,11 +41,10 @@ from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part
-from .keyed import Keyed, joined
-from .leadhead import Note, head_parts, lead_head
 from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
-from .exhibit_shots import order as order
+from .keyed import Keyed, joined
+from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
@@ -508,7 +508,7 @@ def story_head(
 
 
 def _shot_height(style: Style, picture: Picture, width_px: int, asked_px: int) -> int:
-    """The height a frame takes for this picture: the shot's own aspect when the ask would cut it."""
+    """The height a frame takes: the shot's own aspect when the ask would cut the subject."""
     height, _choice = shot_frame_height(style, picture, width_px, asked_px)
     return height
 
@@ -570,7 +570,7 @@ def _picture_part(
     need = need_px((w_px, h_px), window, density)
     frame_choice = ask(
         picture,
-        Ask(aspect=w_px / max(1, h_px), prefer=tuple(style.shot_preference), fill=False),
+        Ask(aspect=w_px / max(1, h_px), prefer=tuple(style.shot_rules.prefer), fill=False),
     )
     scale = scale.model_copy(
         update={

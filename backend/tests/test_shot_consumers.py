@@ -11,11 +11,8 @@ holds both for `contracts/shots`:
 
 from __future__ import annotations
 
-import pytest
-
-from app.curated.contracts.common import Reason
-from app.curated.contracts.picture_facts import PictureQuietRegion, of
 from app.curated.contracts.page_plan import Primitive as PlanPrimitive
+from app.curated.contracts.picture_facts import PictureQuietRegion, of
 from app.curated.contracts.style import Block, Primitive
 from app.curated.flow.block_layout import render_primitives
 from app.curated.flow.blocks import BlockContext, Part
@@ -79,9 +76,11 @@ def test_knob_shot_preference_changes_the_crop() -> None:
 
 def test_knob_the_style_s_preference_row_reaches_a_fill_ask() -> None:
     """The style's `shot_preference` is the row a designer tunes for every fill ask at once."""
-    assert STYLE.shot_preference == ("medium", "close", "band", "wide")
-    other = STYLE.model_copy(update={"shot_preference": ("wide",)})
-    assert other.shot_preference[0] == "wide"
+    assert STYLE.shot_rules.prefer == ("medium", "close", "band", "wide")
+    other = STYLE.model_copy(
+        update={"shot_rules": STYLE.shot_rules.model_copy(update={"prefer": ("wide",)})}
+    )
+    assert other.shot_rules.prefer[0] == "wide"
     assert other.shot_rules.keep_share == STYLE.shot_rules.keep_share
 
 

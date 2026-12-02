@@ -42,6 +42,7 @@ from pydantic import Field
 from .blocks import Picture
 from .common import CuratedModel
 from .picture_facts import is_avatar_or_logo, of
+from .shot_names import PREFER, ShotName
 
 #: Why the crop may not follow the subject: the four facts that decide it.
 type Why = Literal["kind", "no_subject", "speck", "words"]
@@ -71,6 +72,10 @@ class ShotRules(CuratedModel):
     detail_share: float = Field(default=0.28, ge=0.02, le=1.0)
     edge_air: float = Field(default=0.02, ge=0.0, le=0.2)
     upscale_max: float = Field(default=4.0, ge=1.0, le=4.0)
+    prefer: tuple[ShotName, ...] = Field(
+        default=PREFER,
+        description="The order a host tries when it states none: the picture's own framing first.",
+    )
     note: str | None = Field(
         default=(
             "eye_line 0.33 and the foot/side air are the camera operator's framing rules; "

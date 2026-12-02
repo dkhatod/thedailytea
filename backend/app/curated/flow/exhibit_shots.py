@@ -76,7 +76,7 @@ def order(
         return tuple(found)
     told_in_pictures = bool(body) and len(body) / len(found) >= chosen.gallery_share
     if told_in_pictures:
-        return tuple(body) + (first,)
+        return (*tuple(body), first)
     return tuple(found)
 
 
@@ -101,7 +101,7 @@ def frame_height(
     # 2. It does not: the frame takes the shot's own aspect, and the choice states both.
     choice = ask(
         picture,
-        Ask(aspect=width_px / max(1, asked_px), prefer=tuple(style.shot_preference), fill=False),
+        Ask(aspect=width_px / max(1, asked_px), prefer=tuple(style.shot_rules.prefer), fill=False),
         style.shot_rules,
     )
     height = max(1, round(width_px / max(1e-6, choice.aspect)))

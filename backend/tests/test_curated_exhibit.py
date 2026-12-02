@@ -15,7 +15,6 @@ import pytest
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
 from app.curated.facts.pictures import sized
-from tests.curated_editor_fixtures import facts
 from app.curated.flow import sections
 from app.curated.flow.book import compose
 from app.curated.flow.exhibit import Exhibit, story_exhibit, suite_exhibit
@@ -24,7 +23,7 @@ from app.curated.flow.section_types import Section
 from app.curated.flow.suite_row import suite_head
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_editor_fixtures import facts, legacy_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 STYLE = load_style()

@@ -14,10 +14,10 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.shots import (
     PREFER,
     Ask,
+    ask,
     kept_share,
     offer,
     offers,
-    ask,
 )
 from app.curated.facts.pictures import sized
 
@@ -107,7 +107,7 @@ def test_the_medium_shot_puts_the_subject_s_top_a_third_down_the_frame() -> None
     """The camera operator's headroom, as a row: `eye_line` is where the subject starts."""
     medium = offer(picture(subject=[0.30, 0.40, 0.66, 0.75]), "medium")
     assert medium is not None
-    x0, y0, x1, y1 = medium.box
+    _x0, y0, _x1, y1 = medium.box
     top_share = (0.40 - y0) / (y1 - y0)
     assert top_share == pytest.approx(ShotRules().eye_line, abs=0.02)
     # And it keeps the whole subject: a shot that frames a figure never cuts it.

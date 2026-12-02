@@ -103,7 +103,7 @@ def picture_part(
             most,
             Ask(
                 aspect=width / max(1, ctx.box_h_px),
-                prefer=style.shot_preference,
+                prefer=style.shot_rules.prefer,
                 fill=True,
                 px=(width, ctx.box_h_px),
                 density=style.picture_density,

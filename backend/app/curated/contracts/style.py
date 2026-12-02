@@ -56,11 +56,10 @@ from .main_opener import MainOpener
 from .mood import Mood
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
-from .picture_crop_rules import ExhibitRules
 from .picture_treatment import PictureTreatmentRow
-from .shots import PREFER, ShotName, ShotRules
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
+from .shots import ShotRules
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
 from .type_spec import TypeSpec
@@ -545,17 +544,9 @@ class Style(CuratedModel):
     #: What today's small subject mask holds at print (ADR-0122 item 9): a legacy row, because a
     #: matte offer states its own hold and wins. Additive and optional.
     mask: MaskRules = Field(default_factory=MaskRules)
-    #: Which shots a plate asks for, in order (ADR-0116, ADR-0121): the material offers a shot
-    #: list and the layout asks for one. Defaults to the picture's own framing first and its
-    #: width last. Additive and optional, so a style that states none still composes.
-    shot_preference: tuple[ShotName, ...] = Field(default=PREFER)
-    #: The camera operator's framing rows (`ShotRules`): headroom, the air below and beside a
-    #: figure, the band's height, the keep share and the upscale ceiling. One object, so a
-    #: designer tunes the shots where the crop rules travel.
+    #: The shot rows (ADR-0116): the host's preference order, the camera operator's framing
+    #: numbers and the keep share. One object, so a designer tunes the shots in one place.
     shot_rules: ShotRules = Field(default_factory=ShotRules)
-    #: Which picture leads an exhibit plate (D211/G36): the lead wins, a lettered picture never
-    #: beats a photo, and a story told in pictures leads with its own body. Additive.
-    exhibit_rules: ExhibitRules = Field(default_factory=ExhibitRules)
     #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.
