@@ -494,6 +494,9 @@ def _region_parts(
         side: str | None = None
         hold: tuple[int, int] | None = None
         paths = pick_paths(child)
+        # The row's own ground fact, read once: a full-bleed sky is measured on the file's
+        # width, at the row's pick and at every repeat cell's.
+        row_ground = any(one.picture_role == "ground" for one in primitives_under(child))
         core = next(
             (one.scrim_core_px for one in primitives_under(child) if one.scrim_core_px),
             int(scene.direction.palette.scrim_px or 0),
@@ -505,7 +508,13 @@ def _region_parts(
             # A repeat's cells pick their own art inside `entry_scope`; a region-level
             # pick would score one box for every cell (the L2.6 bands' wrong focal).
             crop = pick_for(
-                scene, child.entry or 0, paths, (x_px, y_px, w_px, h_px), core, stated_side
+                scene,
+                child.entry or 0,
+                paths,
+                (x_px, y_px, w_px, h_px),
+                core,
+                stated_side,
+                ground=row_ground,
             )
             if crop is not None:
                 picture, focal, side = crop.picture, crop.focal, crop.side
@@ -529,7 +538,7 @@ def _region_parts(
                 :2
             ],
             cell_scope=scope_for(
-                scene, values_for, child.source, paths, core, stated_side, findings
+                scene, values_for, child.source, paths, core, stated_side, findings, row_ground
             ),
         )
         result: RenderResult = render_primitives(

@@ -14,9 +14,11 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
+from app.curated.facts.pictures import sized
+from tests.curated_editor_fixtures import facts
 from app.curated.flow import sections
 from app.curated.flow.book import compose
-from app.curated.flow.exhibit import Exhibit, suite_exhibit
+from app.curated.flow.exhibit import Exhibit, story_exhibit, suite_exhibit
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Section
 from app.curated.flow.suite_row import suite_head
@@ -329,3 +331,76 @@ def test_a_later_story_leads_only_when_the_editors_first_picture_is_too_small() 
     ]
     assert len(kicker) == 1
     assert kicker[0].item_id == ids[1]
+
+
+def _photo(url: str, subject: tuple[float, float, float, float] | None = None) -> Picture:
+    """A photograph the crop law trusts, stated at one measured size."""
+    one = sized(
+        url=url,
+        width=1600,
+        height=1000,
+        subject=None
+        if subject is None
+        else {
+            "box": subject,
+            "coverage": 0.2,
+            "source": "subject.mask.u2netp",
+            "figures": [{"box": subject, "coverage": 0.2}],
+            "count": 1,
+        },
+    )
+    assert one is not None
+    return one
+
+
+def _lettered(url: str, words: list[list[float]]) -> Picture:
+    one = sized(url=url, width=1024, height=576, baked_text=words)
+    assert one is not None
+    return one
+
+
+def _story(lead: Picture, body: list[Picture]) -> ItemFacts:
+    blocks = tuple(BodyBlock(kind="image", picture=one) for one in body)
+    return facts("exhibit-story").model_copy(update={"picture": lead, "body": blocks})
+
+
+def test_the_lead_wins_the_anchor_when_it_can_print() -> None:
+    """D211: the article's own photograph is the anchor wherever it can print."""
+    lead = _photo("https://example.test/lead.jpg", (0.2, 0.1, 0.6, 0.9))
+    item = _story(lead, [_photo("https://example.test/b1.jpg"), _photo("https://example.test/b2.jpg")])
+    exhibit = story_exhibit(item)
+    assert exhibit is not None
+    assert exhibit.pictures[0] is lead
+
+
+def test_a_lettered_lead_never_beats_a_photo() -> None:
+    """D211: a title card or a logotype leads no plate while a photograph could."""
+    card = _lettered("https://example.test/card.jpg", [[0.05, 0.05, 0.95, 0.30]])
+    photo = _photo("https://example.test/photo.jpg", (0.2, 0.1, 0.6, 0.9))
+    item = _story(card, [photo])
+    exhibit = story_exhibit(item, frames=1)
+    assert exhibit is not None
+    assert exhibit.pictures[0] is photo
+
+
+def test_a_story_told_in_pictures_leads_with_its_own_body() -> None:
+    """D211: when most of an item's pictures are in its body, the pictures ARE the story."""
+    lead = _photo("https://example.test/lead.jpg", (0.2, 0.1, 0.6, 0.9))
+    body = [_photo(f"https://example.test/g{n}.jpg") for n in range(4)]
+    item = _story(lead, body)
+    exhibit = story_exhibit(item)
+    assert exhibit is not None
+    assert exhibit.pictures[0] is body[0]
+
+
+def test_a_story_with_no_printable_lead_leads_with_its_body() -> None:
+    """D211: in-body pictures lead only when there is no printable lead, or they are the story."""
+    screenshot = sized(
+        url="https://example.test/shot.png", width=1024, height=576, kind="screenshot"
+    )
+    assert screenshot is not None
+    photo = _photo("https://example.test/photo.jpg", (0.2, 0.1, 0.6, 0.9))
+    item = _story(screenshot, [photo])
+    exhibit = story_exhibit(item, frames=1)
+    assert exhibit is not None
+    assert exhibit.pictures[0] is photo

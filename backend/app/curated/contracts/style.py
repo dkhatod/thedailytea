@@ -56,6 +56,7 @@ from .main_opener import MainOpener
 from .mood import Mood
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
+from .picture_crop_rules import ExhibitRules
 from .picture_treatment import PictureTreatmentRow
 from .shots import PREFER, ShotName, ShotRules
 from .release_batches import ReleaseRules
@@ -552,6 +553,9 @@ class Style(CuratedModel):
     #: figure, the band's height, the keep share and the upscale ceiling. One object, so a
     #: designer tunes the shots where the crop rules travel.
     shot_rules: ShotRules = Field(default_factory=ShotRules)
+    #: Which picture leads an exhibit plate (D211/G36): the lead wins, a lettered picture never
+    #: beats a photo, and a story told in pictures leads with its own body. Additive.
+    exhibit_rules: ExhibitRules = Field(default_factory=ExhibitRules)
     #: How a picture is shown, chosen by a fact (ADR-0113 §3, `contracts/picture_treatment`).
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.

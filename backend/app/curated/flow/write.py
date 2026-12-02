@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame
 
 from .blocks import Part
 from .columns import Item
+from .pick_and_crop import shot_fit
 
 
 class _NoItem:
@@ -120,6 +122,21 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         "numbers": list(part.numbers),
     }
     if part.type == "picture":
+        scale = part.picture_scale
+        if part.picture is not None and scale is not None:
+            # The plate's law at the box it is finally poured at: a picture measured for one width
+            # and drawn at another keeps its own rectangle inside the box (the spare is stated as
+            # air), so no measured subject is ever amputated by a width the layout changed later.
+            fitted, air = shot_fit(
+                part.picture,
+                Box(_pixel(x_px), _pixel(y_px), _pixel(common["w_px"]), _pixel(common["h_px"])),
+            )
+            if air is not None:
+                common["x_px"], common["y_px"] = _pixel(fitted.x), _pixel(fitted.y)
+                common["w_px"], common["h_px"] = _pixel(fitted.w), _pixel(fitted.h)
+                scale = scale.model_copy(
+                    update={"fit": "whole", "reasons": (*scale.reasons, air)}
+                )
         return Primitive(
             type="picture",
             role="picture",
@@ -128,7 +145,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             play=part.play,
             badge=part.badge,
             picture_item_id=part.picture_item_id,
-            picture_scale=part.picture_scale,
+            picture_scale=scale,
             picture_rendition=part.picture_rendition,
             anchor=part.anchor,
             **common,

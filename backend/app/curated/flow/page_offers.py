@@ -22,6 +22,7 @@ from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
+from .exhibit_shots import printable
 from .pieces import body_items
 from .write import item_primitives
 
@@ -203,7 +204,7 @@ def own_picture(
         # D211/G36: a page-end picture is the article's own photograph, never its words, a
         # screenshot or another publication's cover. The crop rules name the two facts; a
         # picture with no subject prints whole, which is what this offer does.
-        if subject_trust(block.picture).why in ("kind", "words"):
+        if not printable(block.picture):
             continue
         primitives, depth = item_primitives(one, 0, top, width)
         if depth < min_px or depth > max_px:

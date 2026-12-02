@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.curated.contracts.blocks import Picture
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.picture_facts import (
@@ -570,3 +570,42 @@ def test_spreads_pair_the_pages_in_reading_order() -> None:
     pages = [plenty(1), plenty(2), plenty(3)]
     pairs = spread_pages(pages)
     assert [tuple(page.n for page in pair) for pair in pairs] == [(1, 2), (3,)]
+
+
+def test_stills_sees_every_printed_plate_not_only_the_item_s_lead() -> None:
+    """G37's blind spot: an exhibit detail is measured against the picture it prints.
+
+    The judge used to resolve a plate's record by its item id alone, so every frame that prints
+    an article's *body* picture was measured against the lead (or skipped). The record is now
+    resolved by the address the primitive draws (`src_key`), the same identity the composer
+    dedupes by. This item's lead is a centred figure no crop cuts; its body picture is a
+    figure low in the frame, and a 646x200 slot cuts it. The plate draws the body picture.
+    """
+    lead = Picture(
+        kind="photograph",
+        url="https://example.test/art.jpg",
+        facts=_picture_facts(subject=(0.15, 0.20, 0.85, 0.80)),
+    )
+    detail = Picture(
+        kind="photograph",
+        url="https://example.test/detail.jpg",
+        facts=facts_for(
+            url="https://example.test/detail.jpg",
+            capacity=PictureCapacity(
+                px_w=1200,
+                px_h=1600,
+                quiet_cells=tuple(PictureQuietCell(edge=0.01, L=0.1) for _ in range(36)),
+                subject=PictureSubject(box=(0.1, 0.85, 0.8, 0.99), source="subject.mask.u2netp"),
+            ),
+        ),
+    )
+    pool = {
+        "a1": facts_of("a1").model_copy(
+            update={"picture": lead, "body": (BodyBlock(kind="image", picture=detail),)}
+        )
+    }
+    frame = picture(COLS[0], TOP, 646, 200).model_copy(
+        update={"picture_item_id": "a1", "src": "https://example.test/detail.jpg?w=1200"}
+    )
+    # The lead the plate does NOT draw would be silent; the body picture it does draw is cut.
+    assert "stills.subject_cut" in _codes(world_of([page(1, [frame])], facts=pool), "stills")

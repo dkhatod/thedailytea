@@ -129,12 +129,13 @@ class ExhibitRules(CuratedModel):
     lead_wins: bool = True
     lettered_cannot_lead: bool = True
     gallery_share: float = Field(
-        default=0.5,
+        default=0.75,
         ge=0.0,
         le=1.0,
         description=(
             "The share of an item's own pictures that must be in-body for the story to be told in "
-            "pictures: 0.5 is 'more pictures than the one lead', the gallery's own reading."
+            "pictures: 0.75 is 'nearly all of them', so an article with a lead and two pictures "
+            "keeps its lead, and a photo essay does not."
         ),
     )
     note: str | None = Field(

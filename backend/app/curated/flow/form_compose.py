@@ -362,7 +362,13 @@ def _give_back_crops(
             if primitive.type != "picture":
                 continue
             item = facts.get(primitive.picture_item_id or primitive.item_id or "")
-            picture: Picture | None = item.picture if item is not None else None
+            # The plate's own picture, by the address it draws: a panel that prints a body
+            # picture is given back ITS aspect, never its item's lead (`contracts.plates`).
+            picture: Picture | None = (
+                printed_picture(primitive.src, item.picture, body_pictures(item))
+                if item is not None
+                else None
+            )
             capacity = of(picture).capacity if picture is not None else None
             width_px, height_px = (
                 (capacity.px_w, capacity.px_h) if capacity is not None else (None, None)
@@ -374,6 +380,16 @@ def _give_back_crops(
                 continue
             width = min(primitive.w_px, int(primitive.h_px * native))
             height = min(primitive.h_px, int(primitive.w_px / native))
+            subject = capacity.subject if capacity is not None else None
+            if subject is not None and picture is not None:
+                # The give-back must not trade one cut for another (ADR-0116 §2): a box that
+                # would keep less of the measured subject than the shot rules allow is left as
+                # the plate measured it.
+                window = visible_share(
+                    picture, Box(primitive.x_px, primitive.y_px, max(1, width), max(1, height))
+                )
+                if kept_share(subject.box, window) < ShotRules().keep_share:
+                    continue
             primitives[index] = primitive.model_copy(
                 update={"w_px": max(1, width), "h_px": max(1, height)}
             )

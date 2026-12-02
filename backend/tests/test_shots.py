@@ -219,7 +219,7 @@ def test_the_crop_rules_carry_the_shot_rows_so_only_one_row_object_travels() -> 
 def test_the_exhibit_row_states_the_owner_s_three_clauses() -> None:
     rows = ExhibitRules()
     assert rows.lead_wins and rows.lettered_cannot_lead
-    assert rows.gallery_share == 0.5
+    assert rows.gallery_share == 0.75
     assert rows.note is not None and "D211" in rows.note
 
 

@@ -18,21 +18,35 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.picture_crop_rules import ExhibitRules, subject_trust
+from app.curated.contracts.picture_crop_rules import (
+    ExhibitRules,
+    PictureCropRules,
+    subject_trust,
+    words_share,
+)
 from app.curated.contracts.picture_facts import of, src_key
-from app.curated.contracts.shots import Ask, Choice, ask
+from app.curated.contracts.shots import Ask, Choice, ask, kept_share
 from app.curated.contracts.style import Style
+from app.curated.contracts.type_ground import visible_share
 
 #: The two facts that make a picture lettered or a mark: it never leads a plate over a photo.
 LETTERED: tuple[str, ...] = ("kind", "words")
 
 
 def printable(picture: Picture) -> bool:
-    """Whether a plate may print this picture as a photograph (not a mark, not its words)."""
-    why = subject_trust(picture).why
-    return why not in LETTERED
+    """Whether a plate may print this picture as a photograph: not a mark, not its own words.
+
+    The trust row answers "may a crop follow this picture's subject"; this is the plate's own
+    question — may this file be the anchor over another picture — and it is stricter: a mark
+    (`kind`), a screenshot, and any picture whose mattering lettering covers the words share are
+    all "lettered", whether or not a subject was measured (a title card states lettering and
+    often no subject at all).
+    """
+    if subject_trust(picture).why == "kind":
+        return False
+    return words_share(picture) < PictureCropRules().words_share
 
 
 def order(
@@ -77,13 +91,19 @@ def frame_height(
     trusted subject, or one whose words no frame keeps, keeps the frame it was given (the whole-fit
     helper handles the words).
     """
+    # 1. Does the frame the plate asked for already keep the subject? The reader draws a
+    #    centred `cover` window, so the question is measured on exactly that window.
+    window = visible_share(picture, Box(0, 0, width_px, asked_px))
+    subject = of(picture).capacity.subject
+    kept = 1.0 if subject is None else kept_share(subject.box, window)
+    if kept >= style.shot_rules.keep_share:
+        return asked_px, None
+    # 2. It does not: the frame takes the shot's own aspect, and the choice states both.
     choice = ask(
         picture,
         Ask(aspect=width_px / max(1, asked_px), prefer=tuple(style.shot_preference), fill=False),
         style.shot_rules,
     )
-    if choice.kept >= style.shot_rules.keep_share:
-        return asked_px, choice
     height = max(1, round(width_px / max(1e-6, choice.aspect)))
     return height, choice
 
@@ -103,7 +123,7 @@ def quiet_title(style: Style, picture: Picture) -> Choice:
     """
     return ask(
         picture,
-        Ask(aspect=1.0, prefer=("quiet", "medium"), fill=False),
+        Ask(aspect=1.0, prefer=("quiet", "medium"), fill=False, min_keep=0.0),
         style.shot_rules,
     )
 

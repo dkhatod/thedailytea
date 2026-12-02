@@ -44,8 +44,15 @@ def pick_for(
     box: tuple[int, int, int, int],
     core: int,
     side: str,
+    *,
+    ground: bool = False,
 ) -> Crop | None:
-    """The best candidate for one box, chosen from the entry the index prints."""
+    """The best candidate for one box, chosen from the entry the index prints.
+
+    `ground` says the row stands a full-bleed picture under its words: the image's own width
+    must hold the drawn bleed at the density, so a small cover is refused there (a detail
+    plate's crop window is the test instead).
+    """
     entry = entry_of(scene, index)
     if entry is None:
         return None
@@ -60,6 +67,9 @@ def pick_for(
         side,
         scene.route.route_id + entry.entry_id,
         scene.style.picture_density,
+        tuple(scene.style.shot_preference),
+        scene.style.shot_rules,
+        ground=ground,
     )
 
 
@@ -107,6 +117,7 @@ def scoped(
     core: int = 0,
     side: str = "left",
     findings: list[Reason] | None = None,
+    ground: bool | None = None,
 ) -> tuple[Slots, Picture | None, tuple[float, float] | None]:
     """The words, the picture and its crop focal the i-th entry prints.
 
@@ -125,7 +136,11 @@ def scoped(
         picture = entry.picture or entry.banner
     focal: tuple[float, float] | None = None
     if paths and box is not None:
-        crop = pick_for(scene, index, paths, box, core, side)
+        # A row that states the banner stands a full-bleed sky, so its picture's own width must
+        # span the bleed (a 460 px cover is refused there, L2.6). A caller that knows the row
+        # says so itself; the stated source is the other, data-only answer.
+        sky = ground if ground is not None else source == "entry.banner"
+        crop = pick_for(scene, index, paths, box, core, side, ground=sky)
         if crop is not None:
             picture, focal = crop.picture, crop.focal
             if findings is not None:
@@ -141,13 +156,20 @@ def scope_for(
     core: int,
     side: str,
     findings: list[Reason] | None,
+    ground: bool = False,
 ) -> Callable[[int, tuple[int, int, int, int] | None], tuple[Slots, Picture | None, tuple | None]]:
-    """The i-th entry's scope for one child: a repeat cell passes its own box."""
+    """The i-th entry's scope for one child: a repeat cell passes its own box.
+
+    `ground` is the row's own fact (its picture stands a full-bleed sky), so each cell's pick
+    measures the drawn bleed against the file's width exactly as the row's own pick does.
+    """
 
     def scope(
         index: int, box: tuple[int, int, int, int] | None
     ) -> tuple[Slots, Picture | None, tuple[float, float] | None]:
-        return scoped(scene, values_for, index, source, box, paths, core, side, findings)
+        return scoped(
+            scene, values_for, index, source, box, paths, core, side, findings, ground=ground
+        )
 
     return scope
 

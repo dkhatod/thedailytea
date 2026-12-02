@@ -28,6 +28,7 @@ from app.curated.contracts.common import Reason, printable_tones
 from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.picture_facts import PictureFacts, of
+from app.curated.contracts.plates import body_pictures, printed_picture
 
 from ..geometry import Box, boxes_of
 from ..rules.base import Context, RuleRow
@@ -57,17 +58,20 @@ def rule_of(code: str) -> str:
 def picture_record(ctx: Context, picture: Primitive) -> Picture | None:
     """The measured picture record a print primitive draws, or `None` when the pool lacks it.
 
-    A print primitive names the item whose picture it is (`picture_item_id`); the record is
-    that item's own. A picture with no item, or an item the pool lacks, is unmeasured: the
-    judge says so and measures nothing, rather than guessing a ground.
+    A print primitive names the item whose picture it is (`picture_item_id`) and, when it prints
+    one of the article's body pictures (an exhibit's detail frame, a card), the address it draws.
+    The record is resolved by that address first (`src_key`, the same identity the composer
+    dedupes by), so the judge sees every printed plate: a detail frame is measured against its own
+    picture, never against the item's lead. A primitive that states no address keeps the lead; a
+    picture with no item, or an item the pool lacks, is unmeasured and the judge says so.
     """
     item_id = picture.picture_item_id
     if item_id is None:
         return None
     facts: ItemFacts | None = ctx.facts.get(item_id)
-    if facts is None or facts.picture is None:
+    if facts is None:
         return None
-    return facts.picture
+    return printed_picture(picture.src, facts.picture, body_pictures(facts))
 
 
 def item_pictures(facts: ItemFacts | None) -> Iterator[PictureFacts]:

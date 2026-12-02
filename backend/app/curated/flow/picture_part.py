@@ -77,11 +77,27 @@ def picture_part(
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink_for(style, primitive, most))
+    # A block's shot row (ADR-0116, ADR-0121): the part asks for a shot, the box takes the shot's
+    # own proportion, and the choice is stated. A shot that would cut the subject is refused by
+    # name and the part keeps the proportion its own facts ask for.
+    shots: list[Choice] = []
+    if primitive.picture_shot is not None and not (primitive.fill and ctx.box_h_px > 0):
+        shot = ask(
+            most,
+            Ask(
+                aspect=width / max(1, height),
+                prefer=(primitive.picture_shot,),
+                px=(width, height),
+                density=style.picture_density,
+            ),
+            style.shot_rules,
+        )
+        shots.append(shot)
+        height = max(1, round(width / max(1e-6, shot.aspect)))
     # A part that says `fill` takes the height of the box it stands in and its crop is that box's
     # aspect (ADR-0116, ADR-0121): the material offers a shot, the hole asks, and the choice says
     # which shot it drew or why the preference could not be placed. A refusal keeps the honest
     # shot's own height and the page states its air; the material is never stretched to fill.
-    shot: Choice | None = None
     if primitive.fill and ctx.box_h_px > 0:
         shot = ask(
             most,
@@ -94,6 +110,7 @@ def picture_part(
             ),
             style.shot_rules,
         )
+        shots.append(shot)
         height = min(ctx.box_h_px, round(width / max(1e-6, shot.aspect)))
         height = max(height, 1)
     # A picture that states mattering words no crop of this slot can keep prints its own
@@ -117,9 +134,8 @@ def picture_part(
     if held.fit == "whole":
         scale = scale.model_copy(update={"fit": "whole", "reasons": held.reasons})
     stated = rendition_of(picture, (width, height))
-    reasons = list(scale.reasons)
-    if shot is not None:
-        reasons.extend(shot.reasons)
+    reasons = [one for shot in shots for one in shot.reasons]
+    reasons.extend(scale.reasons)
     if stated is not None:
         reasons.extend(
             rendition_reasons(

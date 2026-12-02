@@ -16,6 +16,7 @@ from .common import CODE, CuratedModel, Edge, Px, Tone
 from .form_route import FactPath, FormPredicate
 from .page_draw import Blend, ClipRow, Filter, ShapeGeometry, ShapeSeries, Share, TransformRow
 from .picture_scale import PictureFit, PictureRole, PictureTreatment
+from .shots import ShotName
 
 #: The facts of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -198,6 +199,10 @@ class Primitive(CuratedModel):
     picture_anchor: Literal["top", "fill"] = "fill"
     """Where a ground hangs in its box: `top` prints a whole plate under the box's head
     (the koma panel's cover at its own width), `fill` lets the crop cover the box."""
+    picture_shot: ShotName | None = None
+    """The shot this picture part asks for (ADR-0116): `close` a figure tight, `wide` the whole
+    frame, `band` a strip through the eye line. None takes the style's `shot_preference`. The box
+    takes the shot's own proportion, so a block's shot row changes the crop with no code."""
     picture_treatment: PictureTreatment = "none"
     """The named permission for a ground to claim more than native pixels."""
     #: The typed fact this part reads: a picture's source, or a text's bound value.

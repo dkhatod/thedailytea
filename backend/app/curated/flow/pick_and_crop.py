@@ -33,7 +33,7 @@ from app.curated.contracts.picture_crop_rules import (
 )
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.picture_scale import PictureScale
-from app.curated.contracts.shots import Ask, ask, offer
+from app.curated.contracts.shots import Ask, ask, kept_share as kept_share_contract, offer
 from app.curated.contracts.type_ground import frame_share, visible_share
 
 from .picture_width import negotiated
@@ -134,6 +134,7 @@ def score(
     reference: str = "",
     preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
     rules: ShotRules | None = None,
+    ground: bool = False,
 ) -> Crop:
     """One candidate scored against the box, with the crop and the side that serve it.
 
@@ -165,6 +166,7 @@ def score(
     window = choice.box
     shown = choice.kept
     coverage = _coverage(picture)
+    boxes = subject_boxes(picture)
     quiet = capacity.quiet_region
     sides = (stated_side, "right" if stated_side == "left" else "left")
     side = next(
@@ -190,16 +192,31 @@ def score(
     # a tall box may show ~500 px stretched to ~800 (the ruling's 1.69x). A picture that
     # states no size is not refused on a fact it never stated.
     measured = bool(capacity.px_w and capacity.px_h)
-    source_w = (window[2] - window[0]) * (capacity.px_w or 0)
-    source_h = (window[3] - window[1]) * (capacity.px_h or 0)
+    if ground:
+        # A full-bleed ground prints the file's own WIDTH across the box (a plane art or a
+        # banner is drawn at `fit: width`), so the pixels that must hold are the drawn width,
+        # not a crop window's: a 460 px cover cannot bleed a 794 px page at 2x, while a
+        # 1900 px banner can (L2.6's rule, D187's density). A window would refuse both.
+        source_w = float(capacity.px_w or 0)
+        source_h = float(capacity.px_h or 0)
+    else:
+        source_w = (window[2] - window[0]) * (capacity.px_w or 0)
+        source_h = (window[3] - window[1]) * (capacity.px_h or 0)
     # The density is the style's row (`picture_density`, design §13's twice-CSS target): the
     # served plate is compared against it, so the number a designer tunes is data, not a
     # constant here (PIONEER-STANDARD §2 law 2, D187).
-    holds = (
-        1.0
-        if not measured or (source_w >= box[2] * density and source_h >= box[3] * density)
-        else 0.0
-    )
+    if ground:
+        # A full-bleed ground is judged on the WIDTH it must span: the bleed is the page's width,
+        # and the height beyond the file's own shape is the page's business (the plate hangs the
+        # picture at its head or crops it). A cover whose 460 px cannot span a 794 px page at 2x
+        # loses here, so a 1900 px banner wins (L2.6's rule, kept).
+        holds = 1.0 if not measured or float(capacity.px_w or 0) >= box[2] * density else 0.0
+    else:
+        holds = (
+            1.0
+            if not measured or (source_w >= box[2] * density and source_h >= box[3] * density)
+            else 0.0
+        )
     ratio = (
         max(box[2] / max(1e-9, source_w), box[3] / max(1e-9, source_h))
         if holds == 0.0 and measured
@@ -273,6 +290,7 @@ def pick(
     density: float = 1.0,
     preference: tuple[str, ...] = ("medium", "close", "band", "wide"),
     rules: ShotRules | None = None,
+    ground: bool = False,
 ) -> Crop:
     """The best candidate for the box; near ties vary by the day's key."""
     usable = [
@@ -293,6 +311,7 @@ def pick(
                 density,
                 preference=preference,  # type: ignore[arg-type]
                 rules=rules,
+                ground=ground,
             )
             for picture, source in usable
         ),
@@ -359,7 +378,12 @@ def whole_fit(
     1. **this plate cuts a word** — the window the reader sees (`visible_share` at `focal`, the
        renderer's own cover crop) puts any mattering lettering box outside itself. This is the
        ruled falsifier: no printed plate that states mattering lettering may cross a word's edge;
-    2. **no crop of this aspect keeps the words** (`contracts.picture_crop_rules.fits_whole`) —
+    2. **this plate cuts the subject** — the same window keeps less of a *trusted* subject than
+       the shot rules' keep share (ADR-0116 §2: "a shot never cuts a subject below a stated keep
+       share"). A detail plate's `cover` crop is centred and cannot be placed on this tip, so an
+       off-centre figure would otherwise be amputated; the plate prints the picture whole and
+       states the air it leaves (`art.picture.whole_fit {why: subject_cut}`);
+    3. **no crop of this aspect keeps the words** (`contracts.picture_crop_rules.fits_whole`) —
        the stronger fact, for a caller that states no focal.
 
     A picture that states no pixels keeps the slot: nobody invents a proportion for a file that
@@ -370,10 +394,18 @@ def whole_fit(
         return None
     capacity = of(picture).capacity
     words = mattering(picture, chosen)
-    cuts = bool(words) and any(
-        not _inside(one, visible_share(picture, slot, focal)) for one in words
-    )
-    if not cuts and not fits_whole(picture, slot.w / slot.h, chosen):
+    window = visible_share(picture, slot, focal)
+    cuts = bool(words) and any(not _inside(one, window) for one in words)
+    subject_cut = False
+    subject = capacity.subject
+    if not cuts and subject is not None:
+        # The drawn window is the reader's: a plate that would keep less of the measured subject
+        # than the shot rules allow prints the picture whole instead, and states the air it
+        # leaves. The trust gate decides whether a page may *frame a close-up* of a subject
+        # (`contracts.shots.offers`), never whether a centred crop may amputate one: the art
+        # judge holds every measured subject to the same law (`critic.art.subject.stills`).
+        subject_cut = kept_share_contract(subject.box, window) < chosen.shots.keep_share
+    if not cuts and not subject_cut and not fits_whole(picture, slot.w / slot.h, chosen):
         return None
     if not capacity.px_w or not capacity.px_h:
         return None
@@ -400,10 +432,30 @@ def whole_fit(
                 "axis": axis,
                 "aspect": round(native, 3),
                 "optical": chosen.optical_share,
-                "why": "word_cut" if cuts else str(trust.why or "words"),
+                "why": "word_cut" if cuts else ("subject_cut" if subject_cut else str(trust.why or "words")),
             },
         ),
     )
+
+
+def shot_fit(
+    picture: Picture,
+    box: Box,
+    focal: tuple[float, float] | None = None,
+    rules: PictureCropRules | None = None,
+) -> tuple[Box, Reason | None]:
+    """The rectangle a plate draws at its FINAL box, and the air it leaves when it must shrink.
+
+    The same question `whole_fit` asks, asked where the page is written: a plate measured at one
+    width and poured at another (an exhibit plate in a narrower column) draws a window nobody
+    chose, and the law still holds — a measured subject is never amputated. The picture keeps its
+    own aspect at the box's own top, the spare is stated (`art.picture.whole_fit {why}`), and a
+    plate that keeps its subject is returned untouched.
+    """
+    whole = whole_fit(picture, box, focal, rules)
+    if whole is None:
+        return box, None
+    return whole.box, whole.air
 
 
 def whole_fit_scale(

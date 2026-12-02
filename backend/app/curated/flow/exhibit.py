@@ -43,6 +43,7 @@ from .blocks import BlockContext, Part
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
 from .exhibit_shots import frame_height as shot_frame_height
+from .exhibit_shots import order
 from .exhibit_shots import order as order
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
@@ -140,6 +141,7 @@ def story_exhibit(
     drawn: Mapping[str, object] | set[str] | None = None,
     *,
     frames: int = FRAMES,
+    rows: ExhibitRules | None = None,
 ) -> Exhibit | None:
     """The story's plate, when it has `frames` undrawn distinct pictures; else None.
 
@@ -148,7 +150,7 @@ def story_exhibit(
     the source set them. A plate of three would spend them all at the front, and the reader
     would meet a wall of grey on every page after it.
     """
-    pictures = order(item, stills(item, drawn))
+    pictures = order(item, stills(item, drawn), rows)
     if len(pictures) < frames:
         return None
     return Exhibit("story", (item.item_id,) * frames, tuple(pictures[:frames]))
@@ -602,6 +604,7 @@ def _picture_part(
         y_px=y_px,
         alt=picture.label,
         src=picture.url,
+        picture=picture,
         picture_item_id=item_id,
         item_id=item_id,
         picture_scale=scale,
