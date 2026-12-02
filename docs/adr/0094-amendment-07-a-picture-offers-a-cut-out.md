@@ -32,11 +32,16 @@ decontamination step below removed the fringe that cut still carried.
 **A picture's facts offer a cut-out, and the offer states the print size its edge holds, measured from
 the plate it ships.**
 
-1. **The field.** `PictureFacts.cutout: PictureCutout | None` —
-   `{url, model, kind, px_w, px_h, holds_px}` (D214). Additive and optional: a stored fact states
-   none, and the page falls back to the whole picture. `PictureFacts.cutout_absent` states one closed
-   reason when an offer was not made: `small_size`, `over_budget`, `model_absent`, `no_subject`,
-   `not_eligible`. An offer and an absence are never both stated.
+1. **The field is FD1's, not a second one.** `PictureFacts.cutout: PictureCutout | None` —
+   `{url, model, kind, px_w, px_h, holds_px}` — landed with the drawing vocabulary on
+   `lane/integration` at `cd97da9d` (D214, ADR-0122 item 9): `kind` is what the cut is *for*
+   (`portrait`, `object`, `general`), and an absent `holds_px` means the file holds at its own
+   `px_w`. MK1 is the producer and states the measured `holds_px`, so the field is never absent from
+   a picture a matte cut. Additive and optional: a stored fact states none, and the page falls back
+   to the whole picture. `PictureFacts.cutout_absent` (MK1's addition) states one closed reason when
+   an offer was not made: `small_size`, `over_budget`, `model_absent`, `no_subject`, `not_eligible`.
+   An offer and an absence are never both stated. The material a row cuts (`photo`, `anime`) stays
+   on the row: the offer states what the cut is for, the row states what the model was told.
 2. **`holds_px` is a measure, not the file's width.** The plate's edge is measured as the typical
    outside-to-inside crossing of its alpha (a run of partial alpha bounded by a real outside and a
    real inside, along rows and columns; the median). `holds_px = px_w × min(1, hold_tolerance_px /
@@ -60,18 +65,21 @@ the plate it ships.**
    disk runs; a machine that cannot spare the heavy model states a lighter row for the same kind and
    runs the same code (measured: `birefnet-portrait` 10.9–11.7 GB peak, 5.7–7.7 s;
    `isnet-general-use` 2.2 GB, 1.2 s).
-6. **The plate carries the matte's own resolution.** The plate is the picture at
+6. **Only a lead can win one.** `lead_only` is a top-level row: the payload's own `image` (and its
+   larger form) is a lead — a cover or a feature — and a body block is not. A body picture rarely
+   prints big enough to need a cut-out, so a night's allowance goes where a page could use it.
+7. **The plate carries the matte's own resolution.** The plate is the picture at
    `min(picture px, plate_max_px = 2400)`, with the alpha the model measured at its 1024 px input
    resampled to that size. Pixels above the alpha's own resolution are interpolated; the measured
    `holds_px` is what keeps a page from printing them. (The guided-filter refine step of D223 is
    shipped as a row and measured: at 2× it blurs rather than sharpens — Jensen's crossing went 5 → 6–8
    px, and a low `eps` speckles a face — so `refine.method` defaults to `none` and a 4× or 8× upscale
    is a row, not a code path.)
-7. **The same matte states the subject.** `capacity.subject` is re-stated from the alpha at full
+8. **The same matte states the subject.** `capacity.subject` is re-stated from the alpha at full
    resolution (box, coverage, figures, the 32-column shape), with `source: subject.mask.matte` added
    to that closed set. The crop rules read the record they already read; the full-resolution box is a
    better measurement behind the same contract, not a new one.
-8. **A run spends what a row allows.** One `DecodePasses` per night (the subject's allowance and the
+9. **A run spends what a row allows.** One `DecodePasses` per night (the subject's allowance and the
    cut-out's), threaded through `store_batch` → `measure_changed` → the decode. Per row
    `max_per_run` (4 for a photograph, 8 for drawn art) and per night `max_seconds` and `peak_mb`.
    Real ingest now spends the subject pass too: `store_batch` never passed an allowance before this,

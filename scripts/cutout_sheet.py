@@ -170,6 +170,7 @@ def red_green(out: Path) -> int:
             {
                 "model": chosen.model,
                 "kind": chosen.kind,
+                "cut": chosen.cut,
                 "holds_px": holds,
                 "ramp_px": ramp,
                 "plate_kb": round(len(plate.tobytes()) / 1024),
