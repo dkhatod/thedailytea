@@ -21,7 +21,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.editor.plan import make_plan
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, legacy_picture
-from tests.wall_fixtures import FORM_DESK, STILL, videos, walled_style
+from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, STILL, videos, walled_style
 
 #: The four forms YouTube publishes for one video, with the 4:3 forms' content box stated: the
 #: ladder a page must read instead of the file the payload happened to name.
@@ -53,11 +53,11 @@ LADDER_FORMS: list[dict[str, Any]] = [
 ]
 
 
-def _paper(items, *, desks: tuple[dict, ...]) -> PagePlan:
+def _paper(items, *, desks: tuple[dict, ...], source: str = "clips") -> PagePlan:
     """One composed paper: the house style plus the fixture desk, its items routed to it."""
     style = walled_style(*desks)
     plan = make_plan(
-        edition(*items, source_desks={"src1": "clips"}), cut_rule=HOUSE_RULE, style=style
+        edition(*items, source_desks={"src1": source}), cut_rule=HOUSE_RULE, style=style
     )
     composed = compose_plans(style=style, editorial=plan, facts={one.item_id: one for one in items})
     return composed.lead_frame
@@ -128,7 +128,7 @@ def test_a_screen_prints_from_the_rendition_its_box_needs() -> None:
         )
 
 
-def test_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
+def test_knob_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
     """The row says how far the wall may go for one dominant screen, and the sheet obeys it.
 
     `WallSpec.size_floor` is the stated share the least screen may print of the tallest. At the
@@ -387,3 +387,39 @@ def test_the_wall_s_words_print_at_the_sizes_its_rows_declare() -> None:
         f"no channel line prints at the style's screen-meta row ({meta} px): "
         f"{sorted({one.size_px for one in channels})}"
     )
+
+
+def test_second_consumer_a_board_sized_by_its_own_fact_prints_at_print_size() -> None:
+    """A board of pictures sized by a different fact hires the same screen at print size.
+
+    The second consumer of `flow/screen_picture.py`: a desk states a wall sized by its own fact
+    (`facts.words` here, not running time) and its screens are asked of the rendition ladder at the
+    box they print, with no engine line naming the desk. Data only: the desk row and the fixture
+    facts.
+    """
+    items = _laddered(
+        10,
+        desk_claim="article",
+        words=[100, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+    )
+    paper = _paper(items, desks=(MOODBOARD_DESK,), source="moodboard")
+    screens = [
+        one
+        for page in paper.pages
+        if any(str(g).startswith("wall:") for g in _groups(page))
+        for one in _screens(page)
+    ]
+    assert screens, "the board printed no wall"
+    assert all(one.picture_scale is not None for one in screens), (
+        "a board's screen states no scale: the ladder was not asked"
+    )
+    bigger = [
+        one
+        for one in screens
+        if one.picture_scale is not None
+        and one.picture_scale.native_px is not None
+        and one.picture_scale.native_px[0] > 320
+    ]
+    assert bigger, "no board screen read a form bigger than the 320 px copy"
+    weights = {str(one.params.get("weight")) for one in paper.findings if one.code == "wall.band"}
+    assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"
