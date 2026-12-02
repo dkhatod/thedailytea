@@ -20,12 +20,13 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import FeatureSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .form_primitives import _lines, _text
-from .wall import still_of, weight_of
+from .wall import still_of, survives, weight_of
 
 #: The title's own room: it may set between these sizes and never below the body floor.
 TITLE_FLOOR_PX = 34
@@ -68,6 +69,25 @@ def strongest(
     return best, fields
 
 
+def _earns_bleed(item: ItemFacts) -> bool:
+    """Whether a still may bleed four edges (art-direction §5: full bleed is earned).
+
+    A still earns the bleed when the crop law trusts its subject and its envelope survives the
+    page's own shape. An offer with **unmeasured** lettering is refused: unknown never earns a
+    bleed, because a title card printed edge to edge is a poster of somebody else's frame.
+    """
+    picture = item.picture
+    if picture is None:
+        return False
+    trust = subject_trust(picture)
+    if not trust.trusted or trust.why == "words":
+        return False
+    still = still_of(item)
+    if still is None:
+        return False
+    return survives((0, 0, 794, 696), still, 2.2)
+
+
 def _clock(minutes: float) -> str:
     """A running time as a screen states it: hours and minutes, never a fake second."""
     whole = int(minutes)
@@ -91,13 +111,8 @@ def feature_page(
         return Feature()
     # The bleed ask: a still that survives four-edge bleed, and never a title card, a logo or a
     # picture whose words are its subject (art-direction §5: a title card is framed as an object).
-    bleedable = [
-        one
-        for one in items
-        if not still_of(one).lettering  # type: ignore[union-attr]
-        and getattr(one.picture.kind if one.picture else None, "lower", lambda: "")()
-        not in ("title card", "avatar_or_logo")
-    ]
+    bleedable = [one for one in items if _earns_bleed(one)]
+    refused = [one for one in items if one not in bleedable]
     chosen, fields = strongest(bleedable or items)
     type_led = not bleedable
     box_left = frame.margin_left_px
@@ -119,6 +134,20 @@ def feature_page(
                 params={"reason": "no still survives the bleed", "items": len(items)},
             )
         )
+    elif refused:
+        # Full bleed is earned: the pictures it refused say which fact refused them.
+        for one in refused[:3]:
+            trust = subject_trust(one.picture)  # type: ignore[arg-type]
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="feature.bleed_unearned",
+                    params={
+                        "item": one.item_id,
+                        "why": trust.why or "unmeasured",
+                    },
+                )
+            )
     out: list[Primitive] = []
     picture = chosen.picture
     capacity = of(picture).capacity
