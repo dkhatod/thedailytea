@@ -176,17 +176,26 @@ def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
     art = _boxes("cover-a")["art"]
     pixels = image.load()
     assert pixels is not None
+    # A SMEAR is a one-row streak: a long run of one colour that does NOT continue above it. A
+    # photograph's uniform dark area is a run too, and it is not a defect, so the probe asks the
+    # row above as well (a streak is where resampling or a clamp duplicates edge pixels).
     longest = 0
     where = (0, 0)
-    # The plate's last 24 px meet the page edge (a known strip, named in the handoff), so the
-    # probe reads the art's interior, where the review's streaks were.
-    for y in range(art[1] + 700, min(image.height, art[1] + art[3]) - 24):
+    left = art[0] + 8
+    right = min(image.width, art[0] + art[2]) - 8
+    # The stated top burn flattens the art on purpose under the masthead: read below it.
+    for y in range(art[1] + 700, min(image.height, art[1] + art[3]) - 8):
         run = 1
-        previous = _rgb(pixels[art[0] + 8, y])
-        for x in range(art[0] + 9, min(image.width, art[0] + art[2]) - 8):
+        start = left
+        previous = _rgb(pixels[left, y])
+        for x in range(left + 1, right):
             here = _rgb(pixels[x, y])
-            run = run + 1 if here == previous else 1
-            previous = here
+            if here == previous:
+                run += 1
+            else:
+                run, start, previous = 1, x, here
             if run > longest:
-                longest, where = run, (x, y)
-    assert longest < 160, f"a {longest} px run of one colour at {where}: the art is smeared"
+                above = _rgb(pixels[start, y - 6])
+                streak = max(abs(previous[at] - above[at]) for at in range(3)) > 12
+                longest, where = (run, (x, y)) if streak else (longest, where)
+    assert longest < 160, f"a {longest} px streak at {where}: the art is smeared"

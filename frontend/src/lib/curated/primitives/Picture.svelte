@@ -121,7 +121,7 @@
 
 <div
 	class="curated-picture"
-	class:curated-picture--soft={!!marks?.plane || !!marks?.bleed}
+	class:curated-picture--soft={!!marks?.feather_px}
 	class:curated-picture--ground={ground}
 	class:curated-picture--pop={pop}
 	data-primitive="picture"

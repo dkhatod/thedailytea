@@ -129,8 +129,6 @@
 	   only hard edge (method §13). Masks need no image bytes or new primitive. */
 	.curated-picture--soft {
 		border-color: transparent;
-		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
-		mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
 	}
 	/* The sky is a ground, not a framed plate: the fit is the plan's scale fact. */
 	.curated-picture--ground {
