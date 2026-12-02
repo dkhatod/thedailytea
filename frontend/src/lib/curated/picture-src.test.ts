@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cutoutSrc, pictureSrc } from './picture-src';
+import { drawingStyle } from './drawing';
 import type { Primitive } from './page-plan';
 
 const DIGEST = 'c'.repeat(64);
@@ -43,6 +44,13 @@ describe("a cut-out is drawn through the reader’s own scoped route (ADR-0125)"
 	it("a cut-out no item owns is not drawn: the picture prints uncut", () => {
 		const ownerless = plate({ picture_item_id: null, item_id: null } as Partial<Primitive>);
 		expect(cutoutSrc(ownerless)).toBeNull();
+	});
+
+	it('the mask a picture draws is the resolved cut-out reference', () => {
+		const raw = drawingStyle(plate(), 'raw');
+		expect(raw).toContain(`mask-image: url("/cutouts/${DIGEST}.webp")`);
+		const proxied = drawingStyle(plate());
+		expect(proxied).toContain('/api/cutouts/02b3fa69-2865-4d97-9974-8191544045ba?url=');
 	});
 
 	it('a picture with no clip has no cut-out, and a picture keeps its own src route', () => {

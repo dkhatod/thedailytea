@@ -90,7 +90,12 @@ export function drawingStyle(primitive: Primitive, mode?: PictureMode): string {
 	}
 	if (primitive.blend) style['mix-blend-mode'] = primitive.blend;
 	if (primitive.transform) Object.assign(style, transformStyle(primitive.transform));
-	if (primitive.clip) Object.assign(style, clipStyle(primitive.clip, primitive.picture_focal));
+	if (primitive.clip) {
+		// The mask's bytes come from the resolved reference: the reader's scoped route, or the
+		// station's raw one (`cutoutSrc`). A cut-out whose reference resolves to nothing draws
+		// NO mask, so the picture prints uncut rather than masked by a url nobody serves.
+		Object.assign(style, clipStyle(primitive.clip, primitive.picture_focal, cutoutSrc(primitive, mode)));
+	}
 	if (primitive.filter) style.filter = `url(#${filterId(primitive.filter)})`;
 	return css(style);
 }
