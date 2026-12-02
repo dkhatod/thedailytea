@@ -1,4 +1,4 @@
-"""User-scoped connection queries (ADR-0111, docs/schema.md).
+"""User-scoped connection queries (ADR-0118, docs/schema.md).
 
 Every statement is filtered by `user_id`, like every other repository. Tokens
 are stored **already encrypted**: this layer never sees a token in the clear,

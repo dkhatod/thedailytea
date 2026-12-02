@@ -44,7 +44,7 @@ users ─┬─ sessions
   A null `actor_id` is expected, not a bug.
 - `worker_heartbeat`: one row per worker with a last-beat time.
 - `connections`: a user's connection to an outside provider (Spotify), one row
-  per provider account (ADR-0111). The provider's tokens are stored
+  per provider account (ADR-0118). The provider's tokens are stored
   **encrypted** with `SECRETS_KEY`, never in the clear. `status` is `connected`
   or `needs_reconnect`. Disconnecting clears the tokens and keeps the row, so a
   source that points at it works again when the same account is connected again.
@@ -52,7 +52,7 @@ users ─┬─ sessions
   as a hash (never the value), an encrypted PKCE verifier, where to return to,
   an expiry, and a used-at. Single use, and tied to the user who began it.
 
-### Connected accounts (ADR-0111; migration 000000000022)
+### Connected accounts (ADR-0118; migration 000000000022)
 
 `connections` and `connection_states` both carry `user_id` with a deletion
 cascade, so deleting an account deletes its connections and any sign-in it had

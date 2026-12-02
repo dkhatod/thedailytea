@@ -1,4 +1,4 @@
-"""Connected accounts: a per-user connection to an outside provider (ADR-0111).
+"""Connected accounts: a per-user connection to an outside provider (ADR-0118).
 
 Two tables, both owned by a user and removed with the account:
 
