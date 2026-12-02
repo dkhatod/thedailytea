@@ -155,17 +155,17 @@ def _page(
             stated = entry["box"]
             box = tuple(stated[frame.frame_id] if isinstance(stated, dict) else stated)
             poured = render_primitives(
-                    style,
-                    [Row.model_validate(one) for one in entry["primitives"]],
-                    ctx,
+                style,
+                [Row.model_validate(one) for one in entry["primitives"]],
+                ctx,
+                box[2],
+                cuts,
+                box=(
+                    box[0] if bleed else box[0] - frame.margin_left_px,
+                    box[1] if bleed else box[1] - frame.margin_top_px,
                     box[2],
-                    cuts,
-                    box=(
-                        box[0] if bleed else box[0] - frame.margin_left_px,
-                        box[1] if bleed else box[1] - frame.margin_top_px,
-                        box[2],
-                        box[3],
-                    ),
+                    box[3],
+                ),
             ).parts
             # The plate's boxes are page coordinates: offset each part by the frame's margin
             # here (a bleeding entry is already at the page's edge), so the later pass that

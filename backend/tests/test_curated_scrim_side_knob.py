@@ -75,9 +75,7 @@ def test_second_consumer_a_title_on_a_still_takes_the_top_burn() -> None:
         "the control: without a burn the title stands on the still's pale patch"
     )
 
-    burned_still, burned_title = _still_and_title(
-        scrim_px=260, scrim_core_px=200, scrim_side="top"
-    )
+    burned_still, burned_title = _still_and_title(scrim_px=260, scrim_core_px=200, scrim_side="top")
     with_burn = world_of([page(1, [burned_still, burned_title])], facts=pale)
     assert "legible.below_floor" not in _codes(with_burn, "legible"), (
         "the burn is the row's own statement: the title clears its floor"

@@ -92,9 +92,7 @@ def _inside(image: Image.Image, box: tuple[int, int, int, int]) -> list[tuple[in
 @pytest.mark.slow
 def test_the_duotone_is_two_plates_and_the_pixels_lie_on_their_ramp(tmp_path: Path) -> None:
     """Every printed pixel sits between the two inks, not on a grey axis."""
-    definition = json.loads(
-        (showcase_png.SHOWCASES / "cover-a.json").read_text()
-    )
+    definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
     image = _shot(definition, tmp_path)
     art = _boxes("cover-a")["art"]
     # The left band carries the masthead's stated scrim, so the two-ink ramp is read where the
@@ -126,9 +124,7 @@ def test_the_masthead_clears_the_art_it_stands_on(tmp_path: Path) -> None:
     # The glyphs are the pixels printed in the chalk tone itself (the head's pale hair is in the
     # same box and is not type); the ground under them is the darkest quartile of the box.
     chalk = (0xF4, 0xF1, 0xE8)
-    glyphs = [
-        one for one in pixels if max(abs(one[at] - chalk[at]) for at in range(3)) <= 26
-    ]
+    glyphs = [one for one in pixels if max(abs(one[at] - chalk[at]) for at in range(3)) <= 26]
     assert len(glyphs) > 200, f"only {len(glyphs)} chalk pixels in the masthead's box"
     ordered = sorted(pixels, key=_luminance)
     ground = ordered[len(ordered) // 4]
@@ -147,6 +143,7 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
     # the same data, so a page that changes proves the stated order is what draws it.
     swapped = copy.deepcopy(definition)
     swapped["name"] = "cover-a-zswap"
+
     def walk(rows: list[dict[str, object]]) -> None:
         for one in rows:
             if one.get("type") == "picture" and one.get("z") == 2:
