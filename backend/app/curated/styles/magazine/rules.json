@@ -362,7 +362,8 @@
           "phone": {"page_target": 45, "reads_min": 2, "reads_max": 6}
         },
         "reading_fill": 0.75,
-        "section_end_lines": 3
+        "section_end_lines": 3,
+        "end_mark": {"size_px": 11, "gap_px": 8, "shape": "square", "tone": "accent"}
       }
     },
     "contents": {

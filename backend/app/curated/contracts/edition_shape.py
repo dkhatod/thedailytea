@@ -12,6 +12,7 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from .common import CuratedModel
+from .page_plan import EndMark
 
 
 class FrameShape(CuratedModel):
@@ -45,6 +46,13 @@ class EditionShape(CuratedModel):
         description=(
             "The share of a reading page that must hold ink: a read's last page under it states "
             "its air rather than printing a hole (owner, D138/D149)."
+        ),
+    )
+    end_mark: EndMark | None = Field(
+        default=None,
+        description=(
+            "How a cut story closes: the tombstone's size, ink, shape and air (owner, D138/D162). "
+            "A shape that states none prints no mark."
         ),
     )
     section_end_lines: int = Field(

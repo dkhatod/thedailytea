@@ -158,6 +158,20 @@ class TextLine(CuratedModel):
     )
 
 
+class EndMark(CuratedModel):
+    """One story's end mark, as the style states it (owner, D138/D162).
+
+    A printer's tombstone is a box of ink after the last word, never a character, so no face is
+    asked for a glyph it does not ship. The look is data: the style's shape row states the size
+    (from the face's cap height), the ink, the shape and the air after the last word.
+    """
+
+    size_px: TypePx = Field(gt=0, description="The box's side, from the style's cap height.")
+    gap_px: Px = Field(default=8, ge=0, description="The air after the last word.")
+    shape: Literal["square", "circle", "diamond"] = "square"
+    tone: Tone = "accent"
+
+
 class Primitive(CuratedModel):
     """One positioned thing on a page. The reader draws it and measures nothing."""
 
@@ -219,6 +233,13 @@ class Primitive(CuratedModel):
         description=(
             "The initial's drawn size, from the face's cap-height metric so its ink spans the "
             "lines (NR1d item 0b). None on a plan stored before the metric existed."
+        ),
+    )
+    end_mark: EndMark | None = Field(
+        default=None,
+        description=(
+            "The story's end mark, drawn after this primitive's last line: one printer's "
+            "tombstone (owner, D138/D162). None on every page that does not close a cut story."
         ),
     )
     lines: list[TextLine] = Field(default_factory=list)
