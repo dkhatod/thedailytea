@@ -72,7 +72,7 @@ direction (30 November 2026)". The engine's decisions are
 ADR-0088 and its amendments (`adr/0088-amendment-*.md`; all accepted by the owner on 1 December 2026), ADR-0100 (sections are records), ADR-0107 (one token
 sheet is the house style), ADR-0113 (a picture's colour, its treatment and a page's rhythm are shared
 foundations), ADR-0114 (a count band holds several forms), ADR-0115 (the front matter has one author),
-ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0119 (a chart is a primitive drawn from data), ADR-0121 (the page negotiates with its material: the material offers, the layout asks, the choice states why), ADR-0120 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
+ADR-0116 (a crop is a shot the picture offers), ADR-0117 (the edition's invariants are checked once, last), ADR-0119 (a chart is a primitive drawn from data), ADR-0121 (the page negotiates with its material: the material offers, the layout asks, the choice states why), ADR-0122 (the page can draw anything: shapes, transforms, clips by shape or subject mask, layers, tone filters; effects are recipes in the style), ADR-0120 (a desk states its page cap; the print frame decides the words) and `extension-seams.md` (the reserved seams). When one of these
 and an older document disagree, these win.
 
 **Where the build stands (1 December 2026, night).** Landed since the afternoon: clean article text
@@ -112,6 +112,16 @@ numbers drawn last; Spotify Connect merged to main. In progress: YouTube on the 
 a wall sized by running time, negotiated against crop envelopes); renditions for every source (AniList posters grow); an
 article's last page filled by negotiation; the accent voted by the story's own pictures; main merged into integration. Next:
 the model bake-off, the colophon's charts (ADR-0119), the invariants, failing tests at zero, then the Edition 1 run.
+
+**Where the build stands (2 December 2026, night).** Landed: main merged into the build (Spotify Connect and Google News
+reach a desk; one migration history); every picture fetched at the size its printed crop needs, at twice the CSS pixel, from
+a host table of renditions (Anime posters print from their large covers); a cut read closes on its end mark. Decided: a read's
+last page ends with its own material, and a large space may spotlight stories from More in a rationed band
+(`art-direction.md` §9); More stays as it is; music becomes its own movement, Listening, built on the record sleeve
+(design §13); ADR-0122 widens what a page can draw so that cut-outs breaking their frame, slants, vinyl, duotone and charts are
+data. In progress: YouTube's feature page and wall on the dark Watching plane; the read's last page; the accent and the
+colophon; the Listening mockups; the drawing vocabulary of ADR-0122. Next: masks that hold print size (the model study),
+the invariants, failing tests at zero, then the Edition 1 run.
 
 ## Read in this order
 

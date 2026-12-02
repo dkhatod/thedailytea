@@ -980,6 +980,15 @@ list above after the first real mornings. Where they differ, they win.
     story spotlighted once and then gone from the More list. The editor's rank chooses; kinship to the
     read's topic breaks a near tie. The band and the article's own picture and pull quote are offers to
     one page-end negotiation (ADR-0121). `art-direction.md` §9 states the rule.
+  - *Listening (owner, 2 December).* Music is its own movement, between Watching and Long reads, on a colour-field
+    stock taken from the night's strongest sleeve. Its language is the record sleeve: a major album may take a gatefold
+    spread, one album its own page, two albums a shared page, singles the record-shop rack; a release's grooves may be drawn
+    from its real track durations. The Spotify source adds tracklists, durations and the label; album art is enlarged for
+    print and says so. The mockups are the study (`harness-local/review/listening-2026-12-02/`); the engine builds the
+    blocks they name.
+  - *What the page can draw (owner, 2 December).* ADR-0122: shapes, transforms, clips by shape or by a subject's mask, layer
+    order, tone filters and writing mode are the page's vocabulary, and an effect is a recipe in the style. Its acceptance
+    test is the atelier page: a cut-out that breaks its panel, layered through other pictures, with type in depth.
   - *Extensibility is the backbone (owner, 1 December).* Every change to a form, a style or a contract
     ships a test that changes only data and shows the paper follows, and a test where a second desk or
     source uses the same form with data only. A shape the engine finds hard to draw is recorded as a gap, never worked around.
