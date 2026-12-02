@@ -8,6 +8,7 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 
 from __future__ import annotations
 
+from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
 from app.curated.flow.book import compose
 from app.curated.styles import load_style
@@ -53,7 +54,7 @@ def _short(style):
     return style.model_copy(update={"pages": short, "desks": desks}), frames["a4"]
 
 
-def test_a_shorter_paper_is_data_only() -> None:
+def test_knob_edition_shape_reshapes_the_paper() -> None:
     """`page_target 25 -> 16`, `reads_max 6 -> 2`, `news page_cap 2 -> 1`: the paper obeys."""
     shipped = _composed(STYLE)
     short_style, numbers = _short(STYLE)
@@ -77,3 +78,88 @@ def test_a_shorter_paper_is_data_only() -> None:
     assert demoted, "a shorter paper demotes reads, and says so"
     assert demoted[0].params["page_target"] == numbers.page_target
     assert demoted[0].params["reads_max"] == numbers.reads_max
+
+
+def _second_consumer(style):
+    """The same style with a SECOND reading desk and a SECOND shape row. Data only.
+
+    `essays` is a new desk row: its own `page_cap` (1) and its own format (`briefing`), claimed by
+    its own sources. `short` is a new shape row: one read at most and a 12-page target — the
+    reader's "Morning tea" length. Nothing in the engine names either.
+    """
+    news = next(row for row in style.desks if row.id == "news")
+    essays = news.model_copy(
+        update={
+            "id": "essays",
+            "name": "Essays",
+            "position": 7,
+            "code": "desk.kind",
+            "page_cap": 1,
+            "priority": 0,
+            "subject_claim": (),
+            "hidden": False,
+            "fallback": False,
+        }
+    )
+    more = next(row for row in style.desks if row.fallback)
+    desks = [*[row for row in style.desks if not row.fallback], essays, more]
+    base = style.pages.shape("long")
+    frames = dict(base.frames)
+    frames["a4"] = frames["a4"].model_copy(
+        update={"page_target": 12, "reads_min": 1, "reads_max": 1}
+    )
+    short = base.model_copy(update={"name": "a morning paper", "frames": frames})
+    pages = style.pages.model_copy(
+        update={"shapes": {**style.pages.shapes, "short": short}, "default_shape": "short"}
+    )
+    return style.model_copy(update={"desks": desks, "pages": pages})
+
+
+def test_second_consumer_a_new_desk_and_shape_take_the_same_rules() -> None:
+    """A second reading desk and a second shape row: the front, the cap and the reasons hold."""
+    style = _second_consumer(STYLE)
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=600, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],  # time = "short": the second shape row
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    # The new desk opened exactly the reads its shape row allows, each on the pages its row states.
+    assert [desk.desk_id for desk in plan.desks] == [
+        "news",
+        "local",
+        "watching",
+        "youtube",
+        "listening",
+        "essays",
+        "more",
+    ]
+    assert len(paper.printed_bodies) == 1
+    for item_id in paper.printed_bodies:
+        pages = {
+            page.n
+            for page in paper.pages
+            for primitive in page.primitives
+            if primitive.item_id == item_id and (primitive.group_id or "").startswith("body:")
+        }
+        assert len(pages) == 1, (item_id, pages)
+    # And the reason names the second shape row and its numbers, never a code constant.
+    demoted = [one for one in paper.findings if one.code == "news.read_demoted"]
+    assert demoted
+    assert demoted[0].params["shape"] == "a morning paper"
+    assert demoted[0].params["reads_max"] == 1
+    assert demoted[0].params["page_target"] == 12

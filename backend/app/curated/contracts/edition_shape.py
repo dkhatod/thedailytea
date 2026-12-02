@@ -7,7 +7,9 @@ paper of more or fewer reads, is a style edit and never a code change.
 
 from __future__ import annotations
 
-from pydantic import Field
+from typing import Self
+
+from pydantic import Field, model_validator
 
 from .common import CuratedModel
 
@@ -53,3 +55,11 @@ class EditionShape(CuratedModel):
             "end wins (owner, D149: 'a few lines')."
         ),
     )
+
+    @model_validator(mode="after")
+    def _reads_band_holds(self) -> Self:
+        """A shape's read band is ordered, per frame: a minimum never beats its maximum."""
+        for frame_id, numbers in self.frames.items():
+            if numbers.reads_min > numbers.reads_max:
+                raise ValueError(f"shape frame {frame_id!r}: reads_min exceeds reads_max")
+        return self
