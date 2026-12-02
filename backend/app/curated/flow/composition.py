@@ -24,6 +24,7 @@ from app.curated.contracts.form_route import (
     passes_predicate,
     resolve_fact,
 )
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 
@@ -606,7 +607,7 @@ def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[R
             (
                 index
                 for index, page in enumerate(pages)
-                if page.role in ("back-cover", "colophon") or page.section in ("more", "colophon")
+                if page.role in ("back-cover", "colophon") or page.section in BACK_MATTER_SECTIONS
             ),
             len(pages),
         )

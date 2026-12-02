@@ -106,19 +106,30 @@ def build_desks(state: Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            from .desk_pages import feature_section, wall_section
+            from .desk_compositions import chosen_compositions, offers_of
+            from .desk_pages import SECTION_PROCEDURES, unknown_form_section
 
             record = state.style.desk_row(desk.desk_id)
-            if record is not None and record.feature is not None:
-                # A desk that states a feature page prints one: the strongest frame full bleed,
-                # its title as a film title, and the rest of the tape as a strip (D154). Its
-                # second page is the wall, when the row states one: the tape the strip left.
-                chosen = feature_section(state, desk, ids, record.feature)
-                if record.wall is not None:
-                    wall_section(state, desk, [one for one in ids if one != chosen], record.wall)
-            elif record is not None and record.wall is not None:
-                # A desk that states a wall prints its pages as screens sized by one fact.
-                wall_section(state, desk, ids, record.wall)
+            # The book chooses the desk's page compositions (one chooser, `flow/desk_compositions`),
+            # and this pipeline only picks the adapter that turns a page procedure's primitives
+            # into the section the pour places. A form with no section adapter states itself.
+            chosen = (
+                chosen_compositions(record, offers_of(desk, state.facts, state.style))[0]
+                if record is not None
+                else []
+            )
+            drawn_a_page = False
+            for composition in chosen:
+                adapter = SECTION_PROCEDURES.get(composition.form)
+                spec = composition.spec()
+                if adapter is None or spec is None:
+                    unknown_form_section(state, desk, composition.form)
+                    continue
+                taken = adapter(state, desk, ids, spec)
+                ids = [one for one in ids if one != taken]
+                drawn_a_page = True
+            if drawn_a_page:
+                pass
             elif format_spec(state.style, desk).body_shape == "program":
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one

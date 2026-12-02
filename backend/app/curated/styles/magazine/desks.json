@@ -139,7 +139,323 @@
       "look": "watch",
       "section": "watch_grid",
       "continuation": true,
-      "plane": "plane.watch"
+      "plane": "plane.watch",
+      "compositions": [
+        {
+          "name": "page.atelier",
+          "form": "plate",
+          "pages": 1,
+          "preference": 10,
+          "min_items": 1,
+          "needs": [
+            {
+              "path": "facts.picture",
+              "op": "present"
+            }
+          ],
+          "plate": {
+            "item_index": 0,
+            "parts": [
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    104,
+                    646,
+                    14
+                  ],
+                  "phone": [
+                    24,
+                    40,
+                    342,
+                    14
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "label",
+                    "text": "{entry.episode}"
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    121,
+                    646,
+                    14
+                  ],
+                  "phone": [
+                    24,
+                    57,
+                    342,
+                    14
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "label",
+                    "text": "{entry.deck}"
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    138,
+                    646,
+                    14
+                  ],
+                  "phone": [
+                    24,
+                    74,
+                    342,
+                    14
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "label",
+                    "text": "{entry.studio}"
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    168,
+                    470,
+                    48
+                  ],
+                  "phone": [
+                    24,
+                    100,
+                    342,
+                    48
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "koma.title",
+                    "text": "{entry.series}"
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    222,
+                    470,
+                    470
+                  ],
+                  "phone": [
+                    24,
+                    150,
+                    342,
+                    342
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "layer",
+                    "source": "picture",
+                    "anchor": "picture.frame",
+                    "children": [
+                      {
+                        "type": "picture",
+                        "source": "picture",
+                        "min_px": 470,
+                        "max_px": 470
+                      },
+                      {
+                        "type": "text",
+                        "style": "koma.numeral",
+                        "text": "{entry.episode}",
+                        "stroke_only": true,
+                        "stroke_px": 4.0,
+                        "z": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    300,
+                    470,
+                    256,
+                    256
+                  ],
+                  "phone": [
+                    150,
+                    330,
+                    200,
+                    200
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "picture",
+                    "source": "picture",
+                    "clip": {
+                      "by": "mask"
+                    },
+                    "z": 3,
+                    "min_px": 256,
+                    "max_px": 256
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    1016,
+                    646,
+                    14
+                  ],
+                  "phone": [
+                    24,
+                    700,
+                    342,
+                    40
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "label",
+                    "text": "{route.desk}"
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    702,
+                    210,
+                    262
+                  ],
+                  "phone": [
+                    24,
+                    512,
+                    110,
+                    150
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "picture",
+                    "source": "picture",
+                    "edge": [
+                      "top",
+                      "left",
+                      "right",
+                      "bottom"
+                    ]
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    292,
+                    702,
+                    210,
+                    262
+                  ],
+                  "phone": [
+                    134,
+                    512,
+                    110,
+                    150
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "picture",
+                    "source": "picture",
+                    "edge": [
+                      "top",
+                      "left",
+                      "right",
+                      "bottom"
+                    ],
+                    "filter": {
+                      "kind": "screentone",
+                      "ink": "ink",
+                      "pitch_px": 2.5,
+                      "angle_deg": 45
+                    }
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    510,
+                    702,
+                    210,
+                    262
+                  ],
+                  "phone": [
+                    244,
+                    512,
+                    110,
+                    150
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "picture",
+                    "source": "picture",
+                    "edge": [
+                      "top",
+                      "left",
+                      "right",
+                      "bottom"
+                    ]
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    680,
+                    96,
+                    90,
+                    930
+                  ],
+                  "phone": [
+                    350,
+                    40,
+                    30,
+                    700
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "koma.title",
+                    "text": "{entry.native}",
+                    "writing_mode": "vertical"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "youtube",
@@ -169,7 +485,10 @@
       "page_cap": 2,
       "wall": {
         "weight": "facts.length",
-        "floor_px": {"a4": 160, "phone": 120},
+        "floor_px": {
+          "a4": 160,
+          "phone": 120
+        },
         "mullion_px": 3,
         "caption": "lower_third",
         "timecode": true,
@@ -180,7 +499,10 @@
         "kicker": "feature.kicker",
         "strip_frames": 8,
         "strip_fraction": 0.32,
-        "strip_floor_px": {"a4": 120, "phone": 96}
+        "strip_floor_px": {
+          "a4": 120,
+          "phone": 96
+        }
       }
     },
     {

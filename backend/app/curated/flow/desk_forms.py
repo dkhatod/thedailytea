@@ -1,39 +1,58 @@
-"""A desk's stated forms take the pages its budget allows (D154, ADR-0121).
+"""A desk's chosen page compositions take the pages its budget allows (D154, ADR-0121).
 
-A desk row states its **forms** — a feature page, a wall of screens — and each form states the
-pages it needs (`pages`, default 1). The desk's `page_cap` is the budget every one of those pages
-is counted against: the same count `flow/reading_front.py` and `flow/compose_settle.py` read, so
-the paper's page count follows one data row. Nothing here names a desk, a section or a source.
+A desk row states **candidate page compositions** (`contracts/desk_records.py::DeskComposition`),
+and each states the pages it needs (`pages`, default 1). `flow/desk_compositions.py` chooses which
+one prints, and states why. The desk's `page_cap` is the budget every one of those pages is
+counted against: the same count `flow/reading_front.py` and `flow/compose_settle.py` read, so the
+paper's page count follows one data row. Nothing here names a desk, a section, a source or a
+composition.
 
 The procedure, once for every desk:
 
-1. **Read the forms** the row states, in the row's own order.
-2. **Count the pages** they ask for against the budget: a form gets whole pages, and a form the
-   budget cannot reach is not placed — it states itself (`desk.form_unplaced`) and no page is
+1. **Ask the book** which compositions this desk's pages print, from the night's own offers.
+2. **Count the pages** they ask for against the budget: a composition gets whole pages, and one
+the budget cannot reach is not placed — it states itself (`desk.form_unplaced`) and no page is
    drawn over or invented above the cap.
-3. **Give every page to a form.** The desk's own pages come first; a form that needs one more
-   takes the page after the desk's last, and every page after it is renumbered, so `PagePlan`'s
-   one rule (numbers run 1..N) holds on the paper the reader draws.
-4. **Draw the form** into its page, over the desk's own furniture (its folio, its running head),
-   on the desk's Look: the page states its ground, its desk and its section, because the reader
-   paints a stock page from the page's own palette.
+3. **Give every page to a composition.** The desk's own pages come first; one that needs a page
+   more takes the page after the desk's last, and every page after it is renumbered, so
+   `PagePlan`'s one rule (numbers run 1..N) holds on the paper the reader draws.
+4. **Draw the composition** into its page, over the desk's own furniture (its folio, its running
+   head), on the desk's Look: the page states its ground, its desk and its section, because the
+   reader paints a stock page from the page's own palette. The page then carries its desk's own
+   form marks, so a composition page is a department's letterhead and not an orphan.
 
-A form draws in **page space** (see `flow/page_parts.py`): the primitives it returns are the ones
-the reader draws, already inside the frame's margins.
+A composition draws in **page space** (see `flow/page_parts.py`): the primitives it returns are
+the ones the reader draws, already inside the frame's margins.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.desk_records import DeskRecord, FeatureSpec, WallSpec
+from app.curated.contracts.desk_records import (
+    DeskComposition,
+    DeskRecord,
+    FeatureSpec,
+    PlateSpec,
+    WallSpec,
+)
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page, Palette
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
+from .desk_compositions import (
+    CHOSEN,
+    candidates,
+    chosen_compositions,
+    offers_of,
+    page_budget,
+)
+from .form_marks import compile_form_marks
+from .form_method import house_night
 from .plan import palette_for_look
 
 #: The furniture a page keeps when a form draws over it: its folio and its credit line.
@@ -41,31 +60,53 @@ FURNITURE = frozenset({"credit", "folio"})
 
 
 @dataclass(frozen=True)
+class _PlateAsk:
+    """What a procedure needs beyond its slot: its page's share, the frame's pick, direction."""
+
+    offset: int = 0
+    taken: str = ""
+    direction: FormDirection | None = None
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """What one composition procedure measured and drew: its page, its reasons, its pick."""
+
+    primitives: list[Primitive]
+    reasons: list[Reason]
+    chosen: str = ""
+
+
+@dataclass(frozen=True)
 class Slot:
-    """One placed form: the page it starts at, how many pages it got, its row and its spec."""
+    """One placed composition: the page it starts at, how many pages, its row and its spec."""
 
     first: int
     count: int
     name: str
-    spec: FeatureSpec | WallSpec
+    form: str
+    spec: FeatureSpec | WallSpec | PlateSpec
+    finding: Reason | None = None
 
 
-def stated_forms(record: DeskRecord) -> list[tuple[str, FeatureSpec | WallSpec]]:
-    """The forms a desk row states, in the row's own order: `feature` then `wall` today.
+def stated_forms(record: DeskRecord) -> list[tuple[str, FeatureSpec | WallSpec | PlateSpec]]:
+    """The drawing rows a desk states, in the row's own order: one per candidate composition.
 
-    The order is the order the paper prints them, so a row that states a feature page prints it
-    before the wall that follows it. A new form joins this tuple and nothing else changes.
+    A style written before `compositions` existed states `feature` / `wall`, and
+    `flow/desk_compositions.candidates` reads those two as its one-candidate case. This is the
+    one place a caller asks "does this desk state a page of its own", so a new procedure joins
+    `PROCEDURES` and nothing else changes.
     """
-    out: list[tuple[str, FeatureSpec | WallSpec]] = []
-    if record.feature is not None:
-        out.append(("feature", record.feature))
-    if record.wall is not None:
-        out.append(("wall", record.wall))
+    out: list[tuple[str, FeatureSpec | WallSpec | PlateSpec]] = []
+    for one in candidates(record):
+        spec = one.spec()
+        if spec is not None:
+            out.append((one.name, spec))
     return out
 
 
-def pages_of(spec: FeatureSpec | WallSpec) -> int:
-    """The pages one form asks for: its row's `pages`, one when the row states none."""
+def pages_of(spec: object) -> int:
+    """The pages one composition asks for: its row's `pages`, one when the row states none."""
     return max(1, int(getattr(spec, "pages", 1) or 1))
 
 
@@ -76,20 +117,26 @@ def desk_forms(
     style: Style,
     frame: Frame,
 ) -> tuple[list[Page], list[Reason]]:
-    """Give every desk that states a form the pages its budget allows, and draw the forms."""
+    """Give every desk its chosen page compositions the pages its budget pays for, and draw.
+
+    The chooser runs FIRST, on the material the night holds, so a composition no need earns is
+    never drawn: equality is a claim, not a fallback. A desk whose every candidate is refused
+    keeps the pages the pour gave it and the paper states every refusal.
+    """
     out = list(pages)
     findings: list[Reason] = []
     for desk in editorial.desks:
         record = style.desk_row(desk.desk_id)
-        if record is None:
+        if record is None or not desk.item_ids or not candidates(record):
             continue
-        forms = stated_forms(record)
-        if not forms or not desk.item_ids:
+        chosen, choice_reasons = chosen_compositions(record, offers_of(desk, facts, style))
+        findings.extend(choice_reasons)
+        if not chosen:
             continue
         own = _own_pages(out, desk.desk_id)
         # A desk whose page the pour never made (the candidate that won was rebuilt by a
         # recipe) still gets the pages its row pays for, after the page that last names one of
-        # its items: the form is the desk's page, not a decoration on somebody else's.
+        # its items: the composition is the desk's page, not a decoration on somebody else's.
         anchor = own[-1] if own else _mentions(out, desk)
         if not own and anchor is None:
             continue
@@ -101,7 +148,7 @@ def desk_forms(
         out, slots = _budgeted(
             out,
             own,
-            forms,
+            chosen,
             record,
             findings,
             desk_id=desk.desk_id,
@@ -122,6 +169,7 @@ def desk_forms(
             palette=palette,
             section=section,
             findings=findings,
+            editorial=editorial,
         )
         findings.append(
             Reason(
@@ -129,7 +177,7 @@ def desk_forms(
                 code="desk.page_budget",
                 params={
                     "desk": desk.desk_id,
-                    "cap": _cap(record),
+                    "cap": page_budget(record),
                     "pages": sum(slot.count for slot in slots),
                 },
             )
@@ -139,7 +187,7 @@ def desk_forms(
 
 def _cap(record: DeskRecord) -> int:
     """The desk's page budget: its row's `page_cap`, one when it states none."""
-    return max(1, record.page_cap or 1)
+    return page_budget(record)
 
 
 def _mentions(pages: Sequence[Page], desk: DeskPlan) -> int | None:
@@ -196,7 +244,7 @@ def _renumber(pages: Sequence[Page]) -> list[Page]:
 def _budgeted(
     pages: Sequence[Page],
     own: Sequence[int],
-    forms: Sequence[tuple[str, FeatureSpec | WallSpec]],
+    forms: Sequence[DeskComposition],
     record: DeskRecord,
     findings: list[Reason],
     *,
@@ -205,16 +253,16 @@ def _budgeted(
     palette: Palette | None,
     section: str,
 ) -> tuple[list[Page], list[Slot]]:
-    """The forms that fit the desk's budget, each with the pages it got; insert what it needs.
+    """The compositions that fit the desk's budget, each with the pages it got; insert.
 
-    Returns the paper (a page richer when a form took one) and one `Slot` per placed form. A
-    form the budget cannot reach states itself and draws nothing, so a page is never drawn over
-    by a form the desk's row did not pay for.
+    Returns the paper (a page richer when a composition took one) and one `Slot` per placed
+    composition. A composition the budget cannot reach states itself and draws nothing, so a
+    page is never drawn over by one the desk's row did not pay for.
     """
-    take = min(sum(pages_of(spec) for _name, spec in forms), _cap(record))
+    take = min(sum(one.pages for one in forms), page_budget(record))
     out = list(pages)
-    # The desk's own pages come first; a form that needs more takes the page after the desk's
-    # last one, so the desk's pages stay together and no other desk's page is displaced.
+    # The desk's own pages come first; a composition that needs more takes the page after the
+    # desk's last one, so the desk's pages stay together and no other desk's page is displaced.
     slots = list(own[:take])
     while len(slots) < take:
         at = (slots[-1] if slots else anchor) + 1
@@ -228,8 +276,8 @@ def _budgeted(
         slots.append(at)
     placed: list[Slot] = []
     cursor = 0
-    for name, spec in forms:
-        want = pages_of(spec)
+    for one in forms:
+        want = one.pages
         got = max(0, min(want, take - cursor))
         if got == 0:
             findings.append(
@@ -238,9 +286,9 @@ def _budgeted(
                     code="desk.form_unplaced",
                     params={
                         "desk": desk_id,
-                        "form": name,
+                        "form": one.name,
                         "asked": want,
-                        "budget": _cap(record),
+                        "budget": page_budget(record),
                     },
                 )
             )
@@ -250,12 +298,132 @@ def _budgeted(
                 Reason(
                     kind="layout",
                     code="desk.form_capped",
-                    params={"desk": desk_id, "form": name, "asked": want, "got": got},
+                    params={"desk": desk_id, "form": one.name, "asked": want, "got": got},
                 )
             )
-        placed.append(Slot(first=slots[cursor], count=got, name=name, spec=spec))
+        spec = one.spec()
+        if spec is not None:
+            placed.append(
+                Slot(
+                    first=slots[cursor],
+                    count=got,
+                    name=one.name,
+                    form=one.form,
+                    spec=spec,
+                    finding=_chosen_reason(one, desk_id),
+                )
+            )
         cursor += got
     return out, placed
+
+
+def _chosen_reason(one: DeskComposition, desk_id: str) -> Reason:
+    """The reason the page states for itself: which composition it is, and why it prints."""
+    return Reason(
+        kind="layout",
+        code=CHOSEN,
+        params={
+            "desk": desk_id,
+            "name": one.name,
+            "form": one.form,
+            "pages": one.pages,
+            "preference": one.preference,
+        },
+    )
+
+
+def _feature_page(
+    slot: Slot,
+    *,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+    cuts: Mapping[str, object],
+    plate: _PlateAsk,
+) -> Drawn:
+    """The desk's first page as a feature presentation."""
+    from .feature_page import feature_page
+
+    if not isinstance(slot.spec, FeatureSpec):
+        return Drawn([], [])
+    drawn = feature_page(
+        style,
+        facts,
+        desk.item_ids,
+        frame=frame,
+        spec=slot.spec,
+        cuts=cuts,  # type: ignore[arg-type]
+        desk_id=desk.desk_id,
+    )
+    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+
+
+def _wall_page(
+    slot: Slot,
+    *,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+    cuts: Mapping[str, object],
+    plate: _PlateAsk,
+) -> Drawn:
+    """The desk's pages as a wall of screens sized by one fact."""
+    from .wall import wall as draw_wall
+
+    if not isinstance(slot.spec, WallSpec):
+        return Drawn([], [])
+    tape = [one for one in desk.item_ids if one != plate.taken]
+    drawn = draw_wall(
+        style,
+        facts,
+        dealt(tape, slot.count, plate.offset),
+        box=content_box(frame),
+        spec=slot.spec,
+        cuts=cuts,  # type: ignore[arg-type]
+        frame=frame,
+        desk_id=desk.desk_id,
+        share=(slot.count, plate.offset + 1),
+    )
+    return Drawn(drawn.primitives, list(drawn.reasons))
+
+
+def _plate_page(
+    slot: Slot,
+    *,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+    cuts: Mapping[str, object],
+    plate: _PlateAsk,
+) -> Drawn:
+    """The page a designer wrote in the style's own boxes."""
+    from .plate_page import plate_page as draw_plate
+
+    if not isinstance(slot.spec, PlateSpec):
+        return Drawn([], [])
+    drawn = draw_plate(
+        style,
+        facts,
+        desk.item_ids,
+        spec=slot.spec,
+        frame=frame,
+        cuts=cuts,  # type: ignore[arg-type]
+        desk_id=desk.desk_id,
+        direction=plate.direction,
+    )
+    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+
+
+#: How a composition's page is drawn, by the row's `form`. One row per procedure: a new
+#: composition of an existing procedure is data; a new procedure is one function and one row.
+PROCEDURES: dict[str, Callable[..., Drawn]] = {
+    "feature": _feature_page,
+    "wall": _wall_page,
+    "plate": _plate_page,
+}
 
 
 def _draw(
@@ -270,13 +438,20 @@ def _draw(
     palette: Palette | None,
     section: str,
     findings: list[Reason],
+    editorial: EditorialPlan | None = None,
 ) -> list[Page]:
-    """Draw each placed form into its own pages, over the desk's furniture."""
-    from .feature_page import feature_page
-    from .wall import wall as draw_wall
+    """Draw each placed composition into its own pages, over the desk's furniture.
+
+    The page then carries its desk's own form marks (`compile_form_marks`), so a page a
+    composition drew is a department's letterhead: before this, a desk page the route never drew
+    printed with no marks at all (1 Dec, the YouTube feature and wall).
+    """
+    from .book import cuts_for
 
     out = pages
-    feature: str = ""
+    cuts = cuts_for(style)
+    direction = _direction_of(editorial, style, desk.desk_id)
+    taken = ""
     for slot in slots:
         for offset in range(slot.count):
             index = slot.first + offset
@@ -286,43 +461,36 @@ def _draw(
                 for one in page.primitives
                 if one.role in FURNITURE and not (one.item_id and one.item_id in desk.item_ids)
             ]
-            if slot.name == "feature" and isinstance(slot.spec, FeatureSpec):
-                drawn = feature_page(
-                    style,
-                    facts,
-                    desk.item_ids,
-                    frame=frame,
-                    spec=slot.spec,
-                    cuts={},
-                    desk_id=desk.desk_id,
-                )
-                printed = drawn.primitives
-                feature = drawn.chosen or feature
-                findings.extend(drawn.reasons)
-            elif slot.name == "wall" and isinstance(slot.spec, WallSpec):
-                tape = [one for one in desk.item_ids if one != feature]
-                drawn_wall = draw_wall(
-                    style,
-                    facts,
-                    dealt(tape, slot.count, offset),
-                    box=content_box(frame),
-                    spec=slot.spec,
-                    cuts={},
-                    frame=frame,
-                    desk_id=desk.desk_id,
-                    share=(slot.count, offset + 1),
-                )
-                printed = drawn_wall.primitives
-                findings.extend(drawn_wall.reasons)
-            else:
+            procedure = PROCEDURES.get(slot.form)
+            if procedure is None:
                 findings.append(
                     Reason(
                         kind="layout",
                         code="desk.form_unknown",
-                        params={"desk": desk.desk_id, "form": slot.name},
+                        params={"desk": desk.desk_id, "form": slot.form},
                     )
                 )
                 continue
+            drawn = procedure(
+                slot,
+                desk=desk,
+                facts=facts,
+                style=style,
+                frame=frame,
+                cuts=cuts,
+                plate=_PlateAsk(offset=offset, taken=taken, direction=direction),
+            )
+            taken = drawn.chosen or taken
+            findings.extend(drawn.reasons)
+            printed = drawn.primitives
+            if direction is not None:
+                printed = compile_form_marks(
+                    direction,
+                    printed,
+                    facts,
+                    ground=palette.paper if palette is not None else _plan_ground(style),
+                    night=house_night(style),
+                )
             out[index] = page.model_copy(
                 update={
                     "primitives": [*kept, *printed],
@@ -330,9 +498,40 @@ def _draw(
                     "palette": palette,
                     "desk": desk.desk_id,
                     "section": section,
+                    "finding": slot.finding or page.finding,
                 }
             )
     return out
+
+
+def _direction_of(
+    editorial: EditorialPlan | None, style: Style, desk_id: str
+) -> FormDirection | None:
+    """The form direction this desk prints its letterhead in: its own, else the incumbent's.
+
+    A page a composition drew is a department's page, so it carries that department's marks. A
+    desk no route speaks for (a second paper's shape, a style without routes) falls back to the
+    incumbent's direction, which is the paper's own hand (`flow/form_marks.py::apply_form_marks`
+    states the same rule for a page no desk owns).
+    """
+    if editorial is None:
+        return None
+    art = editorial.art
+    route_of = {row.route_id: row.desk_id for row in style.form_routes}
+    own = next((one for one in art.forms if route_of.get(one.route_id) == desk_id), None)
+    if own is not None:
+        return own
+    incumbent = art.route.route_id if art.route is not None else None
+    return next(
+        (one for one in art.forms if one.route_id == incumbent),
+        art.forms[0] if art.forms else None,
+    )
+
+
+def _plan_ground(style: Style) -> str:
+    """The paper a page prints on when the page states no palette of its own."""
+    look = style.chosen_look()
+    return look.palette.paper if look is not None and look.palette is not None else "#ffffff"
 
 
 def content_box(frame: Frame) -> tuple[int, int, int, int]:

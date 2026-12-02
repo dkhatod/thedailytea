@@ -21,6 +21,7 @@ from types import MappingProxyType
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber
 from app.curated.contracts.facts import ItemFacts, source_display_name
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Style
 
@@ -216,7 +217,7 @@ def more_line(pages: Sequence[Page], ledger: Ledger, desk_id: str) -> str:
     never counted twice. A desk whose items all printed has no key and prints no line.
     """
     number = ledger.numbers.get(f"more.desk.{desk_id}")
-    page = next((one.n for one in pages if one.section == "more"), 0)
+    page = next((one.n for one in pages if one.section in BACK_MATTER_SECTIONS), 0)
     if number is None or not page:
         return ""
     return f"+{int(number.value)} more in More, p. {page}"

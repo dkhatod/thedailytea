@@ -138,9 +138,14 @@ def printed_minutes(words: int, words_per_minute: int) -> float:
     return max(MIN_PRINTED_MINUTES, floor(4 * words / words_per_minute) / 4)
 
 
-#: Pages the sitting does not buy: the back keeps its own size and the colophon is
-#: the paper's own record (decision 43, ADR-0088 amendment 10 §2).
-UNPRICED_SECTIONS = frozenset({"more", "colophon"})
+#: The paper's own back matter, by the section id a page states: More, which lists what the day
+#: did not print, and the colophon, which records how the paper was made. One name, because
+#: three questions ask the same one — the sitting does not buy these pages (decision 43,
+#: ADR-0088 amendment 10 §2), a desk's sheets stand before them, and a name line is their own.
+#: A department is never one of them, so no engine line has to name a desk.
+BACK_MATTER_SECTIONS = frozenset({"more", "colophon"})
+#: The old name, kept for the one caller that reads it as pricing (decision 43).
+UNPRICED_SECTIONS = BACK_MATTER_SECTIONS
 #: Groups that name an item but print no reading: the front's indexes (decision 58),
 #: the cover's section display and the tail's length label (ADR amendment 12).
 FRONT_INDEX_GROUPS = (

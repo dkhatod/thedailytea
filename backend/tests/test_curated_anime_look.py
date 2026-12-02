@@ -207,12 +207,32 @@ def test_the_phone_title_does_not_wrap_one_word_per_line() -> None:
 
 
 def test_the_masthead_and_type_ladder_match_r7() -> None:
-    """The paper's name sits above the figure; the lead title uses r7's two cuts."""
+    """The movement's head states the section; the lead title uses r7's two cuts.
+
+    The paper's NAME is not in this head. The owner ruled on 2026-11-30 23:37 that the
+    **masthead is the cover's alone** (`engine-foundations-plan.md:693`), and
+    `docs/art-direction.md:112` states the rule for the page: "Each movement opens on a
+    page that states it: the section flag on the first page, a thin running head after
+    (§13, masthead on the cover only)". This test pinned r7's name-over-the-figure, which
+    that ruling superseded; it asserts the law instead, and
+    `test_the_masthead_prints_on_the_cover_only` holds the rest of it.
+    """
+    style = load_style()
     a4 = _primitives(_compose(), "a4", first_page=True)
     mastheads = [p for p in a4 if p.role == "masthead"]
-    assert len(mastheads) == 1
-    assert mastheads[0].x_px >= 480 and mastheads[0].size_px == 34
-    assert mastheads[0].cut == "fraunces-600-opsz96"
+    assert len(mastheads) == 1, "a movement's first page states its section once"
+    flag = mastheads[0]
+    # The section flag, set in the style's own flag row and standing in the page's head,
+    # left of the measure: the movement's opening statement, not the paper's nameplate.
+    row = style.types["marquee.flag"]
+    assert flag.cut == row.cut, "the section flag is not set in the style's flag row"
+    assert flag.size_px == row.size_px
+    frame_a4 = next(one for one in style.frames if one.frame_id == "a4")
+    assert flag.x_px < frame_a4.margin_left_px, "the flag stands in the head, not the measure"
+    assert flag.y_px < frame_a4.margin_top_px
+    assert "The Daily Tea" not in " ".join(line.text for line in flag.lines), (
+        "the paper's name is in a body page's head: art-direction §112, masthead on the cover only"
+    )
     titles = [p for p in a4 if p.role == "title" and p.slot == "lead"]
     assert titles, "the lead prints no title"
     assert 36 <= titles[0].size_px <= 42, "a long title steps down, never clips"
@@ -223,8 +243,46 @@ def test_the_masthead_and_type_ladder_match_r7() -> None:
     phone_titles = [p for p in phone if p.role == "title" and p.slot == "lead"]
     assert phone_titles and all(p.x_px == 16 for p in phone_titles)
     # The marquee's hero is one wide sky with no cover plate: its title stands at the art's
-    # foot (the align_anchor the layer reads), so it never rides the masthead at the top.
+    # foot (the align_anchor the layer reads), so it never rides the head at the top.
     assert phone_titles[0].y_px >= 200, "the phone title sits at the hero's foot"
+
+
+def test_the_masthead_prints_on_the_cover_only() -> None:
+    """The paper's nameplate is the cover's alone; a body page opens with its section flag.
+
+    Owner ruling 2026-11-30 23:37 (`engine-foundations-plan.md:693`, "masthead cover only")
+    and `docs/art-direction.md:112` (§13): the masthead prints on the cover; every movement
+    opens on a page that states its section with the section flag, and a later page of the
+    same movement carries a thin running head. The invariant is checked on the plans the
+    composer returned, not on the composition's record, so a shape or a desk form that
+    reprints the nameplate fails here.
+    """
+    style = load_style()
+    nameplate = style.types["marquee.masthead"]
+    flag = style.types["marquee.flag"]
+    plans = _compose()
+    named: list[int] = []
+    moved: list[tuple[int, str]] = []
+    for frame in ("a4", "phone"):
+        for page in plans.page_plans[frame].pages:
+            for primitive in page.primitives:
+                if primitive.role != "masthead":
+                    continue
+                if page.role == "cover":
+                    named.append(page.n)
+                    continue
+                if primitive.cut == nameplate.cut and primitive.size_px == nameplate.size_px:
+                    moved.append((page.n, frame))
+                    continue
+                assert primitive.cut == flag.cut, (
+                    f"{frame} p{page.n}: a body page's head is neither the section flag nor "
+                    f"the running head (cut {primitive.cut!r})"
+                )
+    assert named, "the cover prints no nameplate: the masthead has nowhere lawful to stand"
+    assert not moved, (
+        f"the nameplate prints on a body page at {moved}: art-direction §112 says masthead "
+        "on the cover only"
+    )
 
 
 def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:

@@ -9,10 +9,11 @@ rule and no expression language are part of the contract.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
+from .block_language import Primitive
 from .common import CODE, CuratedModel, Reason
 from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
 
@@ -155,6 +156,89 @@ class FeatureSpec(CuratedModel):
     strip_floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 120, "phone": 96})
 
 
+class PlatePart(CuratedModel):
+    """One measured box of a plate, and the style primitives it pours: FD1's own definition.
+
+    `box` is the page-space rectangle per frame — `{"a4": [74, 104, 646, 14], "phone": ...}` —
+    which is exactly the shape `evidence/foundation/showcases/atelier.json` states, so the
+    owner's atelier comp becomes a style row without being redrawn. `primitives` are
+    `contracts/block_language.py::Primitive` rows: the whole drawing vocabulary (`clip`,
+    `filter`, `stroke_only`, `writing_mode`, `z`, `transform`), so a designer writes the page
+    the way every other block is written.
+    """
+
+    box: dict[str, tuple[int, int, int, int]] = Field(min_length=1)
+    primitives: tuple[Primitive, ...] = Field(min_length=1)
+
+
+class PlateSpec(CuratedModel):
+    """A page drawn from boxes of style primitives: the page a designer writes.
+
+    The plate pours each part at its frame's own box through the composer's own functions
+    (`flow/block_layout.render_primitives` + `flow/composition_effects.compile_effects`), so a
+    page a designer wrote prints as the desk's page and no engine line names it. This is the
+    half the atelier lacked: FD1's definition printed only from the lane tool
+    `scripts/showcase_png.py`.
+    """
+
+    #: The page's boxes and their primitives, in drawing order.
+    parts: tuple[PlatePart, ...] = Field(min_length=1)
+    #: Which of the desk's items lends the plate its words (the desk's own order).
+    item_index: int = Field(default=0, ge=0)
+
+
+class DeskComposition(CuratedModel):
+    """One candidate page composition a desk states (ADR-0114: a count band holds several forms).
+
+    The desk's page is a candidate, not a branch: the row states what the composition needs from
+    the night (typed fact predicates, and a count band), which procedure draws it, how many pages
+    it asks for, and how much the desk prefers it. `flow/desk_compositions.py` picks one and
+    states why; `flow/desk_forms.py` gives it the pages the desk's `page_cap` pays for.
+    """
+
+    #: The id the plan, the colophon and the critic state for this composition.
+    name: str = Field(pattern=CODE)
+    #: Which page procedure draws it: the row that names the spec below.
+    form: Literal["feature", "wall", "plate"]
+    #: The pages it asks for, counted against the desk's `page_cap`.
+    pages: int = Field(default=1, ge=1, le=6)
+    #: ADR-0114 needs: typed facts the night must hold for this composition to print.
+    needs: tuple[FormPredicate, ...] = ()
+    #: The count band's own edges, in the desk's items (ADR-0114 §3: a form holds a range).
+    min_items: int = Field(default=1, ge=1)
+    max_items: int | None = Field(default=None, ge=1)
+    #: Among the candidates whose needs hold, the highest prints (ADR-0114 §2).
+    preference: int = 0
+    feature: FeatureSpec | None = None
+    wall: WallSpec | None = None
+    plate: PlateSpec | None = None
+
+    def spec(self) -> FeatureSpec | WallSpec | PlateSpec | None:
+        """The drawing row this composition states: the one its `form` names."""
+        return {"feature": self.feature, "wall": self.wall, "plate": self.plate}[self.form]
+
+    @model_validator(mode="after")
+    def _states_its_own_spec(self) -> Self:
+        """A composition states the drawing row its `form` names, and only that one."""
+        stated = {
+            "feature": self.feature,
+            "wall": self.wall,
+            "plate": self.plate,
+        }
+        if stated[self.form] is None:
+            raise ValueError(f"a `{self.form}` composition must state `{self.form}`")
+        extra = sorted(
+            name for name, row in stated.items() if name != self.form and row is not None
+        )
+        if extra:
+            raise ValueError(
+                f"a `{self.form}` composition states another form's row too: {', '.join(extra)}"
+            )
+        if self.max_items is not None and self.max_items < self.min_items:
+            raise ValueError("a composition's max_items is smaller than its min_items")
+        return self
+
+
 class DeskRecordError(ValueError):
     """A style row that cannot be honoured; the message is for the designer."""
 
@@ -214,9 +298,15 @@ class DeskRecord(CuratedModel):
     #: (`wall`, D154). A form row, never a branch that names the desk.
     form: Literal["list", "film", "wall"] = "list"
     #: A desk whose first page is a feature presentation: the strongest video full bleed.
+    #: The one-candidate shorthand for a single `compositions` row (ADR-0114's rule for
+    #: `RungSpec.form`): a style that states `compositions` reads those instead.
     feature: FeatureSpec | None = None
-    #: A desk whose pages are a wall of screens sized by one fact.
+    #: A desk whose pages are a wall of screens sized by one fact. The shorthand's second row.
     wall: WallSpec | None = None
+    #: Every candidate page composition the desk may print, in the row's own order. The night's
+    #: measured offers choose one (`flow/desk_compositions.py`), and the paper states the choice
+    #: and every refusal. A row that states none falls back to `feature`/`wall` above.
+    compositions: tuple[DeskComposition, ...] = ()
 
     def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
         """The one structured reason this record owes when it claims an item."""
@@ -288,6 +378,37 @@ def validate_format_words(formats: Collection[str], labels: Mapping[str, str]) -
             )
 
 
+def _check_compositions(row: DeskRecord, key: str) -> None:
+    """A desk's candidate compositions are unique by name and name a typed fact path.
+
+    The row itself refuses a composition that does not state the drawing row its `form` names
+    (`DeskComposition._states_its_own_spec`); this checks the things only the whole desk can
+    know — two candidates with one name would make the plan's reason ambiguous, and a need on
+    an untyped path would be a question nothing can answer.
+    """
+    seen: set[str] = set()
+    for one in row.compositions:
+        if one.name in seen:
+            raise DeskRecordError(
+                key=f"{key}.compositions",
+                problem=f"composition name {one.name!r} is used twice",
+                allowed=sorted(seen),
+                fix="Give each candidate composition a unique name.",
+            )
+        seen.add(one.name)
+        for predicate in one.needs:
+            if predicate.path not in ROW_PATHS:
+                raise DeskRecordError(
+                    key=f"{key}.compositions[{one.name!r}].needs.path",
+                    problem=f"unknown fact path {predicate.path!r}",
+                    allowed=sorted(ROW_PATHS),
+                    fix=(
+                        "Name a typed fact path the material offers, or add the facet to the "
+                        "typed facts contract."
+                    ),
+                )
+
+
 def validate_desk_records(
     rows: Collection[DeskRecord],
     *,
@@ -350,6 +471,7 @@ def validate_desk_records(
                     allowed=sorted(routes),
                     fix="Name a route in forms.json, or add that route row.",
                 )
+        _check_compositions(row, key)
         if row.parent is not None and row.parent not in ids:
             raise DeskRecordError(
                 key=f"{key}.parent",

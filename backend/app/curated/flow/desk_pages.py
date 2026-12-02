@@ -11,6 +11,7 @@ the same lines.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
@@ -65,8 +66,8 @@ def _frame_of(state: Built) -> object:
     return next(one for one in state.style.frames if one.content_px == state.frame_width)
 
 
-def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
-    """The desk's pages as a wall of screens sized by one fact."""
+def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> str:
+    """The desk's pages as a wall of screens sized by one fact: it takes no single item."""
     from .wall import wall as draw_wall
 
     frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
@@ -105,6 +106,39 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
             starts_page=True,
         )
     )
+    return ""
+
+
+def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
+    """A composition whose procedure has no section adapter: the paper states it, once.
+
+    A page procedure draws in page space and the pour places *sections*, so every procedure needs
+    a section adapter (`SECTION_PROCEDURES`). A composition whose form has none is not an error in
+    the data — it is a procedure this pipeline cannot place yet — and the paper says which one it
+    could not print instead of dropping the desk silently.
+    """
+    state.sections.append(
+        make_section(
+            state,
+            name=desk.format,
+            items=(),
+            width_px=state.frame_width,
+            **_character(state, desk),
+            finding=Reason(
+                kind="layout",
+                code="desk.form_unknown",
+                params={"desk": desk.desk_id, "form": form, "pipeline": "pour"},
+            ),
+        )
+    )
+
+
+#: The section adapter for each page procedure, by the composition row's `form`. A procedure
+#: that draws in page space joins this table to print through the pour; no line names a form.
+SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str]] = {
+    "feature": feature_section,
+    "wall": wall_section,
+}
 
 
 def _reason_sections(state: Built, desk: DeskPlan, reasons: list[Reason]) -> list:

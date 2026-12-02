@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
@@ -30,7 +31,7 @@ def section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
     A paper that prints desks names the desk instead (plan §8.0): a page prints rows of the
     desk it belongs to, and its running head says the section's own name, never "The rundown".
     """
-    if page.section == "more":
+    if page.section in BACK_MATTER_SECTIONS:
         return "More"
     # The page's own section mast is its name: a lead belongs to the desk that prints it,
     # so `_desk_of` alone put "LONG READS" under a News page (F1/M6, ruling 30 Nov).

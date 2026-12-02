@@ -132,7 +132,7 @@ def _cover_rank(picture: Picture) -> tuple[int, int, int]:
     )
 
 
-def _series_cover(owners: Sequence[ItemFacts], rows: Sequence[Entry]) -> Picture | None:
+def series_cover(owners: Sequence[ItemFacts], rows: Sequence[Entry]) -> Picture | None:
     """The largest usable cover any item or entry states for this one franchise."""
     candidates: list[Picture] = []
     for item in owners:
@@ -163,7 +163,7 @@ def _band_of(key: str, rows: Sequence[Entry], owners: Sequence[ItemFacts]) -> En
             aired_to=aired[-1] if len(episodes) > 1 else None,
             item_ids=tuple(entry.entry_id for entry in rows),
         )
-    cover = _series_cover(owners, rows)
+    cover = series_cover(owners, rows)
     limits = latest.limits
     if cover is not None and (
         latest.picture is None or _cover_rank(cover) > _cover_rank(latest.picture)
