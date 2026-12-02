@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spotify",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["connection_id"],
+  "properties": {
+    "connection_id": {
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "title": "Spotify account",
+      "description": "The connected Spotify account this source reads. A different account is a different source."
+    },
+    "new_releases": {
+      "type": "boolean",
+      "default": true,
+      "title": "New releases",
+      "description": "Albums and singles from the artists you follow."
+    },
+    "release_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "default": 14,
+      "title": "New releases (days back)",
+      "description": "How far back a release still counts as new."
+    },
+    "max_artists": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 100,
+      "title": "Artists to check",
+      "description": "At most this many of the artists you follow are checked for new releases."
+    },
+    "new_episodes": {
+      "type": "boolean",
+      "default": true,
+      "title": "New episodes",
+      "description": "Episodes of the podcasts you have saved."
+    },
+    "episode_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "default": 14,
+      "title": "New episodes (days back)",
+      "description": "How far back an episode still counts as new."
+    }
+  }
+}

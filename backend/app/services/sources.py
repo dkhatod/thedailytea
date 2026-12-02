@@ -25,6 +25,7 @@ from app.repositories.errors import NotFoundError
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
+from app.services.connections import require_own_connection
 from app.services.jobs import INGEST, enqueue, job_state, worker_is_alive
 from app.services.papers import get_or_create_default
 from app.services.plugins import (
@@ -150,12 +151,8 @@ async def assign_channels(
     dropping = {name.casefold() for name in normalize_channels(remove)}
     updates: dict[uuid.UUID, list[str]] = {}
     for source_id in wanted:
-        reserved = [
-            tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS
-        ]
-        channels = [
-            tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS
-        ]
+        reserved = [tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS]
+        channels = [tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS]
         kept = [tag for tag in channels if tag.casefold() not in dropping]
         merged = [*reserved, *normalize_channels([*kept, *adding])]
         if merged != current[source_id]:
@@ -268,6 +265,9 @@ async def add_configured(
         # Loaded, but not configurable: the settings contract cannot exist.
         raise SettingsUnavailableError()
     stored = validate_create(schema, config)
+    provider = manifest.get("auth_provider")
+    if isinstance(provider, str):
+        await require_own_connection(session, user_id=user_id, provider=provider, config=stored)
     if alias is None:
         alias = (
             "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")[:ALIAS_MAX]

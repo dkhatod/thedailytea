@@ -21,19 +21,16 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol, TypedDict
+from typing import Literal, Protocol, TypedDict, get_args
 
 import httpx
 
-# The SDK contract version this package implements. A manifest's `sdk` range
-# is checked against it at load time (step 6). 1.1.0: `render` member added
-# (ADR-0036); the `>=1.0,<2.0` range still matches. 1.2.0: `app.plugins.feedparse`
+# The SDK contract version; manifests check it at load time (step 6). 1.1.0:
+# `render` added (ADR-0036); `>=1.0,<2.0` still matches. 1.2.0: `app.plugins.feedparse`
 # (shared feed parsing) joined the SDK, additively (docs/adr/0043). 1.3.0:
 # `feedparse.with_body_html` (rebuild an item from a fuller copy, docs/adr/0044).
-# 1.4.0: the `refused` kind (a host that answered and refused, docs/adr/0061),
-# additively: it is one more value in the closed set, not a new member.
-# 1.5.0: `scrape` joined `FetchContext`, with the typed recipe page. The host
-# owns the scraper; recipes and plugins never import Scrapling (ADR-0069).
+# 1.4.0: `refused` (host answered and refused, docs/adr/0061), a value not a kind.
+# 1.5.0: `scrape` joined `FetchContext`; host owns it; no plugin imports Scrapling (ADR-0069).
 SDK_VERSION = "1.5.0"
 
 # §6: the closed set of typed errors every ingest records.
@@ -49,17 +46,10 @@ FailureKind = Literal[
     "schema_violation",
 ]
 
-_FAILURE_KINDS: tuple[str, ...] = (
-    "timeout",
-    "unreachable",
-    "refused",
-    "not_found",
-    "parse_error",
-    "auth_required",
-    "rate_limited",
-    "plugin_crash",
-    "schema_violation",
-)
+# A 401 detail shared by plugin and host; not a new kind (docs/adr/0118 item 7).
+REFUSED_401_DETAIL = "http 401: token refused"
+
+_FAILURE_KINDS: tuple[str, ...] = tuple(str(kind) for kind in get_args(FailureKind))
 
 
 def failure_kinds() -> frozenset[str]:
@@ -199,3 +189,7 @@ class PluginManifest:
     data_class: Literal["public", "personal"] = "public"  # reserved
     timeout_s: int = 30  # capped by the instance; reserved
     config_schema: dict[str, object] | None = None  # parsed config.schema.json, if present
+    # An outside account the host signs the plugin in with (ADR-0118). The host
+    # hands the plugin `access_token` in its config for one fetch; it never sees
+    # the refresh token or the app's secret.
+    auth_provider: str | None = None

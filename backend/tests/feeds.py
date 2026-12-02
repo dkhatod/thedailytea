@@ -1,8 +1,7 @@
 """Shared helpers for tests that ingest feeds through the real stack.
 
-Only the network is faked: `FakeWeb` serves feed bodies through an
-`httpx.MockTransport` behind the real fetch-layer guard, and answers DNS with
-a public address. The fixtures that use these live in `conftest.py`.
+Only the network is faked: `FakeWeb` serves feed bodies through the fetch-layer
+guard and answers DNS with a public address. Fixtures live in `conftest.py`.
 """
 
 from __future__ import annotations
@@ -86,6 +85,7 @@ class FakeWeb:
 
 # Child tables first: the user-scoped foreign keys are RESTRICT.
 OWNED_TABLES = (
+    "connection_states", "connections",
     "jobs",
     "profile_item_seen",
     "edition_cuts",

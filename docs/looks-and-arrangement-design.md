@@ -661,7 +661,8 @@ Ordered by value for effort. Each item becomes its own task when started.
    with the `agenda` look ("Airing this week").
 4. **Spotify**: new releases from followed artists, a playlist, recently
    played. Needs per-user OAuth through the fetch layer, which is a plugin-auth
-   design of its own. Types `track` / `album`, 1:1 covers.
+   design of its own (designed in ADR-0118, set up in `connect-spotify.md`).
+   Types `track` / `album`, 1:1 covers.
 5. **Movies and TV** (TMDB, needs a key), **books** (Open Library), **sports
    fixtures and scores**, **GitHub releases** (exists as `release`).
 

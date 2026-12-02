@@ -20,6 +20,19 @@ SCRUB_PATTERNS = [
 
 PLACEHOLDER_EMAIL = re.compile(r"example\.")
 
+# Two home-path exemptions: a web route segment, and a match inside a URL path
+# (scheme:// or bare host.tld/ ahead of it, with no whitespace in between).
+POST_ROUTE = "/home" + "/post/"
+URL_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9+.-]*://|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/)")
+
+
+def _in_url_path(line: str, start: int) -> bool:
+    """Is the match at `start` part of a URL rather than a filesystem path?"""
+    return any(
+        not any(ch.isspace() for ch in line[prefix.end() : start])
+        for prefix in URL_PREFIX.finditer(line, 0, start)
+    )
+
 
 def cmd_scrub(a) -> int:
     files = gitutil.tracked_files()
@@ -40,14 +53,18 @@ def cmd_scrub(a) -> int:
             continue
         for i, line in enumerate(text.splitlines(), 1):
             for label, rx in SCRUB_PATTERNS:
-                if label == "home path" and "/USER/" in line:
-                    continue  # placeholder path
                 m = rx.search(line)
                 if m:
                     if label == "email" and PLACEHOLDER_EMAIL.search(line):
                         continue  # placeholder domain
                     if label == "email" and "://" in line:
                         continue  # user:pass@host database URL
+                    if label == "home path" and "/USER/" in line:
+                        continue  # placeholder path
+                    if label == "home path" and (
+                        m.group() == POST_ROUTE or _in_url_path(line, m.start())
+                    ):
+                        continue
                     findings.append(f"{rel}:{i} [{label}] {line.strip()[:80]}")
     if findings:
         print("scrub: personal identifiers in tracked files:")

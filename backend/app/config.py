@@ -2,16 +2,14 @@
 
 Three rules this module must hold:
 
-1. **Fail fast.** §10: "The app fails fast at startup if a required value is
-   missing or invalid." A misconfigured instance must not boot halfway and fail
-   later on a request.
+1. **Fail fast.** §10: invalid or missing values stop startup; a misconfigured
+   instance must not boot halfway and fail later on a request.
 2. **Env-only.** §10: "Secrets, paths and database URLs are env-only and never
    editable from the web." Nothing here is writable through the API.
 3. **Never leak.** §13: secrets are never logged. `SECRETS_KEY` has no repr and
    raises if it is pulled out as a plain string.
 
-Import `settings` for the resolved instance configuration, or call
-`Settings()` to build one explicitly (tests do this).
+Import `settings` for the resolved configuration, or call `Settings()` in tests.
 """
 
 from __future__ import annotations
@@ -24,6 +22,8 @@ from typing import ClassVar, Literal
 from dotenv import dotenv_values
 from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.config_connections import ConnectedAccountsConfig
 
 # Argon2id output is stored as a string; the key length below guards the
 # separate SECRETS_KEY, which encrypts source secrets at rest (§6).
@@ -47,7 +47,7 @@ class SignupMode(StrEnum):
     CLOSED = "closed"
 
 
-class Settings(BaseSettings):
+class Settings(ConnectedAccountsConfig, BaseSettings):
     """Resolved instance configuration.
 
     Field names map to upper-case environment variables (`DATABASE_URL`,

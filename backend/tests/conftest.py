@@ -5,8 +5,7 @@
 configuration happens to exist. A developer's real `DATABASE_URL` then changes
 test outcomes, which makes failures unreproducible in CI.
 
-Tests that need a real database are marked `slow` and excluded from
-`verify-fast` (§13).
+Database tests are marked `slow` and excluded from `verify-fast` (§13).
 """
 
 from __future__ import annotations
@@ -24,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database, event_loop_factory
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
+from tests.connect_support import stack as stack
 from tests.feeds import REPO_ROOT, FakeWeb, purge
 from tests.support import app_settings, sweep_users
 

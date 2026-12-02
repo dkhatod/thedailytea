@@ -51,13 +51,12 @@ async def get_manifest(session: AsyncSession, plugin_id: str) -> dict[str, Any] 
 async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
     """Every loaded plugin, as the catalog route returns it.
 
-    `id`, `name`, `version`, the `config_schema` the setup and settings forms
-    are generated from, and the plugin's own fetch budget (`timeout_s`)."""
+    `id`, `name`, `version`, config_schema, timeout_s and auth_provider."""
     rows = await session.execute(
         text(
             "SELECT id, version, manifest ->> 'name' AS name,"
             " manifest -> 'config_schema' AS schema,"
-            " manifest -> 'timeout_s' AS timeout"
+            " manifest -> 'timeout_s' AS timeout, manifest ->> 'auth_provider' AS auth_provider"
             " FROM plugins WHERE loaded ORDER BY id"
         )
     )
@@ -72,6 +71,7 @@ async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
                 "version": r["version"],
                 "config_schema": schema if isinstance(schema, dict) else {},
                 "timeout_s": timeout if isinstance(timeout, int) else None,
+                "auth_provider": r["auth_provider"],
             }
         )
     return out
