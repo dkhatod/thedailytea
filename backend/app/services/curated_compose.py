@@ -58,6 +58,7 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
+from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
@@ -260,11 +261,15 @@ def compose_plans(
 
     A frame is composed on its own: the phone is not a scale of the sheet, it is a second
     plan, and ADR-0089 §3 stores one row per frame. The style's order is kept, because its
-    first frame is the one the edition counts its pages on.
+    first frame is the one the edition counts its pages on — so that frame decides the words
+    (each cut story's printed end, `cut_ends`) and every later frame lays the same words out
+    (rulings D128/D134).
     """
     frame_ids = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
     page_plans: dict[str, PagePlan] = {}
     critic: dict[str, Mapping[str, object]] = {}
+    #: The print frame's decision: empty until its own plan is composed.
+    words: dict[str, int] = {}
     for frame_id in frame_ids:
         with _refused_at("compose"):
             page_plan = compose_book(
@@ -279,7 +284,10 @@ def compose_plans(
                 goodbye=goodbye,
                 variants=variants,
                 sequence_reason=sequence_reason,
+                cut_ends=words or None,
             )
+            if not words:
+                words = printed_cut_ends(page_plan)
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
             _refuse_unsettable(
                 next(frame for frame in style.frames if frame.frame_id == frame_id), page_plan

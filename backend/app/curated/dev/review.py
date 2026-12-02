@@ -173,18 +173,28 @@ def bundle_of(
 
     `facts` holds the items the plan places. An item the plan names but the pool lacks is
     left out of the item table, and the route prints its id instead of inventing a title.
+
+    The style's first frame is the one the edition counts its pages on, so it composes first
+    and decides the words every later frame lays out (`printed_cut_ends`; rulings D128/D134).
     """
-    frames = [
-        _frame_bundle(
+    frames = []
+    words: dict[str, int] | None = None
+    for frame in style.frames:
+        one = _frame_bundle(
             style,
             plan,
             facts,
             cuts,
             frame.frame_id,
             unstated_desks=kind == "real" and not desks_stated,
+            cut_ends=words,
         )
-        for frame in style.frames
-    ]
+        frames.append(one)
+        if words is None and one.get("plan") is not None:
+            words = {
+                item_id: body["end_block"]
+                for item_id, body in one["plan"]["printed_bodies"].items()
+            }
     criticized = _critic(frames)
     return {
         "schema_version": SCHEMA_VERSION,
@@ -352,8 +362,13 @@ def _frame_bundle(
     frame_id: str,
     *,
     unstated_desks: bool = False,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
-    """One frame's page plan, or the reason it refused to compose one."""
+    """One frame's page plan, or the reason it refused to compose one.
+
+    `cut_ends` is the words the print frame decided: a later frame prints them and re-decides
+    none (ruling D134).
+    """
     frame = next(entry for entry in style.frames if entry.frame_id == frame_id)
     box = _box(frame)
     try:
@@ -368,6 +383,7 @@ def _frame_bundle(
             sequence_reason=(lambda _paper: unstated_reason(plan.edition_id))
             if unstated_desks
             else None,
+            cut_ends=cut_ends,
         )
     except (Refusal, FlowError) as refusal:
         # One type for every way the engine declines an input (`app.curated.errors.Refusal`):

@@ -39,13 +39,19 @@ def settle_winner(
     winner: Composed,
     compose: Compose,
     pinned: Pinned,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
     `pinned` recomposes the choice `winner` already made at the step it was drawn at; `compose`
     is the whole walk, kept for an edition the walk made no choice for (no departments) and for
     the variant rebind below.
+
+    `cut_ends` is what the print frame already decided: the words each story prints (`flow.book
+    .printed_cut_ends`). A frame that received them lays the same words out and never re-decides
+    them — no page-count cap, no fill ladder, only the ratchets that can shorten (ruling D134).
     """
+    decides = not cut_ends
 
     def again(caps: Mapping[str, int] | None) -> PagePlan:
         """The settled paper: the same choice when there is one, else the walk."""
@@ -54,7 +60,7 @@ def settle_winner(
         return pinned(plan, winner, caps)
 
     stable = 0
-    caps: dict[str, int] = {}
+    caps: dict[str, int] = dict(cut_ends or {})
     paper = winner.paper
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
@@ -140,7 +146,10 @@ def settle_winner(
         # A main that ends on a page under the floor wasted the page the reader paid for:
         # the promise is honest, and the editor's own endings may set a full page instead.
         # The ladder runs once, here, on the SETTLED paper (ruling D32, 1 December 2026).
-        caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
+        # Only the frame that decides the words fills: a later frame lays the same words out,
+        # so a rung it climbed would print a different story on the phone (ruling D134).
+        if decides:
+            caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
     if plan.ledger is not None and plan.ledger.numbers:
         # A row's length label is a printed atom, but the settled figure can make that
         # label disappear: the first pass prices it, the next paper drops it, and the

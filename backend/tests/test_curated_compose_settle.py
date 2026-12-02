@@ -27,6 +27,9 @@ CORPUS_MARK = "the private corpus is not here"
 #: The shortest day with departments: two pages of desk paper and a settled ledger.
 DESK_DAY = "quiet-2026-11-10-desks"
 
+#: The desk day with published reading: the frame-series test needs cut bodies to decide.
+READING_DAY = "live-2026-11-16-desks"
+
 
 def _counted(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
     """Count the walk, the whole-paper compositions, and the settling passes.
@@ -97,6 +100,32 @@ def test_a_settling_pass_composes_the_chosen_paper_once(monkeypatch: pytest.Monk
     assert counts["settle_composes"] == passes, counts
     # Nothing else composes the whole paper: the walk's trials are the rest of the total.
     assert counts["settle_composes"] < counts["composes"], counts
+
+
+@pytest.mark.skipif(not review.CORPUS.is_dir(), reason=CORPUS_MARK)
+def test_a_later_frame_lays_out_the_words_the_print_frame_decided() -> None:
+    """One paper, two frames: the sheet decides the words, the phone prints the same ones.
+
+    Rulings D128/D134. The comparison is the printed end block, which is the only figure both
+    the reader and the critic read; page counts may differ, the words may not.
+    """
+    _, plan, pool = next(one for one in review.real_day_plans() if one[0] == READING_DAY)
+    facts = {item.item_id: item for item in pool}
+    style = load_style()
+    sheet = book.compose(style=style, plan=plan, facts=facts, frame_id="a4", judge=rhythm_score)
+    decided = book.printed_cut_ends(sheet)
+    assert decided, "the sheet printed no cut body to decide"
+    phone = book.compose(
+        style=style,
+        plan=plan,
+        facts=facts,
+        frame_id="phone",
+        judge=rhythm_score,
+        cut_ends=decided,
+    )
+    phone_ends = {item_id: body.end_block for item_id, body in phone.printed_bodies.items()}
+    assert set(phone_ends) == set(decided), (phone_ends, decided)
+    assert phone_ends == decided, (phone_ends, decided)
 
 
 @pytest.mark.skipif(not review.CORPUS.is_dir(), reason=CORPUS_MARK)

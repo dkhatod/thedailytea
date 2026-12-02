@@ -75,6 +75,7 @@ def compose(
     goodbye: str = "",
     variants: tuple[Variant, ...] = (),
     sequence_reason: Callable[[PagePlan], Reason] | None = None,
+    cut_ends: Mapping[str, int] | None = None,
     strict: bool = True,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
@@ -89,6 +90,9 @@ def compose(
     panel needs, weighted by the style (`_cost`). The smallest change wins a tie, because the
     style lists 0 first and a strictly cheaper edition has to beat it. `badness` is the
     critic's.
+
+    `cut_ends` is the words the print frame already decided (`printed_cut_ends`): a later frame
+    prints those words over the pages they take and re-decides none of them (ruling D134).
     """
     require_current_inputs(style, plan, facts)
     frame = next((f for f in style.frames if f.frame_id == frame_id), None)
@@ -229,7 +233,7 @@ def compose(
             return paper
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
-    winner = run(plan, False, None, variants)
+    winner = run(plan, False, cut_ends, variants)
     settled = settle_winner(
         plan=plan,
         variants=variants,
@@ -238,8 +242,20 @@ def compose(
         winner=winner,
         compose=run,
         pinned=pinned,
+        cut_ends=cut_ends,
     )
     return refolio(settled, plan=plan, style=style, frame=frame, cuts=tables, strict=strict)
+
+
+def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
+    """The words one composed frame decided, per cut story: each body's printed end block.
+
+    The print frame composes first and states what every later frame lays out (ruling D134:
+    "the print frame decides the words; every later frame lays out the same words"). It is the
+    same number `PrintedBody.end_block` records, so the reader, the critic and the next frame
+    read one figure.
+    """
+    return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
 
 
 def _with_colophon(
