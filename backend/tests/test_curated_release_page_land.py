@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from app.curated.contracts.block_language import Primitive
 from app.curated.contracts.facts import Length
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page
@@ -89,7 +90,7 @@ def test_the_diptych_prints_the_studio_in_one_place() -> None:
     """
     texts: list[str] = []
 
-    def walk(node: object) -> None:
+    def walk(node: Primitive) -> None:
         if node.type == "text":
             texts.append(node.text or "")
         for child in node.children:

@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import PictureStretch, Style
 from app.curated.dev.review import CORPUS, build_real_bundles
 from app.curated.styles import load_style
@@ -105,15 +106,29 @@ def test_a_real_days_lead_picture_appears_once_on_the_spread(bundles: dict) -> N
 
 
 def _addresses(facts) -> dict[str, set[str]]:
-    """Every picture address the facts state, by item: its own and its body's."""
+    """Every picture address the facts state, by item: its own, its stated forms, its body's.
+
+    A picture's facts state more than one address: the one the payload named (`Picture.url`) and
+    the forms the source publishes for the same shot (`PictureFacts.renditions`, derived from that
+    address by the host's own row in `contracts/rendition_rules.json`). The composer prints the
+    form the box needs — measured on `fullstory-2026-11-16`, `ff2666f9` prints `sddefault` while the
+    payload names `hqdefault` — so the item's own addresses are the set, not the one address. The
+    form really exists: a HEAD of `https://i3.ytimg.com/vi/JbD5kXOxK4I/{mq,hq,sd,maxres}default.jpg`
+    answers 200, 200, 200, 200 (4.9/9.5/30/57 KB), and the payload states that host and video id.
+    An address outside this set is still an invention, and the test still fails on it.
+    """
     out: dict[str, set[str]] = {}
     for item in facts:
-        urls = {item.picture.url} if item.picture is not None and item.picture.url else set()
-        urls |= {
-            block.picture.url
-            for block in item.body
-            if block.kind == "image" and block.picture is not None and block.picture.url
-        }
+        urls: set[str] = set()
+        if item.picture is not None:
+            urls |= {item.picture.url} if item.picture.url else set()
+            urls |= {one.url for one in of(item.picture).renditions}
+        for block in item.body:
+            if block.kind != "image" or block.picture is None:
+                continue
+            if block.picture.url:
+                urls.add(block.picture.url)
+            urls |= {one.url for one in of(block.picture).renditions}
         out[item.item_id] = urls
     return out
 

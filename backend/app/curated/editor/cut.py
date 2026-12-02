@@ -136,7 +136,7 @@ def choose_cut(
             kind="full",
             start_block=start,
             block_indices=tuple(range(start, len(item.body))),
-            blocks=tuple(item.body),
+            blocks=tuple(item.body[start:]),
             body_words=total,
             total_words=total,
             reason=Reason(kind="editor", code="cut.full", params={"minutes": length}),

@@ -18,6 +18,8 @@ Every test is a fixture: a second, not a corpus. The real nights are shot with `
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.editor.plan import make_plan
@@ -269,7 +271,7 @@ def test_a_form_takes_the_page_the_budget_pays_for() -> None:
 
 def test_the_envelope_margin_is_a_knob() -> None:
     """Change one data row (`envelope_margin`) and the same screens are assigned differently."""
-    row = {**FORM_DESK, "page_cap": 2}
+    row: dict[str, Any] = {**FORM_DESK, "page_cap": 2}
     tight = {**row, "wall": {**row["wall"], "envelope_margin": 0.0}}
     loose = {**row, "wall": {**row["wall"], "envelope_margin": 0.4}}
 

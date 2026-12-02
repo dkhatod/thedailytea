@@ -9,6 +9,7 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 from __future__ import annotations
 
 from app.curated.contracts.facts import BodyBlock
+from app.curated.contracts.page_plan import PagePlan
 from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
 from app.curated.flow.book import compose
@@ -188,10 +189,12 @@ def test_knob_end_mark_look_draws_as_stated() -> None:
     """The mark's size and shape are the shape row's: change them and the plan changes."""
     shipped = _marked(_composed(_one_page_cap(STYLE)))
     assert shipped, "a cut read closes on its mark"
-    assert shipped[0].size_px == STYLE.pages.shape("long").end_mark.size_px
+    row = STYLE.pages.shape("long")
+    assert row.end_mark is not None, "the long shape states the mark this test draws"
+    assert shipped[0].size_px == row.end_mark.size_px
 
-    look = STYLE.pages.shape("long").end_mark.model_copy(update={"size_px": 17, "shape": "circle"})
-    shape = STYLE.pages.shape("long").model_copy(update={"end_mark": look})
+    look = row.end_mark.model_copy(update={"size_px": 17, "shape": "circle"})
+    shape = row.model_copy(update={"end_mark": look})
     changed = STYLE.model_copy(
         update={"pages": STYLE.pages.model_copy(update={"shapes": {"long": shape}})}
     )
@@ -523,17 +526,15 @@ def test_every_read_that_continues_closes_with_its_coda() -> None:
     assert continuing <= coda, "every continuing read states how it continues, once"
 
 
-def _fake_paper(*pages: tuple[int, str, int]):
+def _fake_paper(*pages: tuple[int, str, int]) -> PagePlan:
     """A paper-shaped stand-in: one body paragraph of `words` on each stated page."""
-    from types import SimpleNamespace
-
-    from app.curated.contracts.page_plan import Primitive, TextLine
+    from app.curated.contracts.page_plan import Page, Primitive, TextLine
 
     built = []
     for number, item_id, words in pages:
         text = " ".join(["word"] * words)
         built.append(
-            SimpleNamespace(
+            Page.model_construct(
                 n=number,
                 primitives=[
                     Primitive(
@@ -553,7 +554,7 @@ def _fake_paper(*pages: tuple[int, str, int]):
                 ],
             )
         )
-    return SimpleNamespace(pages=built)
+    return PagePlan.model_construct(pages=built)
 
 
 def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:

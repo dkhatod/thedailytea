@@ -18,6 +18,8 @@ rule could be wrong:
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 import pytest
 
 from app.curated.contracts.picture_crop_rules import PictureCropRules
@@ -26,6 +28,23 @@ from app.curated.facts.picture_crop import Crop, crop_of, kept_share, subject_tr
 from app.curated.facts.pictures import safe_crop, sized
 
 Box = tuple[float, float, float, float]
+
+
+class Facts(TypedDict, total=False):
+    """The keyword facts one case states; each fixture below is a whole `picture` call."""
+
+    url: str
+    width: int | None
+    height: int | None
+    kind: str | None
+    label: str | None
+    caption: str | None
+    subject: Box | None
+    figures: tuple[Box, ...]
+    count: int | None
+    coverage: float
+    baked: tuple[Box, ...]
+    focus: tuple[float, float] | None
 
 
 def picture(
@@ -206,6 +225,18 @@ WORD_WALL = {
     ),
 }
 
+#: The losing rows the two aspect sweeps cut every way: the facts, not the answers.
+CROP_CASES: tuple[Facts, ...] = (
+    TWEET,
+    GORILLA,
+    GLASSES,
+    PORTRAIT,
+    KEY_ART,
+    LOGOTYPE,
+    SPECK,
+    WORD_WALL,
+)
+
 
 def test_a_tweet_screenshot_keeps_its_headline_at_3_2() -> None:
     """The headline lines are words: three lines span 0.59 of a 1024 frame, and a 3:2 window holds
@@ -381,7 +412,7 @@ def test_an_untrusted_crop_states_why_it_could_not_trust_the_subject() -> None:
 
 @pytest.mark.parametrize("aspect", [1.0, 3 / 2, 4 / 5, 16 / 9, 2 / 3])
 def test_a_crop_never_leaves_the_frame(aspect: float) -> None:
-    for facts in (TWEET, GORILLA, GLASSES, PORTRAIT, KEY_ART, LOGOTYPE, SPECK, WORD_WALL):
+    for facts in CROP_CASES:
         box = crop_of(picture(**facts), aspect).box
         assert 0.0 <= box[0] < box[2] <= 1.0
         assert 0.0 <= box[1] < box[3] <= 1.0
@@ -390,7 +421,7 @@ def test_a_crop_never_leaves_the_frame(aspect: float) -> None:
 @pytest.mark.parametrize("aspect", [3 / 2, 4 / 5, 16 / 9])
 def test_safe_crop_is_the_box_crop_of_states(aspect: float) -> None:
     """`safe_crop` keeps its signature and its answer: every caller that draws a box reads it."""
-    for facts in (TWEET, GORILLA, GLASSES, PORTRAIT, KEY_ART, LOGOTYPE, SPECK, WORD_WALL):
+    for facts in CROP_CASES:
         one = picture(**facts)
         assert safe_crop(one, aspect) == crop_of(one, aspect).box
 

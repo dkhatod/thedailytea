@@ -21,6 +21,11 @@ const bundles = resolve(args.get('bundles'));
 const out = resolve(args.get('out'));
 const cache = resolve(args.get('cache'));
 const tree = resolve(args.get('tree'));
+
+// The derived picture store a plan's matte offers point into (`/cutouts/<digest>.webp`):
+// `DERIVED_PICTURE_DIR` if the caller states it, else the tree's own disposable cache.
+const derivedCutouts = () =>
+  resolve(process.env.DERIVED_PICTURE_DIR ?? resolve(tree, '.cache/derived-pictures'), 'cutouts');
 const day = args.get('day');
 const frame = args.get('frame');
 const asked = (args.get('pages') ?? '').split(',').filter(Boolean).map(Number);
@@ -121,7 +126,10 @@ try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1200 }, deviceScaleFactor: 1 });
     const external = new Set();
     const served = new Set();
-    await routePictures(page, cache, external, served);
+    // The matte offers a plan carries are served from the derived store beside the tree, so a
+    // shot draws the cut-out the plan states (see `pictures.mjs`; the reader's own route is a
+    // named gap). A tree with no store simply has no plate to serve.
+    await routePictures(page, cache, external, served, derivedCutouts());
     const bundle = JSON.parse(readFileSync(resolve(bundles, `${day}.json`), 'utf8'));
     const framePlan = bundle.frames.find((candidate) => candidate.frame.frame_id === frame);
     const plan = framePlan?.plan ?? { pages: [] };

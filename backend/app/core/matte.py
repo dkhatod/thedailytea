@@ -215,15 +215,35 @@ def choice(
     return None, "over_budget" if any(row.peak_mb > ceiling for row in rows) else "model_absent"
 
 
+def content_digest(body: bytes) -> str:
+    """The sha256 of the bytes a plate was cut from, as hex: the record's own form.
+
+    A cut-out's sidecar states the source it read (`provenance.content_digest`), so the key can be
+    re-derived by a server that no longer holds the bytes. `digest` and the verifier therefore
+    share ONE formula (`expected_digest`) and differ only in how they carry the content hash.
+    """
+    return hashlib.sha256(body).hexdigest()
+
+
+def expected_digest(model: str, content: str) -> str:
+    """The key a plate cut from `content` by `model` has: the one formula, two callers.
+
+    `content` is `content_digest(body)` as hex. The raw 32 bytes are what the formula hashes, so a
+    verifier can recompute a stored plate's name from its sidecar alone — and the route refuses a
+    sidecar whose record does not recompute to the plate's own name.
+    """
+    return hashlib.sha256(
+        model.encode() + b"\0" + FACTS_VERSION.encode() + b"\0" + bytes.fromhex(content)
+    ).hexdigest()
+
+
 def digest(model: str, body: bytes) -> str:
     """The plate's key: what made it (the model) and what it was made from (the bytes).
 
     A model change re-measures loudly (NR1c): a new row states a new model name, so the key moves
     and the next run re-cuts the picture instead of serving an offer that is no longer true.
     """
-    return hashlib.sha256(
-        model.encode() + b"\0" + FACTS_VERSION.encode() + b"\0" + hashlib.sha256(body).digest()
-    ).hexdigest()
+    return expected_digest(model, content_digest(body))
 
 
 @dataclass(frozen=True)

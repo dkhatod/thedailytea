@@ -236,6 +236,15 @@ class Filter(CuratedModel):
     ink_hex: HexColour | None = None
     pitch_px: float | None = Field(default=None, gt=0)
     angle_deg: float = Field(default=45.0, ge=0.0, le=180.0)
+    alpha: Share | None = Field(
+        default=None,
+        description=(
+            "A grain's strength, as the share of the art's own tone it adds: `noise` alone. "
+            "None takes the reader's shipped default, so a page that states nothing is the "
+            "page it always was. A photograph that already carries its own screen wants a "
+            "weaker grain than a clean one; the value is a designer's row, not a constant."
+        ),
+    )
 
     @model_validator(mode="after")
     def _one_treatment_states_its_inks(self) -> Self:
@@ -269,6 +278,8 @@ class Filter(CuratedModel):
                 raise ValueError("a screentone states its `ink` and its `pitch_px`")
             if self.dark or self.dark_hex or self.light or self.light_hex:
                 raise ValueError("a screentone states one ink")
+        if self.alpha is not None and self.kind != "noise":
+            raise ValueError("a filter states `alpha` only as a grain's strength")
         return self
 
 

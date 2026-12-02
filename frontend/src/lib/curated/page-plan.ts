@@ -56,6 +56,7 @@ export interface Filter {
   ink_hex?: string | null;
   pitch_px?: number | null;
   angle_deg?: number;
+  alpha?: number | null;
 }
 
 export type PrimitiveRole =

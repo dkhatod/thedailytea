@@ -90,6 +90,7 @@ def test_the_back_page_names_the_continuation_once_with_article_cut() -> None:
     plan, facts_ = _plan()
     bound = _bound(plan, facts_)
     paper = compose(style=STYLE, plan=bound, facts=facts_, frame_id="a4")
+    assert paper.ledger is not None, "a composed paper carries the ledger its figures came from"
     owed = collect_more(
         bound,
         facts_,

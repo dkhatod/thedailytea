@@ -25,8 +25,10 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from .film_words import fact_line_short
 from .form_primitives import _text
-from .stills import still_of, survives, weight_of
+from .screen_picture import at as screen_at
+from .stills import still_of, survives
 
 #: The title's own room: it may set between these sizes and never below the body floor.
 TITLE_FLOOR_PX = 34
@@ -111,13 +113,6 @@ def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> 
     return [TextLine(text=row.text, width_px=round(row.width_px)) for row in rows]
 
 
-def _clock(minutes: float) -> str:
-    """A running time as a screen states it: hours and minutes, never a fake second."""
-    whole = int(minutes)
-    hours, rest = divmod(whole, 60)
-    return f"{hours}:{rest:02d}" if hours else f"{rest}:00"
-
-
 def feature_page(
     style: Style,
     facts: Mapping[str, ItemFacts],
@@ -179,8 +174,24 @@ def feature_page(
     capacity = of(picture).capacity
     native = capacity.px_w or width
     native_h = capacity.px_h or round(native * 9 / 16)
-    # The tape strip takes the page's foot; the title and the still share the room above it.
-    strip_h = max(120, min(260, int(height * spec.strip_share)))
+    # The tape strip takes the page's foot, and it takes exactly the height its own frames need:
+    # the row's share is its ceiling, the frames are its floor. A strip that reserves a fixed
+    # share of the page and prints a 70 px row inside it leaves the page's foot empty — measured
+    # on 1 Dec, 167 px of dark under the tape.
+    rests = [one for one in items if one.item_id != chosen.item_id]
+    floor = spec.strip_floor_px.get(frame.frame_id, 120)
+    frames = min(len(rests), max(1, width // (floor + 6)))
+    frame_w = (width - (frames - 1) * 6) // frames if frames else width
+    tallest = 0
+    for one in rests[:frames]:
+        if one.picture is None:
+            continue
+        px = of(one.picture).capacity
+        aspect_h = px.px_h or 9
+        aspect_w = px.px_w or 16
+        tallest = max(tallest, round(frame_w * aspect_h / aspect_w))
+    strip_h = min(int(height * spec.strip_share), tallest + 26) if frames else 0
+    strip_h = max(strip_h, 0 if not frames else spec.strip_floor_px.get(frame.frame_id, 120) // 2)
     strip_top = frame.height_px - frame.margin_bottom_px - strip_h
     # The film title's face is a token row the desk names (`FeatureSpec.title_type`), so a
     # second desk sets its own display and no page procedure names a font.
@@ -223,19 +234,30 @@ def feature_page(
     # The still: a bleed when the bleed is earned, and otherwise an OBJECT framed whole at its
     # own aspect in the room above the band — never a slice of a card whose words are its art.
     density = spec.density or _house_density(style)
-    rendition = round(native / density)
-    room_w = max(80, round((band_top - box_top - 24) * native / native_h))
     share = round(width * spec.card_max_share)
     if type_led:
-        wide = max(80, min(rendition, room_w, share))
-        still_w, still_h = wide, round(wide * native_h / native)
-        still_x = box_left + (width - still_w) // 2
-        still_y = max(box_top, band_top - still_h - 36)
+        # The card: the widest box the room above the band and the row's share allow, at the
+        # still's own shape, drawn from the form that holds it (`screen_picture.at`).
+        room_h = max(80, band_top - box_top - 24)
+        wide = max(80, min(share, round(room_h * native / native_h)))
+        tall = max(1, round(wide * native_h / native))
+        # The card stands in the middle of the room the band leaves it: a plate printed above a
+        # title card, not a picture pushed against either edge (the slack is split above and
+        # below, which reads as air the page meant).
+        cell = (
+            box_left + (width - wide) // 2,
+            box_top + max(0, (room_h - tall) // 2),
+            wide,
+            tall,
+        )
     else:
-        wide = min(rendition, width)
-        still_w = width
-        still_h = max(int(height * 0.62), round(width * native_h / native))
-        still_x, still_y = 0, 0
+        cell = (0, 0, width, max(int(height * 0.62), round(width * native_h / native)))
+    screen = screen_at(style, chosen, cell, density=density)
+    if screen is None:
+        return Feature(reasons=reasons)
+    reasons.extend(screen.reasons)
+    still_x, still_y, still_w, still_h = screen.x, screen.y, screen.w, screen.h
+    drawn = screen.scale.native_px or (native, native_h)
     reasons.append(
         Reason(
             kind="layout",
@@ -243,12 +265,12 @@ def feature_page(
             params={
                 "px": still_w,
                 "bleed": not type_led,
-                "rendition": native,
+                "rendition": drawn[0],
                 "density": density,
-                "room": room_w,
                 "share": share,
                 "native_px": native,
                 "native_h_px": native_h,
+                "file": screen.src.rsplit("/", 1)[-1],
             },
         )
     )
@@ -260,11 +282,13 @@ def feature_page(
             y_px=still_y,
             w_px=still_w,
             h_px=still_h,
-            src=picture.url,
+            src=screen.src,
             alt=picture.label or chosen.title,
             picture_item_id=chosen.item_id,
             item_id=chosen.item_id,
             group_id=f"feature:{chosen.item_id}",
+            picture_scale=screen.scale,
+            picture_focal=screen.focal,
         )
     )
     # The band: the dark the title card stands on, and the words it carries.
@@ -321,26 +345,31 @@ def feature_page(
     )
     cursor = band_top + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
-    minutes = weight_of(chosen, "facts.length")
-    out.append(
-        _place(
-            _text(
-                "label",
-                _clock(minutes),
-                x=0,
-                y=0,
-                w=width,
-                h=OSD_PX + 4,
-                size=OSD_PX,
-                cut=osd_cut,
-                tone="chalk",
-                caps=True,
-                tracking=3.0,
-            ),
-            x=box_left,
-            y=cursor,
+    # The on-screen display's box is its own word's width: a display that claimed the whole
+    # measure printed over the channel line beside it (the critic's `overlap` row, 2 per page).
+    clock = fact_line_short(chosen)
+    clock_lines = _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1) if clock else []
+    clock_w = max(1, clock_lines[0].width_px + 4) if clock_lines else 0
+    if clock_lines:
+        out.append(
+            _place(
+                _text(
+                    "label",
+                    clock,
+                    x=0,
+                    y=0,
+                    w=clock_w,
+                    h=OSD_PX + 4,
+                    size=OSD_PX,
+                    cut=osd_cut,
+                    tone="chalk",
+                    caps=True,
+                    tracking=3.0,
+                ),
+                x=box_left,
+                y=cursor,
+            )
         )
-    )
     name = (getattr(chosen.creator, "name", "") or chosen.outlet or "").upper()
     out.append(
         _place(
@@ -349,7 +378,7 @@ def feature_page(
                 spec.channel_word.format(number=3, name=name),
                 x=0,
                 y=0,
-                w=width - OSD_PX * 4,
+                w=max(1, width - clock_w - OSD_PX * 2),
                 h=KICKER_PX + 3,
                 size=KICKER_PX,
                 cut=meta_cut,
@@ -357,15 +386,12 @@ def feature_page(
                 caps=True,
                 tracking=2.0,
             ),
-            x=box_left + OSD_PX * 5,
+            x=box_left + clock_w + OSD_PX * 2,
             y=cursor + 8,
         )
     )
     # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
     # its own frame's foot inside the measure.
-    rests = [one for one in items if one.item_id != chosen.item_id]
-    floor = spec.strip_floor_px.get(frame.frame_id, 120)
-    frames = min(len(rests), max(1, width // (floor + 6)))
     if frames:
         frame_w = (width - (frames - 1) * 6) // frames
         for index, item in enumerate(rests[:frames]):
@@ -377,7 +403,6 @@ def feature_page(
                     y=strip_top,
                     w=frame_w,
                     h=strip_h - 26,
-                    weight=weight_of(item, "facts.length"),
                     cut=style.types["row-meta"].cut,
                 )
             )
@@ -419,7 +444,6 @@ def _strip_frame(
     y: int,
     w: int,
     h: int,
-    weight: float,
     cut: str,
 ) -> list[Primitive]:
     """One frame of the tape strip: its still, and its running time on the frame."""
@@ -451,7 +475,7 @@ def _strip_frame(
         _place(
             _text(
                 "label",
-                _clock(weight),
+                fact_line_short(item),
                 x=0,
                 y=0,
                 w=max(1, drawn - 8),

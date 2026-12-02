@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.curated.flow import compose_settle
+from app.curated.flow.choices import Candidate, Composed
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -166,13 +167,20 @@ def test_the_ladder_runs_on_the_settled_paper_and_fills_it(monkeypatch: Any) -> 
         return real_openings(style, paper, tried)
 
     monkeypatch.setattr(compose_settle, "_fill_openings", openings)
+    #: The search's choice, as `settle_winner` reads it: a candidate exists, so the settle replays
+    #: the pinned walk and never composes again (`compose` below is the fallback it does not take).
+    winner = Composed(
+        paper=SHORT,
+        candidate=Candidate(arrangements={}, templates={}, crowns={}, plan=plan),
+        step=0.0,
+    )
     paper = compose_settle.settle_winner(
         plan=plan,
         variants=(),
         facts=_facts(plan),
         style=STYLE,
-        winner=SimpleNamespace(candidate=object(), paper=SHORT),
-        compose=lambda *_a, **_k: None,
+        winner=winner,
+        compose=lambda *_a, **_k: winner,
         pinned=lambda _plan, _winner, caps: script.again(caps),
     )
     assert measured, "the ladder never measured a paper"

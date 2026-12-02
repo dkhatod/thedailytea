@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Box
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.type_ground import visible_share
@@ -99,7 +100,7 @@ INSIDE = [0.30, 0.05, 0.70, 0.35]
 OUTSIDE = [0.02, 0.55, 0.20, 0.95]
 
 
-def _lettered() -> object:
+def _lettered() -> Picture:
     """A 1200x800 card with one word the tall slot keeps and one it cuts."""
     card = sized(
         url="https://example.test/lettered.jpg",
@@ -152,6 +153,8 @@ def test_the_whole_fit_callers_all_ask_the_same_question() -> None:
     # The optical centre is a share of the spare, not the slot's top edge: 45 % of 500 - drawn_h.
     assert box == Box(100, 200 + round((500 - drawn_h) * 0.45), 400, drawn_h)
     assert scale.fit == "whole"
-    assert scale.reasons == (*before.reasons, whole_fit(card, Box(100, 200, 400, 500)).air)
+    fit = whole_fit(card, Box(100, 200, 400, 500))
+    assert fit is not None
+    assert scale.reasons == (*before.reasons, fit.air)
     kept, same = whole_fit_scale(card, Box(100, 200, 600, 400), before)
     assert kept == Box(100, 200, 600, 400) and same is before
