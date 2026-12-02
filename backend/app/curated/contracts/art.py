@@ -68,7 +68,7 @@ class ArtRules(CuratedModel):
     #: page may take it (ADR-0121: the page asks). Style data, like the floor above.
     accent_min_contrast: float = Field(default=4.5, gt=1.0, le=21.0)
 
-#: §9 "type in depth" and ADR-0122's stated stack: the share of a title's box a figure
+    #: §9 "type in depth" and ADR-0122's stated stack: the share of a title's box a figure
     #: drawn above it may cover before the words are a texture rather than a title (D217).
     title_cover_share: float = Field(default=0.12, ge=0.0, le=1.0)
 

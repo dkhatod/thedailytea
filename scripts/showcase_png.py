@@ -190,9 +190,7 @@ def _page(
                 }
             )
         )
-    palette = (
-        Palette.model_validate(definition["palette"]) if definition.get("palette") else None
-    )
+    palette = Palette.model_validate(definition["palette"]) if definition.get("palette") else None
     return Page(
         n=1,
         role=definition.get("role", "feature"),
@@ -332,7 +330,9 @@ def main(argv: list[str] | None = None) -> int:
             f"showcase {args.showcase} [{frame}]: {len(plan['primitives'])} primitives,"
             f" role {plan.get('role')}, finding {bool(plan.get('finding'))}"
         )
-        failures += shoot(bundle, day, out=Path(args.out), frames=frame, port=args.port or free_port())
+        failures += shoot(
+            bundle, day, out=Path(args.out), frames=frame, port=args.port or free_port()
+        )
     return failures
 
 

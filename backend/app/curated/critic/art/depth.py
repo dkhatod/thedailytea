@@ -38,11 +38,7 @@ def title_covered(ctx: Context) -> list[RuleRow]:
     rows: list[RuleRow] = []
     limit = ctx.art.title_cover_share
     for page in ctx.plan.pages:
-        figures = [
-            one
-            for one in page.primitives
-            if one.clip is not None and one.z is not None
-        ]
+        figures = [one for one in page.primitives if one.clip is not None and one.z is not None]
         for title in page.primitives:
             if title.type not in ("text", "rows") or title.role not in TITLE_ROLES:
                 continue

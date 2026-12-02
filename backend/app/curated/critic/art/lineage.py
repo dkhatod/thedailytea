@@ -180,6 +180,7 @@ def _chords(ctx: Context, allowed: set[str], page: Page) -> set[str]:
 def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks]]:
     """Every colour a page's primitives state, with the field that carries it."""
 
+
 def _stated(page: Page) -> Iterator[tuple[str, str, FormMarks | None]]:
     """Every colour a page's primitives state, with the field that carries it.
 

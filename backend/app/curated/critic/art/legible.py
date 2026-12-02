@@ -80,9 +80,7 @@ def legible(ctx: Context) -> list[RuleRow]:
                 # The reader draws the composited ink, so the judge measures it: an alpha or an
                 # overprint changes what the eye reads, never the stated hex (D217).
                 printed = [
-                    printed_ink(
-                        colour, back, opacity=primitive.opacity, blend_mode=primitive.blend
-                    )
+                    printed_ink(colour, back, opacity=primitive.opacity, blend_mode=primitive.blend)
                     for back in backdrops
                 ]
                 ratio = min(

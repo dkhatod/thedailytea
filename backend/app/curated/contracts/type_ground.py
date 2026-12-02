@@ -155,8 +155,7 @@ def printed_ink(
     printed = ink
     if blend_mode == "multiply":
         channels = [
-            round(int(ink[at : at + 2], 16) * int(back[at : at + 2], 16) / 255)
-            for at in (1, 3, 5)
+            round(int(ink[at : at + 2], 16) * int(back[at : at + 2], 16) / 255) for at in (1, 3, 5)
         ]
         printed = "#" + "".join(f"{min(255, max(0, one)):02x}" for one in channels)
     if opacity is not None and opacity < 1.0:
