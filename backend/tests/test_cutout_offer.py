@@ -15,6 +15,8 @@ Two rules the fact family must keep, and one consumer that must keep working:
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -24,8 +26,8 @@ from app.curated.facts.picture_keeps import subject_absent
 from app.curated.facts.pictures import sized
 
 
-def offer(**changes: object) -> PictureCutout:
-    stated = {
+def offer(**changes: Any) -> PictureCutout:
+    stated: dict[str, Any] = {
         "url": "/cutouts/" + "0" * 64 + ".webp",
         "model": "birefnet-portrait",
         "kind": "portrait",
@@ -135,12 +137,13 @@ def test_second_consumer_the_crop_rules_read_the_subject_the_matte_states() -> N
         },
     )
     assert one_figure is not None and both is not None
-    assert of(both).capacity.subject is not None
-    assert of(both).capacity.subject.source == "subject.mask.matte"
+    subject = of(both).capacity.subject
+    assert subject is not None
+    assert subject.source == "subject.mask.matte"
     assert subject_trust(both).trusted, "the matte's box is a figure by the same facts"
     # The crop law now knows the second figure is there: a 4:5 window that kept the first whole
     # no longer keeps the union, so the plate states it would cut a figure.
     reason = subject_absent(both, aspect=4 / 5)
     assert reason is None or reason.code == "plate.subject_absent"
     # And the box the matte states is the one the law reads, not the older one.
-    assert of(both).capacity.subject.box == (0.05, 0.10, 0.95, 0.95)
+    assert subject.box == (0.05, 0.10, 0.95, 0.95)

@@ -120,7 +120,7 @@ def old_mask(body: bytes, size: tuple[int, int]) -> tuple[Image.Image, int]:
 
 def red_green(out: Path) -> int:
     """The 12: today's mask at its stated hold above the new offer at its measured hold."""
-    cells: list[Image.Image] = []
+    cells: list[Image.Image | None] = []
     facts: list[dict[str, Any]] = []
     stderr = []
     for path in sorted(assets_dir().glob("*.jpg")):
@@ -188,7 +188,10 @@ def red_green(out: Path) -> int:
         cell.paste(old_image, (0, 0))
         cell.paste(new_image, (0, old_image.height + 4))
         cells.append(cell)
-    shown = [cell for cell in cells if cell is not None]
+    shown: list[Image.Image] = []
+    for cell in cells:
+        if isinstance(cell, Image.Image):
+            shown.append(cell)
     out.mkdir(parents=True, exist_ok=True)
     sheet = grid(shown, CELL)
     sheet.save(out / "red-green.png")
@@ -467,7 +470,7 @@ def own_planes(
         # A plane is stated at the aspect where the two readings disagree most.
         worst: dict[str, Any] | None = None
         for aspect in aspects:
-            candidate = {
+            candidate: dict[str, Any] = {
                 "src": address,
                 "aspect": round(aspect, 3),
                 "same_picture": old["px"] == new["px"],
@@ -484,7 +487,8 @@ def own_planes(
                 worst["own_after"] - worst["own_before"]
             ):
                 worst = candidate
-        planes.append(worst)
+        if worst is not None:
+            planes.append(worst)
     planes.sort(key=lambda one: one["own_after"] - one["own_before"])
     out.mkdir(parents=True, exist_ok=True)
     drawn: list[Image.Image] = []
