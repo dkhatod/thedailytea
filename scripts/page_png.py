@@ -116,14 +116,14 @@ def miss_reason(day: Day, *, no_cache: bool, cache_dir: Path, engine_sha: str, s
     """
     if no_cache:
         return "--no-cache"
-    from compose_days import file_sha256, input_key
+    from compose_days import file_sha256, input_key, measured_overlay
 
-    overlay = day.measured_dir / f"{day.name}.json"
+    overlay = measured_overlay(day.measured_dir, day.name)
     key = input_key(
         day=day.name,
         engine_sha=engine_sha,
         corpus_sha256=file_sha256(day.corpus_dir / f"{day.name}.json"),
-        overlay_sha256=file_sha256(overlay) if overlay.is_file() else None,
+        overlay_sha256=file_sha256(overlay) if overlay is not None else None,
         style_sha256_value=style,
         desks=True,
     )

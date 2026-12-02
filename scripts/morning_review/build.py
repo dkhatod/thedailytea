@@ -67,6 +67,7 @@ class Spread:
     rows: tuple[tuple[str, str], ...]
     flagged: bool
     missing_pictures: int
+    marks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -225,6 +226,22 @@ def spill_sentences(findings: list[dict[str, Any]], words: dict[str, Any]) -> li
     return out
 
 
+def _picture_name(row: Any) -> str:
+    """A missing picture in the reader's words: its story's title and desk, else its id."""
+    if isinstance(row, Mapping):
+        title = str(row.get("title") or "").strip()
+        desk = str(row.get("desk") or "").strip()
+        name = f"{title} ({desk.title()})" if title and desk else title
+        return name or str(row.get("item") or "a picture")
+    return str(row)
+
+
+def _picture_cause(row: Any) -> str:
+    """Why the bytes are not there, in the warm's own vocabulary (`not-warmed`, `http-404`)."""
+    cause = str(row.get("cause") or "") if isinstance(row, Mapping) else ""
+    return "" if not cause or cause == "not-warmed" else cause
+
+
 def spread_rows(
     plan: dict[str, Any],
     bundle: dict[str, Any],
@@ -233,8 +250,8 @@ def spread_rows(
     words: dict[str, Any],
     *,
     is_more: bool,
-    missing_pages: Mapping[str, Sequence[str]] | None = None,
-) -> tuple[tuple[tuple[str, str], ...], bool, int]:
+    missing_pages: Mapping[str, Sequence[Any]] | None = None,
+) -> tuple[tuple[tuple[str, str], ...], bool, int, tuple[str, ...]]:
     rows: list[tuple[str, str]] = []
     ids = items_on(plan, pages)
     for sentence in feature_sentences(bundle, ids, words):
@@ -267,27 +284,28 @@ def spread_rows(
         for row in bundle.get("_manifest", [])
         if row.get("frame") == "a4" and row.get("day") == bundle.get("_day")
     )
-    named = [
-        f"p{page_n} {item}"
+    # A page whose art the shoot could not fetch is MARKED beside the spread's own title, by the
+    # story's title and desk and with the warm's cause — never by a uuid, and never folded into
+    # the "why this spread was made" disclosure where a reader does not look (NX2).
+    found = [
+        f"p{page_n} {_picture_name(item)}"
+        + (f" · {_picture_cause(item)}" if _picture_cause(item) else "")
         for page_n in pages
         for item in (missing_pages or {}).get(f"a4:{page_n}", ())
     ]
-    if named:
-        # A page whose art the shoot could not fetch is MARKED by the picture's own name, so
-        # nobody judges an empty frame as a design (NX1; 1 Dec had 24 such draws, silently).
-        rows.append(
-            (
-                "Picture missing",
-                f"{', '.join(named)} — the nightly had no bytes for "
-                f"{'this picture' if len(named) == 1 else 'these pictures'}, so that frame is "
-                "empty. Do not judge its art.",
-            )
+    picture_marks: tuple[str, ...] = ()
+    if found:
+        one = len(found) == 1
+        picture_marks = (
+            ", ".join(found),
+            f"the nightly had no bytes for {'this picture' if one else 'these pictures'}"
+            f", so {'that frame is' if one else 'those frames are'} empty. Do not judge its art.",
         )
     elif missing:
         rows.append(
             ("Checks", f"{missing} missing picture{'s' if missing != 1 else ''} in the reel.")
         )
-    return tuple(dict.fromkeys(rows)), bool(flags), missing
+    return tuple(dict.fromkeys(rows)), bool(flags), missing, picture_marks
 
 
 def render_page(
@@ -326,6 +344,8 @@ def render_page(
                 header,
                 "",
                 morning,
+                "",
+                spread.marks,
             )
         )
     return gallery.render(truth, tuple(exhibits), counter, static=static)
@@ -466,7 +486,7 @@ def build(
     before_maps: dict[int, tuple[int, ...]] = {}
     for index, pages in enumerate(page_groups, 1):
         is_more = any(plan["pages"][n - 1]["section"] == "more" for n in pages)
-        rows, flagged, missing = spread_rows(
+        rows, flagged, missing, picture_marks = spread_rows(
             plan,
             bundle,
             findings,
@@ -480,7 +500,7 @@ def build(
                 SECTION_WORDS.get(plan["pages"][n - 1]["section"], "A page") for n in pages
             )
         )
-        spreads.append(Spread(index, label, pages, rows, flagged, missing))
+        spreads.append(Spread(index, label, pages, rows, flagged, missing, picture_marks))
         before = before_pages(plan, prior_plan, pages) if prior_plan is not None else ()
         before_maps[index] = before
         plates: list[gallery.Plate] = []
@@ -518,6 +538,7 @@ def build(
                 prior_label if before else "",
                 morning,
                 f"{date.fromisoformat(morning):%d %b}",
+                marks,
             )
         )
 

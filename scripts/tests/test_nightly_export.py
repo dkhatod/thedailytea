@@ -6,6 +6,7 @@ Run from the worktree root:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -261,6 +262,100 @@ class NightlyExportTest(unittest.TestCase):
         )
         self.assertNotIn("title", encoded)
         self.assertNotIn("payload", encoded)
+
+
+class PrintedPicturesTest(unittest.TestCase):
+    """NX2: the counter walks the whole primitive tree and names what it could not show."""
+
+    def test_a_nested_picture_is_counted_and_named_by_title_and_desk(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            reel = root / "reel"
+            cache = root / "cache"
+            corpus = root / "corpus"
+            reel.mkdir()
+            cache.mkdir()
+            corpus.mkdir()
+            cached_src = "https://example.invalid/cached.jpg"
+            nested_src = "https://example.invalid/nested.jpg"
+            (cache / (hashlib.sha256(cached_src.encode()).hexdigest() + ".jpg")).write_bytes(b"x")
+            (cache / "warm-manifest.json").write_text(
+                json.dumps(
+                    {
+                        "failures": [
+                            {
+                                "id": hashlib.sha256(nested_src.encode()).hexdigest()[:16],
+                                "cause": "http-404",
+                            }
+                        ]
+                    }
+                )
+            )
+            (corpus / "day-2026-12-01.json").write_text(
+                json.dumps(
+                    {"items": [{"item_id": "i1", "title": "The real reason", "desk": "news"}]}
+                )
+            )
+            plan = {
+                "pages": [
+                    {
+                        "n": 8,
+                        "desk": "news",
+                        "section": "exhibit",
+                        "primitives": [
+                            {"type": "text", "lines": []},
+                            {
+                                "type": "picture",
+                                "src": cached_src,
+                                "item_id": "i0",
+                            },
+                            {
+                                "type": "regions",
+                                "children": [
+                                    {
+                                        "type": "picture",
+                                        "src": nested_src,
+                                        "picture_item_id": "i1",
+                                    }
+                                ],
+                            },
+                        ],
+                    }
+                ]
+            }
+            (reel / "day-2026-12-01-a4.json").write_text(json.dumps(plan))
+
+            counted = export.printed_pictures(reel, ["day-2026-12-01"], cache, corpus=corpus)
+
+            self.assertEqual(counted["draws"], 2, "the nested picture prints too")
+            self.assertEqual(counted["missing"], 1)
+            row = counted["pages"]["a4:8"][0]
+            self.assertEqual(row["title"], "The real reason")
+            self.assertEqual(row["desk"], "news")
+            self.assertEqual(row["cause"], "http-404")
+
+
+class WarmSummaryTest(unittest.TestCase):
+    def test_the_warm_states_a_cause_per_address_it_could_not_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder)
+            self.assertEqual(export.warm_summary(cache), {"stated": False})
+
+            (cache / "warm-manifest.json").write_text(
+                json.dumps(
+                    {
+                        "urls": 3,
+                        "fetched": 2,
+                        "reused": 0,
+                        "failures": [{"id": "abc123", "cause": "timeout"}],
+                    }
+                )
+            )
+            summary = export.warm_summary(cache)
+
+            self.assertTrue(summary["stated"])
+            self.assertEqual((summary["urls"], summary["fetched"], summary["failed"]), (3, 2, 1))
+            self.assertEqual(summary["causes"], [{"id": "abc123", "cause": "timeout"}])
 
 
 if __name__ == "__main__":

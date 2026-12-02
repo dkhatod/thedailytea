@@ -8,7 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { routePictures } from './pictures.mjs';
+import { planTally, routePictures } from './pictures.mjs';
 
 const args = new Map();
 const argv = process.argv.slice(2);
@@ -73,7 +73,9 @@ try {
   try {
     const page = await browser.newPage({ viewport: { width: 2560, height: 1400 }, deviceScaleFactor: 1 });
     const manifest = [];
-    const external = await routePictures(page, cache);
+    const external = new Set();
+    const served = new Set();
+    await routePictures(page, cache, external, served);
 
     for (const day of days) {
       const bundle = JSON.parse(readFileSync(resolve(bundles, `${day}.json`), 'utf8'));
@@ -128,8 +130,6 @@ try {
         );
         const state = await page.evaluate(() => ({
           pages: document.querySelectorAll('.curated-page').length,
-          printed: [...document.images].filter((image) => image.complete && image.naturalWidth > 0).length,
-          broken: [...document.images].filter((image) => image.complete && image.naturalWidth === 0).length,
         }));
         // `complete` can be true before a lazy image has decoded or painted; a
         // screenshot taken on that race prints a framed white box (day-28 p4).
@@ -138,18 +138,21 @@ try {
           image.decode ? image.decode().catch(() => {}) : Promise.resolve())));
         const expected = entry.plan.pages.length;
         if (state.pages !== expected) throw new Error(`${day} ${frame}: ${state.pages}/${expected} pages in the DOM`);
+        // Counted from the plan and the router, never from the DOM: the reader hides a failed
+        // image, so a frame with no bytes reported "0 pictures, 0 broken" (NX2).
+        const tally = planTally(entry.plan, served, external);
         const target = resolve(out, `${day}-${frame}.png`);
         await page.locator('.curated-viewport').screenshot({ path: target });
         const data = readFileSync(target);
         manifest.push({
           day, frame, pages: expected, shot: state.pages,
-          pictures: { printed: state.printed, broken: state.broken },
+          pictures: { printed: tally.printed, broken: tally.broken },
           png_sha256: createHash('sha256').update(data).digest('hex'),
           png_bytes: statSync(target).size,
           grid: { columns, width, gap },
           refusal: null,
         });
-        console.log(`${day} ${frame}: ${state.pages}/${expected} pages, ${state.printed} pictures, ` +
+        console.log(`${day} ${frame}: ${state.pages}/${expected} pages, ${tally.printed}/${tally.pictures} pictures, ` +
           `${Math.round(statSync(target).size / 1024)} KB`);
       }
     }

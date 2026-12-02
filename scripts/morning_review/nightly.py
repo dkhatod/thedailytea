@@ -69,7 +69,7 @@ def _missing_pictures_line(pictures: Mapping[str, Any]) -> str:
 
     1 Dec: 24 picture draws of three nights were placeholders and the page said nothing.
     """
-    items = [str(one) for one in pictures.get("items") or ()]
+    items = [str(one) for one in pictures.get("named") or pictures.get("items") or ()]
     named = ", ".join(items)
     more = int(pictures.get("more") or 0)
     if more:

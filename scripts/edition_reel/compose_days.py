@@ -40,6 +40,22 @@ def style_sha256() -> str:
     return hashlib.sha256(load_style().model_dump_json().encode()).hexdigest()
 
 
+def measured_overlay(measured_dir: Path, day: str) -> Path | None:
+    """The overlay a day's compose reads, named by the module that writes it.
+
+    One writer, one name: `app.curated.dev.measured.write` lands a day's overlay as
+    `<day>@<shape>.json` (and keeps reading the two older names it lists), so a reader that
+    guessed `<day>.json` saw the overlay only when nobody had stamped a shape. The nightly
+    measured `day-2026-12-01@9ed1b0c1027d.json` and then composed from the *previous* shape's
+    file, so the pass that says "the overlay moved the compose key" moved nothing (NX2).
+    """
+    if not measured_dir.is_dir():
+        return None
+    from app.curated.dev.measured import overlay
+
+    return overlay(measured_dir, f"{day}.json")
+
+
 def input_key(
     *,
     day: str,
@@ -131,8 +147,8 @@ def cached_compose(
     reel's entries. `compose_bundle` keeps that composer's own semantics.
     """
     corpus_sha = file_sha256(corpus_dir / f"{day}.json")
-    overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
-    overlay_sha = file_sha256(overlay) if overlay is not None and overlay.is_file() else None
+    overlay = measured_overlay(measured_dir, day)
+    overlay_sha = file_sha256(overlay) if overlay is not None else None
     key = input_key(
         day=day,
         engine_sha=f"{engine_sha}:{variant}" if variant else engine_sha,

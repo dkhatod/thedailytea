@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 import time as clock
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import (
     UTC,
     date,
@@ -292,48 +292,162 @@ def _engine_sha(engine: Path) -> str:
 NAMED_MISSING = 8
 
 
-def printed_pictures(reel_dir: Path, days: Iterable[str], cache: Path = CACHE) -> dict[str, Any]:
+def _picture_sources(node: Any) -> Iterator[dict[str, Any]]:
+    """Every picture primitive in one page's whole tree, at any depth.
+
+    A picture may sit inside a block's own children (`primitives[].children`), where a scan of
+    `page.primitives` never saw it: it printed and was neither warmed nor counted (NX2).
+    """
+    if isinstance(node, list):
+        for one in node:
+            yield from _picture_sources(one)
+        return
+    if not isinstance(node, dict):
+        return
+    src = node.get("src")
+    if isinstance(src, str) and src.startswith(("http://", "https://")):
+        yield node
+    for value in node.values():
+        if isinstance(value, (list, dict)):
+            yield from _picture_sources(value)
+
+
+def _warm_causes(cache: Path) -> dict[str, str]:
+    """The cause each cached-failed picture address was given by the last warm, by hash prefix."""
+    manifest = cache / "warm-manifest.json"
+    if not manifest.is_file():
+        return {}
+    try:
+        document = json.loads(manifest.read_text())
+    except (OSError, ValueError):
+        return {}
+    causes: dict[str, str] = {}
+    for failure in document.get("failures") or ():
+        if isinstance(failure, dict) and failure.get("id") and failure.get("cause"):
+            causes[str(failure["id"])] = str(failure["cause"])
+    return causes
+
+
+def warm_summary(cache: Path) -> dict[str, Any]:
+    """What the last warm fetched and what it could not, with one cause per picture address.
+
+    A cache that is one picture short says so here, by hash prefix and cause, long before the
+    shoot turns it into an empty frame: the manifest is the warm's own record, not a guess.
+    """
+    manifest = cache / "warm-manifest.json"
+    if not manifest.is_file():
+        return {"stated": False}
+    try:
+        document = json.loads(manifest.read_text())
+    except (OSError, ValueError):
+        return {"stated": False}
+    failures = [
+        {"id": str(one.get("id") or ""), "cause": str(one.get("cause") or "")}
+        for one in document.get("failures") or ()
+        if isinstance(one, dict)
+    ]
+    return {
+        "stated": True,
+        "urls": int(document.get("urls") or 0),
+        "fetched": int(document.get("fetched") or 0),
+        "reused": int(document.get("reused") or 0),
+        "failed": len(failures),
+        "causes": failures[:NAMED_MISSING],
+    }
+
+
+def _day_names(corpus: Path, day: str) -> dict[str, tuple[str, str]]:
+    """Each item's (title, desk) that day: a missing picture is named in the words it prints."""
+    path = corpus / f"{day}.json"
+    if not path.is_file():
+        return {}
+    try:
+        document = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    names: dict[str, tuple[str, str]] = {}
+    for item in document.get("items") or ():
+        if not isinstance(item, dict):
+            continue
+        item_id = str(item.get("item_id") or "")
+        if item_id:
+            names[item_id] = (
+                str(item.get("title") or "").strip(),
+                str(item.get("desk") or item.get("section") or "").strip(),
+            )
+    return names
+
+
+def printed_pictures(
+    reel_dir: Path,
+    days: Iterable[str],
+    cache: Path = CACHE,
+    *,
+    corpus: Path | None = None,
+) -> dict[str, Any]:
     """What the shoot drew, and which printed pictures were not in the warm cache.
 
     The shooter serves a picture from the cache by the hash of its address
     (`scripts/edition_reel/pictures.mjs`), and it aborts one it does not hold. So the question
     "did the owner judge an empty frame?" is answerable without a browser: every picture
-    primitive in the plans the shoot draws, hashed, against the cache's files.
+    primitive in the plans the shoot draws — at any depth of the block tree — hashed, against
+    the cache's files. A missing picture is named by its story's title and desk, and with the
+    cause the warm gave it (`warm-manifest.json`), never by a uuid (NX2).
 
     Gate NX1: 1 Dec's 05:30 review carried 24 picture draws it could not show (12 per frame of
     three nights) and said nothing. This is the number that says it.
     """
     cached = {path.stem for path in cache.iterdir() if path.is_file()} if cache.is_dir() else set()
+    causes = _warm_causes(cache)
     draws = 0
-    pages: dict[str, list[str]] = {}
+    names: dict[str, tuple[str, str]] = {}
+    pages: dict[str, list[dict[str, str]]] = {}
     named: list[str] = []
     for day in days:
+        names.update(_day_names(corpus or NIGHTLY, day))
         for frame in ("a4", "phone"):
             plan_path = reel_dir / f"{day}-{frame}.json"
             if not plan_path.is_file():
                 continue
             plan = json.loads(plan_path.read_text())
             for page in plan.get("pages") or ():
-                for primitive in page.get("primitives") or ():
-                    src = primitive.get("src") or ""
-                    if not str(src).startswith(("http://", "https://")):
-                        continue
+                desk = str(page.get("desk") or page.get("section") or "").strip()
+                for primitive in _picture_sources(page.get("primitives") or []):
+                    src = str(primitive.get("src") or "")
                     draws += 1
-                    if hashlib.sha256(str(src).encode()).hexdigest() in cached:
+                    digest = hashlib.sha256(src.encode()).hexdigest()
+                    if digest in cached:
                         continue
                     item = str(primitive.get("picture_item_id") or primitive.get("item_id") or "?")
+                    title, item_desk = names.get(item, ("", ""))
+                    row = {
+                        "item": item,
+                        "title": title,
+                        "desk": item_desk or desk,
+                        "cause": causes.get(digest[:16], "not-warmed"),
+                    }
                     key = f"{frame}:{page.get('n')}"
                     pages.setdefault(key, [])
-                    if item not in pages[key]:
-                        pages[key].append(item)
+                    if all(one["item"] != item for one in pages[key]):
+                        pages[key].append(row)
                     if item not in named:
                         named.append(item)
     missing = sum(len(items) for items in pages.values())
+    # The morning names a picture the way the page names its story: title and desk, never a uuid.
+    labels: dict[str, str] = {}
+    for rows in pages.values():
+        for one in rows:
+            labels.setdefault(
+                one["item"],
+                f"{one['title']} ({one['desk']})" if one["title"] else one["item"],
+            )
+    ordered = [labels.get(item, item) for item in named]
     return {
         "draws": draws,
         "missing": missing,
         "pages": pages,
         "items": named[:NAMED_MISSING],
+        "named": ordered[:NAMED_MISSING],
         "more": max(0, len(named) - NAMED_MISSING),
     }
 
@@ -559,7 +673,11 @@ def _run_reel(
         strict=False,
     )
     CACHE.mkdir(parents=True, exist_ok=True)
+    # The picture cache is filled from the paper that is about to be shot, never from an earlier
+    # one: a compose after the warm (the measured overlay's pass) states pictures nobody fetched
+    # (NX2). So warm, shoot; measure; warm, shoot.
     reel.warm(args)
+    status["warm"] = warm_summary(CACHE)
     reel.run(args)
     status["compose"] = {"passes": 1}
     morning = review_morning(exported[0])
@@ -577,7 +695,10 @@ def _run_reel(
         print(f"measure: {status['measure']}")
         if status["measure"].get("ok"):
             # The overlay moved the compose key, so this pass composes the paper from the measured
-            # pictures; the shoot follows it, so the page shows the paper that was judged.
+            # pictures; the shoot follows it, so the page shows the paper that was judged. The
+            # warmer runs first for the same reason as above: this is a different paper.
+            reel.warm(args)
+            status["warm"] = warm_summary(CACHE)
             reel.run(args)
             status["compose"] = {"passes": 2}
     else:

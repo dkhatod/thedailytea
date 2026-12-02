@@ -5,13 +5,12 @@
 // `<out>/page-NN.png` at the frame's own pixels (a4 794×1123, phone 390×844, deviceScaleFactor 1).
 // Offline by construction: the picture router `pictures.mjs` serves every non-loopback image from
 // the warmed cache, and an uncached one is counted and named, never silently drawn empty.
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { routePictures } from './pictures.mjs';
+import { pictureTally, routePictures } from './pictures.mjs';
 
 const args = new Map();
 const argv = process.argv.slice(2);
@@ -82,7 +81,12 @@ try {
   const browser = await playwright.chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1200 }, deviceScaleFactor: 1 });
-    const external = await routePictures(page, cache);
+    const external = new Set();
+    const served = new Set();
+    await routePictures(page, cache, external, served);
+    const bundle = JSON.parse(readFileSync(resolve(bundles, `${day}.json`), 'utf8'));
+    const framePlan = bundle.frames.find((candidate) => candidate.frame.frame_id === frame);
+    const plan = framePlan?.plan ?? { pages: [] };
     const response = await page.goto(`${base}/dev/curated?fixture=${day}-${frame}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -131,27 +135,12 @@ try {
       const element = page.locator(`.curated-page[data-page="${n}"]`);
       await element.scrollIntoViewIfNeeded();
       await element.evaluate(settle);
-      const state = await element.evaluate((node) => {
-        const images = [...node.querySelectorAll('img')];
-        return {
-          printed: images.filter((image) => image.complete && image.naturalWidth > 0).length,
-          broken: images.filter((image) => image.complete && image.naturalWidth === 0).length,
-          pictures: images.length,
-          // A picture that did not draw is named by its alt (the page's own words) and by the
-          // hash of its address: the URL never reaches a log, and the frame is never silent.
-          missing: images
-            .filter((image) => image.complete && image.naturalWidth === 0)
-            .map((image) => ({ alt: (image.alt || '').trim(), src: image.currentSrc || image.src })),
-        };
-      });
       const path = resolve(out, `page-${String(n).padStart(2, '0')}.png`);
       await element.screenshot({ path });
-      const missing = state.missing.map((one) => ({
-        name: one.alt || null,
-        hash: createHash('sha256').update(one.src).digest('hex').slice(0, 16),
-      }));
-      delete state.missing;
-      result.pages.push({ n, path, ...state, missing });
+      // Counted from the plan and the router, never from the DOM: the reader hides a failed
+      // image (`Primitive.svelte`: `showImage = !!src && !broken`), so three empty frames
+      // reported "0 pictures, 0 broken" and read as a clean page (NX2, 1 Dec p8).
+      result.pages.push({ n, path, ...pictureTally(plan, n, served, external) });
     }
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
