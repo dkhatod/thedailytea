@@ -175,11 +175,14 @@ def _place(
             # ruling, 1 Dec): a billing cell states its own fact, so no label prints over
             # nothing. The reason names the cell and the fact it wanted.
             continue
+        child_ctx = ctx
         if primitive.entry is not None and ctx.entry_scope is not None:
             # A row that states `entry: 1` prints the second show, and everything under
             # it: one field instead of a `slot` mode, so a three-show page is three rows.
+            # The scope is the child's, never the loop's: a sibling after the second show
+            # prints the first again (two halves that share one stack, CV1b).
             values, picture = ctx.entry_scope(primitive.entry)
-            ctx = replace(
+            child_ctx = replace(
                 ctx,
                 values=values,
                 picture=picture or ctx.picture,
@@ -195,25 +198,28 @@ def _place(
         if primitive.type in ("stack", "row", "flow", "layer") and primitive.pad_px:
             # A padded branch insets its children's box and keeps its own: a page's margin
             # inside its row, an overlay's stack inset from the plate it stands on.
-            parts, height = _padded(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+            parts, height = _padded(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "stack":
-            parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, top, findings)
+            room = child_ctx.box_h_px or 0
+            parts, height = _stack(
+                style, primitive, child_ctx, w_px, cuts, x_px, top, findings, room
+            )
         elif primitive.type == "row":
-            parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+            parts, height = _row(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "flow":
-            parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+            parts, height = _flow(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "repeat":
-            parts, height = _repeat(style, primitive, ctx, w_px, cuts, top, x_px, findings)
+            parts, height = _repeat(style, primitive, child_ctx, w_px, cuts, top, x_px, findings)
         elif primitive.type == "layer":
-            parts, height = _layer(style, primitive, ctx, w_px, cuts, x_px, top, findings)
+            parts, height = _layer(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         else:
-            part = leaf(style, primitive, ctx, w_px, cuts, glue, findings)
+            part = leaf(style, primitive, child_ctx, w_px, cuts, glue, findings)
             if part is None:
                 # A part that printed nothing still states where the next one starts: the
                 # glue is the space between its neighbours, not the part's own height. Keeping
                 # it is what holds the style's 12 px under a column picture when the source
                 # states no series (the owner's r9 pp14-15: picture bottom met the title at 0).
-                if not (ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
+                if not (child_ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
                     advance += glue
                 continue
             parts = [
@@ -222,7 +228,7 @@ def _place(
                     x_px=x_of(part, x_px, w_px),
                     y_px=top,
                     source=primitive,
-                    entry=ctx.entry_index,
+                    entry=child_ctx.entry_index,
                 )
             ]
             height = part.height_px
@@ -462,6 +468,36 @@ def _aspect_of(picture: Picture | None) -> float | None:
     return None
 
 
+def _stack(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    x_px: int,
+    y_px: int,
+    findings: list[Reason],
+    room: int,
+) -> tuple[list[Part], int]:
+    """A stack's children under one another; `align_items` places the run in its box.
+
+    The run itself never changes - only where it stands: `start` at the box's top (every
+    block before a page shape), `end` from its foot, `center` with the spare divided above
+    and below it. A page's group of rows (a diptych's plates, numerals and billing) states
+    `center`, so the air stands outside the group and the poster never parts from its own
+    numeral. Only the stack a region solved its box for may centre: a nested stack keeps
+    `start`, because the box it sees is its region's, not its own.
+    """
+    parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, y_px, findings)
+    if primitive.align_items == "start" or room <= height:
+        return parts, height
+    spare = room - height
+    offset = spare // 2 if primitive.align_items == "center" else spare
+    if not offset:
+        return parts, height
+    return [replace(part, y_px=part.y_px + offset) for part in parts], height
+
+
 def _padded(
     style: Style,
     primitive: StylePrimitive,
@@ -486,8 +522,9 @@ def _padded(
         )
         return parts, height
     else:
-        parts, height = _place(
-            style, primitive.children, ctx, inner_w, cuts, inner_x, inner_y, findings
+        room = max(0, (ctx.box_h_px or 0) - top - bottom)
+        parts, height = _stack(
+            style, primitive, ctx, inner_w, cuts, inner_x, inner_y, findings, room
         )
     return parts, height + top + bottom
 

@@ -144,12 +144,14 @@ class Primitive(CuratedModel):
     align_items: Literal["start", "center", "end"] = Field(
         default="start",
         description=(
-            "Where a row's children stand against its foot. `start` puts every child's top on "
-            "the row's top; `end` puts every child's foot on the row's foot, so things of "
-            "different heights hang from one line (two plates of different aspects, a "
-            "timetable's columns); `center` puts every child's middle on the row's middle, so "
-            "a mass of different heights shares one optical centre and the spare height is "
-            "divided above and below it, never all left at one edge."
+            "Where a branch's items stand in the box it was given. On a `row`: `start` puts "
+            "every child's top on the row's top; `end` puts every child's foot on the row's "
+            "foot, so things of different heights hang from one line (two plates of "
+            "different aspects, a timetable's columns); `center` puts every child's middle "
+            "on the row's middle. On a `stack`: the run itself never changes, only where it "
+            "stands - `start` at the box's top (every block), `end` hanging from its foot, "
+            "`center` dividing the spare above and below it, so a page's group of rows takes "
+            "one optical centre and the air stands outside the group, never inside it."
         ),
     )
     writing_mode: Literal["horizontal", "vertical"] = Field(
@@ -265,8 +267,8 @@ class Primitive(CuratedModel):
                     )
         if self.type != "layer" and self.anchor is not None:
             raise ValueError("only a layer can name a picture anchor")
-        if self.align_items != "start" and self.type != "row":
-            raise ValueError("only a row states where its children stand: `align_items`")
+        if self.align_items != "start" and self.type not in ("row", "stack"):
+            raise ValueError("only a row or a stack states where its items stand: `align_items`")
         if self.writing_mode != "horizontal" and self.type != "text":
             raise ValueError("only a text part states a writing mode")
         if self.type == "layer":

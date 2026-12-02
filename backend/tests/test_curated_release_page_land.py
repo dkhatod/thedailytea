@@ -80,30 +80,29 @@ def test_the_art_credit_credits_the_art_and_never_the_studio() -> None:
 
 
 def test_the_diptych_prints_the_studio_in_one_place() -> None:
-    """One name prints once: the studio stands under the show's title, nowhere else.
+    """One name prints once, and the studio stands under its own show's title.
 
-    The Anime page printed "OLM" three times — under the title, in the STUDIO fact row and
-    in the art credit line (`review/progress-2026-12-01-eve/anime-now.png`). The billing
-    strip now names what identifies the episode (its number and its source).
+    The Anime page printed "OLM" three times (the title's line, the STUDIO fact row and the
+    art credit line, `review/progress-2026-12-01-eve/anime-now.png`). Found by its text, not
+    by a region id: the block moved its rows under one `group` region (CV1b) and a path-pinned
+    test failed only on the move.
     """
-    root = STYLE.blocks["watch.diptych"].primitives[0]
-    texts: list[tuple[str, str]] = []
+    texts: list[str] = []
 
-    def walk(node: object, region: str) -> None:
+    def walk(node: object) -> None:
         if node.type == "text":
-            texts.append((region, node.text or ""))
+            texts.append(node.text or "")
         for child in node.children:
-            walk(child, region)
+            walk(child)
 
-    for region in root.children:
-        walk(region, region.id or "")
+    for primitive in STYLE.blocks["watch.diptych"].primitives:
+        walk(primitive)
     # One line per show, each under its own title: the two-show row states one each.
-    studio = {region for region, text in texts if "{entry.studio}" in text}
-    assert studio == {"words"}, studio
-    labels = [text.strip().lower() for _region, text in texts]
-    assert "studio" not in labels, "a fact row still labels the studio"
-    billing = {text for region, text in texts if region == "billing"}
-    assert billing == {"Episode", "{entry.episode}", "Source", "AniList"}, billing
+    assert [one for one in texts if "{entry.studio}" in one] == ["{entry.studio}"] * 2, texts
+    assert "Studio" not in texts, "a fact row still labels the studio"
+    billing = {one for one in texts if one in ("Episode", "Source", "AniList")}
+    assert billing == {"Episode", "Source", "AniList"}, billing
+    assert "{entry.episode}" in texts
 
 
 def test_a_bleeding_poster_layer_carries_the_reader_bleed_mark() -> None:

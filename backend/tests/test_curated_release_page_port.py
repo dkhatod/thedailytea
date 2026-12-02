@@ -508,8 +508,42 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     assert native is not None and hero[0].w_px <= native[0]
 
 
+def _diptych_halves(primitives: list[dict]) -> list[dict]:
+    """The diptych's two plate stacks: the row whose halves each hang a layer on their art.
+
+    Found by shape, not by path: the block moved its rows under one `group` region (CV1b)
+    and a path-pinned test failed only on the move (`StopIteration`, a stale `figure`).
+    """
+    for node in _every(primitives):
+        if node.get("type") != "row":
+            continue
+        halves = node.get("children") or []
+        if len(halves) != 2:
+            continue
+        if all(
+            any(child.get("type") == "layer" for child in _every(one.get("children") or []))
+            for one in halves
+        ):
+            return halves
+    raise AssertionError("the diptych states no row of two plate stacks")
+
+
+def _every(nodes: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for node in nodes:
+        out.append(node)
+        out.extend(_every(node.get("children") or []))
+    return out
+
+
 def test_the_two_show_rung_names_a_diptych_block() -> None:
-    """Aired show count selects the block; Python does not branch on the number."""
+    """Aired show count selects the block; Python does not branch on the number.
+
+    The two-show rung is `watch.diptych` and states what did not separate its halves
+    (`equal_fact: entry.episode`) — the hero was withdrawn (`f06d3500`), not renamed, and
+    ADR-0114's candidate chooser ("built after page-shapes B1b-3 lands, as AF1") has not
+    replaced the single `composition` row yet.
+    """
     import json
     from pathlib import Path
 
@@ -518,15 +552,22 @@ def test_the_two_show_rung_names_a_diptych_block() -> None:
     route = next(one for one in forms["form_routes"] if one["route_id"] == "anime.grid")
     two = next(one for one in route["rungs"] if one["min_entries"] == 2)
     assert two["composition"] == "watch.diptych"
+    assert two["equal_fact"] == "entry.episode"
+    assert two.get("followers") is False
     blocks = json.loads((root / "blocks.json").read_text())
-    # L2.3: the diptych is a page shape — one `regions` block whose figure row holds the
+    # L2.3: the diptych is a page shape — one `regions` block whose plate row holds the
     # two halves, one layer per show with its own entry.
     shape = blocks["blocks"]["watch.diptych"]["primitives"][0]
     assert shape["type"] == "regions"
-    figure = next(one for one in shape["children"] if one["id"] == "figure")
-    halves = figure["children"][0]["children"]
-    assert [one.get("slot") for one in halves] == ["left", "right"]
+    halves = _diptych_halves(shape["children"])
     assert [one.get("entry") for one in halves] == [None, 1]
+    assert all(
+        any(
+            child.get("type") == "layer" and child.get("source") == "entry.picture"
+            for child in _every(one.get("children") or [])
+        )
+        for one in halves
+    ), "a half hangs no layer on its own show's art"
 
 
 def test_a_bad_rung_block_name_fails_as_a_typed_style_error() -> None:

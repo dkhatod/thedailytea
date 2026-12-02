@@ -79,42 +79,32 @@ def _head(
     frame: Frame,
     narrow: bool,
     count: int,
-    name: str,
     start_y: int,
 ) -> list[Primitive]:
-    """The list's own head: the desk's name and how many items it holds.
+    """The list's own label: what it prints, in the desk's own voice.
 
-    The head stands where its list starts, never at a band of its own: a list that follows a
-    page's ink heads just below it, and a head 500 px above its first row names nothing.
+    One small-caps line in the desk's grotesk, never the desk's name in the display serif:
+    the running head above the page already says WATCHING · ANIME (art director, 1 Dec).
+    `count` is the number of rows THIS page prints, so the line never promises a row the
+    page does not carry.
     """
-    words = style.labels
     floors = token.floor_px
-    cuts = token.cuts
     x = floor_of(floors, "list_x", narrow, 16)
-    y = start_y
-    size = floor_of(floors, "list_head_size", narrow, 20)
-    head = _text(
-        "masthead",
-        words.get("continuation.head", "").format(desk=name),
-        x=x,
-        y=y,
-        w=frame.width_px - 2 * x,
-        h=size + 6,
-        size=size,
-        cut=cuts["display"],
-    )
-    desk = _text(
-        "label",
-        words.get("continuation.count", "").format(count=count),
-        x=x,
-        y=y + size + 8,
-        w=frame.width_px - 2 * x,
-        h=12,
-        size=floor_of(floors, "list_meta_size", narrow, 8),
-        cut=cuts["text"],
-        tone="accent",
-    )
-    return [head, desk]
+    size = floor_of(floors, "list_head_size", narrow, 9)
+    return [
+        _text(
+            "label",
+            style.labels.get("continuation.head", "").format(count=count),
+            x=x,
+            y=start_y,
+            w=frame.width_px - 2 * x,
+            h=size + 6,
+            size=size,
+            cut=token.cuts["display"],
+            tone="accent",
+            caps=True,
+        )
+    ]
 
 
 def _rows(
@@ -271,7 +261,10 @@ def with_continuation(
         narrow = frame.width_px < 500
         gap = floor_of(token.floor_px, "list_gap", narrow, 52)
         cursor = 0
-        head_size = floor_of(token.floor_px, "list_head_size", narrow, 20)
+        head_size = floor_of(token.floor_px, "list_head_size", narrow, 9)
+        # The label's own advance: its line plus the room under it (one small-caps line,
+        # not the two-line display head a desk name used to take).
+        head_room = head_size + 12
         for index in own:
             if cursor >= len(items):
                 break
@@ -296,16 +289,15 @@ def with_continuation(
             # A page that already prints the section's head does not say it twice, and a page
             # with no room for a row takes no head: an empty list states nothing on the art.
             needs_head = not any(one.role == "masthead" for one in page.primitives)
-            if needs_head and (foot - start - 8 - head_size - 28) < gap:
-                continue
-            head = (
-                _head(token, style, frame, narrow, len(items) - cursor, record.name, start)
-                if needs_head
-                else []
-            )
-            start += (head_size + 28) if head else 0
-            fit = max(0, (foot - start - 8) // gap)
+            # The rows are counted first, then the label says how many print: the line never
+            # promises one the page cannot hold (A4 said "2 to watch" over one row, 1 Dec).
+            rows_room = foot - start - (head_room if needs_head else 0) - 8
+            fit = max(0, rows_room // gap)
             page_items = items[cursor : cursor + fit]
+            if not page_items:
+                continue
+            head = _head(token, style, frame, narrow, len(page_items), start) if needs_head else []
+            start += head_room if head else 0
             cursor += len(page_items)
             pages[index] = page.model_copy(
                 update={
