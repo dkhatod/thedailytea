@@ -160,107 +160,142 @@
                 "box": {
                   "a4": [
                     74,
-                    104,
-                    646,
-                    14
+                    107,
+                    252,
+                    46
                   ],
                   "phone": [
                     24,
                     40,
-                    342,
+                    200,
+                    40
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "shape",
+                    "z": 4,
+                    "shape": [
+                      {
+                        "kind": "path",
+                        "d": "M0.75 0.75 H251.25 V45.25 H0.75 Z",
+                        "stroke": "ink",
+                        "stroke_px": 1.5
+                      }
+                    ],
+                    "aspect": 0.1825
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    86,
+                    114,
+                    228,
+                    17
+                  ],
+                  "phone": [
+                    32,
+                    46,
+                    186,
                     14
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "koma.kicker",
+                    "text": "{entry.episode}",
+                    "z": 5
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    86,
+                    133,
+                    228,
+                    14
+                  ],
+                  "phone": [
+                    32,
+                    62,
+                    186,
+                    12
                   ]
                 },
                 "primitives": [
                   {
                     "type": "text",
                     "style": "label",
-                    "text": "{entry.episode}"
+                    "text": "{entry.deck}",
+                    "z": 5
                   }
                 ]
               },
               {
                 "box": {
                   "a4": [
-                    74,
-                    121,
-                    646,
-                    14
-                  ],
-                  "phone": [
-                    24,
-                    57,
-                    342,
-                    14
-                  ]
-                },
-                "primitives": [
-                  {
-                    "type": "text",
-                    "style": "label",
-                    "text": "{entry.deck}"
-                  }
-                ]
-              },
-              {
-                "box": {
-                  "a4": [
-                    74,
-                    138,
-                    646,
-                    14
-                  ],
-                  "phone": [
-                    24,
-                    74,
-                    342,
-                    14
-                  ]
-                },
-                "primitives": [
-                  {
-                    "type": "text",
-                    "style": "label",
-                    "text": "{entry.studio}"
-                  }
-                ]
-              },
-              {
-                "box": {
-                  "a4": [
-                    74,
-                    168,
-                    470,
-                    48
-                  ],
-                  "phone": [
-                    24,
-                    100,
-                    342,
-                    48
-                  ]
-                },
-                "primitives": [
-                  {
-                    "type": "text",
-                    "style": "koma.title",
-                    "text": "{entry.series}"
-                  }
-                ]
-              },
-              {
-                "box": {
-                  "a4": [
-                    74,
-                    222,
-                    470,
-                    470
-                  ],
-                  "phone": [
-                    24,
+                    86,
                     150,
+                    228,
+                    14
+                  ],
+                  "phone": [
+                    32,
+                    75,
+                    186,
+                    12
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "label",
+                    "text": "{entry.studio}",
+                    "z": 5
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    348,
+                    110,
+                    322,
+                    76
+                  ],
+                  "phone": [
+                    24,
+                    112,
                     342,
-                    342
+                    56
+                  ]
+                },
+                "primitives": [
+                  {
+                    "type": "text",
+                    "style": "koma.headline",
+                    "text": "{entry.series}",
+                    "z": 4
+                  }
+                ]
+              },
+              {
+                "box": {
+                  "a4": [
+                    74,
+                    266,
+                    300,
+                    420
+                  ],
+                  "phone": [
+                    24,
+                    200,
+                    240,
+                    336
                   ]
                 },
                 "primitives": [
@@ -272,49 +307,58 @@
                       {
                         "type": "picture",
                         "source": "picture",
-                        "min_px": 470,
-                        "max_px": 470,
-                        "picture_shot": "close"
+                        "z": 1,
+                        "fill": true,
+                        "min_px": 460,
+                        "max_px": 460,
+                        "picture_focal": [
+                          0.5,
+                          1.0
+                        ]
                       },
                       {
                         "type": "text",
-                        "style": "koma.numeral",
+                        "style": "koma.numeral.panel",
                         "text": "{entry.episode}",
+                        "z": 2,
                         "stroke_only": true,
-                        "stroke_px": 4.0,
-                        "z": 1
+                        "stroke_px": 10.0,
+                        "stroke_tone": "chalk"
                       }
-                    ],
-                    "picture_shot": "wide"
+                    ]
                   }
                 ]
               },
               {
                 "box": {
                   "a4": [
-                    300,
-                    470,
-                    256,
-                    256
+                    0,
+                    107,
+                    460,
+                    579
                   ],
                   "phone": [
-                    150,
-                    330,
-                    200,
-                    200
+                    0,
+                    90,
+                    342,
+                    430
                   ]
                 },
                 "primitives": [
                   {
                     "type": "picture",
                     "source": "picture",
-                    "clip": {
-                      "by": "mask"
-                    },
                     "z": 3,
-                    "min_px": 256,
-                    "max_px": 256,
-                    "fill": true
+                    "clip": {
+                      "by": "cutout"
+                    },
+                    "fill": true,
+                    "min_px": 460,
+                    "max_px": 460,
+                    "picture_focal": [
+                      0.5,
+                      1.0
+                    ]
                   }
                 ]
               },
@@ -437,24 +481,25 @@
               {
                 "box": {
                   "a4": [
-                    680,
-                    96,
-                    90,
-                    930
+                    690,
+                    107,
+                    92,
+                    909
                   ],
                   "phone": [
-                    350,
+                    344,
                     40,
-                    30,
+                    40,
                     700
                   ]
                 },
                 "primitives": [
                   {
                     "type": "text",
-                    "style": "koma.title",
+                    "style": "koma.spine",
                     "text": "{entry.native}",
-                    "writing_mode": "vertical"
+                    "writing_mode": "vertical",
+                    "z": 4
                   }
                 ]
               }

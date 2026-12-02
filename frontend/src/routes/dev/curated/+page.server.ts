@@ -38,5 +38,9 @@ export const load: PageServerLoad = async ({ url }) => {
 	} catch {
 		error(404, `No page plan named ${name}`);
 	}
-	return { plan, fixture: name };
+	// `pictures=proxy` draws the plan the way the READER does (through `/api/pictures` and
+	// `/api/cutouts`), so a rig can exercise the real proxy path in a browser. Default `raw`:
+	// a fixture with no session draws the urls the plan states (FD1b, ADR-0125).
+	const pictures: 'proxy' | 'raw' = url.searchParams.get('pictures') === 'proxy' ? 'proxy' : 'raw';
+	return { plan, fixture: name, pictures };
 };

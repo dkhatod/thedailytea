@@ -64,6 +64,19 @@ class CutoutStore:
             return None
         return (plate, fact) if isinstance(fact, dict) else None
 
+    def write_sidecar(self, digest: str, fact: dict[str, Any]) -> Path:
+        """Rewrite one plate's fact alone: the plate's bytes never move for a new source.
+
+        A cache hit that verifies a second address of the same bytes widens the record, and a
+        record that a pre-ADR measurement never wrote is filled in. Both touch only the facts file:
+        the plate is the digest's identity and a rewrite of it would be a different plate.
+        """
+        aside = self.fact_path(digest)
+        partial = aside.with_suffix(".part")
+        partial.write_text(json.dumps(fact, indent=1, sort_keys=True))
+        partial.replace(aside)
+        return aside
+
     def write(self, digest: str, plate: bytes, fact: dict[str, Any]) -> Path:
         """Store one plate and its fact; the last writer wins (the digest *is* the identity)."""
         target = self.path(digest)
@@ -77,4 +90,76 @@ class CutoutStore:
         return target
 
 
-__all__ = ["CutoutStore", "root"]
+#: The record a plate's sidecar carries about where it came from: the model, the facts version,
+#: the sha256 of the bytes it read, and every source address those bytes were verified at.
+PROVENANCE = "provenance"
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Where one plate came from, as the server wrote it: never copied from a payload or a request.
+
+    Written by the measurement that ran the model (`picture_passes._state_cutout`), beside the
+    plate, under one digest. It is the authority a route re-derives: the model, the facts version
+    and the content hash must recompute to the plate's own name (`core.matte.expected_digest`), and
+    one of the `sources` must be an original the authorised item stores. `sources` is a list
+    because a picture's bytes can be published at two addresses: both are legitimate, neither may
+    revoke the other.
+    """
+
+    model: str
+    facts_version: str
+    content_digest: str
+    sources: tuple[str, ...]
+
+    def states(self, digest: str) -> bool:
+        """Whether this record recomputes to `digest`: the plate's name proves its own story."""
+        from app.core.matte import expected_digest
+
+        if not _DIGEST.match(self.content_digest) or not _DIGEST.match(digest):
+            return False
+        return expected_digest(self.model, self.content_digest) == digest
+
+    def as_fact(self) -> dict[str, Any]:
+        """The record as the sidecar spells it."""
+        return {
+            "model": self.model,
+            "facts_version": self.facts_version,
+            "content_digest": self.content_digest,
+            "sources": list(self.sources),
+        }
+
+
+def provenance(fact: dict[str, Any]) -> Provenance | None:
+    """The sidecar's record, or `None` when it is missing or malformed: fail closed, never guess.
+
+    A plate measured before this record existed has none (the measurement backfills it when it
+    holds the bytes again); a record with a wrong shape is refused rather than repaired, because a
+    repaired record would assert a source nobody verified.
+    """
+    record = fact.get(PROVENANCE)
+    if not isinstance(record, dict):
+        return None
+    model = record.get("model")
+    version = record.get("facts_version")
+    content = record.get("content_digest")
+    sources = record.get("sources")
+    if not isinstance(model, str) or not model:
+        return None
+    if not isinstance(version, str) or not version:
+        return None
+    if not isinstance(content, str) or not _DIGEST.match(content):
+        return None
+    if not isinstance(sources, list) or not sources:
+        return None
+    if not all(isinstance(one, str) and one for one in sources):
+        return None
+    return Provenance(
+        model=model,
+        facts_version=version,
+        content_digest=content,
+        sources=tuple(dict.fromkeys(sources)),
+    )
+
+
+__all__ = ["PROVENANCE", "CutoutStore", "Provenance", "provenance", "root"]

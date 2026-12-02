@@ -6,16 +6,21 @@
 	 */
 	import Page from './Page.svelte';
 	import { frameOf, type PagePlan } from './page-plan';
-	import { useRawPictures } from './picture-mode';
-
-	// No reader session here: every picture below draws the url the plan states.
-	useRawPictures();
+	import { useRawPictures, type PictureMode } from './picture-mode';
 
 	interface Props {
 		plan: PagePlan;
+		/** How pictures are drawn. A surface with no session states `raw`; the default is the
+		 *  reader's proxy, so the proxy path can be exercised in a browser (FD1b, ADR-0125). */
+		pictures?: PictureMode;
 	}
 
-	let { plan }: Props = $props();
+	let { plan, pictures = 'raw' }: Props = $props();
+
+	if (pictures === 'raw') {
+		// No reader session here: every picture below draws the url the plan states.
+		useRawPictures();
+	}
 
 	const frame = $derived(frameOf(plan));
 	// Two pages side by side on a wide screen (page kit §2).

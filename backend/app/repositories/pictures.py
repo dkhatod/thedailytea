@@ -34,3 +34,32 @@ class PictureScopeRepo(BaseRepository):
             {"item": item_id, "url": url, "user_id": self.user_id},
         )
         return found is not None
+
+    async def payloads(self, *, item_id: uuid.UUID) -> list[dict]:
+        """Every stored payload of this reader's item, newest version first, or none.
+
+        The picture route's `holds` answers "is this url anywhere in what we hold" with a substring
+        test, which is right for a picture the plugin itself stored. A derived asset needs the
+        *structured* picture objects instead (`image.url`, `image_extra_large.url`,
+        `pictures[].url`), so the service reads the payloads and extracts them by path — no
+        substring, and no url in prose can become an authority.
+
+        History is read, not a single version: an edition frozen three days ago prints the picture
+        its own version stored, and the reader may still open it (the picture route reads history
+        for the same reason). The order is newest first so a caller that wants the current picture
+        takes the first payload it can use.
+        """
+        rows = await self.session.execute(
+            text(
+                "SELECT v.payload FROM item_versions v JOIN items i ON i.id = v.item_id"
+                " WHERE i.id = :item AND i.user_id = :user_id"
+                " ORDER BY v.fetched_at DESC NULLS LAST, v.id DESC"
+            ),
+            {"item": item_id, "user_id": self.user_id},
+        )
+        found: list[dict] = []
+        for row in rows:
+            payload = row[0]
+            if isinstance(payload, dict):
+                found.append(payload)
+        return found

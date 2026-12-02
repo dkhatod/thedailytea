@@ -19,7 +19,7 @@
 </svelte:head>
 
 <main class="curated-dev" data-fixture={data.fixture} data-pages={plan.pages.length}>
-	<PagePlanView {plan} />
+	<PagePlanView {plan} pictures={data.pictures} />
 </main>
 
 <style>
