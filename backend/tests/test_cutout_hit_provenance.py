@@ -152,7 +152,9 @@ def test_a_body_that_does_not_reproduce_the_name_does_not_inherit_the_plate(
     monkeypatch.setattr(matte, "matte_of", lambda *_a, **_k: None)
     record = picture()
 
-    picture_passes._state_cutout(record, b"other bytes", DecodePasses(SubjectBudget(), MatteBudget()))
+    picture_passes._state_cutout(
+        record, b"other bytes", DecodePasses(SubjectBudget(), MatteBudget())
+    )
 
     assert "cutout" not in record["picture_facts"]
     assert store.read(digest) is not None, "the first plate is untouched"

@@ -24,7 +24,7 @@ MODELS = ["isnet-anime", "birefnet-portrait"]
 
 
 def _as_the_store_always_did(model: str, body: bytes, version: str) -> str:
-    """The key's expression as `digest` wrote it before ADR-0125's refactor, character for character."""
+    """The key's expression before ADR-0125's refactor, character for character."""
     return hashlib.sha256(
         model.encode() + b"\0" + version.encode() + b"\0" + hashlib.sha256(body).digest()
     ).hexdigest()
@@ -107,4 +107,8 @@ def test_two_addresses_of_one_picture_are_both_kept() -> None:
     }
     record = provenance(fact)
     assert record is not None
-    assert record.sources == ("https://a.test/cover.jpg", "https://b.test/cover.jpg", "https://a.test/x")
+    assert record.sources == (
+        "https://a.test/cover.jpg",
+        "https://b.test/cover.jpg",
+        "https://a.test/x",
+    )
