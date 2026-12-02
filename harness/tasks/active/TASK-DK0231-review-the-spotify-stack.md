@@ -4,7 +4,7 @@ title: "Review the Spotify stack against plugin conventions and size budgets"
 owner: "Dhruv Khatod"
 branch: ""
 base: "26a6d1999a3921202e81d04404a923d3ac25953f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-12-02"
@@ -20,8 +20,9 @@ by the stack.
 
 ## Non-goals
 
-No code, branch, PR or budget changes. No Spotify credentials or network calls
-to Spotify. No claim that unmerged stack code exists on spotify-connect.
+The review itself was read-only: no Spotify credentials or network calls to
+Spotify. Consolidation and the push were owner-directed handoff steps after
+the review.
 
 ## Definition
 <!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
@@ -98,17 +99,17 @@ to Spotify. No claim that unmerged stack code exists on spotify-connect.
 | claim | probe | result | not proved |
 |---|---|---|---|
 | The four PRs are open and stacked, not merged into spotify-connect | `gh pr list --state all --json number,state,headRefName,baseRefName` | #112→main, #113→spotify-connect, #114→connected-accounts, #115→spotify-connect-ui; all OPEN | Review approvals or later merges |
-| spotify-connect holds design docs only | `git diff --stat origin/main...origin/spotify-connect` | 5 files: ADR, guide, 2 doc links, task | Unpushed local work |
+| One branch now carries the whole stack | `git branch --no-merged` on `spotify-connect`; `git log -3 --oneline` | no unmerged Spotify branches; tip `1cdfd5e2` | Remote PR state after push |
 | The plugin keeps the SDK boundary | `uv run lint-imports`; read `plugins/spotify/spotify/__init__.py` imports | 5 contracts kept; only `app.plugins.*` and stdlib imported | Dynamic imports and code outside the plugin folder |
 | Python fast gates pass on the tip | `uv run ruff check .`; `uv run pyrefly check .`; `uv run pytest backend/tests harness/tests -x -q -m 'not slow'` | ruff 0, pyrefly 0 errors, 1966 passed / 53 skipped | Playwright e2e and the size gate |
 | Workbench, unit UI and type gates pass | `uv run pytest scripts/composition_workbench/tests -q`; `npm run test:unit -- --run`; `npm run check` | 360 passed, 1458 passed, svelte-check 0 errors | Browser-rendered Playwright flows |
 | DB-backed scoping tests pass on a fresh head-022 database | `pytest backend/tests/test_connections_db.py backend/tests/test_spotify_ingest_db.py -q` with `TEST_DATABASE_URL` on a disposable migrated DB | 53 passed | Your dailytea_test at revision 024; no real Spotify app |
 | Slow backend/harness tests pass on a fresh head-022 database | `pytest backend/tests harness/tests -q -m slow` with a disposable migrated DB | 617 passed | Cloud Postgres and browser suites |
-| Size gate is red at main and tip, with fewer problems at tip because budgets were raised | `python3 scripts/check_sizes.py` at both refs; `git diff origin/main...HEAD -- scripts/size_budgets.json` | main 8 problems, tip 5; 17 budget entries increased; 15 files over ceiling at both refs | Whether each raise was justified by a split |
+| Size gate is green after the ratchet reversals | `python3 scripts/check_sizes.py`; `git diff origin/main...HEAD -- scripts/size_budgets.json` | 0 problems; budget file byte-identical to `origin/main` | Slow and browser suites after the ratchet commit |
 | verify-docs is red from inherited scrub findings | `make verify-docs` at main and tip | same 7 `/home/post/` findings at both refs | Findings about real personal data |
 | ADR-0111 is claimed by two branches | `git ls-tree -r --name-only <ref> docs/adr/` | spotify: 0111-connected-accounts; lane/news-n2: 0111-columns-are-data | Merge order and final number |
 | Local dev DB is upgraded to the stack head | `psql -d dailytea -Atc 'select version_num from alembic_version'` | 000000000002 → 000000000022; two new tables | App startup with your real `SECRETS_KEY` |
-| Final gates pass on the integrated tip | `make verify-fast`; `make verify-docs` | both exit 0 | OpenAPI drift and Docker boot still run in CI |
+| Final gates pass on the consolidated branch | `make verify-fast`; `make verify-docs`; `npm run test:unit -- --run` | exit 0, 0, 0; backend 1971 passed / 53 skipped; Vitest 1460 passed; svelte-check 0 errors | OpenAPI drift and Docker boot still run in CI |
 | DB and browser suites pass | slow pytest on a fresh head-0022 DB; `npm run test:unit -- --run`; two Playwright files | 621 slow passed; 1460 Vitest passed; 20 e2e passed | No real Spotify account; no full Playwright suite |
 
 <!-- Legacy shape, still accepted:
@@ -125,21 +126,23 @@ to Spotify. No claim that unmerged stack code exists on spotify-connect.
 -->
 
 ## Blockers
-- Ratchet reversals are in flight on lane/spotify-ratchet-cleanup; final gates
-  are green with the restored budgets not yet merged.
-- No push was made; the four PR branches are ahead of their remotes locally.
+- None blocking the single-PR handoff. Slow DB tests and the full Playwright
+  suite were proved before the ratchet commit and were not re-run after it;
+  no `TEST_DATABASE_URL` is available here.
 - `dailytea_test` remains at 024; a fresh disposable DB was used for proof.
 
 ## Terminal Status
-- **Current state:** all review findings fixed locally; PR comments delivered;
-  gates green on the integrated tip; nothing pushed.
-- **Next action:** finish ratchet reversals, re-run gates if files change, then
-  hand the local commits to the owner for push.
-- **PR:** #112-#115
-- **Merge commit:** none
+- **Current state:** all review findings fixed; ratchet reversals merged; the
+  stack consolidated onto `spotify-connect` at `1cdfd5e2`; final gates re-run
+  green; owner approved one push to PR #112.
+- **Next action:** accept PR #112; close #113-#115 as redundant.
+- **PR:** #112
+- **Merge commit:** `1cdfd5e2`
 
 ## Verification
 
 ``` bash
 make verify-fast
+make verify-docs
+cd frontend && npm run test:unit -- --run
 ```
