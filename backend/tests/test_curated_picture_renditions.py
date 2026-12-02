@@ -69,7 +69,7 @@ def a_still(renditions: tuple[PictureRendition, ...] = FORMS) -> Picture:
 
 
 def url_of(picture: Picture) -> str:
-    """The address a picked form states: every form this file picks states one."""
+    """The still's URL as a string: every picture the ladder builds or reads states one."""
     assert picture.url is not None
     return picture.url
 
@@ -100,9 +100,8 @@ def test_a_400_px_box_takes_the_480_px_form_and_prints_its_content_box() -> None
     # The reader's cover crop of the stated frame shows the content and no bar.
     window = visible_share(picked, Box(0, 0, 400, 225))
     assert window == (0.0, 0.125, 1.0, 0.875)
-    px_w = capacity.px_w
-    assert px_w is not None, "the file states its pixels"
-    assert px_w / 400 <= 2.0, "the file holds the box, so the page spends no upscale"
+    assert capacity.px_w is not None
+    assert capacity.px_w / 400 <= 2.0, "the file holds the box, so the page spends no upscale"
 
 
 def test_a_box_no_form_holds_takes_the_largest_and_states_the_spend() -> None:
@@ -293,9 +292,7 @@ def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> 
     before = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
     monkeypatch.setattr(table, "TABLE", changed)
     after = score(a_cover(), "entry.picture", (0, 0, 356, 505), 0.3, "left")
-    assert before.picture.url is not None and before.picture.url.endswith(
-        "/cover/large/bx1-abcdef.jpg"
-    )
+    assert url_of(before.picture).endswith("/cover/large/bx1-abcdef.jpg")
     assert after.picture.url == ANILIST, "the board's medium now holds the cell"
     assert after.picture.facts.capacity.px_w == 400
 

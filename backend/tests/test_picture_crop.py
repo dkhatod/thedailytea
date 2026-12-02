@@ -30,12 +30,8 @@ from app.curated.facts.pictures import safe_crop, sized
 Box = tuple[float, float, float, float]
 
 
-class PictureFixture(TypedDict, total=False):
-    """The keywords one fixture states to `picture`, each with its own type.
-
-    A plain dict would infer a union of every value and a `**fixture` unpack would lose the
-    parameter types; this states the eight rows' facts as the helper reads them.
-    """
+class Facts(TypedDict, total=False):
+    """The keyword facts one case states; each fixture below is a whole `picture` call."""
 
     url: str
     width: int | None
@@ -100,7 +96,7 @@ def picture(
 
 #: A tweet screenshot, 1024x576: three headline lines matter (>= 2 % of the frame each), and the
 #: right-hand diagram is not words. At 4:5 the window is 0.45 of the width and the lines span 0.59.
-TWEET: PictureFixture = {
+TWEET = {
     "width": 1024,
     "height": 576,
     "subject": (0.0, 0.237, 0.95, 0.669),
@@ -134,7 +130,7 @@ TWEET_2011 = {
 
 #: The gorilla still, 480x360: the burned-in subtitle ("SEARCH FOR / A FRIEND") is two boxes at the
 #: foot of the figure. At 4:5 the old law cut it to "RCH FOR / IEND".
-GORILLA: PictureFixture = {
+GORILLA = {
     "width": 480,
     "height": 360,
     "subject": (0.062, 0.163, 0.731, 0.831),
@@ -172,15 +168,10 @@ PRESS = {
 
 #: A product shot, 3000x2000: the glasses run to 0.863 of the width, so a 4:5 box of 0.844 cuts the
 #: right temple arm unless the crop is placed on the subject.
-GLASSES: PictureFixture = {
-    "width": 3000,
-    "height": 2000,
-    "subject": (0.237, 0.25, 0.863, 0.781),
-    "coverage": 0.256,
-}
+GLASSES = {"width": 3000, "height": 2000, "subject": (0.237, 0.25, 0.863, 0.781), "coverage": 0.256}
 
 #: A full-body portrait, 4480x6720: taller than any 3:2 box, so a 3:2 crop is best effort.
-PORTRAIT: PictureFixture = {
+PORTRAIT = {
     "width": 4480,
     "height": 6720,
     "subject": (0.069, 0.156, 0.881, 0.85),
@@ -188,15 +179,10 @@ PORTRAIT: PictureFixture = {
 }
 
 #: AniList key art, 230x326: the figure is kept whole at 4:5 and cut at 3:2 by the old law.
-KEY_ART: PictureFixture = {
-    "width": 230,
-    "height": 326,
-    "subject": (0.169, 0.256, 0.619, 0.925),
-    "coverage": 0.165,
-}
+KEY_ART = {"width": 230, "height": 326, "subject": (0.169, 0.256, 0.619, 0.925), "coverage": 0.165}
 
 #: A logotype, 312x114: one lettering box 0.55 of the height, taller than a 3:2 box of 0.548.
-LOGOTYPE: PictureFixture = {
+LOGOTYPE = {
     "width": 312,
     "height": 114,
     "kind": "avatar_or_logo",
@@ -215,7 +201,7 @@ LOGOTYPE: PictureFixture = {
 }
 
 #: A game frame, 480x360: the mask grabbed a sign 0.6 % of the frame (a speck), and a 0.2 % mark.
-SPECK: PictureFixture = {
+SPECK = {
     "width": 480,
     "height": 360,
     "subject": (0.119, 0.3, 0.181, 0.394),
@@ -224,7 +210,7 @@ SPECK: PictureFixture = {
 }
 
 #: A word wall, 1024x536, stating no subject.
-WORD_WALL: PictureFixture = {
+WORD_WALL = {
     "width": 1024,
     "height": 536,
     "url": "https://blog.archive.org/wp-content/uploads/2026/11/Salon-Logos-Background-2.png",
@@ -238,6 +224,18 @@ WORD_WALL: PictureFixture = {
         (0.52, 0.72, 0.98, 0.95),
     ),
 }
+
+#: The losing rows the two aspect sweeps cut every way: the facts, not the answers.
+CROP_CASES: tuple[Facts, ...] = (
+    TWEET,
+    GORILLA,
+    GLASSES,
+    PORTRAIT,
+    KEY_ART,
+    LOGOTYPE,
+    SPECK,
+    WORD_WALL,
+)
 
 
 def test_a_tweet_screenshot_keeps_its_headline_at_3_2() -> None:
@@ -279,28 +277,22 @@ def test_a_product_shot_is_centred_on_the_product_at_4_5() -> None:
     cannot be kept whole at this aspect (the plate should ask for a `wide` shot, ADR-0116), so the
     law does the most it can and states the share it kept."""
     crop = crop_of(picture(**GLASSES), 4 / 5)
-    subject = GLASSES["subject"]
-    assert subject is not None, "the product shot states its subject"
     window = (4 / 5) / (3000 / 2000)
-    best = round(window / (subject[2] - subject[0]), 4)
-    assert kept_share(subject, crop.box) == best
+    best = round(window / (GLASSES["subject"][2] - GLASSES["subject"][0]), 4)
+    assert kept_share(GLASSES["subject"], crop.box) == best
     assert crop.reason.params["kept"] == best
     assert crop.fit == "cover"
 
 
 def test_a_product_shot_is_whole_at_its_own_aspect() -> None:
     crop = crop_of(picture(**GLASSES), 3 / 2)
-    subject = GLASSES["subject"]
-    assert subject is not None, "the product shot states its subject"
     assert crop.box == (0.0, 0.0, 1.0, 1.0)
-    assert kept_share(subject, crop.box) == 1.0
+    assert kept_share(GLASSES["subject"], crop.box) == 1.0
 
 
 def test_a_key_art_figure_is_kept_whole_at_4_5() -> None:
     crop = crop_of(picture(**KEY_ART), 4 / 5)
-    subject = KEY_ART["subject"]
-    assert subject is not None, "the key art states its figure"
-    assert kept_share(subject, crop.box) == 1.0
+    assert kept_share(KEY_ART["subject"], crop.box) == 1.0
     assert crop.reason.code == "crop.subject"
 
 
@@ -349,8 +341,7 @@ def test_a_speck_is_untrusted_and_does_not_drag_the_crop() -> None:
 
 def test_a_picture_that_states_no_subject_is_untrusted() -> None:
     """No subject is not a subject: the crop keeps the words and the centre of detail."""
-    wall: PictureFixture = {**WORD_WALL, "url": "https://example.test/wall.png"}
-    trust = subject_trust(picture(**wall))
+    trust = subject_trust(picture(**{**WORD_WALL, "url": "https://example.test/wall.png"}))
     assert trust.trusted is False
     assert trust.why == "no_subject"
 
@@ -382,8 +373,7 @@ def test_the_lettering_floor_is_two_percent_of_the_frame() -> None:
     """A 1 % stamp in the corner is furniture: it does not move a crop that keeps the subject."""
     stamp = (0.0, 0.0, 0.1, 0.1)
     plain = crop_of(picture(**GLASSES), 4 / 5)
-    glasses: PictureFixture = {**GLASSES, "baked": (stamp,)}
-    stamped = crop_of(picture(**glasses), 4 / 5)
+    stamped = crop_of(picture(**GLASSES, baked=(stamp,)), 4 / 5)
     assert stamped.box == plain.box
     assert stamped.reason.params["words"] == 0
     assert stamped.reason.code == "crop.subject"
@@ -422,7 +412,7 @@ def test_an_untrusted_crop_states_why_it_could_not_trust_the_subject() -> None:
 
 @pytest.mark.parametrize("aspect", [1.0, 3 / 2, 4 / 5, 16 / 9, 2 / 3])
 def test_a_crop_never_leaves_the_frame(aspect: float) -> None:
-    for facts in (TWEET, GORILLA, GLASSES, PORTRAIT, KEY_ART, LOGOTYPE, SPECK, WORD_WALL):
+    for facts in CROP_CASES:
         box = crop_of(picture(**facts), aspect).box
         assert 0.0 <= box[0] < box[2] <= 1.0
         assert 0.0 <= box[1] < box[3] <= 1.0
@@ -431,7 +421,7 @@ def test_a_crop_never_leaves_the_frame(aspect: float) -> None:
 @pytest.mark.parametrize("aspect", [3 / 2, 4 / 5, 16 / 9])
 def test_safe_crop_is_the_box_crop_of_states(aspect: float) -> None:
     """`safe_crop` keeps its signature and its answer: every caller that draws a box reads it."""
-    for facts in (TWEET, GORILLA, GLASSES, PORTRAIT, KEY_ART, LOGOTYPE, SPECK, WORD_WALL):
+    for facts in CROP_CASES:
         one = picture(**facts)
         assert safe_crop(one, aspect) == crop_of(one, aspect).box
 

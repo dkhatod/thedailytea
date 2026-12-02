@@ -153,8 +153,8 @@ def test_the_whole_fit_callers_all_ask_the_same_question() -> None:
     # The optical centre is a share of the spare, not the slot's top edge: 45 % of 500 - drawn_h.
     assert box == Box(100, 200 + round((500 - drawn_h) * 0.45), 400, drawn_h)
     assert scale.fit == "whole"
-    whole = whole_fit(card, Box(100, 200, 400, 500))
-    assert whole is not None, "the tall slot is the whole-fit case under test"
-    assert scale.reasons == (*before.reasons, whole.air)
+    fit = whole_fit(card, Box(100, 200, 400, 500))
+    assert fit is not None
+    assert scale.reasons == (*before.reasons, fit.air)
     kept, same = whole_fit_scale(card, Box(100, 200, 600, 400), before)
     assert kept == Box(100, 200, 600, 400) and same is before
