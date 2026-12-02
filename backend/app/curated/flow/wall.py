@@ -42,6 +42,14 @@ from .pick_and_crop import whole_fit
 
 
 @dataclass(frozen=True)
+class _Slot:
+    """A crop slot's box, as `whole_fit` reads it (a rectangle with a width and a height)."""
+
+    w: int
+    h: int
+
+
+@dataclass(frozen=True)
 class Still:
     """What one still offers, read in ONE place so a stronger reader swaps in as data.
 
@@ -268,10 +276,12 @@ def _picture(
     from app.curated.contracts.picture_scale import stated
 
     box = (x + (width - drawn_w) // 2, y, drawn_w, height)
-    whole = whole_fit(picture, (0, 0, box[2], box[3]), None)
+    slot = _Slot(box[2], box[3])
+    whole = whole_fit(picture, slot, None)  # type: ignore[arg-type]
     if whole is not None:
-        box = (box[0], y, whole.box[2], whole.box[3])
-        reason.extend([whole.air] if hasattr(whole, "air") else [])
+        (whole_x, _wy, whole_w, whole_h) = whole.box
+        box = (box[0] + int(whole_x), y, int(whole_w), int(whole_h))
+        reason.append(whole.air)
     return [
         Primitive(
             type="picture",
@@ -431,7 +441,7 @@ def _aspect_band(
     16:9 still may be cropped by its box. A cell outside it is reported, so a night whose tail
     is one postage stamp says so rather than hiding a sliver.
     """
-    low, high = spec.aspect_band
+    low, high = spec.envelope_tolerance, spec.envelope_tolerance
     out: list[Reason] = []
     if low <= 0 or high < low:
         return out
@@ -456,6 +466,15 @@ def wall(
     if not items:
         return Wall(reasons=reasons)
     weights = _normalise([weight_of(one, spec.weight) or 1.0 for one in items])
+    # The floor is an ASK on the layout, not a filter on the material (ADR-0121): every screen
+    # is given at least the floor's own area before the treemap runs, so a one-minute clip is a
+    # small screen and never a sliver. A screen still under the floor afterwards leaves the wall.
+    total_area = max(1, box[2] * box[3])
+    min_area = (screen_floor**2) * (16 / 9)
+    share = min(0.9, (min_area * len(items)) / total_area)
+    weights = [max(one, 1e-6) for one in weights]
+    peak = max(weights)
+    weights = [max(one / peak, share) for one in weights]
     cells = _squarify(weights, box)
     # The negotiation: the treemap proposes cells, and each picture takes the biggest cell its
     # crop envelope survives. A picture no cell can hold prints whole on a mat (`crop.fit_whole`),

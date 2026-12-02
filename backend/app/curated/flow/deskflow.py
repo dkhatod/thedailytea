@@ -109,8 +109,11 @@ def build_desks(state: Built) -> None:
             record = state.style.desk_row(desk.desk_id)
             if record is not None and record.feature is not None:
                 # A desk that states a feature page prints one: the strongest frame full bleed,
-                # its title as a film title, and the rest of the tape as a strip (D154).
-                _feature(state, desk, ids, record.feature)
+                # its title as a film title, and the rest of the tape as a strip (D154). Its
+                # second page is the wall, when the row states one: the tape the strip left.
+                chosen = _feature(state, desk, ids, record.feature)
+                if record.wall is not None:
+                    _wall(state, desk, [one for one in ids if one != chosen], record.wall)
             elif record is not None and record.wall is not None:
                 # A desk that states a wall prints its pages as screens sized by one fact.
                 _wall(state, desk, ids, record.wall)
@@ -249,7 +252,7 @@ def _drop_tail(state: Built, desk: DeskPlan, *, lines: int, start: int) -> None:
     )
 
 
-def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None:
+def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> str:
     """The desk's page as a feature presentation, and the rest of its tape after it."""
     from .feature_page import feature_page
 
@@ -263,7 +266,7 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
         desk_id=desk.desk_id,
     )
     if not page.primitives:
-        return
+        return ""
     from .page_parts import items_of
 
     state.sections.append(
@@ -287,6 +290,7 @@ def _feature(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> None
         )
     )
     state.sections.extend(_reason_sections(state, desk, page.reasons[1:]))
+    return page.chosen
 
 
 def _frame_of(state: Built) -> object:
