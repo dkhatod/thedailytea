@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from functools import cache
 from typing import Any, cast
 
+from app.curated.contracts.common import Box
 from app.curated.contracts.facts import Entry, Picture
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
@@ -304,7 +305,8 @@ def _picture(
         role="ground" if role == "ground" else "detail",
         treatment=treatment,  # type: ignore[arg-type]
     )
-    (x, y, w, h), scale = whole_fit_scale(picture, (int(x), int(y), int(w), int(h)), scale)
+    box, scale = whole_fit_scale(picture, Box(int(x), int(y), int(w), int(h)), scale)
+    x, y, w, h = box.x, box.y, box.w, box.h
     return Primitive(
         type="picture",
         role=cast(Any, role),

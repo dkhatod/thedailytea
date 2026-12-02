@@ -13,7 +13,7 @@ The sampler lives in the contracts layer because both sides read it: `flow` may 
 
 from __future__ import annotations
 
-from app.curated.contracts.common import contrast_ratio
+from app.curated.contracts.common import Box, contrast_ratio
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
 
@@ -71,7 +71,7 @@ def frame_share(picture: Picture) -> tuple[float, float, float, float]:
 
 def visible_share(
     picture: Picture,
-    box: tuple[int, int, int, int],
+    box: Box,
     focal: tuple[float, float] | None = None,
 ) -> tuple[float, float, float, float]:
     """The share of the picture's frame the reader's `cover` crop shows at its focal.
@@ -84,13 +84,12 @@ def visible_share(
     x0, y0, x1, y1 = frame_share(picture)
     frame_w = max(1e-6, (x1 - x0) * (capacity.px_w or 1))
     frame_h = max(1e-6, (y1 - y0) * (capacity.px_h or 1))
-    _left, _top, width, height = box
-    scale = max(width / frame_w, height / frame_h)
+    scale = max(box.w / frame_w, box.h / frame_h)
     # The window is a share of the picture's frame, so every term stays in shares: the
     # box span in pixels is `width / scale`, and dividing by the frame's own width gives
     # the share. (The L2.6 window mixed shares and pixels and returned nonsense.)
-    span_w = (width / scale) / frame_w
-    span_h = (height / scale) / frame_h
+    span_w = (box.w / scale) / frame_w
+    span_h = (box.h / scale) / frame_h
     fx, fy = focal if focal is not None else (0.5, 0.5)
     left = x0 + fx * ((x1 - x0) - span_w)
     top = y0 + fy * ((y1 - y0) - span_h)
@@ -99,7 +98,7 @@ def visible_share(
 
 def samples_under(
     picture: Picture,
-    box: tuple[int, int, int, int],
+    box: Box,
     run: tuple[int, int, int, int],
     *,
     scrim_px: int,
@@ -112,7 +111,6 @@ def samples_under(
     cells = of(picture).capacity.quiet_cells
     if not cells or len(cells) < 36:
         return []
-    left, top, width, height = box
     vis = visible_share(picture, box, focal)
     # The reader's cover crop maps the visible window's shares onto the box: a box pixel
     # is a share of the window, never a raw frame coordinate (the L2.6 origin was off by
@@ -125,17 +123,17 @@ def samples_under(
         for fy in (0.0, 0.5, 1.0):
             px = x + w * fx
             py = y + h * fy
-            share_x = vis[0] + ((px - left) / max(1e-9, width)) * span_x
-            share_y = vis[1] + ((py - top) / max(1e-9, height)) * span_y
+            share_x = vis[0] + ((px - box.x) / max(1e-9, box.w)) * span_x
+            share_y = vis[1] + ((py - box.y) / max(1e-9, box.h)) * span_y
             cell_x = min(5, max(0, int(share_x * 6)))
             cell_y = min(5, max(0, int(share_y * 6)))
             grey = tone_grey(float(cells[cell_y * 6 + cell_x].L))
             if side == "bottom":
-                along = top + height - py
+                along = box.bottom - py
             elif side == "right":
-                along = left + width - px
+                along = box.right - px
             else:
-                along = px - left
+                along = px - box.x
             out.append(blend(grey, night, scrim_alpha(along, scrim_px, core_px)))
     return out
 

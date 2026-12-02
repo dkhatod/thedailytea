@@ -18,6 +18,7 @@ that cannot see the ground must not report a pass.
 
 from __future__ import annotations
 
+from app.curated.contracts.common import Box as Paper
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import samples_under, worst
 
@@ -55,7 +56,7 @@ def legible(ctx: Context) -> list[RuleRow]:
                 )
                 backdrops = samples_under(
                     record,  # type: ignore[arg-type]
-                    (picture_box.x, picture_box.y, picture_box.w, picture_box.h),
+                    Paper(picture_box.x, picture_box.y, picture_box.w, picture_box.h),
                     (run.x, run.y, run.w, run.h),
                     scrim_px=form.scrim_px if form is not None else 0,
                     core_px=form.scrim_core_px if form is not None else 0,

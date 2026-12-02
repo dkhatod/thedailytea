@@ -79,6 +79,40 @@ class CuratedModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+@dataclass(frozen=True)
+class Box:
+    """A rectangle in the paper's pixels: the one convention every geometry caller uses.
+
+    `x, y, w, h` — an origin and a **size**, never two corners. The convention was a comment for
+    a release, and two callers in one predicate chain disagreed about it (D140): a 131x87 plate
+    read as `(left, top, right, bottom)` became 131x724 and called 13 of 14 plates red. A reader
+    that needs the far corner asks `right`/`bottom`; a caller that holds two corners builds the
+    box with `of`, and there is no third way to say it.
+    """
+
+    x: int
+    y: int
+    w: int
+    h: int
+
+    @property
+    def right(self) -> int:
+        return self.x + self.w
+
+    @property
+    def bottom(self) -> int:
+        return self.y + self.h
+
+    @classmethod
+    def of(cls, left: int, top: int, right: int, bottom: int) -> Box:
+        """The box between two corners, for the caller that holds the frame's own coordinates."""
+        return cls(int(left), int(top), int(right - left), int(bottom - top))
+
+    def __iter__(self):
+        """`x, y, w, h`, in that order: the one unpacking a box has."""
+        return iter((self.x, self.y, self.w, self.h))
+
+
 class Reason(CuratedModel):
     """Why an item is in the edition: `{kind, code, params}`, never prose.
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.curated.contracts.common import Reason, contrast_ratio
+from app.curated.contracts.common import Box, Reason, contrast_ratio
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.type_ground import (
@@ -88,7 +88,7 @@ def readable(
     }.get(part.tone)
     with_scrim = samples_under(
         back.picture,
-        back.box,
+        Box(*back.box),
         run_box(part),
         scrim_px=back.scrim_px,
         core_px=back.scrim_core_px,

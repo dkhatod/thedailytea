@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.common import Box
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.type_ground import visible_share
 from app.curated.facts.pictures import sized
@@ -64,7 +65,7 @@ def test_a_whole_fit_picture_takes_its_own_rectangle_inside_the_slot() -> None:
         baked_text=[[0.05, 0.27, 0.62, 0.38], [0.05, 0.40, 0.6, 0.5]],
     )
     assert card is not None
-    fit = whole_fit(card, (100, 200, 400, 500))
+    fit = whole_fit(card, Box(100, 200, 400, 500))
     assert fit is not None
     x, y, w, h = fit.box
     assert x == 100 and w == 400
@@ -77,13 +78,13 @@ def test_a_whole_fit_picture_takes_its_own_rectangle_inside_the_slot() -> None:
 
 
 def test_a_picture_that_may_be_cropped_has_no_whole_fit() -> None:
-    assert whole_fit(picture(subject=[0.2, 0.2, 0.4, 0.6], focus=None), (0, 0, 400, 400)) is None
+    assert whole_fit(picture(subject=[0.2, 0.2, 0.4, 0.6], focus=None), Box(0, 0, 400, 400)) is None
 
 
 def test_a_whole_fit_picture_that_states_no_pixels_keeps_the_slot() -> None:
     """Nobody invents a proportion for a file that states none."""
     card = picture(subject=None, focus=None, size=(None, None))
-    assert whole_fit(card, (0, 0, 400, 400)) is None
+    assert whole_fit(card, Box(0, 0, 400, 400)) is None
 
 
 # --- the known answer: a synthetic plate, hand-placed words, both conventions (D142) ---------
@@ -116,7 +117,7 @@ def test_the_reader_s_window_is_the_one_handed_arithmetic_states() -> None:
 
     640/1200 = 0.5333 of the width, all of the height, centred: x from 0.2333 to 0.7667.
     """
-    window = visible_share(_lettered(), (100, 200, 400, 500))
+    window = visible_share(_lettered(), Box(100, 200, 400, 500))
     assert window == pytest.approx((0.2333, 0.0, 0.7667, 1.0), abs=1e-4)
 
 
@@ -127,30 +128,30 @@ def test_a_slots_origin_does_not_move_the_window_only_its_size() -> None:
     500x700 and called 13 of 14 plates red. This is the lock on the convention.
     """
     card = _lettered()
-    same = visible_share(card, (100, 200, 400, 500))
-    assert visible_share(card, (900, 700, 400, 500)) == same
-    wrong = visible_share(card, (100, 200, 500, 700))
+    same = visible_share(card, Box(100, 200, 400, 500))
+    assert visible_share(card, Box(900, 700, 400, 500)) == same
+    wrong = visible_share(card, Box(100, 200, 500, 700))
     assert wrong != same, "right/bottom is a different box, and it is not the convention"
 
 
 def test_a_tall_slot_cuts_the_word_and_a_wide_slot_keeps_it() -> None:
     """One slot that cuts (whole fit, `why="word_cut"`), one that does not (the page may crop)."""
     card = _lettered()
-    tall = whole_fit(card, (100, 200, 400, 500))
+    tall = whole_fit(card, Box(100, 200, 400, 500))
     assert tall is not None, "the tall window shows x 0.2333..0.7667 and the word starts at 0.02"
     assert tall.air.params["why"] == "word_cut"
-    assert whole_fit(card, (100, 200, 600, 400)) is None, "600x400 shows the whole frame"
+    assert whole_fit(card, Box(100, 200, 600, 400)) is None, "600x400 shows the whole frame"
 
 
 def test_the_whole_fit_callers_all_ask_the_same_question() -> None:
     """One helper, three builders: a form-built plate and a body plate answer alike (SC1b/4)."""
     card = _lettered()
     before = stated((1200, 800), (400, 500))
-    box, scale = whole_fit_scale(card, (100, 200, 400, 500), before)
+    box, scale = whole_fit_scale(card, Box(100, 200, 400, 500), before)
     drawn_h = round(400 / 1.5)
     # The optical centre is a share of the spare, not the slot's top edge: 45 % of 500 - drawn_h.
-    assert box == (100, 200 + round((500 - drawn_h) * 0.45), 400, drawn_h)
+    assert box == Box(100, 200 + round((500 - drawn_h) * 0.45), 400, drawn_h)
     assert scale.fit == "whole"
-    assert scale.reasons == (*before.reasons, whole_fit(card, (100, 200, 400, 500)).air)
-    kept, same = whole_fit_scale(card, (100, 200, 600, 400), before)
-    assert kept == (100, 200, 600, 400) and same is before
+    assert scale.reasons == (*before.reasons, whole_fit(card, Box(100, 200, 400, 500)).air)
+    kept, same = whole_fit_scale(card, Box(100, 200, 600, 400), before)
+    assert kept == Box(100, 200, 600, 400) and same is before

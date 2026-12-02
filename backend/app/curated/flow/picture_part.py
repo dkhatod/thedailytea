@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.curated.contracts.common import Box
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
@@ -67,7 +68,8 @@ def picture_part(
     # A picture that states mattering words no crop of this slot can keep prints its own
     # rectangle (ADR-0116's whole fit, SC1b/3) and the page keeps the rest as air it states
     # (`art.picture.whole_fit`), never a letterbox bar. One helper, three builders.
-    (_, _, width, height), scale = whole_fit_scale(picture, (0, 0, width, height), scale, ctx.focal)
+    box, scale = whole_fit_scale(picture, Box(0, 0, width, height), scale, ctx.focal)
+    width, height = box.w, box.h
     return Part(
         type="picture",
         role="picture",

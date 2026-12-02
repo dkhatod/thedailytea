@@ -27,7 +27,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.curated.contracts.body_cut import BodyCut
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.picture_facts import of
@@ -537,7 +537,8 @@ def _picture_part(
     # A picture whose mattering words no crop of this frame keeps prints its own rectangle inside
     # it (SC1b/3, ADR-0116's whole fit): the frame's spare is the page's air, stated on the
     # scale, never a letterbox bar. One helper, three builders.
-    (x_px, y_px, w_px, h_px), scale = whole_fit_scale(picture, (x_px, y_px, w_px, h_px), scale)
+    box, scale = whole_fit_scale(picture, Box(x_px, y_px, w_px, h_px), scale)
+    x_px, y_px, w_px, h_px = box
     return Part(
         type="picture",
         role="picture",

@@ -155,7 +155,7 @@ def _window(record: object, box: Box) -> tuple[float, float, float, float] | Non
     facts: PictureFacts = of(record)  # type: ignore[arg-type]
     if facts.capacity.px_w is None or facts.capacity.px_h is None:
         return None
-    return visible_share(record, (box.x, box.y, box.w, box.h))  # type: ignore[arg-type]
+    return visible_share(record, box)  # type: ignore[arg-type]
 
 
 def _cut_share(record: object, box: Box, share: tuple[float, float, float, float]) -> float | None:

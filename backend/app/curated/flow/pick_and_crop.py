@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_crop_rules import (
     PictureCropRules,
@@ -132,10 +132,14 @@ def score(
     column_share: float,
     stated_side: str,
 ) -> Crop:
-    """One candidate scored against the box, with the crop and the side that serve it."""
+    """One candidate scored against the box, with the crop and the side that serve it.
+
+    `box` is the last caller-side 4-tuple in this module (the style's own `(x, y, w, h)`); it
+    becomes a `Box` here, so everything downstream reads one convention (D140).
+    """
     capacity = of(picture).capacity
     focal = _focal(picture)
-    window = visible_share(picture, box, focal)
+    window = visible_share(picture, Box(*box), focal)
     boxes = subject_boxes(picture)
     shown = min((_overlap(one, window) for one in boxes), default=1.0)
     coverage = _coverage(picture)
@@ -272,13 +276,13 @@ class WholeFit:
     there is no picture box left to fill.
     """
 
-    box: tuple[int, int, int, int]
+    box: Box
     air: Reason
 
 
 def whole_fit(
     picture: Picture,
-    slot: tuple[int, int, int, int],
+    slot: Box,
     focal: tuple[float, float] | None = None,
     rules: PictureCropRules | None = None,
 ) -> WholeFit | None:
@@ -296,30 +300,29 @@ def whole_fit(
     states none.
     """
     chosen = rules or PictureCropRules()
-    left, top, width, height = slot
-    if width < 1 or height < 1:
+    if slot.w < 1 or slot.h < 1:
         return None
     capacity = of(picture).capacity
     words = mattering(picture, chosen)
     cuts = bool(words) and any(
         not _inside(one, visible_share(picture, slot, focal)) for one in words
     )
-    if not cuts and not fits_whole(picture, width / height, chosen):
+    if not cuts and not fits_whole(picture, slot.w / slot.h, chosen):
         return None
     if not capacity.px_w or not capacity.px_h:
         return None
     native = capacity.px_w / capacity.px_h
-    if native >= width / height:
-        drawn_w, drawn_h = width, max(1, round(width / native))
+    if native >= slot.w / slot.h:
+        drawn_w, drawn_h = slot.w, max(1, round(slot.w / native))
     else:
-        drawn_w, drawn_h = max(1, round(height * native)), height
-    spare = (height - drawn_h) if drawn_h < height else (width - drawn_w)
-    axis = "height" if drawn_h < height else "width"
-    x = left + (width - drawn_w) // 2
-    y = top + round((height - drawn_h) * chosen.optical_share)
+        drawn_w, drawn_h = max(1, round(slot.h * native)), slot.h
+    spare = (slot.h - drawn_h) if drawn_h < slot.h else (slot.w - drawn_w)
+    axis = "height" if drawn_h < slot.h else "width"
+    x = slot.x + (slot.w - drawn_w) // 2
+    y = slot.y + round((slot.h - drawn_h) * chosen.optical_share)
     trust = subject_trust(picture, chosen)
     return WholeFit(
-        box=(x, y, drawn_w, drawn_h),
+        box=Box(x, y, drawn_w, drawn_h),
         air=Reason(
             kind="art",
             code="art.picture.whole_fit",
@@ -336,11 +339,11 @@ def whole_fit(
 
 def whole_fit_scale(
     picture: Picture,
-    slot: tuple[int, int, int, int],
+    slot: Box,
     scale: PictureScale,
     focal: tuple[float, float] | None = None,
     rules: PictureCropRules | None = None,
-) -> tuple[tuple[int, int, int, int], PictureScale]:
+) -> tuple[Box, PictureScale]:
     """The rectangle a whole-fit picture prints in, and the scale that states why.
 
     A picture whose mattering words no crop of this slot keeps prints its own rectangle
