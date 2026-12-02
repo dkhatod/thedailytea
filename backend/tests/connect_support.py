@@ -1,23 +1,29 @@
 """Shared setup for the connected-account tests (ADR-0118).
 
 A signed-in browser, the app with Spotify set up on the instance, and a fake
-Spotify account service behind it. The `stack` fixture is in `conftest.py`.
+Spotify account service behind it. This module also defines the `stack`
+fixture, imported into `conftest.py`.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import Database
+from app.main import create_app
 from tests.feeds import sign_up
 from tests.spotify_fake import FakeSpotify
+from tests.support import app_settings
 
 
 @dataclass
@@ -84,3 +90,16 @@ async def expire_access_token(
         {"id": connection_id, "t": moment},
     )
     await session.commit()
+
+
+@pytest.fixture()
+async def stack(database: Database) -> AsyncIterator[Stack]:
+    """The app with Spotify set up on the instance, and a fake Spotify behind it."""
+    app = create_app(app_settings(connections=True))
+    fake = FakeSpotify()
+    app.state.provider_http_factory = fake.client
+    stack = Stack(app, fake, [])
+    yield stack
+    for client in stack.clients:
+        await client.aclose()
+    await app.state.engine.dispose()

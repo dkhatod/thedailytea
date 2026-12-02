@@ -1,18 +1,14 @@
 """Fetch a paper's sources: before a manual compose, and as scheduled ingest.
 
-The compose job handler calls `refresh_profile_sources` before
-`ComposeService.compose` when the trigger is `manual`, so an edition made on
-demand includes posts published since the last fetch. Scheduled editions get
-their fetches from the scheduler's lead-time `ingest` job instead
-(docs/composition.md §1), which passes `fresh_since` to skip sources that
-already fetched successfully inside the lead window.
+The compose handler calls `refresh_profile_sources` before `ComposeService.compose`
+for a manual trigger; scheduled editions fetch from the lead-time `ingest` job,
+which passes `fresh_since` to skip sources fetched in the window
+(docs/composition.md §1).
 
 Rules:
 
-- **Bounded.** Every live source is fetched concurrently; the whole refresh
-  stops at `deadline_s`. A source still running then is cancelled and the
-  compose goes ahead with what the pool holds — a slow source degrades its
-  own slot, never the edition (principle 4).
+- **Bounded.** Every live source is fetched concurrently until `deadline_s`;
+  a cancelled source degrades its own slot, never the edition (principle 4).
 - **One transaction per source**, committed as soon as it finishes, so one
   source's database error cannot roll back another's items.
 - **Never raises** for a source failure. The returned results say what

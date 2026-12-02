@@ -1,8 +1,7 @@
 """Ingest one source into the pool (docs/plugins.md §2, §6; user-flows §2).
 
-Runs only in the worker. Calls the plugin's `fetch(ctx, config)` through the
-shared fetch layer, validates each item, and appends a version when content
-changed (`app.composition.versions`). Every run writes a `source_runs` row.
+Runs only in the worker: fetch through the shared layer, validate each item,
+append a version on change, and write a `source_runs` row.
 
 **Fail small.** Nothing a plugin does — a typed failure, a timeout, a network
 error, an exception — escapes `run_ingest`. It becomes a `failed` run and a
@@ -36,16 +35,14 @@ from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailur
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
-from app.services.plugin_auth import with_access_token
+from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-# 3: `paywall` joined the allowlist (docs/adr/0070). A claim that changes
-# printability now appends a version; an item stored before this lands gets one
-# extra version on its next fetch, which is the only way an append-only store
-# can pick the claim up.
+# 3: `paywall` joined the allowlist; an old item gets one extra version on its
+# next fetch, the only way an append-only store picks the claim up (ADR-0070).
 CONTENT_HASH_VERSION = 3
 _DETAIL_MAX = 200
 
@@ -198,27 +195,23 @@ async def run_ingest(
     plugin_state = await sources.get_plugin_state(source_id)
     scraper = ScrapeService(http=http, render=render)
 
-    # A disabled or archived source is a user choice, not a failure: no run
-    # row, no health change, nothing fetched.
+    # Disabled or archived is a user choice: no run row, no health change.
     if not source.enabled or source.archived:
         return IngestResult(source_id, "skipped", None, 0, 0, 0)
 
     clock = time.monotonic()
     plugin = plugins.get(source.plugin_id)
     config = await _plugin_config(sources, source_id, dict(source.config), secrets_key)
-    provider = plugin.manifest.auth_provider if plugin is not None else None
-    if provider and not isinstance(config, TypedFailure):
-        # Before the run row: getting a token commits, or rolls back, its transaction.
-        config = await with_access_token(
-            session,
-            user_id=user_id,
-            provider=provider,
-            config=config,
-            http=http,
-            secrets_key=secrets_key,
-            provider_apps=provider_apps,
-            now=now(),
-        )
+    provider, config = await prepare_for_plugin(
+        session,
+        user_id=user_id,
+        plugin=plugin,
+        config=config,
+        http=http,
+        secrets_key=secrets_key,
+        provider_apps=provider_apps,
+        now=now(),
+    )
     run_id = await pool.start_run(source_id, started_at=now())
 
     if plugin is None:
@@ -258,10 +251,8 @@ async def run_ingest(
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
     else:
         fetched_at = now()
-        # Valid, run-deduped items ready for the pool. The writes are three
-        # round trips for the whole run, not one chain per item (see
-        # `_store_batch`); the per-item semantics (validity, first-wins
-        # dedupe, version diff) are unchanged.
+        # Valid, run-deduped items for the pool: three round trips for the
+        # whole run, not one chain per item (`_store_batch`).
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
         declared = set(plugin.manifest.produces) if plugin is not None else set()

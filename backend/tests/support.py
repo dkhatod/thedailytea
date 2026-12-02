@@ -1,12 +1,9 @@
 """Shared helpers for database-backed tests.
 
-`verify-fast` excludes anything marked `slow` (§13), so every test here runs
-against a real Postgres and skips when `TEST_DATABASE_URL` is unset. A
-contributor without a database sees skips, not failures.
+`verify-fast` excludes `slow` tests (§13); the rest need a real Postgres and
+skip without `TEST_DATABASE_URL`, so contributors see skips, not failures.
 
-This module holds plain functions. The async fixtures (`database`, `session`,
-`cleanup`) live in `conftest.py` so every test module can use them without an
-import.
+Async fixtures live in `conftest.py` so every test module can use them.
 """
 
 from __future__ import annotations
@@ -23,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.core.auth.passwords import hash_password
+from tests.connection_settings import connection_settings
 
 # A valid, well-above-the-minimum passphrase for fixtures. Not a credential.
 TEST_PASSWORD = "correct horse battery staple"
@@ -74,11 +72,7 @@ def app_settings(
         database_url=PostgresDsn(db_url()),
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
-        # A Spotify app and our address, so Connect Spotify is offered (the fake
-        # in `tests/spotify_fake.py` stands in for Spotify).
-        public_base_url="http://127.0.0.1:5173" if connections else None,
-        spotify_client_id="test-client-id" if connections else None,
-        spotify_client_secret=SecretStr("test-client-secret") if connections else None,
+        **connection_settings(connections),
     )
 
 

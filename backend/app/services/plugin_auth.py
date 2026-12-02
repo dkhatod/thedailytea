@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnavailableError
 from app.core.source_secrets import SecretsUnreadableError
+from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import REFUSED_401_DETAIL, TypedFailure
 from app.repositories.errors import NotFoundError
 from app.services.connections import access_token
@@ -87,3 +88,34 @@ def is_token_refused(failure: object) -> bool:
         and failure.kind == "auth_required"
         and failure.detail == REFUSED_401_DETAIL
     )
+
+
+async def prepare_for_plugin(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    plugin: LoadedPlugin | None,
+    config: dict[str, Any] | TypedFailure,
+    http: httpx.AsyncClient,
+    secrets_key: str | None,
+    provider_apps: Mapping[str, ProviderApp] | None,
+    now: dt.datetime,
+) -> tuple[str | None, dict[str, Any] | TypedFailure]:
+    """The provider a plugin declares, and its config with a fresh token if needed.
+
+    `run_ingest` calls this before it writes the run row: getting a token
+    commits, or rolls back, its own transaction.
+    """
+    provider = plugin.manifest.auth_provider if plugin is not None else None
+    if provider and not isinstance(config, TypedFailure):
+        return provider, await with_access_token(
+            session,
+            user_id=user_id,
+            provider=provider,
+            config=config,
+            http=http,
+            secrets_key=secrets_key,
+            provider_apps=provider_apps,
+            now=now,
+        )
+    return provider, config

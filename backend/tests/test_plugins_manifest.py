@@ -90,31 +90,6 @@ def test_bad_data_class_is_rejected(p: Path) -> None:
     assert e.value.kind == "bad_data_class"
 
 
-def test_a_plugin_without_auth_has_no_provider(p: Path) -> None:
-    assert load_manifest(write(p, VALID)).auth_provider is None
-
-
-def test_auth_names_the_account_the_host_signs_the_plugin_in_with(p: Path) -> None:
-    manifest = load_manifest(write(p, VALID + '[auth]\nprovider = "spotify"\n'))
-    assert manifest.auth_provider == "spotify"
-
-
-@pytest.mark.parametrize(
-    ("body", "kind"),
-    [
-        ('[auth]\nprovider = "myspace"\n', "bad_auth"),
-        ("[auth]\nprovider = 5\n", "bad_auth"),
-        ("[auth]\n", "unknown_field"),
-        ('[auth]\nprovider = "spotify"\nscope = "write"\n', "unknown_field"),
-        ('auth = "spotify"\n', "unknown_field"),
-    ],
-)
-def test_a_malformed_auth_table_is_rejected(p: Path, body: str, kind: str) -> None:
-    with pytest.raises(ManifestError) as e:
-        load_manifest(write(p, VALID + body))
-    assert e.value.kind == kind
-
-
 def test_sdk_range_must_include_current_sdk(p: Path) -> None:
     assert SDK_VERSION == "1.5.0"
     for spec, ok in [

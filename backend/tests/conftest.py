@@ -5,8 +5,7 @@
 configuration happens to exist. A developer's real `DATABASE_URL` then changes
 test outcomes, which makes failures unreproducible in CI.
 
-Tests that need a real database are marked `slow` and excluded from
-`verify-fast` (§13).
+Database tests are marked `slow` and excluded from `verify-fast` (§13).
 """
 
 from __future__ import annotations
@@ -24,9 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database, event_loop_factory
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
-from tests.connect_support import Stack
+from tests.connect_support import stack as stack
 from tests.feeds import REPO_ROOT, FakeWeb, purge
-from tests.spotify_fake import FakeSpotify
 from tests.support import app_settings, sweep_users
 
 if sys.platform == "win32":
@@ -139,16 +137,3 @@ async def users(session: AsyncSession) -> AsyncIterator[list[str]]:
     for name in names:
         await purge(session, name)
     await session.commit()
-
-
-@pytest.fixture()
-async def stack(database: Database) -> AsyncIterator[Stack]:
-    """The app with Spotify set up on the instance, and a fake Spotify behind it."""
-    app = create_app(app_settings(connections=True))
-    fake = FakeSpotify()
-    app.state.provider_http_factory = fake.client
-    stack = Stack(app, fake, [])
-    yield stack
-    for client in stack.clients:
-        await client.aclose()
-    await app.state.engine.dispose()

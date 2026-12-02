@@ -11,12 +11,13 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from dataclasses import dataclass
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
+from app.plugins.errors import ManifestError
+from app.plugins.manifest_auth import read_auth_provider
 from app.plugins.sdk import SDK_VERSION, PluginManifest
 
 # Closed set of manifest fields. Anything else is a typo, and a typo must not
@@ -38,25 +39,6 @@ _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
 _VALID_DATA_CLASSES = ("public", "personal")
-# Outside accounts a plugin may ask the host for a token from (docs/adr/0118).
-_VALID_AUTH_PROVIDERS = ("spotify",)
-
-
-@dataclass(frozen=True)
-class ManifestError(Exception):
-    """Why a manifest failed validation.
-
-    `kind` is a closed set of machine-readable reasons:
-    missing_field, unknown_field, bad_id, bad_produces, bad_data_class,
-    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema, bad_auth. `detail`
-    names the offending field. Together they form the "skipped" record the
-    host writes.
-    Subclasses Exception so the host can `except ManifestError` at the call
-    site and nothing else leaks out of `load_manifest`.
-    """
-
-    kind: str
-    detail: str
 
 
 def _parse_version(text: str) -> tuple[int, ...]:
@@ -168,17 +150,7 @@ def load_manifest(path: Path) -> PluginManifest:
             raise ManifestError("unknown_field", "config must be a table with a 'schema' string")
         config_schema = load_config_schema(path.parent / config["schema"])
 
-    auth_provider = None
-    if "auth" in raw:
-        auth = raw["auth"]
-        provider = auth.get("provider") if isinstance(auth, dict) else None
-        if not isinstance(auth, dict) or set(auth) != {"provider"}:
-            raise ManifestError("unknown_field", "auth must be a table with only 'provider'")
-        if provider not in _VALID_AUTH_PROVIDERS:
-            raise ManifestError(
-                "bad_auth", f"auth provider {provider!r} is not one of {_VALID_AUTH_PROVIDERS}"
-            )
-        auth_provider = provider
+    auth_provider = read_auth_provider(raw)
 
     check_sdk_range(raw["sdk"])
 
