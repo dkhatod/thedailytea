@@ -161,11 +161,7 @@ def _printed_folio_label(page: Page) -> str:
         if primitive.role == "folio" and primitive.type == "text"
     ][1:]
     return next(
-        (
-            word
-            for word in reversed(words)
-            if word and word != str(page.n) and not word.isdigit()
-        ),
+        (word for word in reversed(words) if word and word != str(page.n) and not word.isdigit()),
         "",
     )
 
