@@ -370,6 +370,7 @@ def sized(
     px_source: Any = None,
     best_form: Any = None,
     renditions: Any = None,
+    forms_absent: Any = None,
     frame: Any = None,
     bars: Any = None,
     caption: Any = None,
@@ -430,14 +431,20 @@ def sized(
     # The sizes this picture is offered at: the source's own list when the payload states one (the
     # API's `snippet.thumbnails`), else the ladder the host's rule row publishes for this address
     # (ADR-0121: a new host is a row of `contracts/rendition_rules.json`, never an engine line).
-    ladder = stated_renditions(renditions) or forms_for(url)
+    offered = stated_renditions(renditions) or forms_for(url)
+    # A form ingest asked for and got nothing back is not offered: the page never prints a file
+    # that is not there. The dropped forms stay on the record, at the pixels the ladder states for
+    # them, so the plan can say which one fell out (`rendition.fallback {from, to, status}`, D187).
+    absent_urls = {one for one in (forms_absent or ()) if isinstance(one, str)}
+    absent = tuple(one for one in offered if one.url in absent_urls)
+    ladder = tuple(one for one in offered if one.url not in absent_urls)
     if facts is not None:
         capacity = facts.capacity
         if capacity.shape is None:
             capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
             facts = facts.model_copy(update={"capacity": capacity})
-        if ladder:
-            facts = facts.model_copy(update={"renditions": ladder})
+        if ladder or absent:
+            facts = facts.model_copy(update={"renditions": ladder, "absent": absent})
         stated_kind = _kind_word(kind)
         return Picture(
             kind=stated_kind or kind_of(url=url, capacity=capacity),
@@ -500,6 +507,7 @@ def sized(
         missing=missing is True,
         unmeasured_reason=_unmeasured_reason(unmeasured_reason),
         renditions=ladder,
+        absent=absent,
     )
     return Picture(
         kind=_kind_word(kind) or kind_of(url=url, capacity=capacity),
@@ -551,6 +559,7 @@ def lead_picture(payload: Any) -> Picture | None:
         px_source=image.get("px_source"),
         best_form=image.get("best_form"),
         renditions=image.get("renditions"),
+        forms_absent=image.get("forms_absent"),
         frame=image.get("frame"),
         bars=image.get("bars"),
         caption=image.get("caption"),
@@ -586,7 +595,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     video_id = _text(video.get("id")) if isinstance(video, dict) else None
     if video_id is None:
         return image.model_copy(update={"kind": "video still"}) if image is not None else None
-    url = f"{STILL_SITE}/{video_id}/{STILL_FORM}"
+    url = f"{_still_base(image)}/{STILL_FORM}"
     ladder = forms_for(url)
     width, height = (ladder[0].w_px, ladder[0].h_px) if ladder else (320, 180)
     return sized(
@@ -594,8 +603,25 @@ def video_still(payload: Any, video: Any) -> Picture | None:
         url=url,
         width=width,
         height=height,
-        renditions=stated or ladder,
+        # The stated sizes and the sizes that fell out are one ladder: `sized` drops the absent
+        # ones and keeps them for the reason (D187), so the plate that fell back can say why.
+        renditions=((*stated, *image.facts.absent) if image is not None and stated else ladder),
+        forms_absent=tuple(one.url for one in image.facts.absent) if image is not None else (),
     )
+
+
+def _still_base(image: Picture | None) -> str:
+    """The host and path a video's still lives under: the payload's own still, else YouTube's.
+
+    One base for one picture: the picture's address, its rendition ladder and the forms ingest
+    recorded as absent must name the same host, or a fallback would point at another address's
+    file. The payload states `https://i2.ytimg.com/vi/<id>/hqdefault.jpg`; a still rebuilt at 16:9
+    is the same id on the same host.
+    """
+    still = image.url if image is not None else None
+    if isinstance(still, str) and "/vi/" in still and still.endswith("default.jpg"):
+        return still.rsplit("/", 1)[0]
+    return STILL_SITE
 
 
 def _is_sixteen_by_nine(picture: Picture) -> bool:

@@ -609,10 +609,15 @@ async def _larger_forms(picture: dict[str, Any], fetch: HeaderFetch) -> None:
         return
     own = _area((picture.get("width"), picture.get("height")))
     best: tuple[int, str, tuple[int, int]] | None = None
+    absent: list[str] = []
     for form in forms[:MAX_FORM_PROBES]:
         header = await fetch(form)
         size = size_of(header) if header is not None else None
         if size is None:
+            # A form the host publishes and answers nothing for (404/410, or a read that came
+            # back empty). Recorded, not guessed: the facts drop it and the plan states the
+            # fallback (`rendition.fallback`, D187). A later measurement rewrites this.
+            absent.append(form)
             continue
         area = _area(size)
         if area is None or (own is not None and area <= own):
@@ -621,6 +626,8 @@ async def _larger_forms(picture: dict[str, Any], fetch: HeaderFetch) -> None:
             best = (area, form, size)
     if best is not None:
         picture["best_form"] = {"url": best[1], "width": best[2][0], "height": best[2][1]}
+    if absent:
+        picture["forms_absent"] = absent
 
 
 def _area(size: tuple[Any, Any]) -> int | None:

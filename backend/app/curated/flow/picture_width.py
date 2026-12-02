@@ -324,45 +324,75 @@ def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
     )
 
 
-def rendition_reason(
-    rendition: PrintedRendition,
-    url: str | None,
+def rendition_reasons(
+    picture: Picture,
+    stated: PrintedRendition,
     need: tuple[int, int],
     density: float,
-) -> Reason:
-    """Why this size, naming the knob: the host rule that answered and the box it had to hold.
+) -> tuple[Reason, ...]:
+    """Why this size, naming the knobs: the host rule, the density, and any form that fell out.
 
-    When the file is under the style's density (`need`), the same reason states the shortfall as
-    `rendition.below_density {have, need}`: the page prints the largest the host offers and says so,
-    never an upscale nobody asked for (D187).
+    The printed file's own pixels against the pixels the style asked for (`have` / `need`), the
+    host rule row that answered, and — when the file is under the ask — `rendition.below_density`.
+    When a size the source publishes answered nothing (`facts.absent`) and would have been chosen
+    for this ask, `rendition.fallback {from, to, status}` says which one fell out. One call, every
+    builder: the reasons cannot disagree with the choice they describe (ADR-0121 §4, D187).
     """
-    rule = rule_for(url)
-    have = (rendition.w_px, rendition.h_px)
-    return Reason(
-        kind="art",
-        code="art.rendition.below_density" if _short(rendition, need) else "art.rendition",
-        params={
-            "rule": rule.id if rule is not None else "stated",
-            "have": f"{have[0]}x{have[1]}",
-            "need": f"{need[0]}x{need[1]}",
-            "density": density,
-            "box": f"{rendition.box_px[0]}x{rendition.box_px[1]}",
-        },
-    )
+    rule = rule_for(picture.url)
+    have = (stated.w_px, stated.h_px)
+    out: list[Reason] = [
+        Reason(
+            kind="art",
+            code="art.rendition.below_density" if _short(stated, need) else "art.rendition",
+            params={
+                "rule": rule.id if rule is not None else "stated",
+                "have": f"{have[0]}x{have[1]}",
+                "need": f"{need[0]}x{need[1]}",
+                "density": density,
+                "box": f"{stated.box_px[0]}x{stated.box_px[1]}",
+            },
+        )
+    ]
+    fell_out = _fallback(picture, need)
+    if fell_out is not None:
+        out.append(
+            Reason(
+                kind="art",
+                code="art.rendition.fallback",
+                params={
+                    "from": _tail(fell_out.url),
+                    "to": _tail(picture.url),
+                    "status": "404",
+                    "need": f"{need[0]}x{need[1]}",
+                },
+            )
+        )
+    return tuple(out)
+
+
+def _fallback(picture: Picture, need: tuple[int, int]) -> PictureRendition | None:
+    """The smallest published size that answered nothing and would have held this ask, if any."""
+    held = [
+        one
+        for one in of(picture).absent
+        if one.content_px[0] >= need[0] and one.content_px[1] >= need[1]
+    ]
+    return min(held, key=lambda one: one.w_px * one.h_px) if held else None
+
+
+def _tail(url: str | None) -> str:
+    """The last path segment of an address, never a whole url (a log names no address)."""
+    return (url or "").rsplit("/", 1)[-1] or "none"
 
 
 def _short(rendition: PrintedRendition, need: tuple[int, int]) -> bool:
     """Whether the printed file is under the pixels the style's density asked for."""
-    content_w = (
-        round(rendition.w_px * (rendition.content_box[2] - rendition.content_box[0]))
-        if rendition.content_box
-        else rendition.w_px
-    )
-    content_h = (
-        round(rendition.h_px * (rendition.content_box[3] - rendition.content_box[1]))
-        if rendition.content_box
-        else rendition.h_px
-    )
+    if rendition.content_box is None:
+        content_w, content_h = rendition.w_px, rendition.h_px
+    else:
+        x0, y0, x1, y1 = rendition.content_box
+        content_w = round(rendition.w_px * (x1 - x0))
+        content_h = round(rendition.h_px * (y1 - y0))
     return content_w < need[0] or content_h < need[1]
 
 

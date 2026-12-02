@@ -424,6 +424,18 @@ class PictureFacts(CuratedModel):
             "one file and no size ladder."
         ),
     )
+    #: The sizes the source publishes but answered nothing for, as ingest measured them. They are
+    #: not offered (the page never prints a file that is not there) and they are kept so the plan
+    #: can state the fallback: `rendition.fallback {from, to, status}` (D187). Additive and
+    #: optional, so no `SCHEMA_VERSION` bump (ADR-0094 amendment 01's rule).
+    absent: tuple[PictureRendition, ...] = Field(
+        default_factory=tuple,
+        max_length=12,
+        description=(
+            "Sizes the source names but the file is gone (a header read stated no size). Kept "
+            "for the fallback reason; never printed."
+        ),
+    )
 
 
 def of(picture: Picture) -> PictureFacts:
@@ -598,6 +610,7 @@ def facts_for(
     unmeasured_reason: UnmeasuredReason | None = None,
     min_px: int = MIN_PICTURE_PX,
     renditions: tuple[PictureRendition, ...] = (),
+    absent: tuple[PictureRendition, ...] = (),
 ) -> PictureFacts:
     """State one `PictureFacts` from its parts; the measured first failure wins if unset.
 
@@ -624,6 +637,7 @@ def facts_for(
         palette=palette,
         colour=colour,
         renditions=renditions,
+        absent=absent,
         affordance=PictureAffordance(
             usable_work_art=found is None,
             refusal=found,

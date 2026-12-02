@@ -44,7 +44,7 @@ from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
-from .picture_width import need_px, negotiated, rendition_reason
+from .picture_width import need_px, negotiated, rendition_reasons
 from .pieces import item_words, length_label, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
@@ -551,14 +551,14 @@ def _picture_part(
         update={
             "reasons": (
                 *scale.reasons,
-                rendition_reason(
+                *rendition_reasons(
+                    picture,
                     PrintedRendition(
                         w_px=of(picture).capacity.px_w or 0,
                         h_px=of(picture).capacity.px_h or 0,
                         box_px=(w_px, h_px),
                         content_box=of(picture).capacity.frame,
                     ),
-                    picture.url,
                     need,
                     density,
                 ),

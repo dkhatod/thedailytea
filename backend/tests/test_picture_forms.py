@@ -152,3 +152,22 @@ def test_the_upgrade_reaches_the_video_adapter_as_a_16_by_9_still() -> None:
     assert picture.kind == "video still"
     assert (picture.url or "").endswith("maxresdefault.jpg")
     assert (picture.facts.capacity.px_w, picture.facts.capacity.px_h) == (1280, 720)
+
+
+async def test_a_form_that_answers_nothing_is_recorded_not_guessed() -> None:
+    """D187 (step 3): a published form whose read states no size is recorded absent.
+
+    The facts drop it (the page never prints a file that is not there) and keep it, so the plate
+    that falls back to a bigger size states `rendition.fallback {from, to, status}`.
+    """
+    answers = {
+        STILL.replace("mqdefault", "maxresdefault"): png(1280, 720),
+        STILL.replace("mqdefault", "sddefault"): None,
+    }
+
+    async def fetch(url: str) -> bytes | None:
+        return answers.get(url)
+
+    picture, _filled = await _sized({"url": STILL}, fetch, allowed=1)
+    assert picture["forms_absent"] == [STILL.replace("mqdefault", "sddefault")]
+    assert picture["best_form"]["url"] == STILL.replace("mqdefault", "maxresdefault")

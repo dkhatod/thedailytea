@@ -31,7 +31,7 @@ from app.curated.flow.picture_width import (
     negotiated,
     offered,
     rendition_of,
-    rendition_reason,
+    rendition_reasons,
     smallest_that_holds,
     stated_at,
 )
@@ -322,7 +322,7 @@ def test_a_host_below_the_density_states_the_shortfall() -> None:
     assert picked.url.endswith("/maxresdefault.jpg"), "the largest the host offers"
     stated = rendition_of(picked, (1000, 563))
     assert stated is not None
-    reason = rendition_reason(stated, picked.url, (2000, 1126), 2.0)
+    reason = rendition_reasons(picked, stated, (2000, 1126), 2.0)[0]
     assert reason.code == "art.rendition.below_density"
     assert reason.params["have"] == "1280x720"
     assert reason.params["need"] == "2000x1126"
@@ -330,4 +330,36 @@ def test_a_host_below_the_density_states_the_shortfall() -> None:
     # A file that does hold the ask states the plain choice, no shortfall.
     tight = rendition_of(smallest_that_holds(a_still(), (300, 169), density=2.0), (300, 169))
     assert tight is not None
-    assert rendition_reason(tight, "/x/hqdefault.jpg", (600, 338), 2.0).code == "art.rendition"
+    assert rendition_reasons(a_still(), tight, (300, 169), 2.0)[0].code == "art.rendition"
+
+
+def test_a_recorded_404_falls_back_to_the_next_size_and_states_it() -> None:
+    """Step 3 / D187: a form the host answered nothing for is not offered, and the why is stated.
+
+    The probe (`services/picture_sizes._larger_forms`) records the forms whose header read stated
+    no size in `image.forms_absent`; the facts drop them, so a 600 px box that would have taken
+    `sddefault` takes `maxresdefault` instead and the plan says which form fell out and why.
+    """
+    payload = {
+        "image": {
+            "url": "https://i2.ytimg.com/vi/abc/hqdefault.jpg",
+            "width": 480,
+            "height": 360,
+            "forms_absent": ["https://i2.ytimg.com/vi/abc/sddefault.jpg"],
+        }
+    }
+    picture = video_still(payload, {"id": "abc"})
+    assert picture is not None
+    offered_at = [one.url.rsplit("/", 1)[-1] for one in picture.facts.renditions]
+    assert "sddefault.jpg" not in offered_at, "a form that answered nothing is not offered"
+    assert picture.facts.absent, "the facts keep what fell out, so the page can say why"
+    picked = smallest_that_holds(picture, (600, 338), density=1.0)
+    assert picked.url.endswith("/maxresdefault.jpg"), "the next size that holds the box"
+    stated = rendition_of(picked, (600, 338))
+    assert stated is not None
+    reasons = rendition_reasons(picked, stated, (600, 338), 1.0)
+    fallback = [one for one in reasons if one.code == "art.rendition.fallback"]
+    assert fallback, f"a fallback states itself: {[one.code for one in reasons]}"
+    assert fallback[0].params["from"] == "sddefault.jpg"
+    assert fallback[0].params["to"] == "maxresdefault.jpg"
+    assert fallback[0].params["status"] == "404"

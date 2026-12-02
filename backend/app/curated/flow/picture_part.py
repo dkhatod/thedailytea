@@ -32,7 +32,7 @@ from .picture_width import (
     picture_scale,
     picture_width,
     rendition_of,
-    rendition_reason,
+    rendition_reasons,
     shrink_for,
     smallest_that_holds,
 )
@@ -103,9 +103,9 @@ def picture_part(
             update={
                 "reasons": (
                     *scale.reasons,
-                    rendition_reason(
+                    *rendition_reasons(
+                        picture,
                         stated,
-                        picture.url,
                         need_px((width, height), window, density),
                         density,
                     ),
