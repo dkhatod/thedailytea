@@ -171,7 +171,7 @@ def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
         "reason": {
             "kind": "composer",
             "code": "curated-failed",
-            "params": {"stage": "compose", "error": "page_unsettable"},
+            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
         }
     }
 

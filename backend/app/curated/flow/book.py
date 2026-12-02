@@ -48,6 +48,7 @@ from .ground import grounded, printed_paper
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .page_accent import accent_pages
+from .page_end import printed_cut_ends as printed_cut_ends
 from .page_names import (
     align_folios,
     section_label,
@@ -111,6 +112,13 @@ def compose(
             return paper
         return paper.model_copy(update={"findings": [*paper.findings, *reader(paper, frame)]})
 
+    # One blurb cache per request: the page end asks the same questions on every candidate of
+    # the scale walk and every settling re-compose, and the answers depend only on the items'
+    # own words (`page_end.MoreWords`). Nothing outlives this call.
+    more_words = page_end.MoreWords(
+        min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
+    )
+
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
 
@@ -141,6 +149,7 @@ def compose(
                 cut_ends=cut_ends,
                 candidate=chosen,
                 drawer=chosen.treatment("recipe"),
+                words=more_words,
             )
             return _with_axis_findings(paper, judge, frame)
 
@@ -189,6 +198,7 @@ def compose(
                 already_settled=already_settled,
                 cut_ends=caps,
                 candidate=Candidate({}, {}, {}, editorial, reasons=reasons),
+                words=more_words,
             )
             cost = _cost(composed, step, style, frame)
             if best is None or cost < best[0]:
@@ -249,17 +259,6 @@ def compose(
     )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     return printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
-
-
-def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
-    """The words one composed frame decided, per cut story: each body's printed end block.
-
-    The print frame composes first and states what every later frame lays out (ruling D134:
-    "the print frame decides the words; every later frame lays out the same words"). It is the
-    same number `PrintedBody.end_block` records, so the reader, the critic and the next frame
-    read one figure.
-    """
-    return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
 
 
 def _with_colophon(
@@ -337,6 +336,7 @@ def _compose_at(
     cut_ends: Mapping[str, int] | None = None,
     candidate: Candidate | None = None,
     drawer: str | None = None,
+    words: page_end.MoreWords | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -503,7 +503,7 @@ def _compose_at(
     composed = page_end.mark_cut_stories(composed, plan, style)
     # …and the hole below it takes the one offer that fits: today the 'From More' band (D172).
     composed = page_end.fill_last_page(
-        composed, plan, style, facts, tables, type_scale=frame.type_scale
+        composed, plan, style, facts, tables, type_scale=frame.type_scale, words=words
     )
     findings = [
         *(candidate.reasons if candidate is not None else ()),

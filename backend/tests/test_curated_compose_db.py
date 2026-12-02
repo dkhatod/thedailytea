@@ -11,6 +11,7 @@ a refusal fails the job with a structured reason instead of falling back to lega
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -130,7 +131,7 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
         u=user,
     )
     assert [plan["frame_id"] for plan in plans] == ["a4", "phone"]
-    assert [plan["schema_version"] for plan in plans] == [4, 4]
+    assert [plan["schema_version"] for plan in plans] == [int(SCHEMA_VERSION)] * 2
     a4 = plans[0]["page_plan"]
     assert a4["provenance"]["engine"] == "curated"
     assert edition["page_count"] == len(a4["pages"])
@@ -209,8 +210,13 @@ async def test_the_same_pool_edits_to_the_same_plan_and_draws_the_same_pages(
 
 
 def _without_edition(plan: dict) -> str:
-    """One page plan as bytes, with the edition id blanked: the only input two differ in."""
-    return json.dumps({**plan, "edition_id": ""}, sort_keys=True)
+    """One page plan as bytes, with the edition id blanked: the only input two differ in.
+
+    `critic.score_binding.binding` is a hash of that same edition id, so it is blanked too:
+    the paper is the claim, and the binding is the edition's witness, not a second paper.
+    """
+    text = json.dumps({**plan, "edition_id": ""}, sort_keys=True)
+    return re.sub(r'"binding": "[0-9a-f]+"', '"binding": ""', text)
 
 
 async def test_a_one_item_pool_composes(session: AsyncSession) -> None:

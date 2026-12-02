@@ -126,6 +126,9 @@ def _blank() -> bytes:
 class _AlwaysAdmits(SubjectBudget):
     """The budget, spent: this test measures placement, not an allowance."""
 
+    def __init__(self) -> None:
+        super().__init__(max_reads=0)
+
     def admit(self) -> bool:
         return True
 
