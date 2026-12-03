@@ -20,7 +20,9 @@ from .lines import (
     OversetError,
     break_lines,
     drawable,
+    fits_unbroken,
     glyph_reason,
+    widest_piece_px,
     width_px,
 )
 from .table import TABLES, Cut, MetricsError, load_cut
@@ -35,7 +37,9 @@ __all__ = [
     "OversetError",
     "break_lines",
     "drawable",
+    "fits_unbroken",
     "glyph_reason",
     "load_cut",
+    "widest_piece_px",
     "width_px",
 ]

@@ -184,6 +184,35 @@ def glyph_reason(missing: Counter[str]) -> Reason:
     )
 
 
+def widest_piece_px(text: str, cut: Cut, size_px: float, tracking_px: float = 0.0) -> float:
+    """The width of the widest unbreakable piece of `text`, as the reader draws it at this size.
+
+    A "piece" is what `break_lines` may not split: a word, with a dash or a hard hyphen kept on
+    the piece before it. This is the number that decides whether a measure can hold a line at
+    all — a 44 px head in a 141 px column has pieces wider than the column, so every line it
+    sets is a cut word.
+    """
+    return max(
+        (
+            width_px(piece, cut, size_px) + tracking_px * len(piece)
+            for piece, _spaced in _pieces(drawable(text, cut)[0])
+        ),
+        default=0.0,
+    )
+
+
+def fits_unbroken(
+    text: str, cut: Cut, size_px: float, measure_px: float, tracking_px: float = 0.0
+) -> bool:
+    """Whether every unbreakable piece of `text` fits `measure_px` at this size, whole.
+
+    The law this states: **a word is never cut.** When this is false the size is wrong for the
+    measure, and the caller steps it down (`fit.head_stepped`) or refuses the form
+    (`fit.word_too_wide`) rather than printing "Verstapp/en".
+    """
+    return widest_piece_px(text, cut, size_px, tracking_px) <= measure_px
+
+
 def break_lines(
     text: str,
     cut: Cut,

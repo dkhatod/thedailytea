@@ -69,7 +69,7 @@
     },
     "mixed": {
       "section_id": "mixed",
-      "card_block": "brief-row",
+      "card_block": "preview",
       "stream": true
     },
     "rundown": {
