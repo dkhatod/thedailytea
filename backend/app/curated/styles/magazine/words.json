@@ -840,6 +840,10 @@
     "layout.page_shared": {
       "says": "The page stood {slack_px} px empty, so {section} continues on it instead of opening a fresh sheet.",
       "control": "Design"
+    },
+    "layout.fill_needs_a_page": {
+      "says": "A {group} that would open a page does not print: it fills a page, it never makes one.",
+      "control": "Design"
     }
   },
   "options": [

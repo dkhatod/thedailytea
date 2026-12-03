@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 from app.curated.contracts.editorial import DeskPlan
 
@@ -86,26 +87,53 @@ def stage_exhibits(state: Built) -> None:
         if state.frame_id == "a4" and state.frame_id in preview.frames:
             # A preview never takes a story the paper already prints: the lead's body was
             # replaced by three cells of its own title, which is how a4 lost every main.
-            printed = PrintedIds.of_sections(state.sections, state.plan)
-            preview_ids = [
+            #
+            # **This desk's own sections are not "already printed"**: the plate takes its
+            # stories out of them a few lines below (`_without`), so asking them first answered
+            # "printed" for every item and the foot never got its grid (the art paper's p5, 45 %
+            # air, edition 21). A story another desk prints is a different question, and that is
+            # the one this asks.
+            printed = PrintedIds.of_sections(
+                [section for section in state.sections if section.desk_id != desk.desk_id],
+                state.plan,
+            )
+            pool = [
                 item_id
                 for item_id in _desk_order(state, desk)
                 if item_id not in exhibit.item_ids
                 and item_id in state.facts
                 and not printed.includes(item_id)
-            ][: preview.columns * preview.rows]
+            ]
+            preview_ids = pool[: preview.columns * preview.rows]
+            # **The grid asks the room**: a foot with two rows of room takes two rows of
+            # stories, not the one row the style's floor states. Each candidate is measured at
+            # the foot's own height, so the page closes on a grid that fits rather than on the
+            # air a fixed row count left.
+            top = height_of(head) + state.style.tokens.spacing_px[3]
+            room = _page_room(state) - top
+            best: tuple[list[str], Any] | None = None
+            for rows in range(preview.rows, preview.rows + 3):
+                ids = pool[: preview.columns * rows]
+                if not ids:
+                    break
+                candidate = preview_grid(
+                    state.style,
+                    state.cuts,
+                    state.facts,
+                    ids,
+                    [state.frame_width],
+                    grid=preview.model_copy(update={"rows": rows}),
+                    principal=exhibit.item_ids[0],
+                    type_scale=state.type_scale,
+                )
+                if candidate.height_px <= room:
+                    best = (ids, candidate)
+                    continue
+                break
+            if best is not None:
+                preview_ids, grid = best
         spare_ids: set[str] = set()
         if preview_ids:
-            grid = preview_grid(
-                state.style,
-                state.cuts,
-                state.facts,
-                preview_ids,
-                [state.frame_width],
-                grid=preview,
-                principal=exhibit.item_ids[0],
-                type_scale=state.type_scale,
-            )
             # The grid closes the foot only when it fits the page's own box: a head that
             # already reaches the foot leaves the stories to the desk flow, which pours
             # them on the next page (no ink past the folio, A1's own boundary).
@@ -193,10 +221,16 @@ def _renumber(state: Built) -> None:
 
 
 def _page_room(state: Built) -> int:
-    """The room a section head may use on its page: the frame's own box for a body page."""
+    """The room a section head may use on its page: the frame's own box for a body page.
+
+    `PageBox.bottom_px` is the foot's **coordinate**, not its inset, so the room is
+    `bottom - top`. The first version subtracted both from the frame's height and returned the
+    inset's own depth — 48 px — so every preview grid was refused as "would not fit" and every
+    short page kept its air (the art paper's p5, 45 %, edition 21).
+    """
     frame = next(one for one in state.style.frames if one.frame_id == state.frame_id)
     box = inset(state.style, frame, "body")
-    return frame.height_px - box.top_px - box.bottom_px
+    return max(box.bottom_px - box.top_px, 0)
 
 
 def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:

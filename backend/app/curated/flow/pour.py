@@ -231,6 +231,23 @@ class _Pour:
         fresh = self.page.y == self.top
         # §7.2: a head the section's own first item cannot stand under prints here and the stream
         # runs on without it; a fresh page would leave it the same room again (evidence/chrome4/).
+        if self.page.y <= self.top:
+            # **A pull quote is a fill, never a page.** The owner's rule (§13) is that a
+            # story's own words set large stand *beside* its body; a quote that would open a
+            # page stands alone on it, and the reader gets a page of air (the art paper's p5,
+            # edition 20: one 19-word quote and its tail at 74 % air). Its tail goes with it:
+            # the line that says where the rest continues is the body's last line, not a page.
+            dropped = [item for item in items if _fills_never_starts(item)]
+            if dropped:
+                items = [item for item in items if not _fills_never_starts(item)]
+                for item in dropped:
+                    self.page.fit.append(
+                        {
+                            "step": 5,
+                            "code": "layout.fill_needs_a_page",
+                            "params": {"group": str(item.group_id or "")[:12]},
+                        }
+                    )
         first = next((item for item in items if item.kind != "gap"), None)
         continued_head = (
             head_height > 0
@@ -691,6 +708,15 @@ class _Pour:
             row = _rundown_row_id(item)
             if row is not None and row not in self.page.rids:
                 self.page.rids.append(row)
+
+
+#: Items that may not open a page: the ones that fill a page the reading already made.
+FILL_ONLY_GROUPS = ("pull:", "tail")
+
+
+def _fills_never_starts(item: Item) -> bool:
+    """Whether this item fills a page rather than making one."""
+    return (item.group_id or "").startswith(FILL_ONLY_GROUPS)
 
 
 def pour(
