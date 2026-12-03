@@ -44,12 +44,10 @@ def _plans() -> list[tuple[str, dict]]:
     ]
 
 
-#: The one paper that still states a narrow cell, and the sentence the check would print. The
-#: art paper's colophon sets a 132 px cell with three lines: its own table is the last container
-#: without a floor. The demo paper is clean, which is the proof the rule bites where it should.
-KNOWN = {
-    "artpaper": "the colophon still sets a 132 px cell with three lines (3 Dec 2026)",
-}
+#: Papers that still state a narrow cell, with the sentence the check prints. Both papers are
+#: clean today: the colophon's last 132 px cell was the final container without a floor, and
+#: `flow.min_text_px` now keeps a row's words their measure. A regression names itself here.
+KNOWN: dict[str, str] = {}
 
 
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])

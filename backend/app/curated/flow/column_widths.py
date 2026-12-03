@@ -7,7 +7,7 @@ leave, a `fit` child states its own width, and a picture is drawn at its slot's 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -72,6 +72,61 @@ def widths_of(
             widths.append(rest)
         else:
             widths.append(share)
+    return _with_floor(style, primitive, widths, shares)
+
+
+#: The children of a row that read as a column of text: their measure is a reader's measure.
+READING_TYPES = ("text",)
+
+
+def _with_floor(
+    style: Style, primitive: StylePrimitive, widths: list[int], shares: Sequence[object]
+) -> list[int]:
+    """A row's fitted child may not starve its words: every text child keeps a floor.
+
+    A row states shares — `["fit", 0]` is a label and its sentence — and a long label takes its
+    own width first, leaving the sentence whatever remains. On the art paper's colophon that
+    remainder was 132 px, three lines of a sentence read as a column of its own (3 Dec 2026).
+    So the fitted child gives back what the floor needs, and the floor is the style's row
+    (`flow.min_text_px`) rather than a number in this module.
+    """
+    floor = int(style.labels.get("flow.min_text_px", "0") or 0)
+    if not floor or len(widths) < 2:
+        return widths
+    # Only a **flowing** child (`share == 0`) may be starved by a fit: a fixed column states its
+    # own width on purpose — the note's 20 px number column is a numeral, not a column of words.
+    starved = [
+        index
+        for index, (child, share, width) in enumerate(
+            zip(primitive.children, shares, widths, strict=True)
+        )
+        if share == 0 and child.type in READING_TYPES and 0 < width < floor
+    ]
+    for index in starved:
+        need = floor - widths[index]
+        # The room comes from the widest child that can spare it: a fitted label, a picture, or
+        # a fixed column with air above the floor. Nothing drops under its own floor to pay.
+        donors = sorted(
+            (
+                (other, width)
+                for other, width in enumerate(widths)
+                if other != index
+                and width - floor > 0
+                and not (
+                    primitive.children[other].type in READING_TYPES and widths[other] <= floor
+                )
+            ),
+            key=lambda row: -row[1],
+        )
+        for other, width in donors:
+            give = min(need, width - floor)
+            if give <= 0:
+                continue
+            widths[other] -= give
+            widths[index] += give
+            need -= give
+            if need <= 0:
+                break
     return widths
 
 

@@ -280,7 +280,8 @@
     "colophon.reason_name.legible.below_floor": "TYPE TOO FAINT",
     "suite.sub.min_px": "168",
     "suite.lead.min_px": "300",
-    "more.row.min_title_px": "170"
+    "more.row.min_title_px": "170",
+    "flow.min_text_px": "150"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -825,6 +826,10 @@
     },
     "more.figure_narrow": {
       "says": "The row keeps its words: a figure beside it would leave {title_px} px, under the {floor_px} px a title needs.",
+      "control": "Design"
+    },
+    "flow.child_at_floor": {
+      "says": "A row's fitted label gave back {given_px} px so its words keep {floor_px} px to read in.",
       "control": "Design"
     }
   },
