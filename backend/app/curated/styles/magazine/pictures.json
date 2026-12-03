@@ -92,6 +92,7 @@
   ],
   "figure": {
     "band_bonus": 0.12,
-    "hold_px": 400
+    "hold_px": 400,
+    "pops_rundown": true
   }
 }

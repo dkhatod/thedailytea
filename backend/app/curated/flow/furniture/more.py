@@ -20,6 +20,7 @@ from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed, keyed
 from ..more_entries import MoreEntries, MoreEntry
+from ..picture_moves import picture_treatment
 from .end import (
     END_FOOT_AIR_PX,
     END_MARK,
@@ -323,7 +324,15 @@ def _row(
         return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source)
     length = entry.length or Keyed(style.labels["more.no_length"])
     minutes = [number.value for number in entry.length.numbers if number.unit == "minutes"]
-    block = "more-row-thin" if thin else "more-row"
+    # **A figure pops in the rundown** (owner, 3 December 2026; `Style.figure.pops_rundown`).
+    # The back list is the paper's longest dwell and the place its best art used to lose to a
+    # hairline: an entry whose measured matte cuts one subject prints the figure beside its row.
+    # Everything else prints the rows it always printed, so a day with no figure reads the same.
+    pops = False
+    if not thin and style.figure.pops_rundown:
+        entry_facts = facts.get(entry.item_id)
+        pops = entry_facts is not None and picture_treatment(style, entry_facts)[0] != "column"
+    block = "more-row-figure" if pops else "more-row-thin" if thin else "more-row"
     if not thin and minutes:
         large = _px_label(style, "more.tier.large")
         mid = _px_label(style, "more.tier.mid")

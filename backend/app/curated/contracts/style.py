@@ -717,3 +717,11 @@ class FigureRules(CuratedModel):
 
     band_bonus: float = Field(default=0.12, ge=0.0, le=1.0)
     hold_px: int = Field(default=400, ge=1)
+    pops_rundown: bool = Field(
+        default=True,
+        description=(
+            "A figure prints beside its rundown row. The back list is the paper's longest dwell, "
+            "so the best art there earns its space; a day with no figure prints the rows as they "
+            "were, and a style that says no keeps every list plain."
+        ),
+    )

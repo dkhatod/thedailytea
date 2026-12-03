@@ -2266,7 +2266,7 @@
         {
           "type": "text",
           "style": "row-meta",
-          "text": "{desk.name} · {desk.empty}",
+          "text": "{desk.name} \u00b7 {desk.empty}",
           "glue": {
             "min_px": 6,
             "ideal_px": 6,
@@ -2409,7 +2409,7 @@
             {
               "type": "text",
               "style": "group",
-              "text": "{desk.name} · {desk.detail}"
+              "text": "{desk.name} \u00b7 {desk.detail}"
             },
             {
               "type": "rule",
@@ -5559,6 +5559,65 @@
                 "ideal_px": 10,
                 "max_px": 10
               }
+            }
+          ]
+        }
+      ]
+    },
+    "more-row-figure": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                "fit",
+                0,
+                52,
+                "fit"
+              ],
+              "gap_px": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "more-row-number",
+                  "text": "{more.row_number}"
+                },
+                {
+                  "type": "text",
+                  "style": "more-row-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "more-row-meta",
+                  "text": "{item.length}",
+                  "align": "right",
+                  "tone": "soft"
+                },
+                {
+                  "type": "picture",
+                  "tone": "soft",
+                  "scale_step": 0,
+                  "min_px": 56,
+                  "ideal_px": 74,
+                  "max_px": 92
+                }
+              ],
+              "align_items": "center"
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              },
+              "tone": "hair"
             }
           ]
         }
