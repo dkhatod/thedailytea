@@ -33,9 +33,9 @@ from app.services.connections import (
     complete_sign_in,
     disconnect,
     list_connections,
-    provider_apps,
     start_sign_in,
 )
+from app.services.instance_app import load as load_instance_app
 
 router = APIRouter(prefix="/v1", tags=["connections"], dependencies=[Depends(require_same_origin)])
 
@@ -92,10 +92,14 @@ def _out(connection: Connection) -> ConnectionOut:
     )
 
 
-def _app(provider: str, settings: Settings) -> ProviderApp:
-    """The instance's app at `provider`, or an error that says Connect is not offered."""
+async def _app(provider: str, session: AsyncSession, settings: Settings) -> ProviderApp:
+    """The instance's app at `provider`, or an error that says Connect is not offered.
+
+    Read from the database first and the environment second (ADR-0128), so a
+    rotation through the ops command takes effect without a restart.
+    """
     ensure_provider(provider)
-    app = provider_apps(settings).get(provider)
+    app = (await load_instance_app(session, settings)).apps().get(provider)
     if app is None:
         raise ProviderNotConfiguredError(f"{provider} is not set up on this instance")
     return app
@@ -104,11 +108,12 @@ def _app(provider: str, settings: Settings) -> ProviderApp:
 @router.get("/connections/providers", response_model=list[ProviderOut])
 async def get_providers(
     user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> list[ProviderOut]:
+    configured = (await load_instance_app(session, settings)).configured
     return [
-        ProviderOut(provider=name, configured=name == SPOTIFY and settings.spotify_configured)
-        for name in PROVIDERS
+        ProviderOut(provider=name, configured=name == SPOTIFY and configured) for name in PROVIDERS
     ]
 
 
@@ -132,7 +137,7 @@ async def post_start(
         session,
         user_id=user.id,
         provider=provider,
-        app=_app(provider, settings),
+        app=await _app(provider, session, settings),
         secrets_key=settings.secrets_key.get_secret_value(),
         return_to=body.return_to,
     )
@@ -154,7 +159,7 @@ async def post_callback(
             session,
             user_id=user.id,
             provider=provider,
-            app=_app(provider, settings),
+            app=await _app(provider, session, settings),
             secrets_key=settings.secrets_key.get_secret_value(),
             http=http,
             code=body.code,

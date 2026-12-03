@@ -843,6 +843,17 @@ CREATE TABLE edition_page_plans (
 ```
 
 ``` sql
+CREATE TABLE instance_secrets (
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_by UUID,
+    PRIMARY KEY (name),
+    CHECK ((length(payload) > 0))
+);
+```
+
+``` sql
 CREATE TABLE item_reads (
     user_id UUID NOT NULL,
     edition_id UUID NOT NULL,

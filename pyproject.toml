@@ -139,6 +139,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Tests may print, may use assert, and may use literal passwords as fixtures.
 "backend/tests/**" = ["S101", "S105", "S106", "T20"]
+# `app/ops.py` is the operator CLI: printing is its output channel, and its
+# string constants are field names ("client_secret"), not credentials.
+"backend/app/ops.py" = ["T20", "S105"]
 "scripts/tests/**" = ["S101", "S105", "S106", "T20"]
 # The variety pins are machine-rewritten one literal a line
 # (harness-local/agent-workflow/tools/repin_variety.py); hand-wrapping is

@@ -41,6 +41,13 @@ users ─┬─ sessions
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply
   first-start defaults.
+- `instance_secrets`: the instance's own credentials, encrypted with
+  `SECRETS_KEY` (ADR-0128). One row per named object (`connected_accounts`: the
+  Spotify app's client id and secret and the public address its sign-in returns
+  to). No `user_id`: it belongs to the instance, like `instance_settings`. The
+  stored row wins over the environment; the environment is the fallback.
+  `updated_by` is the operator account that last wrote it and becomes `NULL` when
+  that account is deleted.
 - `audit_log`: append-only record of admin actions (actor, action, target,
   time; no content). **Admin content reads through admin routes also write a
   row here.** The row outlives its actor: `actor_id` is nullable and becomes

@@ -3,6 +3,15 @@
 > Source of truth for: auth flow, roles, API conventions, endpoints, instance
 > configuration.
 
+## 0. Instance configuration
+
+Two homes, one rule: a credential the instance needs may be stored encrypted in
+`instance_secrets` (ADR-0128) or injected as an environment variable. The stored
+row wins; the environment is the fallback for deployments whose platform injects
+secrets at boot. A row that will not decrypt is an error, never a silent
+fallback. `SECRETS_KEY` is the exception — it is the key, so it lives only in the
+environment.
+
 ## 1. Auth
 
 - **Passwords:** Argon2id via a maintained library; minimum length 12, no

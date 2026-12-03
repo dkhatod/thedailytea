@@ -25,7 +25,6 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
 from app.core.connections import (
     REFRESH_MARGIN_SECONDS,
     SPOTIFY,
@@ -308,23 +307,6 @@ __all__ = [
     "list_connections",
     "start_sign_in",
 ]
-
-
-def provider_apps(settings: Settings) -> dict[str, ProviderApp]:
-    """The outside-account apps this instance has set up, by provider.
-
-    Empty when none is. The API's Connect routes and the worker's token step
-    both read their credentials from here, so they cannot disagree.
-    """
-    apps: dict[str, ProviderApp] = {}
-    if settings.spotify_configured:
-        secret = settings.spotify_client_secret
-        apps[SPOTIFY] = ProviderApp(
-            client_id=settings.spotify_client_id or "",
-            client_secret=secret.get_secret_value() if secret else "",
-            redirect_uri=settings.connection_redirect_uri(SPOTIFY),
-        )
-    return apps
 
 
 async def require_own_connection(

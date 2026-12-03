@@ -24,8 +24,8 @@ from app.core.connections import ProviderApp
 from app.db import Database
 from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
-from app.services.connections import provider_apps
 from app.services.ingest import IngestResult, run_ingest
+from app.services.instance_app import from_settings
 from app.services.plugins import record_loaded_plugins
 from app.services.sources import fetch_source_now
 from app.worker import work_tick
@@ -247,7 +247,9 @@ async def test_a_worker_fetch_signs_the_plugin_in_with_the_instances_app(
     would fail every real Spotify source while those tests stayed green.
     """
     _, user_id, connection_id, source_id = await connected_source(stack, users)
-    apps = provider_apps(app_settings(connections=True))  # as worker_main builds them
+    apps = from_settings(
+        app_settings(connections=True)
+    ).apps()  # the env form, as worker_main loads it
     assert "spotify" in apps
     await fetch_source_now(session, user_id=user_id, source_id=source_id, wait_s=0)
 

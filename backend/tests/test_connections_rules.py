@@ -22,6 +22,7 @@ from app.core.connections import (
     safe_return_to,
     spotify_authorize_url,
 )
+from app.services.instance_app import from_settings
 from tests.support import app_settings
 
 
@@ -113,27 +114,27 @@ def _settings(**over: object) -> Settings:
 
 
 def test_spotify_is_offered_only_when_the_app_and_our_address_are_all_set() -> None:
-    assert not _settings().spotify_configured
-    assert app_settings(connections=True).spotify_configured
+    """The rule lives on the object in force (ADR-0128), fed here from the environment."""
+    assert not from_settings(_settings()).configured
+    assert from_settings(app_settings(connections=True)).configured
     for missing in ("public_base_url", "spotify_client_id", "spotify_client_secret"):
-        assert (
-            not app_settings(connections=True).model_copy(update={missing: None}).spotify_configured
+        absent = app_settings(connections=True).model_copy(update={missing: None})
+        assert not from_settings(absent).configured
+    assert not from_settings(
+        _settings(
+            public_base_url="http://127.0.0.1:5173",
+            spotify_client_id="id",
+            spotify_client_secret=SecretStr(""),
         )
-    assert not _settings(
-        public_base_url="http://127.0.0.1:5173",
-        spotify_client_id="id",
-        spotify_client_secret=SecretStr(""),
-    ).spotify_configured
+    ).configured
 
 
 def test_the_redirect_address_is_our_address_plus_the_callback_path() -> None:
-    assert (
-        app_settings(connections=True).connection_redirect_uri("spotify")
-        == "http://127.0.0.1:5173/connect/spotify/callback"
-    )
+    env_app = from_settings(app_settings(connections=True))
+    assert env_app.redirect_uri("spotify") == "http://127.0.0.1:5173/connect/spotify/callback"
     settings = _settings(public_base_url="https://tea.example.com/")
     assert (
-        settings.connection_redirect_uri("spotify")
+        from_settings(settings).redirect_uri("spotify")
         == "https://tea.example.com/connect/spotify/callback"
     )
 
