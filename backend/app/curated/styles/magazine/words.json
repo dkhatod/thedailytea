@@ -27,9 +27,9 @@
     "continue.on": "Continued on page {n}",
     "continue.from": "Continued from page {n}",
     "rundown.continued": "The rundown, continued",
-    "labels.body_cut.tail": "Printed {printed} of {total} min \u00b7 continues in More",
-    "labels.body_cut.coda": "{source} \u00b7 {printed} of {total} min \u00b7 continues in More",
-    "labels.reading.also": "From More \u00b7 {count}",
+    "labels.body_cut.tail": "Printed {printed} of {total} min · continues in More",
+    "labels.body_cut.coda": "{source} · {printed} of {total} min · continues in More",
+    "labels.reading.also": "From More · {count}",
     "pairing.creator": "Also from {creator}",
     "pairing.kind_day": "Also out today",
     "setby.favourites": "Set by: your favourites",
@@ -47,7 +47,7 @@
     "numbers.shortest": "Shortest",
     "numbers.in_all": "In all",
     "sample": "sample",
-    "favourite.mark": "\u2726",
+    "favourite.mark": "✦",
     "picture.label": "{label}",
     "picture.kind": "{kind}",
     "paper.name": "The Daily Tea",
@@ -62,32 +62,32 @@
     "rundown.group.listen": "To listen",
     "rundown.group.ahead": "Coming up",
     "contents.index": "The rundown, {count} more items, page {page}",
-    "desk.line": "Desk {n} \u00b7 {format}",
+    "desk.line": "Desk {n} · {format}",
     "desk.format.briefing": "Briefing",
     "desk.format.agenda": "Agenda",
     "desk.format.watch_grid": "Watch grid",
     "desk.format.feature": "Feature",
     "desk.format.digest": "Digest",
-    "desk.detail.briefs": "{n} stories \u00b7 {minutes} min{in_more}",
-    "desk.detail.briefs.one": "{n} story \u00b7 {minutes} min{in_more}",
+    "desk.detail.briefs": "{n} stories · {minutes} min{in_more}",
+    "desk.detail.briefs.one": "{n} story · {minutes} min{in_more}",
     "desk.detail.events": "{n} events",
     "desk.detail.watch": "{n} to watch",
     "desk.detail.items": "{n} items",
-    "desk.detail.features": "{n} stories \u00b7 {minutes} min{in_more}",
-    "desk.detail.features.one": "{n} story \u00b7 {minutes} min{in_more}",
+    "desk.detail.features": "{n} stories · {minutes} min{in_more}",
+    "desk.detail.features.one": "{n} story · {minutes} min{in_more}",
     "desk.count": "{n}",
     "desk.empty.no_new_items": "Nothing new today.",
     "desk.empty.no_room": "No room in the sitting today.",
     "agenda.day": "{weekday} {day} {month}",
     "agenda.no_date": "No date",
-    "air.rows": "Between {before} and {after} \u00b7 one page of air",
+    "air.rows": "Between {before} and {after} · one page of air",
     "air.run": "A rest in {section}",
     "air.section": "the long reads",
-    "desk.in_more": " \u00b7 {n} in More",
+    "desk.in_more": " · {n} in More",
     "length.short": "{n} min",
     "more.no_length": "",
-    "more.colophon": "Kept when the desks ran out of room \u00b7 How this paper was made",
-    "more.grouped": "{source} \u00b7 {count} titles",
+    "more.colophon": "Kept when the desks ran out of room · How this paper was made",
+    "more.grouped": "{source} · {count} titles",
     "colophon.title": "How this paper was made",
     "colophon.continued": "How this paper was made, continued",
     "colophon.lead": "This paper was cut for the sitting you chose from the sources you keep. The editor chose what you can hold in your hand; the rest of the day was left out quietly, and the ledger says why.",
@@ -102,7 +102,7 @@
     "colophon.stat.pictures": "pictures on the pages, every one measured",
     "colophon.stat.pictures.unmeasured": "pictures, {measured} of them measured",
     "colophon.stat.more": "stories kept for More",
-    "colophon.stat.none": "\u2014",
+    "colophon.stat.none": "—",
     "colophon.chart.desks": "Pages by desk",
     "colophon.inks.headline": "{page} took the {colour} of its own photograph; the rest of the paper kept the house ink.",
     "colophon.inks.headline.none": "Every page looked for a colour in its own pictures and kept the house ink.",
@@ -115,10 +115,10 @@
     "colophon.owners": "Who decided what",
     "colophon.reading_time": "Printed reading time",
     "colophon.reading.under_minute": "under a minute",
-    "colophon.pages_items": "Pages \u00b7 items printed",
-    "colophon.desks_sources": "Desks \u00b7 sources heard",
+    "colophon.pages_items": "Pages · items printed",
+    "colophon.desks_sources": "Desks · sources heard",
     "colophon.sitting": "Sitting",
-    "colophon.reading": "Reading \u00b7 articles",
+    "colophon.reading": "Reading · articles",
     "colophon.you_follow": "You follow",
     "colophon.follow.none": "none",
     "colophon.follow.one": "one series",
@@ -126,7 +126,7 @@
     "colophon.minutes_note": "Minutes are the words this paper prints, not the source's own estimate.",
     "colophon.memory_note": "Memory only takes away. No story is ranked by what you clicked.",
     "colophon.quiet": "Items neither on a front nor in More were left out quietly. The paper prints no count of them; their reasons are recorded here as rules.",
-    "colophon.back": "\u2190 Back to More \u00b7 p. {n}",
+    "colophon.back": "← Back to More · p. {n}",
     "colophon.owner.facts": "measured and quoted the sources; chose nothing",
     "colophon.owner.editor": "one ordered set, one reason for each choice",
     "colophon.owner.art direction": "one move for this day's shape",
@@ -144,29 +144,29 @@
     "colophon.reason_name.more.length_unstated": "LENGTH UNSTATED",
     "colophon.reason_name.more.length_unprintable": "LENGTH UNPRINTABLE",
     "colophon.reason_name.more.grouped_source": "GROUPED SOURCE",
-    "colophon.reason.favourite": "{n} stories \u00b7 the editor followed what you marked.",
-    "colophon.reason.favourite.one": "one story \u00b7 the editor followed what you marked.",
-    "colophon.reason.continuity": "{n} stories \u00b7 they continue a series you follow.",
-    "colophon.reason.continuity.one": "one story \u00b7 it continues a series you follow.",
-    "colophon.reason.rarity": "{n} stories \u00b7 their sources publish rarely.",
-    "colophon.reason.rarity.one": "one story \u00b7 its source publishes rarely.",
-    "colophon.reason.freshness": "{n} stories \u00b7 they were new when the paper was cut.",
-    "colophon.reason.freshness.one": "one story \u00b7 it was new when the paper was cut.",
-    "colophon.reason.fit": "{n} stories \u00b7 they fit the sitting.",
-    "colophon.reason.fit.one": "one story \u00b7 it fits the sitting.",
-    "colophon.reason.duplicate": "{n} stories \u00b7 each printed once.",
-    "colophon.reason.duplicate.one": "one story \u00b7 it printed once.",
-    "colophon.reason.more.to_more": "{n} stories \u00b7 the editor kept them for More.",
-    "colophon.reason.more.to_more.one": "one story \u00b7 the editor kept it for More.",
-    "colophon.reason.more.length_unstated": "{n} stories \u00b7 their sources stated no length.",
-    "colophon.reason.more.length_unstated.one": "one story \u00b7 its source stated no length.",
-    "colophon.reason.more.length_unprintable": "{n} stories \u00b7 their stated length was too short to print.",
-    "colophon.reason.more.length_unprintable.one": "one story \u00b7 its stated length was too short to print.",
-    "colophon.reason.more.grouped_source": "{n} stories \u00b7 one keyed line stands for their source.",
-    "colophon.reason.more.grouped_source.one": "one story \u00b7 one keyed line stands for its source.",
+    "colophon.reason.favourite": "{n} stories · the editor followed what you marked.",
+    "colophon.reason.favourite.one": "one story · the editor followed what you marked.",
+    "colophon.reason.continuity": "{n} stories · they continue a series you follow.",
+    "colophon.reason.continuity.one": "one story · it continues a series you follow.",
+    "colophon.reason.rarity": "{n} stories · their sources publish rarely.",
+    "colophon.reason.rarity.one": "one story · its source publishes rarely.",
+    "colophon.reason.freshness": "{n} stories · they were new when the paper was cut.",
+    "colophon.reason.freshness.one": "one story · it was new when the paper was cut.",
+    "colophon.reason.fit": "{n} stories · they fit the sitting.",
+    "colophon.reason.fit.one": "one story · it fits the sitting.",
+    "colophon.reason.duplicate": "{n} stories · each printed once.",
+    "colophon.reason.duplicate.one": "one story · it printed once.",
+    "colophon.reason.more.to_more": "{n} stories · the editor kept them for More.",
+    "colophon.reason.more.to_more.one": "one story · the editor kept it for More.",
+    "colophon.reason.more.length_unstated": "{n} stories · their sources stated no length.",
+    "colophon.reason.more.length_unstated.one": "one story · its source stated no length.",
+    "colophon.reason.more.length_unprintable": "{n} stories · their stated length was too short to print.",
+    "colophon.reason.more.length_unprintable.one": "one story · its stated length was too short to print.",
+    "colophon.reason.more.grouped_source": "{n} stories · one keyed line stands for their source.",
+    "colophon.reason.more.grouped_source.one": "one story · one keyed line stands for its source.",
     "colophon.reason_name.desk.stated": "READER'S DESK",
-    "colophon.reason.desk.stated": "{n} stories \u00b7 their desk was set in your paper's settings.",
-    "colophon.reason.desk.stated.one": "one story \u00b7 its desk was set in your paper's settings.",
+    "colophon.reason.desk.stated": "{n} stories · their desk was set in your paper's settings.",
+    "colophon.reason.desk.stated.one": "one story · its desk was set in your paper's settings.",
     "suite.kicker.creator": "{n} from {creator}",
     "suite.kicker.series": "{n} from {series}",
     "suite.lead.share": "0.6",
@@ -213,12 +213,12 @@
     "form.commerce": "Deals",
     "inside.elsewhere": "Elsewhere in the paper",
     "watch.episode.one": "Ep {episode:02d}",
-    "watch.episode.range": "Ep {first:02d}\u2013{last:02d}",
-    "watch.when": "{weekday} {day:02d} {month} \u00b7 {hour:02d}:{minute:02d}",
-    "watch.meta.join": " \u00b7 ",
+    "watch.episode.range": "Ep {first:02d}–{last:02d}",
+    "watch.when": "{weekday} {day:02d} {month} · {hour:02d}:{minute:02d}",
+    "watch.meta.join": " · ",
     "watch.nested": "+ Shorts: Ep {episode:02d}",
-    "more.batch": "{series} \u00b7 Ep {first}\u2013{last}",
-    "more.duplicate": "{title} \u00d7{count}",
+    "more.batch": "{series} · Ep {first}–{last}",
+    "more.duplicate": "{title} ×{count}",
     "more.monument.unit": "min",
     "more.figure.words": "{items} from {sources} and {desks}, kept for the last cup.",
     "more.row_number": "{n:02d}",
@@ -234,46 +234,46 @@
     "more.thin.note_gap_px": "80",
     "more.monument.words": "minutes kept for later",
     "more.note.spilled_by_desk": "Kept when a desk ran out of room.",
-    "more.note.cut": "A story this paper began \u00b7 continues in Reader.",
+    "more.note.cut": "A story this paper began · continues in Reader.",
     "more.note.capped_by_front": "Kept when the front ran out of room.",
     "more.note.held_by_fitter": "Kept when the page ran out of room.",
     "more.continuation.lead_max_px": "150",
     "more.head.lead_px": "6",
     "more.head.above_px": "24",
-    "cover.kicker": "Lead \u00b7 {desk} \u00b7 {page}",
-    "cover.name.quiet": "Cover \u00b7 quiet",
-    "cover.name.briefing": "Cover \u00b7 briefing",
-    "cover.name.sections": "Cover \u00b7 sections",
-    "cover.name.video-lead": "Cover \u00b7 video lead",
-    "cover.name.picture-lead": "Cover \u00b7 picture lead",
-    "cover.name.type-only": "Cover \u00b7 type only",
-    "cover.name.rundown": "Cover \u00b7 rundown",
-    "watch.desk": "Watching \u00b7 Anime \u00b7 {shows} {show_word} \u00b7 {episodes} {episode_word}",
-    "watch.desk.continued": "Watching \u00b7 Anime \u00b7 continued",
+    "cover.kicker": "Lead · {desk} · {page}",
+    "cover.name.quiet": "Cover · quiet",
+    "cover.name.briefing": "Cover · briefing",
+    "cover.name.sections": "Cover · sections",
+    "cover.name.video-lead": "Cover · video lead",
+    "cover.name.picture-lead": "Cover · picture lead",
+    "cover.name.type-only": "Cover · type only",
+    "cover.name.rundown": "Cover · rundown",
+    "watch.desk": "Watching · Anime · {shows} {show_word} · {episodes} {episode_word}",
+    "watch.desk.continued": "Watching · Anime · continued",
     "watch.desk.show.one": "show",
     "watch.desk.show.many": "shows",
     "watch.desk.episode.one": "episode",
     "watch.desk.episode.many": "episodes",
-    "continuation.head": "Also airing \u00b7 {count} to watch",
+    "continuation.head": "Also airing · {count} to watch",
     "continuation.number": "{number:02d}",
     "continuation.minutes": "{minutes} min",
     "continuation.episode": "Ep {episode:02d}",
-    "sheet.kicker": "The proof sheet \u00b7 {count} more to watch",
+    "sheet.kicker": "The proof sheet · {count} more to watch",
     "sheet.tape.hours": "{hours} h {minutes} min of tape",
     "sheet.tape.minutes": "{minutes} min of tape",
     "sheet.edge": "{number}  {channel}  {time}",
     "sheet.select": "SELECT",
     "watch.credit.art": "Art: AniList covers and banners",
     "credit.aggregator_sources": "hnrss,reddit",
-    "watch.running_head": "The Daily Tea \u00b7 Watching \u00b7 continued",
-    "colophon.reason.fitted.ellipsis": "{n} stories \u00b7 a title was stopped with an ellipsis instead of fitting.",
-    "colophon.reason.fitted.ellipsis.one": "one story \u00b7 a title was stopped with an ellipsis instead of fitting.",
-    "colophon.reason.stills.subject_cut": "{n} stories \u00b7 a still's crop left out part of its subject.",
-    "colophon.reason.stills.subject_cut.one": "one story \u00b7 a still's crop left out part of its subject.",
-    "colophon.reason.hidden.over_subject": "{n} stories \u00b7 type covered part of the measured subject.",
-    "colophon.reason.hidden.over_subject.one": "one story \u00b7 type covered part of the measured subject.",
-    "colophon.reason.legible.below_floor": "{n} stories \u00b7 their type fell below the readable floor on the art under it.",
-    "colophon.reason.legible.below_floor.one": "one story \u00b7 its type fell below the readable floor on the art under it.",
+    "watch.running_head": "The Daily Tea · Watching · continued",
+    "colophon.reason.fitted.ellipsis": "{n} stories · a title was stopped with an ellipsis instead of fitting.",
+    "colophon.reason.fitted.ellipsis.one": "one story · a title was stopped with an ellipsis instead of fitting.",
+    "colophon.reason.stills.subject_cut": "{n} stories · a still's crop left out part of its subject.",
+    "colophon.reason.stills.subject_cut.one": "one story · a still's crop left out part of its subject.",
+    "colophon.reason.hidden.over_subject": "{n} stories · type covered part of the measured subject.",
+    "colophon.reason.hidden.over_subject.one": "one story · type covered part of the measured subject.",
+    "colophon.reason.legible.below_floor": "{n} stories · their type fell below the readable floor on the art under it.",
+    "colophon.reason.legible.below_floor.one": "one story · its type fell below the readable floor on the art under it.",
     "colophon.reason_name.fitted.ellipsis": "TITLES CUT",
     "colophon.reason_name.stills.subject_cut": "CROPPED STILLS",
     "colophon.reason_name.hidden.over_subject": "TYPE OVER THE FIGURE",
@@ -681,15 +681,15 @@
       "control": "Candidate check: no style row gates it."
     },
     "fit.picture_upscale": {
-      "says": "This {role} picture claims {factor}\u00d7 its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}\u00d7.",
+      "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
       "control": "Design"
     },
     "fit.picture_upscale_unstated": {
-      "says": "This sharp picture scales to {factor}\u00d7 and states no bounded-upscale reason.",
+      "says": "This sharp picture scales to {factor}× and states no bounded-upscale reason.",
       "control": "Design"
     },
     "picture.upscaled_bounded": {
-      "says": "This sharp picture is drawn at {factor}\u00d7, inside the 1.25\u00d7 upscale bound.",
+      "says": "This sharp picture is drawn at {factor}×, inside the 1.25× upscale bound.",
       "control": "Design"
     },
     "picture.atmosphere": {
@@ -697,7 +697,7 @@
       "control": "Design"
     },
     "composition.unaffordable": {
-      "says": "The box is {w_px}\u00d7{h_px}, under this form's {floor_w}\u00d7{floor_h} px picture floor.",
+      "says": "The box is {w_px}×{h_px}, under this form's {floor_w}×{floor_h} px picture floor.",
       "control": "Design"
     },
     "night.no_usable_hue": {
@@ -705,7 +705,7 @@
       "control": "Design"
     },
     "fit.picture_ground_untreated": {
-      "says": "This ground picture claims {factor}\u00d7 its {native_px} pixels without a named treatment; the limit is {limit}\u00d7.",
+      "says": "This ground picture claims {factor}× its {native_px} pixels without a named treatment; the limit is {limit}×.",
       "control": "Design"
     },
     "route.candidate": {
@@ -726,23 +726,23 @@
     },
     "ghost.moved": {
       "says": "The page's furniture stands {observed} where the paper's own hand puts it at {expected}.",
-      "control": "The running head and the folio stand in one place on every page (art-direction \u00a71)."
+      "control": "The running head and the folio stand in one place on every page (art-direction §1)."
     },
     "ghost.face_changed": {
       "says": "{piece} is set in {observed} here and in {expected} on the paper's other pages.",
-      "control": "faces.roles.house.furniture sets the paper's own marks (art-direction \u00a71)."
+      "control": "faces.roles.house.furniture sets the paper's own marks (art-direction §1)."
     },
     "ghost.absent": {
       "says": "{count} page(s) print no running head, so the reader has to remember which movement they are in.",
-      "control": "Each movement opens on its flag and prints a thin running head after (art-direction \u00a74)."
+      "control": "Each movement opens on its flag and prints a thin running head after (art-direction §4)."
     },
     "ghost.hand_changed": {
       "says": "The paper's own marks print in {observed}; the house hand's furniture face is {expected}.",
-      "control": "faces.roles.house.furniture is the paper's own hand (art-direction \u00a71, \u00a78)."
+      "control": "faces.roles.house.furniture is the paper's own hand (art-direction §1, §8)."
     },
     "lineage.untraceable": {
       "says": "The page prints {colour} in {field}, a colour that traces to no picture on the page and no house token.",
-      "control": "Every colour traces to a picture's palette or a section or house token (art-direction \u00a72)."
+      "control": "Every colour traces to a picture's palette or a section or house token (art-direction §2)."
     },
     "lineage.unmeasured": {
       "says": "{pages} page(s) state a palette this judge cannot trace, because their pictures carry no measured palette.",
@@ -750,7 +750,7 @@
     },
     "legible.below_floor": {
       "says": "{role} reaches {ratio}:1 on the ground under it; the floor is {floor}:1 at {size_px} px.",
-      "control": "Body type clears 4.5:1 and display type 3:1 on the measured ground (art-direction \u00a72, \u00a78)."
+      "control": "Body type clears 4.5:1 and display type 3:1 on the measured ground (art-direction §2, §8)."
     },
     "legible.unmeasured": {
       "says": "{runs} run(s) on art sit on a picture with no measured cells, so this judge could not read them.",
@@ -758,43 +758,43 @@
     },
     "ma.unplanned": {
       "says": "One empty region takes {share} of the page and no shape declared it as air.",
-      "control": "Air is designed or it is waste (art-direction \u00a76, design \u00a713)."
+      "control": "Air is designed or it is waste (art-direction §6, design §13)."
     },
     "numeral.over_ration": {
       "says": "{count} numerals print on one spread, where the paper sets at most {allowed}.",
-      "control": "The numeral is the paper's signature, one a spread (art-direction \u00a73)."
+      "control": "The numeral is the paper's signature, one a spread (art-direction §3)."
     },
     "numeral.unstated": {
       "says": "A numeral prints with no fact it counts.",
-      "control": "Each numeral states the number it counts (art-direction \u00a73)."
+      "control": "Each numeral states the number it counts (art-direction §3)."
     },
     "native.over_ration": {
       "says": "{count} native titles print on one page, where the paper sets at most {allowed}.",
-      "control": "One native title per page is a signature, like the numeral (art-direction \u00a78)."
+      "control": "One native title per page is a signature, like the numeral (art-direction §8)."
     },
     "dominant.split": {
-      "says": "The page's two largest pieces stand at {largest} and {next_largest} px\u00b2, so no piece is the entry point.",
-      "control": "One dominant per spread, at {wanted} times the next piece (art-direction \u00a76)."
+      "says": "The page's two largest pieces stand at {largest} and {next_largest} px², so no piece is the entry point.",
+      "control": "One dominant per spread, at {wanted} times the next piece (art-direction §6)."
     },
     "fitted.ellipsis": {
       "says": "A title is stopped with an ellipsis instead of fitting its cell.",
-      "control": "A title fits by size, by wrapping or by the cell's weight, and never ends in an ellipsis (art-direction \u00a78)."
+      "control": "A title fits by size, by wrapping or by the cell's weight, and never ends in an ellipsis (art-direction §8)."
     },
     "hidden.over_subject": {
       "says": "{role} covers {share} of the measured subject, which the page does not draw in front.",
-      "control": "Nothing hides the subject (art-direction \u00a75, \u00a78)."
+      "control": "Nothing hides the subject (art-direction §5, §8)."
     },
     "stills.subject_cut": {
       "says": "The crop leaves out {cut} of the measured subject.",
-      "control": "A still shows its subject whole, unless the box is wider than the art (art-direction \u00a75)."
+      "control": "A still shows its subject whole, unless the box is wider than the art (art-direction §5)."
     },
     "movements.stock_breaks": {
       "says": "A page of the {flag} movement prints on {observed}, where the movement's ground is {expected}.",
-      "control": "A dark-stock run is one movement and does not interleave with paper pages (art-direction \u00a74)."
+      "control": "A dark-stock run is one movement and does not interleave with paper pages (art-direction §4)."
     },
     "movements.interrupted": {
       "says": "Another movement's page stands inside the {flag} movement.",
-      "control": "A dark-stock run is one movement (art-direction \u00a74)."
+      "control": "A dark-stock run is one movement (art-direction §4)."
     },
     "desk.listing": {
       "says": "The next {days} days hold {printed} of the {claimed} dates this desk states, each under its own day.",
@@ -815,6 +815,10 @@
     "picture.on_paper": {
       "says": "The picture prints as {treatment}: its measured matte holds the figure.",
       "control": "Art"
+    },
+    "editor.repeat_history": {
+      "says": "A story the paper featured before prints again, because today's fresh material ran out.",
+      "control": "Editor"
     }
   },
   "options": [

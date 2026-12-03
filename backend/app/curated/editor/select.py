@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.body_cut import CutRule
@@ -66,18 +67,27 @@ def _quota(edition: Edition, base: int) -> int:
     return base
 
 
-def eligible(item: ItemFacts, edition: Edition) -> bool:
+def eligible(item: ItemFacts, edition: Edition, *, ignore_history: bool = False) -> bool:
     """Whether the paper may feature this item today at all.
 
     Today's items may be featured. An older one is a carry-over, and the owner
     allows it once: within `CARRY_OVER_DAYS`, never featured, never opened. An item
     with no date is taken as today's: the pool is the day's material.
+
+    `ignore_history` is the last rung of the feature ladder, and it exists because history
+    can eat a whole paper: a reader who composed ten times in a day, or a pool that has been
+    featured for a week, leaves nothing the paper "may" feature, and the edition then printed
+    one strip and no body at all (edition 49, 3 Dec 2026: 106 of 185 items already featured,
+    `features: 0`). A repeated story with a stated reason is a better paper than no reading,
+    so the caller may admit the day's best article and name the repeat.
     """
     age = age_days(item, edition.date)
     if age is None or age <= 0:
         return True
     if age > CARRY_OVER_DAYS:
         return False
+    if ignore_history:
+        return True
     return (
         item.item_id not in edition.history.featured and item.item_id not in edition.history.opened
     )
@@ -124,53 +134,72 @@ def select(
     """
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     sitting = SITTING_MINUTES[edition.preset.time] if budget is None else budget
-    candidates = [
-        item
-        for item in edition.pool
-        if eligibility_of(item, eligibility).eligible  # a style row or form may refuse
-        and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
-        and eligible(item, edition)
-        and can_feature(item, cut_rule)
-        and may_feature(item, edition)
-        and (edition.source_desks is None or item.text_extent != "excerpt")
-    ]
-    chosen: list[Placement] = []
-    carried = dict(penalties or {})
-    remaining = sitting
-    readings, notices = 0, 0
-    while candidates:
-        best = _best(
-            candidates,
-            edition,
-            remaining,
-            carried,
-            readings=readings,
-            notices=notices,
-            coverage=coverage,
-            cadence=table,
-            bids=bids,
-            cut_rule=cut_rule,
-            words_per_minute=words_per_minute,
-        )
-        if best is None:
-            break
-        item, net, weight, reasons = best
-        mode = mode_of(item, edition.preset, remaining_minutes=remaining)
-        chosen.append(
-            Placement(item=item, mode=mode, weight=weight, net_weight=net, reasons=tuple(reasons))
-        )
-        if mode == "notice":
-            notices += 1
-        else:
-            readings += 1
-            remaining -= read_cost(
-                item,
-                mode,
-                cut=printed_cut(item, mode, cut_rule, words_per_minute),
+
+    def fill(*, ignore_history: bool) -> list[Placement]:
+        """The sitting's picks, from a pool the history may or may not have shut out."""
+        candidates = [
+            item
+            for item in edition.pool
+            if eligibility_of(item, eligibility).eligible  # a style row or form may refuse
+            and form_of(item) != "commerce"  # a deals post is never a feature, never a lead
+            and eligible(item, edition, ignore_history=ignore_history)
+            and can_feature(item, cut_rule)
+            and may_feature(item, edition)
+            and (edition.source_desks is None or item.text_extent != "excerpt")
+        ]
+        picks: list[Placement] = []
+        carried = dict(penalties or {})
+        remaining = sitting
+        readings, notices = 0, 0
+        while candidates:
+            best = _best(
+                candidates,
+                edition,
+                remaining,
+                carried,
+                readings=readings,
+                notices=notices,
+                coverage=coverage,
+                cadence=table,
+                bids=bids,
+                cut_rule=cut_rule,
                 words_per_minute=words_per_minute,
             )
-        candidates = [c for c in candidates if c.item_id != item.item_id]
-        _lower_scores(candidates, item, carried)
+            if best is None:
+                break
+            item, net, weight, reasons = best
+            mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+            picks.append(
+                Placement(
+                    item=item,
+                    mode=mode,
+                    weight=weight,
+                    net_weight=net,
+                    reasons=tuple(reasons),
+                )
+            )
+            if mode == "notice":
+                notices += 1
+            else:
+                readings += 1
+                remaining -= read_cost(
+                    item,
+                    mode,
+                    cut=printed_cut(item, mode, cut_rule, words_per_minute),
+                    words_per_minute=words_per_minute,
+                )
+            candidates = [c for c in candidates if c.item_id != item.item_id]
+            _lower_scores(candidates, item, carried)
+        return picks
+
+    chosen = fill(ignore_history=False)
+    if not chosen and fallback:
+        # **History may not print an empty paper.** A pool whose items were all featured already
+        # leaves the selector with nothing it "may" feature, and edition 49 then printed one
+        # strip with no body at all (3 Dec 2026: 106 of 185 items featured, `features: 0`). The
+        # repeat rung fills the same sitting from the same pool, and every pick states the
+        # repeat, so the reader gets reading and the colophon can explain what came back.
+        chosen = [_repeat(placement, edition) for placement in fill(ignore_history=True)]
     if not chosen and fallback:
         chosen = _one_brief(
             edition,
@@ -181,7 +210,41 @@ def select(
             bids=bids,
             eligibility=eligibility,
         )
+    if not chosen and fallback:
+        # **History may not print an empty paper.** A pool whose items were all featured
+        # already leaves the paper one strip and no body; the repeat rung admits the day's
+        # best printable article and says so, so the reader gets reading and the colophon can
+        # explain why a story came back (edition 49, 3 Dec 2026).
+        chosen = _one_brief(
+            edition,
+            sitting,
+            coverage=coverage,
+            cadence=table,
+            cut_rule=cut_rule,
+            bids=bids,
+            eligibility=eligibility,
+            ignore_history=True,
+        )
     return chosen
+
+
+def _repeat(placement: Placement, edition: Edition) -> Placement:
+    """One pick of the repeat rung, with the decision it rests on stated as a reason.
+
+    A repeated story is the reader's to see: the record names the item, how much history shut
+    the fresh material out, and the size of the pool it was shut out of.
+    """
+    repeat = Reason(
+        kind="editor",
+        code="editor.repeat_history",
+        params={
+            "item": placement.item.item_id,
+            "featured": len(edition.history.featured),
+            "opened": len(edition.history.opened),
+            "pool": len(edition.pool),
+        },
+    )
+    return replace(placement, reasons=(*placement.reasons, repeat))
 
 
 def _one_brief(
@@ -194,6 +257,7 @@ def _one_brief(
     bids: Sequence[BidTerm],
     eligibility: EligibilityRules | None = None,
     words_per_minute: int = 238,
+    ignore_history: bool = False,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 
@@ -209,7 +273,7 @@ def _one_brief(
         for item in edition.pool
         if eligibility_of(item, eligibility).eligible  # the same rule holds on fallback
         and form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
-        and eligible(item, edition)
+        and eligible(item, edition, ignore_history=ignore_history)
         and may_print(item)
         and may_feature(item, edition)
         and can_trust_length(item)
@@ -243,6 +307,22 @@ def _one_brief(
         scored, key=lambda row: (row[0], row[1], row[2], row[3].item_id)
     )
     mode = mode_of(item, edition.preset, remaining_minutes=sitting)
+    if ignore_history:
+        # The rung states itself, because a repeated story is a decision the reader is owed:
+        # `{kind, code, params}` naming the history that shut the day's fresh material out.
+        reasons = [
+            *reasons,
+            Reason(
+                kind="editor",
+                code="editor.repeat_history",
+                params={
+                    "item": item.item_id,
+                    "featured": len(edition.history.featured),
+                    "opened": len(edition.history.opened),
+                    "pool": len(edition.pool),
+                },
+            ),
+        ]
     if (
         edition.source_desks is not None
         and read_cost(
