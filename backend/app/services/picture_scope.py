@@ -26,7 +26,13 @@ from typing import Any
 
 from app.curated.contracts.renditions import exact_sized, forms_for
 
-_WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])[?&,](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])")
+#: A host's width directive, in either of the two shapes we see in the wild: a query parameter
+#: (`?w=1200`, `,w_728`) and a path segment (`/w_728,` — substackcdn's form, which the query regex
+#: alone missed, so the page asked for a size the route could not prove and printed a dashed
+#: `NO PICTURE` on a picture it was serving correctly).
+_WIDTH_DIRECTIVE = re.compile(
+    r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])"
+)
 
 
 def width_in(url: str) -> int | None:
