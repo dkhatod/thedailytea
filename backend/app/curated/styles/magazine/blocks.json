@@ -987,13 +987,13 @@
               "children": [
                 {
                   "type": "picture",
-                  "min_px": 104,
-                  "ideal_px": 104,
-                  "max_px": 130
+                  "min_px": 220,
+                  "ideal_px": 306,
+                  "max_px": 646
                 },
                 {
                   "type": "text",
-                  "style": "band-title",
+                  "style": "band-lead-title",
                   "text": "{item.title}"
                 },
                 {
@@ -1870,7 +1870,7 @@
             },
             {
               "type": "text",
-              "style": "band-title",
+              "style": "band-lead-title",
               "text": "{item.title}",
               "glue": {
                 "min_px": 12,
@@ -2378,7 +2378,7 @@
             },
             {
               "type": "text",
-              "style": "band-title",
+              "style": "band-lead-title",
               "text": "{item.title}",
               "glue": {
                 "min_px": 4,
@@ -2442,7 +2442,7 @@
             },
             {
               "type": "text",
-              "style": "band-title",
+              "style": "band-lead-title",
               "text": "{item.title}",
               "glue": {
                 "min_px": 10,
@@ -2948,7 +2948,7 @@
           "children": [
             {
               "type": "text",
-              "style": "band-title",
+              "style": "band-lead-title",
               "text": "{item.title}"
             },
             {
@@ -3158,7 +3158,7 @@
             },
             {
               "type": "text",
-              "style": "band-title",
+              "style": "band-lead-title",
               "text": "{item.title}",
               "glue": {
                 "min_px": 8,
