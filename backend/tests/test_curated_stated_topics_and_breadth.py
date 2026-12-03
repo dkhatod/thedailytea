@@ -132,3 +132,78 @@ def test_an_unopened_opt_in_desk_changes_no_paper() -> None:
     style = load_style("magazine")
     assert "practical" not in {row.id for row in open_desks(style)}
     assert "practical" in {row.id for row in open_desks(style, {"practical": "usual"})}
+
+
+# --- breadth prices a story (ADR-0134 §1.4) -------------------------------------------
+
+
+def _edition(item: object):
+    """One item's edition, so a signal can be measured without a day's paper."""
+    from datetime import date
+
+    from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition
+
+    return Edition(
+        edition_id="e1",
+        date=date(2026, 12, 3),
+        pool=[item],  # type: ignore[list-item]
+        reader_name="a reader",
+        facts_version="v1",
+        preset=PRESETS[DEFAULT_PRESET],
+    )
+
+
+def _breadth(outlets: int, *, weight: int = 24, cap: float | None = 3) -> tuple[int, object]:
+    """What the breadth term pays for a story `outlets` newsrooms filed, and its reason."""
+    from app.curated.contracts.bid_terms import BidTerm
+    from app.curated.editor.signals import breadth
+
+    item = build_facts(
+        version(
+            "google_news",
+            {**NEWS, "coverage": {"outlets": [f"Outlet {n}" for n in range(outlets)]}},
+            "Google News",
+        )
+    )
+    return breadth(
+        item,
+        _edition(item),
+        30,
+        BidTerm(term_id="signal.breadth", measure="breadth", weight=weight, cap=cap),
+    )
+
+
+def test_breadth_is_the_square_root_of_newsrooms_under_a_cap() -> None:
+    """Four newsrooms is 2 of 3, nine is the cap: the second is worth more than the ninth."""
+    four, reason = _breadth(4)
+    nine, _ = _breadth(9)
+    one, _ = _breadth(1)
+    assert one < four < nine, "more newsrooms is always more, and never without a ceiling"
+    assert four == round(24 * 2 / 3), "the term is sqrt(outlets), scaled to the row's price"
+    assert nine == 24, "no story earns more than the row's whole weight"
+    assert reason is not None and reason.code == "breadth"
+    assert reason.params == {"outlets": 4, "term": "2.0", "cap": "3.0"}
+
+
+def test_the_breadth_row_is_the_knob_and_not_a_python_constant() -> None:
+    """One row changes what dominance is worth: a bigger cap, a different price."""
+    without, _ = _breadth(9, cap=3.0)
+    generous, _ = _breadth(9, cap=9.0)
+    heavier, _ = _breadth(4, weight=48)
+    assert generous < without, "a bigger ceiling spends the same weight on more newsrooms"
+    assert heavier == round(48 * 2 / 3), "the price is the row's weight"
+
+
+def test_a_story_that_states_no_coverage_bids_nothing() -> None:
+    """The term is the source's own fact. No fact, no points, and no invented sentence."""
+    from app.curated.contracts.bid_terms import BidTerm
+    from app.curated.editor.signals import breadth
+
+    item = build_facts(version("feeds", RECIPE, "The Example"))
+    points, reason = breadth(
+        item,
+        _edition(item),
+        30,
+        BidTerm(term_id="signal.breadth", measure="breadth", weight=24, cap=3),
+    )
+    assert (points, reason) == (0, None)

@@ -136,6 +136,30 @@ This is the first importance signal the paper has that does not read a picture. 
 the defect it fixes: *"an honest picture multiplies a story's rank"*, and thirteen items about one
 company printed as thirteen unrelated stories.
 
+**What landed (3 December 2026).** The salience half is built and priced as a row. `breadth` is a
+measured capability beside `favourite`, `continuity`, `rarity`, `freshness`, `fit` and `art`, so it
+travels through `editor.signals.score` with every other term and needs no threading of its own. The
+row states the price *and* the ceiling:
+
+```json
+{"term_id": "signal.breadth", "measure": "breadth", "weight": 24, "cap": 3}
+```
+
+`min(sqrt(outlets), cap)` scaled to the row's weight, so four newsrooms is two thirds of the price and
+nine is all of it. The reason is `signal.breadth {outlets, term, cap}` and the style prints it. A
+story that states no coverage bids nothing: the term is the source's own fact, and a day where the
+source says nothing is a day the editor's weight must carry.
+
+Breadth cannot take the lead, and the reason is structural rather than a guard: the selector's key is
+`(always_first, minutes, points, id)`, so points can only reorder two stories of the same length. That
+sentence has no falsifier yet and is stated here so nobody believes it is proved — the corpus day
+that would prove it arrives with the ledger below.
+
+**The ledger is not built.** `From Reuters · Also AP, BBC, Al Jazeera +11` is the second half of this
+decision, and it is a *list* (ADR-0112 §6b forbids a callout that counts the paper's own assets). It
+needs a page slot on the wire desk and a style row for its words, and until both exist a story's
+coverage is priced and never printed.
+
 ### 1.5 A method is a picture, a title and a line: the desk prints a board
 
 ADR-0097 §4 specified numbered steps on the page. **Two measurements refused it, and the second one

@@ -525,9 +525,11 @@ def _region_parts(
             # The art-led fallback: the crop cannot fill the box at 1:1, so it prints at
             # its own pixels and never claims a bleed (docs §13 "Poster-grade art").
             child = held(child)
+        look = scene.style.look_for_desk(scene.route.desk_id)
         ctx = BlockContext(
             values=values,
             picture=picture,
+            board_preset=look.board_preset if look is not None else None,
             entry_count=len(scene.rows),
             frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,

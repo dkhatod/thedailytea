@@ -414,7 +414,7 @@ def _board(
         x_px,
         y_px,
         findings,
-        rules=style.board_row(primitive.preset),
+        rules=style.board_row(primitive.preset, look=ctx.board_preset),
     )
     return parts, height
 

@@ -279,3 +279,33 @@ def test_the_adapter_that_states_a_procedure_is_the_one_the_route_waits_for() ->
     assert "web_page" not in ADAPTERS, (
         "the rename has not landed: a `web_page` source states no procedure today"
     )
+
+
+def test_a_look_chooses_the_shelf_and_a_block_still_answers_for_its_own_page() -> None:
+    """The reader's theme reaches the board through the Look, and specificity still holds.
+
+    A Look is the reader's choice of paper, so a Look that names a preset prints its boards by that
+    row. A block that names one is answering for its own page and wins — the same cascade a desk
+    claim and a reader's stated room already use.
+    """
+    grid = next(one for one in STYLE.looks if one.look_id == "grid")
+    assert grid.board_preset == "wall"
+    assert STYLE.board_row(None, look=grid.board_preset).band_targets == (
+        STYLE.board_row("wall").band_targets
+    )
+    assert STYLE.board_row("shelf", look=grid.board_preset).band_targets == (
+        STYLE.board_row("shelf").band_targets
+    ), "the block answers for its own page"
+    quiet = next(one for one in STYLE.looks if one.look_id == "quiet")
+    assert STYLE.board_row(None, look=quiet.board_preset) is STYLE.board, "no Look, the house row"
+
+
+def test_a_look_that_names_a_ghost_shelf_is_refused_when_the_style_loads() -> None:
+    """A theme asking for a rhythm the paper does not print is a theme that lies to its reader."""
+    from app.curated.contracts.style import Style
+
+    document = STYLE.model_dump(by_alias=True)
+    look = next(one for one in document["looks"] if one["look_id"] == "grid")
+    look["board_preset"] = "nothing_like_it"
+    with pytest.raises(ValueError, match="board preset"):
+        Style.model_validate(document)

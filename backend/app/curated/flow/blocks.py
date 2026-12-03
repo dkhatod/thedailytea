@@ -304,6 +304,12 @@ class BlockContext:
     """The lead's optional deck is absent rather than an empty element."""
     box_h_px: int = 0
     """The height of the box this render stands in (a page shape's row), 0 when unknown."""
+    board_preset: str | None = None
+    """The shelf this page's Look asks for (ADR-0134 §1.5.1), a name from `board_presets`.
+
+    The Look is the reader's theme, so this is how a theme chooses its boards. A block that names
+    its own preset still wins: it is answering for its own page.
+    """
     frame_id: str = "a4"
     """Which frame this render draws: a row's frame cells (padding, glue) resolve on it."""
     entry_count: int = 0

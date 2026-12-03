@@ -873,6 +873,10 @@
   "board.no_box": {
    "says": "The board stands in no measured box ({w_px} × {h_px} px), so it cannot price its air.",
    "control": "Layout"
+  },
+  "signal.breadth": {
+   "says": "{outlets} newsrooms filed this: {term} of {cap} on the breadth row.",
+   "control": "Editor"
   }
  },
  "options": [

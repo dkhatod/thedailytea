@@ -11,6 +11,7 @@ A term is one `weight` on one `measure`; there is no expression language here.
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
+from typing import Annotated
 
 from pydantic import Field, model_validator
 
@@ -20,7 +21,7 @@ BID_FILE = "styles/magazine/bid_terms.json"
 
 #: The measured capabilities a term may price. Each name is one function in
 #: `editor.signals`; the editor refuses a row that names any other.
-BID_MEASURES = ("art", "continuity", "favourite", "fit", "freshness", "rarity")
+BID_MEASURES = ("art", "breadth", "continuity", "favourite", "fit", "freshness", "rarity")
 
 
 class BidTermError(ValueError):
@@ -41,6 +42,15 @@ class BidTerm(CuratedModel):
     term_id: str = Field(pattern=CODE)
     measure: str = Field(min_length=1)
     weight: int = Field(ge=0, le=100)
+    cap: Annotated[float, Field(gt=0, le=50)] | None = Field(
+        default=None,
+        description=(
+            "The ceiling a capped measure is priced against, in its own units (ADR-0134 §1.4: "
+            "breadth is `min(sqrt(outlets), cap)`, so a wire story cannot earn more than this). "
+            "None lets the measure spend the whole `weight` on its first unit. The number lives on "
+            "the row because a designer who wants dominance to matter moves it, not a Python one."
+        ),
+    )
 
     def __str__(self) -> str:
         return self.term_id

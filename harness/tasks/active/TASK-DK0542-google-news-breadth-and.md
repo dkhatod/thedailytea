@@ -98,6 +98,15 @@ real wire page are drawn in the real reader at 100 %, and no engine file names a
 5. Record the gate level and every block in Artifacts; `READY_FOR_REVIEW` only when the proofs exist.
 
 ## Progress
+- 2026-12-03: **the reader's Look chooses the shelf** (ADR-0134 §1.5.1 closed). `Look.board_preset`
+  is a row, the page carries it in the block context, and `style.board_row` resolves the cascade:
+  the block's own preset, then the Look's, then the house row. A Look that names a preset the style
+  does not state is refused at load. `grid` prints a wall, `cover` prints a shelf. Two falsifiers.
+- 2026-12-03: **breadth prices a story** (ADR-0134 §1.4, salience half). `breadth` is a measured
+  capability beside the other six, priced by a `bid_terms` row that states its own `cap`, so
+  `min(sqrt(outlets), cap)` is data and not a Python constant. Reason `signal.breadth
+  {outlets, term, cap}`. Three falsifiers: the sqrt shape, the row as the knob, and no coverage
+  bidding nothing. The ledger half is recorded as not built in the ADR.
 - 2026-12-03: **the board's route is built and prints.** `flow/board.py` (the exact band filling) now
   has its consumer: `{"type": "board"}` is a block-language primitive beside `repeat`, so the same
   cell children print as a uniform wall or a negotiated shelf by one word. `flow/board_cells.py`
@@ -156,6 +165,8 @@ real wire page are drawn in the real reader at 100 %, and no engine file names a
 | A preset is a knob: one word, a different page | `uv run pytest backend/tests/test_curated_board_route.py -k preset` | 2 passed; a preset the style never states is refused at load | no Look can choose it yet (ADR-0134 §1.5.1) |
 | A method routes to the board from facts, not from a source name | `uv run pytest backend/tests/test_curated_board_route.py -k route_fires` | 1 passed: 3 procedures pick rung 1 | the desk is opt-in, so no default paper shows it |
 | No style row routes by a source or plugin name | `uv run pytest backend/tests/test_curated_desk_records.py -k names_a_source` | 1 passed | the `web_recipe` id is still the adapter's name (ADR-0134 §1.7) |
+| The reader's Look chooses the shelf, and a block still wins | `uv run pytest backend/tests/test_curated_board_route.py -k look` | 3 passed; a ghost preset is refused at load | no page has been printed with two Looks side by side |
+| Breadth is `min(sqrt(outlets), cap)` priced by its row | `uv run pytest backend/tests/test_curated_stated_topics_and_breadth.py -k breadth` | 3 passed (shape, knob, absence) | the ledger is not printed (ADR-0134 §1.4) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran

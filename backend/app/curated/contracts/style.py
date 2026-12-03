@@ -472,6 +472,14 @@ class Look(CuratedModel):
     weight: Annotated[int, Field(ge=100, le=900)] = Field(
         default=600, description="The headline weight the Look prints."
     )
+    board_preset: str | None = Field(
+        default=None,
+        description=(
+            "The shelf this Look's pages print (ADR-0134 §1.5.1): a name from `forms.json` "
+            "`board_presets`. A reader who chooses a Look chooses the rhythm of its boards in one "
+            "sentence, and a block that names its own preset still answers for its own page."
+        ),
+    )
 
 
 def _primitives(primitives: Sequence[Primitive]) -> Iterator[Primitive]:
@@ -602,20 +610,31 @@ class Style(CuratedModel):
     cover_families: tuple[CoverFamily, ...] = Field(default_factory=tuple, alias="families")
     look_families: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
-    def board_row(self, name: str | None) -> BoardRules:
-        """The rules a block's `preset` names, or the house row when it names none.
+    def board_row(self, name: str | None, *, look: str | None = None) -> BoardRules:
+        """The rules a page prints its board by: the block's preset, the Look's, or the house row.
 
-        A preset a style never stated is refused by the loader, not answered with a default: a look
-        that asks for a rhythm and silently prints another is the drift a named row exists to stop.
+        Three statements in order of specificity, and each is data: a block that names a preset is
+        answering for its own page, the Look answers for every board the reader's theme prints, and
+        the house row answers when neither speaks. A name the style never stated is refused by the
+        loader, never answered with a default: a look that asks for a rhythm and silently prints
+        another is the drift a named row exists to stop.
         """
-        if name is None:
-            return self.board
-        return self.board_presets.get(name, self.board)
+        for stated in (name, look):
+            if stated is not None:
+                return self.board_presets.get(stated, self.board)
+        return self.board
 
     @model_validator(mode="after")
     def _board_presets_exist(self) -> Self:
         """A block that names a board preset must find it: the style is the whole address book."""
         known = set(self.board_presets)
+        for look in self.looks:
+            if look.board_preset not in (None, *known):
+                raise ValueError(
+                    f"looks.json: `{look.look_id}` names a board preset "
+                    f"`{look.board_preset}` that forms.json `board_presets` does not state; "
+                    f"allowed: {', '.join(sorted(known)) or 'none'}"
+                )
         for name, block in self.blocks.items():
             for primitive in _primitives(block.primitives):
                 if primitive.type == "board" and primitive.preset not in (None, *known):

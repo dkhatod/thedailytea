@@ -23,6 +23,7 @@ design §3 makes an anti-goal.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from datetime import date
 from itertools import pairwise
@@ -59,7 +60,7 @@ def score(
     found: list[Reason] = []
     total = 0
     for term in bids:
-        measured = MEASURES[term.measure](item, edition, remaining, term.weight, cadence)
+        measured = MEASURES[term.measure](item, edition, remaining, term, cadence)
         points, reason = measured
         total += points
         if reason is not None:
@@ -71,16 +72,16 @@ def favourite(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """A creator or a series the reader marked (design §6.4)."""
     del remaining, cadence
     marks = edition.favourites
     if item.creator.creator_id in marks.creator_ids:
-        return weight, _signal("favourite", who=item.creator.name)
+        return term.weight, _signal("favourite", who=item.creator.name)
     if item.series_id is not None and item.series_id in marks.series_ids:
-        return weight, _signal("favourite", who=item.series or item.series_id)
+        return term.weight, _signal("favourite", who=item.series or item.series_id)
     return 0, None
 
 
@@ -88,7 +89,7 @@ def continuity(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """The next part of a series the reader follows, when the paper printed one before."""
@@ -100,7 +101,7 @@ def continuity(
     printed = edition.history.series_printed.get(item.series_id)
     if printed is None or printed.episode >= item.episode:
         return 0, None
-    return weight, _signal(
+    return term.weight, _signal(
         "continuity",
         series=item.series or item.series_id,
         prev=printed.episode,
@@ -112,7 +113,7 @@ def rarity(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """A source that rarely publishes, when the paper has measured how rarely.
@@ -132,7 +133,7 @@ def rarity(
         days = table.get(item.source_id)
     if days is None:
         return 0, None
-    return weight, _signal(
+    return term.weight, _signal(
         "rarity", who=item.outlet or item.creator.name, every=cadence_words(days)
     )
 
@@ -166,7 +167,7 @@ def freshness(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """Newer before older. The reason prints the paper's own word for the day."""
@@ -174,7 +175,7 @@ def freshness(
     age = age_days(item, edition.date)
     if age is None:
         return 0, None
-    points = weight - FRESHNESS_STEP * age
+    points = term.weight - FRESHNESS_STEP * age
     if points <= 0 or age >= FRESHNESS_DAYS:
         return 0, None
     return points, _signal("freshness", when=day_words(item.when.at.date(), edition.date))  # type: ignore[union-attr]
@@ -184,7 +185,7 @@ def fit(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """A length that suits the room left in the sitting.
@@ -197,14 +198,14 @@ def fit(
         return 0, None
     if item.length.value > remaining:
         return 0, None
-    return weight, _signal("fit", minutes=item.length.value)
+    return term.weight, _signal("fit", minutes=item.length.value)
 
 
 def art(
     item: ItemFacts,
     edition: Edition,
     remaining: int,
-    weight: int,
+    term: BidTerm,
     cadence: Mapping[str, int] | None = None,
 ) -> tuple[int, Reason | None]:
     """A picture a measured matte can cut, so the page can set a figure instead of a rectangle.
@@ -217,11 +218,46 @@ def art(
     cutout = item.picture.facts.cutout if item.picture is not None else None
     if cutout is None or not cutout.holds_px:
         return 0, None
-    return weight, _signal("art", px=cutout.holds_px, kind=cutout.kind)
+    return term.weight, _signal("art", px=cutout.holds_px, kind=cutout.kind)
+
+
+def breadth(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    term: BidTerm,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
+    """How many newsrooms state this story: the first signal the paper has that is not a picture.
+
+    The source states it (`facts.coverage`, ADR-0134 §1.4): Google News files a cluster with the
+    publishers that also ran it. The term is `min(sqrt(outlets), cap)` scaled to the row's price, so
+    the second newsroom is worth more than the tenth and no story earns more than `cap`. `cap` is
+    the row's, not a constant here: a designer who wants wire dominance to matter states a bigger
+    one, and the reason prints both the count and the ceiling it was measured against.
+
+    A story that states no coverage bids nothing. ADR-0123's defect — thirteen items about one
+    company printing as thirteen unrelated stories — is what this term exists to price, and a day
+    where the source says nothing is a day the editor's own weight must carry.
+    """
+    del edition, remaining, cadence
+    stated = item.coverage
+    if stated is None or not stated.outlets:
+        return 0, None
+    outlets = len(stated.outlets)
+    cap = float(term.cap or outlets)
+    term_value = min(math.sqrt(outlets), cap)
+    points = round(term.weight * term_value / cap)
+    # The reason prints the count and the ceiling it was measured against, as the style's sentence
+    # prints them: a param is a value a reader checks, never a float with a binary tail.
+    return points, _signal(
+        "breadth", outlets=outlets, term=f"{term_value:.1f}", cap=f"{cap:.1f}"
+    )
 
 
 #: The measured capabilities a bid term may price, by the name a row states. A capability
-#: is a measurement (code); what it is worth today is a row (data).
+#: is a measurement (code); what it is worth today is a row (data), and the row's own shape
+#: (`cap`, and any field a measure reads) travels with it so a price is never half in Python.
 MEASURES = {
     "art": art,
     "favourite": favourite,
@@ -229,6 +265,7 @@ MEASURES = {
     "rarity": rarity,
     "freshness": freshness,
     "fit": fit,
+    "breadth": breadth,
 }
 
 
