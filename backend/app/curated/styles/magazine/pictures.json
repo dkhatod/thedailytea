@@ -1,6 +1,6 @@
 {
   "schema_version": "12",
-  "picture_density": 2.0,
+  "picture_density": 1.4,
   "picture_treatments": [
     {
       "treatment": "pair",
