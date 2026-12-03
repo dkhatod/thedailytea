@@ -836,6 +836,10 @@
     "layout.page_filled": {
       "says": "The page closed on {slack_px} px of air, so it prints {rows} of the rundown's own rows.",
       "control": "Design"
+    },
+    "layout.page_shared": {
+      "says": "The page stood {slack_px} px empty, so {section} continues on it instead of opening a fresh sheet.",
+      "control": "Design"
     }
   },
   "options": [

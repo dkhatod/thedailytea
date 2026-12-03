@@ -212,7 +212,15 @@ class _Pour:
         head_height = height_of(head)
         reserve = self.reserve if last else 0
         mark = self._mark()
-        if starts_fresh:
+        if starts_fresh and self._stands_hollow(head_height, section):
+            # **A hollow page is shared, not wasted.** A section that starts a fresh page by
+            # rule opens it on a sheet that already carries a body's last words and 74 % of its
+            # foot (the art paper's p5, edition 13): the reader paid for that sheet. The
+            # section's head and first lines stand under what is there, and the next page is
+            # opened only when the room left cannot hold them. Measured, never assumed: the
+            # pouring rule below keeps its old answer when the head does not fit.
+            self._share_hollow(section)
+        elif starts_fresh:
             self.open_page(stock=section.stock, air=section.air, section=section.section_id)
         elif self.page.y > self.top and (
             self.page.y + self.style.tokens.spacing_px[2] * 2 + head_height + 96 > self.bottom
@@ -410,6 +418,35 @@ class _Pour:
             self._fill_short_page(rows)
         finally:
             self.column_widths = widths
+
+    def _stands_hollow(self, head_px: int, section: Section) -> bool:
+        """Whether the page in hand is hollow enough that the next section should fill it.
+
+        The page must already carry ink, stand emptier than the style's floor, and have room
+        for the section's head plus its first lines: a heading dropped into a foot with no room
+        for its own story is the "page of air" the sharing rule was measured against.
+        """
+        if self.page.y <= self.top or self.page.air or not self.page.primitives:
+            return False
+        floor = float(self.style.labels.get("pour.fill_floor", "0") or 0)
+        if self._air_share() <= floor:
+            return False
+        gap = self.style.tokens.spacing_px[2] * 2
+        room = self.bottom - self.page.y - gap - head_px
+        return room >= max(self.style.tokens.spacing_px[1] * 6, section.width_px or 0)
+
+    def _share_hollow(self, section: Section) -> None:
+        """Let this section continue on the hollow page in hand, and say so."""
+        self.page.fit.append(
+            {
+                "step": 5,
+                "code": "layout.page_shared",
+                "params": {
+                    "slack_px": int(self._air_share() * (self.bottom - self.top)),
+                    "section": str(section.section_id or section.name),
+                },
+            }
+        )
 
     def _air_share(self) -> float:
         """How much of the page's box stands empty under its last part, as a share."""
