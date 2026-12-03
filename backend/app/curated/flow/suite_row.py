@@ -29,6 +29,56 @@ def _frame_of(style: Style, width_px: int) -> Frame | None:
     return next((one for one in style.frames if one.content_px == width_px), None)
 
 
+def _cells(
+    style: Style,
+    width_px: int,
+    lead_index: int,
+    count: int,
+    *,
+    narrow: bool,
+    gutter: int,
+) -> tuple[int, list[int]]:
+    """How many stories the plate prints, and the measure of each cell.
+
+    The shares are the designer's intent (`suite.lead.share`, `suite.sub.share`); the floor is
+    what a cell's words need (`suite.sub.min_px`). A sub cell is never drawn below its floor and
+    the lead is never drawn below its own, so a three-story suite in a 646 px measure prints two
+    cells instead of squeezing three into 129 px. `kept` is the number of cells in reading
+    order, lead first; the stories it does not take stay in the desk's own sections.
+    """
+    suffix = ".phone" if narrow else ""
+    lead_share = float(style.labels[f"suite.lead.share{suffix}"])
+    sub_share = float(style.labels[f"suite.sub.share{suffix}"])
+    sub_min = int(style.labels.get("suite.sub.min_px", "0") or 0)
+    lead_min = int(style.labels.get("suite.lead.min_px", "0") or 0)
+    if narrow:
+        # A phone stacks its plate: each story takes the frame's whole measure, one under the
+        # next. There is no side-by-side cell to negotiate, and a 163 px cell would be the same
+        # squeeze at a smaller size.
+        return count, [width_px] * count
+    subs = max(count - 1, 0)
+    room = width_px - gutter
+    while subs > 0:
+        sub_px = max(round(room * sub_share), sub_min)
+        lead_px = width_px - subs * (sub_px + gutter)
+        if lead_px >= lead_min:
+            break
+        subs -= 1
+    if subs <= 0:
+        return 1, [width_px]
+    sub_px = max(round(room * sub_share), sub_min)
+    lead_px = max(width_px - subs * (sub_px + gutter), round(width_px * lead_share))
+    return 1 + subs, [lead_px, *[sub_px] * subs]
+
+
+def suite_printed_ids(style: Style, exhibit: Exhibit, width_px: int) -> tuple[str, ...]:
+    """The stories the plate prints at this measure: the ones its cells can hold."""
+    narrow = width_px < WIDE_MIN_PX
+    gutter = style.tokens.spacing_px[1]
+    kept, _widths = _cells(style, width_px, 0, len(exhibit.item_ids), narrow=narrow, gutter=gutter)
+    return tuple(exhibit.item_ids[:kept])
+
+
 def suite_head(
     style: Style,
     cuts: Mapping[str, Cut],
@@ -50,9 +100,6 @@ def suite_head(
     """
     ids = exhibit.item_ids
     narrow = width_px < WIDE_MIN_PX
-    suffix = ".phone" if narrow else ""
-    lead_share = float(style.labels[f"suite.lead.share{suffix}"])
-    sub_share = float(style.labels[f"suite.sub.share{suffix}"])
     lead_block = style.labels["suite.lead.block"]
     sub_block = style.labels["suite.sub.block.phone" if narrow else "suite.sub.block"]
     brief_key = "suite.sub.brief_lines.phone" if narrow else "suite.sub.brief_lines"
@@ -68,7 +115,7 @@ def suite_head(
     # `suite_exhibit` walks the desk's plan order, so item_ids[0] is the editor's
     # highest-ranked story. A picture honest at the lead's width keeps that rank.
     sizes = [capacity(picture) for picture in exhibit.pictures]
-    lead_width = round(width_px * lead_share)
+    lead_width = _cells(style, width_px, 0, len(ids), narrow=narrow, gutter=gutter)[1][0]
     honest = [
         index
         for index, picture in enumerate(exhibit.pictures)
@@ -100,14 +147,13 @@ def suite_head(
 
     # The lead prints first: the row's reading order follows its visual hierarchy.
     order = [lead_index, *[index for index in range(len(ids)) if index != lead_index]]
-    if narrow:
-        widths = [round(width_px * lead_share)] + [
-            round((width_px - gutter) * sub_share) for _ in ids[1:]
-        ]
-    else:
-        widths = [round(width_px * lead_share)] + [round(width_px * sub_share) for _ in ids[1:]]
-        spare = width_px - sum(widths) - gutter * (len(ids) - 1)
-        widths[0] += spare
+    # **A cell is as wide as its words need** (ADR-0121, from the head to the cell). The
+    # shares are the designer's intent; the floor is what the words require. Where a share
+    # cannot give a sub cell `suite.sub.min_px`, the plate prints fewer stories rather than
+    # squeezing them into 129 px — the shed stories stay in the desk's own sections, where
+    # they print at a readable measure.
+    kept, widths = _cells(style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter)
+    order = order[:kept]
 
     out: list[Part] = []
     x, y = 0, top_px
@@ -182,10 +228,8 @@ def suite_head(
             )
             for part in unit.parts
         )
-        if narrow and position == 0:
+        if narrow:
             x, y = 0, y + unit.height_px + gutter
-        elif narrow:
-            x += width + gutter
         else:
             x += width + gutter
     return out

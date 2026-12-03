@@ -277,7 +277,10 @@
     "colophon.reason_name.fitted.ellipsis": "TITLES CUT",
     "colophon.reason_name.stills.subject_cut": "CROPPED STILLS",
     "colophon.reason_name.hidden.over_subject": "TYPE OVER THE FIGURE",
-    "colophon.reason_name.legible.below_floor": "TYPE TOO FAINT"
+    "colophon.reason_name.legible.below_floor": "TYPE TOO FAINT",
+    "suite.sub.min_px": "168",
+    "suite.lead.min_px": "300",
+    "more.row.min_title_px": "170"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -819,6 +822,10 @@
     "editor.repeat_history": {
       "says": "A story the paper featured before prints again, because today's fresh material ran out.",
       "control": "Editor"
+    },
+    "more.figure_narrow": {
+      "says": "The row keeps its words: a figure beside it would leave {title_px} px, under the {floor_px} px a title needs.",
+      "control": "Design"
     }
   },
   "options": [

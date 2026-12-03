@@ -16,7 +16,7 @@ from .more_entries import _pool
 from .printed import PrintedIds
 from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn
-from .suite_row import suite_head
+from .suite_row import suite_head, suite_printed_ids
 
 
 def stage_exhibits(state: Built) -> None:
@@ -116,7 +116,10 @@ def stage_exhibits(state: Built) -> None:
             else:
                 spare_ids = set()
         record_drawn(state, head)
-        spare = set(exhibit.item_ids) | spare_ids
+        # Only the stories the plate's cells can hold leave the desk: a suite the measure
+        # refuses to print whole keeps the extra stories in the desk's own sections, where they
+        # print at a readable measure (`flow.suite_row._cells` negotiates the count).
+        spare = set(suite_printed_ids(state.style, exhibit, state.frame_width)) | spare_ids
         saved = state.desk_id
         state.desk_id = desk.desk_id
         built: list[Section] = []

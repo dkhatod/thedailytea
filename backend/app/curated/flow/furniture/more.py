@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from app.curated.contracts.common import FitCode
+from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import format_minutes
@@ -365,6 +365,43 @@ def _row(
         item=facts.get(entry.item_id),
         type_scale=frame.type_scale,
     )
+    if pops:
+        # **A figure may not take the words' measure** (ADR-0121, from the head to the cell and
+        # now to the row). The block lays the picture beside the title; when that leaves the
+        # title under the measure a wrapped title needs, the row prints as a row and the figure
+        # waits for a page with room. Measured, never assumed: the block is rendered once and
+        # the widths it produced decide.
+        floor = int(style.labels.get("more.row.min_title_px", "0") or 0)
+        # The measure is the one the reader reads: a wrapped title *or* a wrapped brief that
+        # would set three lines or more in a cell narrower than the floor. A one-line value
+        # beside a figure ("4 min") is a table's answer and is never the constraint.
+        wrapped = [
+            part
+            for part in parts
+            if part.type == "text"
+            and part.role in ("body", "title", "deck")
+            and part.line_px > 0
+            and part.height_px / part.line_px >= 3
+        ]
+        title_px = min((part.w_px for part in wrapped), default=10_000)
+        if wrapped and title_px < floor:
+            parts = render(
+                style,
+                "more-row",
+                values,
+                width,
+                cuts,
+                item=facts.get(entry.item_id),
+                type_scale=frame.type_scale,
+            )
+            narrow = Reason(
+                kind="layout",
+                code="more.figure_narrow",
+                params={"title_px": title_px, "floor_px": floor},
+            )
+            parts = [
+                replace(part, finding=narrow) if part in wrapped else part for part in parts
+            ]
     parts = [
         replace(part, badge=None, play=False) if part.type == "picture" else part for part in parts
     ]
