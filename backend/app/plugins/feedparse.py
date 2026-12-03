@@ -27,6 +27,7 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import urlsplit
 
+from app.plugins import feedpicture
 from app.plugins.blocks import html_to_blocks
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
@@ -616,6 +617,7 @@ def _item(
     summary: str,
     author: str,
     body: list[dict[str, object]],
+    feed_picture: tuple[str, str] | None = None,
 ) -> Item | None:
     if not external_id:
         return None
@@ -632,7 +634,19 @@ def _item(
         payload["body"] = body
     card = _image_card(body)
     if card is not None:
+        # The article's own picture is the article: the card keeps its usual shape.
         payload["image"] = card
+    elif feed_picture is not None:
+        # A picture stated beside the body (ADR-0127); the reason names the element that did.
+        address, element = feed_picture
+        payload["image"] = {
+            "url": address,
+            "reason": {
+                "kind": "picture",
+                "code": "picture.from_feed",
+                "params": {"element": element},
+            },
+        }
     if author:
         payload["author"] = author
     if published_at is not None:
@@ -676,6 +690,7 @@ def _rss_item(
         summary=_summary_from_blocks(body) or summary,
         author=_text(node.find(f"{DC}creator")) or _text(node.find("author")),
         body=body,
+        feed_picture=feedpicture.feed_picture(node) if include_images else None,
     )
 
 
@@ -717,4 +732,5 @@ def _atom_entry(
         summary=_summary_from_blocks(body) or summary,
         author=_text(node.find(f"{ATOM}author/{ATOM}name")),
         body=body,
+        feed_picture=feedpicture.feed_picture(node) if include_images else None,
     )

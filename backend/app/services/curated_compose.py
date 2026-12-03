@@ -26,7 +26,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +73,7 @@ from app.services.curated_record import (
     stored_plans,
 )
 from app.services.edition_header import edition_header
+from app.services.picture_facts_resolve import with_stored_facts
 
 #: The record's own derivations stay importable from here: callers reach them through the
 #: service that writes the row (the API and `test_curated_order_independence` do).
@@ -497,6 +498,12 @@ class CuratedComposeService:
                 stated_name=stated_names.get(candidate.source_id),
             )
             for candidate in candidates
+        ]
+        # A version whose picture a spent allowance never measured is not a version without a
+        # picture: the facts belong to the address (ADR-0127), so the store answers for it here,
+        # in the service, and the builder stays a function of the payload.
+        versions = [
+            replace(stored, payload=with_stored_facts(stored.payload)) for stored in versions
         ]
         source_pictures = source_picture_posts(versions)
         named = names_by_host(versions)

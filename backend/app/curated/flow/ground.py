@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
@@ -22,6 +23,34 @@ from app.curated.typeset import Cut
 from .folios import refolio
 from .plan import palette_for_look
 from .style_findings import with_style_findings
+
+
+def pages_that_print(pages: Sequence[Page]) -> tuple[list[Page], list[Reason]]:
+    """The pages that print something, and the reason each page that prints nothing was dropped.
+
+    A page carries the primitives it prints. A page with none existed to honour a desk's
+    `page_cap` before anyone knew what would fill it (`flow/desk_forms.py::_budgeted` inserts a
+    blank page per paid page), so it is not material: it is a reservation. The layout changes,
+    never the material by force (ADR-0121), which here means the book has no such page and the
+    desk states the budget it did not spend.
+
+    Furniture is not treated differently: the cover, the contents and the colophon are dropped by
+    the same rule when they hold nothing, and kept when they hold what they were made of.
+    """
+    kept: list[Page] = []
+    dropped: list[Reason] = []
+    for page in pages:
+        if page.primitives:
+            kept.append(page)
+            continue
+        dropped.append(
+            Reason(
+                kind="layout",
+                code="page.dropped_empty",
+                params={"page": page.n, "desk": page.desk, "role": page.role},
+            )
+        )
+    return kept, dropped
 
 
 def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[Page]:
@@ -89,6 +118,11 @@ def printed_paper(
     changes which ink reads on the folio beside it, and a style value the reader cannot draw is
     refused (or stated) before the paper leaves the composer.
     """
+    printing, dropped = pages_that_print(paper.pages)
+    if dropped:
+        paper = paper.model_copy(
+            update={"pages": printing, "findings": [*paper.findings, *dropped]}
+        )
     grounded_pages = grounded(style, plan, paper.pages)
     folios = refolio(
         paper.model_copy(update={"pages": grounded_pages}),

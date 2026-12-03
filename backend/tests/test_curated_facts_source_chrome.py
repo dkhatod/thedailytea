@@ -78,8 +78,15 @@ def test_a_beacon_address_stays_refused_in_every_copy() -> None:
 
 
 def test_a_video_host_still_is_preserved_when_its_content_is_unknown() -> None:
+    """The still keeps the host the source states (`i1`) and takes the 16:9 form.
+
+    `video_still` keeps a still that is already 16:9 and rebuilds one that is not
+    (`pictures.py`: the API's `hqdefault` is 480x360, letterboxed). The host is the
+    address's own: `contracts/renditions.py` matches rules by host suffix, so
+    `ytimg.com` covers `i1`…`i4` and a rewrite to a canonical `i.` would break it.
+    """
     facts = build_facts(_version("youtube", _youtube()))
-    address = "https://i.ytimg.com/vi/abc123/mqdefault.jpg"
+    address = "https://i1.ytimg.com/vi/abc123/mqdefault.jpg"
     assert facts.picture is not None
     assert facts.picture.url == address
     assert BodyEdit(kind="source_chrome", text=address) not in facts.body_edits

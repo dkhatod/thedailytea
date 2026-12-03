@@ -30,6 +30,8 @@ Rules, and each one is a test:
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -58,6 +60,8 @@ from app.services.picture_passes import (  # noqa: F401 - the budgets are re-exp
 
 #: How many pictures one item may cost a header read each.
 MAX_PICTURES = 4
+
+logger = logging.getLogger("app.pictures")
 
 #: What a header read costs: one range request, not a download.
 HEADER_RANGE = f"bytes=0-{HEADER_BYTES - 1}"
@@ -397,6 +401,14 @@ async def _measured(
         picture["missing"] = True
         picture["unmeasured_reason"] = "absent"
         return picture, False
+    if form_url is not None:
+        # The probe's form is the file we measured, so it is the address we hold from here on:
+        # the payload states one address and one set of measurements, and they are about each
+        # other. This comes BEFORE the passes below because they record the address they read
+        # (`_state_cutout` names the plate's source): a plate named against the thumbnail would
+        # name a picture the item does not state, and the serving route is then a 404.
+        picture["url"] = form_url
+        picture.pop("best_form", None)
     picture["sharpness"] = round(quality.sharpness, 3)
     picture["contrast"] = round(quality.contrast, 3)
     picture["focus_x"] = round(quality.focus_x, 3)
@@ -408,6 +420,7 @@ async def _measured(
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
+    _remember_facts(picture["picture_facts"], url, read.body or b"")
     _state_subject(picture, read.body or b"", passes.subject if passes is not None else None)
     _state_cutout(picture, read.body or b"", passes, lead=lead)
     _state_enlargement(
@@ -417,13 +430,27 @@ async def _measured(
         width=quality.px_w,
         height=quality.px_h,
     )
-    if form_url is not None:
-        # The probe's form is the file we measured, so it is the address we hold: the payload
-        # states one address and one set of measurements, and they are about each other.
-        picture["url"] = form_url
-        picture.pop("best_form", None)
     _state_size(picture, quality, url)
     return picture, True
+
+
+def _remember_facts(facts: dict[str, Any], url: str | None, body: bytes) -> None:
+    """Record this address's facts so a row that never measured them can still print (§ADR-0127).
+
+    A derived store is disposable: a disk that refuses the write costs a re-measure, never the
+    run, so this never raises. The digest states which bytes the facts are about, so a file that
+    changed at the same address is recognisable as stale instead of silently wrong.
+    """
+    from app.services.picture_facts_store import PictureFactsStore
+
+    if not url:
+        return
+    try:
+        PictureFactsStore.at().write(
+            url, facts, content_digest=hashlib.sha256(body).hexdigest() if body else None
+        )
+    except OSError as error:  # a full or read-only disk is not a picture's problem
+        logger.warning("picture facts not stored: %s", type(error).__name__)
 
 
 def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:

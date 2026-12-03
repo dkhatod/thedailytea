@@ -1,9 +1,11 @@
 """Fetch a paper's sources: before a manual compose, and as scheduled ingest.
 
-The compose handler calls `refresh_profile_sources` before `ComposeService.compose`
-for a manual trigger; scheduled editions fetch from the lead-time `ingest` job,
-which passes `fresh_since` to skip sources fetched in the window
-(docs/composition.md §1).
+Two callers. A **first edition** refreshes before `ComposeService.compose` (the reader has just
+chosen the sources and the pool is empty). Every other compose prints the pool as it stands: the
+scheduler's `ingest` job already fetched at slot - lead (`fresh_since` skips sources fetched in
+that window), and a reader who wants one source now fetches it from its own screen. Refreshing on
+every manual compose re-fetched all sources and cancelled them at the deadline — 20 s per compose,
+measured 2026-12-02 (docs/composition.md §1).
 
 Rules:
 
@@ -37,6 +39,9 @@ from app.services.refresh_wait import wait_for_sources
 logger = logging.getLogger("app.refresh")
 
 DEFAULT_DEADLINE_S = 20.0
+
+#: A first edition backfills a cold pool: one 20-post source decodes pictures for ~50 s cold.
+FIRST_EDITION_DEADLINE_S = 300.0
 
 
 async def refresh_profile_sources(

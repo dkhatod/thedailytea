@@ -34,6 +34,7 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
+from app.services.picture_owed import pay_owed_for_paper
 
 RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
@@ -130,6 +131,11 @@ class _Job:
     # Set on an `ingest` job made by "Fetch now": fetch only this source.
     source_id: uuid.UUID | None = None
     first_edition: bool = False
+
+
+def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
+    """Only a first edition waits for a fetch: its pool is empty and the reader just chose."""
+    return trigger == "manual" and first_edition
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -299,7 +305,11 @@ async def _refresh(
     *,
     first_edition: bool = False,
 ) -> None:
-    from app.services.refresh import DEFAULT_DEADLINE_S, refresh_profile_sources
+    from app.services.refresh import (
+        DEFAULT_DEADLINE_S,
+        FIRST_EDITION_DEADLINE_S,
+        refresh_profile_sources,
+    )
 
     if plugins is None:
         return
@@ -310,8 +320,11 @@ async def _refresh(
             profile_id=profile_id,
             plugins=plugins,
             http=client,
-            deadline_s=30.0 if first_edition else DEFAULT_DEADLINE_S,
-            settle_after_s=10.0 if first_edition else None,
+            deadline_s=FIRST_EDITION_DEADLINE_S if first_edition else DEFAULT_DEADLINE_S,
+            # A first edition waits for every source, so it must state no grace period: the
+            # grace ends the wait just after the FASTEST source lands, which is what printed a
+            # one-story paper with an empty frame on a fresh account (2026-12-02).
+            settle_after_s=None,
             fresh_since=fresh_since,
             secrets_key=secrets_key,
             render=render.render if render else None,
@@ -427,13 +440,19 @@ async def _run_compose(
     from app.services.scheduler import effective_trigger
 
     started = time.monotonic()
-    stage = "refresh" if job.trigger == "manual" else "compose"
+    # A first edition is the one case where the compose must wait for the sources: the reader has
+    # just chosen them and there is nothing in the pool yet. Every other manual compose prints the
+    # pool as it stands — the scheduler's ingest job has already fetched at slot - lead, and the
+    # reader may fetch one source at a time from its own screen. Refreshing here re-fetched every
+    # source and cancelled it at the deadline, 20 s on every compose (measured 2026-12-02).
+    refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
+    stage = "refresh" if refreshing else "compose"
     logger.info(
         "compose job started",
         extra={"job_id": job.id, "job_kind": job.kind, "stage": stage, "outcome": "started"},
     )
     try:
-        if job.trigger == "manual":
+        if refreshing:
             await _refresh(
                 session_factory,
                 user_id,
@@ -446,6 +465,10 @@ async def _run_compose(
                 provider_apps,
                 first_edition=job.first_edition,
             )
+        if job.trigger == "manual":
+            # Bounded, and the only network a normal compose does: pictures a run's allowance
+            # left unmeasured (ADR-0127).
+            await pay_owed_for_paper(session, user_id=user_id, http=http)
         stage = "compose"
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
