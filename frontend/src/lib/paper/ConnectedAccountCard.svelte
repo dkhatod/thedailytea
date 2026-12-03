@@ -256,26 +256,44 @@
 	   component. Colours come from the manager's --sm-* properties, which inherit. */
 	/* Setup (ADR-0128): quiet by default — a details element, so the card keeps its
 	   one-line promise for readers who cannot act on it. */
-	.setup { margin-top: 10px; }
+	.setup { margin-top: 12px; }
 	.setup > summary {
 		cursor: pointer;
-		font: 600 10px/1.4 'Inter', system-ui, sans-serif;
-		letter-spacing: 0.1em;
+		padding: 2px 0;
+		font: 600 9.5px/1.5 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--sm-tea);
 	}
-	.setup form { display: grid; gap: 8px; margin-top: 10px; }
-	.field { display: grid; gap: 3px; font-size: 12px; }
-	.field > span { color: var(--sm-muted, #6b6153); }
+	.setup form { display: grid; gap: 12px; margin-top: 12px; }
+	/* A label sits on its own line with room to breathe: at 11px the caption reads
+	   as part of the field, not as a second thing touching the border. */
+	.field { display: grid; gap: 6px; }
+	.field > span {
+		font: 500 11px/1.3 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.02em;
+		color: var(--sm-muted, #6b6153);
+	}
 	.field > input {
 		font: inherit;
-		padding: 6px 8px;
+		font-size: 13px;
+		padding: 9px 11px;
 		border: 1px solid var(--sm-rule, #d8cfc0);
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--sm-paper, #fffdf8);
 		color: inherit;
+		transition: border-color 120ms ease, box-shadow 120ms ease;
 	}
-	.setup code { font-size: 11px; overflow-wrap: anywhere; }
+	.field > input:focus-visible {
+		outline: none;
+		border-color: var(--sm-tea);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--sm-tea) 22%, transparent);
+	}
+	.setup code {
+		font-size: 11px;
+		overflow-wrap: anywhere;
+		word-break: break-all;
+	}
 	.card-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 	.card-name { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 	.genre {
