@@ -281,7 +281,8 @@
     "suite.sub.min_px": "168",
     "suite.lead.min_px": "300",
     "more.row.min_title_px": "170",
-    "flow.min_text_px": "150"
+    "flow.min_text_px": "150",
+    "pour.fill_floor": "0.25"
   },
   "reason_text": {
     "cover.lead_refused": {
@@ -830,6 +831,10 @@
     },
     "flow.child_at_floor": {
       "says": "A row's fitted label gave back {given_px} px so its words keep {floor_px} px to read in.",
+      "control": "Design"
+    },
+    "layout.page_filled": {
+      "says": "The page closed on {slack_px} px of air, so it prints {rows} of the rundown's own rows.",
       "control": "Design"
     }
   },

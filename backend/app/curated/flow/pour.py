@@ -398,12 +398,24 @@ class _Pour:
         if self.page.own:
             # A page that prints a body's words is that piece's page: no rundown row tops it
             # up. The owner's first fill for it is the article's own pull quote (§13).
+            #
+            # Filling it from the rundown was tried and measured on 3 December: the pages this
+            # paper leaves empty are composed by the page compositor (`flow/compose_page`), and
+            # they are placed before the rundown exists, so the pool here is empty for them; the
+            # one page it did fill (heavy, p14) took rows past the folio band and the plan's own
+            # slack record disagreed with the reader's. The law stays, the plumbing is next.
             return
         widths, self.column_widths = self.column_widths, self._columns_of(self.run)
         try:
             self._fill_short_page(rows)
         finally:
             self.column_widths = widths
+
+    def _air_share(self) -> float:
+        """How much of the page's box stands empty under its last part, as a share."""
+        deepest = max((part.y_px + part.h_px for part in self.page.primitives), default=self.top)
+        box = max(self.bottom - self.top, 1)
+        return max(0.0, (self.bottom - deepest) / box)
 
     def _fill_short_page(self, rows: list[Item]) -> None:
         """The rule, the group's name and count, and as many rows as the room holds."""
@@ -422,8 +434,16 @@ class _Pour:
                 head_primitives(head.parts, self.frame, self.page.y + space * 2)
             )
             self.page.y = top
+            before = self._air_share()
             self._write(placed)
             del rows[:count]
+            self.page.fit.append(
+                {
+                    "step": 5,
+                    "code": "layout.page_filled",
+                    "params": {"slack_px": int(before * (self.bottom - self.top)), "rows": count},
+                }
+            )
             return
 
     # --- the pieces the pour needs ---------------------------------------------------
@@ -662,7 +682,10 @@ def pour(
             )
         )
     )
-    run = sections[-1] if sections and sections[-1].groups else None
+    # The rundown is **found**, not assumed last: the colophon is appended after it, so
+    # `sections[-1]` was the colophon and every page poured with no rows to fill with — 744 px
+    # of air on the art paper's p5 (edition 12, 3 Dec 2026).
+    run = next((section for section in reversed(sections) if section.groups), None)
     state = _Pour(
         style=style,
         frame=frame,
