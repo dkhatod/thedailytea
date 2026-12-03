@@ -726,9 +726,9 @@ class FigureRules(CuratedModel):
         ge=0.1,
         le=0.9,
         description=(
-            "The most of its box a body picture may take. A picture that fills the page prints a "
-            "head with no words under it (a reader's paper, 3 Dec 2026: page 3 printed one headline "
-            "and air). The words always keep the rest."
+            "The most of its box a body picture may take. A picture that fills the page prints "
+            "a head with no words under it (a reader's paper, 3 Dec 2026: page 3 printed one "
+            "headline and air). The words always keep the rest."
         ),
     )
     pops_rundown: bool = Field(

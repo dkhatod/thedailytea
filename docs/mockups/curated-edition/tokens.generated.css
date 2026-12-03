@@ -52,6 +52,11 @@
   --watching-native: "curated-shippori-mincho-kana-400", "Hiragino Mincho ProN", serif;
 
   /* every type role, per device: cut, size, leading, tracking */
+  --type-band-lead-title-cut: "curated-fraunces-600-opsz44";
+  --type-band-lead-title-size: 30px;
+  --type-band-lead-title-line: 34px;
+  --type-phone-band-lead-title-size: 23px;
+  --type-phone-band-lead-title-line: 25px;
   --type-band-title-cut: "curated-fraunces-600-opsz44";
   --type-band-title-size: 20px;
   --type-band-title-line: 23px;
@@ -91,8 +96,8 @@
   --type-close-title-cut: "curated-newsreader-400-opsz16";
   --type-close-title-size: 13px;
   --type-close-title-line: 16px;
-  --type-phone-close-title-size: 15.5px;
-  --type-phone-close-title-line: 19px;
+  --type-phone-close-title-size: 16.5px;
+  --type-phone-close-title-line: 21px;
   --type-code-cut: "curated-newsreader-400-opsz16";
   --type-code-size: 13px;
   --type-code-line: 18px;
@@ -181,13 +186,13 @@
   --type-cover-briefing-row-cut: "curated-fraunces-600-opsz44";
   --type-cover-briefing-row-size: 28px;
   --type-cover-briefing-row-line: 36px;
-  --type-phone-cover-briefing-row-size: 15.5px;
-  --type-phone-cover-briefing-row-line: 19px;
+  --type-phone-cover-briefing-row-size: 16.5px;
+  --type-phone-cover-briefing-row-line: 21px;
   --type-cover-contents-row-cut: "curated-fraunces-600-opsz44";
   --type-cover-contents-row-size: 26px;
   --type-cover-contents-row-line: 29px;
-  --type-phone-cover-contents-row-size: 15.5px;
-  --type-phone-cover-contents-row-line: 19px;
+  --type-phone-cover-contents-row-size: 16.5px;
+  --type-phone-cover-contents-row-line: 21px;
   --type-cover-date-cut: "curated-fraunces-600-opsz44";
   --type-cover-date-size: 15px;
   --type-cover-date-line: 17px;
@@ -195,6 +200,13 @@
   --type-phone-cover-date-size: 10.5px;
   --type-phone-cover-date-line: 13px;
   --type-phone-cover-date-tracking: 1.05px;
+  --type-cover-lead-title-cut: "curated-fraunces-600-opsz44";
+  --type-cover-lead-title-size: 78px;
+  --type-cover-lead-title-line: 74px;
+  --type-cover-lead-title-tracking: -1.1px;
+  --type-phone-cover-lead-title-size: 30px;
+  --type-phone-cover-lead-title-line: 32px;
+  --type-phone-cover-lead-title-tracking: -0.42px;
   --type-cover-line-title-cut: "curated-fraunces-600-opsz44";
   --type-cover-line-title-size: 24px;
   --type-cover-line-title-line: 28px;
@@ -221,8 +233,8 @@
   --type-phone-cover-title-line: 32px;
   --type-phone-cover-title-tracking: -0.42px;
   --type-deck-cut: "curated-newsreader-400-opsz16";
-  --type-deck-size: 18px;
-  --type-deck-line: 27px;
+  --type-deck-size: 17px;
+  --type-deck-line: 25px;
   --type-phone-deck-size: 17px;
   --type-phone-deck-line: 27px;
   --type-diptych.bill-label-cut: "curated-archivo-narrow-400";
@@ -343,8 +355,8 @@
   --type-phone-head-section-line: 25px;
   --type-phone-head-section-tracking: -0.23px;
   --type-heading-cut: "curated-fraunces-600-opsz44";
-  --type-heading-size: 19px;
-  --type-heading-line: 23px;
+  --type-heading-size: 24px;
+  --type-heading-line: 29px;
   --type-phone-heading-size: 17.5px;
   --type-phone-heading-line: 21px;
   --type-hero2.numeral-cut: "curated-archivo-narrow-600";
@@ -553,8 +565,8 @@
   --type-more-row-title-cut: "curated-newsreader-400-opsz16";
   --type-more-row-title-size: 14px;
   --type-more-row-title-line: 17px;
-  --type-phone-more-row-title-size: 15.5px;
-  --type-phone-more-row-title-line: 19px;
+  --type-phone-more-row-title-size: 16.5px;
+  --type-phone-more-row-title-line: 21px;
   --type-more-row-title-mid-cut: "curated-fraunces-600-opsz44";
   --type-more-row-title-mid-size: 12.5px;
   --type-more-row-title-mid-line: 16px;
@@ -630,8 +642,8 @@
   --type-pairing-title-cut: "curated-fraunces-600-opsz44";
   --type-pairing-title-size: 15px;
   --type-pairing-title-line: 18px;
-  --type-phone-pairing-title-size: 15.5px;
-  --type-phone-pairing-title-line: 19px;
+  --type-phone-pairing-title-size: 16.5px;
+  --type-phone-pairing-title-line: 21px;
   --type-picture-label-cut: "curated-newsreader-400-opsz16";
   --type-picture-label-size: 12px;
   --type-picture-label-line: 14px;
@@ -686,11 +698,11 @@
   --type-row-summary-line: 16px;
   --type-phone-row-summary-size: 12.5px;
   --type-phone-row-summary-line: 16px;
-  --type-row-title-cut: "curated-newsreader-400-opsz16";
-  --type-row-title-size: 13.5px;
-  --type-row-title-line: 19px;
-  --type-phone-row-title-size: 15.5px;
-  --type-phone-row-title-line: 19px;
+  --type-row-title-cut: "curated-fraunces-600-opsz44";
+  --type-row-title-size: 16px;
+  --type-row-title-line: 20px;
+  --type-phone-row-title-size: 16.5px;
+  --type-phone-row-title-line: 21px;
   --type-screen-meta-cut: "curated-archivo-narrow-600";
   --type-screen-meta-size: 11px;
   --type-screen-meta-line: 14px;
@@ -711,8 +723,8 @@
   --type-phone-screen-title-size: 17px;
   --type-phone-screen-title-line: 19px;
   --type-section-cut: "curated-fraunces-600-opsz44";
-  --type-section-size: 20px;
-  --type-section-line: 23px;
+  --type-section-size: 22px;
+  --type-section-line: 26px;
   --type-phone-section-size: 23px;
   --type-phone-section-line: 25px;
   --type-phone-section-tracking: -0.23px;

@@ -112,9 +112,7 @@ def _with_floor(
                 for other, width in enumerate(widths)
                 if other != index
                 and width - floor > 0
-                and not (
-                    primitive.children[other].type in READING_TYPES and widths[other] <= floor
-                )
+                and not (primitive.children[other].type in READING_TYPES and widths[other] <= floor)
             ),
             key=lambda row: -row[1],
         )

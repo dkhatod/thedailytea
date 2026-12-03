@@ -1,27 +1,42 @@
-"""The board's filling algorithm: a masonry page from what the material states.
+"""The board's filling: an exact search over the bands a page can be cut into.
 
-This module owns geometry and fit and nothing else. It reads no font, no picture and no clock; it
-takes the boxes a caller measured and answers with boxes a page can draw (ADR-0134 §1.5). The
-whole shape of it is three rules:
+A board is a run of pictures scaled so that each **band** — a contiguous run of pictures, their
+frames and their gutters — exactly fills the measure. That is the whole reason a band has no
+horizontal gap: a band is not a row that happens to look even, it is a row that *cannot* be uneven,
+because its height is not chosen. Given the pictures in a band, the height is the one that makes
+their boxes add up:
 
-1. **A column is a stack.** Cells are placed into columns of a stated width, so no cell can ever
-   overlap one already placed. A strip may span every column, but only where the columns are
-   level, which is the same guarantee by another name.
-2. **The picture is never forced.** A cell's image box is the picture's own aspect at the column's
-   width. It is never cropped, never stretched, and never printed narrower than the width its
-   pixels honestly hold; a picture that cannot fit is refused with a reason, not shrunk.
-3. **When the page is full, the material continues.** The first entry that does not fit ends the
-   page, and the rest print on the next one in their own order (`board.page_full`). An entry that
-   could never fit any page is refused once (`board.unplaced`) and the fill carries on past it.
+    H = (W - 2·border·k - gutter·(k-1)) / (a_1 + … + a_k)
 
-A board that has to shrink a cell to hold a picture is a board that prints badly on every day.
+So the only decision left is **where the bands end**, and that is a finite, exactly solvable
+problem: cut an ordered list into contiguous runs, one run per band, minimizing what the style says
+a bad cut costs. `_search` walks that space with memoization and prices one thing: the rhythm the
+bands keep plus the air the page leaves. It is exact within `max_band_cells`, which the tests prove
+by enumerating every partition of a small page.
+
+Three things are hard constraints, never prices:
+
+- **No picture is upscaled**: a band whose scale would print any picture wider than its own ceiling
+  is not a band this board will print (ADR-0094).
+- **No picture is printed unreadably narrow**: the same, at `min_cell_w`.
+- **No picture is cropped**: a cell's image box is its own aspect at the height the band found.
+
+And when the page is full the material continues in its own order: a board is a shelf, and a shelf
+that ends is not a shelf that lies. A picture that could never print on any page is refused once,
+with the rule that refused it, and the fill carries on past it.
+
+Every number the algorithm uses is a style row (ADR-0134 §1.5): the rhythm, the four spacings, the
+frame, the readable floor, the band's ceiling and the three weights. Nothing here is a constant a
+designer would want to move.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 
 from app.curated.contracts.board import (
+    BoardBand,
     BoardBox,
     BoardCell,
     BoardEntry,
@@ -32,123 +47,154 @@ from app.curated.contracts.board import (
 from app.curated.contracts.common import Reason
 
 
-@dataclass
-class _Column:
-    """One column's place and its running foot. Mutated as the page fills."""
+@dataclass(frozen=True)
+class _Run:
+    """One band as the search sees it: the pictures it holds and the scale it is printed at."""
 
-    index: int
-    x: int
-    w: int
-    y: int = 0
+    start: int
+    cells: int
+    height: int
+    target: int
+    cost: float
 
 
-def columns(box: BoardBox, rules: BoardRules) -> tuple[_Column, ...]:
-    """The board's columns: each share of the space the gutters leave, and the last takes the rest.
+def band_height(aspects: float, *, measure: int, gutter: int, cells: int, border: int = 0) -> int:
+    """The one height at which `cells` pictures, their frames and their gutters fill `measure`."""
+    if aspects <= 0:
+        raise ValueError("a band states a picture's aspect")
+    room = measure - border * 2 * cells - gutter * (cells - 1)
+    return max(1, round(room / aspects))
 
-    A share is a share **of the room the columns have**, so `(0.46, 0.32, 0.22)` really is 46, 32
-    and 22 percent of what is printed on. The last column is measured from its own left edge to the
-    box's, so rounding never leaves a gap at the right edge.
+
+def band_widths(
+    aspects: tuple[float, ...],
+    *,
+    measure: int,
+    gutter: int,
+    height: int,
+    border: int = 0,
+) -> tuple[int, ...]:
+    """Each picture's width at `height`; the leftover pixels are shared out fairly.
+
+    Exactness is the invariant: `sum(widths) + 2·border·k + gutter·(k-1) == measure` for every band
+    the board prints, which is what "no whitespace" means here. The leftover pixels go to the
+    pictures with the largest fractional part, one each, so no single picture carries the rounding
+    of its band-mates and every aspect stays inside a pixel.
     """
-    gutters = rules.gutter_px * (len(rules.column_shares) - 1)
-    room = box.w - gutters
-    out: list[_Column] = []
-    x = 0
-    for index, share in enumerate(rules.column_shares):
-        last = index == len(rules.column_shares) - 1
-        w = room - (x - rules.gutter_px * index) if last else round(room * share)
-        out.append(_Column(index=index, x=x, w=w))
-        x += w + rules.gutter_px
-    return tuple(out)
-
-
-def _span_width(cols: tuple[_Column, ...], start: int, span: int, rules: BoardRules) -> int:
-    """The width of `span` columns from `start`, including the gutters they swallow."""
-    return sum(one.w for one in cols[start : start + span]) + rules.gutter_px * (span - 1)
-
-
-def _cell_height(entry: BoardEntry, width: int, rules: BoardRules) -> int:
-    """The whole cell's height at `width`: the picture, the gap, and the words."""
-    if entry.aspect is None:  # the caller refuses a picture-less entry before it gets here
-        raise ValueError("a cell states a picture")
-    picture = max(1, round(width / entry.aspect))
-    return picture + rules.block_gap_px + entry.block_h(width)
-
-
-def _widths(col: _Column, rules: BoardRules) -> tuple[int, ...]:
-    """The widths a cell may take inside one column: the column, then its narrow share.
-
-    A board fills a column's last gap with a narrower picture rather than ending the page on air.
-    Both widths are bounded by `min_cell_w` and by the picture's own ceiling, so a notch is never
-    bought by upscaling a small picture into a wide column (ADR-0094).
-    """
-    narrow = max(1, round(col.w * rules.narrow_share))
-    return (col.w,) if narrow >= col.w else (col.w, narrow)
-
-
-def _fits_empty_page(
-    entry: BoardEntry, cols: tuple[_Column, ...], box: BoardBox, rules: BoardRules
-) -> bool:
-    """Whether this entry could print on a page that holds nothing yet.
-
-    A picture smaller than every column, or a cell taller than the box, can
-    never fit any page: refusing it once is a fact about the material, not about the day.
-    """
-    if entry.aspect is None:
-        return False
-    ceiling = entry.ceiling_w
-    return any(
-        width >= rules.min_cell_w
-        and (ceiling is None or width <= ceiling)
-        and _cell_height(entry, width, rules) <= box.h
-        for col in cols
-        for width in _widths(col, rules)
+    room = measure - border * 2 * len(aspects) - gutter * (len(aspects) - 1)
+    exact = [height * aspect for aspect in aspects]
+    widths = [int(one) for one in exact]
+    # A rounded-up height makes the sum overshoot as easily as undershoot, so the leftover is
+    # settled both ways: the pixels go to the largest fractional parts, and any excess comes off
+    # the smallest. Fair either way, exact always, and no aspect leaves its pixel.
+    diff = room - sum(widths)
+    by_fraction = sorted(
+        range(len(aspects)), key=lambda one: exact[one] - widths[one], reverse=diff > 0
     )
+    step = 0
+    while diff != 0 and by_fraction:
+        index = by_fraction[step % len(by_fraction)]
+        if diff > 0:
+            widths[index] += 1
+            diff -= 1
+        elif widths[index] > 1:
+            widths[index] -= 1
+            diff += 1
+        else:
+            by_fraction = [one for one in by_fraction if widths[one] > 1] or by_fraction
+        step += 1
+        if step > 10 * room:  # a measure cannot need more than a pixel per pixel
+            break
+    return tuple(widths)
 
 
-def _candidates(
-    entry: BoardEntry,
-    cols: tuple[_Column, ...],
-    box: BoardBox,
-    rules: BoardRules,
-    placed: int,
-) -> list[tuple[int, int, int]]:
-    """The `(column, span, width)` triples this entry fits, in column order.
+def _band_cost(height: int, blocks: tuple[int, ...], *, target: int, rules: BoardRules) -> float:
+    """What a band pays: how far it misses the rhythm, and how ragged its foot is.
 
-    A strip is one more candidate, offered only when every column's foot is level: a span laid
-    across uneven columns would run under a cell already printed.
+    The deviation is *relative*, so a tall band and a short one are judged on the same scale, and it
+    is priced once per picture because every picture in the band carries the miss. The foot term is
+    the spread of the words under the pictures over the target: a band whose captions end at four
+    different heights is the one a reader sees as untidy.
     """
-    if entry.aspect is None:  # the caller refuses a picture-less entry before it gets here
-        raise ValueError("a cell states a picture")
-    ceiling = entry.ceiling_w
-    out: list[tuple[int, int, int]] = []
-    for col in cols:
-        for width in _widths(col, rules):
-            if width < rules.min_cell_w or (ceiling is not None and width > ceiling):
+    reference = max(1, target)
+    miss = abs(height - reference) / reference
+    spread = (max(blocks) - min(blocks)) / reference if blocks else 0.0
+    return (miss**rules.deviation_power) * len(blocks) + rules.evenness_weight * spread
+
+
+def _search(
+    items: tuple[BoardEntry, ...], box: BoardBox, rules: BoardRules
+) -> tuple[float, tuple[_Run, ...]]:
+    """The page's bands, chosen by one cost: the rhythm it keeps and the air it leaves.
+
+    The page's price is `Σ band costs + fill_weight · (the air beneath its last band / the page)`.
+    One scalar and not a ranking of objectives, because "print the most pictures" is the wrong thing
+    to want: the material that does not print continues on the next page, and a page crammed to its
+    foot at a rhythm nobody asked for is the page this algorithm exists to refuse.
+    """
+    _x, _y, measure, page_h = rules.measure(box)
+    targets = rules.band_targets
+    border = rules.border_px
+    n = len(items)
+
+    @cache
+    def fill(start: int, top: int, band_index: int) -> tuple[float, tuple[_Run, ...]]:
+        """`(price, runs)` from `start`, with the next band's top `top` pixels down the page."""
+        spent = max(0, top - rules.band_gap_px)
+        air = max(0, page_h - spent) / page_h
+        best: tuple[float, tuple[_Run, ...]] = (rules.fill_weight * air, ())
+        target = targets[band_index % len(targets)]
+        for cells in range(1, min(n - start, rules.max_band_cells) + 1):
+            run = items[start : start + cells]
+            aspects = tuple(one.aspect for one in run)
+            if any(aspect is None for aspect in aspects):
+                break
+            total = sum(aspect for aspect in aspects if aspect is not None)
+            height = band_height(
+                total, measure=measure, gutter=rules.gutter_px, cells=cells, border=border
+            )
+            widths = band_widths(
+                tuple(aspect for aspect in aspects if aspect is not None),
+                measure=measure,
+                gutter=rules.gutter_px,
+                height=height,
+                border=border,
+            )
+            printable = all(
+                width >= rules.min_cell_w and (entry.ceiling_w is None or width <= entry.ceiling_w)
+                for entry, width in zip(run, widths, strict=True)
+            )
+            if not printable:
                 continue
-            if col.y + _cell_height(entry, width, rules) <= box.h:
-                out.append((col.index, 1, width))
-    level = max(col.y for col in cols) - min(col.y for col in cols) <= rules.balance_px
-    span_width = _span_width(cols, 0, len(cols), rules)
-    if (
-        entry.aspect >= rules.wide_aspect
-        and placed >= rules.span_all_min_cells
-        and level
-        and len(cols) > 1
-        and (ceiling is None or span_width <= ceiling)
-        and span_width >= rules.min_cell_w
-        and max(col.y for col in cols) + _cell_height(entry, span_width, rules) <= box.h
-    ):
-        out.append((0, len(cols), span_width))
-    return out
+            blocks = tuple(
+                _block_at(entry, width) for entry, width in zip(run, widths, strict=True)
+            )
+            foot = height + rules.block_gap_px + max(blocks)
+            if top + foot > page_h:
+                continue
+            price, rest = fill(start + cells, top + foot + rules.band_gap_px, band_index + 1)
+            cost = _band_cost(height, blocks, target=target, rules=rules)
+            total_price = cost + price
+            if total_price < best[0] - 1e-9:
+                best = (total_price, (_Run(start, cells, height, target, cost), *rest))
+        return best
+
+    price, runs = fill(0, 0, 0)
+    return price, runs
 
 
-def _pick(
-    candidates: list[tuple[int, int, int]], cols: tuple[_Column, ...], rules: BoardRules
-) -> tuple[int, int, int]:
-    """Which candidate prints: the shortest column, or the widest one (the style's `prefer`)."""
-    if rules.prefer == "widest":
-        return max(candidates, key=lambda c: (c[2], -cols[c[0]].y))
-    return min(candidates, key=lambda c: (cols[c[0]].y, -c[2]))
+def _block_at(entry: BoardEntry, width: int) -> int:
+    """The words' height at `width`, from the measurements the caller took."""
+    return entry.block_h(width)
+
+
+def _never_printable(entry: BoardEntry, rules: BoardRules) -> bool:
+    """A picture whose pixels can never hold a readable cell on any page."""
+    if entry.aspect is None:
+        return True
+    if entry.ceiling_w is None:
+        return False
+    return entry.ceiling_w < rules.min_cell_w
 
 
 def pack_page(
@@ -158,43 +204,20 @@ def pack_page(
 ) -> BoardPlan:
     """Fill one page with as much of `entries` as fits, in the entries' own order."""
     rules = rules or BoardRules()
-    cols = list(columns(box, rules))
-    cells: list[BoardCell] = []
+    x0, y0, measure, _page_h = rules.measure(box)
     gaps: list[BoardGap] = []
     reasons: list[Reason] = []
-    rest: tuple[str, ...] = ()
 
-    for index, entry in enumerate(entries):
-        if entry.aspect is None:
-            gaps.append(BoardGap(item_id=entry.item_id, why="no_picture"))
-            reasons.append(
-                Reason(
-                    kind="layout",
-                    code="board.unplaced",
-                    params={"item": entry.item_id, "why": "no_picture"},
-                )
-            )
-            continue
-
-        candidates = _candidates(entry, tuple(cols), box, rules, len(cells))
-        if not candidates:
-            if _fits_empty_page(entry, tuple(cols), box, rules):
-                # The page is full. Everything from here prints on the next page, in order.
-                rest = tuple(one.item_id for one in entries[index:])
-                reasons.append(
-                    Reason(
-                        kind="layout",
-                        code="board.page_full",
-                        params={"item": entry.item_id, "bottom_px": max(col.y for col in cols)},
-                    )
-                )
-                break
-            ceiling = entry.ceiling_w
-            why = (
-                "upscale"
-                if all(width > (ceiling or 0) for col in cols for width in _widths(col, rules))
-                else "no_room"
-            )
+    printable: list[BoardEntry] = []
+    for entry in entries:
+        why = (
+            "no_picture"
+            if entry.aspect is None
+            else "upscale"
+            if _never_printable(entry, rules)
+            else None
+        )
+        if why is not None:
             gaps.append(BoardGap(item_id=entry.item_id, why=why))
             reasons.append(
                 Reason(
@@ -202,59 +225,115 @@ def pack_page(
                 )
             )
             continue
+        printable.append(entry)
 
-        start, span, width = _pick(candidates, tuple(cols), rules)
-        top = max(col.y for col in cols[start : start + span])
-        picture = max(1, round(width / entry.aspect))
-        block = entry.block_h(width)
-        cells.append(
-            BoardCell(
-                item_id=entry.item_id,
-                x=cols[start].x,
-                y=top,
-                w=width,
-                h_px=picture,
-                block_h=block,
-                column=start,
-                span=span,
+    price, runs = _search(tuple(printable), box, rules)
+
+    cells: list[BoardCell] = []
+    bands: list[BoardBand] = []
+    y = y0
+    index = 0
+    for band_index, run in enumerate(runs):
+        frames = printable[run.start : run.start + run.cells]
+        aspects = tuple(frame.aspect for frame in frames if frame.aspect is not None)
+        widths = band_widths(
+            aspects,
+            measure=measure,
+            gutter=rules.gutter_px,
+            height=run.height,
+            border=rules.border_px,
+        )
+        x = x0 + rules.border_px
+        deepest = y
+        for place, (frame, width) in enumerate(zip(frames, widths, strict=True)):
+            block = _block_at(frame, width)
+            cells.append(
+                BoardCell(
+                    item_id=frame.item_id,
+                    x=x,
+                    y=y,
+                    w=width,
+                    h_px=run.height,
+                    block_h=block,
+                    band=band_index,
+                    index=place,
+                    frame_px=rules.border_px,
+                    tone=rules.border_tone,
+                )
+            )
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="board.lead" if len(cells) == 1 else "board.cell",
+                    params={
+                        "item": frame.item_id,
+                        "band": band_index,
+                        "w_px": width,
+                        "h_px": run.height,
+                        "block_px": block,
+                    },
+                )
+            )
+            deepest = max(deepest, y + run.height + rules.block_gap_px + block)
+            x += width + rules.border_px * 2 + rules.gutter_px
+        bands.append(
+            BoardBand(
+                index=band_index,
+                start=run.start,
+                cells=run.cells,
+                target_px=run.target,
+                height_px=run.height,
+                cost=run.cost,
+                foot_px=deepest,
             )
         )
-        foot = top + picture + rules.block_gap_px + block + rules.gutter_px
-        for col in cols[start : start + span]:
-            col.y = foot
         reasons.append(
             Reason(
                 kind="layout",
-                code="board.lead" if len(cells) == 1 else "board.cell",
+                code="board.band",
                 params={
-                    "item": entry.item_id,
-                    "column": start,
-                    "span": span,
-                    "w_px": width,
-                    "h_px": picture,
-                    "block_px": block,
+                    "band": band_index,
+                    "cells": run.cells,
+                    "target_px": run.target,
+                    "h_px": run.height,
+                    "cost": round(run.cost, 3),
                 },
             )
         )
+        y = deepest + rules.band_gap_px
+        index = run.start + run.cells
 
-    feet = [col.y - rules.gutter_px for col in cols]
-    bottom = max(feet, default=0)
-    # A page of one cell states its air through its rung, not through a balance it never sought.
-    if len(cells) > 1 and feet and max(feet) - min(feet) > rules.balance_px:
+    bottom = max((cell.bottom for cell in cells), default=0)
+    air = box.h - bottom
+    if cells and air > rules.band_gap_px:
+        # A board that ends on air says so, with the height it could not spend: no band of the
+        # material that is left fills the measure at a width its pictures can print.
         reasons.append(
             Reason(
                 kind="layout",
-                code="board.balance",
-                params={"delta_px": max(feet) - min(feet), "bottom_px": bottom},
+                code="board.air",
+                params={"px": air, "share": round(air / box.h, 3), "bottom_px": bottom},
             )
         )
-    gaps_named = tuple(gaps)
+
+    rest = tuple(one.item_id for one in printable[index:])
+    if rest:
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="board.page_full",
+                params={"item": rest[0], "bottom_px": bottom},
+            )
+        )
+
     return BoardPlan(
         cells=tuple(cells),
-        gaps=gaps_named,
+        bands=tuple(bands),
+        gaps=tuple(gaps),
         rest=rest,
         reasons=tuple(reasons),
-        bottom_px=max(0, bottom),
+        bottom_px=bottom,
+        cost=price,
     )
 
 
@@ -267,8 +346,8 @@ def pack(
 ) -> tuple[BoardPlan, ...]:
     """Fill as many pages as the material needs, up to `max_pages`.
 
-    A page that places nothing but refusals has already told the reader why, so the run stops
-    there: a board can never loop on material that fits no page.
+    A page that prints nothing ends the run: it has already stated why, and a board can never loop
+    on material that fits no page.
     """
     rules = rules or BoardRules()
     by_id = {one.item_id: one for one in entries}

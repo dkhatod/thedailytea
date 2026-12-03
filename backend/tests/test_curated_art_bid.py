@@ -31,9 +31,8 @@ def _with_matte(item, holds: int):
         model="birefnet",
         holds_px=holds,
     )
-    return item.model_copy(
-        update={"picture": picture.model_copy(update={"facts": measured.model_copy(update={"cutout": cutout})})}
-    )
+    facts = measured.model_copy(update={"cutout": cutout})
+    return item.model_copy(update={"picture": picture.model_copy(update={"facts": facts})})
 
 
 def test_an_item_with_a_matte_bids_more_than_the_same_item_without() -> None:

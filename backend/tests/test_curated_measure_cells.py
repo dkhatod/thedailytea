@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -80,15 +81,26 @@ def test_the_measure_sees_a_narrow_cell_and_ignores_a_value_cell() -> None:
     page = {
         "n": 1,
         "primitives": [
-            {"type": "text", "role": "body", "w_px": 129, "size_px": 12.5,
-             "lines": [{"text": "one"}, {"text": "two"}, {"text": "three"}]},
-            {"type": "text", "role": "body", "w_px": 40, "size_px": 12.0,
-             "lines": [{"text": "2 min"}]},
+            {
+                "type": "text",
+                "role": "body",
+                "w_px": 129,
+                "size_px": 12.5,
+                "lines": [{"text": "one"}, {"text": "two"}, {"text": "three"}],
+            },
+            {
+                "type": "text",
+                "role": "body",
+                "w_px": 40,
+                "size_px": 12.0,
+                "lines": [{"text": "2 min"}],
+            },
         ],
     }
+    primitives: list[dict[str, Any]] = page["primitives"]
     narrow = [
         primitive
-        for primitive in page["primitives"]
+        for primitive in primitives
         if primitive["role"] in READING_ROLES
         and primitive["w_px"] < MIN_TEXT_PX
         and len(primitive["lines"]) >= WRAP_LINES

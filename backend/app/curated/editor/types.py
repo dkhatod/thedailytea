@@ -8,7 +8,7 @@ a history, in; one `EditorialPlan` out. The database read stays in a service
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -48,7 +48,9 @@ class History:
     have: it never guesses one (design §3, no invented text).
     """
 
-    featured: Mapping[str, date] = field(default_factory=dict)
+    #: The items an earlier edition gave room, by id. A mapping and a plain collection of ids are
+    #: both accepted: nothing in the engine reads the day, only whether the id was featured.
+    featured: Collection[str] = field(default_factory=dict)
     opened: frozenset[str] = frozenset()
     series_printed: Mapping[str, Printed] = field(default_factory=dict)
     source_cadence: Mapping[str, int] = field(default_factory=dict)

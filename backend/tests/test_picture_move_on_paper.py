@@ -121,6 +121,7 @@ def test_the_part_prints_the_figure_and_its_clip() -> None:
     from app.curated.flow.picture_part import picture_part
 
     facts = _facts(728)
+    assert facts.picture is not None
     measured = facts.picture.facts.model_copy(
         update={
             "affordance": PictureAffordance(measured=True, usable_work_art=True, refusal=None),

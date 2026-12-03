@@ -12,13 +12,14 @@ from __future__ import annotations
 from datetime import timedelta
 
 from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import History
-from app.curated.editor.signals import pool_cadence
 from app.curated.editor.select import select
+from app.curated.editor.signals import pool_cadence
 from tests.curated_editor_fixtures import WHEN, edition, facts, house_bids
 
 
-def _carry_over(index: int) -> object:
+def _carry_over(index: int) -> ItemFacts:
     """An item published yesterday: eligible once, never featured (the paper's carry-over)."""
     return facts(
         f"i{index}",
@@ -31,7 +32,7 @@ def _carry_over(index: int) -> object:
 
 def test_a_pool_whose_items_were_all_featured_still_prints_reading() -> None:
     pool = [_carry_over(index) for index in range(6)]
-    starved = History(featured=tuple(item.item_id for item in pool), opened=())
+    starved = History(featured=tuple(item.item_id for item in pool), opened=frozenset())
     chosen = select(
         edition(*pool, history=starved),
         cadence=pool_cadence(pool),
@@ -49,7 +50,7 @@ def test_a_fresh_item_is_still_preferred_to_a_repeat() -> None:
     """The rung is the last one: it must not take work from a day that has new material."""
     old = [_carry_over(index) for index in range(4)]
     fresh = facts("fresh", title="Today's story", minutes=5, words=700, published=WHEN)
-    starved = History(featured=tuple(item.item_id for item in old), opened=())
+    starved = History(featured=tuple(item.item_id for item in old), opened=frozenset())
     chosen = select(
         edition(*old, fresh, history=starved),
         cadence=pool_cadence([*old, fresh]),

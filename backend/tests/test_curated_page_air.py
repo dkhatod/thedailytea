@@ -63,9 +63,7 @@ def test_no_page_carries_more_air_than_it_defends(paper: str) -> None:
     over = [
         (page["n"], round(air_share(page), 3))
         for page in pages_of(paper)
-        if not page.get("air")
-        and page["role"] not in STATED_ROLES
-        and air_share(page) > AIR_SHARE
+        if not page.get("air") and page["role"] not in STATED_ROLES and air_share(page) > AIR_SHARE
     ]
     assert not over, f"{paper}: pages with air under the last part: {over}"
 

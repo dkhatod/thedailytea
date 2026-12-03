@@ -399,9 +399,7 @@ def _row(
                 code="more.figure_narrow",
                 params={"title_px": title_px, "floor_px": floor},
             )
-            parts = [
-                replace(part, finding=narrow) if part in wrapped else part for part in parts
-            ]
+            parts = [replace(part, finding=narrow) if part in wrapped else part for part in parts]
     parts = [
         replace(part, badge=None, play=False) if part.type == "picture" else part for part in parts
     ]

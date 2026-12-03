@@ -84,6 +84,7 @@ def stage_exhibits(state: Built) -> None:
         # preview grid instead of a hole at the foot (the owner's cut-truth ruling).
         preview = state.style.body_cut.preview
         preview_ids: list[str] = []
+        grid: Any = None
         if state.frame_id == "a4" and state.frame_id in preview.frames:
             # A preview never takes a story the paper already prints: the lead's body was
             # replaced by three cells of its own title, which is how a4 lost every main.
@@ -133,7 +134,7 @@ def stage_exhibits(state: Built) -> None:
             if best is not None:
                 preview_ids, grid = best
         spare_ids: set[str] = set()
-        if preview_ids:
+        if preview_ids and grid is not None:
             # The grid closes the foot only when it fits the page's own box: a head that
             # already reaches the foot leaves the stories to the desk flow, which pours
             # them on the next page (no ink past the folio, A1's own boundary).

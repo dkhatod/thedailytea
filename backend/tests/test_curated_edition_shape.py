@@ -50,6 +50,7 @@ def test_a_later_paragraph_can_fit_the_same_two_pages_as_an_early_section_end() 
         topic_shift_min=STYLE.body_cut.topic_shift_min,
     )
     later = breaks[-1]
+    assert feature.cut.end_block is not None
     assert later.after_block > feature.cut.end_block
     blocks = item.body[: later.after_block + 1]
     cut = feature.cut.model_copy(
@@ -59,7 +60,7 @@ def test_a_later_paragraph_can_fit_the_same_two_pages_as_an_early_section_end() 
             "endings": (later.after_block,),
             "blocks": blocks,
             "block_indices": tuple(range(later.after_block + 1)),
-            "body_words": sum(block.words for block in blocks),
+            "body_words": sum(block.words or 0 for block in blocks),
         }
     )
     extended = plan.model_copy(

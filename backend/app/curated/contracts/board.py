@@ -94,76 +94,121 @@ class BoardEntry(CuratedModel):
         return max(self.blocks.values())
 
 
+class BoardInsets(CuratedModel):
+    """The board's own margins, in the frame's pixels. One number per edge, and zero by default.
+
+    A board that states none fills the box it is handed: the page's own margins stay the page's.
+    A board that states them insets itself inside that box, which is how one desk prints a board to
+    the trim while another prints it in the measure, from the same algorithm and two rows.
+    """
+
+    top: Px = 0
+    right: Px = 0
+    bottom: Px = 0
+    left: Px = 0
+
+
 class BoardRules(CuratedModel):
     """The board's numbers: one row a designer tunes, keyed in `forms.json` as `board`.
 
-    Every default is the row the *mixed* proof page was drawn with, so a style that states
-    nothing prints the same page (ADR-0134 §1.5).
+    A board is filled by **bands**: a contiguous run of pictures is scaled so the run's pictures,
+    their frames and their gutters **exactly fill the measure**, which is why a band has no
+    horizontal gap anywhere. The band's height is therefore not chosen, it is *found*:
+
+        H = (W - 2·border·k - gutter·(k-1)) / (a_1 + … + a_k)
+
+    What a designer chooses is the **rhythm** the bands keep, the **space** around and between
+    them, whether a picture is **framed**, and the weights the filling minimizes.
     """
 
-    column_shares: tuple[Annotated[float, Field(gt=0, le=1)], ...] = Field(
-        default=(0.60, 0.40),
-        description=(
-            "Each column's share of the box's width, left to right. The first column is the "
-            "widest and takes the lead. A board with three columns is this row, not a module."
-        ),
+    margins: BoardInsets = Field(
+        default_factory=BoardInsets,
+        description="The board's own inset inside the box it is handed: zero fills the box.",
     )
-    gutter_px: Px = Field(default=16, description="The air between two columns, and inside a span.")
+    gutter_px: Px = Field(default=16, description="The air between two pictures in one band.")
+    band_gap_px: Px = Field(default=18, description="The air between two bands.")
     block_gap_px: Px = Field(
         default=7, description="The air between a picture's foot and the first line of its words."
     )
-    wide_aspect: Aspect = Field(
-        default=1.9,
+    border_px: Px = Field(
+        default=0,
         description=(
-            "At or above this, a picture is a strip: it may span every column, but only where the "
-            "columns are level, so a span never overlaps a cell already placed."
+            "The frame drawn around each picture, per side. A frame is part of the band's own "
+            "measure, so a framed board is narrower per picture and still fills exactly: the "
+            "algorithm reads the same equation with one term more."
         ),
     )
-    balance_px: Px = Field(
-        default=60,
+    border_tone: str = Field(
+        default="hair",
+        min_length=1,
         description=(
-            "How far two columns' feet may differ before a span is refused. A span across uneven "
-            "columns would run under a cell, so the board places a single column instead."
+            "The rule tone the frame is drawn in: a token name the page resolves, so a board's "
+            "frames follow the stock they print on."
         ),
     )
-    narrow_share: Annotated[float, Field(gt=0, le=1)] = Field(
-        default=0.62,
+    band_targets: tuple[Px, ...] = Field(
+        default=(300, 210, 210, 170),
+        min_length=1,
         description=(
-            "The narrower width a cell may take inside its column when the full width no longer "
-            "fits the page's remaining height. A masonry board fills the gap instead of ending "
-            "the page, and the notch it leaves is the board's own shape. Never below the "
-            "picture's ceiling as well: a narrower cell is always allowed to be sharp."
+            "The heights the bands are asked to keep, in order and cycled: the first band is the "
+            "page's opening and takes the first target, the next band the second, and so on. A "
+            "descending row reads as a magazine falling away from its lead; a flat row reads as a "
+            "contact sheet. The filling never forces a band to its target: it prices the distance."
         ),
     )
     min_cell_w: Px = Field(
-        default=120, description="Narrower than this, a cell's words have no measure worth reading."
-    )
-    prefer: Literal["shortest", "widest"] = Field(
-        default="shortest",
+        default=120,
         description=(
-            "Which column takes the next cell among those that fit: the one with the highest "
-            "foot (a masonry board), or the widest one (a stack of shelves)."
+            "Narrower than this a cell's words have no measure worth reading, so a band that would "
+            "make a picture narrower is not a band the board will print."
         ),
     )
-    span_all_min_cells: Annotated[int, Field(ge=0)] = Field(
-        default=1,
+    max_band_cells: Annotated[int, Field(ge=1, le=8)] = Field(
+        default=5,
         description=(
-            "How many cells must already print before a strip may span the board. One keeps a "
-            "single wide picture as the lead; more keeps the lead a cell and the strip the foot."
+            "The most pictures one band may hold. A band is one rhythm; past five pictures the "
+            "band reads as a row of stamps, and the search space stops being worth the walk."
+        ),
+    )
+    fill_weight: Annotated[float, Field(ge=0, le=20)] = Field(
+        default=3.0,
+        description=(
+            "What a page pays for the air it leaves at its foot, as that air's share of the "
+            "page. Three makes a band that fits the rhythm but ends the page at two thirds cost "
+            "more than a band that misses the rhythm by a fifth: a board fills its page, and a "
+            "look that does not fill is a look that pays. Zero lets a page end on air."
+        ),
+    )
+    deviation_power: Annotated[float, Field(ge=1, le=4)] = Field(
+        default=2.0,
+        description=(
+            "How hard a band is punished for missing its target, as `|H - target| / target` raised "
+            "to this power. Two is the row that pays a band twice as much for missing by twice as "
+            "much, which is the shape a reader's eye actually feels."
+        ),
+    )
+    evenness_weight: Annotated[float, Field(ge=0, le=4)] = Field(
+        default=0.6,
+        description=(
+            "What a band pays for a ragged foot: the spread of the words under its pictures, over "
+            "its target height. Zero lets a band's blocks end wherever they end."
         ),
     )
 
     @model_validator(mode="after")
-    def _shares_fill_the_box(self) -> BoardRules:
-        total = sum(self.column_shares)
-        if total > 1.0001:
-            raise ValueError(
-                "a board's column shares fill the box: their sum must not exceed 1, "
-                f"got {total:.3f}"
-            )
-        if not self.column_shares:
-            raise ValueError("a board states at least one column")
+    def _a_band_can_be_built(self) -> BoardRules:
+        if min(self.band_targets) < 40:
+            raise ValueError("a band target under 40 px leaves no measure for a picture")
         return self
+
+    def measure(self, box: BoardBox) -> tuple[int, int, int, int]:
+        """The area the bands fill: `(x, y, width, height)` after the board's own margins."""
+        return (
+            self.margins.left,
+            self.margins.top,
+            max(1, box.w - self.margins.left - self.margins.right),
+            max(1, box.h - self.margins.top - self.margins.bottom),
+        )
 
 
 class BoardCell(CuratedModel):
@@ -175,13 +220,34 @@ class BoardCell(CuratedModel):
     w: Px = Field(gt=0)
     h_px: Px = Field(gt=0, description="The picture's box height, from the picture's own aspect.")
     block_h: Px = Field(ge=0, description="The words under the picture.")
-    column: Annotated[int, Field(ge=0)]
-    span: Annotated[int, Field(ge=1)]
+    band: Annotated[int, Field(ge=0)] = Field(description="Which band on the page holds it.")
+    index: Annotated[int, Field(ge=0)] = Field(description="Its place in that band, left to right.")
+    frame_px: Px = Field(
+        default=0,
+        description="The frame drawn outside this picture, per side, in the band's measure.",
+    )
+    tone: str = Field(default="hair", description="The rule tone the frame is drawn in.")
 
     @property
     def bottom(self) -> int:
-        """The foot of the whole cell: the picture, the gap, and its words."""
+        """The foot of the whole cell: the picture, its words, and no air between them."""
         return self.y + self.h_px + self.block_h
+
+
+class BoardBand(CuratedModel):
+    """One band: the run it prints, the height it was scaled to, and what that cost."""
+
+    index: Annotated[int, Field(ge=0)]
+    start: Annotated[int, Field(ge=0)] = Field(
+        description="The first item's place in the desk order."
+    )
+    cells: Annotated[int, Field(ge=1)]
+    target_px: Px = Field(description="The height the rhythm asked for.")
+    height_px: Px = Field(
+        gt=0, description="The height the band was scaled to, to fill the measure."
+    )
+    cost: float = Field(ge=0, description="What the filling paid for this band, in its own units.")
+    foot_px: Px = Field(description="The band's deepest cell foot: picture, gap and words.")
 
 
 class BoardGap(CuratedModel):
@@ -195,6 +261,7 @@ class BoardPlan(CuratedModel):
     """One page's board: its cells, its refusals, the material that continues, and every reason."""
 
     cells: tuple[BoardCell, ...] = ()
+    bands: tuple[BoardBand, ...] = ()
     gaps: tuple[BoardGap, ...] = ()
     rest: tuple[str, ...] = Field(
         default=(),
@@ -203,6 +270,9 @@ class BoardPlan(CuratedModel):
     reasons: tuple[Reason, ...] = ()
     bottom_px: Px = Field(
         default=0, description="The deepest cell's foot, so a caller can state the page's air."
+    )
+    cost: float = Field(
+        default=0.0, description="What this page's filling paid, summed over its bands."
     )
 
     @model_validator(mode="after")

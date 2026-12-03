@@ -10,7 +10,6 @@ nothing else changed.
 from __future__ import annotations
 
 import re
-
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
@@ -91,10 +90,10 @@ def picture_part(
     # under it. The share is a number a designer tunes, not a fact this module guesses.
     if ctx.box_h_px > 0:
         share = style.figure.page_share
-        cap = int(ctx.box_h_px * share)
+        cap = round(ctx.box_h_px * share)
         if cap > 0 and height > cap:
             height = cap
-            width = int(round(height / max(0.01, shrink_for(style, primitive, most))))
+            width = round(height / max(0.01, shrink_for(style, primitive, most)))
     # A block's shot row (ADR-0116, ADR-0121): the part asks for a shot, the box takes the shot's
     # own proportion, and the choice is stated. A shot that would cut the subject is refused by
     # name and the part keeps the proportion its own facts ask for.
@@ -234,16 +233,12 @@ def _move_scale(style, item, picture, scale):
         return scale
     from .picture_moves import picture_treatment
 
-    treatment, reason = picture_treatment(
-        style, item.model_copy(update={"picture": picture})
-    )
+    treatment, reason = picture_treatment(style, item.model_copy(update={"picture": picture}))
     row = next((r for r in style.picture_treatments if r.treatment == treatment), None)
     if row is None or treatment in ("none", "column"):
         return scale
     reasons = (*scale.reasons, reason) if reason is not None else scale.reasons
-    return scale.model_copy(
-        update={"treatment": treatment, "reasons": reasons, "clip": row.clip}
-    )
+    return scale.model_copy(update={"treatment": treatment, "reasons": reasons, "clip": row.clip})
 
 
 #: A host's width directive, in the three shapes our sources publish: `w_728`, `w=728`, `,w_728,`.
