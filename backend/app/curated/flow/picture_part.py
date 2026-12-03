@@ -9,6 +9,8 @@ nothing else changed.
 
 from __future__ import annotations
 
+import re
+
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
@@ -83,6 +85,16 @@ def picture_part(
         # picture prints at 1:1 instead of stretched past its pixels (docs §13).
         width = min(width, ctx.hold_w_px)
     height = round(width * shrink_for(style, primitive, most))
+    # **A picture never takes the page from the words.** The box states its height, and the style
+    # says the most of it a picture may use (`FigureRules.page_share`): a taller picture steps
+    # down to that share, keeping its own proportion, so the head it stands under always has body
+    # under it. The share is a number a designer tunes, not a fact this module guesses.
+    if ctx.box_h_px > 0:
+        share = style.figure.page_share
+        cap = int(ctx.box_h_px * share)
+        if cap > 0 and height > cap:
+            height = cap
+            width = int(round(height / max(0.01, shrink_for(style, primitive, most))))
     # A block's shot row (ADR-0116, ADR-0121): the part asks for a shot, the box takes the shot's
     # own proportion, and the choice is stated. A shot that would cut the subject is refused by
     # name and the part keeps the proportion its own facts ask for.
@@ -218,7 +230,7 @@ def _move_scale(style, item, picture, scale):
     # photo, a second still — prints in its column: two cut-outs above one headline read as
     # twins competing, and the paper prints one face of one thing.
     own = item.picture.url if item.picture is not None else None
-    if own is None or (picture.url or "") != own:
+    if own is None or _stem(picture.url) != _stem(own):
         return scale
     from .picture_moves import picture_treatment
 
@@ -232,3 +244,18 @@ def _move_scale(style, item, picture, scale):
     return scale.model_copy(
         update={"treatment": treatment, "reasons": reasons, "clip": row.clip}
     )
+
+
+#: A host's width directive, in the three shapes our sources publish: `w_728`, `w=728`, `,w_728,`.
+_WIDTH = re.compile(r"(?<![0-9])(?:w|width)[_=]\d{1,5}(?![0-9])")
+
+
+def _stem(url: str | None) -> str:
+    """A picture's address without the size a host was asked for: the same photo, two renditions.
+
+    A part's picture is the *negotiated* rendition (`w_728` where the item states `w_1456`), so a
+    plain string compare says "another picture" about the same photograph and skipped the move
+    entirely. Identity is the address, never the width: the size is a decision the page made, not
+    a different picture.
+    """
+    return _WIDTH.sub("w", url or "")

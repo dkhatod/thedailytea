@@ -55,6 +55,16 @@
           "path": "facts.picture.facts.capacity.subject.count",
           "op": "eq",
           "value": 1
+        },
+        {
+          "path": "facts.picture.facts.palette.vivid_share",
+          "op": "lte",
+          "value": 0.2
+        },
+        {
+          "path": "facts.picture.facts.capacity.subject.coverage",
+          "op": "gte",
+          "value": 0.2
         }
       ],
       "code": "picture.on_paper",
@@ -93,6 +103,7 @@
   "figure": {
     "band_bonus": 0.12,
     "hold_px": 400,
-    "pops_rundown": true
+    "pops_rundown": true,
+    "page_share": 0.45
   }
 }

@@ -331,7 +331,16 @@ def _row(
     pops = False
     if not thin and style.figure.pops_rundown:
         entry_facts = facts.get(entry.item_id)
-        pops = entry_facts is not None and picture_treatment(style, entry_facts)[0] != "column"
+        pops = (
+            entry_facts is not None
+            and picture_treatment(style, entry_facts)[0] != "column"
+            # **A figure prints only on an address we can serve unchanged.** A host that is asked
+            # for a width answers at a rebuilt address, and a route that cannot prove that address
+            # draws a dashed `NO PICTURE` (a reader's page, 3 Dec 2026: two such boxes in More).
+            # An address the plan prints as stated is one the page already serves, so a figure
+            # waits for the host's width rules to be provable rather than risk an empty box.
+            and not _resized(entry_facts.picture.url if entry_facts.picture else None)
+        )
     block = "more-row-figure" if pops else "more-row-thin" if thin else "more-row"
     if not thin and minutes:
         large = _px_label(style, "more.tier.large")
@@ -707,3 +716,10 @@ def move_close(pages: list[Page], more: Page, frame: Frame) -> tuple[list[Page],
             ],
         }
     )
+
+
+def _resized(url: str | None) -> bool:
+    """Whether a host was asked for a width, so the printed address is not the stated one."""
+    if not url:
+        return True
+    return "w_" in url or "w=" in url
