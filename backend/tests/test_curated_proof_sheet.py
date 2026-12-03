@@ -27,40 +27,7 @@ from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
-
-#: A second desk of pictures: the house row's five values plus the sheet, and nothing else.
-CLIPS_DESK = {
-    "id": "clips",
-    "name": "Clips",
-    "format": "watch_channels",
-    "position": 8,
-    "claim": [{"path": "facts.kind", "op": "eq", "value": "video"}],
-    "code": "desk.kind",
-    "stock": True,
-    "look": "watch",
-    "section": "clips",
-    "continuation": True,
-    "plane": "plane.watch",
-}
-
-#: The same desk of pictures, but its remainder is a wall sized by running time.
-WALLED_DESK = {
-    **CLIPS_DESK,
-    "form": "wall",
-    "wall": {
-        "weight": "facts.length",
-        "floor_px": {"a4": 160, "phone": 120},
-        "mullion_px": 3,
-    },
-}
-
-#: One 320x180 mqdefault still: the size every warm-cache YouTube still states.
-STILL = {
-    "url": "https://i.ytimg.com/vi/fixture/mqdefault.jpg",
-    "kind": "video still",
-    "px_w": 320,
-    "px_h": 180,
-}
+from tests.wall_fixtures import CLIPS_DESK, STILL, WALLED_DESK
 
 
 def _style(sheet: bool = True) -> Style:

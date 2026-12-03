@@ -8,6 +8,7 @@ what selects a facts adapter (`ADR-0089 §3`, design §7.3).
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -157,6 +158,90 @@ async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession
         profile_id=profile_id, since=NOW.replace(day=1)
     )
     assert stranger.featured == {} and stranger.opened == frozenset()
+
+
+async def test_a_preview_does_not_become_feature_history(session: AsyncSession) -> None:
+    """A listed preview stays eligible; only the editorial feature was featured."""
+    user = await make_user(session)
+    profile_id = await seed_profile(session, user_id=user)
+    source_id = await seed_source(session, user_id=user, alias="history")
+    feature_id, feature_version = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="feature",
+        title="Feature",
+        url="https://example.test/feature",
+        published_at=NOW,
+    )
+    preview_id, preview_version = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="preview",
+        title="Preview",
+        url="https://example.test/preview",
+        published_at=NOW,
+    )
+    edition_id = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
+            " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/12', CAST(:plan AS jsonb), :u)"
+        ),
+        {
+            "e": edition_id,
+            "p": profile_id,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "plan": json.dumps({"editorial": {"features": [{"item_id": str(feature_id)}]}}),
+        },
+    )
+    await EditionWriteRepo(session).add_items(
+        [
+            {
+                "edition_id": edition_id,
+                "user_id": user,
+                "section_key": "read",
+                "position": position,
+                "item_version_id": version,
+                "display": {},
+                "reasons": [{"kind": "limit", "code": "printed", "params": {}}],
+            }
+            for position, version in enumerate((feature_version, preview_version))
+        ]
+    )
+    memory = await CuratedHistoryRepo(session, user_id=user).read(
+        profile_id=profile_id, since=NOW.replace(day=1)
+    )
+    assert memory.featured == {str(feature_id): NOW.date()}
+    assert str(preview_id) not in memory.featured
+
+    # The real editor must be able to select yesterday's preview, not yesterday's feature.
+    from app.curated.contracts.body_cut import HOUSE_RULE
+    from app.curated.editor import History
+    from app.curated.editor.select import select
+    from tests.curated_editor_fixtures import edition as editor_edition
+    from tests.curated_editor_fixtures import facts, house_bids
+
+    candidates = [
+        facts(str(item_id), title=f"Story {index}", minutes=5, words=700, published=NOW)
+        for index, item_id in enumerate((feature_id, preview_id))
+    ]
+    selected = select(
+        editor_edition(
+            *candidates,
+            day=NOW.replace(day=14).date(),
+            history=History(featured=memory.featured, opened=memory.opened),
+        ),
+        fallback=False,
+        cut_rule=HOUSE_RULE,
+        bids=house_bids(),
+    )
+    assert [placement.item.item_id for placement in selected] == [str(preview_id)]
 
 
 async def test_a_sources_plugin_is_read_for_the_facts_builder(session: AsyncSession) -> None:

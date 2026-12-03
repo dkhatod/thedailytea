@@ -74,9 +74,9 @@ def settle_winner(
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
     if plan.ledger is not None and plan.ledger.numbers:
-        # One pass per legal end, plus one per feature: a fill move costs a pass and the
-        # ledger it makes stale costs one more.
-        bound = cut_trace.pass_bound(plan, facts, style) + len(plan.features)
+        # The bound includes each body's possible cap moves and final stable passes.
+        # Keep one extra pass per feature for the ledger and fill moves.
+        bound = cut_trace.pass_bound(plan, facts) + len(plan.features)
         for _ in range(bound):
             words = printed_words_by_item(paper.pages)
             settled = plan.ledger.settle(words)

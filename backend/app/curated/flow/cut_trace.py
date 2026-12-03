@@ -295,14 +295,17 @@ def too_many_pages(plan: EditorialPlan, style: Style, pages: object) -> tuple[st
     return tuple(out)
 
 
-def pass_bound(plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style) -> int:
-    """Re-composes a ratchet may need: one per legal end, plus the first paper."""
-    ends = [
-        len(legal_ends(plan, facts, style, feature.item_id))
-        for feature in plan.features
-        if feature.cut is not None and feature.cut.kind == "at_break"
-    ]
-    return max(ends, default=1)
+def pass_bound(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> int:
+    """Allow every body's cap to move, then allow the recomposed ledger to settle.
+
+    The page cap can lower to a paragraph the editor did not offer, and a page can
+    expose one story only after another has moved. Count all body blocks across all
+    cuts, not the largest list of offered endings. Two final passes let the last
+    move be composed and its fingerprint checked for stability.
+    """
+    return 2 + sum(
+        len(facts[feature.item_id].body) + 1 for feature in plan.features if feature.cut is not None
+    )
 
 
 def lower_caps(

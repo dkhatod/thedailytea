@@ -8,6 +8,7 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 
 from __future__ import annotations
 
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.editor import PRESETS
@@ -35,6 +36,58 @@ def _plan(style):
 def _composed(style):
     plan, item_facts = _plan(style)
     return compose(style=style, plan=plan, facts=item_facts, frame_id="a4")
+
+
+def test_a_later_paragraph_can_fit_the_same_two_pages_as_an_early_section_end() -> None:
+    """An early editorial ending is a choice, not proof that later text cannot fit."""
+    plan, item_facts = _plan(STYLE)
+    feature = plan.features[0]
+    assert feature.cut is not None
+    item = item_facts[feature.item_id]
+    breaks = state_breaks(
+        item.body,
+        words_per_minute=STYLE.words_per_minute,
+        topic_shift_min=STYLE.body_cut.topic_shift_min,
+    )
+    later = breaks[-1]
+    assert later.after_block > feature.cut.end_block
+    blocks = item.body[: later.after_block + 1]
+    cut = feature.cut.model_copy(
+        update={
+            "end_block": later.after_block,
+            "break_at": later,
+            "endings": (later.after_block,),
+            "blocks": blocks,
+            "block_indices": tuple(range(later.after_block + 1)),
+            "body_words": sum(block.words for block in blocks),
+        }
+    )
+    extended = plan.model_copy(
+        update={"features": [feature.model_copy(update={"cut": cut}), *plan.features[1:]]}
+    )
+    numbers = cut_trace.numbers(extended, item_facts, STYLE, "a4")
+    extended = extended.model_copy(
+        update={
+            "ledger": extended.ledger.model_copy(
+                update={"numbers": {**extended.ledger.numbers, **numbers}}
+            )
+        }
+    )
+    original_paper = compose(style=STYLE, plan=plan, facts=item_facts, frame_id="a4")
+    extended_paper = compose(style=STYLE, plan=extended, facts=item_facts, frame_id="a4")
+
+    def body_pages(paper: PagePlan) -> set[int]:
+        return {
+            page.n
+            for page in paper.pages
+            for primitive in page.primitives
+            if primitive.item_id == feature.item_id
+            and (primitive.group_id or "").startswith("body:")
+        }
+
+    assert original_paper.printed_bodies[feature.item_id].end_block == feature.cut.end_block
+    assert extended_paper.printed_bodies[feature.item_id].end_block == later.after_block
+    assert len(body_pages(original_paper)) == len(body_pages(extended_paper)) == 2
 
 
 def _short(style):
@@ -142,14 +195,9 @@ def test_second_consumer_a_new_desk_and_shape_take_the_same_rules() -> None:
     )
     # The new desk opened exactly the reads its shape row allows, each on the pages its row states.
     assert [desk.desk_id for desk in plan.desks] == [
-        "news",
-        "local",
-        "watching",
-        "youtube",
-        "listening",
-        "essays",
-        "more",
+        row.id for row in style.desks if not row.hidden
     ]
+    assert any(desk.desk_id == "essays" for desk in plan.desks)
     assert len(paper.printed_bodies) == 1
     for item_id in paper.printed_bodies:
         pages = {

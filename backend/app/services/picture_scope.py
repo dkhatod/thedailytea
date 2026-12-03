@@ -30,9 +30,7 @@ from app.curated.contracts.renditions import exact_sized, forms_for
 #: (`?w=1200`, `,w_728`) and a path segment (`/w_728,` — substackcdn's form, which the query regex
 #: alone missed, so the page asked for a size the route could not prove and printed a dashed
 #: `NO PICTURE` on a picture it was serving correctly).
-_WIDTH_DIRECTIVE = re.compile(
-    r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])"
-)
+_WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])")
 
 
 def width_in(url: str) -> int | None:
@@ -44,10 +42,31 @@ def width_in(url: str) -> int | None:
 
 
 def stated_pictures(payloads: Iterable[Mapping[str, Any]]) -> frozenset[str]:
-    """Every original picture address the stored payloads state (the cut-outs' own rule)."""
+    """Picture-route addresses, including typed body figures, never arbitrary prose.
+
+    Cut-outs have their own narrower scope. The picture route must also prove an
+    article figure's resized address because the page prints those figures directly.
+    """
     from app.services.cutouts import picture_urls
 
-    return picture_urls(payloads)
+    found: set[str] = set()
+    for payload in payloads:
+        found.update(picture_urls((payload,)))
+        body = payload.get("body")
+        if not isinstance(body, list):
+            continue
+        for block in body:
+            if not isinstance(block, Mapping) or block.get("kind") != "image":
+                continue
+            url = block.get("url")
+            if isinstance(url, str) and url:
+                found.add(url)
+            best = block.get("best_form")
+            if isinstance(best, Mapping):
+                url = best.get("url")
+                if isinstance(url, str) and url:
+                    found.add(url)
+    return frozenset(found)
 
 
 def addresses_for(stated: Iterable[str]) -> frozenset[str]:

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.editor.plan import make_plan
@@ -239,6 +241,71 @@ def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
     )
     assert band < 80, f"the sheet printed a {band} px band in a 90 px box and called it a page"
     assert all(one is None for one in frames), "a row printed in a box that holds none"
+
+
+@pytest.mark.parametrize("desk,kind", [(FORM_DESK, "video"), (MOODBOARD_DESK, "article")])
+def test_a_strip_with_only_five_pixels_does_not_make_negative_timecode_width(
+    desk: dict[str, Any], kind: str
+) -> None:
+    """Two wall consumers refuse an unreadable strip but still draw one that fits."""
+    from app.curated.flow.wall import _strip, channel_numbers
+
+    style = walled_style(desk)
+    row = style.desk_row(desk["id"])
+    assert row is not None and row.wall is not None
+    items = videos(11, desk_claim=kind)
+    for width, height in ((346, 5), (10, 80)):
+        primitives, shown, minutes = _strip(
+            style,
+            items,
+            foot_px=11,
+            channels=channel_numbers(items),
+            box=(0, 0, width, height),
+            top=0,
+            height_px=height,
+            spec=row.wall,
+            reason=[],
+        )
+        assert primitives == []
+        assert shown == 0 and minutes == 0
+    primitives, shown, _ = _strip(
+        style,
+        items[:2],
+        foot_px=11,
+        channels=channel_numbers(items),
+        box=(0, 0, 346, 100),
+        top=0,
+        height_px=100,
+        spec=row.wall,
+        reason=[],
+    )
+    assert primitives and shown == 2
+
+
+@pytest.mark.parametrize("desk,kind", [(FORM_DESK, "video"), (MOODBOARD_DESK, "article")])
+def test_a_wall_reports_items_that_its_tiny_strip_cannot_seat(
+    desk: dict[str, Any], kind: str
+) -> None:
+    """The caller accounts for every item the strip could not draw."""
+    from app.curated.flow.wall import wall
+
+    style = walled_style(desk)
+    frame = next(one for one in style.frames if one.frame_id == "phone")
+    row = style.desk_row(desk["id"])
+    assert row is not None and row.wall is not None
+    items = videos(11, desk_claim=kind)
+    drawn = wall(
+        style,
+        {item.item_id: item for item in items},
+        [item.item_id for item in items],
+        box=(0, 0, 346, 60),
+        spec=row.wall,
+        frame=frame,
+    )
+    overflow = [reason for reason in drawn.reasons if reason.code == "wall.overflow"]
+    assert len(overflow) == 1
+    assert overflow[0].params["unshown"] == len(items)
+    assert not any((one.group_id or "").startswith("wall.strip:") for one in drawn.primitives)
 
 
 def test_the_band_names_its_channel_under_each_frame() -> None:

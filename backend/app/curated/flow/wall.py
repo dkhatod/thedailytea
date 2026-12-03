@@ -185,13 +185,19 @@ def _strip(
     # and their room is the gap off the frame plus the line box they print in: a band that reserved
     # only the type size printed its word two pixels past the page's content foot.
     foot = foot_px + 4 if width >= MIN_TITLE_PX * 6 else 0
-    size = max(1, min(height_px - foot, int((width - 2 * len(items)) / total_aspect)))
+    timecode_size = size_of(style, spec.timecode_type, fallback="row-meta") or 11
+    timecode_height = timecode_size + 2
+    size = min(height_px - foot, int((width - 2 * len(items)) / total_aspect))
+    if size < timecode_height:
+        # A strip too small to hold its own timecode is not a strip. The caller
+        # records the unseated items as overflow instead of drawing a sliver.
+        return out, 0, 0.0
     cursor = x
     shown = 0
     minutes = 0.0
     for item, aspect in zip(items, aspects, strict=True):
         frame_w = max(1, round(size * aspect))
-        if cursor + frame_w > x + width:
+        if frame_w <= 6 or cursor + frame_w > x + width:
             break
         drawn = _picture(style, item, (cursor, top, frame_w, size), spec=spec, reason=reason)
         # The strip's frames are its own: a test, a critic or the colophon can tell a clip the
@@ -207,8 +213,8 @@ def _strip(
                     x=0,
                     y=0,
                     w=frame_w - 6,
-                    h=size_of(style, spec.timecode_type, fallback="row-meta") + 2,
-                    size=size_of(style, spec.timecode_type, fallback="row-meta") or 11,
+                    h=timecode_height,
+                    size=timecode_size,
                     cut=cut_of(style, spec.meta_type, fallback="row-meta"),
                     tone="paper",
                     align="right",

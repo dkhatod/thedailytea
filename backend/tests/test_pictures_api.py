@@ -145,6 +145,44 @@ async def test_a_cached_picture_is_served_at_the_snapped_width(
     assert big.content == b"resized-1440", "anything past the set snaps to the largest"
 
 
+async def test_a_resized_body_figure_is_served_only_for_its_owner(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader's resized body picture is a picture of this item, not another user's."""
+    original = (
+        "https://substackcdn.com/image/fetch/$s_!PEEO!,w_1456,c_limit,f_auto,"
+        "q_auto:good,fl_progressive:steep/https%3A%2F%2Fexample.test%2Ffigure.png"
+    )
+    resized = original.replace(",w_1456,", ",w_430,")
+    owner = await make_user(session)
+    stranger = await make_user(session)
+    source_id = await seed_source(session, user_id=owner, alias="body-figure")
+    item_id, _version = await seed_item(
+        session,
+        user_id=owner,
+        source_id=source_id,
+        external_id="body-figure",
+        title="A story with a body figure",
+        url="https://example.test/story",
+        published_at=None,
+        payload={"body": [{"kind": "image", "url": original}]},
+    )
+    await session.commit()
+    cached(resized, 612, b"body-figure")
+    await auth(client, session, owner)
+    response = await client.get(
+        f"/v1/items/{item_id}/picture", params={"url": resized, "width": 612}
+    )
+    assert response.status_code == 200
+    assert response.content == b"body-figure"
+
+    await auth(client, session, stranger)
+    response = await client.get(
+        f"/v1/items/{item_id}/picture", params={"url": resized, "width": 612}
+    )
+    assert response.status_code == 404
+
+
 async def test_an_avif_original_is_resized_not_refused(
     client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

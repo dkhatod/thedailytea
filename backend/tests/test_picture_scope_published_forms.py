@@ -67,8 +67,7 @@ def test_width_in_reads_the_last_directive() -> None:
 
 
 def test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts() -> None:
-    """`picture_urls` reads the card and the extras; a body picture is added by the ADR that
-    wires this scope into the route (the substring test it replaces accepted body pictures)."""
+    """Card and extra pictures retain their scope when no body figure is present."""
     payload = {"image": {"url": STATED}, "image_extra_large": {"url": OTHER}}
     assert stated_pictures([payload]) == frozenset({STATED, OTHER})
 
@@ -107,6 +106,37 @@ def test_the_scope_proves_a_rewritten_size_the_substring_cannot() -> None:
     assert asyncio.run(scope.holds(item_id="any", url=FORM)) is True
     assert asyncio.run(scope.holds(item_id="any", url=STATED)) is True
     assert asyncio.run(scope.holds(item_id="any", url=OTHER)) is False
+
+
+def test_body_figures_state_only_typed_picture_addresses() -> None:
+    payload = {
+        "body": [
+            {"kind": "paragraph", "url": OTHER, "text": OTHER},
+            {"kind": "image", "url": STATED, "best_form": {"url": FORM}},
+            {"kind": "image", "url": None, "best_form": "not a picture"},
+        ]
+    }
+    assert stated_pictures([payload]) == frozenset({STATED, FORM})
+
+
+def test_a_resized_body_image_is_scoped_to_its_item() -> None:
+    """A typed body figure owns its rendition; prose and another figure do not."""
+    import asyncio
+
+    from app.services.picture_scope import ScopedPictures
+
+    payload = {
+        "body": [
+            {"kind": "paragraph", "text": OTHER, "url": OTHER},
+            {"kind": "image", "url": STATED},
+        ]
+    }
+    scope = ScopedPictures(_Repo([payload], stored={STATED, OTHER}))
+    assert asyncio.run(scope.holds(item_id="own", url=FORM)) is True
+    assert (
+        asyncio.run(scope.holds(item_id="own", url=OTHER.replace(",w_1600,", ",w_613,"))) is False
+    )
+    assert asyncio.run(ScopedPictures(_Repo([], set())).holds(item_id="other", url=FORM)) is False
 
 
 def test_the_scope_refuses_a_stranger_whose_payload_states_nothing() -> None:
