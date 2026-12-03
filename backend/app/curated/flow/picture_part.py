@@ -154,6 +154,7 @@ def picture_part(
     if reasons:
         # Every choice states its reason, naming the knob (PIONEER-STANDARD §2 law 4, ADR-0121 §4).
         scale = scale.model_copy(update={"reasons": tuple(reasons)})
+    scale = _move_scale(style, ctx.item, picture, scale)
     return Part(
         type="picture",
         role="picture",
@@ -200,3 +201,27 @@ def length_label_of(item: ItemFacts | None) -> str | None:
         return None
     value = format_minutes(item.length.value)
     return f"{value} min" if value else None
+
+
+def _move_scale(style, item, picture, scale):
+    """The scale with the move this picture earns, chosen where the part is built.
+
+    One picture part is built here for every desk, block and wall, so this is the one place the
+    move can be chosen without a second choice elsewhere. A block path that already chose a move
+    keeps it (`apply_treatment` sets a treatment before this runs), and a picture whose row names
+    no clip keeps the frame it had: only a move that states its ink changes what prints.
+    """
+    if item is None or scale.treatment not in ("none",):
+        return scale
+    from .picture_moves import picture_treatment
+
+    treatment, reason = picture_treatment(
+        style, item.model_copy(update={"picture": picture})
+    )
+    row = next((r for r in style.picture_treatments if r.treatment == treatment), None)
+    if row is None or treatment in ("none", "column"):
+        return scale
+    reasons = (*scale.reasons, reason) if reason is not None else scale.reasons
+    return scale.model_copy(
+        update={"treatment": treatment, "reasons": reasons, "clip": row.clip}
+    )
