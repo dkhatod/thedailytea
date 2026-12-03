@@ -663,7 +663,9 @@
    ],
    "templates": [],
    "arrangements": [],
-   "form_routes": [],
+   "form_routes": [
+    "procedure.board"
+   ],
    "hidden": true,
    "priority": 22
   }

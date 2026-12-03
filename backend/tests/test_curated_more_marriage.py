@@ -331,16 +331,14 @@ def test_numbers_follow_reading_order_across_columns() -> None:
 
 
 def test_desk_head_counts_numbered_rows_not_group_notes() -> None:
-    """A desk head states how many numbered rows stand under it, one row per line.
+    """A desk head states how many numbered rows stand under it, and one row is one line.
 
-    Restated at gate 23. The case read the first desk head's count and compared it with
-    **every** numbered row on the page, which holds only while the pool lands on one desk.
-    It does not: the magazine's style claims an AniList-sourced item for the watching desk
-    by its stated shape (`styles/magazine/desks.json` `desk_rules`, reason `desk.shape`) —
-    ADR-0100 §"the ladder" step 4, "a record that accepts this item's stated ADR-0097 shape"
-    — and that claim is tried before the source's desk (`editor/desks.py:31`). So the pool
-    prints under two heads and the count is checked per head, which is the rule the case
-    names. The routing order itself is reported in the exit, not changed here.
+    Re-derived at ADR-0134 §1.12. The case used to find a head's count by scanning for "a digit
+    after a non-digit", which held while the pool printed under two heads and a desk head was the
+    only digit on the page. A source no longer names a desk, so an AniList *story* now prints under
+    the News head by the kind it states — and the page's own numeral (a break-out's count) is a
+    digit after a non-digit too. The count is therefore read per desk, from the rows' own groups:
+    a head owes the number of rows the page actually numbers under it.
     """
     pool = [
         facts(
@@ -355,31 +353,23 @@ def test_desk_head_counts_numbered_rows_not_group_notes() -> None:
     _, _, entries, pages = _compose(pool)
     assert not [entry for entry in entries.entries if entry.reason.code == "more.grouped_source"]
     primitives = [part for part in pages[0].primitives if part.lines]
-    # A desk head is a name and its stated count; the numbered rows that follow belong to it.
-    tots = [
-        index
-        for index, part in enumerate(primitives)
-        if index > 0
-        and not (part.group_id or "").startswith("more:")
-        and _text(part).isdigit()
-        and not _text(primitives[index - 1]).isdigit()
-    ]
-    assert len(tots) >= 2, "the pool prints under the News and the watching head (ADR-0100 §ladder)"
-    counted = 0
-    for at, index in enumerate(tots):
-        end = tots[at + 1] if at + 1 < len(tots) else len(primitives)
-        rows = [
-            part
-            for part in primitives[index:end]
-            if (part.group_id or "").startswith("more:number:")
-        ]
-        assert int(_text(primitives[index])) == len(rows), (
-            _text(primitives[index - 1]),
-            _text(primitives[index]),
-            len(rows),
+    numbered = [part for part in primitives if (part.group_id or "").startswith("more:number:")]
+    assert len(numbered) == 6, f"one line per printed row, numbered: {len(numbered)}"
+    per_desk: dict[str, int] = {}
+    for part in numbered:
+        assert part.group_id is not None
+        per_desk[part.group_id.split(":")[2]] = per_desk.get(part.group_id.split(":")[2], 0) + 1
+    assert len(per_desk) == 1, "a story with no stated shape prints under News: no names a desk"
+    for desk, count in per_desk.items():
+        first = next(
+            at
+            for at, part in enumerate(primitives)
+            if (part.group_id or "").startswith(f"more:number:{desk}:")
         )
-        counted += len(rows)
-    assert counted == 6, f"one line per printed row, numbered: {counted}"
+        states = [_text(part) for part in primitives[:first] if _text(part).isdigit()]
+        assert str(count) in states, (
+            f"the {desk} head states {states}, and the page numbers {count} rows under it"
+        )
 
 
 def test_monument_words_say_what_the_number_means() -> None:

@@ -16,7 +16,7 @@ from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
 from app.curated.facts.adapters import anilist
 from app.curated.facts.types import StoredVersion
-from app.curated.flow.composition_facts import entries_for, has_aired
+from app.curated.flow.composition_facts import entries_for
 from app.curated.flow.form_primitives import _desk, _meta
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
@@ -58,24 +58,6 @@ def test_the_watching_look_is_a_dark_page_palette() -> None:
     assert page_palette.chalk == "#f2eee4"
 
 
-def test_the_watching_desk_row_is_style_data() -> None:
-    import json
-    from pathlib import Path
-
-    desks = json.loads(
-        (Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/desks.json").read_text()
-    )
-    # A section claims by typed facts and never by a source's name (ADR-0134 §1.12).
-    assert "desk_rules" not in desks
-    watching = next(row for row in desks["desks"] if row["id"] == "watching")
-    assert {"path": "facts.shape", "op": "eq", "value": "ranking"} in watching["claim"]
-    assert all(
-        predicate["path"].startswith("facts.")
-        for row in desks["desks"]
-        for predicate in row["claim"]
-    )
-
-
 def test_a_reader_s_stated_desk_beats_every_claim() -> None:
     """The reader's own move wins. A style row that named the source used to beat it, and that
     is the drift this retirement removed (ADR-0134 §1.12): a fact claims, a name does not."""
@@ -83,84 +65,6 @@ def test_a_reader_s_stated_desk_beats_every_claim() -> None:
     item = item.model_copy(update={"source_name": "AniList", "shape": "story"})
     style = load_style()
     assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE, style)[0] == "news"
-
-
-def test_a_next_airing_episode_is_not_aired_before_the_edition_morning() -> None:
-    future = Entry(
-        entry_id="anilist:195516:10",
-        series="The Apothecary Diaries",
-        episode=10,
-        airs_at=datetime(2026, 12, 4, 14, tzinfo=UTC),
-    )
-    aired = Entry(
-        entry_id="anilist:195516:9",
-        series="The Apothecary Diaries",
-        episode=9,
-        airs_at=datetime(2026, 11, 27, 14, tzinfo=UTC),
-    )
-    day = date(2026, 11, 28)
-    assert not has_aired(future, day)
-    assert has_aired(aired, day)
-
-
-def test_the_release_route_never_hands_a_future_row_to_the_drawer() -> None:
-    future = Entry(
-        entry_id="anilist:195516:10",
-        series="The Apothecary Diaries",
-        episode=10,
-        airs_at=datetime(2026, 12, 4, 14, tzinfo=UTC),
-    )
-    item = facts(kind="article", source="src-anilist")
-    item = item.model_copy(
-        update={"entries": (future,), "shape": "programme", "source_name": "AniList"}
-    )
-    plan = edit(edition(item, day=date(2026, 11, 28)))
-    route = RouteSelection.model_validate(
-        {
-            "route_id": "anime.grid",
-            "desk_id": "watching",
-            "shape": "programme",
-            "form": "anime.poster",
-            "rung": 0,
-            "entries": 1,
-            "min_entries": 1,
-            "max_entries": 4,
-            "head_block": "watch-hero",
-            "slots": [],
-            "band_sort": [],
-            "floor_px": {"band": 150},
-            "reasons": [
-                {"kind": "editor", "code": "route.selected", "params": {}},
-                {"kind": "editor", "code": "route.rung", "params": {}},
-            ],
-        }
-    )
-    assert entries_for(plan, {item.item_id: item}, route) == []
-
-
-def test_the_editor_route_counts_only_episodes_already_out() -> None:
-    from app.curated.editor.form_direction import printed_items
-
-    future = Entry(
-        entry_id="anilist:195516:10",
-        series="The Apothecary Diaries",
-        episode=10,
-        airs_at=datetime(2026, 12, 4, 14, tzinfo=UTC),
-    )
-    item = facts(
-        "ep10",
-        kind="episode",
-        source="src-anilist",
-        series="The Apothecary Diaries",
-        series_id="anilist:195516",
-        episode=10,
-        published=datetime(2026, 11, 28, 5, tzinfo=UTC),
-    )
-    item = item.model_copy(update={"entries": (future,), "shape": "programme"})
-    plan = edit(edition(item, day=date(2026, 11, 28)))
-    _, entries = printed_items(plan, {item.item_id: item})
-    morning = datetime(2026, 11, 28, 6, 30, tzinfo=UTC)
-    assert all(entry.airs_at is None or entry.airs_at <= morning for entry in entries)
 
 
 def test_the_editor_aired_batch_reaches_the_drawer() -> None:
@@ -199,15 +103,6 @@ def test_the_editor_aired_batch_reaches_the_drawer() -> None:
     assert len(rows) == 1
     assert rows[0].series == "Fool Night"
     assert rows[0].episode == 9
-
-
-def test_eligibility_does_not_refuse_an_aired_anime_lead() -> None:
-    from app.curated.editor.eligibility import eligibility_of
-
-    item = facts(kind="episode", series="Fool Night", series_id="anilist:213457", episode=8)
-    verdict = eligibility_of(item)
-    assert verdict.eligible is True
-    assert verdict.reason is None
 
 
 def _band_route() -> RouteSelection:

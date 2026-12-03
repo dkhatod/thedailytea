@@ -17,6 +17,7 @@ block, is refused when it loads: `backend/app/curated/contracts/rules.py`.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
@@ -473,6 +474,13 @@ class Look(CuratedModel):
     )
 
 
+def _primitives(primitives: Sequence[Primitive]) -> Iterator[Primitive]:
+    """Every primitive in a block tree, depth first, so one rule reads a whole composition."""
+    for primitive in primitives:
+        yield primitive
+        yield from _primitives(primitive.children)
+
+
 class Style(CuratedModel):
     """The top-level model of the style contract."""
 
@@ -565,6 +573,10 @@ class Style(CuratedModel):
     #: The board's numbers: its columns, widths, spans and balance (ADR-0134 §1.5). A designer
     #: tunes a board by this row, and a board with three columns is this row, not a module.
     board: BoardRules = Field(default_factory=BoardRules)
+    #: Named board rows a block may ask for by name (`{"type": "board", "preset": "wall"}`), so one
+    #: paper prints a shelf to the trim and a contact sheet in the measure from the same children.
+    #: `board` is the row a block that names none gets: the house rhythm.
+    board_presets: dict[str, BoardRules] = Field(default_factory=dict)
     #: The effects this style ships, keyed by the id a block names (`effects.json`): each is an
     #: ordered combination of the drawing steps the engine owns (ADR-0122 item 7). A style that
     #: states none loads, and a block that names an effect then refuses with
@@ -589,6 +601,30 @@ class Style(CuratedModel):
     #: Cover layout rows and the Look-owned groups that narrow the chooser.
     cover_families: tuple[CoverFamily, ...] = Field(default_factory=tuple, alias="families")
     look_families: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+
+    def board_row(self, name: str | None) -> BoardRules:
+        """The rules a block's `preset` names, or the house row when it names none.
+
+        A preset a style never stated is refused by the loader, not answered with a default: a look
+        that asks for a rhythm and silently prints another is the drift a named row exists to stop.
+        """
+        if name is None:
+            return self.board
+        return self.board_presets.get(name, self.board)
+
+    @model_validator(mode="after")
+    def _board_presets_exist(self) -> Self:
+        """A block that names a board preset must find it: the style is the whole address book."""
+        known = set(self.board_presets)
+        for name, block in self.blocks.items():
+            for primitive in _primitives(block.primitives):
+                if primitive.type == "board" and primitive.preset not in (None, *known):
+                    raise ValueError(
+                        f"blocks.json: `{name}` names a board preset `{primitive.preset}` that "
+                        f"forms.json `board_presets` does not state; allowed: "
+                        f"{', '.join(sorted(known)) or 'none'}"
+                    )
+        return self
 
     @model_validator(mode="after")
     def _section_rows_hold(self) -> Self:

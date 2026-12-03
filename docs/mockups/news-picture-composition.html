@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — News picture composition: four reading-first concepts</title>
+<!--
+  STATIC MOCKUP. Not production, not engine output. Design question only.
+  Material: harness-local/corpus/nightly/day-2026-12-02.json (news-desk items). Text is quoted from the
+  items; short excerpts are reproduced, and pictures are hot-linked from the items' own picture_url.
+  Needs network to show pictures. If a picture fails, the page keeps its type and states the failure.
+-->
+<style>
+  :root {
+    /* house hand: one token sheet for every concept (the ghost test) */
+    --paper: #f3efe6;
+    --ink: #17140f;
+    --muted: #6b6354;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --desk: #1d1a15;
+    --margin: clamp(16px, 3.2cqi, 44px);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--desk); color: #e9e2d2; font-family: var(--sans); line-height: 1.45; }
+  a { color: inherit; }
+  img { display: block; max-width: 100%; height: auto; }
+
+  /* ---------- workbench chrome (not part of the paper) ---------- */
+  .bench { max-width: 1240px; margin: 0 auto; padding: 28px 20px 20px; }
+  .bench h1 { font: 700 clamp(26px, 4vw, 44px)/1.05 var(--serif); letter-spacing: -.02em; margin: 0 0 10px; max-width: 24ch; }
+  .bench p { max-width: 72ch; margin: 0 0 10px; color: #cfc7b4; font-size: 15px; }
+  .controls { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+    padding: 10px 20px; background: rgba(29,26,21,.94); backdrop-filter: blur(8px); border-bottom: 1px solid #3b362c; }
+  .controls .group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; color: #a89f8b; }
+  .controls button, .controls a.jump { font: 600 13px var(--sans); color: #e9e2d2; background: #2c2820; border: 1px solid #4a4436;
+    padding: 7px 12px; border-radius: 6px; cursor: pointer; text-decoration: none; }
+  .controls button[aria-pressed="true"] { background: #e9e2d2; color: #1d1a15; }
+  .controls button:focus-visible, .controls a.jump:focus-visible { outline: 2px solid #ffd23c; outline-offset: 2px; }
+  .rule-box { border: 1px solid #4a4436; border-left: 5px solid #ffd23c; padding: 12px 16px; margin: 16px 0 0; max-width: 78ch; color: #e9e2d2; font-size: 14px; }
+  .rule-box b { color: #ffd23c; }
+
+  .frame { max-width: 1240px; margin: 0 auto; padding: 36px 20px 8px; }
+  .frame > h2 { font: 700 20px var(--serif); margin: 0 0 4px; }
+  .frame > .why { margin: 0 0 14px; font-size: 14px; color: #bdb4a0; max-width: 80ch; }
+  .stage { container-type: inline-size; container-name: stage; margin: 0 auto; width: 100%; max-width: 1200px; transition: max-width .25s ease; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  body[data-view="mobile"] .stage { max-width: 390px; }
+  @media (prefers-reduced-motion: reduce) { .stage { transition: none; } html { scroll-behavior: auto; } }
+
+  /* ---------- house furniture: identical on every page ---------- */
+  .page { position: relative; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--serif); }
+  .runhead, .folio { position: relative; z-index: 5; display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+    padding: 0 var(--margin); font: 600 12px/1 var(--sans); }
+  .runhead { padding-top: 14px; padding-bottom: 12px; border-bottom: 1px solid currentColor; margin: 0 var(--margin); padding-left: 0; padding-right: 0; }
+  .folio { padding-top: 12px; padding-bottom: 14px; border-top: 1px solid currentColor; margin: 0 var(--margin); padding-left: 0; padding-right: 0; font-weight: 500; }
+  .runhead b { font: 700 15px var(--serif); letter-spacing: -.01em; }
+  .credit { font: 500 12px/1.35 var(--sans); }
+  .prov { display: inline-block; font: 700 11px/1 var(--sans); padding: 4px 7px; border: 1.5px solid currentColor; border-radius: 3px; margin-right: 6px; white-space: nowrap; }
+  .prov.device { border-style: dashed; }
+  .src { font: 600 12px/1.35 var(--sans); }
+  .imgfail { display: none; font: 600 12px var(--sans); padding: 10px; border: 1px dashed currentColor; }
+  img.failed + .imgfail { display: block; }
+
+  h3.hed { font-family: var(--serif); font-weight: 800; letter-spacing: -.035em; line-height: .95; margin: 0; text-wrap: balance; }
+  .dek { font: 400 clamp(17px, 2.1cqi, 22px)/1.4 var(--serif); }
+  .body { font: 400 17px/1.55 var(--serif); }
+  .body p { margin: 0 0 .8em; }
+  figure { margin: 0; }
+
+  /* ========== CONCEPT 1 · Lift: image-led opening, quiet reading ========== */
+  .c1 { background: #121c27; color: #f1ece1; }
+  .c1 .shot { position: relative; margin-top: 8px; }
+  .c1 .shot img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: 50% 62%; }
+  .c1 .shot::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 58%;
+    background: linear-gradient(180deg, rgba(14,24,34,.88), rgba(14,24,34,.55) 55%, transparent); pointer-events: none; }
+  .c1 .title { position: absolute; z-index: 3; top: 4cqi; left: var(--margin); right: 46%; }
+  .c1 .title .hed { font-size: clamp(34px, 6.6cqi, 84px); color: #fff; }
+  .c1 .title .src { margin-top: 14px; color: #f4d9b5; }
+  .c1 .cols { max-width: 76ch; padding: 3cqi var(--margin) 2cqi; }
+  .c1 .body { color: #d9d3c6; }
+  .c1 .note { padding: 0 var(--margin) 2cqi; color: #a9b7c4; }
+  .c1 .runhead, .c1 .folio { color: #d9d3c6; }
+  .c1 .runhead { position: absolute; top: 0; left: 0; right: 0; color: #fff; z-index: 6; }
+  .c1 .shot { margin-top: 0; }
+  .c1 .shot img { margin-top: 0; }
+
+  /* ========== CONCEPT 2 · Evidence plate: the dated satellite image, honest about its date ========== */
+  .c2 { background: #e9e6db; color: #0f2b26; }
+  .c2 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 2cqi; padding: 2.4cqi var(--margin) 3cqi; }
+  .c2 .plate { grid-column: 1 / span 8; grid-row: 2; align-self: start; position: relative; background: #0d241f; padding: 14px 14px 0; }
+  .c2 .plate img { width: 100%; aspect-ratio: 1.57; object-fit: cover; filter: sepia(.12) saturate(1.1); }
+  .c2 .plate .ticks { position: absolute; inset: 14px 14px 0 14px; pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(239,233,220,.35) 1px, transparent 1px) 0 0 / 12.5% 100%,
+      linear-gradient(0deg, rgba(239,233,220,.35) 1px, transparent 1px) 0 0 / 100% 16.6%; mix-blend-mode: screen; opacity: .55; }
+  .c2 .plate figcaption { color: #efe9dc; padding: 12px 0 14px; display: grid; gap: 6px; }
+  .c2 .plate figcaption .warn { font: 700 clamp(14px, 1.7cqi, 18px)/1.3 var(--serif); background: #b5622e; color: #fff; padding: 8px 10px; }
+  .c2 .loupe { position: absolute; right: 3.5%; top: 6%; width: 27%; aspect-ratio: 1; border-radius: 50%; border: 5px solid #efe9dc; z-index: 3;
+    background-image: var(--art); background-repeat: no-repeat; background-size: 520% auto; background-position: 54% 66%; box-shadow: 0 8px 26px rgba(0,0,0,.45); }
+  .c2 .loupe-tag { position: absolute; right: 3%; top: calc(6% + 27% * 1.0); transform: translateY(8px); z-index: 4; max-width: 30%; font: 600 11px/1.3 var(--sans); background: #efe9dc; color: #0f2b26; padding: 6px 8px; }
+  .c2 .text { grid-column: 9 / -1; grid-row: 2; padding-left: .5cqi; align-self: start; }
+  .c2 .block { background: #b5622e; color: #fff; padding: 14px 16px 16px; margin-bottom: 18px; }
+  .c2 .block .when { font: 900 clamp(34px, 5.4cqi, 64px)/.9 var(--serif); letter-spacing: -.04em; }
+  .c2 .block small { display: block; margin-top: 8px; font: 600 12px/1.35 var(--sans); }
+  .c2 .text .dek { margin: 0 0 14px; font-size: clamp(16px, 1.7cqi, 19px); }
+  .c2 .head { grid-column: 1 / -1; grid-row: 1; padding: 0 0 2cqi; }
+  .c2 .head .hed { font-size: clamp(32px, 4.6cqi, 58px); line-height: 1.03; color: #0f2b26; max-width: 23ch; }
+  .c2 .head .hed span { color: #b5622e; }
+  .c2 .rest { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2cqi; border-top: 3px solid #0f2b26; margin-top: 2.2cqi; padding-top: 14px; }
+  .c2 .rest .body { font-size: 16px; }
+
+  /* ========== CONCEPT 3 · Departures: headline as the board, the photograph as the witness ========== */
+  .c3 { background: #08193a; color: #f2eee3; }
+  .c3 .wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0; }
+  .c3 .board { padding: 3cqi var(--margin) 3cqi; display: grid; align-content: start; gap: 4px; }
+  .c3 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: stretch; transform-origin: 50% 0; animation: flap .55s cubic-bezier(.2,.7,.2,1) both; }
+  .c3 .row:nth-child(2) { animation-delay: .12s; } .c3 .row:nth-child(3) { animation-delay: .24s; } .c3 .row:nth-child(4) { animation-delay: .36s; }
+  @keyframes flap { from { transform: rotateX(-88deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .c3 .row { animation: none; } }
+  .c3 .row .hed { background: #040d20; border-top: 2px solid #1c3a7a; border-bottom: 2px solid #01060f; padding: .12em .22em .2em; font-size: clamp(26px, 4.7cqi, 62px); line-height: .98; position: relative; }
+  .c3 .row .hed::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(0,0,0,.65); }
+  .c3 .row .st { align-self: center; font: 800 clamp(12px, 1.5cqi, 17px)/1.15 var(--sans); padding: 8px 10px; min-width: 9ch; max-width: 14ch; text-align: left; background: #ffd23c; color: #1a1400; }
+  .c3 .row .st.bad { background: #ff4b3a; color: #fff; }
+  .c3 .row .st.neutral { background: #2d5fc4; color: #fff; }
+  .c3 .board .src { margin-top: 12px; color: #b7c8ee; }
+  .c3 .board .dek { margin: 12px 0 0; color: #dbe5fb; max-width: 40ch; }
+  .c3 .witness { position: relative; background: #040d20; min-height: 100%; }
+  .c3 .witness img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  .c3 .witness figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(0deg, rgba(4,13,32,.94), transparent); color: #e8eefc; }
+  .c3 .lower { padding: 3cqi var(--margin); background: #f2eee3; color: #08193a; }
+  .c3 .lower .body { max-width: 65ch; }
+  .c3 .runhead, .c3 .folio { color: #cfdbf7; }
+  .c3 .folio { background: #08193a; margin: 0; padding: 12px var(--margin) 14px; border-top: 1px solid #cfdbf7; }
+  .c3 .folio { border-top: 0; }
+
+  /* ========== CONCEPT 4 · The hearing: dark stock, the thread is the figure ========== */
+  .c4 { background: #07080b; color: #ece6dc; }
+  .c4 .hero { position: relative; min-height: 48cqi; }
+  .c4 .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 40%; }
+  .c4 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #07080b 0 28%, rgba(7,8,11,.72) 46%, transparent 68%); }
+  .c4 .hero .t { position: relative; z-index: 2; padding: 5cqi var(--margin) 5cqi; max-width: 58%; }
+  .c4 .hero .hed { font-size: clamp(32px, 5.8cqi, 76px); color: #fff; }
+  .c4 .hero .dek { color: #d6d0c4; margin: 14px 0 0; max-width: 34ch; }
+  .c4 .hero .src { color: #e3a98a; margin-top: 14px; }
+  .c4 .hero figcaption.credit { position: absolute; z-index: 3; right: var(--margin); bottom: 10px; max-width: 34ch; text-align: right; color: #c9c2b4; text-shadow: 0 1px 4px #000; }
+  .c4 .thread { padding: 2.6cqi var(--margin) 1cqi; }
+  .c4 .thread h4 { margin: 0 0 12px; font: 700 clamp(18px, 2.2cqi, 26px) var(--serif); color: #e3a98a; }
+  .c4 .tl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 2cqi; position: relative; }
+  .c4 .tl::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: #3d4e8c; }
+  .c4 .tl li { position: relative; padding-top: 28px; }
+  .c4 .tl li::before { content: ""; position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: #07080b; border: 3px solid #5d79d8; }
+  .c4 .tl li.now::before { background: #e3a98a; border-color: #e3a98a; }
+  .c4 .tl time { font: 700 13px var(--sans); color: #9fb3f0; }
+  .c4 .tl .tt { display: block; font: 700 clamp(17px, 1.9cqi, 22px)/1.15 var(--serif); margin: 4px 0 6px; letter-spacing: -.01em; }
+  .c4 .tl .who { font: 500 12px/1.35 var(--sans); color: #b3ac9f; }
+  .c4 .voice { padding: 2.4cqi var(--margin) 3cqi; }
+  .c4 .voice .body { max-width: 65ch; }
+  .c4 .voice .body { color: #cfc9bd; }
+  .c4 .runhead, .c4 .folio { color: #bdb6a8; }
+
+  /* ========== CONCEPT 5 · Rendering as object: the adagio opener, paper stock ========== */
+  .c5 { background: #ebe8e0; color: #25221f; }
+  .c5 .grid { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr); gap: 3cqi; padding: 2.4cqi var(--margin) 3cqi; align-items: start; }
+  .c5 .spine { writing-mode: vertical-rl; transform: rotate(180deg); font: 800 clamp(60px, 12cqi, 150px)/.9 var(--serif); letter-spacing: -.04em; color: transparent;
+    -webkit-text-stroke: 2px #3a3835; align-self: stretch; margin: 0; white-space: nowrap; }
+  .c5 .spine b { color: #2a4a8a; -webkit-text-stroke: 0; }
+  .c5 .left .hed { font-size: clamp(32px, 4.6cqi, 62px); }
+  .c5 .left .src { margin-top: 12px; color: #55514b; }
+  .c5 .left .dek { margin: 14px 0; }
+  .c5 .object { position: relative; background: #10131a; padding: 18px 18px 0; box-shadow: 0 1px 0 #fff inset, 0 18px 36px rgba(37,34,31,.28), 0 2px 6px rgba(37,34,31,.4); transform: rotate(-1.2deg); }
+  .c5 .object img { width: 100%; aspect-ratio: 1.4; object-fit: cover; }
+  .c5 .object figcaption { color: #e9e6dc; padding: 12px 0 16px; }
+  .c5 .object .tag { position: absolute; top: -12px; left: 18px; background: #c9a24a; color: #231c06; font: 800 12px var(--sans); padding: 5px 9px; }
+  .c5 .right .body { columns: 1; }
+  .c5 .right blockquote { margin: 1.2em 0; padding: 12px 0; border-top: 2px solid #2a4a8a; border-bottom: 2px solid #2a4a8a; font: italic 500 clamp(19px, 2.3cqi, 27px)/1.26 var(--serif); }
+  .c5 .right blockquote small { display: block; margin-top: 8px; font: 600 12px var(--sans); font-style: normal; color: #2a4a8a; }
+  .c5 .runhead, .c5 .folio { color: #25221f; }
+
+  .retired { max-width: 1240px; margin: 28px auto; padding: 0 20px; color: #cfc7b4; }
+  .retired summary { cursor: pointer; font: 600 14px var(--sans); }
+
+  /* ---------- ledger ---------- */
+  .ledger { max-width: 1240px; margin: 0 auto; padding: 44px 20px 80px; }
+  .ledger h2 { font: 800 clamp(26px, 3.4vw, 40px)/1.05 var(--serif); letter-spacing: -.02em; margin: 0 0 8px; }
+  .ledger > p { max-width: 80ch; color: #cfc7b4; font-size: 15px; }
+  .ledger table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 14px 0 30px; }
+  .ledger th, .ledger td { border-top: 1px solid #3b362c; padding: 9px 10px; vertical-align: top; text-align: left; }
+  .ledger th { font: 700 13px var(--sans); color: #ffd23c; border-top: 0; }
+  .ledger td:first-child { font-weight: 700; white-space: nowrap; }
+  .ledger code { font: 12px ui-monospace, Menlo, monospace; color: #f2a45c; }
+  .tbl { overflow-x: auto; }
+  .st-have { color: #8fd69a; font-weight: 700; } .st-part { color: #ffd23c; font-weight: 700; } .st-miss { color: #ff8c7a; font-weight: 700; }
+  .sources li { margin: 0 0 6px; font-size: 14px; color: #cfc7b4; }
+  .sources a { color: #9fb3f0; }
+
+  /* ---------- the phone: same markup, container narrower than 640px ---------- */
+  @container stage (max-width: 700px) {
+    .page { --margin: 16px; }
+    .runhead { font-size: 11px; } .runhead b { font-size: 13px; }
+    .body { font-size: 16px; }
+    .dek { font-size: 17px; }
+
+    .c1 .shot img { aspect-ratio: 1; object-position: 36% 62%; }
+    .c1 .shot { display: flex; flex-direction: column; }
+    .c1 .shot::after { display: none; }
+    .c1 .title { position: static; order: -1; padding: 56px var(--margin) 16px; }
+    .c1 .title .hed { font-size: 38px; }
+    .c1 .cols { grid-template-columns: 1fr; gap: 18px; padding-top: 10px; }
+
+    .c2 .grid { grid-template-columns: 1fr; padding: 16px var(--margin) 22px; gap: 0; }
+    .c2 .head, .c2 .plate, .c2 .text, .c2 .rest { grid-column: 1; grid-row: auto; }
+    .c2 .head .hed { font-size: 31px; max-width: none; }
+    .c2 .plate { padding: 8px 8px 0; margin: 0 -8px; }
+    .c2 .plate .ticks { inset: 8px 8px 0 8px; }
+    .c2 .plate img { aspect-ratio: 4/3; object-position: 52% 60%; }
+    .c2 .loupe { width: 38%; right: 4%; top: 10px; border-width: 4px; }
+    .c2 .loupe-tag { display: none; }
+    .c2 .text { padding: 16px 0 0; }
+    .c2 .block .when { font-size: 44px; }
+    .c2 .rest { grid-template-columns: 1fr; gap: 0; }
+
+    .c3 .wrap { grid-template-columns: 1fr; }
+    .c3 .row { grid-template-columns: 1fr; gap: 2px; }
+    .c3 .row .hed { font-size: 32px; }
+    .c3 .row .st { max-width: none; min-width: 0; padding: 5px 8px; font-size: 12px; }
+    .c3 .witness { min-height: 0; aspect-ratio: 5/4; }
+    .c3 .lower { grid-template-columns: 1fr; gap: 16px; }
+
+    .c4 .hero { min-height: 0; }
+    .c4 .hero img { position: relative; height: 62cqi; object-position: 80% 30%; }
+    .c4 .hero::after { display: none; }
+    .c4 .hero .t { max-width: none; padding: 16px var(--margin) 8px; }
+    .c4 .hero .hed { font-size: 34px; }
+    .c4 .hero figcaption.credit { position: static; text-align: left; max-width: none; padding: 8px var(--margin) 0; text-shadow: none; }
+    .c4 .tl { grid-template-columns: 1fr; gap: 14px; }
+    .c4 .tl::before { left: 7px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }
+    .c4 .tl li { padding: 0 0 0 34px; }
+    .c4 .voice { grid-template-columns: 1fr; gap: 14px; }
+
+    .c5 .grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .c5 .spine { writing-mode: horizontal-tb; transform: none; font-size: 13cqi; white-space: normal; order: 3; min-width: 0; }
+    .c5 .left .hed { font-size: 34px; }
+    .c5 .object { transform: none; margin: 0 -4px; }
+  }
+  @media (max-width: 760px) {
+    .controls { position: static; }
+    .ledger td:first-child { white-space: normal; }
+    body[data-view="mobile"] .stage { max-width: 100%; }
+  }
+</style>
+</head>
+<body data-view="desktop">
+
+<header class="bench">
+  <h1>When the picture is a fact, how does News make a page that stops the reader?</h1>
+  <p>Four reading-first openings from the same Wednesday (2 December 2026), each made from a real News item and its own picture. The earlier object study is retained below for comparison. Open the mobile view to see the same page narrow (the pages respond to their own width, not the window’s).</p>
+  <p class="rule-box"><b>The honesty rule for every concept.</b> A news picture is printed, cropped, enlarged or set beside type. It is not cut out, merged, re-lit or invented. Where a picture is a rendering, a satellite image from another date, or an uncaptioned file photograph, the page prints that as a fact next to it.</p>
+</header>
+
+<nav class="controls" aria-label="Mockup controls">
+  <div class="group" role="group" aria-label="Viewport">
+    Width
+    <button type="button" data-view="desktop" aria-pressed="true">Desktop</button>
+    <button type="button" data-view="mobile" aria-pressed="false">Mobile, 390 px</button>
+  </div>
+  <div class="group">Concepts
+    <a class="jump" href="#c1">1 Lift</a><a class="jump" href="#c2">2 Evidence plate</a><a class="jump" href="#c3">3 Departures</a><a class="jump" href="#c4">4 The hearing</a><a class="jump" href="#ledger">Gap ledger</a>
+  </div>
+</nav>
+
+<!-- ============ 1 · LIFT ============ -->
+<section class="frame" id="c1">
+  <h2>1 · Lift — an image-led opening, then room to read</h2>
+  <p class="why">Idea: let the launch photograph carry the opening, then step back and give the story a comfortable measure. The earlier oversized numeral is removed: the image and headline already do the work. The contrast of white type over the sky still needs measurement.</p>
+  <div class="stage"><article class="page c1" style="--art:url('https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304790934.jpg?quality=90&strip=all&w=1600')">
+    <div class="runhead"><b>The Daily Tea</b><span>News · Wednesday 2 December 2026</span></div>
+    <figure class="shot">
+      <img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304790934.jpg?quality=90&strip=all&w=1600" alt="A rocket lifting off from a launch complex, with a tower marked ULA and a plume of cloud along the water." width="1600" height="1120" onerror="this.classList.add('failed')">
+      <div class="imgfail">Picture unavailable offline. The page keeps its headline and story.</div>
+      <div class="title">
+        <h3 class="hed">Vulcan rocket fails, destroying 40 Amazon Leo satellites</h3>
+        <div class="src">Terrence O’Brien · The Verge · 15 November 2026</div>
+      </div>
+    </figure>
+    <div class="cols">
+      <div class="body">
+        <p>United Launch Alliance (ULA) suffered what is reportedly its first mission failure in its 20-year history, failing to deliver 40 Amazon Leo satellites to orbit. Leo is Amazon’s competitor to SpaceX’s Starlink, but it has struggled to get off the ground so far.</p>
+        <p>Today’s launch was supposed to be the first of 38 flights Amazon purchased from ULA.</p>
+      </div>
+
+    </div>
+    <div class="note credit"><span class="prov">Photograph</span>Getty Images file, via The Verge (credit line is in the file name only; the feed gives no caption). Printed whole width, cropped to the launch. <b>The feed does not say this frame shows the failed flight</b>, so the page never says it does.</div>
+    <div class="folio"><span>The Daily Tea</span><span>News · 1</span></div>
+  </article></div>
+</section>
+
+<!-- ============ 2 · EVIDENCE PLATE ============ -->
+<section class="frame" id="c2">
+  <h2>2 · Evidence plate — a dated satellite image, used as what it is</h2>
+  <p class="why">Idea: the Swiss plate. A colour block from the picture’s own copper carries the dates; a loupe enlarges one detail of the same pixels and states why. The twist: the picture is a satellite image of <em>22 June 2026</em>, five months before the strike the story reports. The page puts that in the largest caption on it, so the image cannot be taken for damage.</p>
+  <div class="stage"><article class="page c2" style="--art:url('https://cdn.arstechnica.net/wp-content/uploads/2026/11/Kerch-Strait-Bridge-smoke-generators.jpg')">
+    <div class="runhead"><b>The Daily Tea</b><span>News · Wednesday 2 December 2026</span></div>
+    <div class="grid">
+      <div class="head"><h3 class="hed">Ukraine blew up Putin’s bridge using <span>relay drones</span> to bypass Starlink limits</h3></div>
+      <figure class="plate">
+        <img loading="lazy" src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Kerch-Strait-Bridge-smoke-generators.jpg" alt="Satellite view of the Kerch Strait bridge, an arch span half hidden by thick smoke from vehicles on the roadway." width="7975" height="5090" onerror="this.classList.add('failed')">
+        <div class="imgfail">Picture unavailable offline.</div>
+        <div class="ticks" aria-hidden="true"></div>
+        <div class="loupe" role="img" aria-label="Enlargement of the arch span from the same satellite image"></div>
+        <div class="loupe-tag">Enlargement of the same pixels: the arch span, the one structure the story is about.</div>
+        <figcaption>
+          <div class="warn">Picture date: 22 June 2026. It shows smoke generators screening the bridge. It is not the 15–16 November strike and shows no collapse.</div>
+          <div class="credit"><span class="prov">Satellite image</span>Vantor, via Ars Technica. The source image is 7,975 × 5,090 px, so the enlargement holds.</div>
+        </figcaption>
+      </figure>
+      <div class="text">
+        <div class="block"><div class="when">15–16 Nov</div><small>Two nights of drones and missiles, per an Institute for the Study of War update cited by Ars.</small></div>
+        <p class="dek">One of two steel arches carrying the road deck collapsed, and Ukraine guided the missiles without military-grade Starlink.</p>
+        <div class="src">Jeremy Hsu · Ars Technica · 18 November 2026</div>
+      </div>
+      <div class="rest">
+        <div class="body"><p>A Ukrainian barrage of missiles and drones collapsed a crucial segment of Russian President Vladimir Putin’s prized Kerch Strait Bridge—and Ukraine’s military pulled off the strike deep within Russian-occupied territory without relying on the military-grade version of Elon Musk’s Starlink satellite communications to guide the missiles.</p></div>
+        <div class="body"><p>On the nights of November 15 and November 16, coordinated waves of Ukrainian drones and missiles caused enough damage to collapse one of two steel arches supporting the Kerch bridge’s roadway for automobile traffic.</p></div>
+        <div class="body"><p>Russian sources claimed several hundred Ukrainian drones first overwhelmed Russian air defenses to pave the way for remote-controlled missile strikes, prominently including Ukraine’s homegrown Flamingo cruise missile.</p></div>
+      </div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>News · 2</span></div>
+  </article></div>
+</section>
+
+<!-- ============ 3 · DEPARTURES ============ -->
+<section class="frame" id="c3">
+  <h2>3 · Departures — the headline borrows a form, the photograph stays a witness</h2>
+  <p class="why">Idea: the story is about a board that stopped telling the truth, so the headline is set as a departures board (art-direction §7, borrowed forms). The status cells carry only facts the story states. The photograph is a traveller reading a real board: printed whole, uncut, beside the type. It is context, and the caption says so.</p>
+  <div class="stage"><article class="page c3">
+    <div class="runhead"><b>The Daily Tea</b><span>News · Wednesday 2 December 2026</span></div>
+    <div class="wrap">
+      <div class="board">
+        <div class="row"><h3 class="hed">America’s air traffic control</h3><span class="st neutral">Friday the 13th</span></div>
+        <div class="row"><h3 class="hed">system couldn’t handle</h3><span class="st bad">1.5 million flyers stranded</span></div>
+        <div class="row"><h3 class="hed">a single bad router</h3><span class="st">FAA ground stop</span></div>
+        <p class="dek">Inside the telecommunications breakdown, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+        <div class="src">Darryl Campbell · The Verge · 16 November 2026</div>
+      </div>
+      <figure class="witness">
+        <img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304497345.jpg?quality=90&strip=all&crop=16.65%2C0%2C66.7%2C100&w=2400" alt="A man seen from behind reads a large airport departures screen showing cancelled and delayed flights." width="2400" height="2425" onerror="this.classList.add('failed')">
+        <div class="imgfail">Picture unavailable offline.</div>
+        <figcaption class="credit"><span class="prov">Photograph</span>Getty Images, via The Verge; alt text “FAA Ground Stoppage”. The screen reads “SAN”. The feed gives no date or photographer, so this is a file picture of a board, not proof of one airport’s night.</figcaption>
+      </figure>
+    </div>
+    <div class="lower">
+
+      <div class="body"><p>Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong. A communications issue with the Federal Aviation Administration was cascading across the country. The pilot didn’t offer much detail except to say that the issue might affect gate access and connecting flights.</p></div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>News · 3</span></div>
+  </article></div>
+</section>
+
+<!-- ============ 4 · THE HEARING ============ -->
+<section class="frame" id="c4">
+  <h2>4 · The hearing — dark stock, one picture, a story that is a thread</h2>
+  <p class="why">Idea: four items about one man, over two weeks. Only one has a usable picture, so the page does not spread its pictures: one portrait leads, the others stay type, and the time line is the figure (§9: a story visualised once, when time is the point). The portrait is a treated photograph from The Verge; the page says its treatment is the source’s, not ours.</p>
+  <div class="stage"><article class="page c4">
+    <div class="runhead"><b>The Daily Tea</b><span>News · Wednesday 2 December 2026</span></div>
+    <figure class="hero">
+      <img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/Nvidia_Jensen_huang_04.jpg?quality=90&strip=all&crop=0%2C0.43731778425656%2C100%2C99.125364431487&w=2400" alt="Jensen Huang, grey-haired and wearing glasses, lit from the front against a dark, grainy ground." width="2040" height="1358" onerror="this.classList.add('failed')">
+      <div class="t">
+        <h3 class="hed">Jensen Huang scheduled to testify before Congress this week</h3>
+        <p class="dek">Behind closed doors on Tuesday, then a public Senate hearing on Thursday.</p>
+        <div class="src">Terrence O’Brien · The Verge · 29 November 2026</div>
+      </div>
+      <figcaption class="credit"><span class="prov">Edited photograph</span>The Verge’s own treatment (grain, vignette). Credit line not in the feed.</figcaption>
+    </figure>
+    <div class="thread">
+      <h4>How the thread ran, in the order it was published</h4>
+      <ol class="tl">
+        <li><time datetime="2026-11-15">15 November</time><span class="tt">Congress wants to tighten export rules on AI chips after Nvidia spy scandal</span><span class="who">Terrence O’Brien · The Verge</span></li>
+        <li><time datetime="2026-11-16">16 November</time><span class="tt">Trump says it ‘certainly isn’t a bad idea’ for Jensen Huang to return to Nvidia</span><span class="who">Stevie Bonifield · The Verge</span></li>
+        <li><time datetime="2026-11-24">24 November</time><span class="tt">Jensen is back</span><span class="who">Casey Newton · Platformer (a column)</span></li>
+        <li class="now"><time datetime="2026-11-29">29 November</time><span class="tt">Jensen Huang scheduled to testify before Congress this week</span><span class="who">Terrence O’Brien · The Verge</span></li>
+      </ol>
+    </div>
+    <div class="voice">
+
+      <div class="body"><p>He is expected to face intense questioning about his relationship with Alice Huang, a suspected Chinese spy, and the company’s sale of chips to intermediaries who may have been smuggling them to China.</p><p>Lawmakers on either side of the aisle are unlikely to let the issue drop after this week.</p></div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>News · 4</span></div>
+  </article></div>
+</section>
+
+<!-- ============ 5 · RETIRED STUDY ============ -->
+<details class="retired"><summary>Earlier study · Rendering as object (set aside after review)</summary>
+<section class="frame" id="c5">
+  <h2>5 · Rendering as object — the adagio opener for a story whose picture is a drawing</h2>
+  <p class="why">Idea: a rendering must never pass for a photograph, so it is framed as an object (§5: a picture of a kind is framed as what it is) with a specimen tag. The native names of the two asteroids run up the spine. The story is calm; the page is quiet paper, one column to read, no loud scrim.</p>
+  <div class="stage"><article class="page c5">
+    <div class="runhead"><b>The Daily Tea</b><span>News · Wednesday 2 December 2026</span></div>
+    <div class="grid">
+      <p class="spine" aria-hidden="true">Didymos <b>Dimorphos</b></p>
+      <div class="left">
+        <h3 class="hed">European spacecraft finds chaotic scene after asteroid deflection experiment</h3>
+        <p class="dek">Four years after NASA’s DART slammed into Dimorphos, ESA’s Hera is back at the scene.</p>
+        <div class="src">Stephen Clark · Ars Technica · 25 November 2026</div>
+        <figure class="object" style="margin-top:22px">
+          <span class="tag">Illustration</span>
+          <img src="https://cdn.arstechnica.net/wp-content/uploads/2024/10/Hera_and_its_CubeSats_connected_by_inter-satellite_links-scaled.jpg" alt="An illustration of the Hera spacecraft, two CubeSats and two asteroids against a dark background, with dotted links between the spacecraft." width="2560" height="1821" onerror="this.classList.add('failed')">
+          <div class="imgfail">Picture unavailable offline.</div>
+          <figcaption class="credit"><span class="prov" style="color:#c9a24a">Illustration</span>ESA graphic, filed in Ars’s October 2024 uploads: Hera and its CubeSats linked by inter-satellite links. <b>It predates the images the story reports</b> and is not a view of the DART crater.</figcaption>
+        </figure>
+      </div>
+      <div class="right body">
+        <p>Four years ago, NASA dispatched a small spacecraft on a suicide mission to show how humanity might deflect an asteroid on a collision course with Earth. The first-of-its-kind experiment worked beautifully as the solar-powered space probe slammed into asteroid Dimorphos, permanently altering its trajectory.</p>
+        <blockquote>“We knew right away that the impact was successful, that DART made a really, really large mess. However, we didn’t really know what kind of mess.”<small>Sabina Raducan, planetary scientist, International Space Science Institute, Bern</small></blockquote>
+        <p>On Wednesday, ESA released Hera’s first views of the scar left by DART on Dimorphos. The images show the car-sized impactor carved out a crater the size of a stadium, nearly as big as Dimorphos itself.</p>
+        <p>Mission planners selected Didymos and Dimorphos for the deflection experiment because they are similar to many near-Earth asteroids, but there’s no risk of them striking our home planet.</p>
+        <p>Scientists weren’t sure what Hera would find when it got to the double asteroid, currently orbiting the Sun about 120 million miles (193.5 million kilometers) from Earth.</p>
+      </div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>News · 5</span></div>
+  </article></div>
+</section>
+
+</details>
+
+<!-- ============ LEDGER ============ -->
+<section class="ledger" id="ledger">
+  <h2>Design / engine gap ledger</h2>
+  <p>What each concept needs and what I found in the repository documents (not in a render: I ran no engine for this file). “Documented” means a document states it; it does not mean a page prints it today. Every row is a candidate for an ADR before a third fix, per the foundations law.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Concept</th><th>The mock does</th><th>Engine state, from the docs</th><th>Status</th><th>What is missing, and the knob</th></tr></thead>
+    <tbody>
+      <tr><td>1 Lift</td><td>Headline in the sky’s quiet region over a palette scrim that avoids the rocket.</td><td><code>art-direction.md</code> §2 moves 1 and 4; <code>picture-facts.md</code> states a quiet map and subjects.</td><td class="st-have">Documented</td><td>Proof that 3:1 holds under every glyph on this sky (<code>legible.below_floor</code>). Scrim height and opacity are style rows.</td></tr>
+      <tr><td>2 Plate</td><td>Caption states the picture’s date is five months before the event.</td><td>Alt text carries “June 22, 2026”; <code>picture.caption</code> is in the facts, but no fact compares a picture’s date to its story’s date.</td><td class="st-miss">Missing</td><td>A <code>picture.date_gap</code> fact from caption/alt dates against the item’s event date; a rule that a gap over N days prints a warning caption. Knob: N, in days.</td></tr>
+      <tr><td>2 Plate</td><td>Loupe over the arch, stating its pick.</td><td>Loupe is a named move in §9, with “a stated pick” as its need.</td><td class="st-miss">Missing</td><td>A pick the engine can state (a subject box or a measured detail) and a print-capacity test; here 7,975 px holds a 5× enlargement. Hot-linking this 20 MB file is the mock’s shortcut: the engine needs a derivative at print size.</td></tr>
+      <tr><td>2 Plate</td><td>Colour block from the picture’s copper, grid ticks.</td><td><code>art-direction.md</code> §2 move 3 (colour block) and the two-tone picture palette of ADR-0113.</td><td class="st-have">Documented</td><td>Ticks are decoration with no data: should be dropped or tied to a scale the image states. Review would refuse them as they are.</td></tr>
+      <tr><td>3 Departures</td><td>The headline set as board rows, with status cells from the story.</td><td>Borrowed forms exist as an idea (§7). Nothing documents a headline form that breaks the title into rows with side facts.</td><td class="st-miss">Missing</td><td>A form whose need is “three stated facts”; the knob is row count. A second consumer: the Kerch headline with “15–16 Nov / collapsed span / relay drones”, data only.</td></tr>
+      <tr><td>3 Departures</td><td>A file photograph printed whole, with a caveat caption.</td><td><code>picture.caption</code> and <code>picture.credit</code> exist. No fact says a picture is a “file” or illustrative picture and not of the event.</td><td class="st-miss">Missing</td><td>A <code>picture.role</code> of <code>event</code>, <code>file</code>, <code>illustration</code> or <code>evidence</code>, stated by the source or by default “file” when no caption exists. This is the same defect as concepts 1, 2 and 5: see below.</td></tr>
+      <tr><td>4 Hearing</td><td>Only one of four thread items prints a picture.</td><td>Picture kinds include head shot, icon, logo, illustration (<code>docs/README.md</code>). The corpus gives the other three stories art that is an author byline image (<code>…BLURPLE.jpg</code> for Hayden Field and Stevie Bonifield) or a collage.</td><td class="st-part">Partly</td><td>Confirm that byline art and stock collage are refused as the picture of a news story (kind, then <code>refusal</code>). Two stories’ lead pictures on 2 December are author art; I saw this in the item URLs, not in a render.</td></tr>
+      <tr><td>4 Hearing</td><td>The time line is the page’s one figure, in publication order, across four sources.</td><td>§9 allows one figure per story, at the moment it happens. <code>story</code> grouping appears in the payloads of some items.</td><td class="st-part">Partly</td><td>A thread form that takes items with a shared story id from different sources, plus a “column” label for opinion (Platformer). Knob: the item count at which a thread beats four cards.</td></tr>
+      <tr><td>5 Object</td><td>A rendering framed as an object with a specimen tag.</td><td><code>art-direction.md</code> §5 (kind sets the role; a title card is framed as an object). Illustration is a stated kind.</td><td class="st-part">Partly</td><td>The frame for the kind “illustration” in News (not only title cards); the tag text from the kind, as a word in <code>words.json</code>.</td></tr>
+      <tr><td>5 Object</td><td>Vertical spine of the two asteroid names.</td><td>The native-title spine is a named move for anime (§9, one cover → manga page). Nothing for a News spine.</td><td class="st-miss">Missing</td><td>The spine’s words must come from the story (here: two proper nouns in the headline). It would need a rule that it prints only when the story states two named subjects. Check legibility on the phone: here it falls to a horizontal line.</td></tr>
+      <tr><td>All</td><td>Phone and desktop from one page, by the page’s own width.</td><td>The reader is SvelteKit; the mock uses container queries as a stand-in for the engine’s page widths.</td><td class="st-part">Partly</td><td>Each form states a phone rung (stack, crop, drop) as data. The Kerch plate swaps to a 4:3 crop and a larger loupe on the phone: a shot the picture offers (ADR-0116).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 style="font-size:24px">The repeated defect, named before a third fix</h2>
+  <p><b>The engine has no fact for how a picture relates to the event it sits beside.</b> Concept 1’s frame might not show the failure; concept 2’s image is five months old; concept 3’s image is a file photograph of a board; concept 4’s image is a source-treated portrait; concept 5’s image is a rendering. Five of five pictures needed a different honest caption, and none of the five can be known from <code>kind</code> alone. Proposal: a picture’s <code>role</code> (<code>event</code>, <code>file</code>, <code>evidence</code>, <code>illustration</code>, <code>portrait</code>) and an optional <code>date_gap</code>, both with reasons, and a caption rule that prints the role whenever it is not <code>event</code>. Not built; this file is the evidence.</p>
+
+  <h2 style="font-size:24px">Source stories (all from <code>day-2026-12-02.json</code>, news desks)</h2>
+  <ul class="sources">
+    <li><b>1 Lift:</b> “Vulcan rocket fails, destroying 40 Amazon Leo satellites”, Terrence O’Brien, The Verge, 15 Nov 2026, item <code>83906f7f-d1e3-4e40-ae69-84ee70f1c5a8</code>. <a href="https://www.theverge.com/science/1034006/vulcan-rocket-fails-destroying-40-amazon-leo-satellites">story</a>. Picture 3,970 × 2,778 px.</li>
+    <li><b>2 Plate:</b> “Ukraine blew up Putin’s bridge using relay drones to bypass Starlink limits”, Jeremy Hsu, Ars Technica, 18 Nov 2026, item <code>1f1d9fcb-8971-4fac-a447-0dc731fecb57</code>. <a href="https://arstechnica.com/gadgets/2026/11/ukraine-blew-up-putins-bridge-using-relay-drones-to-bypass-starlink-limits/">story</a>. Picture 7,975 × 5,090 px.</li>
+    <li><b>3 Departures:</b> “America’s air traffic control system couldn’t handle a single bad router”, Darryl Campbell, The Verge, 16 Nov 2026, item <code>0acbb4ba-783d-48ae-ace1-0c9dad38ed9f</code>. <a href="https://www.theverge.com/transportation/1034039/faa-aviation-glitch-meltdown-ground-stop">story</a>. Picture 2,400 × 2,425 px (the item’s own crop).</li>
+    <li><b>4 Hearing:</b> “Jensen Huang scheduled to testify before Congress this week”, Terrence O’Brien, The Verge, 29 Nov 2026, item <code>b422a11c-1cf8-41d4-b4fc-7ea9e7bfd333</code>, with thread items <code>ed19572f</code> (Verge, 15 Nov), <code>bcb06eff</code> (Verge, 16 Nov), <code>45f97e06</code> (Platformer, 24 Nov). <a href="https://www.theverge.com/ai-artificial-intelligence/1046023/jensen-huang-scheduled-to-testify-before-congress-this-week">story</a>.</li>
+    <li><b>5 Object:</b> “European spacecraft finds chaotic scene after asteroid deflection experiment”, Stephen Clark, Ars Technica, 25 Nov 2026, item <code>cbfff0e2-2b19-46da-885e-3c94217a5a9d</code>. <a href="https://arstechnica.com/space/2026/11/europes-hera-mission-returns-to-the-chaotic-scene-of-a-cosmic-smashup/">story</a>. Picture 2,560 × 1,821 px.</li>
+  </ul>
+  <p>Not used on purpose: items whose picture is an author byline image or a generic collage (Hayden Field and Stevie Bonifield’s Nvidia stories; the Capitol collage). Quotes are short excerpts from the items’ bodies. Pictures are linked from their original hosts and belong to their credited owners; the mock copies none.</p>
+</section>
+
+<script>
+  const btns = document.querySelectorAll('.controls button[data-view]');
+  btns.forEach(b => b.addEventListener('click', () => {
+    document.body.dataset.view = b.dataset.view;
+    btns.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  // A failed picture keeps the page honest: it says it failed instead of leaving a hole.
+  document.querySelectorAll('img').forEach(i => { if (i.complete && i.naturalWidth === 0 && i.currentSrc) i.classList.add('failed'); });
+</script>
+</body>
+</html>

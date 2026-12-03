@@ -179,6 +179,52 @@ day. So:
 **Second consumer, named now.** Any scraped page with `steps` prints on this form: a repair guide, a
 knitting pattern, a syllabus. The page shows what the item is and what it makes; the reader holds how.
 
+#### 1.5.1 What landed, and the one word that changed the model
+
+The route is built (`2dd`, 3 December 2026) and the word is **band**. A collage of cells whose widths
+are each chosen independently cannot guarantee "no whitespace": the leftover pixels have to land
+somewhere. A **band** — a contiguous run of cells, their frames and their gutters — instead has *one*
+height, and that height is the only value for which the widths add up:
+
+```
+H = (W − 2·border·k − gutter·(k−1)) / (a₁ + … + a_k)
+```
+
+So a band cannot be uneven, and the only decision left is where the bands end — an ordered cut into
+contiguous runs, priced by one scalar (the rhythm it keeps plus the air it leaves) and solved exactly
+with memoization. `flow/board.py` owns that and nothing else; it has no fonts, pictures or page.
+
+| the piece | where | what a designer tunes |
+|---|---|---|
+| the filling | `flow/board.py` | nothing: it is pure arithmetic over the rows |
+| the route | `flow/board_cells.py` | the cell block's own children |
+| the page | `blocks.json` `procedure.board` | the region, the cell's stack, its glues |
+| the rules | `forms.json` `board` + `board_presets` | `band_targets`, `gutter_px`, `band_gap_px`, `block_gap_px`, `border_px`, `border_tone`, `min_cell_w`, `max_band_cells`, `fill_weight`, `deviation_power`, `evenness_weight` |
+
+**The form is a primitive, not a drawer.** `{"type": "board"}` joins `repeat` in the block language:
+the same children, the same items, and the negotiation choosing the boxes instead of a uniform
+grid. So a look asks for a wall (`repeat`) or a shelf (`board`) with one word, and a **second desk
+needs a row**: `form_routes` names the desk and the shape, `form_recipes` names the composition, and
+`blocks.json` names the cell.
+
+**`repeat`'s row names are the board's rows.** §4 above named `board.cells` and `board.lead_share`;
+the shipped model is a rhythm of band targets (`band_targets`) because a band's height is *found*,
+not stated per column. The rungs are still by count and still style data: one item prints the plate,
+two or more print the shelf.
+
+**What a reader's settings can say today, and what they cannot.** Three statements reach the page
+from settings, all of them already shipped:
+
+- **whether the section prints** — the desk's room (Practical is opt-in, §1.9);
+- **how much it prints** — the room's weight moves the count, and the count picks the rung, so a
+  reader who asks for *more* gets a fuller shelf from the same code;
+- **which rhythm** — the block's `preset`, resolved through `style.board_row`.
+
+What is **not** wired yet, and is named so nobody assumes it: a Look cannot choose the preset. The
+cascade has one step today (the block), and the second (`forms.json` `board_presets` keyed by a
+Look's own row) needs the Look to reach the renderer, which the block context does not carry. That
+is the next step for the showroom theme, and it is a field and a plumb, not a new mechanism.
+
 ### 1.6 A followed topic owns a ground, and the ground may be the material's own picture
 
 A page of a topic the reader follows is **shown**, not just printed: the topic takes a *Look*

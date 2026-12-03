@@ -52,6 +52,7 @@ PrimitiveType = Literal[
     "regions",
     "region",
     "repeat",
+    "board",
     "shape",
 ]
 
@@ -291,6 +292,11 @@ class Primitive(CuratedModel):
     scrim_core_px: Px | None = None
     #: A repeat's row height rule: a stated height, or the tallest cell's own.
     cell_height: RegionHeight | None = None
+    #: A board's rules, by the name `forms.json` states in `board_presets`. None is the style's
+    #: default row, so a shelf that wants the house rhythm states nothing at all. A board is the
+    #: same block tree a `repeat` is, with the negotiation choosing the boxes: a look can ask for a
+    #: uniform wall or a negotiated shelf from the same children and one word.
+    preset: str | None = Field(default=None, min_length=1)
     #: How many `repeat` rows this page takes; the recipe pages the rest.
     max_rows: int | None = Field(default=None, ge=1)
     #: Who may fill this part, in the one rule language a form route already speaks.
@@ -314,7 +320,16 @@ class Primitive(CuratedModel):
     @model_validator(mode="after")
     def _leaf_or_branch(self) -> Self:
         """One rule: a primitive arranges children, or draws something."""
-        arranges = self.type in ("stack", "row", "flow", "layer", "regions", "region", "repeat")
+        arranges = self.type in (
+            "stack",
+            "row",
+            "flow",
+            "layer",
+            "regions",
+            "region",
+            "repeat",
+            "board",
+        )
         if arranges and not self.children:
             raise ValueError(f"a {self.type} primitive needs children")
         if not arranges and self.children:
@@ -367,8 +382,8 @@ class Primitive(CuratedModel):
                 raise ValueError("a region states its name")
             if self.height is None:
                 raise ValueError("a region states its height")
-        if self.type == "repeat" and len(self.children) != 1:
-            raise ValueError("a repeat places one block, once per item")
+        if self.type in ("repeat", "board") and len(self.children) != 1:
+            raise ValueError(f"a {self.type} places one block, once per item")
         for cell in [self.pad_px] if isinstance(self.pad_px, tuple) else list(self.pad_px.values()):
             if cell and len(cell) != 4:
                 raise ValueError("a pad_px states top, right, bottom and left")

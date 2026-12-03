@@ -98,6 +98,19 @@ real wire page are drawn in the real reader at 100 %, and no engine file names a
 5. Record the gate level and every block in Artifacts; `READY_FOR_REVIEW` only when the proofs exist.
 
 ## Progress
+- 2026-12-03: **the board's route is built and prints.** `flow/board.py` (the exact band filling) now
+  has its consumer: `{"type": "board"}` is a block-language primitive beside `repeat`, so the same
+  cell children print as a uniform wall or a negotiated shelf by one word. `flow/board_cells.py`
+  measures the words with the renderer that draws them, asks `picture_width` for the picture's
+  ceiling so the packer and the drawer agree on "no upscale", and places each cell block in exactly
+  the box the negotiation answered with. Style data: `forms.json` `board` + `board_presets` (`shelf`,
+  `wall`), a `procedure.board` recipe and route, and `blocks.json` `procedure.board` (a page shape of
+  one region holding one board). Ten route tests: exact fill in the *drawn* boxes, one vs seven
+  printing from data alone, no upscale, the preset knob, a refused preset, the shipped composition,
+  and the reader's room being what prints the section.
+- 2026-12-03: **debloat landed** (`2dc94ab4`): the two source-named tables (`desk_rules`,
+  `subject_claim`) are gone, a section's reason now names the rung that fired, specificity decides
+  the match, and nineteen dead module-level functions are deleted. Four stale tests corrected.
 - 2026-12-03: **the owner's second pass.** Recipes are a *board*: picture, title, blurb, and every
   picture and title opens the reader — not a card with steps on it. Google News gets a **showroom**:
   a followed topic owns a ground of its own (a Look as a style row) so the page is immersive before a
@@ -123,6 +136,8 @@ real wire page are drawn in the real reader at 100 %, and no engine file names a
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
+- `backend/app/curated/flow/board_cells.py` — the board's route: measured material, packed page, drawn cells
+- `backend/tests/test_curated_board_route.py` — ten falsifiers for the route
 - `docs/adr/0134-a-stated-topic-claims-a-section-and-breadth-prices-a-story.md` — the ADR, §1.5 revised by the proof
 - `docs/mockups/curated-edition/method-and-wire.html` — four proof pages at 100 %: the board, the plate, the wire, the showroom
 - Evidence: `scrollHeight` against the 963 px body on both pages; the Google News World feed of 3 Dec 2026 (6 clusters, 26 filings)
@@ -135,7 +150,12 @@ real wire page are drawn in the real reader at 100 %, and no engine file names a
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A board's band fills the measure exactly, in the parts that print | `uv run pytest backend/tests/test_curated_board_route.py -k fills_the_measure` | 1 passed: `sum(widths) + frames + gutters == box.w` for every band | not at 100 % in the reader: no screenshot yet |
+| A board of one and a board of seven print from data alone | `uv run pytest backend/tests/test_curated_board_route.py -k board_of_one` | 1 passed: 1 cell vs 6 cells in 3 bands, no branch states a count | the seven-item page's own look is unjudged |
+| A picture is never upscaled past its own pixels | `uv run pytest backend/tests/test_curated_board.py backend/tests/test_curated_board_route.py` | 22 passed | a real small-file day is not in a corpus test |
+| A preset is a knob: one word, a different page | `uv run pytest backend/tests/test_curated_board_route.py -k preset` | 2 passed; a preset the style never states is refused at load | no Look can choose it yet (ADR-0134 §1.5.1) |
+| A method routes to the board from facts, not from a source name | `uv run pytest backend/tests/test_curated_board_route.py -k route_fires` | 1 passed: 3 procedures pick rung 1 | the desk is opt-in, so no default paper shows it |
+| No style row routes by a source or plugin name | `uv run pytest backend/tests/test_curated_desk_records.py -k names_a_source` | 1 passed | the `web_recipe` id is still the adapter's name (ADR-0134 §1.7) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran

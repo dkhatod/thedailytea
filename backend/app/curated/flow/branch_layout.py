@@ -137,6 +137,8 @@ def _place(
             parts, height = _flow(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "repeat":
             parts, height = _repeat(style, primitive, child_ctx, w_px, cuts, top, x_px, findings)
+        elif primitive.type == "board":
+            parts, height = _board(style, primitive, child_ctx, w_px, cuts, top, x_px, findings)
         elif primitive.type == "layer":
             parts, height = _layer(style, primitive, child_ctx, w_px, cuts, x_px, top, findings)
         else:
@@ -370,6 +372,51 @@ def _repeat(
             )
         )
     return out, max(0, cursor - row_gap - y_px) if out else 0
+
+
+def _board(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    y_px: int,
+    x_px: int,
+    findings: list[Reason],
+) -> tuple[list[Part], int]:
+    """One board: the negotiation's boxes drawn, and the reasons it states.
+
+    A board is a `repeat` whose boxes are *negotiated*: the same children, the same items, and the
+    packer deciding each cell's width and the band's height so the run fills the measure exactly.
+    The box's height is the region's, because a board that does not know the room it stands in
+    cannot price the air it leaves — and the air is the whole point of the search.
+    """
+    from app.curated.contracts.board import BoardBox
+
+    from .board_cells import shelf_parts
+
+    room = ctx.box_h_px or 0
+    if room <= 0 or w_px <= 0:
+        findings.append(
+            Reason(
+                kind="layout",
+                code="board.no_box",
+                params={"w_px": int(w_px), "h_px": int(room)},
+            )
+        )
+        return [], 0
+    parts, height, _plan = shelf_parts(
+        style,
+        primitive,
+        ctx,
+        BoardBox(w=w_px, h=room),
+        cuts,
+        x_px,
+        y_px,
+        findings,
+        rules=style.board_row(primitive.preset),
+    )
+    return parts, height
 
 
 def _fact_weight(values: Mapping[str, object]) -> float:
