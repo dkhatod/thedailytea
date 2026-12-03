@@ -71,3 +71,22 @@ def test_the_measure_sees_the_defect_the_owner_saw() -> None:
     page = next(one for one in pages_of("artpaper") if one["n"] == 3)
     assert air_share(page) > AIR_SHARE
     assert page.get("slack_px"), "the pour records the slack it leaves, and it left 447 px"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="edition 48 prints 25 items, 21 of them articles with bodies, and no body at all, 3 Dec 2026",
+)
+@pytest.mark.parametrize("paper", ["demo", "artpaper"])
+def test_a_paper_that_prints_items_prints_a_body(paper: str) -> None:
+    """A paper with material prints reading, or it states why it cannot.
+
+    The reader's page 3 carried a picture, a head and a byline over 412 px of air, and the
+    edition's own record said `printed_bodies: {}` while 21 of its 25 items were articles with
+    full text and 8 of them had legal cuts (`main.no_legal_cut` was stated *instead*). The
+    mechanism is not missing: composed in process from the same stored facts, the same style
+    prints nineteen pages with 189-361 body words on every reading page. So a paper whose
+    bodies are all absent is a paper the composer lost, and this is the check that says so.
+    """
+    plan = json.loads((FIXTURES / f"plan_{paper}.json").read_text())
+    assert plan["printed_bodies"], f"{paper}: the edition printed no body at all"
