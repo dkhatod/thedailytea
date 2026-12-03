@@ -17,7 +17,7 @@ from datetime import UTC, date, datetime
 
 from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
-from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.facts import ItemFacts, has_still  # noqa: F401 - re-exported
 from app.curated.contracts.form_route import resolve_fact, stated_instant
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -28,7 +28,6 @@ from .errors import FlowError
 from .fits import fit_words
 from .keyed import Keyed
 from .pieces import block_item, gap, item_words
-from .row import row as make_row
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.
@@ -261,63 +260,10 @@ def rows(
     return items
 
 
-def pictures_in(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> tuple[list[str], list[str]]:
-    """The items with a picture to draw, and those without: a row for the ones without.
-
-    A watch cell is a still: an item whose facts state no picture cannot fill one, and a box
-    drawn empty is the defect the owner named. Those items print as rows instead.
-    """
-    drawn = [one for one in ids if one in facts and has_still(facts[one])]
-    bare = [one for one in ids if one not in drawn]
-    return drawn, bare
-
-
 def cell_widths(content_px: int, across: int, gutter_px: int) -> list[int]:
     """The widths a row's cells take: equal shares of the content, a gutter between them."""
     share = (content_px - gutter_px * (across - 1)) // max(across, 1)
     return [share] * across
-
-
-def paced_rows(
-    style: Style,
-    facts: Mapping[str, ItemFacts],
-    ids: Sequence[str],
-    *,
-    content_px: int,
-    across: int,
-    cuts: Mapping[str, Cut],
-    type_scale: TypeScale | None = None,
-    desk_id: str = "",
-    group_id: str = "row",
-) -> list[Item]:
-    """Items laid out in rows of `across` cells, poured as one unit a row (DK0404).
-
-    The row is the unit the pour places: its cells share a title box, a brief box and a foot,
-    so a row is level whatever its titles are. An odd last item takes the whole row with its
-    picture — a row is never half empty.
-    """
-    gutter = style.tokens.spacing_px[2]
-    widths = cell_widths(content_px, across, gutter)
-    out: list[Item] = []
-    for start in range(0, len(ids), across):
-        chunk = [one for one in ids[start : start + across] if one in facts]
-        if not chunk:
-            continue
-        out.append(
-            make_row(
-                style,
-                cuts,
-                facts,
-                chunk,
-                widths,
-                gutter_px=gutter,
-                type_scale=type_scale,
-                picture=len(chunk) == 1,
-                group_id=f"row:{desk_id}:{group_id}:{start // across}",
-                desk_id=desk_id,
-            )
-        )
-    return out
 
 
 def returned_rows(

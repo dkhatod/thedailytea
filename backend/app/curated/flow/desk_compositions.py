@@ -16,7 +16,7 @@ whole vocabulary, and the colophon reads them to tell the reader how the page wa
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
@@ -226,6 +226,3 @@ def _scalar(value: object) -> str | int | float | bool:
     return value if isinstance(value, str | int | float | bool) else "absent"
 
 
-def unmet_paths(composition: DeskComposition, offers: Offers) -> Sequence[FormPredicate]:
-    """The predicates a candidate asks about, so a designer can read what a form needs."""
-    return composition.needs

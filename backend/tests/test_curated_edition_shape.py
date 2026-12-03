@@ -152,7 +152,6 @@ def _second_consumer(style):
             "code": "desk.kind",
             "page_cap": 1,
             "priority": 0,
-            "subject_claim": (),
             "hidden": False,
             "fallback": False,
         }

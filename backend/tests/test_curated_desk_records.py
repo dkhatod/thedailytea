@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from pydantic import ValidationError
 
@@ -76,8 +74,19 @@ def test_unknown_fact_path_and_duplicate_id_are_refused() -> None:
         _bad_style(id="news", format="digest")
 
 
-def test_merge_fragment_keeps_the_existing_anilist_claim_rows() -> None:
+def test_no_section_row_names_a_source() -> None:
+    """The style claims by typed facts only (ADR-0134 §1.12): a name routes nothing any more.
+
+    A source's behaviour lives in its own facts adapter, and a reader's own move outranks every
+    row. Both tables that named a source are gone, so this test is the rule that keeps them gone.
+    """
     document = style_document()
-    assert len(document["desk_rules"]) == 2
-    assert {row["desk"] for row in document["desk_rules"]} == {"watching"}
-    assert json.loads(json.dumps(document["desk_rules"]))[0]["code"] == "desk.shape"
+    assert "desk_rules" not in document
+    for row in document["desks"]:
+        assert "subject_claim" not in row, f"{row['id']} still claims by an outlet"
+        for predicate in row["claim"]:
+            assert predicate["path"].startswith("facts."), predicate
+            assert not any(
+                name in str(predicate.get("value", ""))
+                for name in ("AniList", "web_recipe", "google_news", "youtube", "spotify")
+            ), f"{row['id']} names a plugin or a source in a claim"

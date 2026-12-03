@@ -66,12 +66,6 @@ def opener_span_px(state: Built, item: ItemFacts) -> int | None:
 #: the row's own number (`MainOpener.max_head_share`), never a constant here.
 
 
-def opener_head_name(state: Built, feature: Feature, item: ItemFacts) -> str:
-    """The head block the opener row names, or "" when the item's shape decides."""
-    opener = main_opener(state.style, feature, item, used=state.openers_used)
-    return opener.head_block if opener is not None else ""
-
-
 def opener_reason(state: Built, feature: Feature, item: ItemFacts) -> Reason | None:
     """The row a main opened in, as a reason: the engine chose it from measured facts.
 

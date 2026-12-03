@@ -7,36 +7,22 @@ paragraph, its honest credit and deck, and which of the editor's endings wins.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts, printed_source_name
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import passes_predicate, resolve_fact
 from app.curated.contracts.main_opener import MainOpener
 from app.curated.contracts.style import Style
 
-from .pieces import Item
 from .section_types import Section
 
 #: A deck is a standfirst, not a scene-setting sentence or a label.
 DECK_LABEL = re.compile(r"^\s*(?:TL;DR|Summary|Abstract)\s*[:—\-]\s*", re.IGNORECASE)
 JUNK_DECK = re.compile(r"^(?:This isn|It isn|Mach \d|\S+ is here\.|Here is )", re.IGNORECASE)
-
-
-def printed_credit(item: ItemFacts) -> str:
-    """The publisher, and its own author when stated — never an aggregator's submitter.
-
-    A domain source kind has no stated publisher author: the person the aggregator credits
-    is a submitter, not a byline (F4). A named publisher's creator is the writer.
-    """
-    source = printed_source_name(item)
-    author = item.creator.name.strip()
-    show_author = bool(author) and item.source_name_kind == "stated"
-    return " · ".join(part for part in (source, author if show_author else "") if part)
 
 
 @dataclass(frozen=True)
@@ -92,38 +78,6 @@ def choose_ending(
             code="main.ending.fit",
             params={"item": cut.label_key, "ending": end, "rank": rank, "fill": round(fill, 3)},
         ),
-    )
-
-
-def pour_main(
-    *,
-    style: Style,
-    item: ItemFacts,
-    cut: BodyCut,
-    choice: EndingChoice,
-    opener: Mapping[str, Any],
-    regions: Sequence[Region],
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Any],
-    drawn: set[str],
-) -> list[Item]:
-    """The body items a main pours. The section builder places them.
-
-    `drop_cap` is the opener row's value; the first paragraph always gets it, even when
-    it opens with a quotation mark (the mark is set with the cap, never a paragraph later).
-    """
-    from .pieces import body_items
-
-    body = list(item.body[: choice.end_block + 1])
-    rendered = item if len(body) == len(item.body) else item.model_copy(update={"body": body})
-    return body_items(
-        style,
-        rendered,
-        cuts,
-        max((region.width_px for region in regions), default=style.frames[0].columns_px[0]),
-        style.frames[0].type_scale if hasattr(style.frames[0], "type_scale") else None,
-        drawn=drawn,
-        drop_cap=bool(opener.get("drop_cap", False)),
     )
 
 

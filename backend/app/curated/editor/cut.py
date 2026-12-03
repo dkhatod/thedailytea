@@ -16,7 +16,6 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import WordAtom, printed_atom_words
 from app.curated.facts.body_text import legal_start
 from app.curated.facts.breaks import state_breaks
-from app.curated.facts.words import reading_minutes
 
 #: A break is a good ending when it closes a thought, opens the next section or was
 #: put there by the author. A break that trails off or hangs a list open is not one.
@@ -186,6 +185,3 @@ def refusal(item: ItemFacts, rule: CutRule, words_per_minute: int) -> Reason:
     )
 
 
-def reading_minutes_of(cut: BodyCut, words_per_minute: int) -> int:
-    """The source's honest whole-minute total, from the shared cost rule."""
-    return reading_minutes(cut.total_words) or 0

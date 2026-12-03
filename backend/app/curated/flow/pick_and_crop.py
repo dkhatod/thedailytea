@@ -97,19 +97,6 @@ def _hits(
     )
 
 
-def union_box(picture: Picture) -> tuple[float, float, float, float] | None:
-    """The union of every subject box: a plural subject crops as one figure (picture 5b)."""
-    boxes = subject_boxes(picture)
-    if not boxes:
-        return None
-    return (
-        min(one[0] for one in boxes),
-        min(one[1] for one in boxes),
-        max(one[2] for one in boxes),
-        max(one[3] for one in boxes),
-    )
-
-
 def _focal(picture: Picture) -> tuple[float, float]:
     """The crop's centre: the `medium` shot's middle, else the measured focus, else centre.
 

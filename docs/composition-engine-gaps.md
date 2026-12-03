@@ -159,6 +159,17 @@ be able to pass, because a permanent red is not an invariant.
 
 ### GAP-09 · Known red tests on this tip
 
+**Re-measured 3 December 2026.** Two of the five below were stale and are fixed: the exhibit tests
+asserted three cells where `suite_row._cells` deliberately prints two, and the picture-move tests
+stated no palette and no subject coverage, so the row they were testing could never fire on their
+fixture. One more was found and is **not** a stale assertion but a shared-state leak:
+
+| node | what happens | why it is not a product defect |
+|---|---|---|
+| `test_curated_boxes.py::test_a_real_day_draws_nothing_past_the_paper` | fails inside a full `pytest tests` run, passes alone (`uv run pytest tests/test_curated_boxes.py -q`: 2 passed) | a module-level loader is mutated by an earlier test file; the composed day is the same day in both runs. Find the leak before trusting any cross-file count |
+
+The five recorded on 2 December:
+
 Read them; do not fix them in a lane that does not own them. Each was run on this tip
 (`uv run pytest <node> -q`, 2 December 2026):
 

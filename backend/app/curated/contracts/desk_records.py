@@ -267,10 +267,6 @@ class DeskRecord(CuratedModel):
     id: str = Field(pattern=CODE)
     name: str = Field(min_length=1)
     claim: tuple[FormPredicate, ...] = ()
-    #: A typed fact about the subject (source, bundle, series), tried before kind.
-    subject_claim: tuple[FormPredicate, ...] = ()
-    subject_code: str = Field(default="desk.claim", pattern=r"^desk\.[a-z_]+$")
-    code: str = Field(default="desk.kind", pattern=r"^desk\.[a-z_]+$")
     parent: str | None = None
     format: str = Field(min_length=1)
     position: int = Field(ge=1)
@@ -318,32 +314,19 @@ class DeskRecord(CuratedModel):
     #: and every refusal. A row that states none falls back to `feature`/`wall` above.
     compositions: tuple[DeskComposition, ...] = ()
 
-    def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
-        """The one structured reason this record owes when it claims an item."""
+    def claim_reason(
+        self, desk: str, kind: str, *, rung: str = "desk.kind", **extra: str | int
+    ) -> Reason:
+        """The one structured reason this record owes when it claims an item.
+
+        `rung` is the ladder step that fired, and the reason names it (ADR-0100 §2): a kind claim
+        says `desk.kind`, a shape claim `desk.shape`, a topic claim `desk.topic`. A record that
+        states one code for every rung cannot tell a reader which rule claimed the item.
+        """
         params: dict[str, str | int] = {"kind": kind, "desk": desk, **extra}
         if self.parent is not None:
             params["parent"] = self.parent
-        return Reason(kind="desk", code=self.code, params=params)
-
-
-class SourceClaim(CuratedModel):
-    """A source's declared shape claims a desk (today: AniList's ranking and story)."""
-
-    source_name: str
-    shape: str
-    desk: str
-    code: str = Field(pattern=r"^desk\.[a-z_]+$")
-
-    def reason(self) -> Reason:
-        return Reason(
-            kind="desk",
-            code=self.code,
-            params={
-                "source_name": self.source_name,
-                "shape": self.shape,
-                "desk": self.desk,
-            },
-        )
+        return Reason(kind="desk", code=rung, params=params)
 
 
 def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
@@ -455,17 +438,7 @@ def validate_desk_records(
                 allowed=sorted(formats),
                 fix="Name a format in the style's formats map, or add that format row.",
             )
-        if row.code not in CLAIM_CODES:
-            raise DeskRecordError(
-                key=f"{key}.code",
-                problem=f"reason code {row.code!r} is not a desk code",
-                allowed=CLAIM_CODES,
-                fix=(
-                    "Use the code of this record: desk.kind, desk.length, desk.shape, "
-                    "desk.topic, desk.claim or desk.fallback."
-                ),
-            )
-        for predicate in (*row.claim, *row.subject_claim):
+        for predicate in row.claim:
             if predicate.path not in FACT_PATHS:
                 raise DeskRecordError(
                     key=f"{key}.claim.path",
@@ -491,7 +464,7 @@ def validate_desk_records(
             )
         if row.fallback:
             fallbacks.append(row.id)
-        elif not row.claim and not row.subject_claim:
+        elif not row.claim:
             raise DeskRecordError(
                 key=f"{key}.claim",
                 problem="the section names no claim and is not the fallback",

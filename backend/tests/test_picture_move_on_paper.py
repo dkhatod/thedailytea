@@ -13,7 +13,12 @@ These are the two sentences the move has to keep:
 from __future__ import annotations
 
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_facts import PictureCutout, PictureSubject, facts_for
+from app.curated.contracts.picture_facts import (
+    PictureCutout,
+    PicturePalette,
+    PictureSubject,
+    facts_for,
+)
 from app.curated.contracts.style import Style
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow.picture_moves import picture_treatment
@@ -51,14 +56,29 @@ def _facts(matte: int | None):
     measured = facts_for(url=STILL)
     # One measured figure: the row asks a count, so the fixture states the count a decode
     # writes (a banner is two, and two faces are not one figure on a page).
+    # A decode measures the palette too, and the row reads it: a frame whose colour is quiet
+    # earns the move (`vivid_share <= 0.2`). A fixture that states no palette is not a picture
+    # a decode produced, it is a picture nothing measured.
     measured = measured.model_copy(
         update={
+            "palette": PicturePalette(
+                night="#101418",
+                accent="#8a6b3a",
+                ink="#1b221f",
+                chroma=0.18,
+                vivid_share=0.06,
+                white_share=0.11,
+            ),
             "capacity": measured.capacity.model_copy(
                 update={
                     "subject": PictureSubject(
                         box=(0.0, 0.0, 1.0, 1.0),
                         source="subject.mask.matte",
                         count=1,
+                        # The row asks how much of the frame the figure takes: a matte that holds
+                        # the print size but fills a twentieth of the frame is an icon, not a
+                        # figure, and the row refuses it by measure rather than by taste.
+                        coverage=0.34,
                     )
                 }
             )

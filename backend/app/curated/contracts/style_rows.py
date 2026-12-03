@@ -23,7 +23,6 @@ from .cover_families import CoverFamily, validate_cover_families
 from .desk_records import (
     DeskRecord,
     FormatSpec,
-    SourceClaim,
     validate_desk_records,
     validate_format_words,
     validate_formats,
@@ -36,7 +35,6 @@ def check_section_rows(
     desks: Collection[DeskRecord],
     formats: Mapping[str, FormatSpec],
     routes: Collection[str],
-    desk_rules: Collection[SourceClaim],
     cover_families: Collection[CoverFamily],
     look_families: Mapping[str, tuple[str, ...]],
     looks: Collection[tuple[str, str]],
@@ -46,12 +44,11 @@ def check_section_rows(
     """Refuse a desk, format, cover or claim row that no chooser could honour.
 
     `looks` is each Look's `(look_id, lead group)`: a Look may name only a group the cover
-    rows state. `desk_rules` is the source claims, each naming a section that exists.
+    rows state.
     """
     validate_formats(formats)
     validate_format_words([one.detail_key for one in formats.values()], labels)
     validate_desk_records(desks, formats=formats, routes=routes)
-    ids = tuple(sorted((row.id for row in desks), key=lambda one: one))
     stated = {look_id for look_id, _ in looks}
     for row in desks:
         if row.look is not None and row.look not in stated:
@@ -78,14 +75,6 @@ def check_section_rows(
                 f"names {lead!r}; allowed: {', '.join(sorted(look_families))}; "
                 "Fix: name a cover group or add that row."
             )
-    for rule in desk_rules:
-        if rule.desk not in ids:
-            raise ValueError(
-                f"styles/magazine/desks.json: desk_rules[{rule.source_name!r}]: "
-                f"unknown desk {rule.desk!r}; allowed: {', '.join(ids)}; "
-                "Fix: name a desk id, or add that section row."
-            )
-
 
 def rungs_name_stated_blocks(
     routes: tuple[FormRoute, ...], info: ValidationInfo

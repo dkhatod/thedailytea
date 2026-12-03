@@ -375,16 +375,6 @@ def box_of(
     )
 
 
-def column_item(style: Style, kind: str, height_px: int | None = None) -> Item:
-    """A bare item with the style's §7.3 row applied: whether it may end a column, its keep."""
-    rule = _rule(style, kind)
-    return Item(
-        kind="box",
-        height_px=height_px if height_px is not None else (rule.height_px or 0),
-        keep_with=rule.keep_with,
-    )
-
-
 def short_entry_block(item: ItemFacts | None, block: str) -> str:
     """The row a short entry prints in, wherever it lands (facts owns the sentence).
 

@@ -45,16 +45,6 @@ def is_furniture_alt(label: str | None) -> bool:
     return bool(label and FURNITURE_ALT.match(label))
 
 
-def is_source_chrome_picture(
-    picture: Picture, *, alt: str | None = None, maker: str | None = None
-) -> bool:
-    """Whether the one classifier refuses this picture as author or source chrome."""
-    return classify(picture, alt=alt, maker=maker).refusal in (
-        "author_image",
-        "source_chrome",
-    )
-
-
 @lru_cache(maxsize=1)
 def load_rules() -> PictureChromeRules:
     """The one file-backed rule set, read once per process."""

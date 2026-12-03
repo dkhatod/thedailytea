@@ -42,17 +42,6 @@ class MoreLineRequest:
     block: str = MORE_BLOCK
 
 
-def more_line_request(feature: Feature) -> MoreLineRequest | None:
-    """The hidden-member count the plan carries, or None when nothing is hidden."""
-    if feature.also_more <= 0:
-        return None
-    return MoreLineRequest(
-        principal_id=feature.item_id,
-        count=feature.also_more,
-        ledger_key=f"story.{feature.item_id}.more",
-    )
-
-
 #: A member's headline sets on two lines before any of its source's words are cut.
 MAX_LINES = 2
 

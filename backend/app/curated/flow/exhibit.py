@@ -43,13 +43,13 @@ from .block_layout import height_of, render
 from .blocks import BlockContext, Part
 from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
-from .keyed import Keyed, joined
+from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
 from .picture_width import need_px, negotiated, rendition_reasons
-from .pieces import item_words, length_label, printed_length_of_cut, src_key
+from .pieces import item_words, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
 FRAMES = 3
@@ -345,30 +345,6 @@ def plate(
         _rule(width_px, top_px + plate_h - 1, plate_group),
     ]
     return _group(out, exhibit, plate_group), plate_h
-
-
-def story_index(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    item: ItemFacts,
-    exhibit: Exhibit,
-    width_px: int,
-    *,
-    top_px: int,
-    ledger: Ledger | None = None,
-) -> list[Part]:
-    """One keyed row for one story's three stills, in a register below the plate.
-
-    The stills carry no caption facts on the real days, so the row names the story instead:
-    its own title, byline and length. One row keys all three badges; no invented caption is
-    pinned to one frame. The length carries the item's ledger key, because the register is a
-    head and names no item (ADR amendment 10 §1).
-    """
-    length = length_label(style, item, ledger)
-    count = len(exhibit.pictures)
-    number = "[1]" if count == 1 else f"[1-{count}]"
-    words = joined([f"{number} {item.title} · {item.creator.name}", length])
-    return _register(style, cuts, exhibit, [(words, item.item_id)], width_px, top_px=top_px)
 
 
 def _register(

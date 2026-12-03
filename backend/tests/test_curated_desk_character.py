@@ -32,7 +32,6 @@ ANIME_DESK = {
     "position": 9,
     "parent": "watching",
     "claim": [{"path": "facts.kind", "op": "eq", "value": "video"}],
-    "code": "desk.kind",
     # The desk's character: its pages' stock, Look, section id, continuation and plane.
     "stock": True,
     "look": "anime",
@@ -68,7 +67,7 @@ def _style_with_anime(*character: str) -> Any:
     desk = {
         key: value
         for key, value in ANIME_DESK.items()
-        if key in {"id", "name", "format", "position", "parent", "claim", "code", *character}
+        if key in {"id", "name", "format", "position", "parent", "claim", *character}
     }
     document["desks"].append(desk)
     route = copy.deepcopy(

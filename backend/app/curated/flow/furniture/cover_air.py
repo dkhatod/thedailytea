@@ -66,24 +66,6 @@ def tail_gap(style: Style) -> int:
     return next((one for one in spacing if one >= 12), spacing[-1])
 
 
-def stack_tail(blocks: list[list[Part]], gap_px: int) -> list[Part]:
-    """The tail's blocks stacked, with a stated gap between them, never sharing pixels.
-
-    The closing lines are rendered separately, so each starts at y=0; concatenating their
-    parts (as this did once) printed the desk label, the contents pointer and the extent on
-    top of each other. `stack` would place them flush; a print editor puts one stated gap
-    between each (`tail_gap`).
-    """
-    out: list[Part] = []
-    y = 0
-    for block in blocks:
-        if not block:
-            continue
-        out.extend(replace(part, y_px=part.y_px + y) for part in block)
-        y += height_of(block) + gap_px
-    return out
-
-
 def quiet_air(
     parts: list[Part], head_count: int, tail_count: int, room: int, frame: Frame
 ) -> tuple[list[Part], int]:

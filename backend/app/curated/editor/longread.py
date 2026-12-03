@@ -140,19 +140,6 @@ def long_reads(
     return tuple(found)
 
 
-def long_read_of(
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    item_id: str,
-    eligibility: EligibilityRules | None = None,
-) -> LongRead | None:
-    """The pacing this article earned, or None. Flow reads it; the editor decided it."""
-    for read in long_reads(plan, facts, eligibility):
-        if read.item_id == item_id:
-            return read
-    return None
-
-
 def _pull_quote(
     item: ItemFacts, *, max_block: int | None = None
 ) -> tuple[Quotable | None, int, bool]:

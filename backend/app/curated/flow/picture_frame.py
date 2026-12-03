@@ -19,7 +19,7 @@ the facts builder.
 from __future__ import annotations
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.facts import Picture, PictureBand
+from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
@@ -124,7 +124,3 @@ def reason(picture: Picture, frame_width: int, frame_height_px: int) -> Reason:
     return Reason(kind="layout", code=code, params=params)
 
 
-def band_of_picture(picture: Picture) -> PictureBand | None:
-    """The shape's band, or `None`: a reader's convenience, never a second classifier."""
-    shape = of(picture).capacity.shape
-    return shape.band if shape is not None else None

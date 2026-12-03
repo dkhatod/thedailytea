@@ -11,7 +11,7 @@ from .composition_effects import compile_effects
 from .composition_facts import token_for
 from .composition_types import Scene
 from .errors import FlowError
-from .form_primitives import DISPLAY_TRACKING, _lines, _text
+from .form_primitives import _text
 
 
 def emit(
@@ -39,18 +39,6 @@ def emit(
             desk_id=scene.route.desk_id,
         )
     ]
-
-
-def cut_and_lines(text: str, w_px: int, sizes: tuple[int, ...], cut: str) -> tuple[int, ...]:
-    """Let a long title keep its words by stepping the style's ladder down."""
-    trial = list(sizes)
-    while True:
-        lines = _lines(text, w_px, trial[-1], cut, DISPLAY_TRACKING, limit=2)
-        if not lines or all(line.width_px <= w_px - 8 for line in lines):
-            return tuple(trial)
-        if trial[0] <= 24:
-            return tuple(trial)
-        trial = [max(24, size - 2) for size in trial]
 
 
 def text_part(
@@ -102,19 +90,3 @@ def text_part(
     return emit(primitive, scene, part, entry=scene.rows[0])
 
 
-def furniture_text(primitive: object, scene: Scene) -> list[Primitive]:
-    """A top-level text primitive outside a lockup is furniture, not a band."""
-
-    if not isinstance(primitive, StylePrimitive):
-        raise FlowError("a composition holds only typed primitives")
-    return text_part(
-        scene,
-        role=primitive.style or "label",
-        text=str(scene.values.get(primitive.text.strip("{}") if primitive.text else "", "")),
-        x=0,
-        y=0,
-        w=scene.frame.width_px,
-        h=12,
-        size=9,
-        cut="newsreader-400-opsz16",
-    )

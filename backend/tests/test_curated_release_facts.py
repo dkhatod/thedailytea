@@ -26,12 +26,17 @@ from tests.curated_form_fixtures import DIRECTION
 STYLE = load_style()
 
 
-def test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news() -> None:
+def test_an_anilist_ranking_card_is_a_watching_item_by_the_shape_it_states() -> None:
+    """Its ranking claim is more specific than any desk's kind claim, so no source entry is needed.
+
+    The style used to name this source in a `desk_rules` row; the row is gone and the same card
+    is claimed by the fact it states (ADR-0134 §1.12).
+    """
     item = facts(kind="article", source="src-AniList dhawk", series="Fool Night")
     item = item.model_copy(
         update={"source_name": "AniList", "shape": "ranking", "outlet": "AniList dhawk"}
     )
-    desk, reason = desk_for(item, {"src-AniList dhawk": "news"}, HOUSE_RULE, load_style())
+    desk, reason = desk_for(item, {}, HOUSE_RULE, load_style())
     assert desk == "watching"
     assert reason.code == "desk.shape"
     assert reason.params["desk"] == "watching"
@@ -149,16 +154,23 @@ def test_the_watching_desk_row_is_style_data() -> None:
     desks = json.loads(
         (Path(__file__).resolve().parents[1] / "app/curated/styles/magazine/desks.json").read_text()
     )
-    assert desks["desk_rules"] == [
-        {"source_name": "AniList", "shape": "ranking", "desk": "watching", "code": "desk.shape"},
-        {"source_name": "AniList", "shape": "story", "desk": "watching", "code": "desk.shape"},
-    ]
+    # A section claims by typed facts and never by a source's name (ADR-0134 §1.12).
+    assert "desk_rules" not in desks
+    watching = next(row for row in desks["desks"] if row["id"] == "watching")
+    assert {"path": "facts.shape", "op": "eq", "value": "ranking"} in watching["claim"]
+    assert all(
+        predicate["path"].startswith("facts.")
+        for row in desks["desks"]
+        for predicate in row["claim"]
+    )
 
 
-def test_an_aired_story_card_goes_to_watching_too() -> None:
+def test_a_reader_s_stated_desk_beats_every_claim() -> None:
+    """The reader's own move wins. A style row that named the source used to beat it, and that
+    is the drift this retirement removed (ADR-0134 §1.12): a fact claims, a name does not."""
     item = facts(kind="article", source="src-AniList", series="Aoashi Season 2")
     item = item.model_copy(update={"source_name": "AniList", "shape": "story"})
-    assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE, load_style())[0] == "watching"
+    assert desk_for(item, {"src-AniList": "news"}, HOUSE_RULE, load_style())[0] == "news"
 
 
 def test_a_next_airing_episode_is_not_aired_before_the_edition_morning() -> None:

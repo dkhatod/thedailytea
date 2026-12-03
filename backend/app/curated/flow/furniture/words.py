@@ -359,13 +359,6 @@ def pool(plan: EditorialPlan) -> list[str]:
     return seen
 
 
-def up_row(facts: Mapping[str, ItemFacts], item_id: str) -> str:
-    """One Coming up row: its title, its creator and its date (§5)."""
-    item = fact(facts, item_id)
-    when = item.when.at.date().isoformat() if item.when else ""
-    return "   ".join(part for part in (item.title, item.creator.name, when) if part)
-
-
 def count(style: Style, n: int) -> str:
     """`N items` in the paper's own words, singular when it is one (§4, §8)."""
     return counted(style, n, "rundown.count", "rundown.one", "{n} item" if n == 1 else "{n} items")

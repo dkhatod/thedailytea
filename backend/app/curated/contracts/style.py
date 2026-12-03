@@ -45,7 +45,7 @@ from .common import (
     TypePx,
 )
 from .cover_families import CoverFamily
-from .desk_records import DeskRecord, FormatSpec, SourceClaim
+from .desk_records import DeskRecord, FormatSpec
 from .edition_shape import EditionShape
 from .effect_recipe import EffectRecipe, EffectRecipeSheet
 from .eligibility import EligibilityRules
@@ -586,8 +586,6 @@ class Style(CuratedModel):
     #: The paper's sections and the forms they print, both style data (ADR-0100, design §13).
     desks: tuple[DeskRecord, ...] = Field(default_factory=tuple)
     formats: dict[str, FormatSpec] = Field(default_factory=dict)
-    #: A source's declared shape can claim a desk without a Python branch.
-    desk_rules: tuple[SourceClaim, ...] = Field(default_factory=tuple)
     #: Cover layout rows and the Look-owned groups that narrow the chooser.
     cover_families: tuple[CoverFamily, ...] = Field(default_factory=tuple, alias="families")
     look_families: dict[str, tuple[str, ...]] = Field(default_factory=dict)
@@ -599,7 +597,6 @@ class Style(CuratedModel):
             desks=self.desks,
             formats=self.formats,
             routes=[route.route_id for route in self.form_routes],
-            desk_rules=self.desk_rules,
             cover_families=self.cover_families,
             look_families=self.look_families,
             looks=[(look.look_id, look.lead) for look in self.looks],
