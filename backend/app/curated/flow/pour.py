@@ -71,8 +71,12 @@ class _Pour:
         reserve_px: int = 0,
         max_pages: int = PAGES_ALLOWANCE,
         rundown: Section | None = None,
+        fill_pool: Sequence[Item] = (),
     ) -> None:
         self.max_pages = max_pages
+        #: The paper's own leftover rows (`book.more_pool`): a page that would close on air
+        #: takes them, and the back page prints whatever the pour did not.
+        self.fill_pool: list[Item] = list(fill_pool)
         self.style = style
         self.frame = frame
         self.cuts = cuts
@@ -400,8 +404,14 @@ class _Pour:
         block, so they print in its one column (§5) and not in the page's. The rows leave the
         rundown, so its heads count what is left.
         """
+        if self.page.air:
+            return
         rows = self.pool.get(self.last_group) if self.run is not None else None
-        if not rows or self.rundown_started or self.run is None or self.page.air:
+        if self.rundown_started or not rows:
+            # Nothing of this group's own is left. The paper's leftovers are still the reader's:
+            # a page that would close on air takes them (`book.more_pool`), and the back page
+            # prints the rest because the page states their ids.
+            self._fill_from_pool()
             return
         if self.page.own:
             # A page that prints a body's words is that piece's page: no rundown row tops it
@@ -444,6 +454,37 @@ class _Pour:
                 "params": {
                     "slack_px": int(self._air_share() * (self.bottom - self.top)),
                     "section": str(section.section_id or section.name),
+                },
+            }
+        )
+
+    def _fill_from_pool(self) -> None:
+        """Close a page that stands empty with the paper's own leftover rows."""
+        floor = float(self.style.labels.get("pour.fill_floor", "0") or 0)
+        if self._air_share() <= floor or not self.fill_pool:
+            return
+        space = self.style.tokens.spacing_px[2]
+        room = self.bottom - self.page.y - space * 2
+        if room < FILLER_MIN_ROOM_PX:
+            return
+        # A fill does not level: the page's words are already set, and levelling a page that
+        # carries its own body asks `own_end` how many of these rows belong to that body (none
+        # do), so the level measurement answers None and the page stays empty. `_take` fills
+        # the columns to the room and hands back what it did not use.
+        taken = self._take(tuple(self.fill_pool), 0, room)
+        if not taken.end:
+            return
+        before = self._air_share()
+        self.page.y += space
+        self._write(taken)
+        del self.fill_pool[: taken.end]
+        self.page.fit.append(
+            {
+                "step": 5,
+                "code": "layout.page_filled",
+                "params": {
+                    "slack_px": int(before * (self.bottom - self.top)),
+                    "rows": taken.end,
                 },
             }
         )
@@ -703,6 +744,7 @@ def pour(
     offset: int,
     reserve_px: int = 0,
     max_pages: int | None = None,
+    fill_pool: Sequence[Item] = (),
 ) -> Poured:
     """Pour every section onto pages, and say what room the last page leaves.
 
@@ -732,6 +774,7 @@ def pour(
         reserve_px=reserve_px,
         max_pages=bound,
         rundown=run,
+        fill_pool=fill_pool,
     )
     drive(state, sections)
     state.close_page()
