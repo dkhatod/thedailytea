@@ -157,6 +157,30 @@ every real night.
 contract states a third owner kind (`generated`) and the invariant learns it. Either way the test must
 be able to pass, because a permanent red is not an invariant.
 
+### GAP-10 · The composition path admits entries, so a board of articles has no page
+
+**Found 3 December 2026 while proving the board's route end to end.** A `form_routes` row fires
+(`plan.art.route` names `procedure.board` on a five-method day), `form_recipes` names the
+composition, and `blocks.json` draws the shelf — but the practical desk's page still printed its
+format's rows, one lead picture and seven texts, with no band.
+
+The cause is one function. `flow/composition_facts.entries_for` builds a scene's rows from
+`item.entries` where `item.shape == route.shape`, so a page shape can only ever be drawn for
+material that has **entries** (Anime, and any source that states them). A method has no entries, so
+`admitted_composition` refuses and the page falls back to its format.
+
+Two consequences worth stating plainly:
+
+- the board and the showroom are proved at the **renderer** level (the boxes, the exact fill, the
+  ground) and not at the **page** level;
+- the cell blocks name `{item.*}` slots, which the composition path does not fill (it fills
+  `{entry.*}`), so even an entry-shaped board would print empty words today.
+
+**The fix is a seam change, not a row**: a scene's rows must be able to be *items* (title, deck,
+picture) for a shape that asks for them, and `values_for` must fill `item.*` beside `entry.*`. That
+touches the watching lane's path, so it needs its own brief and its own falsifiers: the anime pages
+must print byte-for-byte as they do today, and a five-method day must print a shelf.
+
 ### GAP-09 · Known red tests on this tip
 
 **Re-measured 3 December 2026.** Two of the five below were stale and are fixed: the exhibit tests

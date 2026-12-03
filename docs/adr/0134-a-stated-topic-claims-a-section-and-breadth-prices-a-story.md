@@ -234,6 +234,12 @@ with memoization. `flow/board.py` owns that and nothing else; it has no fonts, p
 | the page | `blocks.json` `procedure.board` | the region, the cell's stack, its glues |
 | the rules | `forms.json` `board` + `board_presets` | `band_targets`, `gutter_px`, `band_gap_px`, `block_gap_px`, `border_px`, `border_tone`, `min_cell_w`, `max_band_cells`, `fill_weight`, `deviation_power`, `evenness_weight` |
 
+**Proved where, exactly.** The route, the primitive, the packer and the drawn boxes are proved by
+`test_curated_board_route.py`. What is **not** proved is that a method-shaped *day* prints a shelf: the
+composition path admits entries only, so a desk whose material has none falls back to its format's
+rows. `docs/composition-engine-gaps.md` GAP-10 states the cause, the evidence and the seam change
+that fixes it. Read the section above as "the form exists and draws", not "a page prints it".
+
 **The form is a primitive, not a drawer.** `{"type": "board"}` joins `repeat` in the block language:
 the same children, the same items, and the negotiation choosing the boxes instead of a uniform
 grid. So a look asks for a wall (`repeat`) or a shelf (`board`) with one word, and a **second desk

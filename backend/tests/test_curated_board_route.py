@@ -309,3 +309,63 @@ def test_a_look_that_names_a_ghost_shelf_is_refused_when_the_style_loads() -> No
     look["board_preset"] = "nothing_like_it"
     with pytest.raises(ValueError, match="board preset"):
         Style.model_validate(document)
+
+
+def test_a_method_shaped_day_still_prints_its_formats_rows_not_a_shelf() -> None:
+    """The pin GAP-10 exists for: the route fires, and the page does not draw the board yet.
+
+    The composition path builds a scene's rows from `item.entries`, so a desk whose material has
+    none falls back to its format. This test states that plainly, so no later reader infers from
+    the route tests above that a method-shaped day already prints a shelf. It fails the day the
+    seam changes, and that failure is the invitation to delete it.
+    """
+    from app.curated.contracts.body_cut import HOUSE_RULE
+    from app.curated.editor.plan import make_plan
+    from app.curated.facts import StoredVersion, build_facts
+    from app.services.curated_compose import compose_plans
+    from tests.curated_editor_fixtures import edition
+
+    methods = [
+        build_facts(
+            StoredVersion(
+                item_id=f"m{number}",
+                version_id=f"m{number}@1",
+                source_id="src-kitchen",
+                plugin_id="web_recipe",
+                type="article",
+                title=f"A method {number}",
+                url=f"https://example.invalid/{number}",
+                outlet="A Kitchen",
+                payload={
+                    "title": f"A method {number}",
+                    "summary": "One sentence, plainly stated.",
+                    "shape": "procedure",
+                    "steps": ["one", "two"],
+                    "image": {
+                        "url": f"https://example.invalid/{number}.jpg",
+                        "width": 1200,
+                        "height": 900,
+                    },
+                },
+            )
+        )
+        for number in range(5)
+    ]
+    cut = edition(
+        *methods,
+        source_desks={"src-kitchen": "practical"},
+        desk_rooms={"practical": "usual"},
+    )
+    plan = make_plan(cut, cut_rule=HOUSE_RULE, style=STYLE)
+    assert plan.art.route is not None
+    assert plan.art.route.route_id == "procedure.board", "the route fires"
+    plans = compose_plans(
+        style=STYLE, editorial=plan, facts={one.item_id: one for one in methods}, frames=("a4",)
+    )
+    desk_pages = [page for page in plans.page_plans["a4"].pages if page.desk == "practical"]
+    assert desk_pages, "the desk prints a page"
+    page = desk_pages[0]
+    heights = {prim.h_px for prim in page.primitives if prim.type == "picture"}
+    assert len(heights) <= 1, (
+        "GAP-10: a shelf prints one band height per band, and the page prints its format's rows"
+    )
