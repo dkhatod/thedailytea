@@ -21,7 +21,7 @@ from app.curated.contracts.picture_scale import (
     fit_width,
     stated,
 )
-from app.curated.contracts.renditions import exact_sized, rule_for
+from app.curated.contracts.renditions import exact_sized, provable, rule_for
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import visible_share
@@ -228,7 +228,13 @@ def smallest_that_holds(
     """
     need = need_px(box, window, density)
     exact = exact_rendition(picture, need)
-    if exact is not None:
+    # **The page prints only an address the reader's route can prove** (the architectural rule for
+    # pictures, 3 Dec 2026). A rewritten address answers a base64 signature host with a 404 and the
+    # reader sees a dashed box, so an ask that cannot be rebuilt from the stated address falls back
+    # down a ladder, biggest first: the exact ask, then a form the host publishes, then the address
+    # the item stated. What prints is always provable; when the provable file is too small for the
+    # box, the caller states the shortfall rather than spilling the layout.
+    if exact is not None and provable(picture.url, exact.url):
         return stated_at(picture, exact)
     renditions = of(picture).renditions
     if not renditions:
@@ -236,7 +242,9 @@ def smallest_that_holds(
     # The ask is the box at the style's density; the window then divides it inside `_holds`.
     asked = (math.ceil(box[0] * density), math.ceil(box[1] * density))
     ordered = sorted(renditions, key=lambda one: one.w_px * one.h_px)
-    chosen = next((one for one in ordered if _holds(one, asked[0], asked[1], window)), ordered[-1])
+    proven = [one for one in ordered if provable(picture.url, one.url)]
+    pool = proven or ordered
+    chosen = next((one for one in pool if _holds(one, asked[0], asked[1], window)), pool[-1])
     return stated_at(picture, chosen)
 
 

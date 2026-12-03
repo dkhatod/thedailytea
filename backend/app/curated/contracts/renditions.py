@@ -131,6 +131,42 @@ def exact_for(
     return sized[0] if sized is not None else None
 
 
+#: A host's width directive, in the shapes our sources publish: `w_728`, `w=728`, `/w_728,`.
+WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])")
+
+
+def width_in(url: str | None) -> int | None:
+    """The width this address asks its host for, or `None` when it names none."""
+    if not url:
+        return None
+    found = list(WIDTH_DIRECTIVE.finditer(url))
+    return int(found[-1].group("width")) if found else None
+
+
+def provable(
+    stated: str | None, url: str | None, table: tuple[RenditionRule, ...] | None = None
+) -> bool:
+    """Whether `url` is one the reader's route can prove from `stated`, so the page may print it.
+
+    The route answers "may this reader have this file for this item", and it proves an answer by
+    rebuilding it from the address the item states (`services.picture_scope`). So the page must
+    print only what that rebuild can reach: the stated address itself, a form its host publishes,
+    or the stated address asking for a width its own rule can rewrite. Anything else is a picture
+    the reader will see as a dashed box, and a page must never print one.
+    """
+    if not url or not stated:
+        return False
+    if url == stated:
+        return True
+    if any(one.url == url for one in forms_for(stated, table)):
+        return True
+    width = width_in(url)
+    if width is None:
+        return False
+    sized = exact_sized(stated, width, table)
+    return sized is not None and sized[0] == url
+
+
 def exact_sized(
     url: str | None, width_px: int, table: tuple[RenditionRule, ...] | None = None
 ) -> tuple[str, int] | None:
@@ -159,11 +195,14 @@ def exact_sized(
 __all__ = [
     "ASK_WIDTH_PX",
     "TABLE",
+    "WIDTH_DIRECTIVE",
     "RenditionForm",
     "RenditionRule",
     "exact_for",
     "exact_sized",
     "forms_for",
+    "provable",
     "rule_for",
     "rules",
+    "width_in",
 ]
