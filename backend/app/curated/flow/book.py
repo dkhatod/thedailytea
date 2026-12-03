@@ -25,7 +25,6 @@ from .accent import accent_knobs
 from .arrangement_cost import _cost
 from .choices import Candidate, Composed, Variant
 from .colophon_facts import accents_of, desk_pages_of, inks_of, pictures_printed
-from .columns import Item
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .continuation import with_continuation
@@ -389,22 +388,6 @@ def _compose_at(
         drawn=claimed,
         cut_ends=cut_ends,
     )
-    # **The paper's own leftovers fill a page that would close on air.** The rows are built
-    # once, here, from the material the paper is already keeping for More (`collect_more` with
-    # nothing printed yet), and handed to the pour: a page that stands empty takes as many as it
-    # holds, and the back page prints the rest, because the page they print on carries their
-    # item ids (`more.fill_rows` groups them under `PAGE_GROUP`).
-    fill_rows = more_pool(
-        style=style,
-        plan=plan,
-        facts=facts,
-        tables=tables,
-        frame=frame,
-        spilled=spilled_from(built),
-        # Nothing has poured yet, so no story has printed a body: this pool is priced for the
-        # readers of rows, and a continuation row cannot be among them before the pour.
-        bodies=frozenset(),
-    )
     poured = pour(
         built,
         style=style,
@@ -413,20 +396,10 @@ def _compose_at(
         edition=_edition(plan, style),
         offset=offset,
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
-        fill_pool=fill_rows,
     )
     body = list(poured.pages)
     recipe = RecipePass.start(
-        plan,
-        style,
-        facts,
-        built,
-        tables,
-        frame,
-        _edition(plan, style),
-        offset,
-        drawer=drawer,
-        fill_pool=fill_rows,
+        plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
     )
     if recipe.body is not None and recipe.body.pages:
         body = list(recipe.body.pages)
@@ -724,44 +697,3 @@ def _furnished(
         cover=page.role == "cover",
     )
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
-
-
-def more_pool(
-    *,
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    tables: Mapping[str, Cut],
-    frame: Frame,
-    spilled: Mapping[str, object],
-    bodies: frozenset[str],
-) -> list[Item]:
-    """The rows the pour may print in a page's empty foot, in the back page's own order.
-
-    The paper already knows what it is keeping for More: `collect_more` with nothing printed
-    yet is the whole list, priced and reasoned. A handful of them is enough to close a page
-    (a foot holds four or five), and taking them here cannot double-print: the page the pour
-    puts them on states their item ids, so the back page's own `printed` set excludes them.
-    """
-    from .furniture.more import fill_rows as rows_of
-    from .more_entries import collect_more
-
-    owed = collect_more(
-        plan,
-        facts,
-        plan.ledger,
-        printed=frozenset(),
-        spilled=spilled,
-        bodies=bodies,
-        frame_id=frame.frame_id,
-        style=style,
-        stories=getattr(plan, "stories", ()),
-    )
-    if owed.is_empty():
-        return []
-    return rows_of(style, facts, list(owed.entries)[: FILL_POOL_ROWS], frame, tables)
-
-
-#: Rows built for a page's foot: a page holds fewer, and a pool larger than this is a page of
-#: the back page's work done twice (`more.fill_rows` rebuilds anything it needs).
-FILL_POOL_ROWS = 48

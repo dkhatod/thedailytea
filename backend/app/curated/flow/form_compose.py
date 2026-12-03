@@ -32,7 +32,6 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.type_ground import visible_share
 from app.curated.typeset import Cut
 
-from .columns import Item
 from .errors import FlowError
 from .furniture.closing import panel_reserve
 from .plan import Edition
@@ -130,7 +129,6 @@ def compose_recipe(
     route: RouteSelection,
     direction: FormDirection,
     recipe: FormRecipe,
-    fill_pool: Sequence[Item] = (),
 ) -> RecipeResult:
     """Pour each route-owned feature onto its own page and keep the other sections.
 
@@ -182,7 +180,6 @@ def compose_recipe(
             frame=frame,
             edition=edition,
             offset=cursor - 1,
-            fill_pool=fill_pool,
         )
         if poured.too_tall:
             findings.append(
@@ -206,7 +203,6 @@ def compose_recipe(
             edition=edition,
             offset=cursor - 1,
             reserve_px=reserve_px,
-            fill_pool=fill_pool,
         )
         pages.extend(tail.pages)
     if not any(primitive.type == "picture" for page in pages for primitive in page.primitives):
@@ -240,7 +236,6 @@ class RecipePass:
         edition: Edition,
         offset: int,
         drawer: str | None = None,
-        fill_pool: Sequence[Item] = (),
     ) -> RecipePass:
         chosen = selected_recipe(editorial, style, facts, drawer=drawer)
         if chosen is None:
@@ -265,7 +260,6 @@ class RecipePass:
                 route=route,
                 direction=direction,
                 recipe=recipe,
-                fill_pool=fill_pool,
             ),
         )
 
@@ -307,7 +301,6 @@ def _pour_section(
     frame: Frame,
     edition: Edition,
     offset: int,
-    fill_pool: Sequence[Item] = (),
 ) -> _Poured:
     """One feature at a time, at the recipe's page bound when it fits."""
     try:
@@ -321,7 +314,6 @@ def _pour_section(
                     edition=edition,
                     offset=offset,
                     max_pages=limit,
-                    fill_pool=fill_pool,
                 ).pages
             )
         )
@@ -335,7 +327,6 @@ def _pour_section(
                     cuts=cuts,
                     edition=edition,
                     offset=offset,
-                    fill_pool=fill_pool,
                 ).pages
             ),
             too_tall=True,

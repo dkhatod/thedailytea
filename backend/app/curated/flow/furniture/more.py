@@ -18,7 +18,6 @@ from app.curated.typeset import Cut, break_lines, width_px
 
 from ..block_layout import height_of
 from ..blocks import Part
-from ..columns import Item
 from ..keyed import Keyed, keyed
 from ..more_entries import MoreEntries, MoreEntry
 from ..picture_moves import picture_treatment
@@ -761,50 +760,3 @@ def _resized(url: str | None) -> bool:
     if not url:
         return True
     return "w_" in url or "w=" in url
-
-
-def fill_rows(
-    style: Style,
-    facts: Mapping[str, ItemFacts],
-    entries: Sequence[MoreEntry],
-    frame: Frame,
-    cuts: Mapping[str, Cut],
-) -> list[Item]:
-    """The back page's own rows, as the pour may place them in a page's empty foot.
-
-    A page that closes on air is filled from **the paper's own leftovers**, and only from them:
-    one More row is one line with its minutes, already priced, already reasoned. The rows leave
-    the back page when the pour takes them, because the page they print on carries their item
-    ids (`PAGE_GROUP`), which is what the back page counts against (`printed_ids`).
-    """
-    from ..compose_page import PAGE_GROUP
-    from ..pieces import box_of
-
-    width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
-    rows: list[Item] = []
-    for entry in entries:
-        unit = _row(
-            style,
-            facts,
-            entry,
-            entry.desk_id,
-            frame,
-            cuts,
-            width,
-            number=0,
-            thin=False,
-            numbered=True,
-        )
-        if not unit.parts:
-            continue
-        rows.append(
-            box_of(
-                unit.parts,
-                item_id=entry.item_id,
-                group_id=f"{PAGE_GROUP}more:fill",
-            )
-        )
-    return rows
-
-
-__all__ = [*globals().get("__all__", ()), "fill_rows"]
