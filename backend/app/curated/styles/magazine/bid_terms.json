@@ -26,6 +26,11 @@
         "term_id": "fit",
         "measure": "fit",
         "weight": 10
+      },
+      {
+        "term_id": "art",
+        "measure": "art",
+        "weight": 30
       }
     ]
   }

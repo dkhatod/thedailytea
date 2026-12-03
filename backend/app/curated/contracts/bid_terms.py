@@ -20,7 +20,7 @@ BID_FILE = "styles/magazine/bid_terms.json"
 
 #: The measured capabilities a term may price. Each name is one function in
 #: `editor.signals`; the editor refuses a row that names any other.
-BID_MEASURES = ("continuity", "favourite", "fit", "freshness", "rarity")
+BID_MEASURES = ("art", "continuity", "favourite", "fit", "freshness", "rarity")
 
 
 class BidTermError(ValueError):

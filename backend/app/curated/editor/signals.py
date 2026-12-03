@@ -200,9 +200,30 @@ def fit(
     return weight, _signal("fit", minutes=item.length.value)
 
 
+def art(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    weight: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
+    """A picture a measured matte can cut, so the page can set a figure instead of a rectangle.
+
+    The offer is the decoder's own (`PictureFacts.cutout`), never a guess about the picture: an
+    item with no measured matte bids nothing and prints plainly, which is the honest default.
+    The price is the style's row, so what art is worth today is data.
+    """
+    del edition, remaining, cadence
+    cutout = item.picture.facts.cutout if item.picture is not None else None
+    if cutout is None or not cutout.holds_px:
+        return 0, None
+    return weight, _signal("art", px=cutout.holds_px, kind=cutout.kind)
+
+
 #: The measured capabilities a bid term may price, by the name a row states. A capability
 #: is a measurement (code); what it is worth today is a row (data).
 MEASURES = {
+    "art": art,
     "favourite": favourite,
     "continuity": continuity,
     "rarity": rarity,

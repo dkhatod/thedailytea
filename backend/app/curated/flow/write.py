@@ -146,6 +146,11 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             picture_item_id=part.picture_item_id,
             picture_scale=scale,
             picture_rendition=part.picture_rendition,
+            # **The clip the part resolved reaches the page.** `blocks._with_clip` resolves the
+            # row's (or the move's) clip against the picture's offers and stores it on the part's
+            # drawn record; without this line the plan carried `clip: null` for every picture, so
+            # a measured matte could be chosen, priced and refused by nothing — and never printed.
+            clip=part.drawn.clip if part.drawn is not None else None,
             anchor=part.anchor,
             **common,
         )
