@@ -183,6 +183,22 @@ exactly one file (`real`, `refetched`, `measured`, `nightly`, in that order, the
 resolved day **and** the way it was named. Doctrine and the command examples are in
 [`composition-engine-operating.md`](composition-engine-operating.md#corpus-day-resolution-the-trap).
 
+## Closed or narrowed by ADR-0134 (landed 3 December 2026)
+
+| gap | what changed | what remains |
+|---|---|---|
+| A style row named a **source** to route an item (`desk_rules` by `source_name`, `subject_claim` by outlet) | the World desk now claims `facts.topics has world`, so its items are claimed by material and not by a brand | `desk_rules` still holds two `AniList` rows and three desks still carry creator `subject_claim` rows: the retirement is in progress, and each shipped row has a stated replacement that keeps the paper identical |
+| A new source's fact was an engine change | `facts.topics` and `facts.coverage` are typed, defaulted fields, and `FACT_PATHS` derives from `ItemFacts.model_fields`, so a claim, a rung or a section record may name them on the next load with **no code** | — |
+| A substring test stood in for membership (`in`) | `has` is exact membership in a stated list; `in` keeps its meaning, so no existing row moved | — |
+| A count of newsrooms had nowhere to live | `facts.coverage.count` is a derived path, so breadth is a `gte` on an integer like any other comparison | one source states coverage today; the second consumer decides whether the offer shape moves to `contracts/offers.py` (ADR-0121 §5) |
+| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/board.py` packs, and no desk names it in `form_routes` |
+| `desk.shape` and `desk.topic` were ADR-0100's ladder steps with no code | both are claim codes, and both print their own reason | — |
+
+**Two reds this work did not touch, and one it found:** `test_the_committed_css_is_exactly_what_the_sheet_exports`
+fails on this tip because `tokens.json` gained `--type-band-lead-title` and the committed
+`tokens.generated.css` was not re-exported; and the five Ruff findings in `make verify-fast` are
+still there. Neither is caused by ADR-0134's work, and both are named rather than waved through.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.

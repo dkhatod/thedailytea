@@ -30,6 +30,7 @@ from .block_language import (  # noqa: F401 - re-exported for existing callers
     Primitive,
     PrimitiveType,
 )
+from .board import BoardRules
 from .body_cut import CutRule
 from .common import (
     BlockKind,
@@ -561,6 +562,9 @@ class Style(CuratedModel):
     form_routes: NamedRungBlocks = Field(default_factory=tuple)
     #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
     form_recipes: FormRecipes = Field(default_factory=dict)
+    #: The board's numbers: its columns, widths, spans and balance (ADR-0134 §1.5). A designer
+    #: tunes a board by this row, and a board with three columns is this row, not a module.
+    board: BoardRules = Field(default_factory=BoardRules)
     #: The effects this style ships, keyed by the id a block names (`effects.json`): each is an
     #: ordered combination of the drawing steps the engine owns (ADR-0122 item 7). A style that
     #: states none loads, and a block that names an effect then refuses with

@@ -27,7 +27,7 @@
   ADR-0134 §1.5 and is NOT proved here: the page has no picture, so it earns the type-led spread.
 -->
 <style>
-  :root{--chrome:#1a1e1b;--stage:#cbc6ba;--accent:#876223}
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba;--proof-accent:#876223}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--chrome);color:var(--ink);font-family:var(--text);-webkit-font-smoothing:antialiased}
   .bar{position:sticky;top:0;z-index:5;height:44px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
@@ -53,7 +53,7 @@
   .h1{font:600 52px/51px var(--display);letter-spacing:-.73px;margin:0;text-wrap:balance}
   .h1--s{font-size:44px;line-height:43px;letter-spacing:-.58px}
   .deck{font:400 18px/27px var(--italic,var(--text));margin:14px 0 0;color:color-mix(in srgb,var(--ink) 84%,transparent);max-width:34em}
-  .label{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0;color:var(--proof-accent)}
   .by{font:400 13.5px/20px var(--text);color:color-mix(in srgb,var(--ink) 74%,transparent);margin:0}
   .rule{height:1px;background:var(--rule-hair);border:0;margin:0}
   .rule--head{background:var(--rule-head)}
@@ -66,7 +66,7 @@
   .facts{display:flex;align-items:flex-end;gap:18px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule-mid)}
   .facts .f{display:flex;align-items:baseline;gap:9px}
   .facts .what{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 56%,transparent)}
-  .facts .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--accent);font-variant-numeric:lining-nums}
+  .facts .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--proof-accent);font-variant-numeric:lining-nums}
   .facts .u{font:600 12.5px/15px var(--display);max-width:9em}
   .facts .sep{flex:0 0 auto;width:1px;height:34px;background:var(--rule-hair);align-self:flex-end}
   .facts .inreader{margin-left:auto;padding-left:24px;font:600 10.5px/13px var(--text);letter-spacing:1px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent);white-space:nowrap;padding-bottom:9px}
@@ -80,7 +80,7 @@
   .top .deck{margin-top:14px}
   .yieldrow{display:flex;align-items:flex-end;gap:12px;margin-top:18px;padding-top:13px;border-top:1px solid var(--rule-mid)}
   .yieldrow .what{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 56%,transparent);padding-bottom:8px}
-  .yieldrow .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--accent);font-variant-numeric:lining-nums}
+  .yieldrow .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--proof-accent);font-variant-numeric:lining-nums}
   .yieldrow .u{font:600 12.5px/15px var(--display);padding-bottom:4px;max-width:7em}
   .yieldrow .lab{margin-left:auto;font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent);padding-bottom:8px}
   .panel{margin-top:4px;display:grid;grid-template-columns:repeat(3,194px);grid-auto-flow:column;grid-template-rows:repeat(4,auto);gap:0 32px;border-top:1px solid var(--rule-hair);padding-top:2px}
@@ -91,7 +91,7 @@
   .steps{display:flex;flex-direction:column;min-width:0}
   .step{padding:0 0 13px;margin:0 0 13px;border-bottom:1px solid var(--rule-hair);display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px}
   .step:last-child{border-bottom:0;margin-bottom:0}
-  .step .n{font:600 20px/22px var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right;padding-top:2px}
+  .step .n{font:600 20px/22px var(--display);color:var(--proof-accent);font-variant-numeric:lining-nums;text-align:right;padding-top:2px}
   /* the method's own body row: 17/24. A method is read at arm's length, standing up, in a kitchen.
      At the paper's body row (18/27) this same material needs a third page: recorded as a fit refusal. */
   .step p{font:400 17px/24px var(--text);margin:0;text-wrap:pretty;hyphens:auto}
@@ -99,7 +99,7 @@
 
   .met-foot{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-top:12px;border-top:1px solid var(--rule-head);margin-top:11px}
   .met-foot .src{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent)}
-  .end{font:600 26px/26px var(--display);color:var(--accent)}
+  .end{font:600 26px/26px var(--display);color:var(--proof-accent)}
   .over{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent)}
 
   /* ---------- the board: a procedure desk as a collage ---------- */
@@ -146,12 +146,12 @@
   .w-h{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0 0 9px;color:color-mix(in srgb,var(--ink) 58%,transparent)}
   .wire{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-mid)}
   .wire li{padding:9px 0 10px;border-bottom:1px solid var(--rule-hair);display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
-  .wire .o{font:600 12px/14px var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+  .wire .o{font:600 12px/14px var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--proof-accent)}
   .wire .t{font:400 15.5px/20px var(--text);color:color-mix(in srgb,var(--ink) 92%,transparent);text-wrap:pretty}
 
   /* the monument: how many newsrooms told it */
   .mon{border-top:1px solid var(--rule-head);padding-top:10px}
-  .mon .v{font:600 88px/.82 var(--mast);letter-spacing:-1.76px;color:var(--accent);font-variant-numeric:lining-nums;display:block}
+  .mon .v{font:600 88px/.82 var(--mast);letter-spacing:-1.76px;color:var(--proof-accent);font-variant-numeric:lining-nums;display:block}
   .mon .u{font:600 13.5px/15px var(--display);display:block;margin-top:6px}
   .mon .w{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent);display:block;margin-top:10px}
   .mon ol{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--rule-hair)}
@@ -162,7 +162,7 @@
   .rest ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-mid);flex:1 1 auto}
   .rest ol.two{display:grid;grid-template-columns:306px 306px;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:0 34px;align-content:start}
   .rest li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:9px 0 10px;border-bottom:1px solid var(--rule-hair)}
-  .rest .b{font:600 20px/18px var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right;padding-top:1px}
+  .rest .b{font:600 20px/18px var(--display);color:var(--proof-accent);font-variant-numeric:lining-nums;text-align:right;padding-top:1px}
   .rest .t{font:400 15.5px/19px var(--text);margin:0;text-wrap:pretty}
   .rest .s{font:400 12px/16px var(--text);margin:4px 0 0;color:color-mix(in srgb,var(--ink) 62%,transparent)}
   .rest .s i{font-style:normal;color:color-mix(in srgb,var(--ink) 52%,transparent)}

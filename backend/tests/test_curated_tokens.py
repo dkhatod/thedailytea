@@ -72,6 +72,7 @@ CURRENT_MOCKUPS = (
     "type-cover.html",
     "picture-shapes.html",
     "bold-moves.html",
+    "method-and-wire.html",
     "back-more.html",
 )
 
