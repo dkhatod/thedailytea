@@ -35,7 +35,7 @@ from app.curated.typeset import (
     widest_piece_px,
     width_px,
 )
-from app.curated.typeset.lines import Line
+from app.curated.typeset.lines import Line, fits_unbroken
 
 from .draw import DEFAULT_TONE, Drawn, clip_of, expand_series
 from .errors import FlowError
@@ -562,6 +562,11 @@ def _text(
         for trial in spec.sizes:
             candidate = _half_up(trial * factor)
             if candidate == size_px:
+                continue
+            # A rung may not win by cutting a word: `break_lines` obeys the measure, so a
+            # too-big candidate "fits" the line cap only by splitting "Apothecary" in two.
+            # The ladder is a *smaller* head on the same rhythm, never a broken word.
+            if not fits_unbroken(words, cuts[cut_id], candidate, w_px, tracking):
                 continue
             measured = break_lines(
                 words, cuts[cut_id], candidate, w_px, tracking_px=tracking, findings=[]

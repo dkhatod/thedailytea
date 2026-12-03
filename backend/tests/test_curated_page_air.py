@@ -54,7 +54,10 @@ def pages_of(name: str) -> list[dict[str, object]]:
 
 @pytest.mark.xfail(
     strict=True,
-    reason="page 3 carries 46 % (art paper) and 42 % (demo) air: the pour leaves it, 3 Dec 2026",
+    reason=(
+        "the paper still closes pages on air: art paper p5 74 %, p6 40 %; demo p5 31 %, p9 77 %"
+        " (3 Dec 2026). The bodies print now; the pour's fill is the next lane."
+    ),
 )
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
 def test_no_page_carries_more_air_than_it_defends(paper: str) -> None:
@@ -67,16 +70,22 @@ def test_no_page_carries_more_air_than_it_defends(paper: str) -> None:
 
 
 def test_the_measure_sees_the_defect_the_owner_saw() -> None:
-    """The falsifier's own falsifier: the 46 % page is measured, not excused by an empty read."""
-    page = next(one for one in pages_of("artpaper") if one["n"] == 3)
-    assert air_share(page) > AIR_SHARE
-    assert page.get("slack_px"), "the pour records the slack it leaves, and it left 447 px"
+    """The falsifier's own falsifier: the airy pages are measured, not excused by an empty read.
+
+    The pour records the slack it leaves (`Page.slack_px`) and nothing spends it, so the
+    measure must see the same number the plan states — otherwise the check reads a layout that
+    is not the one the reader gets.
+    """
+    over = [
+        one
+        for one in pages_of("artpaper")
+        if not one.get("air") and air_share(one) > AIR_SHARE
+    ]
+    assert over, "no page reads as airy: the measure is broken, not the rule"
+    for page in over:
+        assert page.get("slack_px"), f"page {page['n']} has air and records no slack"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="edition 48 prints 25 items, 21 of them articles with bodies, and no body at all, 3 Dec 2026",
-)
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
 def test_a_paper_that_prints_items_prints_a_body(paper: str) -> None:
     """A paper with material prints reading, or it states why it cannot.
@@ -90,3 +99,21 @@ def test_a_paper_that_prints_items_prints_a_body(paper: str) -> None:
     """
     plan = json.loads((FIXTURES / f"plan_{paper}.json").read_text())
     assert plan["printed_bodies"], f"{paper}: the edition printed no body at all"
+    words = [
+        len(line["text"].split())
+        for page in plan["pages"]
+        for primitive in page["primitives"]
+        if primitive.get("role") == "body"
+        for line in primitive.get("lines") or []
+    ]
+    assert sum(words) >= 400, f"{paper}: the edition printed {sum(words)} body words"
+    deepest = max(
+        sum(
+            len(line["text"].split())
+            for primitive in page["primitives"]
+            if primitive.get("role") == "body"
+            for line in primitive.get("lines") or []
+        )
+        for page in plan["pages"]
+    )
+    assert deepest >= 200, f"{paper}: no page carries a real body ({deepest} words)"
