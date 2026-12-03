@@ -100,10 +100,33 @@
       ]
     },
     {
+      "id": "world",
+      "name": "World",
+      "format": "briefing",
+      "position": 2,
+      "claim": [],
+      "code": "desk.kind",
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "page_cap": 2,
+      "hidden": false,
+      "priority": 30,
+      "subject_claim": [
+        {
+          "path": "facts.outlet",
+          "op": "in",
+          "value": "Google News"
+        }
+      ],
+      "parent": "news",
+      "subject_code": "desk.claim"
+    },
+    {
       "id": "local",
       "name": "Local",
       "format": "agenda",
-      "position": 2,
+      "position": 3,
       "claim": [
         {
           "path": "facts.kind",
@@ -119,9 +142,9 @@
     },
     {
       "id": "watching",
-      "name": "Anime",
+      "name": "Watching",
       "format": "watch_grid",
-      "position": 3,
+      "position": 4,
       "claim": [
         {
           "path": "facts.kind",
@@ -513,7 +536,7 @@
       "name": "YouTube",
       "parent": "watching",
       "format": "watch_channels",
-      "position": 4,
+      "position": 5,
       "claim": [
         {
           "path": "facts.kind",
@@ -526,7 +549,7 @@
       "arrangements": [],
       "form_routes": [],
       "hidden": false,
-      "priority": 20,
+      "priority": 25,
       "stock": true,
       "look": "watch",
       "section": "watch_grid",
@@ -554,13 +577,21 @@
           "a4": 120,
           "phone": 96
         }
-      }
+      },
+      "subject_claim": [
+        {
+          "path": "facts.outlet",
+          "op": "in",
+          "value": "@mrbeast"
+        }
+      ],
+      "subject_code": "desk.claim"
     },
     {
       "id": "listening",
       "name": "Listening",
       "format": "digest",
-      "position": 5,
+      "position": 6,
       "claim": [
         {
           "path": "facts.kind",
@@ -582,13 +613,22 @@
       "templates": [],
       "arrangements": [],
       "form_routes": [],
-      "hidden": false
+      "hidden": false,
+      "priority": 15,
+      "subject_claim": [
+        {
+          "path": "facts.outlet",
+          "op": "in",
+          "value": "Switched On Pop"
+        }
+      ],
+      "subject_code": "desk.claim"
     },
     {
       "id": "long_reads",
       "name": "Long reads",
       "format": "feature",
-      "position": 6,
+      "position": 7,
       "claim": [
         {
           "path": "facts.kind",
@@ -601,13 +641,22 @@
       "templates": [],
       "arrangements": [],
       "form_routes": [],
-      "hidden": true
+      "hidden": true,
+      "priority": 15,
+      "subject_claim": [
+        {
+          "path": "facts.outlet",
+          "op": "in",
+          "value": "The Ankler"
+        }
+      ],
+      "subject_code": "desk.claim"
     },
     {
       "id": "more",
       "name": "More",
       "format": "digest",
-      "position": 7,
+      "position": 8,
       "claim": [],
       "code": "desk.fallback",
       "templates": [],
