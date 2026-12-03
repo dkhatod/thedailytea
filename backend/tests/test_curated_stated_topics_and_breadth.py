@@ -207,3 +207,56 @@ def test_a_story_that_states_no_coverage_bids_nothing() -> None:
         BidTerm(term_id="signal.breadth", measure="breadth", weight=24, cap=3),
     )
     assert (points, reason) == (0, None)
+
+
+# --- the ledger prints the newsrooms (ADR-0134 §1.4) ------------------------------------
+
+
+def _ledger(outlets: list[str], style: object | None = None) -> str:
+    """The line a wire row prints for a story `outlets` newsrooms filed."""
+    from app.curated.flow.item_lengths import item_words
+
+    chosen = style or load_style()
+    item = build_facts(
+        version(
+            "google_news",
+            {**NEWS, "coverage": {"outlets": outlets} if outlets else {}},
+            "Google News",
+        )
+    )
+    return str(item_words(chosen, item)["item.coverage"])  # type: ignore[arg-type]
+
+
+def test_the_ledger_is_a_list_of_newsrooms_and_the_style_spends_the_names() -> None:
+    """`From Reuters · Also AP, BBC, Al Jazeera +11`: the ADR's own sentence, from rows.
+
+    Two numbers are data: how many names print before the count (`coverage.names`) and the
+    sentence itself. A reader can check the line, which is why ADR-0112 §6b wants a list and not
+    a callout.
+    """
+    many = ["Reuters", "AP", "BBC", "Al Jazeera"] + [f"Outlet {n}" for n in range(11)]
+    assert _ledger(many) == "From Reuters · Also AP, BBC, Al Jazeera +11"
+    assert _ledger(["Reuters", "AP"]) == "From Reuters · Also AP"
+    assert _ledger(["Reuters"]) == "Filed by Reuters", "one newsroom is not an 'also'"
+    assert _ledger([]) == "", "no stated coverage prints no line at all"
+
+
+def test_the_ledger_spends_names_by_a_row_and_not_by_a_constant() -> None:
+    """The knob test: one row changes how many names the line prints."""
+    many = ["Reuters", "AP", "BBC", "Al Jazeera"] + [f"Outlet {n}" for n in range(11)]
+    tight = load_style().model_copy(
+        update={"labels": {**load_style().labels, "coverage.names": "1"}}
+    )
+    assert _ledger(many, tight) == "From Reuters · Also AP +13"
+
+
+def test_the_wire_row_takes_no_room_when_the_source_states_no_coverage() -> None:
+    """An absent fact prints nothing and takes no space: the row's own `requires` states it."""
+    block = load_style().blocks["brief-row"]
+    ledger = next(
+        one
+        for one in block.primitives[0].children
+        if getattr(one, "text", None) == "{item.coverage}"
+    )
+    assert ledger.requires, "the line is stated as owed to a fact, so it can be absent"
+    assert ledger.requires[0].path == "facts.coverage.outlets"

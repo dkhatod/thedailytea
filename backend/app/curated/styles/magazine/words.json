@@ -283,7 +283,11 @@
   "more.row.min_title_px": "170",
   "flow.min_text_px": "150",
   "pour.fill_floor": "0.25",
-  "desk.detail.boards": "{n} to make · {minutes} min{in_more}"
+  "desk.detail.boards": "{n} to make · {minutes} min{in_more}",
+  "coverage.ledger": "From {first} · Also {rest}{more}",
+  "coverage.ledger_alone": "Filed by {first}",
+  "coverage.ledger_more": " +{more}",
+  "coverage.names": "3"
  },
  "reason_text": {
   "cover.lead_refused": {

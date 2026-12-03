@@ -155,10 +155,19 @@ Breadth cannot take the lead, and the reason is structural rather than a guard: 
 sentence has no falsifier yet and is stated here so nobody believes it is proved — the corpus day
 that would prove it arrives with the ledger below.
 
-**The ledger is not built.** `From Reuters · Also AP, BBC, Al Jazeera +11` is the second half of this
-decision, and it is a *list* (ADR-0112 §6b forbids a callout that counts the paper's own assets). It
-needs a page slot on the wire desk and a style row for its words, and until both exist a story's
-coverage is priced and never printed.
+**The ledger is built (3 December 2026).** `From Reuters · Also AP, BBC, Al Jazeera +11` prints from
+four rows and one slot:
+
+| the piece | where |
+|---|---|
+| the sentence | `words.json` `coverage.ledger`, `coverage.ledger_alone`, `coverage.ledger_more` |
+| how many names it spends | `words.json` `coverage.names` (3) |
+| the value | `item_words` slot `item.coverage`, from `facts.coverage.outlets` |
+| where it prints | `blocks.json` `brief-row`, a text part that `requires` the fact |
+
+It is a *list*, as ADR-0112 §6b asks: a reader can check the names. One newsroom prints plainly
+(`Filed by Reuters`) because "also" of nothing is a sentence about the paper; no stated coverage
+prints nothing and takes no room. The test asserts the ADR's own sentence character for character.
 
 ### 1.5 A method is a picture, a title and a line: the desk prints a board
 

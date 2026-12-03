@@ -134,8 +134,55 @@ def item_words(
         "item.of": str(facts.of) if facts.of is not None else "",
         "item.place": facts.place or "",
         "item.brief": brief or _description(facts),
+        # The ledger of newsrooms (ADR-0134 §1.4): a list, never a count of the paper's own assets.
+        "item.coverage": _coverage_ledger(style, facts),
         "item.source": source or facts.creator.name,
     }
+
+
+def _coverage_ledger(style: Style, facts: ItemFacts) -> str:
+    """`From Reuters · Also AP, BBC +11`: the newsrooms that filed this story, in a list.
+
+    The style states the sentence and the number of names it spends. One newsroom is stated
+    plainly (`Filed by Reuters`), because "Also" of nothing is a sentence about the paper and not
+    about the story. Empty when the source states no coverage: the line takes no room.
+    """
+    stated = facts.coverage
+    if stated is None or not stated.outlets:
+        return ""
+    first, rest = stated.outlets[0], list(stated.outlets[1:])
+    if not rest:
+        return _words(style, "coverage.ledger_alone", "Filed by {first}", first=first)
+    shown = rest[: _coverage_names(style)]
+    more = len(rest) - len(shown)
+    return _words(
+        style,
+        "coverage.ledger",
+        "From {first} · Also {rest}{more}",
+        first=first,
+        rest=", ".join(shown),
+        more=(
+            _words(style, "coverage.ledger_more", " +{more}", more=more) if more > 0 else ""
+        ),
+    )
+
+
+def _coverage_names(style: Style) -> int:
+    """How many newsroom names the ledger prints before it counts the rest."""
+    raw = style.labels.get("coverage.names", "2")
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return 2
+
+
+def _words(style: Style, label: str, fallback: str, **values: object) -> str:
+    """One sentence from the style's labels, or the house text when the row states none."""
+    pattern = style.labels.get(label) or fallback
+    try:
+        return pattern.format(**values)
+    except (KeyError, IndexError):
+        return fallback.format(**values)
 
 
 def _cut_prefix_minutes(style: Style, cut: BodyCut | None, end_block: int | None) -> float | None:
