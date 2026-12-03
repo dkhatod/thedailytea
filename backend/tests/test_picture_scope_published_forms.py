@@ -1,0 +1,73 @@
+"""The picture route proves a published size of the item's own picture (ADR-0127 §2).
+
+The page prints the size a host's rule row publishes, so the route must answer for it. It answers
+only when the address is a stated one, a published form of one, or that address asking for a
+width — each rebuilt from the stated address and compared whole, so no prose, no other host and no
+other item's picture can pass.
+"""
+
+from __future__ import annotations
+
+from app.services.picture_scope import (
+    StatedPictureScope,
+    addresses_for,
+    is_this_picture,
+    stated_pictures,
+    width_in,
+)
+
+STATED = (
+    "https://substackcdn.com/image/fetch/$s_!HYKn!,w_1600,c_limit,f_auto,q_auto:good,"
+    "fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages"
+    "%2Fx_2000x1000.png"
+)
+FORM = STATED.replace(",w_1600,", ",w_613,")
+OTHER = STATED.replace("x_2000x1000.png", "y_2000x1000.png")
+
+
+def test_the_stated_address_is_served() -> None:
+    assert is_this_picture([STATED], STATED)
+
+
+def test_a_size_the_page_prints_is_served() -> None:
+    """The plan prints the size its rule row publishes; the route must answer for it."""
+    assert is_this_picture([STATED], FORM)
+
+
+def test_another_picture_is_refused() -> None:
+    assert not is_this_picture([STATED], OTHER)
+    assert not is_this_picture([STATED], "https://example.test/prose.jpg")
+
+
+def test_a_width_ask_of_the_stated_address_is_served() -> None:
+    """D164's exact ask: the same address, asking its host for the pixels the box prints."""
+    asked = STATED.replace(",w_1600,", ",w_364,")
+    assert is_this_picture([STATED], asked)
+
+
+def test_the_scope_speaks_the_routes_interface() -> None:
+    """`served` asks a duck-typed scope, so this one answers the same question."""
+    import asyncio
+
+    scope = StatedPictureScope([STATED])
+    assert asyncio.run(scope.holds(item_id="any", url=FORM))
+
+
+def test_the_addresses_a_page_may_print_are_the_stated_ones_and_their_forms() -> None:
+    """A width host publishes no ladder (`forms_for` is empty), so its sizes are width asks."""
+    allowed = addresses_for([STATED])
+    assert allowed == frozenset({STATED})
+    assert is_this_picture([STATED], STATED.replace(",w_1600,", ",w_613,"))
+    assert OTHER not in allowed
+
+
+def test_width_in_reads_the_last_directive() -> None:
+    assert width_in(FORM) == 613
+    assert width_in("https://example.test/a.jpg") is None
+
+
+def test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts() -> None:
+    """`picture_urls` reads the card and the extras; a body picture is added by the ADR that
+    wires this scope into the route (the substring test it replaces accepted body pictures)."""
+    payload = {"image": {"url": STATED}, "image_extra_large": {"url": OTHER}}
+    assert stated_pictures([payload]) == frozenset({STATED, OTHER})

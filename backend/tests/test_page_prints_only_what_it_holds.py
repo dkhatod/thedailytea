@@ -1,4 +1,4 @@
-"""A page exists only when it prints something (ADR-0128).
+"""A page exists only when it prints something (ADR-0129).
 
 The engine inserted pages to honour a desk's `page_cap` before it knew what would fill them
 (`flow/desk_forms.py::_budgeted`), and a desk that poured into fewer pages kept the surplus. On
