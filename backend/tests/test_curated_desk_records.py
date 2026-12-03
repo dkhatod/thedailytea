@@ -17,12 +17,15 @@ def _bad_style(**changes: object) -> object:
     from app.curated.contracts.style import Style
 
     document = style_document()
+    # A position the shipped style does not hold, so a section added to the preset can never
+    # collide with this fixture and mask the rule the test is about.
+    free_position = max(int(row["position"]) for row in document["desks"]) + 1
     document["desks"].append(
         {
             "id": "s9",
             "name": "A new section",
             "format": "poster",
-            "position": 9,
+            "position": free_position,
             "claim": [{"path": "facts.kind", "op": "eq", "value": "article"}],
             "hidden": False,
         }

@@ -26,6 +26,8 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Literal
 
+from pydantic import ValidationError
+
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import (
     BodyEdit,
@@ -38,6 +40,7 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.contracts.picture_facts import with_refusal
+from app.curated.contracts.shapes import Coverage
 
 from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
@@ -188,6 +191,8 @@ def build_facts(
         source_id=version.source_id,
         kind=draft.kind,
         group_rows=capabilities(version.plugin_id).group_rows,
+        topics=draft.topics or _topics(version.payload),
+        coverage=draft.coverage or _coverage(version.payload),
         title=trimmed,
         title_edits=list(edits),
         body_edits=[BodyEdit(kind=kind, text=text) for kind, text in all_edits]
@@ -235,6 +240,72 @@ def build_facts(
 
 #: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
 _STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
+
+
+#: The most topic words one item keeps. A source that states more is a taxonomy, not a label.
+MAX_TOPICS = 12
+_TOPIC_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
+
+
+def topic_word(raw: object) -> str | None:
+    """One topic word, normalised the one way (ADR-0134 §1.2).
+
+    Lower case, one hyphen for any run of spaces, and nothing but letters, digits and hyphens.
+    A word that normalises to nothing is not a word, and it is dropped rather than repaired.
+    """
+    if not isinstance(raw, str):
+        return None
+    word = "-".join(raw.split()).casefold()
+    if not word or len(word) > 40 or not set(word) <= _TOPIC_CHARS:
+        return None
+    return word
+
+
+def _topics(payload: Mapping[str, object]) -> tuple[str, ...]:
+    """The topic words a payload states, in its own order, each once (ADR-0134 §1.2)."""
+    stated = payload.get("topics")
+    if isinstance(stated, str):
+        stated = [stated]
+    if not isinstance(stated, (list, tuple)):
+        return ()
+    kept: list[str] = []
+    for raw in stated:
+        word = topic_word(raw)
+        if word is not None and word not in kept:
+            kept.append(word)
+        if len(kept) == MAX_TOPICS:
+            break
+    return tuple(kept)
+
+
+def _coverage(payload: Mapping[str, object]) -> Coverage | None:
+    """The publishers a payload states for one story, and its place in the source's order.
+
+    A malformed block is *not* coverage: the builder refuses it rather than repairing it, so a
+    page never prints a cluster the source did not state (ADR-0134 §1.4).
+    """
+    stated = payload.get("coverage")
+    if not isinstance(stated, Mapping):
+        return None
+    outlets = stated.get("outlets")
+    if not isinstance(outlets, (list, tuple)):
+        return None
+    # One publisher is one entry: a source that repeats itself is counted once, never refused,
+    # because the count is the fact the page prints (ADR-0134 §1.4).
+    distinct: dict[str, str] = {}
+    for one in outlets:
+        if isinstance(one, str):
+            name = " ".join(one.split())
+            distinct.setdefault(name.casefold(), name)
+    if not distinct:
+        return None
+    try:
+        return Coverage(
+            outlets=tuple(distinct.values()),
+            position=stated.get("position"),  # type: ignore[arg-type]
+        )
+    except ValidationError:
+        return None
 
 
 def _platform_siblings(version: StoredVersion, siblings: tuple[str, ...]) -> tuple[str, ...]:

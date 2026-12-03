@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<link rel="stylesheet" href="fonts.css">
+<title>The Daily Tea — a method and the wire (ADR-0134 proof pages)</title>
+<!--
+  ADR-0134 PROOF PAGES (TASK-DK0542). Three A4 pages, drawn at the page kit's frame
+  (794 × 1123, two 306 px columns, 34 px gutter, 74/107/104 px margins) from the paper's own
+  tokens. Nothing here is a new style: every size, rule and colour is a token row.
+
+  MATERIAL IS REAL AND IS THE SOURCE'S OWN WORDS.
+    Pages 1–2 — Practical, the `method.spread` rung:
+      Rachel Roddy, "Rachel Roddy's recipe for Christmas panettone", The Guardian, 3 Dec 2026.
+      Seven steps and eleven ingredients, exactly as the page states them. The source states no
+      total time, so no duration label prints: that absence is the truth rule, not an omission.
+    Page 3 — World, the wire page:
+      the live Google News WORLD topic feed, fetched 3 Dec 2026. Six clusters, each with the
+      outlets Google lists. The lead is the widest cluster; three tie at 5, and the most recent
+      of those is the lead. Every number on the page is countable on the source's own page.
+
+  NO ENGINE HAS BUILT THESE YET. The routing that would place them exists in this tip (a desk row
+  claiming facts.shape == procedure, a form route keyed on coverage.outlets); the `method.*` route,
+  the coverage ledger block and the plate rung are not built. The plate rung is specified by
+  ADR-0134 §1.5 and is NOT proved here: the page has no picture, so it earns the type-led spread.
+-->
+<style>
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba;--accent:#876223}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--chrome);color:var(--ink);font-family:var(--text);-webkit-font-smoothing:antialiased}
+  .bar{position:sticky;top:0;z-index:5;height:44px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .bar b{font:600 18px/1 var(--display);color:#f2ede0}
+  .bar .sp{flex:1 1 auto}
+  .bar span.k{color:#8d8a7d}
+
+  /* the press sheet: pages in a row, at 100 % */
+  .sheet{display:flex;gap:34px;padding:34px;align-items:flex-start;overflow-x:auto;background:var(--stage)}
+  .frame{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;width:794px}
+  .dev{font:400 11.5px/1.45 var(--text);color:#2a2f2c;background:#c2bdb0;padding:9px 11px;border-radius:2px}
+  .dev b{font:600 11.5px/1.45 var(--display);letter-spacing:.06em;text-transform:uppercase}
+
+  /* ---------- the page ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:0 26px 60px -34px #000a}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:7px;border-bottom:1px solid var(--rule-head);margin-bottom:18px;flex:none}
+  .rh .s{font:600 20px/1.15 var(--display)}
+  .rh .m{font:400 12px/1.2 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent)}
+
+  /* ---------- type, all from tokens ---------- */
+  .h1{font:600 52px/51px var(--display);letter-spacing:-.73px;margin:0;text-wrap:balance}
+  .h1--s{font-size:44px;line-height:43px;letter-spacing:-.58px}
+  .deck{font:400 18px/27px var(--italic,var(--text));margin:14px 0 0;color:color-mix(in srgb,var(--ink) 84%,transparent);max-width:34em}
+  .label{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0;color:var(--accent)}
+  .by{font:400 13.5px/20px var(--text);color:color-mix(in srgb,var(--ink) 74%,transparent);margin:0}
+  .rule{height:1px;background:var(--rule-hair);border:0;margin:0}
+  .rule--head{background:var(--rule-head)}
+  .mono{font-variant-numeric:lining-nums tabular-nums}
+
+  /* ---------- the plate page: a procedure prints its plate, its head and its stated facts ---- */
+  .plate{position:absolute;left:0;right:0;top:0;height:600px;overflow:hidden;background:#d9d4c8}
+  .plate img{display:block;width:100%;height:100%;object-fit:cover}
+  .under{position:absolute;left:74px;right:74px;top:642px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .facts{display:flex;align-items:flex-end;gap:18px;margin-top:20px;padding-top:14px;border-top:1px solid var(--rule-mid)}
+  .facts .f{display:flex;align-items:baseline;gap:9px}
+  .facts .what{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 56%,transparent)}
+  .facts .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--accent);font-variant-numeric:lining-nums}
+  .facts .u{font:600 12.5px/15px var(--display);max-width:9em}
+  .facts .sep{flex:0 0 auto;width:1px;height:34px;background:var(--rule-hair);align-self:flex-end}
+  .facts .inreader{margin-left:auto;padding-left:24px;font:600 10.5px/13px var(--text);letter-spacing:1px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent);white-space:nowrap;padding-bottom:9px}
+  .facts .inreader b{font:600 15.5px/18px var(--display);letter-spacing:0;text-transform:none;color:var(--ink)}
+  .creditline{font:400 10.5px/13px var(--text);color:color-mix(in srgb,var(--ink) 52%,transparent);margin-top:0}
+
+  /* ---------- the method page ---------- */
+  /* page 1: the head and its deck on the left, the panel as a rail on the right, both ending on
+     one baseline; the method then runs in the page's own two columns of 306. */
+  .top{display:flex;flex-direction:column;flex:none}
+  .top .deck{margin-top:14px}
+  .yieldrow{display:flex;align-items:flex-end;gap:12px;margin-top:18px;padding-top:13px;border-top:1px solid var(--rule-mid)}
+  .yieldrow .what{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 56%,transparent);padding-bottom:8px}
+  .yieldrow .v{font:600 52px/44px var(--display);letter-spacing:-.9px;color:var(--accent);font-variant-numeric:lining-nums}
+  .yieldrow .u{font:600 12.5px/15px var(--display);padding-bottom:4px;max-width:7em}
+  .yieldrow .lab{margin-left:auto;font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent);padding-bottom:8px}
+  .panel{margin-top:4px;display:grid;grid-template-columns:repeat(3,194px);grid-auto-flow:column;grid-template-rows:repeat(4,auto);gap:0 32px;border-top:1px solid var(--rule-hair);padding-top:2px}
+  .panel li{list-style:none;padding:5px 0 6px;border-bottom:1px solid var(--rule-hair);font:400 13px/17px var(--text);color:color-mix(in srgb,var(--ink) 88%,transparent)}
+  .panel .q{font:600 13px/17px var(--display);color:var(--ink)}
+
+  .method{display:grid;grid-template-columns:306px 306px;gap:0 34px;margin-top:26px;flex:1 1 auto;min-height:0}
+  .steps{display:flex;flex-direction:column;min-width:0}
+  .step{padding:0 0 13px;margin:0 0 13px;border-bottom:1px solid var(--rule-hair);display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px}
+  .step:last-child{border-bottom:0;margin-bottom:0}
+  .step .n{font:600 20px/22px var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right;padding-top:2px}
+  /* the method's own body row: 17/24. A method is read at arm's length, standing up, in a kitchen.
+     At the paper's body row (18/27) this same material needs a third page: recorded as a fit refusal. */
+  .step p{font:400 17px/24px var(--text);margin:0;text-wrap:pretty;hyphens:auto}
+  .step p + p{margin-top:9px}
+
+  .met-foot{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-top:12px;border-top:1px solid var(--rule-head);margin-top:11px}
+  .met-foot .src{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .end{font:600 26px/26px var(--display);color:var(--accent)}
+  .over{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+
+  /* ---------- the board: a procedure desk as a collage ---------- */
+  /* every cell is an absolutely placed box, exactly as a PagePlan states one: an image at its
+     own size, then the source's title, then the source's blurb if it stated one. */
+  .board{position:absolute;left:0;right:0;top:0;bottom:0}
+  .c{position:absolute;display:flex;flex-direction:column;min-width:0}
+  .c .art{overflow:hidden;background:#d9d4c8;flex:none;outline:1px solid color-mix(in srgb,var(--ink) 18%,transparent);outline-offset:-1px}
+  .c .art img{display:block;width:100%;height:100%;object-fit:cover}
+  .c h3{font:600 18px/21px var(--display);margin:7px 0 0;letter-spacing:-.2px;text-wrap:balance}
+  .c h3.big{font:600 26px/29px var(--display);letter-spacing:-.4px}
+  .c h3.small{font-size:15.5px;line-height:18px}
+  .c p{margin:5px 0 0;font:400 12.5px/16px var(--text);color:color-mix(in srgb,var(--ink) 70%,transparent)}
+  .c .src{margin-top:5px;font:600 10px/12px var(--text);letter-spacing:1px;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 52%,transparent)}
+
+  /* ---------- the showroom: a followed topic, on its own ground ---------- */
+  .page[data-look=harbour]{background:#22303f;color:#f2eee4}
+  .page[data-look=harbour] .rh{border-bottom-color:#e0b26a55}
+  .page[data-look=harbour] .rh .m,.page[data-look=harbour] .folio{color:#cdc8ba}
+  .page[data-look=harbour] .folio{color:#b9b3a4}
+  .page[data-look=harbour] .h1,.page[data-look=harbour] .w-h{color:#f4f0e6}
+  .page[data-look=harbour] .w-h{color:#cdc8ba}
+  .page[data-look=harbour] .wire{border-top-color:#e0b26a66}
+  .page[data-look=harbour] .wire li,.page[data-look=harbour] .rest li{border-bottom-color:#ffffff22}
+  .page[data-look=harbour] .wire .t,.page[data-look=harbour] .rest .t{color:#efeade}
+  .page[data-look=harbour] .wire .o,.page[data-look=harbour] .rest .b,.page[data-look=harbour] .mon .v{color:#e0b26a}
+  .page[data-look=harbour] .mon{border-top-color:#e0b26a66}
+  .page[data-look=harbour] .mon .w,.page[data-look=harbour] .rest .s,.page[data-look=harbour] .w-foot .n{color:#b9b3a4}
+  .page[data-look=harbour] .w-foot{border-top-color:#e0b26a66}
+  .page[data-look=harbour] .rest .s i{color:#8d99a6}
+  .page[data-look=harbour] .met-foot .src{color:#b9b3a4}
+  .topic{font:600 88px/.82 var(--mast);letter-spacing:-1.76px;color:#f4f0e6;margin:0}
+  .topicline{display:flex;align-items:baseline;gap:14px;padding-bottom:12px;border-bottom:1px solid #e0b26a66}
+  .topicline .f{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:#e0b26a}
+  .topics{list-style:none;margin:0;padding:0;display:flex;gap:0 18px;flex-wrap:wrap}
+  .topics li{font:600 12px/16px var(--text);letter-spacing:.06em;text-transform:uppercase;color:#b9b3a4}
+  .topics li.on{color:#f4f0e6}
+  .topics li.on::before{content:"● ";color:#e0b26a}
+
+  /* ---------- the wire page ---------- */
+  .w-lead{display:flex;flex-direction:column;gap:0;flex:none}
+  .w-grid{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:34px;margin-top:30px}
+  .w-col{display:flex;flex-direction:column;min-height:0}
+  .w-h{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0 0 9px;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .wire{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-mid)}
+  .wire li{padding:9px 0 10px;border-bottom:1px solid var(--rule-hair);display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  .wire .o{font:600 12px/14px var(--text);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+  .wire .t{font:400 15.5px/20px var(--text);color:color-mix(in srgb,var(--ink) 92%,transparent);text-wrap:pretty}
+
+  /* the monument: how many newsrooms told it */
+  .mon{border-top:1px solid var(--rule-head);padding-top:10px}
+  .mon .v{font:600 88px/.82 var(--mast);letter-spacing:-1.76px;color:var(--accent);font-variant-numeric:lining-nums;display:block}
+  .mon .u{font:600 13.5px/15px var(--display);display:block;margin-top:6px}
+  .mon .w{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent);display:block;margin-top:10px}
+  .mon ol{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--rule-hair)}
+  .mon ol li{padding:5px 0 6px;border-bottom:1px solid var(--rule-hair);font:400 13px/17px var(--text)}
+  .mon ol li b{font:600 13px/17px var(--display)}
+
+  .rest{margin-top:24px;display:flex;flex-direction:column;min-height:0}
+  .rest ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-mid);flex:1 1 auto}
+  .rest ol.two{display:grid;grid-template-columns:306px 306px;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:0 34px;align-content:start}
+  .rest li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:9px 0 10px;border-bottom:1px solid var(--rule-hair)}
+  .rest .b{font:600 20px/18px var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right;padding-top:1px}
+  .rest .t{font:400 15.5px/19px var(--text);margin:0;text-wrap:pretty}
+  .rest .s{font:400 12px/16px var(--text);margin:4px 0 0;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .rest .s i{font-style:normal;color:color-mix(in srgb,var(--ink) 52%,transparent)}
+  .w-foot{flex:none;margin-top:11px;padding-top:10px;border-top:1px solid var(--rule-head);display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+  .w-foot .n{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent)}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <b>The Daily Tea</b>
+  <span class="k">ADR-0134 · proof pages ·</span>
+  <span>Practical as a board, a method, and World as a wire and a showroom</span>
+  <span class="sp"></span>
+  <span class="k">794 × 1123 at 100 %</span>
+</div>
+
+<div class="sheet">
+
+  <!-- ============================ THE BOARD ============================ -->
+  <div class="frame">
+    <div class="page">
+      <div class="body" style="position:absolute;left:0;right:0;top:56px;bottom:104px">
+        <div class="body" style="position:absolute;left:74px;right:74px;top:0;bottom:0;display:block">
+          <div class="rh" style="position:absolute;left:0;right:0;top:0"><span class="s">Practical</span><span class="m">7 methods · every picture and title opens in the reader</span></div>
+          <div class="board" style="top:64px">
+
+            <div class="c" style="left:0;top:0;width:386px">
+              <div class="art" style="height:300px"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Panettone_-_Nicolettone_2017_-_IMG_7085_%2831752542285%29.jpg/1920px-Panettone_-_Nicolettone_2017_-_IMG_7085_%2831752542285%29.jpg" alt="A panettone on a table, its paper case still around it"></div>
+              <h3 class="big">Rachel Roddy’s recipe for Christmas panettone</h3>
+              <p>Studded with candied peel and golden with butter and eggs, this traditional bread harks back to pagan solstice celebrations</p>
+              <span class="src">The Guardian · makes 1 · 7 steps</span>
+            </div>
+
+            <div class="c" style="left:402px;top:0;width:244px">
+              <div class="art" style="height:200px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/11/pecan-pie-bars-10-scaled.jpg?fit=1200%2C800" alt="Chocolate pecan pie bars in their tin"></div>
+              <h3>chocolate pecan pie bars</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+            <div class="c" style="left:402px;top:272px;width:244px">
+              <div class="art" style="height:180px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/10/skillet-pierogi-with-mushrooms-9-scaled.jpg?fit=1200%2C800" alt="A skillet of pierogi with mushrooms"></div>
+              <h3>skillet pierogi with mushrooms</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+            <div class="c" style="left:0;top:433px;width:150px">
+              <div class="art" style="height:225px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/09/simple-chicken-tacos-09-scaled.jpg?fit=1200%2C800" alt="Simple chicken tacos on a plate"></div>
+              <h3 class="small">simple chicken tacos</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+            <div class="c" style="left:166px;top:433px;width:220px">
+              <div class="art" style="height:225px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/09/tomato-risotto-with-frizzled-onions-14-scaled.jpg?fit=1200%2C800" alt="Tomato risotto with frizzled red onions"></div>
+              <h3 class="small">tomato risotto with frizzled red onions</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+            <div class="c" style="left:402px;top:540px;width:244px">
+              <div class="art" style="height:240px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/08/cucumber-salad-with-sesame-7-scaled.jpg?fit=1200%2C800" alt="Cucumber salad with sesame and rice vinegar"></div>
+              <h3>cucumber salad with sesame and rice vinegar</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+            <div class="c" style="left:0;top:752px;width:386px">
+              <div class="art" style="height:92px"><img src="https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2026/08/peach-cobbler-loaf-08-scaled.jpg?fit=1200%2C800" alt="A peach cobbler loaf, sliced"></div>
+              <h3 class="small" style="margin-top:6px">peach cobbler loaf</h3>
+              <span class="src">Smitten Kitchen</span>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      <div class="folio"><span>Practical · 3</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Page 1 · procedure.board</b> — a desk as a collage: seven pictures at their own sizes, each with the source’s own title, and a blurb only where the source stated one. Nothing is cropped to a uniform cell, no row is justified, and no cell prints a step: every picture and every title opens the method in the reader, which is what pulls a reader in. The lead cell carries the only standfirst on the page because it is the only source that stated one.</div>
+  </div>
+
+  <!-- ============================ PAGE 1 ============================ -->
+  <div class="frame">
+    <div class="page">
+      <div class="plate"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Panettone_-_Nicolettone_2017_-_IMG_7085_%2831752542285%29.jpg/1920px-Panettone_-_Nicolettone_2017_-_IMG_7085_%2831752542285%29.jpg" alt="A panettone on a table, domed and golden, its paper case still around it"></div>
+      <div class="under">
+        <p class="label">Practical · A kitchen in Rome</p>
+        <h1 class="h1" style="margin-top:12px">Rachel Roddy’s recipe for Christmas panettone</h1>
+        <p class="deck">Studded with candied peel and golden with butter and eggs, this traditional bread harks back to pagan solstice celebrations</p>
+        <div class="facts">
+          <span class="f"><span class="what">Makes</span><span class="v mono">1</span><span class="u">20cm panettone</span></span>
+          <span class="sep"></span>
+          <span class="f"><span class="what">7 steps · 11 ingredients</span></span>
+          <span class="inreader"><b>The method, step by step</b> › in the reader</span>
+        </div>
+        <p class="by" style="margin-top:22px">Rachel Roddy · The Guardian, 3 December 2026 · Photograph: Wikimedia Commons, CC BY 2.0</p>
+      </div>
+      <div class="folio"><span>Practical · 3</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Page 2 · method.plate</b> — a procedure prints its plate, its name and its stated facts. The seven steps print in the reader, where a cook can hold them, stop, and come back. The plate bleeds to the trim; the yield is the page's one monument; the pointer names what the reader holds. Accent from the colour the source's own words name (<i>golden</i>), never from taste.</div>
+  </div>
+
+  <!-- ============================ PAGE 2 ============================ -->
+  <div class="frame">
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="s">World</span><span class="m">the wire · 6 stories · 26 filings</span></div>
+
+        <div class="w-lead">
+          <h1 class="h1 h1--s">Russia threatens Poland over proposal to shoot down missiles over Ukraine</h1>
+        </div>
+
+        <div class="w-grid">
+          <div class="w-col">
+            <p class="w-h">How the wires told it</p>
+            <ul class="wire">
+              <li><span class="o">POLITICO.eu</span><span class="t">Russia threatens Poland over proposal to shoot down missiles over Ukraine</span></li>
+              <li><span class="o">BBC</span><span class="t">Rubio warns Ukraine war risks spreading into other countries</span></li>
+              <li><span class="o">WSJ</span><span class="t">Exclusive | Rubio Told NATO Officials Russia Isn’t Serious About Peace in Ukraine</span></li>
+              <li><span class="o">PBS</span><span class="t">Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO</span></li>
+              <li><span class="o">DW</span><span class="t">NATO: ‘No consensus’ on shooting down Russian missiles over Ukraine</span></li>
+            </ul>
+          </div>
+
+          <aside class="mon">
+            <span class="v mono">5</span>
+            <span class="u">independent newsrooms</span>
+            <span class="w">first reported 13:40<br>the widest cluster on the wire<br>two tie at five; the most recent led</span>
+          </aside>
+        </div>
+
+        <div class="rest">
+          <p class="w-h" style="margin-top:20px">Also on the wire</p>
+          <ol class="two">
+            <li><span class="b mono">5</span><div><p class="t">India’s electoral overhaul: will Muslims, marginalised groups lose out?</p><p class="s">Al Jazeera · CNBC · WSJ · Reuters · DW <i>· 13:22</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Eisenkot overcomes political snag in Israel in effort to oust Netanyahu</p><p class="s">The New York Times · Al Jazeera · The Times of Israel · AP News <i>· 12:00</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Vatican finds ‘exploding’ caseload of nuns and friars abused by their superiors</p><p class="s">AP News · CNN · PBS · Vatican News <i>· 14:53</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Houthi strike kills Syrian officers deployed in Saudi mission, officials say</p><p class="s">Reuters · AP News · Al Jazeera · WSJ <i>· 17:19</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Prince Harry and Meghan denied taxpayer-funded security after return to Britain</p><p class="s">NBC · The Times · BBC · CNN <i>· 12:40</i></p></div></li>
+          </ol>
+        </div>
+
+        <div class="w-foot">
+          <span class="n">Google News · World, 3 December 2026. A count is newsrooms, never filings.</span>
+          <span class="end">▪</span>
+        </div>
+      </div>
+      <div class="folio"><span>World · 2</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Page 3 · the wire</b> — the lead is the widest cluster, and the page's monument is <i>how many newsrooms said it</i>. The right rail is the coverage ledger (ADR-0134 §1.4); the left stream prints each story's breadth in the margin, so every number on the page can be counted on the source's own page. Accent: the section's own style row, because no picture and no named colour earns it.</div>
+  </div>
+
+  <!-- ============================ THE SHOWROOM ============================ -->
+  <div class="frame">
+    <div class="page" data-look="harbour">
+      <div class="body">
+        <div class="topicline">
+          <p class="topic" style="font-size:64px;line-height:58px">World</p>
+          <ul class="topics" style="margin-left:auto">
+            <li class="on">world</li><li>business</li><li>science</li><li>health</li><li>sport</li>
+          </ul>
+        </div>
+
+        <h1 class="h1" style="font-size:36px;line-height:35px;letter-spacing:-.4px;margin-top:18px">Russia threatens Poland over proposal to shoot down missiles over Ukraine</h1>
+
+        <div class="w-grid" style="margin-top:20px">
+          <div class="w-col">
+            <p class="w-h">How the wires told it</p>
+            <ul class="wire">
+              <li><span class="o">POLITICO.eu</span><span class="t">Russia threatens Poland over proposal to shoot down missiles over Ukraine</span></li>
+              <li><span class="o">BBC</span><span class="t">Rubio warns Ukraine war risks spreading into other countries</span></li>
+              <li><span class="o">WSJ</span><span class="t">Exclusive | Rubio Told NATO Officials Russia Isn’t Serious About Peace in Ukraine</span></li>
+              <li><span class="o">PBS</span><span class="t">Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO</span></li>
+              <li><span class="o">DW</span><span class="t">NATO: ‘No consensus’ on shooting down Russian missiles over Ukraine</span></li>
+            </ul>
+          </div>
+          <aside class="mon">
+            <span class="v mono">5</span>
+            <span class="u">independent newsrooms</span>
+            <span class="w">first reported 13:40<br>the widest cluster on the wire<br>two tie at five; the most recent led</span>
+          </aside>
+        </div>
+
+        <div class="rest" style="margin-top:18px">
+          <p class="w-h">Also on the wire</p>
+          <ol class="two">
+            <li><span class="b mono">5</span><div><p class="t">India’s electoral overhaul: will Muslims, marginalised groups lose out?</p><p class="s">Al Jazeera · CNBC · WSJ · Reuters · DW <i>· 13:22</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Eisenkot overcomes political snag in Israel in effort to oust Netanyahu</p><p class="s">The New York Times · Al Jazeera · The Times of Israel · AP News <i>· 12:00</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Vatican finds ‘exploding’ caseload of nuns and friars abused by their superiors</p><p class="s">AP News · CNN · PBS · Vatican News <i>· 14:53</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Houthi strike kills Syrian officers deployed in Saudi mission, officials say</p><p class="s">Reuters · AP News · Al Jazeera · WSJ <i>· 17:19</i></p></div></li>
+            <li><span class="b mono">4</span><div><p class="t">Prince Harry and Meghan denied taxpayer-funded security after return to Britain</p><p class="s">NBC · The Times · BBC · CNN <i>· 12:40</i></p></div></li>
+          </ol>
+        </div>
+
+        <div class="w-foot" style="margin-top:auto">
+          <span class="n">Google News · World, 3 December 2026. A count is newsrooms, never filings.</span>
+          <span class="end">▪</span>
+        </div>
+      </div>
+      <div class="folio"><span>World · 2</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Page 4 · the showroom · a followed topic</b> — the same wire on a ground of its own. A topic the reader follows owns the top of the page and the whole of its colour: the stock, the ink, the accent and the rules are one <i>Look</i>, a style row a designer writes, so a new topic is a row and never a stylesheet. The breadth numerals carry the accent, so the page's one repeated figure is also its one colour. Immersive is not decoration here: it is what tells the reader, before a word, that they are in a room they chose.</div>
+  </div>
+</div>
+</body>
+</html>

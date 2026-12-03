@@ -19,7 +19,17 @@ from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
-CLAIM_CODES = ("desk.kind", "desk.length", "desk.claim", "desk.fallback")
+#: The rule that claimed an item, one code per rung of ADR-0100 §2's ladder. `desk.shape` and
+#: `desk.topic` are the two rungs that needed a typed fact to exist before they could print
+#: (ADR-0134 §1.1-§1.2): the shape a source declares, and the topic word it states.
+CLAIM_CODES = (
+    "desk.kind",
+    "desk.length",
+    "desk.shape",
+    "desk.topic",
+    "desk.claim",
+    "desk.fallback",
+)
 
 
 #: The page shapes a format's items print in. A new format picks one; it never branches.
@@ -451,8 +461,8 @@ def validate_desk_records(
                 problem=f"reason code {row.code!r} is not a desk code",
                 allowed=CLAIM_CODES,
                 fix=(
-                    "Use the code of this record: desk.kind, desk.length, "
-                    "desk.claim or desk.fallback."
+                    "Use the code of this record: desk.kind, desk.length, desk.shape, "
+                    "desk.topic, desk.claim or desk.fallback."
                 ),
             )
         for predicate in (*row.claim, *row.subject_claim):

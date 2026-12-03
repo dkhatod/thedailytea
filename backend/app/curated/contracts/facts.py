@@ -66,7 +66,7 @@ from .picture_shape import BAND_RATIO as BAND_RATIO
 from .picture_shape import PictureBand as PictureBand
 from .picture_shape import PictureShape as PictureShape
 from .picture_shape import band_of as band_of
-from .shapes import ShapeFacts
+from .shapes import Coverage, ShapeFacts
 
 #: How a length is spent. The edition states reading, watching and listening
 #: apart from each other (page kit §5, "the minutes").
@@ -338,6 +338,28 @@ class ItemFacts(ShapeFacts):
     group_rows: bool = Field(
         default=False,
         description="The source groups its title-only items into one keyed row line.",
+    )
+    #: The words a source states for what this item is about (ADR-0134 §1.2). A Google News
+    #: feed states its topic; a scraped page states its keywords; a video states its category.
+    #: The engine never classifies: a section claims one of these words, and a word no section
+    #: claims becomes a group head. Additive and defaulted, so no stored document changes meaning.
+    topics: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "The topic words the source itself states for this item, normalised: lower case, "
+            "hyphens for spaces, each word once, in the source's order. Empty when the "
+            "source states none, which is a fact and not a gap."
+        ),
+    )
+    #: How many newsrooms state the same story, and the source's own order (ADR-0134 §1.4).
+    #: Absent when the source states no cluster: a second consumer decides the offer shape.
+    coverage: Coverage | None = Field(
+        default=None,
+        description=(
+            "The publishers that filed this story, and its place in the feed, when the "
+            "source states them. The first importance signal the paper has that reads no "
+            "picture."
+        ),
     )
     #: The title the work states in its own script (AniList `title.native`, a mincho's line on a
     #: spine). Additive and optional: a source that states none leaves it empty.

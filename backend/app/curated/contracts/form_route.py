@@ -62,6 +62,13 @@ PICTURE_PATHS = frozenset(
 )
 
 
+#: Paths a record may name that are **derived** from a coverage rather than being one of its
+#: fields: the publisher names themselves, and how many of them there are. The count is a path
+#: and not a magic op, so a claim that reads breadth says `gte` on an integer like any other
+#: comparison (ADR-0134 §1.4).
+COVERAGE_PATHS: frozenset[str] = frozenset({"facts.coverage.outlets", "facts.coverage.count"})
+
+
 def _derived_fact_paths() -> frozenset[str]:
     """The typed fact models are the only path vocabulary a route may name."""
     return frozenset(
@@ -70,6 +77,7 @@ def _derived_fact_paths() -> frozenset[str]:
         | {f"facts.{name}" for name in ItemFacts.model_fields}
         | {f"body.{name}" for name in BodyBlock.model_fields}
         | PICTURE_PATHS
+        | COVERAGE_PATHS
     )
 
 
@@ -142,7 +150,7 @@ class FormPredicate(CuratedModel):
     """One ordered test on a typed fact. `None` is never a reason param."""
 
     path: FactPath
-    op: Literal["eq", "in", "gte", "lte", "present", "absent"]
+    op: Literal["eq", "in", "has", "gte", "lte", "present", "absent"]
     value: str | int | float | bool | None = None
 
     @model_validator(mode="after")
@@ -150,7 +158,7 @@ class FormPredicate(CuratedModel):
         """Presence carries no value; a comparison needs one."""
         if self.op in ("present", "absent") and self.value is not None:
             raise ValueError("a presence predicate carries no value")
-        if self.op in ("eq", "in", "gte", "lte") and self.value is None:
+        if self.op in ("eq", "in", "has", "gte", "lte") and self.value is None:
             raise ValueError("a comparison predicate needs a scalar value")
         return self
 
@@ -455,6 +463,13 @@ def resolve_fact(path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
         return list(items[0].measures) if items else []
     if path == "shape":
         return items[0].shape if items else None
+    if path in COVERAGE_PATHS:
+        coverage = items[0].coverage if items else None
+        if coverage is None:
+            return None
+        if path == "facts.coverage.count":
+            return len(coverage.outlets)
+        return list(coverage.outlets)
     root, _, field = path.partition(".")
     if root == "entry":
         return [getattr(entry, field, None) for entry in entries]
@@ -502,6 +517,13 @@ def _walk(value: object, steps: Sequence[str]) -> object:
 
 def passes_predicate(predicate: FormPredicate, value: object) -> bool:
     """One typed predicate evaluator, shared by the validator and the composer."""
+    if predicate.op == "has":
+        # Exact membership in a stated list, never a substring. `in` stays the substring test
+        # it has always been, so an existing row's meaning does not move under it
+        # (ADR-0134 §1.2): `art` must not match `earth`, and a tuple must not match by repr.
+        if not isinstance(value, (list, tuple, set, frozenset)):
+            return False
+        return any(one == predicate.value for one in value)
     values = value if isinstance(value, list) else [value]
     if predicate.op == "present":
         return bool(values) and all(one is not None for one in values)

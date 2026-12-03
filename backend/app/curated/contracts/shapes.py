@@ -97,6 +97,46 @@ class Metric(CuratedModel):
         return self
 
 
+class Coverage(CuratedModel):
+    """How many newsrooms state one story, and where the source put it (ADR-0134 §1.4).
+
+    Two facts and no more, because a source states two: the outlets that filed the story
+    and the item's place in the feed the source returned. The date a cluster was first
+    reported is **not** stated by the one source that supplies coverage today, so it is
+    not a field: a fact nobody writes is a guess (ADR-0093 §1).
+
+    `outlets` are **distinct** publishers, never one publisher's entries. One newsroom
+    filing thirty live updates is one newsroom, and a count of entries prices noise.
+    """
+
+    outlets: tuple[str, ...] = Field(
+        min_length=1,
+        description="The distinct publishers that filed this story, as the source states them.",
+    )
+    position: Annotated[int, Field(ge=1)] | None = Field(
+        default=None,
+        description=(
+            "The item's place in the feed the source returned, 1-based. A source's own "
+            "order is an editorial one; a builder that re-sorts by date states this first "
+            "so the order is not lost with the queue."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _outlets_are_distinct_publishers(self) -> Self:
+        """One rule: one publisher is one entry, and an entry is a name."""
+        kept: list[str] = []
+        for outlet in self.outlets:
+            name = " ".join(outlet.split())
+            if not name:
+                raise ValueError("a coverage outlet states a name")
+            if name.casefold() not in {one.casefold() for one in kept}:
+                kept.append(name)
+        if tuple(kept) != self.outlets:
+            raise ValueError("a coverage states each publisher once")
+        return self
+
+
 class ShapeFacts(CuratedModel):
     """The shape a source declared, and the typed facts that define it.
 

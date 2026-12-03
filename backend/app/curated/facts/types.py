@@ -28,6 +28,7 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.contracts.shapes import (
+    Coverage,
     Ingredient,
     Makes,
     Metric,
@@ -109,3 +110,9 @@ class Draft:
     duration_s: int | None = None
     metrics: list[Metric] = field(default_factory=list)
     source_label: str | None = None
+    #: The words the source states for what the item is about (ADR-0134 §1.2). The shared
+    #: builder also promotes these from the envelope, so an adapter states them only when its
+    #: own payload spells them differently.
+    topics: tuple[str, ...] = ()
+    #: How many newsrooms state one story, and the source's own order (ADR-0134 §1.4).
+    coverage: Coverage | None = None

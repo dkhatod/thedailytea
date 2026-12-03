@@ -62,6 +62,9 @@ def _style_with_anime(*character: str) -> Any:
     """
     document = copy.deepcopy(style_document())
     document["looks"].append(ANIME_LOOK)
+    # A position the shipped style does not hold, so a section added to the preset can never
+    # collide with this fixture and mask the character rule the test is about.
+    ANIME_DESK["position"] = max(row["position"] for row in document["desks"]) + 1
     desk = {
         key: value
         for key, value in ANIME_DESK.items()
