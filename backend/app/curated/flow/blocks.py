@@ -24,7 +24,16 @@ from app.curated.contracts.picture_scale import (
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.contracts.type_spec import TypeSpec
-from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
+from app.curated.typeset import (
+    GLYPH_MISSING,
+    Cut,
+    break_lines,
+    drawable,
+    fit_lines,
+    glyph_reason,
+    widest_piece_px,
+    width_px,
+)
 from app.curated.typeset.lines import Line
 
 from .draw import DEFAULT_TONE, Drawn, clip_of, expand_series
@@ -514,14 +523,28 @@ def _text(
             glue,
             sink,
         )
-    lines = break_lines(
-        words,
-        cuts[cut_id],
-        size_px,
-        w_px,
-        tracking_px=tracking,
-        findings=limits,
-    )
+    if spec.sizes:
+        # A display row states its own ladder (r7's marquee title); it is a choice by data.
+        lines = break_lines(
+            words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
+        )
+        piece_px = widest_piece_px(words, cuts[cut_id], size_px, tracking)
+        if piece_px > w_px > 0:
+            size_px = fit_lines(
+                words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
+            )[0]
+    else:
+        # **A word is never cut** (the measure law). The size comes from the style and the
+        # measure from the block; nothing compared them, so a 44 px head in a 141 px column set
+        # "Verstapp/en" and "Cal/ifornia". `fit_lines` returns the size *and* the lines it set,
+        # so the height this block reports below is counted from the type it will really print —
+        # stepping the size after the height was counted is what made a page unsettable twice.
+        #
+        # `line_px` is deliberately left at the style's leading: the type steps down inside the
+        # leading the designer set, which is a smaller head on the same rhythm, never a new one.
+        size_px, lines = fit_lines(
+            words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
+        )
     if spec.sizes and spec.lines is not None:
         # A display row's fit ladder (r7's marquee title): the first size whose words fit
         # the cap at this measure wins, so the title steps down instead of being cut.
