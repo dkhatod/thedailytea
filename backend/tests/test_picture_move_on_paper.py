@@ -13,7 +13,7 @@ These are the two sentences the move has to keep:
 from __future__ import annotations
 
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_facts import PictureCutout, facts_for
+from app.curated.contracts.picture_facts import PictureCutout, PictureSubject, facts_for
 from app.curated.contracts.style import Style
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow.picture_moves import picture_treatment
@@ -49,6 +49,21 @@ def _facts(matte: int | None):
     )
     facts = build_facts(version)
     measured = facts_for(url=STILL)
+    # One measured figure: the row asks a count, so the fixture states the count a decode
+    # writes (a banner is two, and two faces are not one figure on a page).
+    measured = measured.model_copy(
+        update={
+            "capacity": measured.capacity.model_copy(
+                update={
+                    "subject": PictureSubject(
+                        box=(0.0, 0.0, 1.0, 1.0),
+                        source="subject.mask.matte",
+                        count=1,
+                    )
+                }
+            )
+        }
+    )
     if matte is not None:
         measured = measured.model_copy(
             update={

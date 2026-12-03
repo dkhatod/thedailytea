@@ -50,6 +50,11 @@
           "path": "facts.picture.facts.cutout.holds_px",
           "op": "gte",
           "value": 400
+        },
+        {
+          "path": "facts.picture.facts.capacity.subject.count",
+          "op": "eq",
+          "value": 1
         }
       ],
       "code": "picture.on_paper",
