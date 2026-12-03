@@ -12,6 +12,14 @@ secrets at boot. A row that will not decrypt is an error, never a silent
 fallback. `SECRETS_KEY` is the exception — it is the key, so it lives only in the
 environment.
 
+Instance-wide credentials are written at `PUT /v1/instance/connected-app` and
+forgotten at `DELETE`, both **admin-only** (`role_required`, 403 for anyone
+else). Any signed-in reader may `GET` the same route: it says whether Connect is
+offered and where the sign-in returns to, with the client id masked and the
+secret never present. The first admin comes from
+`python -m app.ops admin grant <username>`, so a deployment cannot be locked out
+of its own settings.
+
 ## 1. Auth
 
 - **Passwords:** Argon2id via a maintained library; minimum length 12, no

@@ -64,28 +64,37 @@ decision and can take time or be refused.
 
 ## 3. Store the app's credentials (once)
 
-The instance's Spotify app is a credential, so it lives encrypted in the
-database (ADR-0128), not in a file on the host. One command, run where the
-deployment already holds `SECRETS_KEY`:
+The app's credentials are a **secret**, so they live encrypted in the database
+(ADR-0128), written from inside the app — no `.env`, no file on the host.
+
+1. Make the account that will manage the instance an **admin**, once, from inside
+   the deployment:
+
+   ```bash
+   uv run python -m app.ops admin grant <username>
+   # docker compose exec api python -m app.ops admin grant <username>
+   ```
+
+   That account signs in again. (The role is not self-grantable over HTTP, and
+   the last enabled admin cannot be demoted.)
+
+2. That admin opens **My Sources → Add a source → Spotify** and sees
+   **"Set up Spotify for this instance"** on the card: client id, client secret,
+   and the address readers reach the site on. Save. The card then reads
+   "Connect Spotify" for everyone on the instance.
+
+   The form shows the exact redirect URI to register on the Spotify app, and
+   refuses an address that is not an origin. The secret is posted once, stored
+   with `SECRETS_KEY`, and never returned — the card afterwards shows a masked
+   client id and where the row came from.
+
+**Headless alternative**, for a deployment with no browser or no admin yet:
 
 ```bash
-uv run python -m app.ops spotify-app set
-# asks for: client id, public base URL, then the client secret (not echoed)
-```
-
-It answers with the object in force and the exact redirect URI to register on
-the Spotify app. In Docker run it inside the API container, which is where
-`SECRETS_KEY` and the database already are:
-
-```bash
-docker compose exec api python -m app.ops spotify-app set
-```
-
-Useful companions:
-
-```bash
-uv run python -m app.ops spotify-app show    # the object in force; never the secret
+uv run python -m app.ops spotify-app set     # asks for the secret, never echoes it
+uv run python -m app.ops spotify-app show    # what is in force; never the secret
 uv run python -m app.ops spotify-app clear   # forget the stored row
+# docker compose exec api python -m app.ops spotify-app set
 ```
 
 **What each answer changes.** The stored row wins; the environment is the

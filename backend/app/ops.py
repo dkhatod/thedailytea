@@ -29,6 +29,7 @@ import getpass
 import sys
 from collections.abc import Sequence
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.config import Settings, load_settings
@@ -69,6 +70,11 @@ def _argparser() -> argparse.ArgumentParser:
         action="store_true",
         help="read the client secret from stdin instead of the terminal prompt",
     )
+    admin = app_parser.add_parser(
+        "admin", help="who may set instance-wide credentials: grant or revoke the role"
+    )
+    admin.add_argument("action", choices=("grant", "revoke"))
+    admin.add_argument("username", help="the account, as it signs in")
     return parser
 
 
@@ -141,12 +147,49 @@ async def _spotify_app(
         await engine.dispose()
 
 
+async def _admin(args: argparse.Namespace, settings: Settings) -> int:
+    """Grant or revoke the admin role (§2 roles).
+
+    The first admin has to come from somewhere: a deployment whose readers all
+    sign up as `user` cannot open the Connect settings in the app. One command
+    from inside the deployment is that door — and the only one, because the role
+    is not self-grantable over HTTP.
+    """
+    from app.core.auth.service import set_role
+
+    engine, factory = _session_factory(settings)
+    try:
+        async with factory() as session:
+            row = await session.execute(
+                text("SELECT id, role, disabled_at FROM users WHERE username = :u"),
+                {"u": args.username},
+            )
+            found = row.mappings().first()
+            if found is None:
+                print(f"no such account: {args.username}")
+                return 1
+            if found["disabled_at"] is not None:
+                print(f"{args.username} is disabled; enable it first")
+                return 1
+            role = "admin" if args.action == "grant" else "user"
+            await set_role(session, user_id=found["id"], role=role)
+            await session.commit()
+            print(f"{args.username}: role {found['role']} -> {role}")
+            if role == "admin":
+                print("Sign in again, then set the app on the Spotify card in My Sources.")
+            return 0
+    finally:
+        await engine.dispose()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _argparser().parse_args(argv)
     settings = load_settings()
     if args.command == "spotify-app":
         collected = _collected(args, settings) if args.action == "set" else {}
         return asyncio.run(_spotify_app(args, settings, collected))
+    if args.command == "admin":
+        return asyncio.run(_admin(args, settings))
     return 2
 
 

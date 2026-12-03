@@ -2253,6 +2253,7 @@
           "connections"
         ],
         "summary": "Get Providers",
+        "description": "Which providers this instance offers, and what a reader needs to set one up.\n\nOne read for the whole card (ADR-0128): a client id is an identifier, so it is\nshown masked, and the secret is never part of this answer.",
         "operationId": "get_providers_v1_connections_providers_get",
         "parameters": [
           {
@@ -2534,6 +2535,100 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/instance/connected-app": {
+      "put": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Put Connected App",
+        "description": "Store the app, encrypted. An admin's act: it is one credential for everyone.",
+        "operationId": "put_connected_app_v1_instance_connected_app_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectedAppIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Delete Connected App",
+        "description": "Forget the stored app; the environment, if it sets one, is in force again.",
+        "operationId": "delete_connected_app_v1_instance_connected_app_delete",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -6968,6 +7063,36 @@
         "type": "object",
         "title": "Clip",
         "description": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.\n\nThe mask is a picture's own subject mask (`contracts/picture_facts.PictureSubject.mask`):\na small PNG the plan carries, so the reader resolves no facts. A cut-out is a matting\nmodel's alpha offer (`PictureFacts.cutout`). Both state the print size their edge holds;\na bigger clip is refused by the composer with `clip.mask_too_small {holds_px, need_px}`."
+      },
+      "ConnectedAppIn": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Client Secret"
+          },
+          "public_base_url": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Public Base Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_id",
+          "client_secret",
+          "public_base_url"
+        ],
+        "title": "ConnectedAppIn"
       },
       "ConnectionOut": {
         "properties": {
@@ -12978,6 +13103,55 @@
           "configured": {
             "type": "boolean",
             "title": "Configured"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "public_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Base Url"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage",
+            "default": false
           }
         },
         "type": "object",

@@ -96,6 +96,19 @@ class InstanceApp:
         )
 
 
+def masked_client_id(client_id: str) -> str | None:
+    """Enough of an id to recognise it, never enough to use it.
+
+    A client id is an identifier rather than a password, but the whole value is
+    still the instance's to give: a card shows four characters either side.
+    """
+    if not client_id:
+        return None
+    if len(client_id) <= 6:
+        return "•" * len(client_id)
+    return f"{client_id[:4]}…{client_id[-4:]}"
+
+
 def from_settings(settings: Settings) -> InstanceApp:
     """The environment's values, as an app. Unset parts stay empty."""
     secret = settings.spotify_client_secret

@@ -45,11 +45,17 @@ same key and the same helpers as source secrets.
   a provider with no row behaves exactly as it does today.
 - **A row that will not decrypt is an error, never a fallback.** A changed
   `SECRETS_KEY` must be seen, not silently downgraded to weaker configuration.
-- **The writer is an operator command, not a route.** `python -m app.ops
-  spotify-app set|show|clear` asks for the secret on the terminal and never
-  takes it as an argument, so it lands in neither shell history, process list,
-  nor compose file. There is no admin role in this product yet, and adding one
-  to edit a client secret is a larger surface than the value warrants.
+- **The writer is the app, for an admin.** `PUT /v1/instance/connected-app`
+  stores the app and `DELETE` forgets it; both require an enabled admin (403
+  otherwise) and both call the same service the command uses. `GET` is open to
+  any signed-in reader and returns only what a reader needs: whether Connect is
+  offered, a masked client id, and the redirect URI to register — never the
+  secret. The card in **My Sources** is the form.
+- **A command remains, for a deployment with no admin yet or no browser.**
+  `python -m app.ops spotify-app set|show|clear` asks for the secret on the
+  terminal and never takes it as an argument, and `admin grant <username>` is how
+  an instance gets its first admin. Neither is a second storage path: both write
+  through `app.services.instance_app`.
 - **No cache.** The API and the worker read the row when they need it (the
   worker once per work tick), so a rotation is in force on the next request or
   job instead of at the next restart.
@@ -95,10 +101,10 @@ shared by both homes.
   still needs a restart to rotate. Rejected as the primary answer; it remains a
   reasonable *environment* injection mechanism, which the fallback already
   allows.
-- **An admin HTTP route and settings page:** the honest "product" answer, but it
-  needs an admin role, its own authorization rules, CSRF and audit rows before a
-  client secret may pass through it. Rejected for a task that must land now; a
-  later ADR can move the writer to a route without changing the storage.
+- **An HTTP route at the start, with no command:** rejected only because an
+  instance whose readers all sign up as `user` would have no way to get its first
+  admin. The route arrived once the role gate did; the command stayed for that
+  bootstrap and for headless deployments.
 - **A KMS / external secret manager:** the durable answer for a hosted product
   with more than one instance app. Rejected here because it adds a dependency
   and a network round-trip to read a value we already have a key for.

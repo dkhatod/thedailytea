@@ -31,6 +31,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.connections import router as connections_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
+from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
 from app.api.v1.layouts import router as layouts_router
@@ -139,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sources_router)
     app.include_router(paper_library_router)
     app.include_router(connections_router)
+    app.include_router(instance_router)
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)
