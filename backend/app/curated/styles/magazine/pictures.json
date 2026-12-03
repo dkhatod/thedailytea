@@ -47,9 +47,9 @@
       "treatment": "on_paper",
       "when": [
         {
-          "path": "facts.picture.facts.palette.white_share",
+          "path": "facts.picture.facts.cutout.holds_px",
           "op": "gte",
-          "value": 0.4
+          "value": 400
         }
       ],
       "code": "picture.on_paper",

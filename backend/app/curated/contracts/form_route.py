@@ -54,6 +54,8 @@ PICTURE_PATHS = frozenset(
         "facts.picture.facts.palette.chroma",
         "facts.picture.facts.palette.vivid_share",
         "facts.picture.facts.palette.white_share",
+        "facts.picture.facts.cutout.holds_px",
+        "facts.picture.facts.cutout.kind",
         "facts.picture.facts.palette.sky_share",
         "facts.picture.caption",
     }
