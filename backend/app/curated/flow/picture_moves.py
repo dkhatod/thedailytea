@@ -24,7 +24,7 @@ from .columns import Item
 
 #: The treatments Edition 1 draws (owner's D80 scope). The rest stay vocabulary: the style
 #: may state rows for them, and `picture_treatment` never picks one a page cannot draw.
-EDITION_ONE_TREATMENTS: frozenset[str] = frozenset({"column"})
+EDITION_ONE_TREATMENTS: frozenset[str] = frozenset({"column", "on_paper"})
 
 
 def picture_treatment(style: Style, item: ItemFacts) -> tuple[str, Reason | None]:
@@ -48,8 +48,10 @@ def apply_treatment(item: Item, style: Style, facts: ItemFacts, picture: Picture
     than read from the item.
     """
     treatment, reason = picture_treatment(style, facts.model_copy(update={"picture": picture}))
+    row = next((r for r in style.picture_treatments if r.treatment == treatment), None)
+    clip = row.clip if row is not None else None
     parts = tuple(
-        replace(part, picture_scale=_treated_scale(part.picture_scale, treatment, reason))
+        replace(part, picture_scale=_treated_scale(part.picture_scale, treatment, reason, clip))
         if part.picture_scale is not None
         else part
         for part in item.parts
@@ -57,10 +59,12 @@ def apply_treatment(item: Item, style: Style, facts: ItemFacts, picture: Picture
     return replace(item, parts=parts)
 
 
-def _treated_scale(scale: PictureScale, treatment: str, reason: Reason | None) -> PictureScale:
-    """The picture's scale with the row's treatment and its reason; a copy, never in place."""
+def _treated_scale(
+    scale: PictureScale, treatment: str, reason: Reason | None, clip: str | None
+) -> PictureScale:
+    """The scale with the row's treatment, its ink and its reason; a copy, never in place."""
     reasons = (*scale.reasons, reason) if reason is not None else scale.reasons
-    return scale.model_copy(update={"treatment": treatment, "reasons": reasons})
+    return scale.model_copy(update={"treatment": treatment, "reasons": reasons, "clip": clip})
 
 
 __all__ = ["EDITION_ONE_TREATMENTS", "apply_treatment", "picture_treatment"]

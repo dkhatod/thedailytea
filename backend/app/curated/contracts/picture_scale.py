@@ -76,6 +76,8 @@ class PictureScale(CuratedModel):
     layer: PictureLayer = "sharp"
     blur_sigma_px: int | None = Field(default=None, ge=0)
     floor_px: tuple[Px, Px] | None = None
+    clip: Literal["shape", "mask", "cutout"] | None = None
+    """The clip the part's move asked for; the block resolves it against the picture's offers."""
     reasons: tuple[Reason, ...] = ()
 
     @model_validator(mode="after")

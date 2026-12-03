@@ -19,6 +19,7 @@ from pydantic import Field
 
 from .common import CODE, CuratedModel, Reason
 from .form_route import FormPredicate, ItemFacts, passes_predicate, resolve_fact
+from .page_draw import ClipBy
 from .picture_scale import PictureTreatment
 
 #: Where a picture sits in its piece, which some treatments need to know.
@@ -42,6 +43,10 @@ class PictureTreatmentRow(CuratedModel):
     at: PicturePlace = "any"
     code: str = Field(min_length=1, pattern=CODE)
     rank: int = 0
+    clip: ClipBy | None = Field(
+        default=None,
+        description="The ink this move needs cut from the picture: a matte or a subject mask.",
+    )
 
 
 def holds(row: PictureTreatmentRow, item: ItemFacts, place: str) -> bool:

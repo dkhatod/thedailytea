@@ -17,6 +17,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.page_draw import ClipRow
 from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
 from app.curated.contracts.picture_scale import (
     PictureScale,
@@ -466,7 +467,14 @@ def _with_clip(
 ) -> Part:
     """Resolve the row's clip against the picture's own offers, and state a refusal."""
     # A layer child resolves its own picture (`part.picture`); the block context is the fallback.
-    clip, refusal = clip_of(primitive.clip, part.picture or ctx.picture, part.w_px, style)
+    # **A move states its own ink** (ADR-0121: choices are data). A block row may name a clip,
+    # and a picture's own move may too — `pictures.json`'s `on_paper` asks for the cut-out its
+    # words always meant. The move's clip is read only when the block states none, so a row that
+    # names a clip still wins, and every existing page prints exactly as it did.
+    stated = primitive.clip
+    if stated is None and part.picture_scale is not None and part.picture_scale.clip:
+        stated = ClipRow(by=part.picture_scale.clip)
+    clip, refusal = clip_of(stated, part.picture or ctx.picture, part.w_px, style)
     if refusal is not None:
         findings.append(refusal)
         part = replace(part, finding=part.finding or refusal)
