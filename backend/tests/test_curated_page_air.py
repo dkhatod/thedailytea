@@ -55,8 +55,11 @@ def pages_of(name: str) -> list[dict[str, object]]:
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "the paper still closes pages on air: art paper p5 74 %, p6 40 %; demo p5 31 %, p9 77 %"
-        " (3 Dec 2026). The bodies print now; the pour's fill is the next lane."
+        "the paper still closes pages on air: art paper p5 74 % (a 19-word tail and its"
+        " 'continues in More' line), p6 45 %, p7 18 %, p10 70 %; demo p5 32 %, p9 77 %"
+        " (3 Dec 2026). The cause is measured: compose_page composes a department's last page"
+        " from that department's own tail and cannot borrow the next section's rows, so a page"
+        " that runs out of material closes where it stands."
     ),
 )
 @pytest.mark.parametrize("paper", ["demo", "artpaper"])
