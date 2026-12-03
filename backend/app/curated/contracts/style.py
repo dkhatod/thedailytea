@@ -551,6 +551,11 @@ class Style(CuratedModel):
     #: Empty means every picture prints plainly: the field is additive, so the contract's
     #: version stays at 1.
     picture_treatments: tuple[PictureTreatmentRow, ...] = Field(default_factory=tuple)
+    #: How a figure (a picture whose measured matte cuts one subject) may lift a page: the band
+    #: bonus a form that prints a picture earns when the pool holds one, and the hold a figure
+    #: needs before it counts. One object, so a designer tunes both numbers in one place, and a
+    #: style that states none spends no bonus: every page prints exactly as it did.
+    figure: FigureRules = Field(default_factory=lambda: FigureRules())
     #: The style's routes, in rule order. Separate from `pages.end.forms`, which
     #: names the end panel's band/stack/back shapes.
     form_routes: NamedRungBlocks = Field(default_factory=tuple)
@@ -698,3 +703,17 @@ class Style(CuratedModel):
             # historical record keeps its mixed section without a preview cut rule.
             return self.sections["mixed"]
         raise KeyError(f"no section for a {mode} {item_kind}")
+
+
+class FigureRules(CuratedModel):
+    """What a measured figure is worth to a page, as two numbers a designer tunes.
+
+    `band_bonus` is the air a band form may spend to print a figure instead of a rule and a
+    head: the score is "least air", so the bonus is what makes a picture form win when the
+    material can pop. `hold_px` is the matte a figure needs before it counts at all — the same
+    number the style's `on_paper` row states, kept here so a band that cannot see the row's
+    predicates still refuses a thumbnail.
+    """
+
+    band_bonus: float = Field(default=0.12, ge=0.0, le=1.0)
+    hold_px: int = Field(default=400, ge=1)

@@ -89,5 +89,9 @@
       "treatment": "column",
       "code": "picture.column"
     }
-  ]
+  ],
+  "figure": {
+    "band_bonus": 0.12,
+    "hold_px": 400
+  }
 }

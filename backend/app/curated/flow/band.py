@@ -104,6 +104,14 @@ def choose_band(
     outright, and the reason names it.
     """
     reasons: list[Reason] = []
+    # **A figure makes a pick pop** (owner, 3 December 2026). The form is chosen by the air it
+    # leaves, so a picture form loses to a rows form whenever the rows sit tighter. When the pool
+    # holds a picture the style's own rows can cut, the picture form may spend the style's
+    # `figure.band_bonus` of air: the band then prints a figure instead of a rule and a head, and
+    # a band with no figure prints exactly as it did.
+    figure = any(
+        one in facts and picture_treatment(style, facts[one])[0] != "column" for one in ids
+    )
     best: tuple[float, BandChoice] | None = None
     candidates = sorted(shape.band_forms, key=lambda one: -one.preference)
     for form in candidates:
@@ -133,8 +141,13 @@ def choose_band(
             else max(0, hole_px - KICKER_AIR_PX - band.height_px) / max(1, hole_px)
         )
         score = air + (0.03 if form.name in used else 0.0) - form.preference * 0.0001
+        popping = figure and form.picture
+        if popping:
+            score -= style.figure.band_bonus
         if best is None or score < best[0]:
-            cause_name = "chosen_repeat" if form.name in used else "chosen"
+            cause_name = (
+                "chosen_figure" if popping else "chosen_repeat" if form.name in used else "chosen"
+            )
             best = (score, replace(band, cause=cause_name))
     if best is None:
         return None, reasons
