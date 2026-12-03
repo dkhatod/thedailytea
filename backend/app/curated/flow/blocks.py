@@ -532,15 +532,18 @@ def _text(
             sink,
         )
     if spec.sizes:
-        # A display row states its own ladder (r7's marquee title); it is a choice by data.
-        lines = break_lines(
-            words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
-        )
+        # A display row states its own ladder (r7's marquee title); it is a choice by data, and
+        # the measure law still holds: the ladder picks a size, and a piece the measure cannot
+        # hold steps that size down before a single line is broken. Breaking first and stepping
+        # after left "Apoth ecary" in a band title (the anime desk's own test).
         piece_px = widest_piece_px(words, cuts[cut_id], size_px, tracking)
         if piece_px > w_px > 0:
             size_px = fit_lines(
                 words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
             )[0]
+        lines = break_lines(
+            words, cuts[cut_id], size_px, w_px, tracking_px=tracking, findings=limits
+        )
     else:
         # **A word is never cut** (the measure law). The size comes from the style and the
         # measure from the block; nothing compared them, so a 44 px head in a 141 px column set

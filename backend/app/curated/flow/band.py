@@ -21,6 +21,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from .picture_moves import picture_treatment
 from .pieces import block_item, item_words
 from .row import fit_brief, preview_grid
 from .write import item_primitives
@@ -275,7 +276,20 @@ def _spotlight(
     type_scale: TypeScale | None,
 ) -> BandChoice | str:
     """One story's own picture and words, then a row or two of one-line excerpts."""
-    first = next((one for one in pool if has_still(facts[one])), "")
+    # **The story whose picture can do something more wins the spotlight.** A band's picture is
+    # its whole point, and a picture the style's own rows can cut (a figure on the paper, a loupe
+    # on a detail) turns a card into art. The rows are the only judge: asking the chooser means a
+    # new move is preferred the day its row lands, and a day with no such picture prints exactly
+    # as it did (the fallback is the first still, unchanged).
+    moved = next(
+        (
+            one
+            for one in pool
+            if has_still(facts[one]) and picture_treatment(style, facts[one])[0] != "column"
+        ),
+        "",
+    )
+    first = moved or next((one for one in pool if has_still(facts[one])), "")
     if not first:
         return "no_picture"
     values = item_words(style, facts[first])

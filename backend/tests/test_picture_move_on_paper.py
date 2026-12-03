@@ -91,3 +91,38 @@ def test_a_thumbnail_matte_does_not_earn_it() -> None:
     style = _style()
     treatment, _reason = picture_treatment(style, _facts(120))
     assert treatment == "column"
+
+
+def test_the_part_prints_the_figure_and_its_clip() -> None:
+    """The whole chain at the part: a measured matte becomes a clipped picture, not a rectangle.
+
+    This is the link that was missing for a year of mockups: the style's move is chosen by the
+    facts, carried on the scale, and the part keeps its clip, so `draw` resolves the matte and the
+    writer states it. It fails if the move stops travelling with the part.
+    """
+    from app.curated.contracts.picture_facts import PictureAffordance
+    from app.curated.contracts.style import Primitive as StylePrimitive
+    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.picture_part import picture_part
+
+    facts = _facts(728)
+    measured = facts.picture.facts.model_copy(
+        update={
+            "affordance": PictureAffordance(measured=True, usable_work_art=True, refusal=None),
+        }
+    )
+    picture = facts.picture.model_copy(update={"kind": "photograph", "facts": measured})
+    item = facts.model_copy(update={"picture": picture})
+    style = _style()
+    part = picture_part(
+        style,
+        StylePrimitive(type="picture", tone="soft", scale_step=0),
+        BlockContext(values={"item.title": "T"}, item=item, picture=picture),
+        470,
+        0,
+    )
+    assert part is not None, "a measured photograph prints in its column"
+    assert part.picture_scale is not None
+    assert part.picture_scale.treatment == "on_paper"
+    assert part.picture_scale.clip == "cutout", "the part carries the ink its move asked for"
+    assert part.w_px == 470

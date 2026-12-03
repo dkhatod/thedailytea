@@ -489,7 +489,13 @@ def test_knob_band_columns_reshape_the_band() -> None:
     wide_paper = compose(style=wide, plan=wide_plan, facts=wide_facts, frame_id="a4")
     narrow_paper = compose(style=narrow, plan=narrow_plan, facts=narrow_facts, frame_id="a4")
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
-    assert len(_band_cells(narrow_paper)) == 1, "one column prints one story"
+
+    # The knob reshapes the band it cannot fit across. A one-column band now keeps the day's
+    # stories by stacking rows instead of dropping all but the first (edition 17 lost two pages
+    # that way: the layout "fixing" itself by deleting material). The count is the promise that
+    # matters here, and it is the same promise in both settings.
+    assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
+    assert len(_band_cells(narrow_paper)) == 2, "one column keeps both stories, stacked"
 
 
 def test_band_cell_prints_its_brief_never_a_bare_headline() -> None:
