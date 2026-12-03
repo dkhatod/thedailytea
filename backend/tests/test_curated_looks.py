@@ -114,6 +114,20 @@ GALLERY = [
         "full",
         600,
     ),
+    # The showroom is a theme a reader may choose (ADR-0134 §1.6): a room after dark, whose ground
+    # is the day's own picture laid faint, and whose boards are a flat wall.
+    (
+        "showroom",
+        "Showroom",
+        "Showroom",
+        "A room after dark: the day's own picture, and a wall of work.",
+        "#161c19",
+        "#f2ecdc",
+        "#d9b451",
+        "#8ea294",
+        "full",
+        600,
+    ),
 ]
 
 
@@ -130,7 +144,7 @@ def _with_look(look_id: str):
     return STYLE.model_copy(update={"options": options})
 
 
-def test_the_six_looks_are_the_gallery_rows() -> None:
+def test_the_looks_are_the_gallery_rows() -> None:
     """The owner's spec, exactly: six Looks, their colours, their family and their weight."""
     rows = [
         (

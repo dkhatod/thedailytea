@@ -5695,6 +5695,113 @@
      ]
     }
    ]
+  },
+  "showroom.room": {
+   "needs": [
+    "title",
+    "picture"
+   ],
+   "primitives": [
+    {
+     "type": "regions",
+     "box": "art",
+     "gap_px": 0,
+     "children": [
+      {
+       "type": "region",
+       "id": "room",
+       "height": {
+        "fill": 1
+       },
+       "children": [
+        {
+         "type": "layer",
+         "pad_px": {
+          "a4": [
+           28,
+           28,
+           28,
+           28
+          ],
+          "phone": [
+           16,
+           16,
+           16,
+           16
+          ]
+         },
+         "children": [
+          {
+           "type": "picture",
+           "picture_role": "ground",
+           "picture_fit": "cover",
+           "fill": true,
+           "pick": [
+            "entry.picture",
+            "entry.banner"
+           ],
+           "opacity": 0.18,
+           "filter": {
+            "kind": "duotone",
+            "dark": "stock",
+            "light": "ink"
+           }
+          },
+          {
+           "type": "board",
+           "entry": 0,
+           "preset": "wall",
+           "children": [
+            {
+             "type": "stack",
+             "children": [
+              {
+               "type": "picture",
+               "picture_role": "ground",
+               "picture_fit": "width",
+               "picture_treatment": "none",
+               "scale_step": 0,
+               "pick": [
+                "entry.picture",
+                "entry.banner"
+               ],
+               "picture_anchor": "top",
+               "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+               }
+              },
+              {
+               "type": "text",
+               "style": "koma.title",
+               "text": "{item.title}",
+               "group": "shelf:{entry}:title",
+               "tone": "ink"
+              },
+              {
+               "type": "text",
+               "style": "koma.meta",
+               "text": "{item.deck}",
+               "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+               },
+               "group": "shelf:{entry}:deck",
+               "tone": "ink"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  },
  "body_blocks": {

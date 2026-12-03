@@ -442,6 +442,11 @@ class Primitive(CuratedModel):
             for primitive in primitives:
                 if primitive.type == "layer":
                     raise ValueError("a layer cannot hold another layer")
+                if primitive.type in ("repeat", "board"):
+                    # A repeat or a board draws one picture **per item**, each in its own box:
+                    # those are cells on the plane, not a second mass standing on it. A shelf
+                    # over a ground is the whole point of an immersive page (ADR-0134 §1.6).
+                    continue
                 if primitive.type == "picture":
                     pictures += 1
                 if primitive.source is not None:

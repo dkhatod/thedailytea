@@ -278,6 +278,41 @@ page prints a spine of the topics the reader follows, with the current one marke
   in and that they chose it. Watching already does this ("the lights go down"); a followed topic
   gets the same right, from the same rows.
 
+**What landed (3 December 2026).** The room exists as a Look and a page shape, both data:
+
+| the piece | where | what it states |
+|---|---|---|
+| the room | `looks.json` `showroom` | stock `#161c19`, chalk ink, gold accent, `board_preset: "wall"` |
+| the room's colours | `tokens.json` `colour.look.showroom` | the six slots a Look reads |
+| the mapping | `forms.json` `topic_looks` | `{topic: "world", look: "showroom"}` |
+| the page | `blocks.json` `showroom.room` | one region, one layer, a faint ground and a wall |
+| the room's price | `words.json` `options.look.values` | the showroom is a Look the **reader** may choose |
+
+`style.look_for_topic(topic)` returns the Look *and* the row that chose it, so a page can state
+`topic.look` or `topic.look_house` in its reasons: a topic with no room takes the house Look and says
+so rather than pretending a room it does not have. A topic row pointing at a Look the style never
+states is refused **when the style loads**.
+
+**The ground's four numbers are block fields, not a tokens row.** §1.6 names `ground.scale`,
+`ground.tone`, `ground.opacity` and `ground.contrast_floor` as style rows. Three of them are the
+block's own fields (`fill`, `filter: {kind: duotone, dark: stock, light: ink}`, `opacity: 0.18`),
+because the block language has no expression that would let a block *reference* a token row — a
+`ground.opacity` row would be a second place to look with no second reader. `ground.contrast_floor`
+is not built: the plan needs the measured contrast of the ground's own picture under the type, and
+that measurement belongs with the type-on-art rule the cover already obeys, so it lands with the
+page's own proof rather than with the data.
+
+**A field fills the page, the padding insets the words.** The first render drew the ground inside the
+layer's padding, which left a strip of stock at the edge and would have read as a mounted print, not
+a room. A picture row that states `fill` now takes the box in both directions and the padding
+insets only what stands on it. That is the rule `_layer` holds for every filled ground, so the cover
+and the watch hero inherit it.
+
+**Not built.** The spine of followed topics with the current one marked, and the route that gives a
+followed topic's page this shape (`showroom.room` is a composition with no route naming it yet). The
+room prints nothing on any day until that route exists, which is stated here so nobody reads this
+section as a shipped page.
+
 ### 1.7 Naming: the adapter reads a page, the desk prints a method
 
 | today | after | why |

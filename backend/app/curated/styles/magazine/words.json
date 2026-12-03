@@ -877,6 +877,14 @@
   "signal.breadth": {
    "says": "{outlets} newsrooms filed this: {term} of {cap} on the breadth row.",
    "control": "Editor"
+  },
+  "topic.look": {
+   "says": "This page prints in the {look} room: the topic you follow chose it.",
+   "control": "Layout"
+  },
+  "topic.look_house": {
+   "says": "No room is stated for {topic}: this page prints in the house Look.",
+   "control": "Layout"
   }
  },
  "options": [
@@ -888,7 +896,8 @@
     "quiet",
     "vivid",
     "cover",
-    "grid"
+    "grid",
+    "showroom"
    ],
    "default": "paper",
    "sentence": "The look the paper is printed in; it changes the whole palette and the cover it opens on."

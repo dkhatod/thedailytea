@@ -366,5 +366,11 @@
    "deviation_power": 2.0,
    "evenness_weight": 0.9
   }
- }
+ },
+ "topic_looks": [
+  {
+   "topic": "world",
+   "look": "showroom"
+  }
+ ]
 }

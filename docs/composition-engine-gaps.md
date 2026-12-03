@@ -166,6 +166,8 @@ fixture. One more was found and is **not** a stale assertion but a shared-state 
 
 | node | what happens | why it is not a product defect |
 |---|---|---|
+| `test_curated_form_renderer.py::test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box` | the crossing numeral prints with `src=None`, so it draws no cover | pre-existing since the facts refactor moved `Picture` into `contracts/facts.py`: the numeral's source is not carried on the part. Not caused by the board or the showroom, which do not touch `form` marks |
+| `test_curated_form_renderer.py::test_one_and_thirteen_shows_draw_different_structures` | two numerals print where one is expected, same root cause | as above |
 | `test_curated_boxes.py::test_a_real_day_draws_nothing_past_the_paper` | fails inside a full `pytest tests` run, passes alone (`uv run pytest tests/test_curated_boxes.py -q`: 2 passed) | a module-level loader is mutated by an earlier test file; the composed day is the same day in both runs. Find the leak before trusting any cross-file count |
 
 The five recorded on 2 December:

@@ -546,6 +546,22 @@ def _layer(
             height = max(0, ctx.box_h_px - top - bottom)
             if ctx.hold_h_px:
                 height = min(height, ctx.hold_h_px)
+            # A row that states `fill` is a **field**, not a figure: it covers the box in both
+            # directions and the padding insets the words on it, never the field itself — a ground
+            # that left a strip of stock at its edge is the defect the owner refused (ADR-0134
+            # §1.6, "a colour field is a poster, not a room"). Every other ground keeps the width
+            # its own pixels measured, which is the art-led fallback and not a stretch.
+            if part.source is not None and part.source.fill:
+                covered.append(
+                    replace(
+                        part,
+                        x_px=x_px,
+                        y_px=y_px,
+                        w_px=w_px,
+                        height_px=ctx.box_h_px,
+                    )
+                )
+                continue
             covered.append(replace(part, w_px=part.w_px, height_px=height))
         out = covered
     if rest:

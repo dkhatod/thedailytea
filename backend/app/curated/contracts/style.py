@@ -482,6 +482,25 @@ class Look(CuratedModel):
     )
 
 
+class TopicLook(CuratedModel):
+    """One followed topic's Look: the room that topic's page is printed in (ADR-0134 §1.6).
+
+    A topic is an open word the source states, so the room it gets is a row and never a branch: a
+    second followed topic is a second row, and a topic with no row takes the house Look (the page
+    states that in its reasons rather than pretending a room it does not have).
+    """
+
+    topic: str = Field(
+        min_length=1,
+        pattern=r"^[a-z][a-z0-9 _-]*$",
+        description=(
+            "The word the source states, normalised the one way `facts.topics` normalises: "
+            "lower case, single spaces. A row that could never match a stated topic is refused."
+        ),
+    )
+    look: str = Field(min_length=1, description="The Look id this topic's pages print in.")
+
+
 def _primitives(primitives: Sequence[Primitive]) -> Iterator[Primitive]:
     """Every primitive in a block tree, depth first, so one rule reads a whole composition."""
     for primitive in primitives:
@@ -603,6 +622,8 @@ class Style(CuratedModel):
     eligibility: EligibilityRules = Field(default_factory=EligibilityRules)
     #: What an item is worth: one row per measured capability and its price.
     bid_terms: BidTerms = Field(default_factory=BidTerms)
+    #: The rooms a followed topic prints in (ADR-0134 §1.6): a word maps to a Look, by data.
+    topic_looks: tuple[TopicLook, ...] = Field(default_factory=tuple)
     #: The paper's sections and the forms they print, both style data (ADR-0100, design §13).
     desks: tuple[DeskRecord, ...] = Field(default_factory=tuple)
     formats: dict[str, FormatSpec] = Field(default_factory=dict)
@@ -628,6 +649,12 @@ class Style(CuratedModel):
     def _board_presets_exist(self) -> Self:
         """A block that names a board preset must find it: the style is the whole address book."""
         known = set(self.board_presets)
+        for row in self.topic_looks:
+            if row.look not in {one.look_id for one in self.looks}:
+                raise ValueError(
+                    f"styles/magazine/looks.json: `topic_looks` gives {row.topic!r} a Look "
+                    f"`{row.look}` the file does not state; Fix: name a Look id, or add that row."
+                )
         for look in self.looks:
             if look.board_preset not in (None, *known):
                 raise ValueError(
@@ -668,6 +695,19 @@ class Style(CuratedModel):
     def desk_row(self, desk_id: str) -> DeskRecord | None:
         """The row a desk id states, or None for a plan composed without one."""
         return next((row for row in self.desks if row.id == desk_id), None)
+
+    def look_for_topic(self, topic: str) -> tuple[Look | None, str]:
+        """The Look a followed topic prints in, and the row that chose it (`""` for the house).
+
+        A topic with no row takes the house Look, and the caller states that: a page that claimed a
+        room it does not have would be a page telling the reader they walked into a room they did
+        not, which is the one thing the immersive page cannot afford.
+        """
+        word = " ".join(topic.split()).casefold()
+        row = next((one for one in self.topic_looks if one.topic == word), None)
+        if row is None:
+            return self.looks[0] if self.looks else None, ""
+        return self.look(row.look), row.look
 
     def look_for_desk(self, desk_id: str) -> Look | None:
         """The Look a desk's row names, else the style's first: one reader for every page."""

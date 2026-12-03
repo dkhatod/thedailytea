@@ -97,6 +97,21 @@
    "lead": "full",
    "weight": 600,
    "accent_paper": "{colour.look.watch.accent_paper}"
+  },
+  {
+   "look_id": "showroom",
+   "group": "Showroom",
+   "name": "Showroom",
+   "sentence": "A room after dark: the day's own picture, and a wall of work.",
+   "stock": "{colour.look.showroom.stock}",
+   "ink": "{colour.look.showroom.ink}",
+   "accent": "{colour.look.showroom.accent}",
+   "second": "{colour.look.showroom.second}",
+   "lead": "full",
+   "weight": 600,
+   "accent_paper": "{colour.look.showroom.accent_paper}",
+   "paper": "{colour.look.showroom.paper}",
+   "board_preset": "wall"
   }
  ]
 }
