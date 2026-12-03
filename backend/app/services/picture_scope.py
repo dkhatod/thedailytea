@@ -83,6 +83,31 @@ def is_this_picture(stated: Iterable[str], url: str) -> bool:
     return False
 
 
+class ScopedPictures:
+    """The route's scope as the reader reaches it: the cheap read first, then the proof.
+
+    `PictureScopeRepo.holds` asks "is this address in the payload" with one indexed substring, which
+    answers the stated address in a single round trip and answers a *rewritten* one never — the plan
+    prints `…,w_659,…` for a picture the item stored at `…,w_1456,…` (and substackcdn's signed
+    `$s_!…!` segment makes every rewritten address a different string). So the route asks the cheap
+    question first and, when it misses, reads the payloads and judges them with `is_this_picture`:
+    stated, a published form, or a width ask its own rule rebuilds.
+
+    This is the architectural rule for pictures in one place: the page and the route read the same
+    `provable` ladder (`contracts.renditions`), so an address the plan may print is an address the
+    route can prove, and neither side can drift from the other without a test failing.
+    """
+
+    def __init__(self, repo: object) -> None:
+        self._repo = repo
+
+    async def holds(self, *, item_id: object, url: str) -> bool:
+        if await self._repo.holds(item_id=item_id, url=url):  # type: ignore[attr-defined]
+            return True
+        payloads = await self._repo.payloads(item_id=item_id)  # type: ignore[attr-defined]
+        return is_this_picture(stated_pictures(payloads), url)
+
+
 class StatedPictureScope:
     """The route's scope: the item's own addresses, and the sizes their hosts publish for them."""
 
@@ -94,6 +119,7 @@ class StatedPictureScope:
 
 
 __all__ = [
+    "ScopedPictures",
     "StatedPictureScope",
     "addresses_for",
     "is_this_picture",

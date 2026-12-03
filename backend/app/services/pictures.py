@@ -230,10 +230,13 @@ async def served_for(
     scope read is a repository read, so the service owns it and the route owns the HTTP answer.
     """
     from app.repositories.pictures import PictureScopeRepo
+    from app.services.picture_scope import ScopedPictures
 
     return await served(
         cache=cache or cache_from_env(),
-        scope=PictureScopeRepo(session, user_id=user_id),  # type: ignore[arg-type]
+        # Not the bare repository: its one substring read proves the stated address and never the
+        # rewritten one the plan prints, so the scope ladder is what the route answers with.
+        scope=ScopedPictures(PictureScopeRepo(session, user_id=user_id)),  # type: ignore[arg-type]
         item_id=item_id,
         url=url,
         width=width,

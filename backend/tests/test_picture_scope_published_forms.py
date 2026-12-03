@@ -71,3 +71,48 @@ def test_a_payloads_stated_pictures_are_the_ones_the_engine_extracts() -> None:
     wires this scope into the route (the substring test it replaces accepted body pictures)."""
     payload = {"image": {"url": STATED}, "image_extra_large": {"url": OTHER}}
     assert stated_pictures([payload]) == frozenset({STATED, OTHER})
+
+
+class _Repo:
+    """The picture repository's two reads, as the route's scope sees them.
+
+    `holds` is the one-substring fast path the route actually has: it answers the address the item
+    stored and misses every rewritten one, which is the defect the reader saw as a dashed box.
+    """
+
+    def __init__(self, payloads: list[dict], stored: set[str]) -> None:
+        self._payloads = payloads
+        self._stored = stored
+
+    async def holds(self, *, item_id: object, url: str) -> bool:
+        return url in self._stored
+
+    async def payloads(self, *, item_id: object) -> list[dict]:
+        return self._payloads
+
+
+def test_the_scope_proves_a_rewritten_size_the_substring_cannot() -> None:
+    """The reader's bug: the item stored `w_1600`, the page printed `w_613`, the route said 404.
+
+    The cheap read misses (it is a substring of the payload), and the scope's second read proves
+    the address is a width ask of a picture the item states — so the page's size is served.
+    """
+    import asyncio
+
+    from app.services.picture_scope import ScopedPictures
+
+    payload = {"image": {"url": STATED}}
+    repo = _Repo([payload], stored={STATED})
+    scope = ScopedPictures(repo)
+    assert asyncio.run(scope.holds(item_id="any", url=FORM)) is True
+    assert asyncio.run(scope.holds(item_id="any", url=STATED)) is True
+    assert asyncio.run(scope.holds(item_id="any", url=OTHER)) is False
+
+
+def test_the_scope_refuses_a_stranger_whose_payload_states_nothing() -> None:
+    """An item that states no picture proves nothing: the 404 cannot be used to probe."""
+    import asyncio
+
+    from app.services.picture_scope import ScopedPictures
+
+    assert asyncio.run(ScopedPictures(_Repo([], set())).holds(item_id="any", url=FORM)) is False
