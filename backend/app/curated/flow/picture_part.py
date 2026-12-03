@@ -213,6 +213,13 @@ def _move_scale(style, item, picture, scale):
     """
     if item is None or scale.treatment not in ("none",):
         return scale
+    # **One figure per story.** A story's figure is its own picture, standing bare on the paper
+    # (the owner's decision, 3 December 2026). A second measured matte in the same item — a body
+    # photo, a second still — prints in its column: two cut-outs above one headline read as
+    # twins competing, and the paper prints one face of one thing.
+    own = item.picture.url if item.picture is not None else None
+    if own is None or (picture.url or "") != own:
+        return scale
     from .picture_moves import picture_treatment
 
     treatment, reason = picture_treatment(
