@@ -1327,7 +1327,7 @@
                 {
                   "type": "text",
                   "style": "row-meta",
-                  "text": "{index.page} · {index.minutes} min",
+                  "text": "{index.page} \u00b7 {index.minutes} min",
                   "align": "right"
                 }
               ]
@@ -1471,7 +1471,7 @@
                     {
                       "type": "text",
                       "style": "row-meta",
-                      "text": "{inside.desk} · page {inside.page}",
+                      "text": "{inside.desk} \u00b7 page {inside.page}",
                       "glue": {
                         "min_px": 7,
                         "ideal_px": 7,
@@ -1650,6 +1650,18 @@
             {
               "type": "rule",
               "tone": "chalk",
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
+            },
+            {
+              "type": "picture",
+              "tone": "soft",
+              "min_px": 320,
+              "ideal_px": 470,
+              "max_px": 470,
               "glue": {
                 "min_px": 16,
                 "ideal_px": 16,
