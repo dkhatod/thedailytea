@@ -123,7 +123,9 @@ services:
       # boot. A stored row wins over them. PUBLIC_BASE_URL is the address the
       # BROWSER reaches the web app on, not this container's name: here that is
       # http://127.0.0.1:${WEB_PORT:-3000}, because Spotify refuses `localhost`.
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # Derived from WEB_PORT for the same reason as the web service's ORIGIN: it is
+      # the port the browser uses. Set PUBLIC_BASE_URL explicitly for a real domain.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${WEB_PORT:-3000}}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
       AVATARS_DIR: /var/lib/dailytea/avatars
@@ -192,7 +194,13 @@ services:
       # Internal service name, not a public URL: this is the network the
       # SvelteKit server uses to reach FastAPI.
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
-      ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      # The browser's own address for this service, so SvelteKit's origin checks and
+      # every redirect agree with what the browser typed. Derived from the published
+      # WEB_PORT, which is the port the browser actually uses. The loopback IP, not
+      # `localhost`: a provider will not send a sign-in back to `localhost`, and a
+      # cookie set on one name is not sent to the other (docs/connect-spotify.md §4).
+      # A deployment with a real domain sets PUBLIC_ORIGIN to its https origin.
+      ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:${WEB_PORT:-3000}}
       PORT: "3000"
       # Where the notebook writes notes as Markdown files. This is the path
       # *inside* the container and must match the mount below; native `npm run

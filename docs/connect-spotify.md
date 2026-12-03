@@ -163,12 +163,17 @@ The browser never reaches the API container: it talks to the SvelteKit `web`
 service on `${WEB_PORT:-3000}`, which proxies `/api` to FastAPI. So the three
 settings are the *browser's* address for the web app, not the container's name:
 
-```bash
-PUBLIC_ORIGIN=http://127.0.0.1:3000
-PUBLIC_BASE_URL=http://127.0.0.1:3000
-```
+`compose.yaml` derives both from the published web port, so they always name the
+address the browser actually typed:
 
-and step 1.3's Redirect URI is `http://127.0.0.1:3000/connect/spotify/callback`.
+| Variable | In compose | With the repository's `.env` (`WEB_PORT=5173`) |
+|---|---|---|
+| `PUBLIC_ORIGIN` (web service `ORIGIN`) | `http://127.0.0.1:${WEB_PORT:-3000}` | `http://127.0.0.1:5173` |
+| `PUBLIC_BASE_URL` (api service) | `http://127.0.0.1:${WEB_PORT:-3000}` | `http://127.0.0.1:5173` |
+
+Set either explicitly for a deployment with a real domain. Step 1.3's Redirect
+URI is that address plus `/connect/spotify/callback`, so
+`http://127.0.0.1:5173/connect/spotify/callback` with the repository's `.env`.
 Keep the loopback IP literal (§4): Spotify refuses `localhost`, and a cookie set
 on one of the two names does not travel to the other.
 
