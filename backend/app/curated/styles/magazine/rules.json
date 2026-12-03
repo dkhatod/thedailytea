@@ -20,7 +20,7 @@
     "candidate_cap": 64,
     "topic_shift_min": 0.02,
     "preview": {
-      "columns": 3,
+      "columns": 2,
       "rows": 1,
       "kicker_block": "preview-cell-kicker",
       "title_block": "row-cell-title",
@@ -377,7 +377,8 @@
         "band_forms": [
           {"name": "spotlight", "min_share": 0.42, "max_share": 0.92, "preference": 30, "columns": 1, "brief_lines": 4, "picture": true, "without_picture": true, "rows": 2, "rows_brief_lines": 2, "anchor": "after"},
           {"name": "rows", "min_share": 0.28, "max_share": 0.50, "preference": 20, "columns": 2, "brief_lines": 2},
-          {"name": "briefs", "min_share": 0.18, "max_share": 0.34, "preference": 10, "columns": 3, "brief_lines": 2}
+          {"name": "briefs", "min_share": 0.18, "max_share": 0.34, "preference": 10, "columns": 1, "rows": 3,
+      "brief_lines": 2}
         ]
       }
     },

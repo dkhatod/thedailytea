@@ -230,12 +230,22 @@ def _rendered(
     # The layout asks for the cells the material can fill: a story whose line fits no cell
     # did not bid, and a band of one story prints it across the measure, never half-width.
     grid = grid.model_copy(update={"columns": min(grid.columns, len(pool))})
-    label = _label(style, len(pool[: grid.columns]), width)
+    # **The band stacks before it drops a story.** A form that prints one cell across had to
+    # keep the other stories out of the paper to keep its measure readable (edition 17 lost two
+    # pages that way). A cell's measure is the constraint; the row count is the answer to it:
+    # as many one-line rows as the form allows, so every story keeps a readable measure and
+    # the paper keeps its material.
+    rows = 1
+    if grid.columns == 1 and form.rows:
+        rows = max(1, min(form.rows, len(pool)))
+    grid = grid.model_copy(update={"rows": rows})
+    printed = pool[: grid.columns * rows]
+    label = _label(style, len(printed), width)
     cells = _grid(
         style,
         cuts,
         facts,
-        pool[: grid.columns],
+        printed,
         grid,
         principal=f"band:{story}",
         width=width,
@@ -245,7 +255,7 @@ def _rendered(
     return BandChoice(
         form=form.name,
         parts=parts,
-        stories=tuple(pool[: grid.columns]),
+        stories=tuple(printed),
         height_px=_height(parts),
         anchor=form.anchor,
     )
