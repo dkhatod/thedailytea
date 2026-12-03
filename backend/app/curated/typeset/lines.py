@@ -14,6 +14,7 @@ One glyph wider than the measure cannot be cut at all; that is a refused input.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 import weakref
@@ -211,6 +212,79 @@ def fits_unbroken(
     (`fit.word_too_wide`) rather than printing "Verstapp/en".
     """
     return widest_piece_px(text, cut, size_px, tracking_px) <= measure_px
+
+
+def fit_lines(
+    text: str,
+    cut: Cut,
+    size_px: float,
+    measure_px: float,
+    *,
+    floor_share: float = 0.45,
+    tracking_px: float = 0.0,
+    findings: MutableSequence[Reason] | None = None,
+) -> tuple[float, list[Line]]:
+    """The size the measure can hold, and the lines it sets — one decision, returned together.
+
+    This is the pour's door to the measure law. A caller that asked `break_lines` for lines at a
+    size it had already counted the block's height with could break the page by shrinking the
+    type afterwards (2026-12-03: two `curated-failed` composes). So the size and the lines leave
+    this function as one pair: the caller counts the height from the lines it gets back, and the
+    two can never disagree.
+
+    The size follows the measure by exact scaling, `size * measure / widest piece`, which reaches
+    the widest legal size in one pass and at most three; a search ladder would be a second
+    negotiation. `floor_share` bounds how small it may go; it is a knob because the honest floor
+    is "the smallest size this weight may print at", which belongs to the style, not here. The
+    default is low enough that a 44 px head in a 141 px cell resolves to 26 px instead of being
+    refused — 0.6 refused it, and a refusal is for cells no legal size can serve. When even the
+    floor cannot hold a piece the caller is told rather than left with a cut word:
+    `fit.word_too_wide`.
+
+    Reasons: `fit.head_stepped {measure_px, word_px, from_px, to_px}` when the size moved, and
+    `fit.word_too_wide {measure_px, word_px, size_px}` when the floor cannot hold a piece.
+    """
+    chosen = size_px
+    floor_px = round(size_px * floor_share, 1)
+    for _ in range(3):
+        piece_px = widest_piece_px(text, cut, chosen, tracking_px)
+        if measure_px <= 0 or piece_px <= measure_px:
+            break
+        # Rounded *down* to a tenth: rounding up put the piece 0.05 px over the measure, so the
+        # loop stalled at a size that still cut the word (observed on the fixture below).
+        fits = math.floor(chosen * (measure_px / piece_px) * 10) / 10
+        exact = max(floor_px, fits)
+        if exact >= chosen:
+            break
+        chosen = exact
+    word_px = widest_piece_px(text, cut, chosen, tracking_px)
+    if findings is not None and chosen < size_px:
+        findings.append(
+            Reason(
+                kind="layout",
+                code="fit.head_stepped",
+                params={
+                    "measure_px": round(measure_px, 1),
+                    "word_px": round(widest_piece_px(text, cut, size_px, tracking_px), 1),
+                    "from_px": round(size_px, 1),
+                    "to_px": chosen,
+                },
+            )
+        )
+    if findings is not None and measure_px > 0 and word_px > measure_px:
+        findings.append(
+            Reason(
+                kind="limit",
+                code="fit.word_too_wide",
+                params={
+                    "measure_px": round(measure_px, 1),
+                    "word_px": round(word_px, 1),
+                    "size_px": chosen,
+                },
+            )
+        )
+    lines = break_lines(text, cut, chosen, measure_px, tracking_px=tracking_px, findings=findings)
+    return chosen, lines
 
 
 def break_lines(
