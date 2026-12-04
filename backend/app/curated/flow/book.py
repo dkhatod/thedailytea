@@ -9,7 +9,7 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
@@ -23,13 +23,15 @@ from app.curated.typeset import Cut, load_cut
 from . import cut_trace, page_end
 from .accent import accent_knobs
 from .arrangement_cost import _cost
+from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
 from .colophon_facts import accents_of, desk_pages_of, inks_of, pictures_printed
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
+from .composition_items import render_item_compositions
 from .continuation import with_continuation
 from .desk_more_count import restated_details
-from .desks import desk_page, has_still
+from .desks import has_still
 from .errors import FlowError
 from .findings import layout_findings
 from .form_compose import RecipePass
@@ -404,6 +406,7 @@ def _compose_at(
     if recipe.body is not None and recipe.body.pages:
         body = list(recipe.body.pages)
 
+    body, item_findings = render_item_compositions(body, plan, facts, style, frame, drawer=drawer)
     pages = _page_of(body)
     # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build
     # prints no watch page for it in the body, so the cover states the lead as the feature it
@@ -480,6 +483,7 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger, facts)
+    composed = composed.model_copy(update={"findings": [*composed.findings, *item_findings]})
     stamped = recipe.stamp(composed, facts, style)
     # Each desk draws its own pages from its route's named blocks, on top of the pages the
     # incumbent's recipe already owns (G17): one department's shape never replaces the paper.
@@ -557,13 +561,6 @@ def _cover_claim(
     return {src_key(picture.url)}
 
 
-#: The key the page map gives the rundown, which the contents names but no item owns.
-RUNDOWN = "_rundown"
-
-#: The section a page of the rundown reports, which is how the contents finds it.
-RUNDOWN_SECTION = "rundown"
-
-
 def _opener_picture(
     plan: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> tuple[Picture | None, bool]:
@@ -605,34 +602,6 @@ def _edition(plan: EditorialPlan, style: Style) -> Edition:
         return Edition(edition_id=plan.edition_id, section="lead", item_id=plan.lead)
     rows = [item_id for group in plan.rundown for item_id in group.item_ids]
     return Edition(edition_id=plan.edition_id, section="rundown", item_id=rows[0] if rows else "")
-
-
-def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] | None:
-    """The page each desk starts on: the first page any of its items prints on, or none.
-
-    A desk whose items print nowhere has no page, and the contents gives it its one line
-    instead (DK0382's brief). Both this page and the cover's desk digest read
-    `desks.desk_page`, so the two cannot disagree.
-    """
-    if not plan.desks:
-        return None
-    out: dict[str, int] = {}
-    for desk in plan.desks:
-        page = desk_page(desk, pages)
-        if page is not None:
-            out[desk.desk_id] = page
-    return out
-
-
-def _page_of(body: Sequence[Page]) -> dict[str, int]:
-    """The page each item first prints on, which is the number the cover and contents print."""
-    pages: dict[str, int] = {}
-    for page in body:
-        for item_id in (*page.feats, *page.rids):
-            pages.setdefault(item_id, page.n)
-        if page.section == RUNDOWN_SECTION:
-            pages.setdefault(RUNDOWN, page.n)
-    return pages
 
 
 #: The group the running head prints under. A page's head is furniture of the page, not the

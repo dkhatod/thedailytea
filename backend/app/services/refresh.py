@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 
@@ -58,6 +59,8 @@ async def refresh_profile_sources(
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    on_source: Callable[[uuid.UUID, int, str], None] | None = None,
+    on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -80,6 +83,8 @@ async def refresh_profile_sources(
     ]
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
+        started = time.monotonic()
+        outcome = "failed"
         async with session_factory() as session:
             try:
                 result = await run_ingest(
@@ -92,13 +97,32 @@ async def refresh_profile_sources(
                     secrets_key=secrets_key,
                     render=render,
                     provider_apps=provider_apps,
+                    on_stage=(
+                        (
+                            lambda stage, duration, status: on_stage(
+                                source_id, stage, duration, status
+                            )
+                        )
+                        if on_stage is not None
+                        else None
+                    ),
                 )
                 await session.commit()
+                outcome = result.status
                 return result
+            except asyncio.CancelledError:
+                outcome = "cancelled"
+                raise
             except Exception as exc:  # a database error on one source stays there
                 await session.rollback()
                 logger.warning("refresh source=%s error=%s", source_id, type(exc).__name__)
                 return None
+            finally:
+                if on_source is not None:
+                    try:
+                        on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
+                    except Exception as exc:
+                        logger.warning("source telemetry failed: %s", type(exc).__name__)
 
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:

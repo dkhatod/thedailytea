@@ -19,7 +19,7 @@
 		type ActionResultLike
 	} from './sources';
 	import type { Connection, PluginOut, ProviderStatus, Source, StarterSource } from './types';
-	import { CARD_COPY } from './pluginCopy';
+	import { copyFor } from './pluginCopy';
 
 	/**
 	 * The paper's sources: a container per platform with the creators followed
@@ -39,6 +39,7 @@
 		form,
 		actionPath = '',
 		showHeading = true,
+		showSourceList = true,
 		onsettings,
 		onsettingsdown,
 		onsettinghover,
@@ -59,6 +60,8 @@
 		actionPath?: string;
 		/** False when the page already titles the section; the heading stays for screen readers. */
 		showHeading?: boolean;
+		/** Hide the detailed list when a page supplies its own source selector. */
+		showSourceList?: boolean;
 		/** Omit to leave the Settings links as plain navigation. */
 		onsettings?: (event: MouseEvent) => void;
 		/** Opens on press. A later click from the same pointer is ignored. */
@@ -84,19 +87,6 @@
 	// A return from a sign-in opens on that platform, so the notice is next to its card.
 	// svelte-ignore state_referenced_locally
 	let platform = $state<string | null>(notice ? 'spotify' : null);
-
-	/**
-	 * The card copy for a plugin the catalog offers. A plugin with no entry
-	 * still gets a platform and a card, named from its manifest: the panel must
-	 * not need a frontend change to show a new plugin (docs/plugins.md §3).
-	 */
-	const copyFor = (plugin: PluginOut) =>
-		CARD_COPY[plugin.id] ?? {
-			label: plugin.name,
-			genre: 'Source',
-			host: plugin.id.replace(/_/g, '.'),
-			blurb: `Add this source and set its options.`
-		};
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
 	const WANTED = [{ key: 'spotify', label: 'Spotify' }];
@@ -186,7 +176,7 @@
 		catalog.filter((entry) => {
 			const q = browseQuery.trim().toLowerCase();
 			const text = `${entry.name} ${entry.genre} ${entry.description}`.toLowerCase();
-			return (!q || text.includes(q)) && (!onlyAdded || isAdded(entry, sources));
+			return (shown !== 'substack' || entry.plugin_id === 'substack') && (!q || text.includes(q)) && (!onlyAdded || isAdded(entry, sources));
 		})
 	);
 </script>
@@ -392,7 +382,7 @@
 		</p>
 	{/if}
 
-	{#if sources.length}
+	{#if showSourceList && sources.length}
 		{#if mounted}
 			<input
 				type="search"
@@ -535,7 +525,7 @@
 				</ul>
 			</details>
 		{/each}
-	{:else}
+	{:else if showSourceList}
 		<p class="empty">No sources yet. Add a source above.</p>
 	{/if}
 </section>

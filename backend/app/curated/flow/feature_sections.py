@@ -595,9 +595,9 @@ def _card_of(state: Built, item: ItemFacts, block_name: str, *, length: bool = T
         return []
     record_drawn(state, parts)
     keep = column_rule(style, "title_block").keep_with
-    # No item id on the card: the browser's card is the feature's words, not a block or a
-    # row, and the page names the feature it prints in `feats` (contract, `Page.feats`).
-    return [box_of(parts, keep_with=keep, group_id="card"), gap(12)]
+    # The card belongs to its story even though it is not a body block or rundown row.
+    # Page ownership needs that identity to keep it off the preceding story's page.
+    return [box_of(parts, keep_with=keep, item_id=item.item_id, group_id="card"), gap(12)]
 
 
 def _with_notes(items: list[Item], notes: Sequence[Item]) -> list[Item]:

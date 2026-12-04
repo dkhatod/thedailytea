@@ -81,7 +81,7 @@ export function groupSources(sources: Source[]): SourceGroup[] {
 export function isAdded(entry: StarterSource, sources: Source[]): boolean {
 	const name = entry.name.toLowerCase();
 	return sources.some(
-		(source) => source.feed_url === entry.feed_url || source.name.toLowerCase() === name
+		(source) => (entry.plugin_id === 'substack' && source.feed_url === entry.feed_url) || source.name.toLowerCase() === name
 	);
 }
 

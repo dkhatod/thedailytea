@@ -46,6 +46,10 @@ if (!process.env.INTERNAL_API_URL) process.env.INTERNAL_API_URL = `http://127.0.
 // `strip` removes the flag, so re-add the resolved port: dropping the value made
 // `npm run dev -- --port 5188` silent and vite fell back to its own default.
 args.push('--port', strip('--port') ?? pick('WEB_PORT', '5173'));
+// Explicit CLI hosts still win, including `--host` without a value.
+if (!args.some((arg) => arg === '--host' || arg.startsWith('--host='))) {
+	args.push('--host', pick('WEB_HOST', '127.0.0.1'));
+}
 
 const child = spawn(process.execPath, [vite, ...args], { stdio: 'inherit', env: process.env });
 child.on('exit', (code, signal) => {

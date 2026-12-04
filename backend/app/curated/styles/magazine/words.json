@@ -3,6 +3,7 @@
  "name": "magazine",
  "version": "3",
  "labels": {
+  "wall.head.untimed": "{screens} screens",
   "sections.read": "To read",
   "sections.watch": "To watch",
   "plane.watch.look": "watch",

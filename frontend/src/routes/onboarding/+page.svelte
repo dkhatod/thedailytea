@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { buttonClass, linkClass } from '#lib';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
+	import CreatePaperForm from './CreatePaperForm.svelte';
 	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PageProps } from './$types';
 
@@ -82,27 +83,23 @@
 			{:else}
 				<div class="mx-auto mt-8">
 					<p class="text-center text-lg leading-relaxed text-(--pp-ink-2)">
-						Here is your paper, with a starter mix of Substacks already added. Add or remove sources
-						as you like, then build your first edition. You can change all of this later.
+						Here is your paper, with a starter mix of sources. Choose what to follow, then build
+						your first edition. You can change all of this later.
 					</p>
 
 					<SourceManager
 						sources={data.sources}
 						catalog={data.catalog}
 						plugins={'plugins' in data ? data.plugins : []}
+						showSourceList={false}
 						{form}
 					/>
 
-					<section class="mt-8" aria-labelledby="create-title">
-						<h2 id="create-title" class="sr-only">Build your first edition</h2>
-						{#if form && form.action === 'createPaper'}
-							<p class="mb-3 text-sm text-(--pp-red)" role="alert">{form.message}</p>
-						{/if}
-						<form method="POST" action="?/createPaper" class="flex flex-col items-center gap-4">
-							<button class={buttonClass}>Create my paper</button>
-							<a class={`${linkClass} text-sm`} href="/sources">Skip to full settings</a>
-						</form>
-					</section>
+					<CreatePaperForm
+						sources={data.sources}
+						message={form?.action === 'createPaper' ? form.message : undefined}
+						selected={form?.action === 'createPaper' ? form.selectedSources : undefined}
+					/>
 				</div>
 			{/if}
 		</div>

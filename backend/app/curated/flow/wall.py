@@ -317,9 +317,9 @@ def _head(
     size = size_of(style, spec.head_type, fallback="label") or 10
     lines = int(share[0])
     total = total_word(minutes)
-    words = style.labels.get("wall.head", "{screens} screens · {total} to watch").format(
-        screens=screens, total=total
-    )
+    key = "wall.head" if minutes > 0 else "wall.head.untimed"
+    default = "{screens} screens · {total} to watch" if minutes > 0 else "{screens} screens"
+    words = style.labels.get(key, default).format(screens=screens, total=total)
     if lines > 1:
         words = f"{words} · {share[1]}/{lines}"
     reason.append(
@@ -452,16 +452,7 @@ def wall(
             gap_px=spec.mullion_px,
             band_floor_px=band_floor,
         )
-    # The sheet stands in the middle of the room it could not fill: a contact sheet printed on
-    # a page has a margin above and below it, never a hole under it. The air is stated.
-    spare = max(0, box[3] - used)
-    shift = spare // 2 if spare > 8 else 0
-    if shift:
-        # The head travels with the sheet: a running head stands over its own frames, never
-        # stranded at the top of a page whose sheet begins further down.
-        frames = [
-            None if one is None else (one[0], one[1] + shift, one[2], one[3]) for one in frames
-        ]
+    # Keep the head and sheet at the offered top; unfilled room belongs below the sheet.
     # The negotiation: a frame is one screen, and a picture takes the largest frame its crop
     # envelope survives. A picture no frame can hold prints whole on that frame's mat
     # (`crop.fit_whole`), never a crop that cuts a face or a word.
@@ -608,7 +599,7 @@ def wall(
     head, _room = _head(
         style,
         frame,
-        (box[0], box[1] - head_px + shift, box[2], box[3]),
+        (box[0], box[1] - head_px, box[2], box[3]),
         spec=spec,
         screens=len(placed) + band_shown,
         minutes=sum(weight_of(facts[one], spec.weight) for one in placed) + band_minutes,

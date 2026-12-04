@@ -159,6 +159,13 @@ be able to pass, because a permanent red is not an invariant.
 
 ### GAP-10 · The composition path admits entries, so a board of articles has no page
 
+**Partly resolved.** Item boards now compose before the book builds its contents and More. A
+five-item method day prints all five across continuation pages, and the contents names their
+actual pages. A second desk and shape use the same board by adding style rows. The original desk
+stays in place if the board cannot place every item. Mixed-shape desks fall back to their original
+format; the showroom and a real-reader visual review are not proved by this work. The historical
+finding below explains why the item path was needed.
+
 **Found 3 December 2026 while proving the board's route end to end.** A `form_routes` row fires
 (`plan.art.route` names `procedure.board` on a five-method day), `form_recipes` names the
 composition, and `blocks.json` draws the shelf — but the practical desk's page still printed its

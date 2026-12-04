@@ -10,11 +10,11 @@ later pass: the printed end is the authority (`PrintedBody`), not the builder's 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
 
@@ -193,6 +193,11 @@ class MoreWords:
         return found
 
 
+def desk_offer_ids(desks: Sequence[DeskPlan], story: str) -> set[str]:
+    """Only the article's own desk may offer a story to its page."""
+    return next((set(desk.item_ids) for desk in desks if story in desk.item_ids), set())
+
+
 def more_pool(
     plan: EditorialPlan,
     printed: frozenset[str] | set[str],
@@ -202,11 +207,12 @@ def more_pool(
     min_blurb_chars: int = 0,
     kinship: frozenset[str] | set[str] = frozenset(),
     words: MoreWords | None = None,
+    eligible_ids: set[str] | None = None,
 ) -> list[str]:
     """The stories a band may spotlight: More's pool, in the editor's own rank (D172).
 
-    Any desk bids — News is already short, so the band reaches what More would list and the
-    paper's pages could not hold. `plan.order` IS the editor's rank: every item the paper placed,
+    The caller can restrict offers to the reading story's own desk. `plan.order` is the editor's
+    rank: every item the paper placed,
     feature or row. A story prints once: anything already printed (a read, a row, a brief, an
     earlier band) is out. Kinship to the read's topic breaks a NEAR tie — a related story may pass
     one a single rank above it, never a rank gap.
@@ -218,7 +224,7 @@ def more_pool(
 
     ranked: list[tuple[int, int, str]] = []
     for rank, item_id in enumerate(unprinted_pool(plan)):
-        if item_id in printed:
+        if item_id in printed or (eligible_ids is not None and item_id not in eligible_ids):
             continue
         if facts is not None and item_id in facts and min_blurb_chars:
             if words is None:
@@ -385,6 +391,7 @@ def fill_last_page(
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,
                 words=words,
+                eligible_ids=desk_offer_ids(plan.desks, story) if plan.desks else None,
             )
             if item_id in facts
         ]
@@ -495,11 +502,19 @@ def fill_last_page(
                 slide = max(0, (foot - FOOT_AIR_PX) - bottom)
                 parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
             primitives.extend(parts)
-        placed = page.model_copy(update={"primitives": primitives})
-        pages.append(placed)
         deepest = max(
             (one.y_px + one.h_px for one in primitives if one.role not in ("folio", "masthead")),
             default=frame.margin_top_px,
+        )
+        slack = max(0, foot - deepest)
+        fit = [
+            move.model_copy(update={"params": {**move.params, "slack_px": slack}})
+            if move.code == "fit.leave_slack_at_foot"
+            else move
+            for move in page.fit
+        ]
+        pages.append(
+            page.model_copy(update={"primitives": primitives, "slack_px": slack, "fit": fit})
         )
         air = (foot - deepest) / max(1, foot)
         if air > shape.empty_floor:

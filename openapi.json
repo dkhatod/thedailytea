@@ -10529,6 +10529,16 @@
             "type": "boolean",
             "const": true,
             "title": "Skip Setup"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -10556,6 +10566,33 @@
           "job_id"
         ],
         "title": "OnboardingResponse"
+      },
+      "OnboardingSelection": {
+        "properties": {
+          "shown": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Shown"
+          },
+          "selected": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Selected"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shown",
+          "selected"
+        ],
+        "title": "OnboardingSelection"
       },
       "Page": {
         "properties": {
@@ -12095,6 +12132,22 @@
               }
             ],
             "title": "Floor Px"
+          },
+          "clip": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "mask",
+                  "cutout"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip"
           },
           "reasons": {
             "items": {
@@ -14929,6 +14982,23 @@
           "feed_url": {
             "type": "string",
             "title": "Feed Url"
+          },
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id",
+            "default": "substack"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
           }
         },
         "type": "object",

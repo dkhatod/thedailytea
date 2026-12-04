@@ -64,9 +64,16 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         {"p": profile_id, "u": user_id},
     )
     source_rows = list(sources.mappings())
-    assert {row["feed_url"] for row in source_rows} == EXPECTED_FEEDS
-    assert all(row["plugin_id"] == "substack" for row in source_rows)
-    assert all("substack" in row["tags"] for row in source_rows)
+    assert {row["feed_url"] for row in source_rows} >= EXPECTED_FEEDS
+    assert {row["plugin_id"] for row in source_rows} >= {
+        "substack",
+        "youtube",
+        "google_news",
+        "rss",
+        "web_recipe",
+    }
+    assert len(source_rows) == 19
+    assert all("substack" in row["tags"] for row in source_rows if row["plugin_id"] == "substack")
 
     job = (
         (

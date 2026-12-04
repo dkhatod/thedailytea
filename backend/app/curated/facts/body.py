@@ -69,6 +69,7 @@ from .body_chrome import (
     rundown_line,
 )
 from .body_pictures import bound_captions, without_caption_copies
+from .body_repeats import is_adjacent_paragraph_copy
 from .body_text import strip_citations
 from .chrome_cut import excise_chrome
 from .chrome_pictures import classify, load_rules
@@ -356,6 +357,15 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         if kind is None and block.kind == "list":
             kind = _list_removal(block, lists_seen)
         if kind is None:
+            previous = blocks_out[-1] if blocks_out else None
+            if is_adjacent_paragraph_copy(
+                block,
+                previous,
+                adjacent=bool(kept_at and kept_at[-1] == position - 1),
+                minimum_words=REPEAT_MIN_WORDS,
+            ):
+                edits.append(("duplicate_paragraph", block.text or ""))
+                continue
             blocks_out.append(block)
             kept_at.append(position)
             continue

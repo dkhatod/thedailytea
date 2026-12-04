@@ -10,16 +10,16 @@ class StarterSource:
     alias: str
     name: str
     genre: str
-    # One short line shown on the source's card when adding. Plain and factual:
-    # what the publication covers, never a claim about its popularity.
+    # Plain, factual card copy: what it covers, not a claim about popularity.
     description: str
     publication_url: str
     feed_url: str
     plugin_id: str = "substack"
     tags: tuple[str, ...] = ("substack",)
+    config: dict[str, object] | None = None
 
 
-STARTER_SET_VERSION = 1
+STARTER_SET_VERSION = 2
 
 STARTER_SOURCES = (
     StarterSource(

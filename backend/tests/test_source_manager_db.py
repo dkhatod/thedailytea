@@ -300,7 +300,7 @@ async def test_the_starter_catalog_carries_a_description_for_each_card(
 ) -> None:
     await sign_up(api, users)
     catalog = (await api.get("/v1/onboarding/catalog")).json()
-    assert len(catalog) == 6
+    assert len(catalog) > 6
     assert all(entry["description"] for entry in catalog)
 
 

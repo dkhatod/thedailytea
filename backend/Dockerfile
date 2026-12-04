@@ -78,7 +78,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 # A non-root user (§13 operator hardening). The worker writes no files, so it
 # needs no writable directory beyond /tmp.
-RUN useradd --create-home --uid 10001 dailytea
+RUN useradd --create-home --uid 10001 dailytea \
+    && install -d -m 0700 -o dailytea -g dailytea /var/lib/dailytea/telemetry
 WORKDIR /app
 
 COPY --from=build --chown=dailytea:dailytea /app /app

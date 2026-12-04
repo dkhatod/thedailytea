@@ -201,6 +201,19 @@ def _programme_row(item: ItemFacts, day: date) -> Entry | None:
     )
 
 
+def items_for(
+    editorial: EditorialPlan, facts: Mapping[str, ItemFacts], route: RouteSelection
+) -> list[ItemFacts]:
+    """The desk's own ordered items, only when the route can represent the whole desk."""
+    desk = next((one for one in editorial.desks if one.desk_id == route.desk_id), None)
+    if desk is None or not desk.item_ids:
+        return []
+    items = [facts[item_id] for item_id in dict.fromkeys(desk.item_ids) if item_id in facts]
+    if len(items) != len(set(desk.item_ids)) or any(item.shape != route.shape for item in items):
+        return []
+    return items
+
+
 def entries_for(
     editorial: EditorialPlan, facts: Mapping[str, ItemFacts], route: RouteSelection
 ) -> list[Entry]:

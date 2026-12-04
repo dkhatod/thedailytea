@@ -67,8 +67,11 @@ def own_end(items: Sequence[Item], start: int, owner: str) -> int:
 
 
 def _opening_owner(items: Sequence[Item], start: int) -> str:
-    """The body the stream opens with, or nothing when its first item is another's."""
-    if start >= len(items) or not (items[start].group_id or "").startswith("body:"):
+    """The story whose card or body opens the stream, otherwise no owner."""
+    if start >= len(items):
+        return ""
+    group = items[start].group_id or ""
+    if group != "card" and not group.startswith("body:"):
         return ""
     return items[start].item_id or ""
 

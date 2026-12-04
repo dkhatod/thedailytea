@@ -125,6 +125,9 @@ def scoped(
     stands on the cover. A row that states neither takes the cover, else the banner. A
     repeat cell passes its own box, so each cell picks the art that serves that box.
     """
+    if scene.items:
+        item = scene.items[min(index, len(scene.items) - 1)]
+        return values_for(index), item.picture, None
     if not scene.rows:
         return values_for(index), None, None
     entry = scene.rows[min(index, len(scene.rows) - 1)]

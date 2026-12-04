@@ -108,6 +108,7 @@ type BodyEditKind = Literal[
     "promo",
     "links",
     "duplicate_picture",
+    "duplicate_paragraph",
     "beacon",
     "source_chrome",
     "author_divider",

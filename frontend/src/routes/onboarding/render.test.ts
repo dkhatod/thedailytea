@@ -28,7 +28,8 @@ const CATALOG: StarterSource[] = [
 		name: 'Platformer',
 		genre: 'technology',
 		description: 'Technology and the platforms that shape it.',
-		feed_url: 'https://platformer.news/feed'
+		feed_url: 'https://platformer.news/feed',
+			plugin_id: 'substack'
 	}
 ];
 
@@ -49,12 +50,20 @@ describe('setup, before the first edition', () => {
 		expect(body).toContain('platformer.news');
 	});
 
-	it('lets the reader add and remove sources, and fetch one now', () => {
+	it('shows a checked source selector within the create form', () => {
 		const body = html(welcome);
 		expect(body).toContain('action="?/addSource"');
-		expect(body).toContain('action="?/removeSource"');
-		expect(body).toContain('action="?/fetchNow"');
 		expect(body).toContain('Paste a link');
+		expect(body).toContain('Choose your sources');
+		expect(body).toMatch(/name="selected_source"[^>]*value="s-1"[^>]*checked/);
+		expect(body).toContain('name="shown_source"');
+		expect(body).not.toContain('action="?/removeSource"');
+	});
+
+	it('keeps an unchecked source unchecked after a failed build', () => {
+		const body = html(welcome, { action: 'createPaper', message: 'Try again.', selectedSources: [] });
+		expect(body).toMatch(/name="selected_source"[^>]*value="s-1"/);
+		expect(body).not.toMatch(/name="selected_source"[^>]*value="s-1"[^>]*checked/);
 	});
 
 	it('builds the first edition from a single button', () => {

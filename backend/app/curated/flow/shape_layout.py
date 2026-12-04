@@ -427,6 +427,13 @@ def _compiled(scene: Scene, part: Part, source: StylePrimitive) -> list[Primitiv
         desk_id=scene.route.desk_id,
     )
     changes: dict[str, object] = {}
+    if scene.items:
+        item = scene.items[min(part.entry, len(scene.items) - 1)]
+        changes["item_id"] = item.item_id
+        if drawn.type == "picture":
+            changes["picture_item_id"] = item.item_id
+        if drawn.group_id and "{entry}" in drawn.group_id:
+            changes["group_id"] = drawn.group_id.replace("{entry}", item.item_id)
     if entry is not None:
         if drawn.picture_item_id is None and drawn.type == "picture":
             # The row's own entry owns the picture it draws, so the desk's list knows this
@@ -530,7 +537,7 @@ def _region_parts(
             values=values,
             picture=picture,
             board_preset=look.board_preset if look is not None else None,
-            entry_count=len(scene.rows),
+            entry_count=len(scene.items) if scene.items else len(scene.rows),
             frame_id=scene.frame.frame_id,
             type_scale=scene.frame.type_scale,
             focal=focal,

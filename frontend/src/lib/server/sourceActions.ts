@@ -102,6 +102,26 @@ export const sourceActions = {
 		// a handle or a link, and the platform is read from it.
 		const catalog = await apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog');
 		const starter = catalog.ok ? findStarter(catalog.data, typed) : undefined;
+		if (starter?.config) {
+			const result = await apiFetch<AddSourceResponse>(event, '/v1/sources/plugin', {
+				method: 'POST',
+				body: {
+					plugin_id: starter.plugin_id,
+					config: starter.config,
+					name: starter.name,
+					...(tags.length ? { tags } : {})
+				}
+			});
+			if (!result.ok) {
+				if (result.status === 401) redirect(303, '/login');
+				return fail(result.status >= 500 ? 502 : result.status, {
+					action: 'addSource' as const,
+					message: messageFor(result.code),
+					source: typed
+				});
+			}
+			return { action: 'addSource' as const, added: result.data.name, already: result.data.already_following };
+		}
 		const detected: Detected = starter ? { kind: 'substack' } : detectSource(typed);
 		if ('error' in detected) {
 			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });

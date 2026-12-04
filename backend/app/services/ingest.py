@@ -12,6 +12,7 @@ health change on that one source.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import logging
@@ -187,6 +188,7 @@ async def run_ingest(
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
     passes: DecodePasses | None = None,
+    on_stage: Callable[[str, int, str], None] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
@@ -202,6 +204,14 @@ async def run_ingest(
     cut-out). A nightly job that runs many sources hands them ONE, so a night's ceilings are a
     night's; a lone run makes its own, bounded by the tools rows (ADR-0094 amendment 07).
     """
+
+    def report(stage: str, started: float, outcome: str) -> None:
+        if on_stage is not None:
+            try:
+                on_stage(stage, round((time.monotonic() - started) * 1000), outcome)
+            except Exception as exc:
+                logger.warning("ingest telemetry failed: %s", type(exc).__name__)
+
     sources = SourceRepository(session, user_id=user_id)
     names = SourceNameRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
@@ -243,18 +253,28 @@ async def run_ingest(
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
-        outcome = await fetch_with_auth_retry(
-            session,
-            user_id=user_id,
-            provider=provider,
-            plugin=plugin,
-            ctx=context,
-            config=config,
-            http=http,
-            secrets_key=secrets_key,
-            provider_apps=provider_apps,
-            now=now(),
-        )
+        fetch_started = time.monotonic()
+        try:
+            outcome = await fetch_with_auth_retry(
+                session,
+                user_id=user_id,
+                provider=provider,
+                plugin=plugin,
+                ctx=context,
+                config=config,
+                http=http,
+                secrets_key=secrets_key,
+                provider_apps=provider_apps,
+                now=now(),
+            )
+        except BaseException as exc:
+            report(
+                "fetch",
+                fetch_started,
+                "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
+            )
+            raise
+        report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = decodes = 0
@@ -290,7 +310,17 @@ async def run_ingest(
             rows.append(version_row(raw))
             if stated_name is None:
                 stated_name = _stated_name(raw)
-        new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk, passes)
+        store_started = time.monotonic()
+        try:
+            new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk, passes)
+        except BaseException as exc:
+            report(
+                "store",
+                store_started,
+                "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
+            )
+            raise
+        report("store", store_started, "ok")
         # The host owns the row: the run's first stated name refreshes the source's.
         if stated_name is not None:
             await names.set_stated_name(source_id=source_id, stated_name=stated_name)

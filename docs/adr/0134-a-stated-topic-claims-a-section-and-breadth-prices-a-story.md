@@ -234,11 +234,12 @@ with memoization. `flow/board.py` owns that and nothing else; it has no fonts, p
 | the page | `blocks.json` `procedure.board` | the region, the cell's stack, its glues |
 | the rules | `forms.json` `board` + `board_presets` | `band_targets`, `gutter_px`, `band_gap_px`, `block_gap_px`, `border_px`, `border_tone`, `min_cell_w`, `max_band_cells`, `fill_weight`, `deviation_power`, `evenness_weight` |
 
-**Proved where, exactly.** The route, the primitive, the packer and the drawn boxes are proved by
-`test_curated_board_route.py`. What is **not** proved is that a method-shaped *day* prints a shelf: the
-composition path admits entries only, so a desk whose material has none falls back to its format's
-rows. `docs/composition-engine-gaps.md` GAP-10 states the cause, the evidence and the seam change
-that fixes it. Read the section above as "the form exists and draws", not "a page prints it".
+**Proved where, exactly.** `test_curated_board_route.py` composes a five-method day through the
+production service and checks every item's picture, words, continuation and contents page number.
+`test_curated_board_second_consumer.py` gives another desk and shape the same board using style rows.
+Item scenes are drawn before the book builds its contents and More, so both read the final pages. If
+any item cannot be placed, the original desk remains. Mixed-shape desks still fall back to their
+format; the showroom and the reader's visual experience remain unproved. GAP-10 records the seam.
 
 **The form is a primitive, not a drawer.** `{"type": "board"}` joins `repeat` in the block language:
 the same children, the same items, and the negotiation choosing the boxes instead of a uniform

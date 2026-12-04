@@ -16,11 +16,12 @@ import os
 import socket
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 from sqlalchemy import text
@@ -35,6 +36,9 @@ from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
 from app.services.picture_owed import pay_owed_for_paper
+
+if TYPE_CHECKING:
+    from app.telemetry import PerformanceRecorder
 
 RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
@@ -176,6 +180,7 @@ async def work_tick(
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     """One worker pass: reap stale jobs, schedule due papers, then run one
     claimable job for every user that has one.
@@ -288,6 +293,7 @@ async def work_tick(
                     claim.attempt,
                     render,
                     provider_apps,
+                    telemetry=telemetry,
                 )
             await session.commit()
 
@@ -304,6 +310,8 @@ async def _refresh(
     provider_apps: Mapping[str, ProviderApp] | None = None,
     *,
     first_edition: bool = False,
+    on_source: Callable[[uuid.UUID, int, str], None] | None = None,
+    on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
 ) -> None:
     from app.services.refresh import (
         DEFAULT_DEADLINE_S,
@@ -329,6 +337,8 @@ async def _refresh(
             secrets_key=secrets_key,
             render=render.render if render else None,
             provider_apps=provider_apps,
+            on_source=on_source,
+            on_stage=on_stage,
         )
 
 
@@ -433,6 +443,8 @@ async def _run_compose(
     attempt: int,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    *,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     from app.services.compose import ComposeService
     from app.services.job_failures import failure_code, failure_result
@@ -447,6 +459,25 @@ async def _run_compose(
     # source and cancelled it at the deadline, 20 s on every compose (measured 2026-12-02).
     refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
     stage = "refresh" if refreshing else "compose"
+    stage_started = started
+
+    def record(name: str, since: float, outcome: str) -> None:
+        if telemetry is not None:
+            try:
+                telemetry.span(str(job.id), name, round((time.monotonic() - since) * 1000), outcome)
+            except Exception as exc:  # Telemetry must never affect the edition.
+                logger.warning("performance recording failed: %s", type(exc).__name__)
+
+    def record_source(source_id: uuid.UUID, duration_ms: int, outcome: str) -> None:
+        if telemetry is not None:
+            telemetry.span(str(job.id), "source", duration_ms, outcome, source_id=str(source_id))
+
+    def record_source_stage(
+        source_id: uuid.UUID, stage: str, duration_ms: int, outcome: str
+    ) -> None:
+        if telemetry is not None:
+            telemetry.span(str(job.id), stage, duration_ms, outcome, source_id=str(source_id))
+
     logger.info(
         "compose job started",
         extra={"job_id": job.id, "job_kind": job.kind, "stage": stage, "outcome": "started"},
@@ -464,14 +495,24 @@ async def _run_compose(
                 render,
                 provider_apps,
                 first_edition=job.first_edition,
+                on_source=record_source if telemetry is not None else None,
+                on_stage=record_source_stage if telemetry is not None else None,
             )
+            record("refresh", stage_started, "ok")
         if job.trigger == "manual":
+            stage = "pictures"
+            stage_started = time.monotonic()
             # Bounded, and the only network a normal compose does: pictures a run's allowance
             # left unmeasured (ADR-0127).
             await pay_owed_for_paper(session, user_id=user_id, http=http)
+            record("pictures", stage_started, "ok")
         stage = "compose"
+        stage_started = time.monotonic()
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
+        record("compose", stage_started, "ok")
+        stage = "persist"
+        stage_started = time.monotonic()
         await session.commit()
         finished = await finish_job(
             session,
@@ -484,8 +525,12 @@ async def _run_compose(
             result={"edition_id": str(edition_id)},
         )
         if not finished:
+            record("persist", stage_started, "failed")
+            record("job", started, "failed")
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
             return
+        record("persist", stage_started, "ok")
+        record("job", started, "ok")
         logger.info(
             "compose job succeeded",
             extra={
@@ -497,6 +542,8 @@ async def _run_compose(
             },
         )
     except Exception as exc:
+        record(stage, stage_started, "failed")
+        record("job", started, "failed")
         # Do not attach exc_info: other handlers may print raw exception text.
         logger.error(
             "compose job failed",
@@ -545,6 +592,7 @@ def work_tick_blocking(
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     import asyncio
 
@@ -558,6 +606,7 @@ def work_tick_blocking(
             secrets_key=secrets_key,
             render=render,
             provider_apps=provider_apps,
+            telemetry=telemetry,
         ),
         loop_factory=db.event_loop_factory(),
     )

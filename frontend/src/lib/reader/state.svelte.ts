@@ -56,6 +56,7 @@ import {
 import { loadSource } from '../api/itemVersions';
 import { markRead, recordRead, type ReadAct } from '../api/reads';
 import { nextDepthStep, quickLeave, seenItemIds } from './memory';
+import { landingOf, openLanding } from './landing';
 import { MOVE_END_MS, motionCss, prefersStill } from './motion';
 import type { CoverFlight, Slide } from './overlays';
 
@@ -616,7 +617,18 @@ export class ReaderState {
 
 	// ---- the article overlay -----------------------------------------------
 
+	/**
+	 * Open an item. The one funnel every surface routes through, so the landing
+	 * rule has one owner: an item whose story lives on a platform (a video on
+	 * YouTube, a show on Spotify) goes to the platform's own page, and the paper
+	 * stays open behind it. Everything else is read in the overlay.
+	 */
 	async openArticle(item: EditionItem, origin?: Element) {
+		const landing = landingOf(item);
+		if (landing.kind === 'external') {
+			openLanding(landing);
+			return;
+		}
 		const request = ++this.openRequest;
 		const focused = document.activeElement as HTMLElement | null;
 		const source = origin ?? focused;

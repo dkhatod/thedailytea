@@ -416,7 +416,7 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	// tap a reader makes on a title it can see (a curated sheet is one page per key, so
 	// every plan page a reader taps is one that is not active yet).
 	const cell = hit.closest('[data-item]');
-	const headline = hit.closest('h1, h2, h3');
+	const headline = titleHandle(hit);
 	if (cell && headline) {
 		const found = articleOf(r, cell.getAttribute('data-item') ?? '');
 		if (found) {
@@ -433,6 +433,20 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
  */
 function sheetKeyOf(sheet: Element | null): string {
 	return sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
+}
+
+/**
+ * The element a title is drawn on, when the tap or keypress landed on one.
+ *
+ * Two contracts, one owner: a headline in a heading tag (HeadRows, the renderers),
+ * and the element an entry look marks `data-title` — a listings line, a tile
+ * caption, an agenda entry, a contents pointer, where the title is not a heading
+ * but is still the item's handle. Both paths that open an item — a click and a
+ * keypress — read this one function, so they cannot disagree.
+ */
+function titleHandle(el: Element | null): Element | null {
+	if (!el) return null;
+	return el.closest('h1, h2, h3') ?? el.closest('[data-title]');
 }
 
 /**
@@ -475,7 +489,7 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 
 	if ((event.key === 'Enter' || event.key === ' ') && target?.closest('[data-article-control]')) return;
 
-	const headline = target?.closest('h1, h2, h3');
+	const headline = titleHandle(target);
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {
 		event.preventDefault();
 		const sheet = headline.closest('[data-sheet], [data-page]');

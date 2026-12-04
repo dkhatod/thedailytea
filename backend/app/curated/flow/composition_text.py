@@ -87,6 +87,4 @@ def text_part(
         from app.curated.contracts.block_language import Primitive as StylePrimitive
 
         primitive = StylePrimitive(type="text", style=role, text=text)
-    return emit(primitive, scene, part, entry=scene.rows[0])
-
-
+    return emit(primitive, scene, part, entry=scene.rows[0] if scene.rows else None)

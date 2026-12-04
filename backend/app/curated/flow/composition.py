@@ -29,8 +29,8 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import with_furniture
-from .composition_facts import entries_for, token_for, values_for
-from .composition_types import Scene, Slots, scene_for
+from .composition_facts import entries_for, items_for, token_for, values_for
+from .composition_types import Scene, Slots, item_scene_for, item_values, scene_for
 from .errors import FlowError
 from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
@@ -60,6 +60,8 @@ def shape_named(name: str, scene: Scene, findings: list[Reason] | None = None) -
     from .shape_layout import render_shape
 
     def values_for(index: int) -> Slots:
+        if scene.items:
+            return item_values(scene.items[min(index, len(scene.items) - 1)])
         rows = scene.rows[min(index, len(scene.rows) - 1) :][:1] or scene.rows[:1]
         return values_for_rows(rows, scene)
 
@@ -81,6 +83,14 @@ def composed_shape(
     from .book import cuts_for
     from .shape_layout import render_shape
 
+    chosen = selected_recipe(editorial, style, facts, drawer=drawer)
+    if chosen is not None:
+        route, direction, recipe = chosen
+        frame = next((one for one in style.frames if one.frame_id == frame_id), None)
+        name = route.composition or recipe.composition
+        items = items_for(editorial, facts, route) if route.count_from == "facts" else []
+        if frame is not None and name is not None and items:
+            return name, shape_named(name, item_scene_for(style, direction, route, frame, items))
     admitted = admitted_composition(editorial, facts, style, frame_id, drawer=drawer)
     if admitted is None:
         raise FlowError("no composed route on this frame")

@@ -26,6 +26,8 @@ class _PageState:
     rids: list[str] = field(default_factory=list)
     notes: list[int] = field(default_factory=list)
     section: str = ""
+    desk_id: str = ""
+    """The desk whose content occupies this page, when the section states one."""
     label: str = ""
     stock: bool = False
     air: bool = False

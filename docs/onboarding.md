@@ -33,10 +33,16 @@ Creation has two steps, both idempotent:
    the welcome screen opens; a GET that writes, like `GET /v1/profiles/default`).
    It creates or reuses the user's first paper with the `front_page` layout,
    saves the default weekday 07:00 schedule in the user's timezone, and follows
-   the approved catalog entries as ordinary user-owned RSS sources. The starter
-   set is followed once, when the paper has never had a source: a source the
-   user removes stays removed, and opening the screen again adds nothing back.
-   `GET /v1/onboarding/catalog` supplies the suggestions for the Add field.
+   the publication starters if the paper has never had a source. Configured
+   defaults are reconciled while onboarding is incomplete, including for older
+   starter papers. Removed sources stay removed, and existing links are kept.
+   The defaults include configured YouTube, Google News, RSS and web recipe
+   sources. The reader can uncheck sources in the scrollable list before
+   building the first paper. The create request unlinks only displayed,
+   unchecked sources from this paper in the same transaction as the job; it
+   does not archive the sources or change other papers. New sources that were
+   not displayed remain linked. A retry after onboarding leaves the selection
+   unchanged. `GET /v1/onboarding/catalog` supplies entries for the Add field.
 2. **Build the first edition** (`POST /v1/onboarding`, one transaction, called
    when the user presses "Create my paper"). It prepares the paper if setup did
    not, sets `users.onboarded_at`, and queues a compose job that refreshes
@@ -73,8 +79,13 @@ silently bias ranking or curation.
 
 ## 5. The catalog
 
-The default starter set is versioned repository data. It contains these
-publication feeds, one shared selection for every skip-path user:
+The default starter set is repository data. In addition to the publication feeds
+below, `backend/app/onboarding/configured_defaults.py` lists configured YouTube, Google
+News, RSS and web recipe defaults. These are added while onboarding is incomplete,
+including to papers prepared before the mixed defaults were introduced. A source
+that the reader removed is not restored. They do not require the worker catalog
+to be loaded; tests validate their configs against the shipped plugin schemas. The publication feeds
+are one shared selection for every skip-path user:
 
 | Publication | Genre | Feed |
 |---|---|---|

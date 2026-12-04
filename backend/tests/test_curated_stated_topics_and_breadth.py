@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.common import Reason
 from app.curated.contracts.form_route import FormPredicate, passes_predicate, resolve_fact
 from app.curated.editor.desks import desk_for, open_desks
 from app.curated.facts import StoredVersion, build_facts
@@ -153,7 +154,7 @@ def _edition(item: object):
     )
 
 
-def _breadth(outlets: int, *, weight: int = 24, cap: float | None = 3) -> tuple[int, object]:
+def _breadth(outlets: int, *, weight: int = 24, cap: float | None = 3) -> tuple[int, Reason | None]:
     """What the breadth term pays for a story `outlets` newsrooms filed, and its reason."""
     from app.curated.contracts.bid_terms import BidTerm
     from app.curated.editor.signals import breadth

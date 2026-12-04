@@ -12,6 +12,7 @@ setup-check:
 # Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
+TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
@@ -21,7 +22,7 @@ dev-web:
 	cd frontend && npm run dev
 
 dev-worker:
-	RUN_WORKER=1 uv run python -m app.worker
+	RUN_WORKER=1 TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
 # A build step, not a hand run: the cuts and their width tables, then the reader's sheet.

@@ -17,7 +17,8 @@
 	const text = $derived(joinedLine(facetsOf(item)));
 </script>
 
-<p class="look-line font-body m-0 text-[13px] leading-[18px] clamp-2">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (a listing line is the keyboard handle for its item) -->
+<p class="look-line font-body m-0 text-[13px] leading-[18px] clamp-2" data-title="" tabindex="0">
 	{text}
 </p>
 

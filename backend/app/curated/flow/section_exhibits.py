@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 
 from .block_layout import height_of
@@ -80,6 +81,25 @@ def stage_exhibits(state: Built) -> None:
                 ledger=state.plan.ledger,
             ),
         ]
+        # A suite is one composition, not a succession of stranded fragments. When its
+        # measured head cannot fit the body box, leave the stories in their desk's flow.
+        head_px, room_px = height_of(head), _page_room(state)
+        if head_px > room_px:
+            state.sections.insert(
+                indices[0],
+                Section(
+                    name=desk.format,
+                    section_id=desk.format,
+                    items=(),
+                    desk_id=desk.desk_id,
+                    finding=Reason(
+                        kind="layout",
+                        code="layout.exhibit_does_not_fit",
+                        params={"desk": desk.desk_id, "head_px": head_px, "room_px": room_px},
+                    ),
+                ),
+            )
+            continue
         # A suite's stories leave early; the next few stories print once in one clean
         # preview grid instead of a hole at the foot (the owner's cut-truth ruling).
         preview = state.style.body_cut.preview
@@ -265,10 +285,14 @@ def _fill_short_briefing(state: Built, desk: DeskPlan, used: set[str]) -> None:
     # printed stories all the same and must not reappear in a desk's preview grid.
     printed.update(item_id for pair in state.plan.pairings for item_id in pair.item_ids)
     printed.update(feature.item_id for feature in state.plan.features)
+    owned = set(desk.item_ids)
     candidates = [
         item_id
         for item_id in _pool(state.plan)
-        if item_id in state.facts and item_id not in used and item_id not in printed
+        if item_id in owned
+        and item_id in state.facts
+        and item_id not in used
+        and item_id not in printed
     ][: preview.columns * preview.rows]
     if not candidates:
         return

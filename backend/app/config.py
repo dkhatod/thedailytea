@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 
 from dotenv import dotenv_values
-from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config_connections import ConnectedAccountsConfig
@@ -151,6 +151,12 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
     models_dir: Path | None = Field(
         default=None,
         description="Directory of self-hosted decision models (§12). Post-MVP.",
+    )
+
+    performance_dir: str = Field(
+        default="",
+        validation_alias=AliasChoices("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"),
+        description="Private directory for worker performance telemetry; empty disables it.",
     )
 
     avatars_dir: Path = Field(

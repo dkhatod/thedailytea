@@ -3247,6 +3247,7 @@ export interface components {
              * @constant
              */
             skip_setup: true;
+            selection?: components["schemas"]["OnboardingSelection"] | null;
         };
         /** OnboardingResponse */
         OnboardingResponse: {
@@ -3257,6 +3258,13 @@ export interface components {
             profile_id: string;
             /** Job Id */
             job_id: number;
+        };
+        /** OnboardingSelection */
+        OnboardingSelection: {
+            /** Shown */
+            shown: string[];
+            /** Selected */
+            selected: string[];
         };
         /**
          * Page
@@ -3794,6 +3802,8 @@ export interface components {
                 components["schemas"]["Px"],
                 components["schemas"]["Px"]
             ] | null;
+            /** Clip */
+            clip?: ("shape" | "mask" | "cutout") | null;
             /**
              * Reasons
              * @default []
@@ -4885,6 +4895,15 @@ export interface components {
             description: string;
             /** Feed Url */
             feed_url: string;
+            /**
+             * Plugin Id
+             * @default substack
+             */
+            plugin_id: string;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * StatusReason

@@ -169,10 +169,14 @@ services:
       # without it the worker exits 2 and the deployment silently does no work.
       # See README.md, "Development".
       RUN_WORKER: "1"
+      # Local performance telemetry is isolated from the application database.
+      TDT_PERFORMANCE_DIR: /var/lib/dailytea/telemetry
       # Unset in hosted deployments (§6): an operator who does not set it gets
       # built-in plugins only.
       PLUGINS_DIR: ${PLUGINS_DIR:-}
       MODELS_DIR: ${MODELS_DIR:-}
+    volumes:
+      - performance-data:/var/lib/dailytea/telemetry
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -228,5 +232,6 @@ services:
 
 volumes:
   avatar-data:
+  performance-data:
   postgres-data:
     # Named volume managed by the runtime. Not committed (§13).

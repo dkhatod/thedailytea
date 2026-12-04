@@ -172,8 +172,17 @@ class _Pour:
         """
         widths, self.column_widths = self.column_widths, self._columns_of(section)
         try:
+            if (
+                section.desk_id
+                and self.page.desk_id
+                and section.desk_id != self.page.desk_id
+                and (section.items or section.head or section.groups or section.pages)
+            ):
+                self.open_page()
             return self._place(section, last=last, yields=yields)
         finally:
+            if section.desk_id and self.page.primitives:
+                self.page.desk_id = section.desk_id
             self.column_widths = widths
 
     def _state_crowns(self, filler: object) -> None:

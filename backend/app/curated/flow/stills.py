@@ -63,7 +63,9 @@ def envelope_of(
 
 
 def envelope_aspect(still: Still) -> float:
-    """The shape of a still's envelope, in drawn pixels: wide for a full-width title."""
+    """The shape the still offers: its whole frame when its lettering must stay whole."""
+    if still.lettering and still.native_px is not None:
+        return still.native_px[0] / still.native_px[1]
     x0, y0, x1, y1 = still.envelope
     width = (x1 - x0) or 1.0
     height = (y1 - y0) or 1.0

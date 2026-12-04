@@ -2,42 +2,20 @@
 
 from __future__ import annotations
 
-import uuid
-from typing import Literal
-
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
+from app.api.v1.onboarding_shapes import (
+    OnboardingPaperResponse,
+    OnboardingRequest,
+    OnboardingResponse,
+    StarterSourceResponse,
+)
 from app.core.auth.service import AuthenticatedUser
 from app.services.onboarding import create_first_paper, prepare_first_paper, starter_catalog
 
 router = APIRouter(prefix="/v1", tags=["onboarding"], dependencies=[Depends(require_same_origin)])
-
-
-class OnboardingRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    skip_setup: Literal[True]
-
-
-class OnboardingResponse(BaseModel):
-    profile_id: uuid.UUID
-    job_id: int
-
-
-class StarterSourceResponse(BaseModel):
-    alias: str
-    name: str
-    genre: str
-    description: str
-    feed_url: str
-
-
-class OnboardingPaperResponse(BaseModel):
-    profile_id: uuid.UUID
-    name: str
 
 
 @router.get("/onboarding/catalog", response_model=list[StarterSourceResponse])
@@ -56,6 +34,8 @@ async def get_onboarding_catalog(
             genre=source.genre,
             description=source.description,
             feed_url=source.feed_url,
+            plugin_id=source.plugin_id,
+            config=source.config,
         )
         for source in starter_catalog()
     ]
@@ -89,7 +69,10 @@ async def post_onboarding(
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> OnboardingResponse:
-    result = await create_first_paper(session, user_id=user.id)
+    selection = (
+        (set(body.selection.shown), set(body.selection.selected)) if body.selection else None
+    )
+    result = await create_first_paper(session, user_id=user.id, selection=selection)
     await session.commit()
     if not result.created:
         response.status_code = 200

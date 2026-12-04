@@ -61,6 +61,11 @@ and web app, onboarding remains queued. (Or run them by hand: `uv run uvicorn
 app.main:create_app --factory --reload`, `cd frontend && npm run dev`, and
 `RUN_WORKER=1 uv run python -m app.worker`.)
 
+`make dev-worker` enables local performance telemetry in the private
+`harness-local/performance/` directory. Set `TDT_PERFORMANCE_DIR` to use another
+private directory, or set it to an empty value to disable recording. Starting the
+worker by hand does not enable telemetry unless this variable is set.
+
 Open <http://localhost:5173>.
 
 Apply migrations once per database:

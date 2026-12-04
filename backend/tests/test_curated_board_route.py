@@ -18,6 +18,7 @@ import pytest
 
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.board import BoardBox
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.picture_facts import (
     PictureAffordance,
     PictureCapacity,
@@ -32,10 +33,8 @@ STYLE = load_style()
 CUTS = cuts_for(STYLE)
 
 
-def _picture(url: str, px_w: int, px_h: int) -> object:
+def _picture(url: str, px_w: int, px_h: int) -> Picture:
     """One item's picture, with the pixels ingest measured: the board reads both."""
-    from app.curated.contracts.facts import Picture
-
     return Picture(
         url=url,
         facts=PictureFacts(
@@ -93,7 +92,7 @@ def _scene(count: int, *, px: tuple[int, int] = (1600, 1200)) -> BlockContext:
         "Brown butter made plainly",
     ]
 
-    def scope(index: int) -> tuple[dict[str, object], object]:
+    def scope(index: int) -> tuple[dict[str, str], Picture]:
         title = titles[index % len(titles)]
         return (
             {
@@ -237,7 +236,7 @@ def test_the_route_fires_on_a_procedure_from_data_alone() -> None:
     from app.curated.editor.route import select_routes
     from app.curated.facts import StoredVersion, build_facts
 
-    def recipe(number: int) -> object:
+    def recipe(number: int) -> ItemFacts:
         return build_facts(
             StoredVersion(
                 item_id=f"r{number}",
@@ -311,26 +310,22 @@ def test_a_look_that_names_a_ghost_shelf_is_refused_when_the_style_loads() -> No
         Style.model_validate(document)
 
 
-def test_a_method_shaped_day_still_prints_its_formats_rows_not_a_shelf() -> None:
-    """The pin GAP-10 exists for: the route fires, and the page does not draw the board yet.
-
-    The composition path builds a scene's rows from `item.entries`, so a desk whose material has
-    none falls back to its format. This test states that plainly, so no later reader infers from
-    the route tests above that a method-shaped day already prints a shelf. It fails the day the
-    seam changes, and that failure is the invitation to delete it.
-    """
+def test_a_method_shaped_day_prints_a_shelf_on_the_composed_page() -> None:
+    """The route must draw the real page, not merely select the board in the editor."""
     from app.curated.contracts.body_cut import HOUSE_RULE
+    from app.curated.contracts.editorial import Preset
     from app.curated.editor.plan import make_plan
     from app.curated.facts import StoredVersion, build_facts
     from app.services.curated_compose import compose_plans
-    from tests.curated_editor_fixtures import edition
+    from tests.curated_editor_fixtures import edition, with_a_stated_break
+    from tests.curated_editor_fixtures import facts as fixture_facts
 
     methods = [
         build_facts(
             StoredVersion(
                 item_id=f"m{number}",
                 version_id=f"m{number}@1",
-                source_id="src-kitchen",
+                source_id=f"src-kitchen-{number}",
                 plugin_id="web_recipe",
                 type="article",
                 title=f"A method {number}",
@@ -338,7 +333,7 @@ def test_a_method_shaped_day_still_prints_its_formats_rows_not_a_shelf() -> None
                 outlet="A Kitchen",
                 payload={
                     "title": f"A method {number}",
-                    "summary": "One sentence, plainly stated.",
+                    "summary": f"A distinctive method for ingredient {number}.",
                     "shape": "procedure",
                     "steps": ["one", "two"],
                     "image": {
@@ -351,21 +346,79 @@ def test_a_method_shaped_day_still_prints_its_formats_rows_not_a_shelf() -> None
         )
         for number in range(5)
     ]
+    full = with_a_stated_break(fixture_facts("full", words=600))
+    methods[0] = methods[0].model_copy(
+        update={"body": full.body, "text_extent": "full", "length": full.length}
+    )
     cut = edition(
         *methods,
-        source_desks={"src-kitchen": "practical"},
-        desk_rooms={"practical": "usual"},
+        source_desks={f"src-kitchen-{number}": "practical" for number in range(5)},
+        preset=Preset(time="long", lean="read", articles="auto", medium="screen"),
+        desk_rooms={"practical": "more"},
     )
     plan = make_plan(cut, cut_rule=HOUSE_RULE, style=STYLE)
-    assert plan.art.route is not None
-    assert plan.art.route.route_id == "procedure.board", "the route fires"
-    plans = compose_plans(
-        style=STYLE, editorial=plan, facts={one.item_id: one for one in methods}, frames=("a4",)
-    )
+    assert any(route.route_id == "procedure.board" for route in plan.art.routes), "the route fires"
+    facts = {one.item_id: one for one in methods}
+    from app.curated.flow.composition import composed_shape
+
+    name, proof = composed_shape(plan, facts, STYLE, "a4")
+    assert name == "procedure.board"
+    assert sum(part.type == "picture" for part in proof.primitives) >= 2
+    plans = compose_plans(style=STYLE, editorial=plan, facts=facts, frames=("a4",))
     desk_pages = [page for page in plans.page_plans["a4"].pages if page.desk == "practical"]
     assert desk_pages, "the desk prints a page"
+    pictures_all = [
+        prim for page in desk_pages for prim in page.primitives if prim.type == "picture"
+    ]
+    assert all(prim.item_id is not None for prim in pictures_all)
+    picture_ids = [prim.item_id for prim in pictures_all if prim.item_id is not None]
+    assert sorted(picture_ids) == [f"m{number}" for number in range(5)], (
+        "continuation must print each owned item exactly once"
+    )
+    for page in desk_pages:
+        pictured = {prim.item_id for prim in page.primitives if prim.type == "picture"}
+        assert pictured == set(page.feats + page.rids), "page references must follow the items"
+    contents = next(page for page in plans.page_plans["a4"].pages if page.role == "contents")
+    for page in desk_pages:
+        for item_id in page.feats + page.rids:
+            assert contents.refs[item_id] == page.n, "the contents must point to the board page"
     page = desk_pages[0]
     heights = {prim.h_px for prim in page.primitives if prim.type == "picture"}
-    assert len(heights) <= 1, (
-        "GAP-10: a shelf prints one band height per band, and the page prints its format's rows"
-    )
+    assert len(heights) > 1, "the composed page must print the shelf's different band heights"
+    for page in desk_pages:
+        for picture in (part for part in page.primitives if part.type == "picture"):
+            assert picture.item_id is not None
+            number = picture.item_id[1:]
+            assert picture.src == f"https://example.invalid/{number}.jpg"
+            texts = [
+                part
+                for part in page.primitives
+                if part.type == "text" and part.item_id == picture.item_id
+            ]
+            title = next(
+                (
+                    part
+                    for part in texts
+                    if f"A method {number}" in " ".join(line.text for line in part.lines)
+                ),
+                None,
+            )
+            assert title is not None, f"picture {number} must keep its own title"
+            assert title.x_px == picture.x_px and title.y_px >= picture.y_px + picture.h_px
+            assert any(
+                "distinctive method" in " ".join(line.text for line in part.lines) for part in texts
+            )
+
+    # A board cannot print an unsized, absent image. It must keep the complete original desk,
+    # not replace it with the subset it managed to pack.
+    from unittest.mock import patch
+
+    missing = dict(facts)
+    missing["m4"] = missing["m4"].model_copy(update={"picture": None})
+    fallback = compose_plans(style=STYLE, editorial=plan, facts=missing, frames=("a4",))
+    with patch(
+        "app.curated.flow.book.render_item_compositions",
+        side_effect=lambda body, *_args, **_kwargs: (list(body), []),
+    ):
+        original = compose_plans(style=STYLE, editorial=plan, facts=missing, frames=("a4",))
+    assert fallback.page_plans["a4"].pages == original.page_plans["a4"].pages
