@@ -30,5 +30,3 @@ def quiet_block(style: Style, layout: CoverLayout, frame: Frame) -> str | None:
     ):
         return QUIET_PHONE_BLOCK
     return None
-
-

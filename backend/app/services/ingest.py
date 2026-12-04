@@ -36,8 +36,7 @@ from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_store import store_batch, version_row
-from app.services.picture_passes import DecodePasses
-from app.services.picture_sizes import budget_for, desk_for
+from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
 
@@ -187,7 +186,6 @@ async def run_ingest(
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
-    passes: DecodePasses | None = None,
     on_stage: Callable[[str, int, str], None] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
@@ -200,9 +198,9 @@ async def run_ingest(
     `access_token` for the source's `connection_id`, using the instance's app
     from `provider_apps` (docs/adr/0118). A refused token gets one retry.
 
-    `passes` is the run's allowance of the two model passes a decode may spend (the subject and the
-    cut-out). A nightly job that runs many sources hands them ONE, so a night's ceilings are a
-    night's; a lone run makes its own, bounded by the tools rows (ADR-0094 amendment 07).
+    The ingest records a picture's size from its header and writes the version; it no longer
+    decodes. The decode — the whole file, the subject, the cut-out — is the worker's background
+    and first-edition pass, off the reader's path (ADR-0136).
     """
 
     def report(stage: str, started: float, outcome: str) -> None:
@@ -277,7 +275,7 @@ async def run_ingest(
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
 
-    seen = new = invalid = decodes = 0
+    seen = new = invalid = 0
     error_code: str | None = None
     error_detail: str | None = None
     if isinstance(outcome, TypedFailure):
@@ -286,17 +284,13 @@ async def run_ingest(
     else:
         fetched_at = now()
         # Valid, run-deduped items ready for the pool: three round trips for the whole run
-        # (see `store_batch`), plus one header read per unsized picture and one whole-file
-        # decode per picture a reader will see (`MAX_QUALITY_PER_RUN` a run, one per address).
+        # (see `store_batch`), plus one header read per unsized picture. The ingest records the
+        # size and nothing more (ADR-0136); the decode is the worker's pass, off the reader's path.
         # The per-item semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
         stated_name: str | None = None
         pictures = budget_for(http)
-        desk = desk_for(http)
-        # A nightly job that runs several sources hands them ONE budget, so a night's ceilings are
-        # a night's; a lone source run makes its own, bounded by the rows.
-        passes = passes or DecodePasses()
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
@@ -312,7 +306,7 @@ async def run_ingest(
                 stated_name = _stated_name(raw)
         store_started = time.monotonic()
         try:
-            new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk, passes)
+            new = await store_batch(pool, source_id, rows, fetched_at, pictures)
         except BaseException as exc:
             report(
                 "store",
@@ -324,7 +318,6 @@ async def run_ingest(
         # The host owns the row: the run's first stated name refreshes the source's.
         if stated_name is not None:
             await names.set_stated_name(source_id=source_id, stated_name=stated_name)
-        decodes = desk.stats()["decodes"]
         status = "partial" if invalid else "ok"
 
     await pool.finish_run(
@@ -340,13 +333,12 @@ async def run_ingest(
     )
     await sources.record_outcome(source_id, ok=status != "failed")
     logger.info(
-        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d decodes=%d",
+        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d",
         source_id,
         status,
         error_code,
         seen,
         new,
         invalid,
-        decodes,
     )
     return IngestResult(source_id, status, error_code, seen, new, invalid)

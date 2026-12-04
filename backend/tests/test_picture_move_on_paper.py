@@ -81,7 +81,7 @@ def _facts(matte: int | None):
                         coverage=0.34,
                     )
                 }
-            )
+            ),
         }
     )
     if matte is not None:

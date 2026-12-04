@@ -76,6 +76,7 @@ def check_section_rows(
                 "Fix: name a cover group or add that row."
             )
 
+
 def rungs_name_stated_blocks(
     routes: tuple[FormRoute, ...], info: ValidationInfo
 ) -> tuple[FormRoute, ...]:

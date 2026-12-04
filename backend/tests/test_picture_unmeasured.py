@@ -22,7 +22,6 @@ from app.services import picture_sizes
 from app.services.picture_sizes import (
     MAX_DECODE_BYTES,
     Decoded,
-    QualityBudget,
     _measured,
     record_quality,
     record_sizes,
@@ -147,7 +146,11 @@ def test_the_decoder_ceiling_is_8_mb_because_the_real_leads_are_4() -> None:
 
 
 async def test_a_four_megabyte_file_is_decoded_where_the_old_ceiling_refused_it() -> None:
-    """The ceiling's falsifier: the same 4 MB stream, through the run's own budget."""
+    """The ceiling's falsifier: the same 4 MB stream, through the pass's own whole-file read.
+
+    The decode lives in the worker's background and first-edition passes, not the ingest (ADR-0136);
+    `_whole_from` is the read they spend, and its ceiling is the guard this test states.
+    """
 
     class _Response:
         status_code: int = 200
@@ -167,8 +170,7 @@ async def test_a_four_megabyte_file_is_decoded_where_the_old_ceiling_refused_it(
         def stream(self, *_args: object, **_kwargs: object) -> _Stream:
             return _Stream()
 
-    budget = QualityBudget(picture_sizes._whole_from(_Client()))  # type: ignore[arg-type]
-    read = await budget._read("https://example.test/lead.jpg")
+    read = await picture_sizes._whole_from(_Client())("https://example.test/lead.jpg")  # type: ignore[arg-type]
     assert read.refused is False
     assert read.body is not None
     assert len(read.body) == 4 * 1024 * 1024

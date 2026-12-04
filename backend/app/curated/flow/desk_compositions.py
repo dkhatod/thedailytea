@@ -224,5 +224,3 @@ def _first(value: object) -> object:
 def _scalar(value: object) -> str | int | float | bool:
     """A reason param: a scalar, or the word for absence. `None` is never a param."""
     return value if isinstance(value, str | int | float | bool) else "absent"
-
-

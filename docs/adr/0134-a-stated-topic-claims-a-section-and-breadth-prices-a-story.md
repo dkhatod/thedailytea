@@ -72,17 +72,17 @@ A source already declares its behaviour in its own facts adapter (ADR-0110: `Cap
 declares two more, as typed, defaulted fields on `ItemFacts`:
 
 ```python
-topics:   tuple[str, ...]                 # the words the source itself states for this item
-coverage: Coverage | None                 # how many newsrooms state the same story
+topics: tuple[str, ...]  # the words the source itself states for this item
+coverage: Coverage | None  # how many newsrooms state the same story
 ```
 
 with
 
 ```python
 class Coverage(CuratedModel):
-    outlets: tuple[str, ...]   # DISTINCT outlets, never one outlet's entries
+    outlets: tuple[str, ...]  # DISTINCT outlets, never one outlet's entries
     first_at: AwareDatetime | None
-    position: int | None       # the item's place in the feed the source returned, 1-based
+    position: int | None  # the item's place in the feed the source returned, 1-based
 ```
 
 `shape` already exists. No engine file gains a branch, a name, or a list of sources. The plugin

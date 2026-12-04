@@ -250,9 +250,7 @@ def breadth(
     points = round(term.weight * term_value / cap)
     # The reason prints the count and the ceiling it was measured against, as the style's sentence
     # prints them: a param is a value a reader checks, never a float with a binary tail.
-    return points, _signal(
-        "breadth", outlets=outlets, term=f"{term_value:.1f}", cap=f"{cap:.1f}"
-    )
+    return points, _signal("breadth", outlets=outlets, term=f"{term_value:.1f}", cap=f"{cap:.1f}")
 
 
 #: The measured capabilities a bid term may price, by the name a row states. A capability

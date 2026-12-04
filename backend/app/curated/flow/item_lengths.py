@@ -161,9 +161,7 @@ def _coverage_ledger(style: Style, facts: ItemFacts) -> str:
         "From {first} · Also {rest}{more}",
         first=first,
         rest=", ".join(shown),
-        more=(
-            _words(style, "coverage.ledger_more", " +{more}", more=more) if more > 0 else ""
-        ),
+        more=(_words(style, "coverage.ledger_more", " +{more}", more=more) if more > 0 else ""),
     )
 
 

@@ -16,7 +16,7 @@ from app.services.picture_sizes import (
     MAX_DECODE_BYTES,
     MAX_PICTURES,
     Decoded,
-    QualityBudget,
+    HeaderBudget,
     record_quality,
     record_sizes,
 )
@@ -328,41 +328,34 @@ async def test_a_file_too_large_to_decode_is_not_a_missing_picture() -> None:
 
 
 @pytest.mark.asyncio()
-async def test_a_picture_a_run_reads_twice_is_not_stated_missing() -> None:
-    """One address, two items: the second read is refused, not absent.
+async def test_a_skip_is_not_a_missing_picture() -> None:
+    """A picture a pass did not reach is stated `skipped`, never `missing`.
 
-    A feed repeats a stock picture, so the budget reads an address once. The second item's
-    picture must not gain `missing` from the budget's own refusal (measured on live
-    2026-11-16: 19 pictures would have said so before the rule was stated).
+    A budget is not a fact about the file (measured on live 2026-11-16: 19 pictures would have
+    said `missing` before the rule was stated). The picture keeps its place and states only why
+    it holds no number, so the next pass may measure it (ADR-0136); a `missing` is a fact the
+    page cannot print over.
     """
 
-    class Answers:
-        def __init__(self) -> None:
-            self.asked = 0
+    async def skip(url: str) -> Decoded:
+        return Decoded(skipped=True)
 
-        async def __call__(self, url: str) -> Decoded:
-            self.asked += 1
-            return Decoded(tiny_png())
-
-    answers = Answers()
-    budget = QualityBudget(answers, max_reads=64)
-    first, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
-    second, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
-    assert "missing" not in first["image"]
-    assert second["image"] == {
+    updated, filled = await record_quality({"image": {"url": "https://example.test/one.png"}}, skip)
+    assert "missing" not in updated["image"]
+    assert updated["image"] == {
         "url": "https://example.test/one.png",
         "unmeasured_reason": "skipped",
     }
-    assert answers.asked == 1, "one address costs one decode in a run"
+    assert filled == 0
 
 
 @pytest.mark.asyncio()
-async def test_an_ingest_run_measures_the_versions_it_inserts() -> None:
-    """The desk reaches the build path: a changed row's picture is measured before it lands.
+async def test_an_ingest_run_records_the_size_and_decodes_nothing() -> None:
+    """The ingest writes the version fast: it records the header size and never decodes (ADR-0136).
 
-    The facts the paper composes from are the stored payloads, so a measurement that never
-    reaches a row is a fact the page does not have (DK0402 round 10: the corpus days' facts
-    carried no contrast at all, because `record_quality` had no caller on ingest).
+    The paper composes from the stored payload *plus* the address's stored facts (ADR-0127), so a
+    version the ingest never decodes still prints: the header size is a real size, and the worker's
+    background and first-edition passes measure the quality off the reader's path.
     """
     import datetime as dt
     import uuid
@@ -384,15 +377,6 @@ async def test_an_ingest_run_measures_the_versions_it_inserts() -> None:
         async def insert_versions(self, rows):
             self.written.extend(rows)
 
-    class Decoding:
-        def __init__(self) -> None:
-            self.asked: list[str] = []
-
-        async def __call__(self, url: str) -> Decoded:
-            self.asked.append(url)
-            return Decoded(tiny_png())
-
-    photos = Decoding()
     pool = Pool()
     row = {
         "external_id": "one",
@@ -407,24 +391,22 @@ async def test_an_ingest_run_measures_the_versions_it_inserts() -> None:
         "content_hash": "hash-1",
         "content_hash_version": 3,
     }
-    # The fake answers the three calls `store_batch` makes, not the whole repository: a cast
-    # states that contract, where a real `PoolRepository` would need a database.
+    # The ingest records the header size and nothing more: no decode, no quality numbers.
     await store_batch(
         cast(PoolRepository, pool),
         uuid.uuid4(),
         [row],
         dt.datetime.now(dt.UTC),
-        desk=QualityBudget(photos),
+        HeaderBudget(Fetch({"https://example.test/lead.png": png(160, 120)})),
     )
-    assert photos.asked == ["https://example.test/lead.png"], "the desk never read the picture"
     image = pool.written[0]["payload"]["image"]
-    assert image["sharpness"] is not None and image["contrast"] is not None
-    assert (image["width"], image["height"]) == (160, 120)
+    assert (image["width"], image["height"]) == (160, 120), "the header sized the picture"
+    assert "sharpness" not in image and "contrast" not in image, "the ingest never decodes"
 
 
 @pytest.mark.asyncio()
-async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
-    """An unchanged version already states what its pictures are: the desk reads nothing."""
+async def test_an_unchanged_row_is_neither_sized_nor_written() -> None:
+    """An unchanged version already states its size: the ingest reads nothing and writes nothing."""
 
     class Pool:
         def __init__(self) -> None:
@@ -439,16 +421,23 @@ async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
         async def insert_versions(self, rows):
             self.written.extend(rows)
 
-    async def fetch(url: str) -> Decoded:
-        raise AssertionError("an unchanged version was decoded again")
+    class NoRead:
+        """A header fetch that fails if the ingest asks it: an unchanged row must not be read."""
+
+        def __init__(self) -> None:
+            self.asked: list[str] = []
+
+        async def __call__(self, url: str) -> bytes | None:
+            self.asked.append(url)
+            raise AssertionError("an unchanged row was read again")
 
     import datetime as dt
     import uuid
 
     from app.services.ingest_store import store_batch
 
-    # A fake pool, narrowed to the contract `store_batch` uses: see the cast above.
     pool = Pool()
+    headers = NoRead()
     row = {
         "external_id": "one",
         "type": "article",
@@ -467,9 +456,10 @@ async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
         uuid.uuid4(),
         [row],
         dt.datetime.now(dt.UTC),
-        desk=QualityBudget(fetch),
+        HeaderBudget(headers),
     )
-    assert pool.written == []
+    assert pool.written == [], "an unchanged row is not written"
+    assert headers.asked == [], "an unchanged row is not read"
 
 
 #: The measurements a decode states, as the payload spells them (ADR-0094 amendment 03 adds
@@ -619,64 +609,25 @@ async def test_the_measured_whole_numbers_become_the_pictures_facts() -> None:
 
 
 @pytest.mark.asyncio()
-async def test_an_ingest_run_states_a_subject_and_a_cut_out_answer(tmp_path, monkeypatch) -> None:
-    """The finding MK1 fixes: real ingest never spent a post-decode pass, so no night had a subject.
+async def test_a_decode_pass_states_a_subject_and_a_cut_out_answer(tmp_path, monkeypatch) -> None:
+    """A decode spends its post-decode passes: it states the subject and a cut-out or its reason.
 
-    `store_batch` handed `measure_changed` no allowance, and only the corpus tool ever made one
-    (`picture_sizes.py:282`, `ingest_store.py:105` before this landed). A run's `DecodePasses` now
-    travels with the decode: the stored row states where the subject is, and either a cut-out or
-    the closed reason it has none. RED before the fix: the payload stated neither.
+    MK1's regression, restated for ADR-0136: the decode is a standalone pass (the worker's
+    background and first-edition), and a `DecodePasses` travels with it. The measured picture
+    states where the subject is, and either a cut-out or the closed reason it has none. RED
+    before the fix: the payload stated neither.
     """
-    import datetime as dt
-    import uuid
-    from typing import cast
-
-    from app.repositories.pool import PoolRepository
-    from app.services.ingest_store import store_batch
     from app.services.picture_passes import DecodePasses
 
     # An empty model directory: the matte states `model_absent` on every machine alike, and a
     # test never spends eleven gigabytes of the owner's memory (the models are 1.4 GB, not in git).
     monkeypatch.setenv("MATTE_MODEL_DIR", str(tmp_path / "no-models"))
 
-    class Pool:
-        """Only what `store_batch` asks a pool: identity, latest hash, the insert."""
-
-        def __init__(self) -> None:
-            self.written: list[dict] = []
-
-        async def resolve_item_ids(self, source_id, external_ids):
-            return {name: f"item-{name}" for name in external_ids}
-
-        async def latest_hashes(self, item_ids):
-            return {}
-
-        async def insert_versions(self, rows):
-            self.written.extend(rows)
-
     url = "https://example.test/lead.png"
     photos = Decoding({url: Decoded(figure_png())})
-    pool = Pool()
-    row = {
-        "external_id": "one",
-        "type": "article",
-        "schema_version": "1",
-        "title": "A day",
-        "url": "https://example.test/one",
-        "published_at": None,
-        "payload": {"title": "A day", "image": {"url": url}},
-        "content_hash": "h" * 64,
-        "content_hash_version": 3,
-    }
-    await store_batch(
-        cast(PoolRepository, pool),
-        uuid.uuid4(),
-        [row],
-        dt.datetime.now(dt.UTC),
-        desk=QualityBudget(photos),
-        passes=DecodePasses(),
-    )
-    facts = pool.written[0]["payload"]["image"]["picture_facts"]
+    payload, filled = await record_quality({"image": {"url": url}}, photos, passes=DecodePasses())
+    assert filled == 1
+    facts = payload["image"]["picture_facts"]
     assert facts["capacity"]["subject"] is not None, "the run spent no subject pass"
     stated = facts.get("cutout") or facts.get("cutout_absent")
     assert stated is not None, "a picture states a cut-out or why it has none, never neither"

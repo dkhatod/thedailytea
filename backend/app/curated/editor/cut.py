@@ -183,5 +183,3 @@ def refusal(item: ItemFacts, rule: CutRule, words_per_minute: int) -> Reason:
             "words_per_minute": words_per_minute,
         },
     )
-
-

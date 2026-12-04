@@ -1,11 +1,12 @@
 """The pictures a paper still owes a measurement, and the pass that pays them (ADR-0127).
 
-A run measures at most `MAX_QUALITY_PER_RUN` pictures per source (24) and at most
-`MAX_SUBJECTS_PER_RUN` subjects (8), because a decode is a download and a model pass is seconds.
-A twenty-post feed is more than that. Before this module the surplus was stated `skipped` on the
-item version and never re-read — a version is only measured while it is being inserted — so a
-picture's fate was decided by how busy its feed was that night. Measured on the real paper: 52 of
-175 items printed without a picture they had.
+A pass measures a bounded slice of the paper's pictures, because a decode is a download and a
+model pass is seconds, and a twenty-post feed is more than one pass allows (ADR-0136: the ingest
+no longer decodes, so this pass is where a picture gets measured — the worker's background pass
+after a scheduled ingest, and a bounded slice before a first edition). Before ADR-0127 the surplus
+was stated `skipped` on the item version and never re-read — a version is only measured while it is
+being inserted — so a picture's fate was decided by how busy its feed was that night. Measured on
+the real paper: 52 of 175 items printed without a picture they had.
 
 Here the surplus is treated as what it is: **work nobody has done yet**. It is derived from the
 pool, never stored (a list in the data cannot disagree with the data), and any run may pay a slice
@@ -34,9 +35,16 @@ from app.services.picture_sizes import Decoded, DecodePasses, record_quality
 
 logger = logging.getLogger("app.pictures")
 
-#: How many pictures one compose may pay for. Two model passes and a decode each, eight at a
-#: time: small enough that a reader waits a few seconds, large enough to end a backlog in days.
+#: How many pictures a first edition may pay for, on the reader's path. Two model passes and a
+#: decode each, eight at a time: small enough that a reader waits a few seconds, large enough to
+#: end a backlog in days. A repeat compose pays nothing — the store is warm from the background.
 OWED_PER_COMPOSE = 8
+
+#: How many pictures the background pass pays for, off the reader's path. A scheduled ingest
+#: feeds new versions into the debt; a pass measures a slice here, where no reader is waiting, so
+#: it runs the full passes the first edition cannot afford to block on. A large backlog drains
+#: over passes (a lead before each scheduled compose), not in one.
+OWED_PER_INGEST = 16
 
 type DecodeFetch = Callable[[str], Awaitable[Decoded]]
 
@@ -165,25 +173,39 @@ async def pay_owed(
     return await measure_owed(owed, fetch, store=store, passes=DecodePasses())
 
 
-__all__ = ["OWED_PER_COMPOSE", "Owed", "measure_owed", "owed_address", "owed_rows", "pay_owed"]
+__all__ = [
+    "OWED_PER_COMPOSE",
+    "OWED_PER_INGEST",
+    "Owed",
+    "measure_owed",
+    "owed_address",
+    "owed_rows",
+    "pay_owed",
+]
 
 
 async def pay_owed_for_paper(
-    session: AsyncSession, *, user_id: uuid.UUID, http: httpx.AsyncClient | None
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    http: httpx.AsyncClient | None,
+    limit: int = OWED_PER_COMPOSE,
 ) -> None:
-    """Pay a bounded slice of a paper's unmeasured pictures before it composes (ADR-0127).
+    """Pay a bounded slice of a paper's unmeasured pictures into the store (ADR-0127, ADR-0136).
 
-    A run's decode allowance is smaller than a busy feed, so a picture can be left
-    `skipped` on an immutable version. The debt is derived from the pool and paid
-    here, where a paper is about to print and the client already exists. Never
-    fatal: a paper without its last pictures prints.
+    A pass's allowance is smaller than a busy feed, so the debt is derived from the pool and paid
+    in slices: the worker's background pass after a scheduled ingest, off the reader's path
+    (`OWED_PER_INGEST`), and a bounded slice before a first edition, on the path
+    (`OWED_PER_COMPOSE`). The measurement lands in `PictureFactsStore` against the picture's
+    address, so a new picture prints everything the next render reads. Never fatal: a paper
+    without its last pictures prints.
     """
     from app.services.picture_sizes import _whole_from
 
     if http is None:
         return
     try:
-        stats = await pay_owed(session, user_id=user_id, fetch=_whole_from(http))
+        stats = await pay_owed(session, user_id=user_id, fetch=_whole_from(http), limit=limit)
     except Exception as exc:  # a derived store or a dead host is not a paper's failure
         logger.warning("owed pictures: %s", type(exc).__name__)
         return

@@ -27,9 +27,6 @@ async def test_ingest_emits_fetch_and_storage_timings(monkeypatch):
     )
     monkeypatch.setattr("app.services.ingest.fetch_with_auth_retry", AsyncMock(return_value=[]))
     monkeypatch.setattr("app.services.ingest.store_batch", AsyncMock(return_value=0))
-    desk = MagicMock()
-    desk.stats.return_value = {"decodes": 0}
-    monkeypatch.setattr("app.services.ingest.desk_for", lambda *args: desk)
     monkeypatch.setattr("app.services.ingest.budget_for", MagicMock())
     plugin = SimpleNamespace(manifest=SimpleNamespace(produces=()))
     callback = MagicMock()
@@ -37,7 +34,7 @@ async def test_ingest_emits_fetch_and_storage_timings(monkeypatch):
         AsyncMock(),
         user_id=uuid.uuid4(),
         source_id=source_id,
-        plugins={"test": plugin},
+        plugins={"test": plugin},  # type: ignore[bad-assignment]
         http=MagicMock(),
         on_stage=callback,
     )

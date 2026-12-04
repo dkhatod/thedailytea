@@ -20,11 +20,12 @@ Rules, and each one is a test:
 - **Best effort, and silent only about its own failure.** A picture that cannot be read
   keeps the payload it had, and the run records how many it filled rather than failing a
   whole source over one broken image. Nothing here logs a URL: a URL is content.
-- **One decode per picture, and the field set is the gate.** A payload measured before the
-  `whole` numbers existed states four of the seven numbers, so the page cannot ask the
-  `whole` question of it; it is decoded again (`MEASURED_KEYS`). A version stored before
-  ADR-0094 amendment 03 therefore gains the numbers the next time its item changes, and an
-  unchanged one is not re-measured — the same re-run rule amendment 01 states.
+- **The ingest records a size; the worker pays for the decode (ADR-0136).** The ingest asks
+  the header for a size and writes the version; it no longer decodes. The decode — the whole
+  file, the `whole` numbers, the subject, the cut-out — is the worker's background and
+  first-edition pass, which measures what a paper still owes (ADR-0127): a picture is either
+  measured or owed, and a version is never measured twice. `MEASURED_KEYS` is the gate: a
+  payload missing any of the numbers is owed, not `skipped` for good.
 """
 
 from __future__ import annotations
@@ -75,12 +76,6 @@ MAX_READS_PER_RUN = 64
 
 #: How many of those may be in flight at once: a picture host is not a job queue.
 MAX_CONCURRENT = 4
-
-#: How many pictures one run may **decode** (a whole file, not a header). A decode is how a
-#: picture states its true size, its sharpness, its contrast, its colour and where its
-#: subject is (`core.picture_quality`), and it costs a download instead of a range request:
-#: bounded harder than the header reads, and never repeated for one address.
-MAX_QUALITY_PER_RUN = 24
 
 #: The largest file a decode will spend bytes on. A picture past this states its header size
 #: and no sharpness, and the facts record `unmeasured_reason: refused` rather than `missing`.
@@ -184,87 +179,9 @@ class HeaderBudget:
         return {"reads": self.reads, "deduped": self.deduped, "skipped": self.skipped}
 
 
-class QualityBudget:
-    """One run's allowance of whole-file decodes, with a byte ceiling and no repeats.
-
-    The header reads answer "how big is it"; this answers "what is it" — sharp, flat, which
-    colour, where the subject sits, whether the frame is drawn art, and how big the file really
-    is. It is a different cost (a download, not a range request) so it gets its own, smaller
-    allowance: `MAX_QUALITY_PER_RUN` pictures a run, one read per address, and nothing above
-    `MAX_DECODE_BYTES`.
-    """
-
-    def __init__(
-        self,
-        fetch: DecodeFetch,
-        *,
-        max_reads: int = MAX_QUALITY_PER_RUN,
-        max_bytes: int = MAX_DECODE_BYTES,
-    ) -> None:
-        self._fetch = fetch
-        self._max_reads = max(0, max_reads)
-        self._max_bytes = max(0, max_bytes)
-        self._seen: set[str] = set()
-        self.reads = 0
-        self.skipped = 0
-
-    async def fill(
-        self, payload: Mapping[str, Any], *, passes: DecodePasses | None = None
-    ) -> tuple[dict[str, Any], int]:
-        return await record_quality(payload, self._read, passes=passes)
-
-    async def _read(self, url: str) -> Decoded:
-        if url in self._seen:
-            self.skipped += 1
-            return Decoded(skipped=True)
-        if self.reads >= self._max_reads:
-            self.skipped += 1
-            return Decoded(skipped=True)
-        self._seen.add(url)
-        self.reads += 1
-        read = await self._fetch(url)
-        if read.body is not None and len(read.body) > self._max_bytes:
-            return Decoded(refused=True)
-        return read
-
-    def stats(self) -> dict[str, int]:
-        return {"decodes": self.reads, "skipped": self.skipped}
-
-
 def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     """One run's budget over the run's client: the header fetch is this module's business."""
     return HeaderBudget(_headers_from(http))
-
-
-def desk_for(http: httpx.AsyncClient) -> QualityBudget:
-    """One run's picture desk over the run's client: the decode is this module's business.
-
-    The measurements the page reads (`contrast`, `sharpness`, the file's own size) are stated
-    by a decode, and the ingest run is where a payload can get one: a stored version that was
-    never measured leaves the paper guessing whether its plate paints at all.
-    """
-    return QualityBudget(_whole_from(http))
-
-
-async def measure_changed(
-    rows: list[dict[str, Any]],
-    desk: QualityBudget,
-    passes: DecodePasses | None = None,
-) -> dict[str, int]:
-    """Measure the pictures on the rows a run is about to insert, and only those.
-
-    The same rule as `fill_changed`, for the same reason: an unchanged version's payload
-    already states what its pictures are, so a repeat costs nothing. That also bounds the
-    backfill: a version stored before the `whole` numbers existed gains them the next time its
-    item changes, and not on a run that leaves it alone (the rule amendment 01 ships under).
-    Called after the header pass: a range read fills a missing size cheaply, and the decode
-    then states the file's own size, which outranks every claim about it.
-    """
-    for row in rows:
-        payload = row.get("payload")
-        if isinstance(payload, dict):
-            row["payload"], _filled = await desk.fill(payload, passes=passes)
-    return desk.stats()
 
 
 async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
@@ -523,19 +440,6 @@ def _state_size(picture: dict[str, Any], quality: Quality, url: str) -> None:
         }
     picture["width"], picture["height"] = quality.px_w, quality.px_h
     picture["px_source"] = "decoded"
-
-
-async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:
-    """One fetched item as the pool stores it, with its pictures' real sizes recorded.
-
-    Ingest calls this and nothing else: the range request, the header and the payload copy
-    are this module's business, and a failed read leaves the item exactly as it arrived.
-    """
-    payload, _filled = await record_sizes(raw["payload"], _headers_from(http))
-    payload, _measured_count = await record_quality(
-        payload, _whole_from(http), passes=DecodePasses(SubjectBudget(), MatteBudget())
-    )
-    return {**raw, "payload": payload}
 
 
 def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:

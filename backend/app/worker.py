@@ -35,7 +35,7 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
-from app.services.picture_owed import pay_owed_for_paper
+from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
 
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
@@ -277,6 +277,7 @@ async def work_tick(
                     claim.attempt,
                     render,
                     provider_apps,
+                    telemetry=telemetry,
                 )
             else:
                 await _run_compose(
@@ -389,6 +390,7 @@ async def _run_ingest(
     attempt: int,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     from app.services.jobs import finish_job
 
@@ -416,6 +418,19 @@ async def _run_ingest(
             render,
             provider_apps,
         )
+    # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
+    # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
+    # raises for one picture, so this cannot fail the ingest.
+    if job.trigger == "schedule":
+        stage = time.monotonic()
+        await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
+        if telemetry is not None:
+            try:
+                telemetry.span(
+                    str(job.id), "pictures", round((time.monotonic() - stage) * 1000), "ok"
+                )
+            except Exception:  # telemetry must never affect the edition
+                logger.warning("performance recording failed")
     finished = await finish_job(
         session,
         job.id,
@@ -499,11 +514,12 @@ async def _run_compose(
                 on_stage=record_source_stage if telemetry is not None else None,
             )
             record("refresh", stage_started, "ok")
-        if job.trigger == "manual":
+        if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()
-            # Bounded, and the only network a normal compose does: pictures a run's allowance
-            # left unmeasured (ADR-0127).
+            # A first edition is the one compose on the reader's path with an empty pool, so it
+            # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
+            # warm from the background pass that ran a lead before it (ADR-0127).
             await pay_owed_for_paper(session, user_id=user_id, http=http)
             record("pictures", stage_started, "ok")
         stage = "compose"

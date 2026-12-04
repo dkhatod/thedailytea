@@ -162,9 +162,9 @@ def shelf_of(
                     width: max(
                         0,
                         (
-                            lambda foot, picture_foot: foot
-                            - picture_foot
-                            - rules.block_gap_px  # the packer adds this air itself
+                            lambda foot, picture_foot: (
+                                foot - picture_foot - rules.block_gap_px
+                            )  # the packer adds this air itself
                         )(*_measured(style, primitive, inner, width, cuts, findings)),
                     )
                     for width in widths

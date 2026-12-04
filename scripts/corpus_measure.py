@@ -7,9 +7,10 @@ that script, kept and generalised.
 
 What it does, and what it never does:
 
-- **The real path.** `HeaderBudget` and `QualityBudget` are made per source run, exactly as
-  `services/ingest.py:266` makes them; `record_sizes` (64 kB range read) then `record_quality` (one
-  whole-file decode) run in that order, so one picture keeps one truth (ADR-0094).
+- **The real path.** `record_sizes` (one 64 kB range read) then `record_quality` (one whole-file
+  decode) run in that order, so one picture keeps one truth (ADR-0094, ADR-0136). The decode is the
+  same whole-file read the worker's background pass spends; this tool runs it on a stored day and
+  counts the requests.
 - **`real/` is never written.** The overlay lands beside it (`measured/`, by default) with an
   `overlay` block that states the source, the requests spent, the per-item cap used and the date.
 - **A budget is a fact, not a failure.** Whatever a budget does not spend states
@@ -33,6 +34,7 @@ import json
 import sys
 import time
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -41,13 +43,37 @@ import httpx
 from app.curated.dev import measured
 from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget
 from app.services.picture_sizes import (
+    Decoded,
     HeaderBudget,
-    QualityBudget,
     _headers_from,
     _whole_from,
     record_quality,
     record_sizes,
 )
+
+
+class _Decode:
+    """A whole-file decode with this tool's read/skip counters (ADR-0136: `QualityBudget` is gone).
+
+    Keeps the dedup the budget always applied: one address costs one read in a day; a repeat states
+    `skipped` rather than re-downloading. `record_quality` takes this object directly — it *is*
+    the whole-file fetch (`_whole_from`).
+    """
+
+    def __init__(self, fetch: Callable[[str], Awaitable[Decoded]]) -> None:
+        self._fetch = fetch
+        self._seen: set[str] = set()
+        self.reads = 0
+        self.skipped = 0
+
+    async def __call__(self, url: str) -> Decoded:
+        if url in self._seen:
+            self.skipped += 1
+            return Decoded(skipped=True)
+        self._seen.add(url)
+        self.reads += 1
+        return await self._fetch(url)
+
 
 REPO = Path(__file__).resolve().parents[1]
 CORPUS = (REPO / "harness-local" / "corpus").resolve()
@@ -110,13 +136,13 @@ async def measure_day(
         for (name, plugin), batch in sorted(groups(items).items()):
             run_passes = night_passes
             headers = HeaderBudget(_headers_from(client))
-            desk = QualityBudget(_whole_from(client))
+            desk = _Decode(_whole_from(client))
             for item in batch:
                 payload, _ = await record_sizes(
                     item["payload"], headers._read, limit=pictures_per_item
                 )
                 payload, _ = await record_quality(
-                    payload, desk._read, limit=pictures_per_item, passes=run_passes
+                    payload, desk, limit=pictures_per_item, passes=run_passes
                 )
                 item["payload"] = payload
             spent_requests += headers.reads + desk.reads

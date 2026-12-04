@@ -122,5 +122,3 @@ def reason(picture: Picture, frame_width: int, frame_height_px: int) -> Reason:
         return Reason(kind="signal", code="picture.unmeasured", params=params)
     code = "picture_whole" if shape is not None and shape.whole else "picture_frame"
     return Reason(kind="layout", code=code, params=params)
-
-
