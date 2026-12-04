@@ -266,6 +266,8 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Check web form origin and worker storage
+        run: ./scripts/docker-smoke.sh
       - name: Stack logs (on failure)
         if: failure()
         run: docker compose --profile app logs || true

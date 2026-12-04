@@ -96,6 +96,10 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars \
+    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars
+ENV DERIVED_PICTURE_DIR=/var/lib/dailytea/derived-pictures
+
 USER dailytea
 
 # The container starts as the api by default. `worker` overrides this with

@@ -86,11 +86,11 @@
   database makes failures ambiguous: a migration collision or a job claimed by
   another developer's worker looks like a bug in your change. A local database
   removes the question, at no cost beyond running a container.
-- **Release:** two published images (`backend`, used for both `api` and
-  `worker`, and `web`), pushed by CI on tagged releases. A sample `compose.yaml`
-  ships with them. **The bundled Postgres is an optional profile**, so an
-  operator chooses the bundled database or any remote Postgres via
-  `DATABASE_URL`.
+- **Docker self-hosting:** `compose.yaml` builds the backend and web images,
+  runs migrations, and starts Postgres, the API, worker and web app. Follow the
+  [README](../README.md#self-host-with-docker) for the local setup. The app
+  profile currently starts its bundled Postgres even when database URLs name a
+  remote server.
 - **Migrations** run as a one-shot step before `api` and `worker` start. A
   Postgres advisory lock guards them.
 - **Postgres version:** pin the major version in CI and compose. A hosted dev

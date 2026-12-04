@@ -52,6 +52,7 @@ COPY --from=build --chown=dailytea:dailytea /app/build ./build
 # package.json is still needed: it declares "type": "module", without which
 # Node treats the ESM build output as CommonJS and the server fails to start.
 COPY --from=build --chown=dailytea:dailytea /app/package.json ./package.json
+COPY --from=build --chown=dailytea:dailytea /app/docker-server.mjs ./docker-server.mjs
 
 USER dailytea
 
@@ -63,4 +64,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 
 # exec form, so the server is PID 1 and handles SIGTERM: in-flight SSR requests
 # finish instead of being cut off, and `docker stop` is fast.
-CMD ["node", "build"]
+CMD ["node", "docker-server.mjs"]
