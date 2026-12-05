@@ -45,7 +45,7 @@ def breather(
     type_scale: TypeScale | None = None,
     drawn: set[str] | None = None,
     page_px: tuple[int, int] | None = None,
-    trim_px: tuple[int, int] | None = None,
+    trim_px: tuple[int, int, int] | None = None,
 ) -> Section | None:
     """The one page of air this edition earned, or None when it earned none.
 
@@ -117,7 +117,7 @@ def rest_item(
     type_scale: TypeScale | None,
     drawn: set[str] | None,
     page_px: tuple[int, int] | None = None,
-    trim_px: tuple[int, int] | None = None,
+    trim_px: tuple[int, int, int] | None = None,
 ) -> Item | None:
     """The rest's one block: the run's biggest unprinted still, else its own quote.
 
@@ -148,7 +148,7 @@ def rest_item(
         # The plate sits on the page's own centre line: a rest is the one page that is
         # composed about its middle, not set flush to the column it used to take.
         if bleeds(style, item_facts, page_px, trim_px):
-            return bled(style, item, item_facts, values, cuts, type_scale, trim_px)  # type: ignore[arg-type]
+            return bled(style, item, item_facts, values, cuts, type_scale, trim_px, page_px)  # type: ignore[arg-type]
         shift = ((page_px[0] if page_px else wide) - wide) // 2
         if shift > 0:
             item = replace(item, parts=tuple(replace(part, x_px=part.x_px + shift) for part in item.parts))
@@ -181,7 +181,7 @@ def bleeds(
     style: Style,
     item: ItemFacts,
     page_px: tuple[int, int] | None,
-    trim_px: tuple[int, int] | None,
+    trim_px: tuple[int, int, int] | None,
 ) -> bool:
     """Whether the still runs to the trim: it is wide enough that, edge to edge, it still stops
     inside `beat.rest_plate_bleed_share` of the page (the page negotiates; a portrait keeps its air)."""
@@ -198,7 +198,8 @@ def bled(
     values: Mapping[str, object],
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None,
-    trim_px: tuple[int, int],
+    trim_px: tuple[int, int, int],
+    page_px: tuple[int, int] | None = None,
 ) -> Item:
     """The plate drawn at the trim's width, its words kept at the measure.
 
@@ -207,7 +208,7 @@ def bled(
     one, starts at the page's left edge, and the parts under it move down by the height it
     gained. Only the picture breaks the margin; the type keeps the column the reader knows.
     """
-    trim, margin = trim_px
+    trim, margin, top = trim_px
     wide = block_item(
         style, PLATE, values, trim, cuts, item=facts, item_id=item.item_id,
         group_id=item.group_id, type_scale=type_scale,
@@ -217,15 +218,28 @@ def bled(
     if old is None or new is None:
         return item
     delta = new.height_px - old.height_px
+    total = item.height_px + delta
+    # A sheet page (`beat.sheet_sections`) prints no running head, so the plate owns the whole
+    # sheet. A plate and its words that fill the sheet (`page_fill_min`) run off the head edge;
+    # one that leaves air hangs in the middle of the sheet, a band of picture with the paper
+    # above and below it. The picture is never cropped to make the sheet full.
+    move = 0
+    if SECTION in style.beat.sheet_sections and page_px is not None:  # type: ignore[union-attr]
+        if total + top >= page_px[1] * style.beat.page_fill_min:  # type: ignore[union-attr]
+            move = -(top + old.y_px)
+            total += top + old.y_px
+        else:
+            move = max(0, (page_px[1] - total) // 2)
+            total = page_px[1]
     parts = tuple(
-        replace(new, x_px=-margin, y_px=old.y_px)
+        replace(new, x_px=-margin, y_px=old.y_px + move)
         if one is old
-        else replace(one, y_px=one.y_px + delta)
+        else replace(one, y_px=one.y_px + delta + move)
         if one.y_px > old.y_px
-        else one
+        else replace(one, y_px=one.y_px + move)
         for one in item.parts
     )
-    return replace(item, parts=parts, height_px=item.height_px + delta)
+    return replace(item, parts=parts, height_px=total)
 
 
 def plate_width(
@@ -388,10 +402,10 @@ def _page_px(state: Built) -> tuple[int, int] | None:
     return frame.content_px, frame.height_px - frame.margin_top_px - frame.margin_bottom_px
 
 
-def _trim_px(state: Built) -> tuple[int, int] | None:
-    """The frame's trim width and left margin: where a bleed starts and how far it runs."""
+def _trim_px(state: Built) -> tuple[int, int, int] | None:
+    """The frame's trim width, left and top margins: where a bleed starts and how far it runs."""
     frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
-    return None if frame is None else (frame.width_px, frame.margin_left_px)
+    return None if frame is None else (frame.width_px, frame.margin_left_px, frame.margin_top_px)
 
 
 def arc(state: Built) -> list[Section]:

@@ -710,7 +710,12 @@ def _furnished(
     section = section_name(style, plan, page) if page.role == "body" else ""
     # More and the colophon draw their own heads in their own bodies: a second running
     # head printed the page's name twice (More5's r11 self-review of the first More shot).
-    if page.role == "body" and page.section not in ("more", "colophon") and head_fits(style, frame):
+    sheets = style.beat.sheet_sections if style.beat is not None else ()
+    if (
+        page.role == "body"
+        and page.section not in ("more", "colophon", *sheets)
+        and head_fits(style, frame)
+    ):
         above = [
             one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
             for one in head(

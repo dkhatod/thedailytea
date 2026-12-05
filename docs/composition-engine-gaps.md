@@ -357,7 +357,7 @@ builds a block twice (words at the measure, picture at the trim) and swaps the p
 `x_px = -margin_left` (`write.py` adds the margin back, so the page sees x = 0). `beat.rest_plate_bleed_share`
 is the knob; 0 is the old paper. **Seam wanted.** A `Part.bleed: {left,right,foot}` the pour reads, so a
 bleed can move with the flow and not only sit on a page of its own, and a state of the bleed's reason in the
-colophon. Falsifier: `tests/test_curated_rest_plate.py`.
+colophon. Falsifiers: `tests/test_curated_rest_plate.py`, `tests/test_curated_rest_sheet.py`. `beat.sheet_sections` names the pages that are whole sheets (no running head; a plate that fills the sheet runs off the head edge, else hangs centred). Knob test for `sheet_sections = []` still owed: `compose_one` takes no style override (GAP-23).
 
 ## Deliberately not in the engine yet
 

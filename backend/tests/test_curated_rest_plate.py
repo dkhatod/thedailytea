@@ -68,8 +68,8 @@ def _with_bleed(share: float):
     )
 
 
-TRIM_A4 = (794, 74)
-TRIM_PHONE = (390, 24)
+TRIM_A4 = (794, 74, 107)
+TRIM_PHONE = (390, 22, 60)
 
 
 def test_a_wide_still_runs_to_the_trim_and_a_tall_one_keeps_its_air() -> None:
@@ -90,3 +90,4 @@ def test_the_phone_frame_bleeds_by_its_own_trim() -> None:
     """Second consumer: the phone's trim and measure decide, no number is restated."""
     assert breather.bleeds(STYLE, _still(1.0), PHONE, TRIM_PHONE)
     assert not breather.bleeds(STYLE, _still(1.0), PHONE, None)
+
