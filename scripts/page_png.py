@@ -357,6 +357,12 @@ def main(argv: list[str] | None = None) -> int:
                 " (pages this command did not shoot)"
             )
     print(f"done    {time.perf_counter() - started:.1f}s -> {out}")
+    if failures:
+        print(
+            "        a picture is not in the warm cache: "
+            f"uv run python scripts/edition_reel/reel.py warm --corpus {day.corpus_dir} "
+            f"--days {day.name}"
+        )
     return 1 if failures else 0
 
 

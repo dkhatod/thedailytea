@@ -297,6 +297,41 @@ accent, ink, chroma, clusters) of about fifteen lines each. A `scene_picture(...
 helper beside `drawn_picture` would make each a two-line fixture. Development-time
 friction, not a product defect; it does not change what the engine prints.
 
+### GAP-15 · A figure that flips its own paper had no settle — **resolved 5 Dec (DK0554)**
+
+**Symptom.** The essays second-consumer fixture raised `layout.cut.label_mismatch`: the ledger prices the
+paper, the price sets the sitting, the sitting sets the peak budget, and the budget chose a paper with a
+different read, so no fixed point existed. **Location.** `flow/compose_settle.py`, the settle loop (it only
+compared a paper with the one before it). **Seam.** A paper revisited under the same caps is a cycle: the
+paper that prints most of what the editor offered wins and the paper states `layout.settle_cycle`.
+Falsifier: `test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_so`.
+
+### GAP-16 · A band's offer depth was its naming count — **resolved 5 Dec (DK0554)**
+
+**Symptom.** 2 Dec a4 p7 ended 223 px short: the only band form whose window held the hole was refused
+`no_line_fits` while 54 stories were eligible. **Location.** `flow/page_end.py` cut the ranked pool to
+`band_max` before the band measured which stories fit its cell. **Seam.** `band_pool` (style row, 12) is the
+depth the band chooses from; `band_max` still names. Falsifiers: `tests/test_curated_band_pool.py`.
+
+### GAP-17 · A rest page's plate was sized by a column, not negotiated — **resolved 5 Dec (DK0554)**
+
+**Symptom.** 2 Dec a4 p17: a 247 px plate on a 646 px measure, 480 px empty. **Location.**
+`flow/furniture/breather.py` passed `state.column_width`. **Seam.** `beat.rest_plate_share` (style row)
+sizes the plate to the measure and the share of page height; `plate_width` is the one rule, both frames.
+
+### GAP-18 · The fixtures cannot make a hole on demand
+
+**Symptom.** The two second-consumer band tests (`test_curated_edition_shape.py`) are red: reads now fill
+their pages, so no band window opens, and `facts(minutes=, words=)` does not change how much body prints.
+**Seam.** A fixture builder that states the hole it wants (`hole_share=0.3`) by sizing the last paragraph
+from the measured page, so a band, a coda or a foot form is proved on a stated hole, not a lucky one.
+
+### GAP-19 · A cold picture cache read as a finished render — **resolved 5 Dec (DK0554)**
+
+**Symptom.** Every earlier 2 Dec review judged "NO PICTURE" frames. `page_png` already exited 1 for a
+broken frame, but the line was lost in the progress output and named no fix. **Seam.** It now prints the
+exact `reel.py warm --corpus … --days …` command when a still is missing.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.
