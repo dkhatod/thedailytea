@@ -16,7 +16,7 @@ from .columns import Item, fill_column
 from .fits import share_gaps, share_px
 from .pour_membership import _feature_printed, _rundown_row_id, own_end
 from .pour_state import _PourState, _Taken
-from .write import column_primitives
+from .write import column_primitives, outer_edges
 
 
 class _PourFill(_PourState):
@@ -100,6 +100,7 @@ class _PourFill(_PourState):
                 self.page.y,
                 width,
                 trim=(self.frame.width_px, self.frame.height_px),
+                outer=outer_edges(number, len(taken.placed)),
             )
             self.page.primitives.extend(primitives)
             deepest = max(deepest, bottom)

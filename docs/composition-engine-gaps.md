@@ -521,3 +521,15 @@ Two tests are red at the baseline (not caused by this task): the phone's anime p
 ### GAP-35 · A followed topic has no route, and a headline-only wire story cannot survive the cut — **open**
 
 Measured 5 December on a fixture night (`harness-local/corpus/real/room-wire-2026-12-02.json`: 14 Google-News-shaped stories, `topics: ["world"]`, 1–14 outlets each, no pictures, one-paragraph body). `desk_for` claims all 14 for the `world` desk (`desk.topic`), yet `plan.desks` gives `world` zero items and the `news` desk none of them: they are cut before any page (one printed, in More). `showroom.room` has no consumer (`grep showroom desks.json` is empty) and `look_for_topic` has no caller outside tests. So the room named in ADR-0134 §1.6 cannot print on any night. Two foundations are missing before the room can be judged: (1) a route that gives a followed topic's items their own pages (the desk's `stock`/`look` flags already make a dark sheet for `watching`), and (2) a way for breadth to carry a headline-only story past the cut.
+
+### GAP-36 · The beat engine decides what the page rarely receives — **partly closed**
+
+Measured on the 2 Dec night. (1) `beat.lead` is a stated reason with no consumer (`grep "beat.lead" backend/app` finds only the frame knob), so the over-lead changes nothing on the page. (2) The pool offered every still a story states (`06f24d` alone states 29) and the stream holds two image blocks of the whole night; all 12 flow decisions came back `outcome: unapplied`, because the form chose a still the stream does not hold. **Closed:** a flow slot now asks only about `landable` stills (`held_images` → `negotiate_beat(landable=)`), and a form's landing is one registry (`flow/beat/land.py`). **Open:** the lead has no landing; and the paper holds so few body pictures that a form has little to land on. That is a policy about how many of a story's stills the cut keeps, not a layout rule, and it waits for the owner.
+
+### GAP-37 · A beat row that said `enabled: false` still bid — **closed**
+
+`negotiate_beat` skipped a form only when it had no geometry, so a registered form could not be switched off in data. A row that states `enabled: false` now does not bid; `test_curated_jut.py` pins it.
+
+### GAP-38 · Real-night tests are minutes each and some pins are stale — **open**
+
+`test_curated_stories_phase2` (two tests) and `test_curated_short_entry_landings::..._legacy_remainder_rows_stack...` are red at the baseline: the last pins 17 "More" rows and the page now prints none (the More page was redesigned). A 120-test selection that touches the real night takes 15 minutes. The pure forms of these laws (fixture stills, no compose) are the fast kind; the real-night pins want a refresh by whoever owns the More page.

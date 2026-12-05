@@ -4,12 +4,13 @@ appending a row to `CHAIN`, never by editing a neighbour:
 
 1. **scene** — the picture must be a scene the page may place: no refusal stated,
    measured (the whole law, DK0471: never place what the engine cannot see);
-2. **boundary** — the seam law: a form that may not stop the reader is refused
+2. **aspect** — the form suits some proportions (`min_aspect`, `max_aspect`);
+3. **boundary** — the seam law: a form that may not stop the reader is refused
    mid-story (the preview law: the "continues" affordance is legal on the end
    page only);
-3. **uniqueness** — the still's content identity is spent in this rendition;
-4. **cap** — a full-page form would pass the edition's `leaf_cap`;
-5. **floor** — the story holds fewer unplaced stills than the form's `min_stills`.
+4. **uniqueness** — the still's content identity is spent in this rendition;
+5. **cap** — a full-page form would pass the edition's `leaf_cap`;
+6. **floor** — the story holds fewer unplaced stills than the form's `min_stills`.
 
 Each refusal is a structured reason naming its knob, so the colophon can print
 what was refused and which row did it. The scene's *quality* — how placeable it
@@ -79,6 +80,33 @@ def scene_gate(still: BeatStill) -> Reason | None:
             },
         )
     return None
+
+
+def aspect_gate(row: BeatFormRow, still: BeatStill) -> Reason | None:
+    """A form suits some proportions: a still outside the row's band offers it nothing.
+
+    The measured pixels answer (width over height). A still the engine cannot measure never
+    reaches this gate (the scene gate refuses it first), so a missing size is not a guess.
+    """
+    capacity = still.facts.capacity
+    if row.min_aspect is None and row.max_aspect is None:
+        return None
+    if not capacity.px_w or not capacity.px_h:
+        return None
+    aspect = capacity.px_w / capacity.px_h
+    low, high = row.min_aspect or 0.0, row.max_aspect or float("inf")
+    if low <= aspect <= high:
+        return None
+    return Reason(
+        kind="layout",
+        code="beat.form.aspect",
+        params={
+            "form": row.form_id,
+            "aspect": round(aspect, 3),
+            "min": row.min_aspect,
+            "max": row.max_aspect,
+        },
+    )
 
 
 def boundary_gate(row: BeatFormRow, *, ends_page: bool) -> Reason | None:
@@ -195,6 +223,10 @@ def _scene(row: BeatFormRow, still: BeatStill, context: GateContext) -> Reason |
     return scene_gate(still)
 
 
+def _aspect(row: BeatFormRow, still: BeatStill, context: GateContext) -> Reason | None:
+    return aspect_gate(row, still)
+
+
 def _boundary(row: BeatFormRow, still: BeatStill, context: GateContext) -> Reason | None:
     return boundary_gate(row, ends_page=context.ends_page)
 
@@ -224,6 +256,7 @@ def _room(row: BeatFormRow, still: BeatStill, context: GateContext) -> Reason | 
 #: The chain, in the law's order. A new gate appends a row; nothing else moves.
 CHAIN: tuple[Callable[[BeatFormRow, BeatStill, GateContext], Reason | None], ...] = (
     _scene,
+    _aspect,
     _boundary,
     _uniqueness,
     _cap,

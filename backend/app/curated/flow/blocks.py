@@ -187,7 +187,7 @@ CellScope = Callable[
 
 
 #: The four trim edges a part may claim (page head, foot, left and right).
-BleedEdge = Literal["head", "foot", "left", "right"]
+BleedEdge = Literal["head", "foot", "left", "right", "outer"]
 
 
 @dataclass(frozen=True)
@@ -250,7 +250,8 @@ class Part:
     """The trim edges this part's box runs out to (`write.claim_bleed`): the named edge moves to
     the page's edge and the opposite edge stays where the block measured it. Style data and
     forms state it; the pour and the page writer do the geometry, so no builder restates a
-    margin."""
+    margin. `outer` is the edge of the page the part's column stands against: the writer resolves
+    it per column (a jut leaves its column by the margin beside it)."""
     grow_to_px: int | None = None
     """The widest this picture may be drawn (§7.5 step 2, §5a): a head's picture grows into
     the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""

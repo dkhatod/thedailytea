@@ -58,6 +58,7 @@ def negotiate_beat(
     slot: str = "head",
     spent_full_page: int = 0,
     room_share: float = 1.0,
+    landable: frozenset[tuple[str, int]] | None = None,
 ) -> BeatDecision | None:
     """Run the five steps for one story; `None` when nothing fits.
 
@@ -66,9 +67,16 @@ def negotiate_beat(
     material offers; the rival never bids for another's room). `salience` is
     the story's rank in [0, 1] — the caller's number (GAP-12). `room_share` is
     the frame's remaining budget share in [0, 1]; a form that cannot fit the
-    remaining room is refused, never the material by force.
+    remaining room is refused, never the material by force. `landable` is the `(story, block)`
+    pairs the stream holds, when the caller states them: a still outside it cannot land, so it
+    is not offered.
     """
-    story_stills = [offer for offer in pool.offers if offer.item_id == item_id]
+    story_stills = [
+        offer
+        for offer in pool.offers
+        if offer.item_id == item_id
+        and (landable is None or (offer.item_id, offer.block_index) in landable)
+    ]
     if not story_stills:
         return None
 
@@ -84,8 +92,8 @@ def negotiate_beat(
     )
 
     for row in beat.forms:
-        if row.slot != slot:
-            continue
+        if row.slot != slot or not row.enabled:
+            continue  # a row that states `enabled: false` does not bid, whatever geometry exists
         for still in story_stills:
             refusal = gates(row, still, context)
             if refusal is not None:
@@ -174,6 +182,8 @@ def _ink(row: BeatFormRow, still: BeatStill, frame: Frame) -> float:
     """
     if consumes_page(row.form_id, row, still, frame):
         return 1.0
+    if row.ink is not None:
+        return row.ink
     if row.form_id == "lead":
         return frame.get("lead_picture_share", 0.5)
     if row.form_id == "leaf_room":

@@ -67,6 +67,14 @@ class BeatFormRow(CuratedModel):
     #: The scene's weight in the price, in [0, 1]. The scene can only hold a
     #: still back, never lift one: `price <= salience` holds by construction.
     w_scene: float = Field(default=1.0, ge=0.0, le=1.0)
+    #: The form's room cost in [0, 1], priced against the frame's remaining room. `None` states
+    #: none and the form takes the price the core knows for its id (the lead's share, the
+    #: leaf's reserved room): a new form states its own cost here, in data.
+    ink: float | None = Field(default=None, ge=0.0, le=1.0)
+    #: The picture proportions (width over height) the form suits. A still outside them is
+    #: refused by the `aspect` gate, so a wide scene and a tall one each find their own form.
+    min_aspect: float | None = Field(default=None, gt=0.0)
+    max_aspect: float | None = Field(default=None, gt=0.0)
     #: The geometry has landed and the form may be selected. A row that states
     #: `enabled: true` for a form no geometry draws refuses to load.
     enabled: bool = False

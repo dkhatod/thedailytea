@@ -32,13 +32,21 @@ _NO_ITEM = _NoItem()
 
 
 def column_primitives(
-    placed: Sequence[Item], x_px: int, top_px: int, w_px: int, *, trim: Trim | None = None
+    placed: Sequence[Item],
+    x_px: int,
+    top_px: int,
+    w_px: int,
+    *,
+    trim: Trim | None = None,
+    outer: Sequence[str] = (),
 ) -> tuple[list[Primitive], int]:
     """One column's primitives, and the deepest y they reach.
 
     Consecutive lines of one paragraph become one primitive: a run of lines is the unit
     that stacks at `y_px + i * line_px` (interface item 5). An item with parts (a heading,
     a quote, a card) writes one primitive per part, at the offsets its glue and heights set.
+    `outer` names the trim edges this column stands against: a part that claims the `outer` edge
+    runs out to them (a jut leaves the column by the margin that is its own).
     """
     primitives: list[Primitive] = []
     y = top_px
@@ -56,7 +64,7 @@ def column_primitives(
         if item.kind == "gap":
             y += item.height_px
             continue
-        written, _ = item_primitives(item, x_px, y, w_px, trim=trim)
+        written, _ = item_primitives(item, x_px, y, w_px, trim=trim, outer=outer)
         primitives.extend(written)
         y += item.height_px
     return primitives, y
@@ -70,6 +78,7 @@ def parts_primitives(
     *,
     item: Item | _NoItem = _NO_ITEM,
     trim: Trim | None = None,
+    outer: Sequence[str] = (),
 ) -> tuple[list[Primitive], int]:
     """A block's parts as primitives, at the places the block measured them.
 
@@ -78,27 +87,40 @@ def parts_primitives(
     page cannot disagree with the height the block was measured at. It returns the
     primitives and the deepest y they reach.
     """
-    out = [_claimed(part, item, x_px, top_px, w_px, trim) for part in parts]
+    out = [_claimed(part, item, x_px, top_px, w_px, trim, outer) for part in parts]
     deepest = max((part.y_px + part.height_px for part in parts), default=0)
     return out, top_px + deepest
 
 
 def _claimed(
-    part: Part, item: Item | _NoItem, x_px: int, top_px: int, w_px: int, trim: Trim | None
+    part: Part,
+    item: Item | _NoItem,
+    x_px: int,
+    top_px: int,
+    w_px: int,
+    trim: Trim | None,
+    outer: Sequence[str] = (),
 ) -> Primitive:
     """One part's primitive, its box run out to the trim edges the part claims."""
     x, y, w = x_px + part.x_px, top_px + part.y_px, part.w_px or w_px
     if not part.bleed:
         return _part_primitive(part, item, x, y, w)
-    x, y, w, h = claim_bleed((x, y, w, part.height_px), part.bleed, trim)
+    edges = [edge for one in part.bleed for edge in (outer if one == "outer" else (one,))]
+    x, y, w, h = claim_bleed((x, y, w, part.height_px), edges, trim)
     return _part_primitive(replace(part, w_px=w, height_px=h), item, x, y, w)
 
 
 def item_primitives(
-    item: Item, x_px: int, top_px: int, w_px: int, *, trim: Trim | None = None
+    item: Item,
+    x_px: int,
+    top_px: int,
+    w_px: int,
+    *,
+    trim: Trim | None = None,
+    outer: Sequence[str] = (),
 ) -> tuple[list[Primitive], int]:
     """An unbreakable item's parts as primitives, named the way the plan names it."""
-    out, depth = parts_primitives(item.parts, x_px, top_px, w_px, item=item, trim=trim)
+    out, depth = parts_primitives(item.parts, x_px, top_px, w_px, item=item, trim=trim, outer=outer)
     if out:
         # The block is named once, on the part that starts it (contract, `BlockRef`), and so
         # is the note it prints: a note's run is one note, however many parts it takes.
@@ -139,6 +161,18 @@ def claim_bleed(
     if "foot" in edges:
         foot = height
     return x, y, right - x, foot - y
+
+
+def outer_edges(number: int, count: int) -> tuple[str, ...]:
+    """The trim edges column `number` (1-based) of `count` stands against.
+
+    The first column stands against the left edge and the last against the right, so a lone
+    column (the phone) stands against both. A middle column stands against neither, and a part
+    claiming `outer` there stays in its column: the margin it would leave by is not its own.
+    """
+    return tuple(
+        edge for edge, stands in (("left", number == 1), ("right", number == count)) if stands
+    )
 
 
 def _pixel(value: float) -> int:

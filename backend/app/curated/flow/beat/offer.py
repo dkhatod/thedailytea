@@ -26,9 +26,9 @@ from app.curated.typeset import Cut
 
 from ..pieces import src_key
 from ..section_types import Section
+from .land import land
 from .negotiate import negotiate_beat
 from .pool import BeatPool, BeatStill
-from .stream import apply_leaf
 
 
 def salience_of(plan: EditorialPlan, item_id: str) -> float:
@@ -101,6 +101,22 @@ def picture_height_of(sections: Sequence[Section], story: str, block_index: int)
                 if heights:
                     return max(heights)
     return None
+
+
+def held_images(sections: Sequence[Section]) -> frozenset[tuple[str, int]]:
+    """The image blocks the stream holds, as `(story, block)`: the only stills a flow slot can land.
+
+    The pool offers every still a story states, and the cut keeps few of them. A form chosen for a
+    still the stream does not hold lands nowhere (`outcome: unapplied`) while a still it does hold
+    goes unoffered, so the flow question asks about printable material only.
+    """
+    return frozenset(
+        (item.item_id, item.block_index)
+        for section in sections
+        if section.pages is None and not section.groups
+        for item in section.items
+        if item.block_kind == "image" and item.item_id and item.block_index is not None
+    )
 
 
 def offer_beats(
@@ -181,21 +197,19 @@ def offer_beats(
             ends_page=True,
             slot="flow",
             spent_full_page=spent_full_page,
+            landable=held_images(beat_sections if beat_sections is not None else sections),
         )
         if leaf is None:
             continue
         slot_kind = leaf.geometry.params["slot_kind"]
-        applied = apply_leaf(
+        applied = land(
+            leaf,
             beat_sections if beat_sections is not None else sections,
             facts,
             style,
             cuts,
-            story,
-            leaf.still.block_index,
             int(frame["content_px"]),
-            slot_kind=slot_kind,
-            type_scale=type_scale,
-            stock_ground=leaf.geometry.params.get("room") if slot_kind == "dedicated" else None,
+            type_scale,
         )
         if applied is None:
             reasons.append(

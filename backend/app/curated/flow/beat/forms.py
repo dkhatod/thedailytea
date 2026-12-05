@@ -170,6 +170,20 @@ def _leaf_room_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> Bea
     return BeatGeometry(form_id="leaf_room", params=params)
 
 
+def _jut_geometry(still: BeatStill, row: BeatFormRow, frame: Frame) -> BeatGeometry:
+    """The jut: the picture keeps its column and leaves it by the margin beside it.
+
+    It adds no room to the story (the picture is the one the author placed, at its own
+    height); it only claims the page edge its column stands against (`Part.bleed = outer`,
+    resolved per column by the writer). The geometry states the margin it takes so the
+    colophon can print the measurement beside the decision.
+    """
+    return BeatGeometry(
+        form_id="jut",
+        params={"slot_kind": "jut", "bleed": "outer", "margin_px": frame.get("margin_px", 0)},
+    )
+
+
 def page_fill_of(still: BeatStill, frame: Frame) -> float:
     """The still's measured fill of the page it would take, in [0, ~]: its height at
     the content width, over the content height. The one number the fit compares
@@ -224,6 +238,7 @@ GEOMETRY: dict[str, GeometryFn] = {
     "lead": _lead_geometry,
     "leaf_room": _leaf_room_geometry,
     "dark_room": _dark_room_geometry,
+    "jut": _jut_geometry,
 }
 
 

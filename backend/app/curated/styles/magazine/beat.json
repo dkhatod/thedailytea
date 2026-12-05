@@ -65,8 +65,11 @@
         "min_stills": 1,
         "may_mid_story": true,
         "w_scene": 1.0,
-        "enabled": false,
-        "slot": "flow"
+        "enabled": true,
+        "slot": "flow",
+        "ink": 0.2,
+        "min_aspect": 0.85,
+        "max_aspect": 1.4
       },
       {
         "form_id": "step",
