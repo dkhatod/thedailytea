@@ -3150,21 +3150,6 @@
      "type": "stack",
      "children": [
       {
-       "type": "text",
-       "style": "label",
-       "text": "{air}",
-       "tone": "accent"
-      },
-      {
-       "type": "rule",
-       "glue": {
-        "min_px": 14,
-        "ideal_px": 14,
-        "max_px": 14
-       },
-       "tone": "head"
-      },
-      {
        "type": "picture",
        "tone": "ink",
        "glue": {
@@ -3204,21 +3189,6 @@
     {
      "type": "stack",
      "children": [
-      {
-       "type": "text",
-       "style": "label",
-       "text": "{air}",
-       "tone": "accent"
-      },
-      {
-       "type": "rule",
-       "glue": {
-        "min_px": 14,
-        "ideal_px": 14,
-        "max_px": 14
-       },
-       "tone": "head"
-      },
       {
        "type": "text",
        "style": "breather-quote",
