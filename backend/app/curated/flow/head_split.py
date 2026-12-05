@@ -93,4 +93,8 @@ def _item_spans(parts: Sequence[Part], page_room: int) -> list[tuple[int, int]]:
             max(bottom, part.y_px + part.height_px),
             count + 1,
         )
-    return [(top, bottom) for top, bottom, count in boxes.values() if count > 1 and bottom - top <= page_room]
+    return [
+        (top, bottom)
+        for top, bottom, count in boxes.values()
+        if count > 1 and bottom - top <= page_room
+    ]
