@@ -279,12 +279,22 @@ class _PourSection(_PourState):
         days = rows = 0
         for day in offers.days:
             room = self.bottom - self.page.y - reserve
-            taken = self._level(day, 0, room) if room >= self.style.tokens.spacing_px[1] else None
-            if taken is None or taken.end < len(day):
+            if room < self.style.tokens.spacing_px[1]:
                 break
+            taken = self._level(day, 0, room)
+            cut = taken is None
+            if taken is None:
+                # The day does not fit whole. The paper may cut it at the foot
+                # (`listing.reach.partial`): its head and the rows that fit print, the rest stays
+                # in More. The cut must land on a row, never on the head alone.
+                taken = self._take(day, 0, room) if self._reach_cuts() else None
+                if taken is None or not taken.end or not day[taken.end - 1].item_id:
+                    break
             self._write(taken)
             days += 1
-            rows += len({item.item_id for item in day if item.item_id})
+            rows += len({item.item_id for item in day[: taken.end] if item.item_id})
+            if cut:
+                break
         if not days:
             return
         params = {
@@ -296,6 +306,10 @@ class _PourSection(_PourState):
         }
         self.page.fit.append({"step": 5, "code": "layout.listing_reached", "params": params})
         self.reached.append(Reason(kind="layout", code="layout.listing_reached", params=params))
+
+    def _reach_cuts(self) -> bool:
+        """Whether a reaching listing may cut its last day at the foot (a style row)."""
+        return self.style.labels.get("listing.reach.partial", "no") == "yes"
 
     # --- the rundown's rows, before and during the pour -----------------------------
     def _material(self, section: Section) -> tuple[list[Item], list[Part]]:

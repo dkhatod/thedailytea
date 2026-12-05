@@ -191,6 +191,7 @@
   "suite.sub.brief_lines.over": "4",
   "suite.sub.brief_lines.phone": "2",
   "suite.lead.brief_lines.phone": "5",
+  "listing.reach.partial": "yes",
   "suite.sub.block.phone": "suite-story-sub-phone",
   "credit.submitter_prefix": "src-",
   "form.kicker.reading_featured": "News",

@@ -509,3 +509,11 @@ A plate that bleeds off the foot hides the folio's section word, and `clear_foli
 ### GAP-38 · Stale pins in `test_curated_form_renderer` — **open**
 
 Two tests are red at the baseline (not caused by this task): the phone's anime poster no longer fills its numeral from `entry.picture`, and a thirteen-show day prints 2 titles where the test expects 13. Either the engine changed on purpose and the pins are stale, or the form regressed. It needs the anime form's owner.
+
+### GAP-33 · A block's picture size is pixels, not a share of its cell — **open**
+
+`suite-story-sub-phone` capped its picture at 120 px, so the phone's third story printed a 119×67 thumbnail and spilled alone onto a page (549 px of foot). The fix was a different block (a row), which is data, but every cell block states its picture in px. A picture that asks for a share of the cell it sits in would have made the cap follow the frame, and the same block would serve a4 and phone.
+
+### GAP-34 · A reaching listing cut only at whole days — **closed**
+
+`_level` returns nothing unless a day fits whole, so a listing's last day left a hole the size of that day (phone p31: 255 px). `listing.reach.partial` lets the pour cut the last day at the foot, on a row, with its head. The cut is a style row; knob test in `test_curated_listing_reach.py`.

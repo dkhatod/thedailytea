@@ -110,3 +110,18 @@ def test_a_plate_that_stops_above_the_foot_leaves_the_folio_alone() -> None:
     kept = clear_folios_under_plates(PagePlan.model_construct(pages=[page]), frame).pages[0]
     assert len([one for one in kept.primitives if one.role == "folio"]) == 2
     assert not kept.fit
+
+
+def test_a_phone_cast_story_is_a_row_not_a_thumbnail_stack() -> None:
+    """The phone's second and third stories sit picture beside words (`suite.sub.block.phone`).
+
+    A stacked thumbnail left a third story alone on a page: 549 px of foot on 2 Dec p28. A row
+    keeps the picture readable and the suite on one page. The block is data: a designer can
+    name another block and the paper changes.
+    """
+    style = load_style()
+    block = style.blocks[style.labels["suite.sub.block.phone"]]
+    (row,) = block.primitives
+    assert row.type == "row"
+    kinds = [child.type for child in row.children]
+    assert kinds == ["picture", "stack"]

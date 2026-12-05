@@ -146,7 +146,9 @@ def test_a_second_listing_desk_reaches_on_data_alone() -> None:
     style = base.model_copy(
         update={"formats": {**base.formats, "calendar": calendar}, "desks": desks}
     )
-    today = [_event(f"g{n}", day=DAY, hour=18 + n, source="gigs", title=f"Gig {n}") for n in range(3)]
+    today = [
+        _event(f"g{n}", day=DAY, hour=18 + n, source="gigs", title=f"Gig {n}") for n in range(3)
+    ]
     later = [
         _event(f"y{n:02d}", day=DAY + timedelta(days=4 + n), source="gigs", title=f"Next {n:02d}")
         for n in range(12)
@@ -163,3 +165,33 @@ def test_a_second_listing_desk_reaches_on_data_alone() -> None:
     assert [one.params["desk"] for one in stated] == ["gigs"]
     assert stated[0].params["window_days"] == 3
     assert stated[0].params["reach_days"] == 20
+
+
+def test_a_reaching_listing_may_cut_its_last_day_at_the_foot() -> None:
+    """`listing.reach.partial`: a day's head and the rows that fit, not a hole the size of a day.
+
+    The 2 December phone listing ended with 255 px of air because the next day did not fit whole.
+    With the row on, the pour prints that day's first rows (still in time order, still no new
+    page); with it off, it is the whole-days paper of before.
+    """
+    style = load_style()
+    today = [_event(f"d{n}", day=DAY, hour=18 + n, title=f"Show {n}") for n in range(3)]
+    later = [
+        _event(f"y{d}{n}", day=DAY + timedelta(days=8 + d), hour=10 + n, title=f"Later {d}{n}")
+        for d in range(6)
+        for n in range(3)
+    ]
+    offered = [event.item_id for event in later]
+
+    def printed_in(partial: str) -> list[str]:
+        one = style.model_copy(
+            update={"labels": {**style.labels, "listing.reach.partial": partial}}
+        )
+        plan, pool = _paper(one, *today, *later)
+        paper = book.compose(style=one, plan=plan, facts=pool, cuts=cuts_for(one))
+        return [item for item in offered if item in _printed(paper)]
+
+    whole, cut = printed_in("no"), printed_in("yes")
+    assert whole == offered[: len(whole)] and cut == offered[: len(cut)], "time order, no gaps"
+    assert len(cut) > len(whole), (len(whole), len(cut))
+    assert len(whole) % 3 == 0, "off: only whole days"
