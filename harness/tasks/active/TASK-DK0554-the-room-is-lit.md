@@ -107,6 +107,8 @@ dependencies, no migrations.
 - 2026-12-05: owner rejected the 3 December room (periwinkle accent, dark card on light paper, noise
   ground, flat hierarchy). Three forks closed with the recommended option. Task framed.
 
+- 2026-12-05 (Steep continuation, baseline): real consumer = `uv run python scripts/page_png.py --day 2026-12-02 --pages ... --frames a4 --out /tmp/dk0554-before` (engine 6cd69b14, real reader). The beat engine fires on the real night (`beat.lead` x3, `layout.immersive_beat` leaf_room x2) but the paper still reads as conventional news pages. Measured holes (slack px of 1123): p7 223 (story tail, 41 % hole: every `page_end.band_form` refused, stated as `layout.reading_air` fill .516 vs .75, never repaired), p16 411 (Local list), p19 329 (YouTube, 2 pictures missing from the warm cache), p25 504 (colophon). Demo fixture: p4 362 px after a complete story (no end mark so `fill_last_page` never runs; `_filler` skips pages that print a body). Cause candidates for p7: the `_fill_settled` ladder refused every later ending (`_fill_kept`: keeps_pages / patience / cap), unproved.
+- 2026-12-05 (hole census, 2 Dec night, a4): owner chose the all-holes sweep. Three classes. (1) Story tail, p7: cut story, editor window ends block 19 (1.75 of 3 min); `layout.reading_air` fill .516 < .75 stated, not repaired; all `page_end.band_form` refused (no_window/no_line_fits). (2) Listing, p16 (411 px): Local agenda prints a fixed 7-day window (`formats.agenda.listing_days`, `editor/desk_listing.py`): `desk.listing` printed 15 of claimed 60 while 43 later events wait in More; the window is chosen by the editor before the page room is known. (3) Colophon tail p25 (504 px): end-of-book records page. p17 'A rest in Local' showed an empty NO PICTURE box only because the warm cache lacked the picture (not an engine defect).
 ## Recall
 ### 2026-12-05T03:08:57+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 
@@ -188,3 +190,12 @@ realized by the engine.
 - [ ] Re-run the same negotiation at phone width; render the strip.
 - [ ] Write the longer Harlan Avenue body.
 - [ ] Render the sheet at 100%, check every north-star line, fix, re-render.
+
+## Continuation — The Steep
+- **Scope:** Continue this task in the current checkout. Finish the negotiated picture family, phone frame, seam-aware judging, and real-corpus replay. Fix foundation gaps first when they prevent the north-star result.
+- **Reading:** The later `CURATION.md` and north-star decisions supersede the older TODO where they conflict. The owner confirmed that the rejected margin ghost stays rejected. The wash is the atmospheric treatment.
+- **Material:** Curate a real, scene-rich pool, but also replay ordinary material so selection cannot depend on a hand-picked showcase. Preserve source and picture rights and do not invent scene facts.
+- **Art bar:** Judge the real reader at 100% beside a world-class reference. Self-review and re-render. The owner makes the final PRINT decision. A passing test alone is not an art verdict.
+- **Evidence:** First reproduce visible gaps in the real consumer. Test the failing seam and valid neighboring cases. Prove each new style mechanism with a data-only knob test and a second consumer, and explain each choice with a structured reason. Compare A4 and phone with before/after corpus renders.
+- **Order:** Inspect current implementation and render; reproduce and repair gaps and other blocking foundations; complete measured forms and negotiation; teach the judge to evaluate spreads and seams; render and review both frames; run targeted tests only. The owner explicitly requested no gates.
+- **Baseline:** At `6cd69b14`, `uv run pytest backend/tests/test_immersive_beat.py backend/tests/test_immersive_plate.py -q` passed 33 tests. The commit reports the two-column bottom-gap path unfinished. This does not establish visual or real-consumer success.
