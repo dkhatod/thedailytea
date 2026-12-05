@@ -186,6 +186,10 @@ CellScope = Callable[
 ]
 
 
+#: The four trim edges a part may claim (page head, foot, left and right).
+BleedEdge = Literal["head", "foot", "left", "right"]
+
+
 @dataclass(frozen=True)
 class Part:
     """One measured part of a block, where it sits in the block, and the space above it."""
@@ -242,6 +246,11 @@ class Part:
     glyphs: tuple[Reason, ...] = ()
     """Characters this part had to substitute, one reason each: the edition merges them into
     one `typeset.glyph_missing` reason with every codepoint and its count."""
+    bleed: tuple[BleedEdge, ...] = ()
+    """The trim edges this part's box runs out to (`write.claim_bleed`): the named edge moves to
+    the page's edge and the opposite edge stays where the block measured it. Style data and
+    forms state it; the pour and the page writer do the geometry, so no builder restates a
+    margin."""
     grow_to_px: int | None = None
     """The widest this picture may be drawn (§7.5 step 2, §5a): a head's picture grows into
     the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""

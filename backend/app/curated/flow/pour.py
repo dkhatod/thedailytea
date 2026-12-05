@@ -765,7 +765,9 @@ class _Pour:
             column, shared = share_gaps(column, room_px, share_px(self.style), number)
             if shared is not None:
                 self.page.fit.append(shared)
-            primitives, bottom = column_primitives(list(column), x, self.page.y, width)
+            primitives, bottom = column_primitives(
+                list(column), x, self.page.y, width, trim=(self.frame.width_px, self.frame.height_px)
+            )
             self.page.primitives.extend(primitives)
             deepest = max(deepest, bottom)
             self._collect(column)

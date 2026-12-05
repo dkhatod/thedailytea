@@ -8,6 +8,7 @@ tone, the cut and the group the plan names them by (interface item 5).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import Primitive
@@ -31,7 +32,7 @@ _NO_ITEM = _NoItem()
 
 
 def column_primitives(
-    placed: Sequence[Item], x_px: int, top_px: int, w_px: int
+    placed: Sequence[Item], x_px: int, top_px: int, w_px: int, *, trim: Trim | None = None
 ) -> tuple[list[Primitive], int]:
     """One column's primitives, and the deepest y they reach.
 
@@ -55,7 +56,7 @@ def column_primitives(
         if item.kind == "gap":
             y += item.height_px
             continue
-        written, _ = item_primitives(item, x_px, y, w_px)
+        written, _ = item_primitives(item, x_px, y, w_px, trim=trim)
         primitives.extend(written)
         y += item.height_px
     return primitives, y
@@ -68,6 +69,7 @@ def parts_primitives(
     w_px: int,
     *,
     item: Item | _NoItem = _NO_ITEM,
+    trim: Trim | None = None,
 ) -> tuple[list[Primitive], int]:
     """A block's parts as primitives, at the places the block measured them.
 
@@ -76,17 +78,27 @@ def parts_primitives(
     page cannot disagree with the height the block was measured at. It returns the
     primitives and the deepest y they reach.
     """
-    out = [
-        _part_primitive(part, item, x_px + part.x_px, top_px + part.y_px, part.w_px or w_px)
-        for part in parts
-    ]
+    out = [_claimed(part, item, x_px, top_px, w_px, trim) for part in parts]
     deepest = max((part.y_px + part.height_px for part in parts), default=0)
     return out, top_px + deepest
 
 
-def item_primitives(item: Item, x_px: int, top_px: int, w_px: int) -> tuple[list[Primitive], int]:
+def _claimed(
+    part: Part, item: Item | _NoItem, x_px: int, top_px: int, w_px: int, trim: Trim | None
+) -> Primitive:
+    """One part's primitive, its box run out to the trim edges the part claims."""
+    x, y, w = x_px + part.x_px, top_px + part.y_px, part.w_px or w_px
+    if not part.bleed:
+        return _part_primitive(part, item, x, y, w)
+    x, y, w, h = claim_bleed((x, y, w, part.height_px), part.bleed, trim)
+    return _part_primitive(replace(part, height_px=h), item, x, y, w)
+
+
+def item_primitives(
+    item: Item, x_px: int, top_px: int, w_px: int, *, trim: Trim | None = None
+) -> tuple[list[Primitive], int]:
     """An unbreakable item's parts as primitives, named the way the plan names it."""
-    out, depth = parts_primitives(item.parts, x_px, top_px, w_px, item=item)
+    out, depth = parts_primitives(item.parts, x_px, top_px, w_px, item=item, trim=trim)
     if out:
         # The block is named once, on the part that starts it (contract, `BlockRef`), and so
         # is the note it prints: a note's run is one note, however many parts it takes.
@@ -96,6 +108,37 @@ def item_primitives(item: Item, x_px: int, top_px: int, w_px: int) -> tuple[list
         for index in range(1, len(out)):
             out[index] = out[index].model_copy(update={"note_n": None})
     return out, depth
+
+
+#: The page's trim: its width and height in px, where a bleed runs to.
+Trim = tuple[int, int]
+
+
+def claim_bleed(
+    box: tuple[int, int, int, int], edges: Sequence[str], trim: Trim | None
+) -> tuple[int, int, int, int]:
+    """Run a box `(x, y, w, h)` out to the trim edges it claims; the opposite edges stay put.
+
+    The one place a bleed's geometry lives (GAP-22). `left` and `head` move the box's near edge
+    to 0, `right` and `foot` move its far edge to the trim: a part claiming `left` and `right`
+    spans the page whatever width its block measured. No claim, or no trim, is the box as
+    measured, so every page that states no bleed prints exactly as before. The picture's shot
+    is fitted to the box this returns, so a claim can never amputate a measured subject.
+    """
+    if not edges or trim is None:
+        return box
+    width, height = trim
+    x, y, w, h = box
+    right, foot = x + w, y + h
+    if "left" in edges:
+        x = 0
+    if "right" in edges:
+        right = width
+    if "head" in edges:
+        y = 0
+    if "foot" in edges:
+        foot = height
+    return x, y, right - x, foot - y
 
 
 def _pixel(value: float) -> int:

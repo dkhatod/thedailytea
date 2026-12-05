@@ -349,15 +349,24 @@ pool before any was taken. **Seam.** The later hole chooses again from what the 
 (`band_for(..., avoid=taken)`), and `EditionShape.band_ration` states the ration at the print frame's
 density. Falsifiers: `tests/test_curated_band_pool.py`.
 
-### GAP-22 · The pour knows only the content box; a bleed is a post-measure move — **open (DK0554)**
+### GAP-22 · The pour knew only the content box; a bleed was a post-measure hack — **resolved 5 Dec (DK0554)**
 
-**Symptom.** The mock's foot-bleed, jut and step break the margin; every pour measure
-(`Item.parts`, `columns`) assumes x in [0, content_px]. **Workaround that landed.** `breather.bled`
-builds a block twice (words at the measure, picture at the trim) and swaps the picture part to
-`x_px = -margin_left` (`write.py` adds the margin back, so the page sees x = 0). `beat.rest_plate_bleed_share`
-is the knob; 0 is the old paper. **Seam wanted.** A `Part.bleed: {left,right,foot}` the pour reads, so a
-bleed can move with the flow and not only sit on a page of its own, and a state of the bleed's reason in the
-colophon. Falsifiers: `tests/test_curated_rest_plate.py`, `tests/test_curated_rest_sheet.py`. `beat.sheet_sections` names the pages that are whole sheets (no running head; a plate that fills the sheet runs off the head edge, else hangs centred). Knob test for `sheet_sections = []` still owed: `compose_one` takes no style override (GAP-23).
+**Symptom.** The mock's foot-bleed, jut and step break the margin; every measure assumed x in
+[0, content_px], so the rest plate swapped its picture part to a negative `x_px`. **Seam.**
+`Part.bleed` (`head|foot|left|right`) is a claim on trim edges; `write.claim_bleed` is the one function
+that turns it into a box (the named edge moves to the trim, the opposite edge stays); the pour passes
+the frame's trim. No claim is the box as measured. **Lesson.** A picture keeps its own rectangle
+(`shot_fit`), so a taller box only letterboxes it: the sides can be claimed, but a vertical lift of a picture
+is the block's (`breather.bled`). Falsifiers: `tests/test_curated_bleed_claim.py` (every edge, a second
+consumer, the phone's trim), `tests/test_curated_rest_plate.py`, `tests/test_curated_rest_sheet.py`.
+`beat.sheet_sections` names the pages that are whole sheets. Knob test for `sheet_sections = []` still owed
+(GAP-23: `compose_one` takes no style override).
+
+### GAP-24 · A bleed has no mark the reader can read — **open**
+
+`Primitive.form.bleed` exists only inside `FormMarks`, which needs a route and a form id, so a flow-made bleed
+cannot drop the picture's one-pixel hairline at the trim. **Seam wanted:** a `Primitive.bleed` edge list on the
+plan (OpenAPI regenerated) that the reader reads to drop the hairline on the claimed edges.
 
 ## Deliberately not in the engine yet
 

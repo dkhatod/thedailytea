@@ -21,6 +21,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from ..blocks import BleedEdge
 from ..columns import Item
 from ..exhibit import src_key
 from ..pieces import block_item, item_words, picture_aspect
@@ -208,7 +209,7 @@ def bled(
     one, starts at the page's left edge, and the parts under it move down by the height it
     gained. Only the picture breaks the margin; the type keeps the column the reader knows.
     """
-    trim, margin, top = trim_px
+    trim, _, top = trim_px
     wide = block_item(
         style, PLATE, values, trim, cuts, item=facts, item_id=item.item_id,
         group_id=item.group_id, type_scale=type_scale,
@@ -220,19 +221,21 @@ def bled(
     delta = new.height_px - old.height_px
     total = item.height_px + delta
     # A sheet page (`beat.sheet_sections`) prints no running head, so the plate owns the whole
-    # sheet. A plate and its words that fill the sheet (`page_fill_min`) run off the head edge;
+    # sheet. A plate and its words that fill the sheet (`page_fill_min`) lift to the head edge;
     # one that leaves air hangs in the middle of the sheet, a band of picture with the paper
-    # above and below it. The picture is never cropped to make the sheet full.
+    # above and below it. The sides are claimed (`write.claim_bleed`); the lift is the block's,
+    # because a picture keeps its own rectangle (`shot_fit`): a taller box would only letterbox it.
+    edges: tuple[BleedEdge, ...] = ("left", "right")
     move = 0
     if SECTION in style.beat.sheet_sections and page_px is not None:  # type: ignore[union-attr]
         if total + top >= page_px[1] * style.beat.page_fill_min:  # type: ignore[union-attr]
             move = -(top + old.y_px)
-            total += top + old.y_px
+            total += move
         else:
             move = max(0, (page_px[1] - total) // 2)
             total = page_px[1]
     parts = tuple(
-        replace(new, x_px=-margin, y_px=old.y_px + move)
+        replace(new, x_px=0, y_px=old.y_px + move, bleed=edges)
         if one is old
         else replace(one, y_px=one.y_px + delta + move)
         if one.y_px > old.y_px
