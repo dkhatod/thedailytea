@@ -368,17 +368,29 @@ consumer, the phone's trim), `tests/test_curated_rest_plate.py`, `tests/test_cur
 cannot drop the picture's one-pixel hairline at the trim. **Seam wanted:** a `Primitive.bleed` edge list on the
 plan (OpenAPI regenerated) that the reader reads to drop the hairline on the claimed edges.
 
-### GAP-25 · A composed page's shape is a Python constant, so a hole on it cannot be negotiated — **open (DK0554)**
+### GAP-25 · A suite stood in one arrangement whatever room its page had — **resolved 5 Dec (DK0554)**
 
-**Symptom.** 2 Dec a4 p19 (the YouTube page): `compose_page` stacks bands from `flow/templates.py`
-(`HERO`, `CROWN`, `CLOSE`: Python constants with their zones, spans, aspects and floors). The material
-for the page ran out after two zones, so the page ends 329 px short while 7 videos wait in More. No stage
-asks the page what it would do with more room: the hero cannot take the measure, a zone cannot reach into
-More, because neither is a row a style can change. **Seam wanted.** Templates as style rows (a zone's
-span, aspect, `grow_share`, `reach`), and one negotiation that tries the hero at the measure before a
-reach into More (law 2: choices are data; law 1: the page negotiates). **Why not fixed in DK0554:**
-the hero at the measure adds about 100 px to a 329 px hole; the rest needs the reach, which pulls rows from
-the grid pages p20-21 (a ripple). It needs its own task and an ADR, not a patch.
+**Symptom.** 2 Dec a4 p19 (Veritasium suite): the lead beside one sub cell, the third story shed, 329 px of
+page empty. **Misdiagnosis recorded.** I first blamed `flow/templates.py` (Python constants): wrong for this page,
+which is `flow/suite_row.py`, already style data (`suite.lead.share`). Templates stay code (still a gap for
+other desks) but did not cause this hole. **Seam.** `suite.arrangement` (`across|over`) and `suite.room_share`
+(words.json): the row offers the lead over its cast first and keeps it only when it fits the share of the body
+the frame allows, else it stays across; `suite_printed_ids` asks the plate itself, so the spare set and the page
+cannot disagree. Falsifiers: `tests/test_curated_suite_arrangement.py` (real night, knob = old paper, cramped
+share falls back). Open polish: a sub cell's picture is capped at 212 px (`suite-story-sub`) in a 323 px cell.
+
+### GAP-23 · `compose_one` could not take a style change — **resolved 5 Dec (DK0554)**
+
+`compose_one(..., restyle=fn)` changes the loaded style before composing, uncached. Knob tests now exist for
+`beat.sheet_sections` and `suite.arrangement`.
+
+### GAP-26 · The critic's rows are not named by their rule — **resolved 5 Dec (DK0554)**
+
+`number_unkeyed`, `number_zero`, `count_disagrees`, `minute_wordless` come from the rule registered as
+`number_disagrees`, so a caller that took a code's first word got a name no rule has (two fixture-edition tests
+were red at the lane's base for it). `critic.rules.rule_of(code)` maps a row to its rule; `ledger.CODES` is the
+one list. Unresolved and noted: those fixture editions carry no item minute keys, so the cover and contents print
+unkeyed minutes. The critic is right; the fixture predates the ledger.
 
 ## Deliberately not in the engine yet
 

@@ -18,6 +18,13 @@ from app.curated.contracts.common import Reason
 
 from .base import Context, RuleRow
 
+#: Every code this one rule emits. The rule is registered as `number_disagrees`, but its rows
+#: name the lie (a count that lost its key, a zero cell, a wordless minute), so a caller that
+#: asks which rule raised a row asks `critic.rules.rule_of`, never the code's first word.
+CODES = frozenset(
+    {"number_disagrees", "number_unkeyed", "number_zero", "count_disagrees", "minute_wordless"}
+)
+
 #: A figure followed by a minute word is a printed number even if it lost its key.
 #: The figure can be a typographic fraction, printed alone (`¾ min`) or after a whole
 #: (`33½ min`): `format_minutes` prints the ledger's quarter-minutes that way, so a

@@ -21,7 +21,7 @@ from .badness import (
     with_badness,
 )
 from .report import Report, as_dict, build, critique, format_report
-from .rules import RULES, Context, RuleRow, check
+from .rules import RULES, Context, RuleRow, check, rule_of
 
 __all__ = [
     "PROVISIONAL_WEIGHTS",
@@ -38,6 +38,7 @@ __all__ = [
     "fit_cost",
     "format_report",
     "page_badness",
+    "rule_of",
     "weights_for",
     "with_badness",
 ]

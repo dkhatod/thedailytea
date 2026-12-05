@@ -17,6 +17,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from .block_layout import height_of
 from .blocks import Part
 from .columns import Item
 from .exhibit import WIDE_MIN_PX, Exhibit
@@ -37,6 +38,7 @@ def _cells(
     *,
     narrow: bool,
     gutter: int,
+    over: bool = False,
 ) -> tuple[int, list[int]]:
     """How many stories the plate prints, and the measure of each cell.
 
@@ -57,6 +59,14 @@ def _cells(
         # squeeze at a smaller size.
         return count, [width_px] * count
     subs = max(count - 1, 0)
+    if over:
+        # The lead takes the measure and the others stand in one row under it, each an even
+        # share of the measure: a cell is still never drawn below its words' floor.
+        while subs > 0 and (width_px - (subs - 1) * gutter) // subs < sub_min:
+            subs -= 1
+        if subs <= 0:
+            return 1, [width_px]
+        return 1 + subs, [width_px, *[(width_px - (subs - 1) * gutter) // subs] * subs]
     room = width_px - gutter
     while subs > 0:
         sub_px = max(round(room * sub_share), sub_min)
@@ -71,12 +81,29 @@ def _cells(
     return 1 + subs, [lead_px, *[sub_px] * subs]
 
 
-def suite_printed_ids(style: Style, exhibit: Exhibit, width_px: int) -> tuple[str, ...]:
-    """The stories the plate prints at this measure: the ones its cells can hold."""
-    narrow = width_px < WIDE_MIN_PX
-    gutter = style.tokens.spacing_px[1]
-    kept, _widths = _cells(style, width_px, 0, len(exhibit.item_ids), narrow=narrow, gutter=gutter)
-    return tuple(exhibit.item_ids[:kept])
+def _page_room(style: Style, width_px: int) -> int | None:
+    """The frame's body-box height at this content width, when the style states one."""
+    frame = _frame_of(style, width_px)
+    return frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame else None
+
+
+def suite_printed_ids(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    exhibit: Exhibit,
+    facts: Mapping[str, ItemFacts],
+    width_px: int,
+) -> tuple[str, ...]:
+    """The stories the plate prints at this measure: the ones its cells can hold.
+
+    The arrangement is chosen by the room the plate measures (`suite.arrangement`), so the one
+    honest answer is the plate itself: the stories whose parts it draws, in reading order.
+    """
+    printed: list[str] = []
+    for part in suite_head(style, cuts, exhibit, facts, width_px):
+        if part.item_id and part.item_id not in printed:
+            printed.append(part.item_id)
+    return tuple(printed)
 
 
 def suite_head(
@@ -147,89 +174,107 @@ def suite_head(
 
     # The lead prints first: the row's reading order follows its visual hierarchy.
     order = [lead_index, *[index for index in range(len(ids)) if index != lead_index]]
+
     # **A cell is as wide as its words need** (ADR-0121, from the head to the cell). The
     # shares are the designer's intent; the floor is what the words require. Where a share
     # cannot give a sub cell `suite.sub.min_px`, the plate prints fewer stories rather than
     # squeezing them into 129 px — the shed stories stay in the desk's own sections, where
     # they print at a readable measure.
-    kept, widths = _cells(style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter)
-    order = order[:kept]
-
-    out: list[Part] = []
-    x, y = 0, top_px
-    for position, index in enumerate(order):
-        item_id, picture, width = ids[index], exhibit.pictures[index], widths[position]
-        item = facts[item_id]
-        # No measured pixels, no frame. The story keeps its headline and minutes.
-        printable = item if capacity(picture) else item.model_copy(update={"picture": None})
-        values = {
-            **item_words(style, printable, ledger),
-            "suite.voice": kicker if index == lead_index else "",
-        }
-        group = f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
-
-        def render(
-            written: str,
-            block: str = lead_block if position == 0 else sub_block,
-            *,
-            values=values,
-            width=width,
-            printable=printable,
-            item_id=item_id,
-            group=group,
-        ) -> Item:
-            return block_item(
-                style,
-                block,
-                {**values, "item.brief": written},
-                width,
-                cuts,
-                item=printable,
-                item_id=item_id,
-                group_id=group,
-                type_scale=scale,
-            )
-
-        if not str(values["item.brief"]):
-            unit = render("")
-        else:
-            # A cell is a fixed shape: its brief closes with an ellipsis instead of
-            # running into the folio. The line counts are style data, by frame.
-            if position == 0:
-                lines = (
-                    int(style.labels[lead_brief_key])
-                    if lead_brief_key
-                    else len(str(values["item.brief"]).split())
-                )
-            else:
-                lines = int(style.labels[brief_key])
-            unit = fit_words(
-                lambda written: render(written),
-                str(values["item.brief"]),
-                lambda candidate, lines=lines: (
-                    max(
-                        (
-                            len(part.lines)
-                            for part in candidate.parts
-                            if part.type == "text" and part.role == "body"
-                        ),
-                        default=0,
-                    )
-                    <= lines
-                ),
-            )
-        out.extend(
-            replace(
-                part,
-                x_px=x + part.x_px,
-                y_px=y + part.y_px,
-                item_id=item_id,
-                group_id=group,
-            )
-            for part in unit.parts
+    def lay(over: bool) -> list[Part]:
+        """The row in one arrangement: the lead beside the others, or the others under it."""
+        kept, widths = _cells(
+            style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter, over=over
         )
-        if narrow:
-            x, y = 0, y + unit.height_px + gutter
-        else:
-            x += width + gutter
-    return out
+        placed = order[:kept]
+
+        out: list[Part] = []
+        x, y = 0, top_px
+        for position, index in enumerate(placed):
+            item_id, picture, width = ids[index], exhibit.pictures[index], widths[position]
+            item = facts[item_id]
+            # No measured pixels, no frame. The story keeps its headline and minutes.
+            printable = item if capacity(picture) else item.model_copy(update={"picture": None})
+            values = {
+                **item_words(style, printable, ledger),
+                "suite.voice": kicker if index == lead_index else "",
+            }
+            group = f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
+
+            def render(
+                written: str,
+                block: str = lead_block if position == 0 else sub_block,
+                *,
+                values=values,
+                width=width,
+                printable=printable,
+                item_id=item_id,
+                group=group,
+            ) -> Item:
+                return block_item(
+                    style,
+                    block,
+                    {**values, "item.brief": written},
+                    width,
+                    cuts,
+                    item=printable,
+                    item_id=item_id,
+                    group_id=group,
+                    type_scale=scale,
+                )
+
+            if not str(values["item.brief"]):
+                unit = render("")
+            else:
+                # A cell is a fixed shape: its brief closes with an ellipsis instead of
+                # running into the folio. The line counts are style data, by frame.
+                if position == 0:
+                    lines = (
+                        int(style.labels[lead_brief_key])
+                        if lead_brief_key
+                        else len(str(values["item.brief"]).split())
+                    )
+                else:
+                    lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
+                unit = fit_words(
+                    lambda written: render(written),
+                    str(values["item.brief"]),
+                    lambda candidate, lines=lines: (
+                        max(
+                            (
+                                len(part.lines)
+                                for part in candidate.parts
+                                if part.type == "text" and part.role == "body"
+                            ),
+                            default=0,
+                        )
+                        <= lines
+                    ),
+                )
+            out.extend(
+                replace(
+                    part,
+                    x_px=x + part.x_px,
+                    y_px=y + part.y_px,
+                    item_id=item_id,
+                    group_id=group,
+                )
+                for part in unit.parts
+            )
+            if narrow or (over and position == 0):
+                x, y = 0, y + unit.height_px + gutter
+            else:
+                x += width + gutter
+        return out
+
+    across = lay(False)
+    if narrow or style.labels.get("suite.arrangement", "across") != "over":
+        return across
+    # **The page negotiates the arrangement** (ADR-0121): the lead over its cast is offered
+    # first, and it stands only when it fits the share of the page the style allows
+    # (`suite.room_share`); a page it would overflow keeps the row across.
+    over = lay(True)
+    room = _page_room(style, width_px)
+    share = float(style.labels.get("suite.room_share", "0.85"))
+    if room is not None and top_px + height_of(over) > room * share:
+        return across
+    return over

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from app.curated.critic import check
 from app.curated.critic.reading import computed_numbers, edition_pool
-from app.curated.critic.rules import RULES
+from app.curated.critic.rules import RULES, rule_of
 from tests.test_curated_critic_fixture import (
     LEFT,
     TOP,
@@ -56,7 +56,7 @@ def test_a_rundown_edition_is_judged_and_no_rule_demands_a_lead() -> None:
     assert world.codes("whole") == []
     assert world.codes("once") == []
     rows = check(world.plan, edition, facts_document(edition), world.style)
-    assert {row.code.split(".")[0] for row in rows} <= set(RULES)
+    assert {rule_of(row.code) for row in rows} <= set(RULES)
     assert {"leadrepeat", "whole", "once"}.isdisjoint({row.code.split(".")[0] for row in rows})
 
 

@@ -73,6 +73,13 @@ RULES = {
 }
 
 
+def rule_of(code: str) -> str:
+    """The registered rule that raised a row: its code's first word, or the ledger rule for the
+    codes that rule names by the lie it found (`ledger.CODES`)."""
+    head = code.split(".")[0]
+    return "number_disagrees" if head in ledger.CODES else head
+
+
 def check(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -88,4 +95,4 @@ def check(
     return [row for rule in RULES.values() for row in rule(ctx)]
 
 
-__all__ = ["RULES", "Context", "RuleRow", "check"]
+__all__ = ["RULES", "Context", "RuleRow", "check", "rule_of"]
