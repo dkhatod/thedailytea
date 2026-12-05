@@ -209,3 +209,29 @@ realized by the engine.
 - Closing plate (a4 p25): the colophon's last page prints the paper as a press sheet (one tile per page, in its ink) when it has the room. Style rows `beat.closing_plate_min_share`, `beat.closing_plate_share`; `furniture/imposition.py`; `tests/test_curated_closing_plate.py` (3 pass, plus the colophon suite 28 pass). GAP-27, GAP-28 recorded.
 
 - Poster plate (a4 p19, 2 Dec): a vertical Short's own portrait hangs off the foot and right edge under a 68 px headline, the cast in the column beside it (`suite.poster*` rows in words.json, `poster-title` type row, three blocks). Foundations: the video's pillar survives every rendition (`stated_at`, `video_still`), `_give_back_crops` reads content size, `head_primitives` claims bleed, `fill` is exempt from `figure.page_share`, folio parts under a foot plate are dropped and stated. Tests: `test_curated_poster_plate.py` (5), `test_curated_suite_arrangement.py` (poster, across, cramped; the poster test skips when the night lacks a measured pillar), `test_picture_bands.py` (blurred gradient bar). Red tests fixed: `test_curated_picture_scale` (data-URI charts are not photographs), `test_curated_picture_renditions` (density is 1.4). GAP-29..32 recorded; GAP-32 (form renderer pins) is red at baseline and left for the anime form's owner.
+
+## Gameplan (2026-12-05, after the poster plate, b56b7da8)
+
+Honest state. The Goal at the top of this file (the wire page as a dark room: whole-sheet dark stock,
+day-picture or topic-word ground, one gold tick per outlet, ledger on the next daylight sheet, colophon
+reason) is NOT built. The weeks of work since framing were the hole sweep (p7, p16, p17, p19, p25) and
+the picture-family foundations (GAP-22, 23, 25, 27..32). Those were foundations the room needs, but no
+line of the Goal's falsifier list has been run against the real consumer yet. The reader's periwinkle
+accent is still unexplained (reader code or row?).
+
+Order, each step ends with a render at 100 % beside a reference and a recorded self-review:
+1. **Baseline, one command.** Render the 3 Dec wire room (before) and find the periwinkle's source.
+   Gap check: does the reader draw the row's colour or a hard-coded accent? (a GAP if the latter)
+2. **Art direction before code.** Blank-page brief for the room: one committed look, five stills, three
+   motion refs, numbered beats with a turn. Two or three mock frames on real material (not code).
+3. **Engine.** Room sheet (dark stock from the row, whole sheet); ground negotiation by measured fit
+   (picture duotone, else the topic's word huge and faint) with a `{kind, code, params}` reason;
+   breadth monument (display numeral + one gold tick per outlet = `facts.coverage.outlets`); ledger on
+   the next sheet in daylight. Each as style rows, each with a knob test and a second consumer
+   (recipe board `showroom.room`).
+4. **Reader.** Draw the row's colours; one load moment (ground +5 %, ticks draw in); reduced motion.
+5. **Colophon line** naming the ground and why.
+6. **Judge.** Colour audit, tick-count probe, no-picture-day probe, page-shape probe, then the owner's eye.
+7. Remaining holes (phone p28, p31, p32; p19 on 30 Nov and 1 Dec) only where they sit on the room's path.
+Rule for gaps: a gap that forces rework of the room is fixed first; the rest is written to
+`docs/composition-engine-gaps.md` and left.
