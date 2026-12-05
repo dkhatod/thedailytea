@@ -24,7 +24,7 @@ import pytest
 from app.curated.contracts.minutes import floor_quarter
 from app.curated.editor import PRESETS
 from app.curated.editor.constants import BRIEFS_PER_DESK, SITTING_MINUTES
-from tests.curated_editor_fixtures import WHEN, edit, edition, facts
+from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts
 
 #: The share of the sitting one desk may take, unless it holds the lead (§14.4 step 4).
 DESK_CAP = 3 / 5
@@ -111,19 +111,14 @@ def test_a_small_briefing_lists_every_brief() -> None:
 
 def test_a_rundown_edition_states_no_quarter_it_did_not_print() -> None:
     """Rows whose own words are under a quarter minute state no minutes (amendment 12)."""
-    # Stories7 groups stories by their title and deck, so the two events must read as two
-    # stories: the shared fixture title ("A title for wake") matched ("A title for talk") on
-    # three of four tokens and merged them, one row where the case measures two.
+    # Events are the Local desk's listing and need a stated time to print (`editor/desk_listing`),
+    # so the two rows carry one. Stories7 groups stories by their title, so the two must read as
+    # two stories: titles with no token in common.
+    from tests.test_curated_agenda import _event
+
     pool = [
-        facts("wake", kind="event", title="Ferry strike ends", minutes=5, source="src1"),
-        facts(
-            "talk",
-            kind="event",
-            title="Library hours extended",
-            minutes=7,
-            source="src2",
-            creator="Bea",
-        ),
+        _event("wake", day=DAY, hour=18, source="src1", title="Ferry strike ends"),
+        _event("talk", day=DAY, hour=20, source="src2", title="Library hours extended"),
     ]
     plan = edit(edition(*pool, source_desks={"src1": "local", "src2": "local"}))
     assert plan.kind == "rundown"

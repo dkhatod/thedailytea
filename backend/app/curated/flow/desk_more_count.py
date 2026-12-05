@@ -131,13 +131,17 @@ def restated_details(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.printed"),
                     None,
                 )
-                if held is None or before is None:
+                if held is None or (before is None and not _states_a_listing(style, desk_id)):
                     continue
+                # A listing prices no minutes, so it has no `printed` number to read the first
+                # pass's minutes from; its line states a count, and the count is what the pages
+                # print (a listing's reach prints more days than the plan held). A wall also
+                # prices none, but its cells are not item rows, so only a listing restates.
                 template, old_words, label_key = _template_of(
                     part,
                     style,
                     str(int(held.value)),
-                    format_minutes(before.value),
+                    format_minutes(before.value) if before is not None else "",
                 )
                 if shown == 1 and not label_key.endswith(".one"):
                     # One of a thing takes the style's singular, whichever template the
@@ -186,6 +190,13 @@ def restated_details(
             )
         out.append(page.model_copy(update={"primitives": parts}))
     return out
+
+
+def _states_a_listing(style: Style, desk_id: str) -> bool:
+    """Whether the desk's format prints a listing: dated item rows, one per line."""
+    row = style.desk_row(desk_id)
+    spec = style.formats.get(row.format) if row is not None else None
+    return spec is not None and spec.listing_days is not None
 
 
 def _printed_minutes(ledger: Ledger, ids: Sequence[str]) -> float:

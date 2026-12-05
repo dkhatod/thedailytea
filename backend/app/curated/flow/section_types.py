@@ -48,6 +48,21 @@ class SectionGroup:
 
 
 @dataclass(frozen=True)
+class Offers:
+    """The days a listing may still reach: material the page may ask for, never rows it owes.
+
+    `days` holds one tuple of items per day, each led by its gap, in time order. The pour
+    prints whole days into the room the section's last page leaves, opens no page for them,
+    and stops at the first day that does not fit (`pour._reach`). `window_days` and
+    `reach_days` are the format's two rows, carried so the reason can name its knobs.
+    """
+
+    days: tuple[tuple[Item, ...], ...]
+    window_days: int
+    reach_days: int
+
+
+@dataclass(frozen=True)
 class Section:
     """One section of the edition: its head (if any) and the items poured after it.
 
@@ -93,6 +108,8 @@ class Section:
     `PageFiller`, which is written here as `object` because `sections` builds sections and
     does not compose pages; `pour` is the one caller and it imports the compositor.
     """
+    offers: Offers | None = None
+    """The listing days the page may ask for after this section's own rows (`Offers`)."""
     finding: Reason | None = None
     """What this section had to choose rather than refuse, as a structured reason. A composed
     department states the page template it printed in here (`layout`/`page.template`), and the

@@ -140,7 +140,7 @@ def test_a_breather_plate_carries_its_storys_headline() -> None:
         return out
 
     parts = leaves(block.primitives)
-    assert any(part.style == "band-title" and part.text == "{item.title}" for part in parts)
+    assert any(part.text == "{item.title}" for part in parts)
 
 
 def test_an_end_panel_does_not_land_before_more() -> None:

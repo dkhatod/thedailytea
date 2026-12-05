@@ -578,6 +578,7 @@ def _compose_at(
         *owed.reasons,
         *layout_findings(built),
         *poured.crowns,
+        *poured.reached,
         *cover_findings,
         *recipe.findings,
         *beat_reasons,

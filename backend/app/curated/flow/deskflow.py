@@ -28,6 +28,7 @@ from .crown import CrownedFiller
 from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
+    GROUP_GAP_PX,
     DeskPlan,
     format_spec,
     has_still,
@@ -39,10 +40,10 @@ from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
 from .feature_sections import _article, _lead, _ordered
-from .pieces import block_item, item_words
+from .pieces import block_item, gap, item_words
 from .reading_front import reading_front
 from .row import meta_words
-from .section_types import SECTION_ARTICLE, Built, make_section
+from .section_types import SECTION_ARTICLE, Built, Offers, make_section
 from .sections import _flush_notices, _mixed, _notices, _place
 
 
@@ -157,6 +158,7 @@ def build_desks(state: Built) -> None:
                         type_scale=state.type_scale,
                     ),
                     width,
+                    offers=_listing_offers(state, desk, width),
                 )
             elif ids:
                 # A department prints in rows across the content width: the row is the unit
@@ -400,7 +402,14 @@ def _desk_item_ids(state: Built, desk: DeskPlan) -> list[str]:
     return out
 
 
-def _append_rows(state: Built, desk: DeskPlan, items: list, width_px: int | None) -> None:
+def _append_rows(
+    state: Built,
+    desk: DeskPlan,
+    items: list,
+    width_px: int | None,
+    *,
+    offers: Offers | None = None,
+) -> None:
     """One section of the desk's own rows, in its format: the desk's items in that shape."""
     if not items:
         return
@@ -410,9 +419,37 @@ def _append_rows(state: Built, desk: DeskPlan, items: list, width_px: int | None
             name=desk.format,
             items=tuple(items),
             width_px=width_px,
+            offers=offers,
             **_character(state, desk),
         )
     )
+
+
+def _listing_offers(state: Built, desk: DeskPlan, width: int) -> Offers | None:
+    """The days a listing may reach past its window: what the editor offered, built as items.
+
+    The rows are measured here, as every row is; whether any of them prints is the pour's,
+    because only the pour knows the room the last page leaves (ADR-0121).
+    """
+    spec = format_spec(state.style, desk)
+    if not desk.offers or spec.listing_days is None or spec.listing_reach_days is None:
+        return None
+    days = tuple(
+        (gap(GROUP_GAP_PX), *items)
+        for group in listed(state.style, desk, state.facts, desk.offers)
+        if (
+            items := desk_rows(
+                state.style,
+                desk,
+                state.facts,
+                [group],
+                width=width,
+                cuts=state.cuts,
+                type_scale=state.type_scale,
+            )
+        )
+    )
+    return Offers(days, spec.listing_days, spec.listing_reach_days) if days else None
 
 
 #: The templates a format tries, in the order the judge sees them: a page that opens on a

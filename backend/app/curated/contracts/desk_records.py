@@ -68,6 +68,11 @@ class FormatSpec(CuratedModel):
     #: An item outside the window stays in More, where the reader still meets it. Absent, the
     #: format prints no listing and its items reach the paper only as rundown rows.
     listing_days: int | None = Field(default=None, ge=1)
+    #: How far past the window the material may be asked for. The editor cannot know how much
+    #: room the page will have, so it offers the dated rows between the window and this reach and
+    #: the pour prints whole days of them into the room the last page leaves (ADR-0121: the
+    #: material offers, the layout asks). Absent, the window is the whole listing.
+    listing_reach_days: int | None = Field(default=None, ge=1)
     #: Where the desk's row ids land in the plan: its briefs (a briefing) or its rows. The
     #: form states it, so a desk's name never chooses which list its items are read from.
     list_form: Literal["briefs", "rows"] = "rows"

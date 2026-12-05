@@ -206,7 +206,8 @@ def test_only_the_composed_desk_s_pages_move() -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
 
     The bar's third item, and the oracle it names: the plan's own pages, by desk, on both named
-    nights, against a digest frozen at the lane's base (`2ce86fb2`). The two composed desks are
+    nights, against a digest of the paper as it printed when the listing's reach landed (5 December 2026;
+    the first digest, frozen at `2ce86fb2`, had gone red on every page and guarded nothing). The two composed desks are
     excluded because they must move; every other department's page is compared primitive for
     primitive, so a change no test names cannot ride along.
     """

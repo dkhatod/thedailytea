@@ -56,6 +56,8 @@ class Poured:
     end_room_px: int
     crowns: list[Reason] = field(default_factory=list)
     """The crowned desk casts this pour printed, as `layout.desk_crowned` reasons."""
+    reached: list[Reason] = field(default_factory=list)
+    """The listings that asked the material for more days, as `layout.listing_reached` reasons."""
 
 
 class _Pour:
@@ -94,6 +96,7 @@ class _Pour:
         self.pages: list[_PageState] = []
         #: The crowned desk casts this pour printed, stated as `layout.desk_crowned` reasons.
         self.crowns: list[Reason] = []
+        self.reached: list[Reason] = []
         self.page = _PageState(n=offset + 1, y=self.top)
 
     # --- the page -----------------------------------------------------------------
@@ -391,10 +394,43 @@ class _Pour:
                 self.page = _PageState(n=from_page + 1, y=self.top)
                 fresh = True
                 mark = self._mark()
+        self._reach(section, reserve)
         # The page stays open: the next section prints under this one after a rule (§7.2).
         # `flow.js` closes a page only for a head that must move, an item taller than the
         # page, a continuation and the end panel.
         return None
+
+    def _reach(self, section: Section, reserve: int) -> None:
+        """A listing asks the material for whole days, into the room its last page leaves.
+
+        The editor offered the dated rows past the window; only the pour knows how much of the
+        page is left. A day prints whole or not at all, in time order, and the first day that
+        does not fit ends the ask: no page is opened for an offer, and what is not printed stays
+        in More. The paper states the reach it made, with the two rows that bound it.
+        """
+        offers = section.offers
+        if offers is None or self.page.air or not self.page.primitives:
+            return
+        days = rows = 0
+        for day in offers.days:
+            room = self.bottom - self.page.y - reserve
+            taken = self._level(day, 0, room) if room >= self.style.tokens.spacing_px[1] else None
+            if taken is None or taken.end < len(day):
+                break
+            self._write(taken)
+            days += 1
+            rows += len({item.item_id for item in day if item.item_id})
+        if not days:
+            return
+        params = {
+            "desk": section.desk_id or "",
+            "window_days": offers.window_days,
+            "reach_days": offers.reach_days,
+            "days": days,
+            "rows": rows,
+        }
+        self.page.fit.append({"step": 5, "code": "layout.listing_reached", "params": params})
+        self.reached.append(Reason(kind="layout", code="layout.listing_reached", params=params))
 
     # --- the rundown's rows, before and during the pour -----------------------------
     def _material(self, section: Section) -> tuple[list[Item], list[Part]]:
@@ -850,4 +886,4 @@ def pour(
             default=frame.margin_top_px,
         )
         room = max(frame.height_px - frame.margin_bottom_px - deepest, 0)
-    return Poured(pages=pages, end_room_px=room, crowns=state.crowns)
+    return Poured(pages=pages, end_room_px=room, crowns=state.crowns, reached=state.reached)

@@ -430,6 +430,14 @@ class DeskPlan(CuratedModel):
     features: list[str] = Field(default_factory=list)
     briefs: list[str] = Field(default_factory=list)
     rows: list[str] = Field(default_factory=list)
+    offers: list[str] = Field(
+        default_factory=list,
+        description=(
+            "A listing's dated rows past its window and inside its reach, in time order. They "
+            "are not planned rows: the pour prints whole days of them into the room a page "
+            "leaves, and what it leaves stays in More."
+        ),
+    )
     usual_minutes: int = Field(ge=0)
     given_minutes: float = Field(
         ge=0, description="The minutes its items print, at the estimate's base preview."

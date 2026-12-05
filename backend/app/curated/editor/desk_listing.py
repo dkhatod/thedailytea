@@ -34,8 +34,8 @@ def listing_rows(
     membership: Mapping[str, str],
     desk_ids: Sequence[str],
     desk_meta: Mapping[str, tuple[str, str]],
-) -> dict[str, list[str]]:
-    """The items each listing desk prints, in the order its group fact gives them.
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """What each listing desk prints, and what it offers the page: two maps, desk to item ids.
 
     A format that states `listing_days` prints a listing of its own: its desk's claimed items
     whose group fact falls from the edition's day to that many days after it, on the clock the
@@ -44,9 +44,16 @@ def listing_rows(
     An item outside the window, or one that states no time at all, stays in More: the reader
     still meets it, and the desk's reason states how many did.
 
-    The answer holds only the desks that print a listing, and only when they have rows.
+    A format that also states `listing_reach_days` offers the dated rows between its window and
+    that reach, in time order, to the page: the editor cannot know how much room the page will
+    have, so the pour asks for whole days of them (`flow/pour.py`, ADR-0121). An offer is never
+    a printed row, so a desk whose window is empty offers nothing: a page of far dates is not
+    a listing.
+
+    The first map holds only the desks that print a listing, and only when they have rows.
     """
-    out: dict[str, list[str]] = {}
+    printed: dict[str, list[str]] = {}
+    offered: dict[str, list[str]] = {}
     for desk, (_name, fmt) in desk_meta.items():
         if desk not in desk_ids:
             continue
@@ -54,12 +61,13 @@ def listing_rows(
         if spec is None or spec.listing_days is None or spec.group_by is None:
             continue
         first, after = _listing_window(edition.date, spec.listing_days)
+        _, end = _listing_window(edition.date, max(spec.listing_days, spec.listing_reach_days or 0))
         timed: list[tuple[datetime, str]] = []
         for item in pool:
             if membership.get(item.item_id) != desk:
                 continue
             moment = stated_instant(spec.group_by, item)
-            if moment is None or not first <= moment.date() < after:
+            if moment is None or not first <= moment.date() < end:
                 continue
             if item.when is not None and item.when.kind == "published":
                 # A listing prints dates a reader can stand in a queue for. An article's own
@@ -74,10 +82,13 @@ def listing_rows(
                 # printing "00:00 FAQs" as if a room opened then (1 Dec, Royal Albert Hall).
                 continue
             timed.append((moment, item.item_id))
-        if timed:
-            timed.sort()
-            out[desk] = [item_id for _moment, item_id in timed]
-    return out
+        timed.sort()
+        inside = [item_id for moment, item_id in timed if moment.date() < after]
+        if inside:
+            printed[desk] = inside
+            if len(inside) < len(timed):
+                offered[desk] = [item_id for moment, item_id in timed if moment.date() >= after]
+    return printed, offered
 
 
 def _states_no_clock(moment: datetime) -> bool:

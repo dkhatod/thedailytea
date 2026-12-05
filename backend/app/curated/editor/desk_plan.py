@@ -357,7 +357,7 @@ def make_desk_plan(
     # A listing desk prints its own rows (the agenda's week), which neither the selector nor the
     # rundown cap chose: an event costs no minutes and is not the day's reading, so it earns no
     # weight and the cap of 18 rows sends all 60 of a live Tuesday to More.
-    listing = listing_rows(
+    listing, offers = listing_rows(
         style,
         edition,
         pool=kept_pool,
@@ -566,6 +566,7 @@ def make_desk_plan(
                 features=[p.item.item_id for p in features if p.item.item_id in items],
                 briefs=owned_rows if briefs else [],
                 rows=rows,
+                offers=offers.get(desk, []),
                 usual_minutes=usual,
                 given_minutes=printed_by_desk[desk],
                 reasons=reasons,
