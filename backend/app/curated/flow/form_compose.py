@@ -25,7 +25,7 @@ from app.curated.contracts.form_route import (
     resolve_fact,
 )
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.plates import body_pictures, printed_picture
 from app.curated.contracts.shots import ShotRules, kept_share
 from app.curated.contracts.style import Frame, Style
@@ -373,9 +373,8 @@ def _give_back_crops(
                 else None
             )
             capacity = of(picture).capacity if picture is not None else None
-            width_px, height_px = (
-                (capacity.px_w, capacity.px_h) if capacity is not None else (None, None)
-            )
+            # The picture's own proportion is its content's: a short is portrait inside a 16:9 file.
+            width_px, height_px = content_size(capacity) if capacity is not None else (None, None)
             if picture is None or width_px is None or height_px is None:
                 continue
             native = width_px / height_px

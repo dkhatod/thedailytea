@@ -14,7 +14,14 @@ from typing import TYPE_CHECKING
 from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
-from app.curated.contracts.picture_facts import PictureRendition, aspect_label_of, of, shape_of
+from app.curated.contracts.picture_facts import (
+    PictureCapacity,
+    PictureRendition,
+    aspect_label_of,
+    content_size,
+    of,
+    shape_of,
+)
 from app.curated.contracts.picture_scale import (
     PictureScale,
     allowed_limit,
@@ -306,6 +313,24 @@ def _holds(
     return rendition.w_px * (x1 - x0) >= width and rendition.h_px * (y1 - y0) >= height
 
 
+def _pillar_columns(
+    capacity: PictureCapacity, rendition: PictureRendition
+) -> tuple[float, float] | None:
+    """The video's pillar as columns of the file this rendition is, or `None` for no pillar.
+
+    The columns are shares of the file that stated them; a file of another proportion holds the
+    same portrait at the same height across another share of its width, rescaled about the centre
+    (a 4:3 form carries the clip over 42 % of its width where the 16:9 form carries it over 32 %).
+    """
+    if capacity.frame is None or capacity.bars not in ("pillar", "both"):
+        return None
+    if not capacity.px_w or not capacity.px_h:
+        return None
+    x0, _y0, x1, _y1 = capacity.frame
+    scale = (capacity.px_w / capacity.px_h) / (rendition.w_px / rendition.h_px)
+    return (round(0.5 + (x0 - 0.5) * scale, 3), round(0.5 + (x1 - 0.5) * scale, 3))
+
+
 def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
     """The same picture restated at one rendition: its file, its pixels and its content box.
 
@@ -314,14 +339,19 @@ def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
     file prints its 16:9 picture and the reader's `cover` crop takes the bars.
     """
     facts = of(picture)
-    capacity = facts.capacity.model_copy(
-        update={
-            "px_w": rendition.w_px,
-            "px_h": rendition.h_px,
-            "frame": rendition.content_box,
-            "bars": "letter" if rendition.content_box is not None else None,
-            "aspect_label": aspect_label_of(*rendition.content_px),
-        }
+    before = facts.capacity
+    frame, bars = rendition.content_box, "letter" if rendition.content_box is not None else None
+    columns = _pillar_columns(before, rendition)
+    if columns is not None:
+        # A short is a 9:16 portrait at the file's full height, whatever form carries it: a 4:3
+        # form holds it pillarboxed at that height, not letterboxed as a landscape video is.
+        frame = (columns[0], 0.0, columns[1], 1.0)
+        bars = "pillar"
+    capacity = before.model_copy(
+        update={"px_w": rendition.w_px, "px_h": rendition.h_px, "frame": frame, "bars": bars}
+    )
+    capacity = capacity.model_copy(
+        update={"aspect_label": aspect_label_of(*content_size(capacity))}
     )
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
     return picture.model_copy(

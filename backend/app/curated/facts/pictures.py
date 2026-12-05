@@ -603,7 +603,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     url = f"{_still_base(image)}/{STILL_FORM}"
     ladder = forms_for(url)
     width, height = (ladder[0].w_px, ladder[0].h_px) if ladder else (320, 180)
-    return sized(
+    rebuilt = sized(
         kind="video still",
         url=url,
         width=width,
@@ -613,6 +613,32 @@ def video_still(payload: Any, video: Any) -> Picture | None:
         renditions=((*stated, *image.facts.absent) if image is not None and stated else ladder),
         forms_absent=tuple(one.url for one in image.facts.absent) if image is not None else (),
     )
+    pillar = _pillar_of(image)
+    if pillar is None:
+        return rebuilt
+    facts = rebuilt.facts
+    capacity = facts.capacity.model_copy(update={"frame": pillar, "bars": "pillar"})
+    return rebuilt.model_copy(update={"facts": facts.model_copy(update={"capacity": capacity})})
+
+
+def _pillar_of(image: Picture | None) -> tuple[float, float, float, float] | None:
+    """The pillar a measured still states, as it stands in the 16:9 form the page rebuilds.
+
+    A short is portrait inside its video, so the pillar belongs to the video and not to the file.
+    `hqdefault` is 4:3 with the 16:9 frame letterboxed inside it, so its columns are a share of a
+    narrower frame: they are rescaled about the centre to the 16:9 width, and the rows are the
+    whole frame. A still measured without a pillar offers none.
+    """
+    if image is None:
+        return None
+    capacity = of(image).capacity
+    if capacity.frame is None or capacity.bars not in ("pillar", "both"):
+        return None
+    x0, _y0, x1, _y1 = capacity.frame
+    if capacity.px_w and capacity.px_h and capacity.px_w / capacity.px_h < 16 / 9 - 0.05:
+        scale = (capacity.px_w / capacity.px_h) / (16 / 9)
+        x0, x1 = 0.5 + (x0 - 0.5) * scale, 0.5 + (x1 - 0.5) * scale
+    return (round(x0, 3), 0.0, round(x1, 3), 1.0)
 
 
 def _still_base(image: Picture | None) -> str:

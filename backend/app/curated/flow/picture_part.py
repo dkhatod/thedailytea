@@ -87,8 +87,10 @@ def picture_part(
     # **A picture never takes the page from the words.** The box states its height, and the style
     # says the most of it a picture may use (`FigureRules.page_share`): a taller picture steps
     # down to that share, keeping its own proportion, so the head it stands under always has body
-    # under it. The share is a number a designer tunes, not a fact this module guesses.
-    if ctx.box_h_px > 0:
+    # under it.
+    # A part that says `fill` is the box's own hole, so the share does not apply to it.
+    # The share is a number a designer tunes, not a fact this module guesses.
+    if ctx.box_h_px > 0 and not primitive.fill:
         share = style.figure.page_share
         cap = round(ctx.box_h_px * share)
         if cap > 0 and height > cap:

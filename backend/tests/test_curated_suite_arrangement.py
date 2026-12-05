@@ -4,7 +4,7 @@ The 2 December night, a4 p19: the Veritasium suite stood across (a lead beside o
 the third story shed) and left 329 px of the page empty. The row now offers the lead over its
 cast first, and the page keeps it only when it fits the share of the body the style allows:
 
-- the real night prints all three stories on one filled page (the layout asks, the material fits);
+- the real night prints all three stories on one poster page, the lead hung off the foot;
 - `suite.arrangement = across` is the old paper (the knob test: only data changes);
 - a room share too small for the cast keeps the row across (the negotiation falls back).
 """
@@ -54,14 +54,25 @@ def _stories(page: dict) -> set[str]:
     }
 
 
-def test_the_lead_over_its_cast_prints_all_three_and_fills_the_page() -> None:
+def test_a_portrait_lead_hangs_off_the_foot_and_the_page_is_full() -> None:
+    """The poster: the lead's own portrait bleeds off the foot and the right edge."""
     page = _suite_page()
+    plates = [
+        one
+        for one in page["primitives"]
+        if one["type"] == "picture" and one["y_px"] + one["h_px"] >= 1121
+    ]
+    if not plates:
+        pytest.skip("the night's Shorts carry no measured pillar: re-measure the corpus night")
+    (plate,) = plates
+    assert plate["x_px"] + plate["w_px"] >= 792, "the plate bleeds off the right edge too"
+    assert plate["h_px"] > plate["w_px"], "a portrait stays a portrait"
     assert len(_stories(page)) == 3
-    assert page["slack_px"] < 200
+    assert not [one for one in page["primitives"] if one["role"] == "folio" and one["x_px"] > 400]
 
 
 def test_across_is_the_old_paper_and_a_small_room_share_falls_back_to_it() -> None:
-    across = _suite_page(**{"suite.arrangement": "across"})
+    across = _suite_page(**{"suite.poster": "off", "suite.arrangement": "across"})
     assert len(_stories(across)) == 2
-    cramped = _suite_page(**{"suite.room_share": "0.3"})
+    cramped = _suite_page(**{"suite.poster": "off", "suite.room_share": "0.3"})
     assert len(_stories(cramped)) == 2

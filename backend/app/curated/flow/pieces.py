@@ -406,8 +406,13 @@ def block_item(
     credit_group: str | None = None,
     block_kind: BlockKind | None = None,
     numbers: tuple[LedgerNumber, ...] = (),
+    box_h_px: int = 0,
 ) -> Item:
-    """Render a style block and wrap it as one item the flow may place."""
+    """Render a style block and wrap it as one item the flow may place.
+
+    `box_h_px` is the height of the box the block stands in, when the caller states one: a picture
+    that says `fill` takes that box's proportion and the rendition is chosen to hold it.
+    """
     parts = render(
         style,
         block_name,
@@ -416,6 +421,7 @@ def block_item(
             item=item,
             scale=scale,
             type_scale=type_scale or TypeScale(),
+            box_h_px=box_h_px,
         ),
         w_px,
         cuts,

@@ -91,7 +91,7 @@ def _claimed(
     if not part.bleed:
         return _part_primitive(part, item, x, y, w)
     x, y, w, h = claim_bleed((x, y, w, part.height_px), part.bleed, trim)
-    return _part_primitive(replace(part, height_px=h), item, x, y, w)
+    return _part_primitive(replace(part, w_px=w, height_px=h), item, x, y, w)
 
 
 def item_primitives(
@@ -282,12 +282,8 @@ def _text_primitive(items: Sequence[Item], x_px: int, y_px: int, w_px: int) -> P
 
 def head_primitives(head: Sequence[Part], frame: Frame, top: int) -> list[Primitive]:
     """The head's parts, at the content's left edge, each where its block put it."""
-    return [
-        _part_primitive(
-            part, _NO_ITEM, frame.margin_left_px + part.x_px, top + part.y_px, part.w_px
-        )
-        for part in head
-    ]
+    trim = (frame.width_px, frame.height_px)
+    return [_claimed(part, _NO_ITEM, frame.margin_left_px, top, part.w_px, trim) for part in head]
 
 
 def rule_primitive(frame: Frame, y_px: int) -> Primitive:

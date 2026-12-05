@@ -310,16 +310,16 @@ def test_knob_the_density_row_asks_for_twice_the_box() -> None:
 
 
 def test_the_density_is_a_style_row_the_paper_reads() -> None:
-    """The row is data: the magazine states 2.0, and a copy at 1.0 chooses a different file."""
+    """The row is data: the paper asks for more than 1x, and a copy at 1.0 prints a smaller file."""
     from app.curated.styles import load_style
 
     style = load_style()
-    assert style.picture_density == 2.0, "design §13: twice the CSS pixel"
+    assert style.picture_density > 1.0, "the paper asks for more pixels than it prints"
     lean = style.model_copy(update={"picture_density": 1.0})
     box = Box(0, 0, 400, 225)
     generous = negotiated(a_still(), box, density=style.picture_density)
     thrifty = negotiated(a_still(), box, density=lean.picture_density)
-    assert url_of(generous).endswith("/maxresdefault.jpg")
+    assert url_of(generous).endswith("/sddefault.jpg"), "1.4x of a 400 px box needs 560 px"
     assert url_of(thrifty).endswith("/hqdefault.jpg")
 
 

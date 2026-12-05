@@ -20,7 +20,7 @@ from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .folios import refolio
+from .folios import clear_folios_under_plates, refolio
 from .plan import palette_for_look
 from .style_findings import with_style_findings
 
@@ -132,4 +132,4 @@ def printed_paper(
         cuts=cuts,
         strict=strict,
     )
-    return with_style_findings(folios, style, strict=strict)
+    return with_style_findings(clear_folios_under_plates(folios, frame), style, strict=strict)

@@ -13,7 +13,7 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -180,92 +180,151 @@ def suite_head(
     # cannot give a sub cell `suite.sub.min_px`, the plate prints fewer stories rather than
     # squeezing them into 129 px — the shed stories stay in the desk's own sections, where
     # they print at a readable measure.
+    def build(
+        index: int, block: str, width: int, lines: int | None, box_h: int = 0
+    ) -> tuple[Item, str]:
+        """One story in one block at one measure: its brief closes to `lines` when it is given."""
+        item_id, picture = ids[index], exhibit.pictures[index]
+        item = facts[item_id]
+        # No measured pixels, no frame. The story keeps its headline and minutes.
+        printable = item if capacity(picture) else item.model_copy(update={"picture": None})
+        values = {
+            **item_words(style, printable, ledger),
+            "suite.voice": kicker if index == lead_index else "",
+        }
+        group = f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
+
+        def render(written: str) -> Item:
+            return block_item(
+                style,
+                block,
+                {**values, "item.brief": written},
+                width,
+                cuts,
+                item=printable,
+                item_id=item_id,
+                group_id=group,
+                type_scale=scale,
+                box_h_px=box_h,
+            )
+
+        if not str(values["item.brief"]):
+            return render(""), group
+        if lines is None:
+            return render(str(values["item.brief"])), group
+        # A cell is a fixed shape: its brief closes with an ellipsis instead of running into
+        # the folio. The line counts are style data, by frame.
+        return (
+            fit_words(
+                render,
+                str(values["item.brief"]),
+                lambda candidate: (
+                    max(
+                        (
+                            len(part.lines)
+                            for part in candidate.parts
+                            if part.type == "text" and part.role == "body"
+                        ),
+                        default=0,
+                    )
+                    <= lines
+                ),
+            ),
+            group,
+        )
+
+    def put(unit: Item, index: int, group: str, x: int, y: int) -> list[Part]:
+        return [
+            replace(
+                part, x_px=x + part.x_px, y_px=y + part.y_px, item_id=ids[index], group_id=group
+            )
+            for part in unit.parts
+        ]
+
     def lay(over: bool) -> list[Part]:
         """The row in one arrangement: the lead beside the others, or the others under it."""
         kept, widths = _cells(
             style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter, over=over
         )
-        placed = order[:kept]
-
         out: list[Part] = []
         x, y = 0, top_px
-        for position, index in enumerate(placed):
-            item_id, picture, width = ids[index], exhibit.pictures[index], widths[position]
-            item = facts[item_id]
-            # No measured pixels, no frame. The story keeps its headline and minutes.
-            printable = item if capacity(picture) else item.model_copy(update={"picture": None})
-            values = {
-                **item_words(style, printable, ledger),
-                "suite.voice": kicker if index == lead_index else "",
-            }
-            group = f"rundown:desk:{desk_id}:{item_id}" if desk_id else f"exhibit:{exhibit.trigger}"
-
-            def render(
-                written: str,
-                block: str = lead_block if position == 0 else sub_block,
-                *,
-                values=values,
-                width=width,
-                printable=printable,
-                item_id=item_id,
-                group=group,
-            ) -> Item:
-                return block_item(
-                    style,
-                    block,
-                    {**values, "item.brief": written},
-                    width,
-                    cuts,
-                    item=printable,
-                    item_id=item_id,
-                    group_id=group,
-                    type_scale=scale,
-                )
-
-            if not str(values["item.brief"]):
-                unit = render("")
+        for position, index in enumerate(order[:kept]):
+            if position == 0:
+                lines = int(style.labels[lead_brief_key]) if lead_brief_key else None
             else:
-                # A cell is a fixed shape: its brief closes with an ellipsis instead of
-                # running into the folio. The line counts are style data, by frame.
-                if position == 0:
-                    lines = (
-                        int(style.labels[lead_brief_key])
-                        if lead_brief_key
-                        else len(str(values["item.brief"]).split())
-                    )
-                else:
-                    lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
-                unit = fit_words(
-                    lambda written: render(written),
-                    str(values["item.brief"]),
-                    lambda candidate, lines=lines: (
-                        max(
-                            (
-                                len(part.lines)
-                                for part in candidate.parts
-                                if part.type == "text" and part.role == "body"
-                            ),
-                            default=0,
-                        )
-                        <= lines
-                    ),
-                )
-            out.extend(
-                replace(
-                    part,
-                    x_px=x + part.x_px,
-                    y_px=y + part.y_px,
-                    item_id=item_id,
-                    group_id=group,
-                )
-                for part in unit.parts
+                lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
+            unit, group = build(
+                index, lead_block if position == 0 else sub_block, widths[position], lines
             )
+            out.extend(put(unit, index, group, x, y))
             if narrow or (over and position == 0):
                 x, y = 0, y + unit.height_px + gutter
             else:
-                x += width + gutter
+                x += widths[position] + gutter
         return out
 
+    def poster() -> list[Part] | None:
+        """The lead's own portrait, hung off the foot and the right edge; the type stands above.
+
+        The material offers a portrait (a pillarboxed short measures 9:16 inside its 16:9 file).
+        The headline runs across the measure at display size, the plate hangs under it at the
+        video's own proportion and bleeds off two trim edges, and the cast stands in the column
+        the plate leaves. Every number is a style row (`suite.poster.*`). It stands only when
+        the headline clears the plate and the cast fits its column.
+        """
+        frame = _frame_of(style, width_px)
+        room = _page_room(style, width_px)
+        if narrow or frame is None or room is None:
+            return None
+        if style.labels.get("suite.poster", "off") != "on":
+            return None
+        wide, tall = content_size(of(exhibit.pictures[lead_index]).capacity)
+        if not wide or not tall or tall / wide < float(style.labels["suite.poster.min_aspect"]):
+            return None
+        plate_px = round(width_px * float(style.labels["suite.poster.share"]))
+        lead, group = build(lead_index, style.labels["suite.poster.block"], width_px, None)
+        # The plate runs to the trim, so its drawn box is the measured one plus the margins it
+        # claims. It is as tall as the type above it leaves, down to the video's own proportion:
+        # a taller plate crops the sides, and it keeps at least `suite.poster.crop_keep` of the
+        # content's width (a stated floor, so no subject is cut at the edge).
+        drawn_w = plate_px + frame.margin_right_px
+        natural_h = round(drawn_w * tall / wide)
+        keep = float(style.labels["suite.poster.crop_keep"])
+        free_h = top_px + room + frame.margin_bottom_px - (top_px + lead.height_px + gutter)
+        drawn_h = min(round(natural_h / keep), free_h)
+        if drawn_h < natural_h:
+            return None
+        plate_h = drawn_h - frame.margin_bottom_px
+        plate_y = top_px + room - plate_h
+        words_px = width_px - plate_px - gutter
+        out = put(lead, lead_index, group, 0, top_px)
+        y, foot = plate_y, top_px + room
+        for index in order[1:]:
+            sub, sub_group = build(
+                index,
+                style.labels["suite.poster.sub.block"],
+                words_px,
+                int(style.labels["suite.poster.sub.brief_lines"]),
+            )
+            if y + sub.height_px > foot:
+                break
+            out.extend(put(sub, index, sub_group, 0, y))
+            y += sub.height_px + gutter
+        if y == plate_y:
+            return None
+        plate, plate_group = build(
+            lead_index, style.labels["suite.poster.plate"], drawn_w, None, drawn_h
+        )
+        out.extend(
+            replace(part, height_px=plate_h, bleed=("foot", "right"), grow_to_px=None)
+            for part in put(plate, lead_index, plate_group, width_px - plate_px, plate_y)
+            if part.type == "picture"
+        )
+        return out
+
+    framed = poster()
+    if framed is not None:
+        return framed
     across = lay(False)
     if narrow or style.labels.get("suite.arrangement", "across") != "over":
         return across

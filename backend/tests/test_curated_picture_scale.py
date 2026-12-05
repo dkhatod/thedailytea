@@ -152,7 +152,9 @@ def test_a_real_watching_day_states_every_picture_scale_and_passes() -> None:
         primitive
         for page_plan in composed.pages
         for primitive in page_plan.primitives
-        if primitive.type == "picture" and primitive.src
+        # A chart the engine draws (the colophon's colour bar and press sheet) is a data address,
+        # not a photograph: a picture scale is a fact about a photograph's pixels.
+        if primitive.type == "picture" and primitive.src and not primitive.src.startswith("data:")
     ]
     assert pictures, f"{name} prints a still"
     assert all(getattr(one, "picture_scale", None) is not None for one in pictures)

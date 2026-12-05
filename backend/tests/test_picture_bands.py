@@ -69,6 +69,17 @@ def test_a_pillarboxed_short_states_the_frame_it_really_is() -> None:
     assert y0 == 0.0 and y1 == 1.0, "a pillarboxed frame is full height"
 
 
+def test_a_blurred_bar_that_keeps_a_gradient_is_still_a_bar() -> None:
+    """A lit room blurred keeps a tone gradient (std 17 on the Veritasium tape short)."""
+    short = _short()
+    ramp = Image.linear_gradient("L").resize((640, 360)).point(lambda v: 70 + v * 60 // 255)
+    sides = Image.merge("RGB", (ramp, ramp, ramp))
+    left = (640 - int(640 * 0.32)) // 2
+    sides.paste(short.crop((left, 0, 640 - left, 360)), (left, 0))
+    frame, bars, _caption, _top = _bands_of(sides)
+    assert bars == "pillar" and frame is not None
+
+
 def test_a_letterboxed_clip_states_its_bands() -> None:
     frame, bars, _caption, _top = _bands_of(_letterboxed())
     assert bars == "letter"

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
@@ -103,3 +103,36 @@ def refolio(
                 )
             )
     return redrawn.model_copy(update={"findings": [*redrawn.findings, *findings]})
+
+
+#: Two pixels: a box's edge and its size round separately, so a foot plate can land a pixel short.
+TRIM_TOLERANCE_PX = 2
+
+
+def clear_folios_under_plates(composed: PagePlan, frame: Frame) -> PagePlan:
+    """A plate that bleeds off the foot owns the foot where it stands: a folio part under it goes.
+
+    The paper's name and the page's number stand at the left, clear of the plate; the section
+    word that would print on the photograph is left out, and the page says so
+    (`fit.folio_under_plate`) so the colophon can explain the gap. A page with no foot plate is
+    untouched.
+    """
+    pages: list[Page] = []
+    for page in composed.pages:
+        plates = [
+            one
+            for one in page.primitives
+            if one.type == "picture" and one.y_px + one.h_px >= frame.height_px - TRIM_TOLERANCE_PX
+        ]
+        under = [
+            one
+            for one in page.primitives
+            if one.role == "folio" and any(one.x_px >= plate.x_px for plate in plates)
+        ]
+        if not under:
+            pages.append(page)
+            continue
+        kept = [one for one in page.primitives if all(one is not gone for gone in under)]
+        move = FitCode(step=5, code="fit.folio_under_plate", params={"parts": len(under)})
+        pages.append(page.model_copy(update={"primitives": kept, "fit": [*page.fit, move]}))
+    return composed.model_copy(update={"pages": pages})

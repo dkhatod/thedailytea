@@ -35,9 +35,10 @@ BAR_BALANCE = 0.06
 
 #: A bar is also FLAT, not merely quiet: its tones barely vary (a blurred copy) or it is near
 #: black (a letterbox). Measured: a vignette over art carries a tone deviation of 25-35 while a
-#: blurred pillarbox carries 10.7-12.4, so quiet alone would cut a photograph (the 7680x5120
-#: Robotaxi plate stated 'both' before this rule). 16 sits between the two, measured on both.
-BAR_FLAT_STD = 16.0
+#: blurred pillarbox carries 10.7-17.4 (a lit room blurred keeps a gradient: Veritasium's tape short
+#: measured 17.4 on its left bar), so quiet alone would cut a photograph (the 7680x5120 Robotaxi
+#: plate stated 'both' before this rule). 20 sits between the two, measured on both.
+BAR_FLAT_STD = 20.0
 BAR_DARK_MEAN = 24.0
 
 #: Burned-in captions are a band of text: this much more edge energy than the frame's own median

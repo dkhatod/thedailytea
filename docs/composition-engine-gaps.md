@@ -493,3 +493,19 @@ Do not read a document that omits them as claiming they exist.
 - The known-red list is the set this lane measured. A full-suite inventory lives in the integration
   health run, not here.
 
+
+### GAP-29 · A video's pillar was lost between the measure and the page — **closed**
+
+A Short is a 9:16 portrait inside a 16:9 file, and ingest measures that (`picture_frame`), but three places dropped it: the rebuilt 16:9 still (`video_still`) kept no frame, `stated_at` overwrote the frame with the form's letterbox, and `_give_back_crops` read the file's pixels instead of its content. So no layout could ask for the portrait the material offered. The video's pillar now survives every form (a 4:3 form holds it at full height over 42 % of its width), and a flat-enough blurred bar (std up to 20) is a bar. **Still open:** the nightly stores measured frames from before the threshold moved, so an old night needs a re-measure (`scripts/corpus_measure.py` stops at its 200-request ceiling on a whole night; a one-source re-measure would do).
+
+### GAP-30 · A head does not know where it starts — **open**
+
+`suite_head` is laid out at `top_px = 0`, but the pour sets it under the desk's own head (107 px on p19). The poster plate bottom-anchors on `room`, which is only true because the desk head and the page margin happen to agree. A head needs the page's real top (and a foot-bleed needs to know the trim), as an argument, not a coincidence.
+
+### GAP-31 · Folio clearing is a post-pass — **open**
+
+A plate that bleeds off the foot hides the folio's section word, and `clear_folios_under_plates` removes it after the fact. The folio should be laid out knowing the page's bleeds, as the rest sheet's running head is.
+
+### GAP-32 · Stale pins in `test_curated_form_renderer` — **open**
+
+Two tests are red at the baseline (not caused by this task): the phone's anime poster no longer fills its numeral from `entry.picture`, and a thirteen-show day prints 2 titles where the test expects 13. Either the engine changed on purpose and the pins are stale, or the form regressed. It needs the anime form's owner.
