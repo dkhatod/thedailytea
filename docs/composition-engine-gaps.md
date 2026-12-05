@@ -368,6 +368,18 @@ consumer, the phone's trim), `tests/test_curated_rest_plate.py`, `tests/test_cur
 cannot drop the picture's one-pixel hairline at the trim. **Seam wanted:** a `Primitive.bleed` edge list on the
 plan (OpenAPI regenerated) that the reader reads to drop the hairline on the claimed edges.
 
+### GAP-25 · A composed page's shape is a Python constant, so a hole on it cannot be negotiated — **open (DK0554)**
+
+**Symptom.** 2 Dec a4 p19 (the YouTube page): `compose_page` stacks bands from `flow/templates.py`
+(`HERO`, `CROWN`, `CLOSE`: Python constants with their zones, spans, aspects and floors). The material
+for the page ran out after two zones, so the page ends 329 px short while 7 videos wait in More. No stage
+asks the page what it would do with more room: the hero cannot take the measure, a zone cannot reach into
+More, because neither is a row a style can change. **Seam wanted.** Templates as style rows (a zone's
+span, aspect, `grow_share`, `reach`), and one negotiation that tries the hero at the measure before a
+reach into More (law 2: choices are data; law 1: the page negotiates). **Why not fixed in DK0554:**
+the hero at the measure adds about 100 px to a 329 px hole; the rest needs the reach, which pulls rows from
+the grid pages p20-21 (a ripple). It needs its own task and an ADR, not a patch.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.
