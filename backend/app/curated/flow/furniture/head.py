@@ -18,7 +18,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -220,3 +221,73 @@ def folio_height(
 def head_band(parts: list[Part]) -> int:
     """How much room the head takes from the top of a page, rule and gap included."""
     return HEAD_BAND_PX
+
+
+
+RUNNING_HEAD_GROUP = "head:page"
+
+
+def _furnished(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    page: Page,
+) -> Page:
+    """The running head and the folio a page prints about itself (page kit §2).
+
+    They stand in the frame's margins - the head in the 51 px band above the flow, the folio
+    34 px above the foot - so they name no item and move no page's flow. A body page's head
+    names the reading section of the first thing it prints and that feature's length; the
+    cover prints no head, because the masthead is its head (ADR §8).
+    """
+    above: list[Primitive] = []
+    # `page_names` reads this module's folio, so the section names come in at call time:
+    # a module-level import would stand the two modules on each other's import line.
+    from ..page_names import section_label, section_name
+
+    section = section_name(style, plan, page) if page.role == "body" else ""
+    # More and the colophon draw their own heads in their own bodies: a second running
+    # head printed the page's name twice (More5's r11 self-review of the first More shot).
+    sheets = style.beat.sheet_sections if style.beat is not None else ()
+    if (
+        page.role == "body"
+        and page.section not in ("more", "colophon", *sheets)
+        and head_fits(style, frame)
+    ):
+        above = [
+            one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
+            for one in head(
+                style,
+                plan,
+                frame,
+                section=section,
+                label=section_label(style, plan, facts, page),
+                cuts=cuts,
+            )
+        ]
+    # The folio repeats the name the running head prints, never a second guess: asking the
+    # desk again put "LONG READS" under a News page (M6, ruling 30 Nov 2026).
+    drawn = next(
+        (
+            " ".join(line.text for line in primitive.lines).strip()
+            for primitive in above
+            if primitive.role == "label"
+        ),
+        "",
+    )
+    # The back page is its own room: its folio names it, where a body page names the
+    # preset (ADR §8: the cover states the preset, and the internal shape names never print).
+    room = {"more": "More", "colophon": "Colophon"}.get(page.section, "")
+    section = drawn or section
+    below = folio(
+        style,
+        plan,
+        frame,
+        page.n,
+        cuts=cuts,
+        section=room or section,
+        cover=page.role == "cover",
+    )
+    return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})

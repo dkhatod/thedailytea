@@ -14,11 +14,13 @@ from dataclasses import dataclass
 from app.curated.contracts.common import Reason
 from app.curated.contracts.cover_families import CoverFamily
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate, has_still
+from app.curated.contracts.facts import ItemFacts, Picture, PictureBand, can_dominate, has_still
 from app.curated.contracts.form_route import passes_predicate
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 from app.curated.flow.picture_width import aspect_of
+
+from ..pieces import pictures_of
 
 #: The folio word for a rundown day comes from words.json, never from this module.
 CoverName = str
@@ -233,3 +235,35 @@ def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
     if shape is not None and shape.unmeasured:
         params["unmeasured"] = True
     return block, Reason(kind="layout", code="cover.picture_choice", params=params)
+
+
+
+def _opener_picture(
+    plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> tuple[Picture | None, bool]:
+    """The picture the lead's opener prints, and whether that answer is the whole truth.
+
+    The owner's decision of 16 November (plan §8.0): the lead's picture appears once on a
+    spread. The cover shows it, so the opener takes the item's *second* picture - a body image -
+    and a lead with one picture prints its opener without art rather than the same file twice.
+    A lead with no picture states nothing, and the opener is what it always was.
+    """
+    if plan.lead is None:
+        return None, False
+    item = facts.get(plan.lead)
+    if item is None:
+        return None, False
+    pictures = pictures_of(item)
+    if not pictures:
+        return None, False
+    # The second picture is asked whether it paints before it is drawn: the picture desk's rule
+    # (`desks.has_still`) reads only the item's own still, so the body image is asked as a
+    # one-picture view of the item. A body image that is a beacon or one flat tone draws no art
+    # and the opener states that plainly (§15 rule 8, DK0402's refusal).
+    body = [one for one in pictures[1:] if _paints(item, one)]
+    return (body[0] if body else None), True
+
+
+def _paints(item: ItemFacts, picture: Picture) -> bool:
+    """Whether one of the item's pictures is a still a page may draw (`desks.has_still`)."""
+    return has_still(item.model_copy(update={"picture": picture}))

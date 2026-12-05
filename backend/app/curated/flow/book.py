@@ -14,8 +14,8 @@ from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import PagePlan, PrimitiveRef
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
@@ -31,7 +31,6 @@ from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
 from .desk_more_count import restated_details
-from .desks import has_still
 from .errors import FlowError
 from .findings import layout_findings
 from .form_compose import RecipePass
@@ -41,9 +40,16 @@ from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
-from .furniture.covers import covers_for, family_reason, floor_family, has_contents, lead_family
+from .furniture.covers import (
+    _opener_picture,
+    covers_for,
+    family_reason,
+    floor_family,
+    has_contents,
+    lead_family,
+)
 from .furniture.end import more_ending
-from .furniture.head import folio, head, head_fits
+from .furniture.head import _furnished
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .ground import grounded, printed_paper
@@ -53,10 +59,8 @@ from .page_accent import accent_pages
 from .page_end import printed_cut_ends as printed_cut_ends
 from .page_names import (
     align_folios,
-    section_label,
-    section_name,
 )
-from .pieces import pictures_of, src_key
+from .pieces import src_key
 from .plan import Edition, page_plan
 from .pour import pour
 from .route_pages import closing_pages as route_closing_pages
@@ -261,66 +265,6 @@ def compose(
     )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     return printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
-
-
-def _with_colophon(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    composed: PagePlan,
-) -> PagePlan:
-    """Append the colophon once, after the arrangement search has chosen its paper.
-
-    A candidate is judged on its body; the last page adds no arrangement choice and no
-    cost. Composing it once, on the winner, is what keeps the search's memory bounded.
-    """
-    last = composed.pages[-1].n
-    closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
-    # Every page's accent and its ink, in page order: `colophon_facts` owns both lists, so
-    # the strip and the colour band cannot disagree (D132, D138).
-    accents = accents_of(composed.pages)
-    inks = inks_of(
-        composed.pages,
-        house_ink=str(composed.palette.accent) if composed.palette is not None else "",
-        labels=style.labels,
-    )
-    colophon, figures = colophon_pages(
-        style,
-        plan,
-        facts,
-        frame,
-        cuts,
-        findings=composed.findings,
-        accents=accents,
-        inks=inks,
-        desk_pages=desk_pages_of(composed.pages, plan),
-        pictures=pictures_printed(composed.pages),
-        ink=str(composed.palette.ink) if composed.palette is not None else "",
-        paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
-        printed=printed_ids(*composed.pages),
-        more_page=last,
-        first=last + 1 + len(closing),
-    )
-    colophon = [_furnished(style, plan, facts, cuts, frame, page) for page in colophon]
-    pages = [*composed.pages, *closing, *colophon]
-    order = [
-        *composed.reading_order,
-        *(
-            PrimitiveRef(page_n=page.n, index=index)
-            for page in [*closing, *colophon]
-            for index in range(len(page.primitives))
-        ),
-    ]
-    # Every count the last page prints reads the edition's ledger, never its own words
-    # (ADR-0088 amendment 10 §1); the page's figures join it here, additively. An edition
-    # that keeps no ledger keeps none: a ledger holding only the colophon's counts would
-    # tell the critic that every other figure on the paper is unauthorised.
-    ledger = composed.ledger
-    if ledger is not None and ledger.numbers:
-        ledger = ledger_with(ledger, list(figures))
-    return composed.model_copy(update={"pages": pages, "reading_order": order, "ledger": ledger})
 
 
 def _compose_at(
@@ -641,37 +585,6 @@ def _cover_claim(
     return {src_key(picture.url)}
 
 
-def _opener_picture(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts]
-) -> tuple[Picture | None, bool]:
-    """The picture the lead's opener prints, and whether that answer is the whole truth.
-
-    The owner's decision of 16 November (plan §8.0): the lead's picture appears once on a
-    spread. The cover shows it, so the opener takes the item's *second* picture - a body image -
-    and a lead with one picture prints its opener without art rather than the same file twice.
-    A lead with no picture states nothing, and the opener is what it always was.
-    """
-    if plan.lead is None:
-        return None, False
-    item = facts.get(plan.lead)
-    if item is None:
-        return None, False
-    pictures = pictures_of(item)
-    if not pictures:
-        return None, False
-    # The second picture is asked whether it paints before it is drawn: the picture desk's rule
-    # (`desks.has_still`) reads only the item's own still, so the body image is asked as a
-    # one-picture view of the item. A body image that is a beacon or one flat tone draws no art
-    # and the opener states that plainly (§15 rule 8, DK0402's refusal).
-    body = [one for one in pictures[1:] if _paints(item, one)]
-    return (body[0] if body else None), True
-
-
-def _paints(item: ItemFacts, picture: Picture) -> bool:
-    """Whether one of the item's pictures is a still a page may draw (`desks.has_still`)."""
-    return has_still(item.model_copy(update={"picture": picture}))
-
-
 def _edition(plan: EditorialPlan, style: Style) -> Edition:
     """What the plan needs to name itself: the edition, its section and its item.
 
@@ -688,66 +601,64 @@ def _edition(plan: EditorialPlan, style: Style) -> Edition:
 #: head of the first piece that stands under it: named, so the judge reads it as its own small
 #: piece instead of widening the first cell of the page to the whole measure (that widening
 #: flattened every spread's dominance: 646 x 323 px against 646 x 303 px, wanted 1.8x).
-RUNNING_HEAD_GROUP = "head:page"
 
 
-def _furnished(
+
+def _with_colophon(
     style: Style,
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut],
     frame: Frame,
-    page: Page,
-) -> Page:
-    """The running head and the folio a page prints about itself (page kit §2).
+    composed: PagePlan,
+) -> PagePlan:
+    """Append the colophon once, after the arrangement search has chosen its paper.
 
-    They stand in the frame's margins - the head in the 51 px band above the flow, the folio
-    34 px above the foot - so they name no item and move no page's flow. A body page's head
-    names the reading section of the first thing it prints and that feature's length; the
-    cover prints no head, because the masthead is its head (ADR §8).
+    A candidate is judged on its body; the last page adds no arrangement choice and no
+    cost. Composing it once, on the winner, is what keeps the search's memory bounded.
     """
-    above: list[Primitive] = []
-    section = section_name(style, plan, page) if page.role == "body" else ""
-    # More and the colophon draw their own heads in their own bodies: a second running
-    # head printed the page's name twice (More5's r11 self-review of the first More shot).
-    sheets = style.beat.sheet_sections if style.beat is not None else ()
-    if (
-        page.role == "body"
-        and page.section not in ("more", "colophon", *sheets)
-        and head_fits(style, frame)
-    ):
-        above = [
-            one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
-            for one in head(
-                style,
-                plan,
-                frame,
-                section=section,
-                label=section_label(style, plan, facts, page),
-                cuts=cuts,
-            )
-        ]
-    # The folio repeats the name the running head prints, never a second guess: asking the
-    # desk again put "LONG READS" under a News page (M6, ruling 30 Nov 2026).
-    drawn = next(
-        (
-            " ".join(line.text for line in primitive.lines).strip()
-            for primitive in above
-            if primitive.role == "label"
-        ),
-        "",
+    last = composed.pages[-1].n
+    closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
+    # Every page's accent and its ink, in page order: `colophon_facts` owns both lists, so
+    # the strip and the colour band cannot disagree (D132, D138).
+    accents = accents_of(composed.pages)
+    inks = inks_of(
+        composed.pages,
+        house_ink=str(composed.palette.accent) if composed.palette is not None else "",
+        labels=style.labels,
     )
-    # The back page is its own room: its folio names it, where a body page names the
-    # preset (ADR §8: the cover states the preset, and the internal shape names never print).
-    room = {"more": "More", "colophon": "Colophon"}.get(page.section, "")
-    section = drawn or section
-    below = folio(
+    colophon, figures = colophon_pages(
         style,
         plan,
+        facts,
         frame,
-        page.n,
-        cuts=cuts,
-        section=room or section,
-        cover=page.role == "cover",
+        cuts,
+        findings=composed.findings,
+        accents=accents,
+        inks=inks,
+        desk_pages=desk_pages_of(composed.pages, plan),
+        pictures=pictures_printed(composed.pages),
+        ink=str(composed.palette.ink) if composed.palette is not None else "",
+        paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
+        printed=printed_ids(*composed.pages),
+        more_page=last,
+        first=last + 1 + len(closing),
     )
-    return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
+    colophon = [_furnished(style, plan, facts, cuts, frame, page) for page in colophon]
+    pages = [*composed.pages, *closing, *colophon]
+    order = [
+        *composed.reading_order,
+        *(
+            PrimitiveRef(page_n=page.n, index=index)
+            for page in [*closing, *colophon]
+            for index in range(len(page.primitives))
+        ),
+    ]
+    # Every count the last page prints reads the edition's ledger, never its own words
+    # (ADR-0088 amendment 10 §1); the page's figures join it here, additively. An edition
+    # that keeps no ledger keeps none: a ledger holding only the colophon's counts would
+    # tell the critic that every other figure on the paper is unauthorised.
+    ledger = composed.ledger
+    if ledger is not None and ledger.numbers:
+        ledger = ledger_with(ledger, list(figures))
+    return composed.model_copy(update={"pages": pages, "reading_order": order, "ledger": ledger})
