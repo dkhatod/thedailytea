@@ -415,10 +415,12 @@ Do not read a document that omits them as claiming they exist.
 - The known-red list is the set this lane measured. A full-suite inventory lives in the integration
   health run, not here.
 
-### GAP-27 · The colophon's pour orphans one source row — **open**
+### GAP-27 · The colophon's pour orphans one source row — **closed**
 
 On 2 Dec a4 p25 the sources list ends with one row ("Vox · 1 item") at the head of the second column, under no head. The balanced pour in `furniture/colophon.py::_pour` keeps a head with two rows but not a list's tail row; a guard for it did not fire, so a second path (the page fallback) splits the list. Foundation to build: one "a list never turns a column on its last row" rule that every pour path shares.
 
 ### GAP-28 · The colophon has no style part of its own — **open**
 
 The closing plate's knobs (`beat.closing_plate_*`) live in `beat.json` because the colophon has no fragment, and its air constants (`INK_BAR_PX`, `COLOPHON_FOOT_AIR_PX`) are still Python. A `colophon.json` part would hold them all.
+
+GAP-27 closed: the note under a list is its own group (`colophon:<section>:note`), and `_never_one_row_over` ends every pour path, so a list never turns a column on its last row.

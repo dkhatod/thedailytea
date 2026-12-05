@@ -306,7 +306,7 @@ def _units(
                     width,
                     cuts,
                     scale,
-                    f"colophon:{section}",
+                    f"colophon:{section}:note",
                 )
             )
     units.append(
@@ -596,10 +596,7 @@ def _pour(
             # The balanced pour is where a head can end a column with one row under it: give
             # the head back so it opens the next column with its rows (D138, read at 100 %).
             column_units = _with_two_rows(_with_its_row(taken, left), left)
-            # A list never turns the column on its last row: the one row alone under the next
-            # column's head is an orphan (the sources list on the a4 colophon's second page).
-            if left and not left[0].starts and (len(left) == 1 or left[1].starts):
-                column_units.append(left.pop(0))
+            column_units = _never_one_row_over(column_units, left)
             balanced.append(column_units)
         if not left:
             return balanced, []
@@ -614,7 +611,7 @@ def _pour(
                 break
             height += left[0].height()
             taken.append(left.pop(0))
-        out.append(_with_its_row(taken, left))
+        out.append(_never_one_row_over(_with_its_row(taken, left), left))
     return out, left
 
 
@@ -633,6 +630,16 @@ def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
             left.insert(0, taken.pop())
             continue
         taken.pop()
+    return taken
+
+
+def _never_one_row_over(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
+    """A list never turns the column on its last row: that row alone is an orphan.
+
+    Every pour path ends a column through here (GAP-27), so the rule has one author.
+    """
+    if left and not left[0].starts and (len(left) == 1 or left[1].group != left[0].group):
+        taken.append(left.pop(0))
     return taken
 
 
