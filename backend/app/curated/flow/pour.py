@@ -252,9 +252,11 @@ class _Pour:
                 section=section.section_id,
                 stock_ground=section.stock_ground,
             )
-        elif self.page.y > self.top and (
-            self.page.y + self.style.tokens.spacing_px[2] * 2 + head_height + 96 > self.bottom
-        ) and not self._fills_large_room(head_height):
+        elif (
+            self.page.y > self.top
+            and (self.page.y + self.style.tokens.spacing_px[2] * 2 + head_height + 96 > self.bottom)
+            and not self._fills_large_room(head_height)
+        ):
             # §7.5: a section whose head fits but whose first lines do not moves whole —
             # unless the room it would leave is a gap the reader sees, in which case the head
             # stands in it and the lines run on (`_fills_large_room`, the knob).
@@ -545,7 +547,7 @@ class _Pour:
         return self.page.y + self.style.tokens.spacing_px[2] * 2 + head_px <= self.bottom
 
     def _share_hollow(self, section: Section) -> None:
-        """Let this section continue on the hollow page in hand, and say so."""""
+        """Let this section continue on the hollow page in hand, and say so.""" ""
         self.page.fit.append(
             {
                 "step": 5,
@@ -766,7 +768,11 @@ class _Pour:
             if shared is not None:
                 self.page.fit.append(shared)
             primitives, bottom = column_primitives(
-                list(column), x, self.page.y, width, trim=(self.frame.width_px, self.frame.height_px)
+                list(column),
+                x,
+                self.page.y,
+                width,
+                trim=(self.frame.width_px, self.frame.height_px),
             )
             self.page.primitives.extend(primitives)
             deepest = max(deepest, bottom)

@@ -61,9 +61,7 @@ def breather(
     if run is None or len(run.ids) < 2:
         return None
     air = air_label(style, plan, move.params)
-    item = rest_item(
-        style, run, facts, width_px, cuts, air, type_scale, drawn, page_px, trim_px
-    )
+    item = rest_item(style, run, facts, width_px, cuts, air, type_scale, drawn, page_px, trim_px)
     if item is None:
         return None
     return Section(
@@ -152,7 +150,9 @@ def rest_item(
             return bled(style, item, item_facts, values, cuts, type_scale, trim_px, page_px)  # type: ignore[arg-type]
         shift = ((page_px[0] if page_px else wide) - wide) // 2
         if shift > 0:
-            item = replace(item, parts=tuple(replace(part, x_px=part.x_px + shift) for part in item.parts))
+            item = replace(
+                item, parts=tuple(replace(part, x_px=part.x_px + shift) for part in item.parts)
+            )
         return item
     quoted = best_quote(run, facts)
     if quoted is None:
@@ -185,7 +185,8 @@ def bleeds(
     trim_px: tuple[int, int, int] | None,
 ) -> bool:
     """Whether the still runs to the trim: it is wide enough that, edge to edge, it still stops
-    inside `beat.rest_plate_bleed_share` of the page (the page negotiates; a portrait keeps its air)."""
+    inside `beat.rest_plate_bleed_share` of the page (the page negotiates; a portrait keeps
+    its air)."""
     aspect = picture_aspect(item)
     if page_px is None or trim_px is None or style.beat is None or aspect <= 0:
         return False
@@ -211,8 +212,15 @@ def bled(
     """
     trim, _, top = trim_px
     wide = block_item(
-        style, PLATE, values, trim, cuts, item=facts, item_id=item.item_id,
-        group_id=item.group_id, type_scale=type_scale,
+        style,
+        PLATE,
+        values,
+        trim,
+        cuts,
+        item=facts,
+        item_id=item.item_id,
+        group_id=item.group_id,
+        type_scale=type_scale,
     )
     old = next((one for one in item.parts if one.type == "picture"), None)
     new = next((one for one in wide.parts if one.type == "picture"), None)
