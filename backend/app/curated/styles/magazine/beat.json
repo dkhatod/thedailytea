@@ -1,0 +1,77 @@
+{
+  "beat": {
+    "leaf_cap": 1,
+    "wash_mix": 0.08,
+    "dark_room_mix": 0.92,
+    "mosaic_min_stills": 3,
+    "lead_picture_share": 0.5,
+    "page_fill_min": 0.85,
+    "reserved_room_share": 0.4,
+    "dedupe": true,
+    "forms": [
+      {
+        "form_id": "lead",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "head"
+      },
+      {
+        "form_id": "leaf_room",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "flow"
+      },
+      {
+        "form_id": "dark_room",
+        "full_page": true,
+        "min_stills": 1,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "flow"
+      },
+      {
+        "form_id": "mosaic",
+        "full_page": true,
+        "min_stills": 3,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "page"
+      },
+      {
+        "form_id": "room_wash",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "flow"
+      },
+      {
+        "form_id": "jut",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "flow"
+      },
+      {
+        "form_id": "step",
+        "full_page": true,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "page"
+      }
+    ]
+  }
+}

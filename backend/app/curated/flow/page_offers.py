@@ -23,7 +23,7 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .exhibit_shots import printable
-from .pieces import body_items
+from .pieces import body_items, src_key
 from .write import item_primitives
 
 #: The groups a story's own ink rides on a reading page.
@@ -191,6 +191,7 @@ def own_picture(
         return None
     tail = item.model_copy(update={"body": rest})
     best: tuple[list[Primitive], int, str] | None = None
+    used_keys = {src_key(src) for src in used}
     for one in body_items(style, tail, cuts, width, type_scale=type_scale):
         block = rest[one.block_index] if one.block_index is not None else None
         if block is None or block.kind != "image" or block.picture is None:
@@ -199,7 +200,7 @@ def own_picture(
             (
                 part
                 for part in one.parts
-                if part.type == "picture" and part.src and part.src not in used
+                if part.type == "picture" and part.src and src_key(part.src) not in used_keys
             ),
             None,
         )

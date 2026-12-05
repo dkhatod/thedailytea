@@ -70,6 +70,9 @@ class Section:
     """Whether the page this section opens is deliberately air (§2c): the rest and the feature
     opener are the whole of their page, so no filler row runs under them."""
     stock: bool = False
+    stock_ground: str | None = None
+    """The ground the section's stock page prints on (ADR-0121): a beat's dark room takes the
+    still's own night tone. Absent keeps the Look's stock the desk row states."""
     stream: bool = True
     head_below_px: int = 0
     """The space a section's head leaves under itself before its first item (§7.2): the lead

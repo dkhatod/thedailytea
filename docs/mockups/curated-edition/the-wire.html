@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The wire — a proof sheet</title>
+<link rel="stylesheet" href="tokens.generated.css">
+<link rel="stylesheet" href="fonts.css">
+<style>
+  /* ---------- the press: chrome around the proof sheets ---------- */
+  :root{--chrome:#16191a;--stage:#b8b4a8;--barink:#dbd6c9}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--stage);color:#20241f;font-family:var(--text);-webkit-font-smoothing:antialiased}
+  .bar{position:sticky;top:0;z-index:5;height:44px;display:flex;align-items:center;gap:16px;padding:0 18px;background:var(--chrome);color:var(--barink);font:400 12px/1 var(--text)}
+  .bar b{font:600 18px/1 var(--display);color:#f2ede0;letter-spacing:-.2px}
+  .bar .sp{flex:1 1 auto}
+  .bar span.k{color:#8d8a7d}
+  .sheetrow{display:flex;gap:34px;padding:34px;align-items:flex-start;overflow-x:auto}
+  .frame{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;width:794px}
+  .dev{font:400 11.5px/1.5 var(--text);color:#2a2f2c;background:#aaa698;padding:9px 11px;border-radius:2px;max-width:794px}
+  .dev b{font:600 11.5px/1.5 var(--display);letter-spacing:.05em;text-transform:uppercase}
+
+  /* ---------- geometry: the page kit's rows, in one place ---------- */
+  :root{
+    --sheet:794px;          /* A4 at 96 dpi */
+    --sheet-h:1123px;
+    --margin:74px;          /* left and right measure */
+    --gut-t:52px;           /* top gutter */
+    --gut-b:100px;          /* bottom gutter, holds the folio */
+    --col:306px;            /* the paper's column */
+    --gap:34px;             /* column gap */
+    --rail:218px;           /* the monument's rail */
+    --wrow-min:56px;        /* a witness row, minimum */
+    --rrow-min:72px;        /* a rest row, minimum */
+    --h1:44px; --h1-lh:43px;     /* the kit's --h1-s: 52 does not make the measure */
+    --mast-size:72px;       /* the masthead word; the family is the kit's --mast */
+  }
+
+  /* ---------- the page, one stylesheet; every colour is a variable ---------- */
+  .sheet{position:relative;width:var(--sheet);height:var(--sheet-h);flex:0 0 auto;overflow:hidden;
+    background:var(--stock);color:var(--ink);box-shadow:0 26px 60px -34px #000a}
+  /* a Look is a row: stock, ink, accent. The rules derive; nothing is overridden. */
+  .sheet[data-look="world"]  {--stock:#22303f;--ink:#f2eee4;--accent:#e0b26a}
+  .sheet[data-look="ukraine"]{--stock:#1e2721;--ink:#efeade;--accent:#e0b26a}
+  .sheet{
+    --rule-hair:color-mix(in srgb, var(--ink) 15%, transparent);
+    --rule-mid:color-mix(in srgb, var(--ink) 30%, transparent);
+    --rule-head:color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+  .body{position:absolute;left:var(--margin);right:var(--margin);top:var(--gut-t);bottom:var(--gut-b);display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:var(--margin);right:var(--margin);bottom:32px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 55%,transparent)}
+
+  /* the masthead: the section word, the reader's topics, one gold rule */
+  .mast{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding-bottom:12px;border-bottom:1px solid var(--rule-head)}
+  .mast .word{font:600 var(--mast-size)/.85 var(--mast);letter-spacing:-1.5px;margin:0;color:var(--ink)}
+  .topics{list-style:none;margin:0 0 4px;padding:0;display:flex;gap:16px;flex-wrap:wrap;justify-content:flex-end}
+  .topics li{font:600 12px/16px var(--text);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .topics li.on{color:var(--ink)}
+  .topics li.on::before{content:"●  ";color:var(--accent);font-size:8px;vertical-align:2px}
+
+  /* the lead: the widest cluster, and its monument */
+  .lead{flex:2;display:flex;flex-direction:column;min-height:0;padding-top:22px}
+  .h1{font:600 var(--h1)/var(--h1-lh) var(--display);letter-spacing:-.5px;margin:0 0 20px;text-wrap:balance}
+  .w-lead{flex:1;display:grid;grid-template-columns:minmax(0,1fr) var(--rail);column-gap:var(--gap);min-height:0}
+  .w-left{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .w-h{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;margin:0 0 9px;color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .wire{flex:1;list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-mid);display:grid;grid-template-rows:repeat(var(--n),minmax(54px,1fr))}
+  .wire li{display:grid;grid-template-columns:minmax(0,1fr) 14px;gap:12px;align-items:center;padding:0;border-bottom:1px solid var(--rule-hair)}
+  .wire .in{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .wire .o{font:600 12px/14px var(--text);letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+  .wire .t{font:400 15.5px/19px var(--text);color:color-mix(in srgb,var(--ink) 92%,transparent);text-wrap:pretty}
+  .tick{width:3px;height:15px;background:var(--accent);align-self:center;justify-self:end}
+
+  /* the monument: how many newsrooms said it */
+  .mon{display:flex;flex-direction:column;border-top:1px solid var(--rule-head);padding-top:14px;min-height:0}
+  .mon .v{font:600 148px/.8 var(--mast);letter-spacing:-3px;color:var(--accent);font-variant-numeric:oldstyle-nums;display:block;transform-origin:left top}
+  .mon .u{font:600 13.5px/15px var(--display);display:block;margin-top:10px;color:var(--ink)}
+  .mon .notes{margin-top:auto;display:flex;flex-direction:column;gap:5px;padding-top:14px;border-top:1px solid var(--rule-hair)}
+  .mon .notes p{font:400 12px/15px var(--text);margin:0;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+
+  /* the rest of the wire, in three columns; the last cell is the wire's own sum */
+  .restzone{flex:1.1;display:flex;flex-direction:column;min-height:0;margin-top:24px}
+  .restgrid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(88px,1fr));column-gap:var(--gap);align-items:stretch;min-height:0}
+  .restgrid .item{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:10px 0 12px;border-top:1px solid var(--rule-mid)}
+  .restgrid .b{font:600 19px/19px var(--display);color:var(--accent);font-variant-numeric:oldstyle-nums;text-align:right}
+  .restgrid .t{font:400 14.5px/17.5px var(--text);margin:0 0 6px;text-wrap:pretty;color:color-mix(in srgb,var(--ink) 92%,transparent)}
+  .restgrid .s{font:400 11.5px/14.5px var(--text);color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .restgrid .sum{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px 0 12px;border-top:1px solid var(--rule-mid)}
+  .restgrid .sum .sq{width:8px;height:8px;background:var(--accent)}
+  .restgrid .sum .v{font:600 26px/22px var(--display);color:var(--accent);font-variant-numeric:oldstyle-nums}
+  .restgrid .sum .l{font:400 12px/15px var(--text);color:color-mix(in srgb,var(--ink) 60%,transparent)}
+
+  .w-foot{flex:none;margin-top:22px;padding-top:11px;border-top:1px solid var(--rule-head);display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+  .w-foot .n{font:400 12px/16px var(--text);color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .w-foot .dot{width:8px;height:8px;background:var(--accent);flex:none}
+
+  /* the one beat: rules draw, ticks rise, the numeral stamps */
+  @media (prefers-reduced-motion: no-preference){
+    .draw{transform:scaleX(0);transform-origin:left;animation:draw .6s cubic-bezier(.25,.8,.25,1) forwards}
+    .wire li .tick{transform:scaleY(0);transform-origin:top;animation:tick .5s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:var(--d,.4s)}
+    .mon .v{opacity:0;animation:stamp .55s cubic-bezier(.2,.9,.2,1) .5s forwards}
+    @keyframes draw{to{transform:scaleX(1)}}
+    @keyframes tick{to{transform:scaleY(1)}}
+    @keyframes stamp{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:scale(1)}}
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>The wire</b><span class="k">the google news page, proven</span>
+  <span class="sp"></span>
+  <span class="k">real material · 3 December 2026 · A4 at 100 %</span>
+</div>
+<div class="sheetrow">
+
+  <div class="frame">
+    <div class="dev"><b>Sheet 1 · the wire</b> — the lead is the day's widest cluster; the monument counts newsrooms, never filings. Each row's gold tick is its newsroom, so the count can be checked on the source's own page. One accent, spent on the count.</div>
+    <div class="sheet" data-look="world" id="s1"></div>
+  </div>
+
+  <div class="frame">
+    <div class="dev"><b>Sheet 2 · the wire, on a followed topic's ground</b> — the reader follows Ukraine: the stock and the ink are one Look row; the accent, the layout and the beat do not move. A new topic is a row, never a stylesheet (ADR-0134 §2). Both sheets render from the same material block and the same code.</div>
+    <div class="sheet" data-look="ukraine" id="s2"></div>
+  </div>
+
+</div>
+
+<!-- the wire's material, the day of 3 December 2026, world desk.
+     Counts are never typed: they are computed from this block. -->
+<script type="application/json" id="material">
+{
+  "source": "Google News",
+  "date": "3 December 2026",
+  "lead": {
+    "headline": "Russia threatens Poland over proposal to shoot down missiles over Ukraine",
+    "first": "13:40",
+    "notes": ["first reported 13:40", "the widest cluster on the wire", "two tie at five; the most recent led"],
+    "witnesses": [
+      ["Politico.eu", "Russia threatens Poland over proposal to shoot down missiles over Ukraine"],
+      ["BBC", "Rubio warns Ukraine war risks spreading into other countries"],
+      ["WSJ", "Exclusive | Rubio Told NATO Officials Russia Isn’t Serious About Peace in Ukraine"],
+      ["PBS", "Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO"],
+      ["DW", "NATO: ‘No consensus’ on shooting down Russian missiles over Ukraine"]
+    ]
+  },
+  "rest": [
+    [5, "India’s electoral overhaul: will Muslims, marginalised groups lose out?", "Al Jazeera · CNBC · WSJ · Reuters · DW", "13:22"],
+    [4, "Eisenkot overcomes political snag in Israel in effort to oust Netanyahu", "The New York Times · Al Jazeera · The Times of Israel · AP News", "12:00"],
+    [4, "Vatican finds ‘exploding’ caseload of nuns and friars abused by their superiors", "AP News · CNN · PBS · Vatican News", "14:53"],
+    [4, "Houthi strike kills Syrian officers deployed in Saudi mission, officials say", "Reuters · AP News · Al Jazeera · WSJ", "17:19"],
+    [4, "Prince Harry and Meghan denied taxpayer-funded security after return to Britain", "NBC · The Times · BBC · CNN", "12:40"]
+  ]
+}
+</script>
+
+<script>
+const M = JSON.parse(document.getElementById("material").textContent);
+
+/* the counts the page prints, computed from the material — never typed. */
+const leadCount = M.lead.witnesses.length;
+const restCounts = M.rest.map(r => r[0]);
+const stories = 1 + M.rest.length;
+const filings = leadCount + restCounts.reduce((a, b) => a + b, 0);
+const times = [M.lead.first, ...M.rest.map(r => r[3])].sort();
+
+function h(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+/* render(sheet, view): one code path for every sheet.
+   view carries the row-shaped data: the masthead word, the reader's topics, the folio. */
+function render(root, view) {
+  const body = h("div", "body");
+
+  const mast = h("header", "mast");
+  mast.append(h("h1", "word", view.mast));
+  const nav = h("ul", "topics");
+  view.topics.forEach(t => {
+    const li = h("li", t.toLowerCase() === view.mast.toLowerCase() ? "on" : "", t);
+    nav.append(li);
+  });
+  mast.append(nav);
+
+  const lead = h("section", "lead");
+  const h1 = h("h2", "h1", M.lead.headline);
+  const wl = h("div", "w-lead");
+  const left = h("div", "w-left");
+  left.append(h("p", "w-h", "How the wires told it"));
+  const wire = h("ol", "wire");
+  wire.style.setProperty("--n", String(leadCount));
+  M.lead.witnesses.forEach(([o, t], i) => {
+    const li = h("li");
+    const in_ = h("div", "in");
+    in_.append(h("span", "o", o), h("span", "t", t));
+    const tick = h("i", "tick draw");
+    tick.style.setProperty("--d", (0.32 + i * 0.07).toFixed(2) + "s");
+    li.append(in_, tick);
+    wire.append(li);
+  });
+  left.append(wire);
+  const mon = h("div", "mon");
+  mon.append(h("span", "v", String(leadCount)), h("span", "u", "independent newsrooms"));
+  const notes = h("div", "notes");
+  M.lead.notes.forEach(n => notes.append(h("p", null, n)));
+  mon.append(notes);
+  wl.append(left, mon);
+  lead.append(h1, wl);
+
+  const rz = h("section", "restzone");
+  rz.append(h("p", "w-h", "Also on the wire"));
+  const grid = h("div", "restgrid");
+  for (const [count, t, outlets, time] of M.rest) {
+    const it = h("div", "item");
+    it.append(h("span", "b", String(count)), (() => {
+      const c = h("div");
+      c.append(h("h3", "t", t), h("p", "s", `${outlets} · ${time}`));
+      return c;
+    })());
+    grid.append(it);
+  }
+  const sum = h("div", "sum");
+  sum.append(h("span", "sq"), h("span", "v", String(filings)),
+    h("span", "l", `filings across ${stories} stories`),
+    h("span", "l", `first ${times[0]} · last ${times[times.length - 1]}`));
+  grid.append(sum);
+  rz.append(grid);
+
+  const foot = h("div", "w-foot");
+  foot.append(h("span", "n", `${M.source} · ${view.mast}, ${M.date}. A count is newsrooms, never filings.`), h("span", "dot"));
+
+  const folio = h("div", "folio");
+  folio.append(h("span", null, view.folio), h("span", null, `The Daily Tea · ${M.date}`));
+
+  body.append(mast, lead, rz, foot, folio);
+  root.append(body);
+}
+
+render(document.getElementById("s1"), {
+  mast: "World",
+  topics: ["world", "business", "science", "health", "sport"],
+  folio: "World · 2"
+});
+render(document.getElementById("s2"), {
+  mast: "Ukraine",
+  topics: ["world", "ukraine", "nato", "markets"],
+  folio: "Ukraine · 1"
+});
+</script>
+</body>
+</html>

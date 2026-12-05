@@ -243,6 +243,60 @@ fails on this tip because `tokens.json` gained `--type-band-lead-title` and the 
 `tokens.generated.css` was not re-exported; and the five Ruff findings in `make verify-fast` are
 still there. Neither is caused by ADR-0134's work, and both are named rather than waved through.
 
+### GAP-11 · A still has no content hash; identity is inferred from its measures — **resolved 5 Dec**
+
+`PictureFacts.content_hash` is the sha256 of the source bytes, measured at ingest (`picture_quality.measure`) and mapped by `facts_payload`. The beat pool keys on the digest where ingest stated one; the fingerprint is the fallback for facts measured before the digest landed. Additive optional field, no schema bump.
+
+The steep's uniqueness law (one source still = at most one placement per rendition) needs
+the **content** identity of a still. `Picture` carries an address and the measured
+`PictureFacts`; ingest decodes the file's bytes to measure them and stores no content
+hash. The beat pool (`flow/beat/pool.py`) therefore dedupes on the normalised address
+plus the measured fingerprint (`px_w`, `px_h`, the palette's ink) — a proxy: two
+byte-identical files under two names dedupe, because ingest measures the bytes and the
+fingerprint follows the bytes, but the exact key is absent, and two distinct files of
+the same size and ink colour would collide.
+
+**Evidence.** The steep's mock shipped one file under two names
+(`mo-songs-2.jpg` and `plate-hero-20min-songs.jpg`, one md5) and a filename-based check
+missed it; the fingerprint check catches it.
+
+**Fix when the lane lands it.** Ingest computes a content hash at measurement time —
+it already decodes the bytes, so the hash costs nothing — and stores it on the picture
+record; the pool dedupes on the hash. Until then the fingerprint is the key, and its
+collision mode is stated here, not discovered.
+
+### GAP-12 · The price has no salience authority — **resolved 5 Dec**
+
+The flow reads the plan's reading order: the lead prices at full salience, every later story decays by its position. The flow never imports the editor and never restates the rank.
+
+The steep's price is `salience × scene × novelty − room − ink`. The scene is measured
+(`PictureFacts`), novelty and room come from the pool and the frame — but **salience has
+no home**: the ranker selects items, it does not state a per-story salience the flow can
+read. Until an authority is stated, every form that prices a still must invent its own
+number, which is the two-authorities antipattern the facts layer exists to remove.
+`flow/beat/negotiate.py` therefore takes salience as a parameter and says so in its
+signature: the caller owns the number. The fix is the ranker or the plan stating
+per-item salience, and the negotiation reading it.
+
+### GAP-13 · Scene quality has no measured predicate
+
+A scene's placeability in [0, 1] — its quiet region, its subject's safety — is measured
+from `PictureFacts` (quiet regions, subject box, palette) but the composite is computed
+in `flow/beat/gates.py`, not stated where the house pattern puts it: `picture_facts.py`
+says the measured predicates live with the types they judge. One consumer (the beat
+gate) computes it; the dark room's tint chooser will be the second. Until then it stays
+in the flow, stated in the module docstring; the second consumer is the moment to lift
+it to the facts layer, not before.
+
+### GAP-14 · The test fixtures have no scene stand-in
+
+`drawn_picture` (`tests/curated_editor_fixtures.py`) states a measured still with no
+palette, no quiet region and no subject. Scene-dependent tests — the beat gates, the
+dark room's tint, the mosaic's floor — must hand-build a `PicturePalette` (night,
+accent, ink, chroma, clusters) of about fifteen lines each. A `scene_picture(...)`
+helper beside `drawn_picture` would make each a two-line fixture. Development-time
+friction, not a product defect; it does not change what the engine prints.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.

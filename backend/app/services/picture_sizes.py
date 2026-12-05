@@ -406,7 +406,12 @@ def facts_payload(quality: Quality, *, url: str | None = None) -> PictureFacts:
         }
     )
     return facts_for(
-        url=url, capacity=capacity, palette=palette, colour=quality.colour, measured=True
+        url=url,
+        capacity=capacity,
+        palette=palette,
+        colour=quality.colour,
+        measured=True,
+        content_hash=quality.content_hash,
     )
 
 

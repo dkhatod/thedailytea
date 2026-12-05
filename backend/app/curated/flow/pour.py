@@ -22,6 +22,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from . import compose_page, paging, plate
+from .beat.room import room_page_palette
 from .block_layout import height_of
 from .blocks import Part
 from .columns import Item, fill_column, need
@@ -96,12 +97,20 @@ class _Pour:
         self.page = _PageState(n=offset + 1, y=self.top)
 
     # --- the page -----------------------------------------------------------------
-    def open_page(self, *, stock: bool = False, air: bool = False, section: str = "") -> None:
+    def open_page(
+        self,
+        *,
+        stock: bool = False,
+        air: bool = False,
+        section: str = "",
+        stock_ground: str | None = None,
+    ) -> None:
         """Start a new page. The first one is already open; a stock page keeps its air."""
         if self.page.primitives or self.page.y > self.top:
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         self.page.stock = stock
+        self.page.stock_ground = stock_ground
         self.page.air = air or stock
         if section:
             self.page.section = section
@@ -217,6 +226,10 @@ class _Pour:
             self.rundown_started = True
         if not items and not head:
             return None
+        # An air page belongs to its section. The next section must not take its
+        # deliberately quiet field merely because it normally starts in place.
+        if self.page.air and self.page.primitives:
+            self.open_page()
         starts_fresh = section.starts_page
         head_height = height_of(head)
         reserve = self.reserve if last else 0
@@ -230,11 +243,18 @@ class _Pour:
             # pouring rule below keeps its old answer when the head does not fit.
             self._share_hollow(section)
         elif starts_fresh:
-            self.open_page(stock=section.stock, air=section.air, section=section.section_id)
+            self.open_page(
+                stock=section.stock,
+                air=section.air,
+                section=section.section_id,
+                stock_ground=section.stock_ground,
+            )
         elif self.page.y > self.top and (
             self.page.y + self.style.tokens.spacing_px[2] * 2 + head_height + 96 > self.bottom
-        ):
-            # §7.5: a section whose head fits but whose first lines do not moves whole.
+        ) and not self._fills_large_room(head_height):
+            # §7.5: a section whose head fits but whose first lines do not moves whole —
+            # unless the room it would leave is a gap the reader sees, in which case the head
+            # stands in it and the lines run on (`_fills_large_room`, the knob).
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         fresh = self.page.y == self.top
@@ -451,18 +471,45 @@ class _Pour:
         The page must already carry ink, stand emptier than the style's floor, and have room
         for the section's head plus its first lines: a heading dropped into a foot with no room
         for its own story is the "page of air" the sharing rule was measured against.
+
+        A trailing room above `pour.max_trailing_slack_px` is a gap the reader sees, not air:
+        the next section is pulled down to fill it even when the room is shorter than a full
+        column. A room under the knob keeps the measured column-wide floor, so pages that end
+        with a little air are not packed. The knob states the one number behind the choice.
         """
-        if self.page.y <= self.top or self.page.air or not self.page.primitives:
+        if section.air or self.page.y <= self.top or self.page.air or not self.page.primitives:
             return False
         floor = float(self.style.labels.get("pour.fill_floor", "0") or 0)
         if self._air_share() <= floor:
             return False
         gap = self.style.tokens.spacing_px[2] * 2
         room = self.bottom - self.page.y - gap - head_px
-        return room >= max(self.style.tokens.spacing_px[1] * 6, section.width_px or 0)
+        min_room = self.style.tokens.spacing_px[1] * 6
+        if room < min_room:
+            return False
+        slack_px = self._air_share() * (self.bottom - self.top)
+        max_slack = float(self.style.labels.get("pour.max_trailing_slack_px", "220") or 0)
+        if max_slack and slack_px >= max_slack:
+            return True
+        return room >= (section.width_px or 0)
+
+    def _fills_large_room(self, head_px: int) -> bool:
+        """Whether the next section's head should stand in a large trailing room.
+
+        The §7.5 rule moves a section whole when its head fits but its first lines do not, to
+        keep a heading from opening a foot with no story under it. But a room above
+        `pour.max_trailing_slack_px` is a gap the reader sees, not air: the head is placed in it
+        (its lines run on) and the room is spent, rather than left empty. One knob states the
+        line between a page that ends with air and one that ends with a gap.
+        """
+        slack_px = self._air_share() * (self.bottom - self.top)
+        max_slack = float(self.style.labels.get("pour.max_trailing_slack_px", "220") or 0)
+        if not max_slack or slack_px < max_slack:
+            return False
+        return self.page.y + self.style.tokens.spacing_px[2] * 2 + head_px <= self.bottom
 
     def _share_hollow(self, section: Section) -> None:
-        """Let this section continue on the hollow page in hand, and say so."""
+        """Let this section continue on the hollow page in hand, and say so."""""
         self.page.fit.append(
             {
                 "step": 5,
@@ -784,6 +831,7 @@ def pour(
             section=page.section,
             desk=desk_of.get(page.section or "", ""),
             stock=page.stock,
+            palette=room_page_palette(style, page.stock_ground) if page.stock_ground else None,
             air=page.air,
             slack_px=page.slack,
             primitives=page.primitives,

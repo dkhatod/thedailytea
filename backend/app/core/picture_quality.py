@@ -34,6 +34,7 @@ Nothing here raises for bytes it cannot read: `measure` answers `None`, the way
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections import Counter
 from dataclasses import dataclass
@@ -192,6 +193,9 @@ class Quality:
     caption_top: float | None
     #: The boxes that carry burned-in lettering (a title, a logo, a caption), top to bottom.
     baked_text: tuple[tuple[float, float, float, float], ...]
+    #: The SHA-256 digest of the source bytes themselves: the exact content identity the
+    #: edition dedupes on (one file under two names digests identically; GAP-11).
+    content_hash: str | None = None
 
 
 def measure(body: bytes) -> Quality | None:
@@ -217,6 +221,7 @@ def measure(body: bytes) -> Quality | None:
     clusters, key_hue, darkest = _clusters(quantised)
     quiet_cells, quiet_region, value_weight = _quiet(quantised)
     return Quality(
+        content_hash=hashlib.sha256(body).hexdigest(),
         px_w=width,
         px_h=height,
         sharpness=sharpness,

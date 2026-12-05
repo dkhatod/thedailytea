@@ -445,6 +445,11 @@ class PictureFacts(CuratedModel):
     #: and the colophon can print the difference between "too small to win one" and "no model on
     #: this machine". Never stated beside an offer.
     cutout_absent: CutoutAbsent | None = None
+    #: The SHA-256 digest of the source file's own bytes, measured at ingest. The exact content
+    #: identity the edition dedupes on: one file under two names digests identically, so the
+    #: beat pool sees one still, not two (GAP-11: the fingerprint key it replaces states its own
+    #: collision mode; the digest does not). Additive and optional, so no `SCHEMA_VERSION` bump.
+    content_hash: str | None = None
 
     @model_validator(mode="after")
     def _a_cutout_and_its_absence_are_exclusive(self) -> PictureFacts:
@@ -627,6 +632,7 @@ def facts_for(
     min_px: int = MIN_PICTURE_PX,
     renditions: tuple[PictureRendition, ...] = (),
     absent: tuple[PictureRendition, ...] = (),
+    content_hash: str | None = None,
 ) -> PictureFacts:
     """State one `PictureFacts` from its parts; the measured first failure wins if unset.
 
@@ -654,6 +660,7 @@ def facts_for(
         colour=colour,
         renditions=renditions,
         absent=absent,
+        content_hash=content_hash,
         affordance=PictureAffordance(
             usable_work_art=found is None,
             refusal=found,

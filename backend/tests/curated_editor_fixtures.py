@@ -60,7 +60,13 @@ def legacy_picture(**values: Any) -> Picture:
     return Picture.model_validate(values)
 
 
-def drawn_picture(*, unsized: bool = False, aspect: str | None = "3:2", **values: Any) -> Picture:
+def drawn_picture(
+    *,
+    unsized: bool = False,
+    aspect: str | None = "3:2",
+    size: tuple[int, int] | None = None,
+    **values: Any,
+) -> Picture:
     """A stand-in picture the layout will print, measured as a fetched file would be.
 
     A mockup's stand-in photograph has no file behind it, so the contract's default reads
@@ -72,7 +78,12 @@ def drawn_picture(*, unsized: bool = False, aspect: str | None = "3:2", **values
     wide, tall = (int(part) for part in (aspect or "3:2").split(":"))
     short = 1000
     capacity: dict[str, Any] = {"aspect_label": aspect}
-    if not unsized:
+    if size is not None:
+        # The file's own pixels, stated: two pictures of one aspect then measure
+        # differently, and the pool's content identity sees two stills.
+        capacity["px_w"] = size[0]
+        capacity["px_h"] = size[1]
+    elif not unsized:
         capacity["px_w"] = short if wide >= tall else short * wide // tall
         capacity["px_h"] = short * tall // wide if wide >= tall else short
     return Picture.model_validate(

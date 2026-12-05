@@ -23,6 +23,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from .art import ArtRules
+from .beat import BeatStyle
 from .bid_terms import BidTerms
 from .block_language import (  # noqa: F401 - re-exported for existing callers
     Block,
@@ -526,6 +527,10 @@ class Style(CuratedModel):
     #: The art judge's limits, as style rows (`contracts/art.py`): the floors, the shares and
     #: how loudly each rule speaks. Absent means the law's own numbers (ORDER.md Layer 2).
     art: ArtRules = Field(default_factory=ArtRules)
+    #: The steep's negotiation knobs, as style rows (`contracts/beat.py`): the cap, the tint
+    #: family, the mosaic floor and the forms the paper may draw. Absent means the law's own
+    #: numbers, so a style without the rows keeps composing exactly as it does today.
+    beat: BeatStyle | None = None
     types: dict[str, TypeSpec] = Field(min_length=1)
     tokens: Tokens
     blocks: dict[str, Block] = Field(min_length=1)

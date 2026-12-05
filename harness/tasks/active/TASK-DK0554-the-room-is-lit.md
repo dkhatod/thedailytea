@@ -1,0 +1,190 @@
+---
+id: TASK-DK0554
+title: "The room is lit by the day: whole-sheet dark room, counted breadth, gold from the row"
+owner: "Dhruv Khatod"
+branch: ""
+base: "fefa3cccb0bcb587b95d35dec3e29baa2a4f68e9"        # HEAD sha at task creation; the gate diffs base..HEAD
+status: IN_PROGRESS
+subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
+depends_on: ["TASK-DK0542"]
+created: "2026-12-05"
+updated: "2026-12-05"
+---
+
+## Goal
+
+The followed topic's wire page prints as a room the reader walks into, judged at 100 % in the real
+reader: the **whole sheet** is the room (dark stock from the style row, no light paper around it); the
+ground is the **day's own picture** in duotone, or — on days no source photographed the topic — the
+**topic's word set huge and faint**; the lead cluster's outlets print as **one gold tick per outlet**
+under a display numeral (gold from the showroom row, the periwinkle drift of 3 December gone); the
+coverage ledger continues on the **next sheet, in daylight**; and the colophon names the room's ground
+and why. Done means the owner's eye passes the room beside a world-class reference at 100 %.
+
+## Non-goals
+
+- No per-topic accent palette (owner decided 5 December: one gold row; individualization is the ground,
+  not a palette).
+- No changes to Google News ingestion or to breadth pricing (ADR-0134 closed).
+- No motion beyond one orchestrated load moment (ground brightens, ticks draw in); reduced motion
+  respected.
+- No new primitives: the room reuses `layer`, `picture`, `marks`, `text`, `board` as they exist.
+- No legacy-edition compatibility work: stored plans from before this task print as stored.
+
+## Definition
+- **Assumptions and readings:** "Immersive" reads as the whole sheet being the room (owner chose this
+  over the repaired card on 5 December). "Individualized" reads as the room changing with the
+  material — the day's picture and the topic's word — not with a per-topic color assigned by the
+  interface; a color by category is the "tacked on" risk the owner flagged. The periwinkle blue of the
+  3 December screenshot is a divergence from the style's own showroom row (which states warm dark
+  `#161c19`, ink `#f2ecdc`, gold `#d9b451`), not a decided look: the reader is not drawing what the
+  row states. Because Google News items carry no pictures (the feed has none), most days fall to the
+  typographic ground, so the word ground is the *primary* case, not an afterthought.
+- **Questions asked:** Three, all answered by the owner on 5 December with the recommended option:
+  (1) room scope — whole sheet, ledger on the next daylight sheet; (2) no-picture ground — the topic
+  word, huge and faint; (3) accent — one gold row for every room.
+- **Beyond the ask:** The room prints a structured reason (`{kind, code, params}`) for its own ground —
+  picture or word — so the colophon can state why the room is lit the way it is; and the breadth
+  monument makes the page's central claim *countable* (one tick per outlet), so a reader can verify
+  the paper's number with their own eyes.
+- **Raw material:** The 3 December stored edition the owner screenshotted (periwinkle drift, card on
+  light paper); `backend/app/curated/styles/magazine/{looks,tokens,forms,blocks,words}.json` (the
+  showroom row, `topic_looks`, `showroom.room`, `brief-row`); the reader draw path
+  `frontend/src/lib/curated/{drawing,page-plan}.ts` and `primitives/`; a fresh compose of the same
+  day; the Google News plugin docstring (no pictures, no article text).
+- **Method and tools:** Compose a fresh edition and diff its plan against the 3 December stored plan;
+  fix the reader to draw the row's colors; extend the room's page shape and ground negotiation in the
+  engine; judge the rendered sheet in the real reader at 100 % beside a world-class reference and
+  re-render with no round limit; `harness capture` for every failure and lesson.
+- **Independent proof:** Falsifiers — the room sheet's stock is dark and the room fills the sheet;
+  the tick count equals `facts.coverage.outlets`; the ground is the day's duotone picture when one
+  exists and the topic word otherwise; the only non-ink colors on the room sheet are the row's gold
+  and the ground picture; the ledger sheet follows the room sheet; the colophon line names the
+  ground's kind and code. Plus the owner's eye at 100 % beside a reference.
+- **Rewritten ask:** "Make the followed topic's wire page print as a room the reader walks into:
+  whole sheet dark from the row, the day's picture as ground or the topic word when there is none,
+  the lead cluster's outlets counted in gold ticks, the ledger on the next sheet in daylight, every
+  choice stated in the colophon — judged at 100 % in the real reader beside a world-class
+  reference."
+
+## Budget
+Proportionate: engine page shape + ground negotiation, reader draw fix, one motion moment. No new
+dependencies, no migrations.
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+
+## Evidence plan
+- **Consumer and outcome:** A reader of a paper that follows a topic sees the room in the real
+  reader; the colophon explains the ground and the breadth; a designer changing the room changes
+  only rows (gold, ground opacity, tick weight) and the paper changes.
+- **Plausible failure:** The reader falls back to a stored or hard-coded accent and prints
+  periwinkle again even though the row says gold. Or the "ground picture" is a weak, abstract photo
+  and the room reads as noise again — so the fallback must fire on measured fit, not on "a picture
+  exists". Or the ticks are decorative: a count that does not equal the ledger.
+- **Falsifier:** A color audit of the room sheet (plan + screenshot): the only non-ink colors are
+  the row's gold and the ground picture. A tick-count probe against `facts.coverage.outlets`. A
+  no-picture day prints the word ground with its colophon line. A page-shape probe: the room fills
+  the sheet, the ledger is the next sheet in daylight. Valid cases that must keep passing: the
+  recipe board on a picture ground (`showroom.room`'s existing consumer) and the wire page's route.
+
+## Plan
+1. Compose a fresh edition; diff its room page against the 3 December stored plan; find where the
+   periwinkle comes from (row vs reader code); fix the reader to draw the row's colors.
+2. Engine: the room's page shape is the whole sheet (dark stock from the row); ground negotiation —
+   the day's picture if measured strong enough, else the topic word; the lead cluster's breadth
+   monument (display numeral + `marks` ticks, one per outlet, gold); the ledger splits to the next
+   sheet in daylight; the ground's structured reason and its colophon line.
+3. Reader: draw the room sheet, the ground (duotone picture or word), and the ticks; one
+   orchestrated load moment (ground brightens ~5 %, ticks draw in sequence); reduced motion
+   respected.
+4. Judge the rendered sheet in the real reader at 100 % beside a world-class reference; fix and
+   re-render with no round limit; the owner's eye.
+5. Targeted tests in the touched selection, then `make verify-fast`; fill Claims; gate.
+
+## Progress
+- 2026-12-05: owner rejected the 3 December room (periwinkle accent, dark card on light paper, noise
+  ground, flat hierarchy). Three forks closed with the recommended option. Task framed.
+
+## Recall
+### 2026-12-05T03:08:57+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+
+## Artifacts
+- <PR URL, ADR links>
+
+## Claims
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+
+## Blockers
+- none
+
+## Terminal Status
+- **Current state:**
+- **Next action:**
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+make verify-fast
+```
+## North star — the steep mockup (v11)
+`harness-local/agent-workflow/studies/immersive-reading/steep-mock-v11.png`
+is the bar this work must reach. A review passes only if the output can be
+checked against each line below; a line that cannot be checked is a gap, not
+a preference.
+1. **The negotiation is visible.** Candidates are shown with their names
+   (over-lead, jut, foot-bleed, leaf pair, mosaic, dark room, room wash) and
+   each prints its measured reason (width, height, breaks, anchor, crop, tint
+   formula) — fit, not taste.
+2. **The same story, two frames.** A4 plus a 390x844 phone strip: one form per
+   page, one picture per page; the step is a full-bleed jut, the leaf is the
+   whole screen, the dark room keeps its color.
+3. **Every page spends ink or room.** The closing breadth chart shows no
+   half-empty page; a continuation must fill to the foot or earn its rest.
+4. **Natural color, one hairline tint for unity.** No duotone; the dark room
+   takes the scene's sampled palette, not a gray wash.
+5. **Material honesty.** Every tile a different still; one picture, one
+   placement, per edition. The cover image may re-appear in its own article.
+6. **The reading experience survives.** Text stays in the column width the
+   reader knows; forms break margins only where the candidate says so.
+Current gap against this bar (measured 2026-02, leaf-spread-100): the leaf
+pair works; the P1 pull-quote overflows into the caption bar; the
+continuation page runs two-thirds empty; only one of the seven forms is
+realized by the engine.
+## Decisions (owner, this pass)
+1. **Forms built this pass:** leaf pair (D, fix continuation), dark room (F),
+   room wash (G), over-lead (A). Jut + foot-bleed + mosaic stay mockup-only.
+2. **Artifact:** 100% A4 sheet + the same story re-negotiated for the phone
+   frame (390x844), both frames already live in the style sheet.
+3. **Reason display:** clean pages with editorial captions; the measured math
+   lives in the colophon, not on the page.
+4. **Story:** Harlan Avenue, at long length, so the no-half-empty-page law is
+   provable, not waived.
+5. **Room ink:** the room takes the leaf's `night` tone mixed toward paper by
+   `dark_room_mix` (0.92); text inverts to paper-ink only when the mix clears a
+   measured 4.5:1 contrast gate, else the page stays light.
+6. **Room placement:** the room is the leaf's home page — if the story earns its
+   leaf and the leaf's palette votes, the leaf page prints as the dark room.
+   One room, one leaf, per edition.
+7. **Wash earn:** only the page after the room, at `wash_mix` (0.08). The wash
+   is the room's lingering; a generic tint is a paper color, not a negotiation.
+   A second earn (a room-less story) is a second row in beat.json when material
+   calls for it.
+8. **Tests:** targeted only, no full gates.
+## Build plan (this pass, in order)
+- [ ] Fix the P1 overflow: the pull-quote block must negotiate the room it
+  prints in; nothing may cross the caption bar or the foot.
+- [ ] `dark_room` form: geometry + palette vote + ink gate; enable the row.
+- [ ] `room_wash` form: next-page tint from the room's measured mix.
+- [ ] `lead` (over-lead): the top-of-page picture, text to the foot.
+- [ ] Continuation: the story's tail must spend the page or end in a designed
+  close.
+- [ ] Re-run the same negotiation at phone width; render the strip.
+- [ ] Write the longer Harlan Avenue body.
+- [ ] Render the sheet at 100%, check every north-star line, fix, re-render.

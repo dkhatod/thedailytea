@@ -30,6 +30,9 @@ class _PageState:
     """The desk whose content occupies this page, when the section states one."""
     label: str = ""
     stock: bool = False
+    stock_ground: str | None = None
+    """The ground a stock page prints on, when the section states one: a beat's dark room.
+    Absent keeps the Look's stock the desk's ground resolves to."""
     air: bool = False
     slack: int = 0
     fit: list = field(default_factory=list)

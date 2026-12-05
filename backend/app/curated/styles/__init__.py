@@ -54,6 +54,7 @@ STYLE_PARTS = (
     "words",
     "mood",
     "art",
+    "beat",
     "pictures",
 )
 

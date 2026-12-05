@@ -390,6 +390,62 @@ def _compose_at(
         drawn=claimed,
         cut_ends=cut_ends,
     )
+    # A trial may offer one selected body picture a spanning plate. The offer splits
+    # the measured stream before pagination, so page numbers and reading order remain
+    # the ordinary pour's responsibility. An absent or unfit image leaves the stream.
+    plate_selection: tuple[str, int] | None = None
+    plate_choice = candidate.treatment("immersive_plate") if candidate else None
+    if plate_choice:
+        from .immersive_plate import offer_plate
+
+        story, separator, index = plate_choice.rpartition(":")
+        if separator and index.isdecimal():
+            offered = offer_plate(
+                built,
+                facts,
+                style,
+                tables,
+                story,
+                int(index),
+                frame.content_px,
+                frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
+                type_scale=frame.type_scale,
+            )
+            if tuple(built) != offered:
+                built[:] = offered
+                plate_selection = (story, int(index))
+    # The beat negotiation: every story offers its stills for its head page (the over-lead
+    # is the first form in production), and each decision rides a reason into the colophon.
+    # It runs before the pour, on the stream as built; the pour owns pages, as always.
+    from .beat.offer import offer_beats
+
+    beat_reasons, beat_sections = (
+        offer_beats(
+            built,
+            facts,
+            style,
+            plan,
+            {
+                "content_px": float(frame.content_px),
+                "content_height_px": float(
+                    frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+                ),
+                "lead_picture_share": style.beat.lead_picture_share,
+                "page_fill_min": style.beat.page_fill_min,
+                "reserved_room_share": style.beat.reserved_room_share,
+                "paper": style.tokens.colours.get("paper", "#ffffff"),
+                "dark_room_mix": style.beat.dark_room_mix,
+            },
+            tables,
+            claimed=claimed
+            | {src_key(opener.url) for one in (opener,) if one is not None and one.url},
+            type_scale=frame.type_scale,
+        )
+        if style.beat is not None
+        else ([], None)
+    )
+    if beat_sections is not None:
+        built[:] = beat_sections
     poured = pour(
         built,
         style=style,
@@ -400,6 +456,11 @@ def _compose_at(
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
+    # The room's lingering: the page a dark room leaves behind takes the room's own
+    # colour at the wash share (beat.json `wash_mix`), and fades — the next page is paper.
+    from .beat.room import wash_pages
+
+    body = wash_pages(style, body)
     recipe = RecipePass.start(
         plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
     )
@@ -519,11 +580,29 @@ def _compose_at(
         *poured.crowns,
         *cover_findings,
         *recipe.findings,
+        *beat_reasons,
         # Every reason a composed page added (a crop refused, a type fitted, a row short)
         # rides the composed plan; rebuild the final list from it, never from scratch.
         *composed.findings,
         *([reason] if (reason := no_main_reason(built, plan, style)) is not None else []),
     ]
+    if plate_selection is not None:
+        story, index = plate_selection
+        if any(
+            part.type == "picture"
+            and part.item_id == story
+            and part.block_index == index
+            and part.w_px == frame.content_px
+            for page in composed.pages
+            for part in page.primitives
+        ):
+            findings.append(
+                Reason(
+                    kind="layout",
+                    code="layout.immersive_plate",
+                    params={"item": story, "block": index, "width_px": frame.content_px},
+                )
+            )
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
     family = family_reason(style, plan, facts)
     if family is not None:

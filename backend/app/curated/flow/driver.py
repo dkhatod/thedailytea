@@ -23,7 +23,12 @@ def _hollow(state: SectionPour) -> bool:
     """
     page = getattr(state, "page", None)
     top, bottom = getattr(state, "top", 0), getattr(state, "bottom", 0)
-    if page is None or not getattr(page, "primitives", ()) or bottom <= top:
+    if (
+        page is None
+        or getattr(page, "air", False)
+        or not getattr(page, "primitives", ())
+        or bottom <= top
+    ):
         return False
     deepest = max(one.y_px + one.h_px for one in page.primitives)
     return (bottom - deepest) / (bottom - top) > 0.25
@@ -47,6 +52,7 @@ def drive(state: SectionPour, sections: Sequence[Section]) -> None:
             and _hollow(state)
             and getattr(todo[0], "starts_page", False)
             and not getattr(todo[0], "stock", False)
+            and not todo[0].air
         ):
             todo[0] = replace(todo[0], starts_page=False)
         if rest is not None and wait is not None:

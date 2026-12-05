@@ -15,11 +15,19 @@ from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
-from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
+from app.curated.contracts.page_plan import (
+    EndMark,
+    Page,
+    PagePlan,
+    Primitive,
+    PrimitiveRef,
+    TextLine,
+)
 from app.curated.contracts.style import Style
 
 from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
+from .page_side_offer import side_picture
 
 
 def look(style: Style, depth: str = "") -> EndMark | None:
@@ -329,7 +337,7 @@ def fill_last_page(
         content_top = max([top, *(part.y_px + part.h_px for part in coda)])
         air = (foot - content_top) / max(1, foot)
         own: list[Primitive] = []
-        if air > shape.empty_floor:
+        if not page.air and air > shape.empty_floor:
             offer = own_picture(
                 style,
                 cuts,  # type: ignore[arg-type]
@@ -354,6 +362,25 @@ def fill_last_page(
                     reasons.append(own_picture_reason(story, page.n, depth, air, air_after))
                     content_top += 10 + depth
                     drawn.add(source)
+        elif not page.air and ended is not None:
+            side = side_picture(
+                page,
+                frame,
+                style,
+                cuts,  # type: ignore[arg-type]
+                facts,  # type: ignore[arg-type]
+                story,
+                printed_end=paper.printed_bodies[story].end_block,
+                end_x=ended.x_px,
+                used=drawn,
+                type_scale=type_scale,  # type: ignore[arg-type]
+                min_px=shape.own_picture_min_px,
+                empty_floor=shape.empty_floor,
+            )
+            if side is not None:
+                own, source, reason = side
+                drawn.add(source)
+                reasons.append(reason)
         holes[page.n] = {
             "story": story,
             "top": content_top,
@@ -369,6 +396,8 @@ def fill_last_page(
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
     for number in sorted(holes, key=lambda one: -float(holes[one]["share"])):  # type: ignore[arg-type]
+        if by_number[number].air:
+            continue
         story = str(holes[number]["story"])
         share = float(holes[number]["share"])  # type: ignore[arg-type]
         top = int(holes[number]["top"])  # type: ignore[arg-type]
@@ -519,7 +548,12 @@ def fill_last_page(
         air = (foot - deepest) / max(1, foot)
         if air > shape.empty_floor:
             reasons.append(designed_air(str(closing["story"]), page.n, air))
-    filled = paper.model_copy(update={"pages": pages})
+    order = [
+        PrimitiveRef(page_n=page.n, index=index)
+        for page in pages
+        for index in range(len(page.primitives))
+    ]
+    filled = paper.model_copy(update={"pages": pages, "reading_order": order})
     return filled.model_copy(update={"findings": [*filled.findings, *reasons]})
 
 

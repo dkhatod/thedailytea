@@ -608,7 +608,7 @@ def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[R
     The sheets stand where the desk printed: at its first page. A desk the pour gave no page
     (nothing to list because the composition took it all) stands before the paper's own back
     matter, so a department never lands in front of the cover or behind the colophon. Page
-    numbers, `air` and the reading order are the merged plan's, never a desk's own count.
+    numbers and reading order are the merged plan's. An untouched page keeps its own air.
     """
     pages = plan.pages
     at = next((index for index, page in enumerate(pages) if page.desk == desk), None)
@@ -624,7 +624,6 @@ def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[R
     kept = [
         page.model_copy(
             update={
-                "air": False,
                 "primitives": [
                     one for one in page.primitives if desk_of_group(one.group_id or "") != desk
                 ],
