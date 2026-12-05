@@ -73,6 +73,11 @@ def settle_winner(
     floor_refused: set[str] = set()
     #: Ends this pass already tried to fill a page with: one move per body, never a hunt.
     tried: set[str] = set()
+    #: Each paper this settle composed, by its caps and cut fingerprint, with the plan it was
+    #: composed under: a paper the walk returns to is a cycle, not a settle (see below).
+    visited: dict[tuple[frozenset[tuple[str, int]], object], list[tuple[EditorialPlan, PagePlan]]]
+    visited = {}
+    cycled = False
     if plan.ledger is not None and plan.ledger.numbers:
         # The bound includes each body's possible cap moves and final stable passes.
         # Keep one extra pass per feature for the ledger and fill moves.
@@ -105,6 +110,24 @@ def settle_winner(
                 stable += 1
             else:
                 stable = 0
+            # **A figure that flips the paper that prints it is a cycle.** The ledger prices the
+            # paper, the price sets the sitting, the sitting sets the peak budget, and the
+            # budget can choose a paper that prints a different read: the two never agree, and
+            # the walk used to run out its bound and raise. The page negotiates with its
+            # material (ADR-0121): when a paper comes round again under the same caps, the
+            # paper that prints the most of what the editor offered wins, and it says so.
+            seen = visited.setdefault((frozenset(caps.items()), after), [])
+            seen.append((plan, paper))
+            if len(seen) > 1 and not stable:
+                rounds = [
+                    one
+                    for key, ones in visited.items()
+                    if key[0] == frozenset(caps.items())
+                    for one in ones
+                ]
+                plan, paper = max(rounds, key=lambda one: len(one[1].printed_bodies))
+                cycled = True
+                break
             excess = _over_patience(plan, style, paper.printed_bodies)
             if excess and paper.printed_bodies:
                 # A continuation the house forbids is a fit conflict: move to the next
@@ -200,7 +223,7 @@ def settle_winner(
             # paragraph, because a section end closes a thought. It runs last, so the fill
             # ladder cannot trade the whole ending for a fuller page.
             caps, paper = _section_ends(plan, facts, style, caps, paper, again)
-    if plan.ledger is not None and plan.ledger.numbers:
+    if plan.ledger is not None and plan.ledger.numbers and not cycled:
         # A row's length label is a printed atom, but the settled figure can make that
         # label disappear: the first pass prices it, the next paper drops it, and the
         # cut fingerprints still match. Settle that remaining drift without moving a
@@ -217,6 +240,19 @@ def settle_winner(
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
     paper = _with_floor_findings(style, paper, shortened) if shortened else paper
+    if cycled:
+        paper = paper.model_copy(
+            update={
+                "findings": [
+                    *paper.findings,
+                    Reason(
+                        kind="layout",
+                        code="layout.settle_cycle",
+                        params={"bodies": len(paper.printed_bodies)},
+                    ),
+                ]
+            }
+        )
     return _with_read_findings(plan, style, paper, capped) if capped else paper
 
 

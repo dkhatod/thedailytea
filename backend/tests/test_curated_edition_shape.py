@@ -628,3 +628,46 @@ def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:
     assert keeps_pages(before, later, "a"), "a longer read keeps every page it keeps"
     reflowed_later = _fake_paper((3, "a", 200), (4, "a", 238), (5, "a", 60))
     assert keeps_pages(before, reflowed_later, "a"), "a later move may reflow, never lose"
+
+
+def test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_so() -> None:
+    """The essays fixture's ledger and peak budget disagree about its second read.
+
+    The first paper prints both reads, whose price sets a peak budget that picks a paper
+    printing one; that paper's price picks the first again. The settle used to run out its
+    bound and raise `layout.cut.label_mismatch`. It now takes the paper that prints most of
+    what the editor offered and states `layout.settle_cycle`.
+    """
+    style = _second_consumer(STYLE)
+    shape = style.pages.shape("short")
+    frames = dict(shape.frames)
+    frames["a4"] = frames["a4"].model_copy(update={"reads_max": 2})
+    style = style.model_copy(
+        update={
+            "pages": style.pages.model_copy(
+                update={"shapes": {"short": shape.model_copy(update={"frames": frames})}}
+            )
+        }
+    )
+    pool = [
+        with_a_stated_break(facts(f"e{index}", minutes=8, words=250, ways=3, source=f"e{index}"))
+        for index in range(3)
+    ]
+    plan = edit(
+        edition(
+            *pool,
+            preset=PRESETS["Morning tea"],
+            source_desks={f"e{index}": "essays" for index in range(3)},
+        ),
+        style=style,
+    )
+    found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    paper = compose(
+        style=style,
+        plan=plan.model_copy(update={"ledger": ledger}),
+        facts={item.item_id: item for item in pool},
+        frame_id="a4",
+    )
+    assert len(paper.printed_bodies) == 2
+    assert any(one.code == "layout.settle_cycle" for one in paper.findings)
