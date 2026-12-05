@@ -366,6 +366,7 @@
         "section_end_lines": 3,
         "end_mark": {"size_px": 11, "gap_px": 8, "shape": "square", "tone": "accent"},
         "band_max": 3,
+        "band_pool": 12,
         "band_max_per_edition": 2,
         "band_spread_gap": 1,
         "band_min_share": 0.18,

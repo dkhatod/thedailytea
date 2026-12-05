@@ -88,6 +88,16 @@ class EditionShape(CuratedModel):
     band_max: int = Field(
         default=3, ge=0, description="The stories one 'Also in' band may name (owner, D170)."
     )
+    band_pool: int = Field(
+        default=12,
+        ge=1,
+        description=(
+            "The ranked stories a band may choose its cells from. `band_max` is how many it "
+            "names; the band measures which of the pool fit the cell it is given, so a pool "
+            "no deeper than `band_max` lets three long-sentenced stories ranked first starve "
+            "a hole the material could fill (2 Dec, a4 p7)."
+        ),
+    )
     band_min_share: float = Field(
         default=0.18,
         ge=0,
