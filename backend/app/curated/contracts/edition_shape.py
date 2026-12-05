@@ -116,6 +116,19 @@ class EditionShape(CuratedModel):
     band_max_per_edition: int = Field(
         default=2, ge=0, description="How many bands one edition may print (owner, D183)."
     )
+    def band_ration(self, frame_id: str, print_frame_id: str) -> int:
+        """The bands this frame may print: the edition's ration at the density of the print frame.
+
+        The ration is a density (2 bands over the 25 pages of the print frame). A frame that
+        prints more pages for the same paper (the phone, 45) takes the same density, so its
+        longer pages are not left to their air for want of a band that the A4 would have had.
+        """
+        own = self.frames.get(frame_id)
+        base = self.frames.get(print_frame_id)
+        if own is None or base is None or not base.page_target:
+            return self.band_max_per_edition
+        return max(self.band_max_per_edition, round(self.band_max_per_edition * own.page_target / base.page_target))
+
     band_spread_gap: int = Field(
         default=1, ge=0, description="Pages this close to a band never take another (D183)."
     )

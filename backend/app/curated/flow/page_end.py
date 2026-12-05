@@ -395,6 +395,45 @@ def fill_last_page(
     candidates: list[tuple[int, BandChoice, float, list[Reason]]] = []
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
+    def band_for(
+        number: int, story: str, share: float, top: int, avoid: frozenset[str] | set[str]
+    ) -> tuple[BandChoice | None, list[Reason]]:
+        """The band this hole's page can take, from the stories no other band has taken."""
+        pool = [
+            item_id
+            for item_id in more_pool(
+                plan,
+                printed,
+                max(shape.band_pool, shape.band_max),
+                facts,  # type: ignore[arg-type]
+                min_blurb_chars=shape.blurb_min_chars,
+                words=words,
+                eligible_ids=desk_offer_ids(plan.desks, story) if plan.desks else None,
+            )
+            if item_id in facts and item_id not in avoid
+        ]
+        page = by_number[number]
+        has_picture = any(
+            primitive.type == "picture" and primitive.item_id == story
+            for primitive in page.primitives
+        )
+        return choose_band(
+            style,
+            shape,
+            paper.frame_id,
+            cuts,  # type: ignore[arg-type]
+            facts,  # type: ignore[arg-type]
+            pool,
+            story=story,
+            page=number,
+            page_has_picture=has_picture,
+            share=share,
+            hole_px=foot - top,
+            width=width,
+            type_scale=type_scale,  # type: ignore[arg-type]
+            used=used_forms,
+        )
+
     for number in sorted(holes, key=lambda one: -float(holes[one]["share"])):  # type: ignore[arg-type]
         if by_number[number].air:
             continue
@@ -411,40 +450,7 @@ def fill_last_page(
         if share > shape.band_max_share:
             reasons.append(_rationed(story, number, share, shape, "hole_too_large", name))
             continue
-        pool = [
-            item_id
-            for item_id in more_pool(
-                plan,
-                printed,
-                max(shape.band_pool, shape.band_max),
-                facts,  # type: ignore[arg-type]
-                min_blurb_chars=shape.blurb_min_chars,
-                words=words,
-                eligible_ids=desk_offer_ids(plan.desks, story) if plan.desks else None,
-            )
-            if item_id in facts
-        ]
-        page = by_number[number]
-        has_picture = any(
-            primitive.type == "picture" and primitive.item_id == story
-            for primitive in page.primitives
-        )
-        choice, causes = choose_band(
-            style,
-            shape,
-            paper.frame_id,
-            cuts,  # type: ignore[arg-type]
-            facts,  # type: ignore[arg-type]
-            pool,
-            story=story,
-            page=number,
-            page_has_picture=has_picture,
-            share=share,
-            hole_px=foot - top,
-            width=width,
-            type_scale=type_scale,  # type: ignore[arg-type]
-            used=used_forms,
-        )
+        choice, causes = band_for(number, story, share, top, frozenset())
         if choice is None:
             reasons.extend(causes)
             reasons.append(_rationed(story, number, share, shape, "no_form_fits", name))
@@ -461,15 +467,27 @@ def fill_last_page(
             one[2] if one[2] <= shape.empty_floor else -one[2],
         )
     )
+    ration = shape.band_ration(paper.frame_id, style.frames[0].frame_id)
     chosen: list[int] = []
     choices: dict[int, BandChoice] = {}
     taken: set[str] = set()
     for number, choice, _, causes in candidates:
-        reasons.extend(causes)
         story = str(holes[number]["story"])
         share = float(holes[number]["share"])  # type: ignore[arg-type]
         name = shape.name or shape.default_name
-        if len(chosen) >= shape.band_max_per_edition:
+        if taken.intersection(choice.stories):
+            # **A story prints once.** Two holes were offered the same stories before either
+            # band was chosen; the later one chooses again from what the earlier left.
+            choice, again = band_for(
+                number, story, share, int(holes[number]["top"]), taken  # type: ignore[arg-type]
+            )
+            causes = [*causes, *again]
+            if choice is None:
+                reasons.extend(causes)
+                reasons.append(_rationed(story, number, share, shape, "stories_taken", name))
+                continue
+        reasons.extend(causes)
+        if len(chosen) >= ration:
             reasons.append(_rationed(story, number, share, shape, "edition_rationed", name))
             continue
         if any(abs(number - other) <= shape.band_spread_gap for other in chosen):

@@ -75,3 +75,31 @@ def test_a_pool_as_shallow_as_the_band_is_the_old_paper(monkeypatch) -> None:
     assert not _bands(paper)
     refused = [one for one in paper.findings if one.code == "page_end.band_form"]
     assert any(one.params.get("cause") == "no_line_fits" for one in refused)
+
+
+def test_a_longer_frame_takes_the_ration_at_the_print_frames_density() -> None:
+    """The phone prints 45 pages for the A4's 25: two bands per 25 pages is four per 45."""
+    shape = STYLE.pages.shape("long")
+    print_frame = STYLE.frames[0].frame_id
+    assert shape.band_ration(print_frame, print_frame) == shape.band_max_per_edition
+    assert shape.band_ration("phone", print_frame) > shape.band_max_per_edition
+    # Data only: the same style row with a bigger ration scales with it.
+    more = shape.model_copy(update={"band_max_per_edition": 4})
+    assert more.band_ration("phone", print_frame) > shape.band_ration("phone", print_frame)
+
+
+def test_two_bands_never_print_the_same_story(monkeypatch) -> None:
+    """A story prints once: the 2 Dec A4 printed one More pair on p7 and again on p13."""
+    plan, item_facts = _with_spares(
+        _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=3), spares=6
+    )
+    style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=3)
+    paper = compose(style=style, plan=plan, facts=item_facts, frame_id="a4")
+    per_page = [
+        {one.item_id for one in page.primitives
+         if (one.group_id or "").startswith("preview:band:") and one.item_id}
+        for page in paper.pages
+    ]
+    per_page = [ids for ids in per_page if ids]
+    assert len(per_page) >= 2, "the fixture must print two bands to prove anything"
+    assert sum(len(ids) for ids in per_page) == len(set().union(*per_page)), per_page

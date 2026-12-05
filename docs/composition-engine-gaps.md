@@ -340,6 +340,15 @@ BBC row. **Location.** `flow/head_split.py` cut the News suite's head at a text 
 inside an item that fits a page (`_item_spans`). Falsifier: `tests/test_curated_head_split.py`. Red at HEAD, not
 this change: `test_curated_lead_continuation[80-45]` (a body line and rule on p24).
 
+### GAP-21 · Two bands could print the same story; the ration ignored the frame — **resolved 5 Dec (DK0554)**
+
+**Symptom.** 2 Dec a4 p7 and p13 printed the same "From More" pair (a print-once breach, GAP-01's family),
+and the phone left 0.67 and 0.79 holes to `edition_rationed` because 2 bands per edition is a density of the
+25-page A4, not of the 45-page phone. **Location.** `flow/page_end.py` chose every hole's band from the same
+pool before any was taken. **Seam.** The later hole chooses again from what the earlier left
+(`band_for(..., avoid=taken)`), and `EditionShape.band_ration` states the ration at the print frame's
+density. Falsifiers: `tests/test_curated_band_pool.py`.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.
