@@ -31,7 +31,8 @@ from app.curated.editor import PRESETS
 from app.curated.editor.direction import earn_breathing_page, printable_form, text_run
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, Part
-from app.curated.flow.book import RUNNING_HEAD_GROUP, cuts_for
+from app.curated.flow.book import cuts_for
+from app.curated.flow.furniture.head import RUNNING_HEAD_GROUP
 from app.curated.flow.furniture.breather import OPENER, SECTION, breather, opener_page, with_rest
 from app.curated.flow.pieces import item_words
 from app.curated.flow.section_types import Section
