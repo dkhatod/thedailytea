@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.critic import RULES, check
+from app.curated.critic import RULES, check, rule_of
 from app.curated.flow import compose_lead
 from app.curated.flow.book import compose, cuts_for
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -24,7 +24,7 @@ def test_the_step_one_lead_plan_is_judged() -> None:
     lead = compose_lead(style=STYLE, plan=edition, facts=facts, cuts=cuts_for(STYLE), frame_id="a4")
     rows = check(lead, edition, facts, STYLE)
     assert rows, "the stub pour has an empty cover page: the critic must say so"
-    assert {row.code.split(".")[0] for row in rows} <= set(RULES)
+    assert {rule_of(row.code) for row in rows} <= set(RULES)
     assert {row.page for row in rows if row.page} <= {page.n for page in lead.pages}
 
 
@@ -35,5 +35,5 @@ def test_every_fixture_edition_is_judged(key: str) -> None:
     facts = load_facts()
     plan = compose(style=STYLE, plan=edition, facts=facts, frame_id="a4")
     rows = check(plan, edition, facts, STYLE)
-    assert {row.code.split(".")[0] for row in rows} <= set(RULES)
+    assert {rule_of(row.code) for row in rows} <= set(RULES)
     assert {row.page for row in rows if row.page} <= {page.n for page in plan.pages}

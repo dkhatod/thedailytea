@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO / "backend"))
 
 import stages  # noqa: E402
 
+from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
 from app.curated.critic.sequence import reason as sequence_reason  # noqa: E402
 from app.curated.dev import review  # noqa: E402
@@ -215,8 +216,13 @@ def compose_one(
     measured_dir: Path,
     desks: bool = True,
     strict: bool = True,
+    restyle: Callable[[Style], Style] | None = None,
 ) -> dict[str, Any]:
-    """One day's bundle, its input hashes and its stage timings (seconds)."""
+    """One day's bundle, its input hashes and its stage timings (seconds).
+
+    `restyle` changes the loaded style before it composes (a knob test: change only data, and
+    the paper changes). It is never part of the cache key, so a restyled day is never cached.
+    """
     corpus = corpus_dir / f"{day}.json"
     if not corpus.is_file():
         raise FileNotFoundError(f"no corpus day {day!r} at {corpus}")
@@ -235,6 +241,8 @@ def compose_one(
         day_data = review.one_day_edition(day, directory=corpus_dir, desks=desks)
         t_edit = time.perf_counter() - t0
         style = load_style()
+        if restyle is not None:
+            style = restyle(style)
         cuts = cuts_for(style)
         try:
             plan_set = make_plan_set(
