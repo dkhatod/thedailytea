@@ -44,6 +44,7 @@ def breather(
     width_px: int,
     type_scale: TypeScale | None = None,
     drawn: set[str] | None = None,
+    page_px: tuple[int, int] | None = None,
 ) -> Section | None:
     """The one page of air this edition earned, or None when it earned none.
 
@@ -58,7 +59,7 @@ def breather(
     if run is None or len(run.ids) < 2:
         return None
     air = air_label(style, plan, move.params)
-    item = rest_item(style, run, facts, width_px, cuts, air, type_scale, drawn)
+    item = rest_item(style, run, facts, width_px, cuts, air, type_scale, drawn, page_px)
     if item is None:
         return None
     return Section(
@@ -112,8 +113,15 @@ def rest_item(
     air: str,
     type_scale: TypeScale | None,
     drawn: set[str] | None,
+    page_px: tuple[int, int] | None = None,
 ) -> Item | None:
-    """The rest's one block: the run's biggest unprinted still, else its own quote."""
+    """The rest's one block: the run's biggest unprinted still, else its own quote.
+
+    `page_px` is the page's content measure and height. When it is stated, the plate runs the
+    measure and stops where it would take more than `beat.rest_plate_share` of the height: the
+    page negotiates with the still (a portrait narrows, a landscape spans), where it used to
+    print every plate at one column's width and leave two-thirds of the page empty.
+    """
     # Read only: the rest is built after every section it could dedupe, so a write to the
     # registry here can only poison the composer's next trial build (the 18 -> 19 fault).
     taken = set(drawn or ())
@@ -121,17 +129,23 @@ def rest_item(
     if plate is not None:
         item_id, item_facts = plate
         values = {**item_words(style, item_facts), "air": air}
+        wide = plate_width(style, item_facts, width_px, page_px)
         item = block_item(
             style,
             PLATE,
             values,
-            width_px,
+            wide,
             cuts,
             item=item_facts,
             item_id=item_id,
             group_id=f"air:{item_id}",
             type_scale=type_scale,
         )
+        # The plate sits on the page's own centre line: a rest is the one page that is
+        # composed about its middle, not set flush to the column it used to take.
+        shift = ((page_px[0] if page_px else wide) - wide) // 2
+        if shift > 0:
+            item = replace(item, parts=tuple(replace(part, x_px=part.x_px + shift) for part in item.parts))
         return item
     quoted = best_quote(run, facts)
     if quoted is None:
@@ -155,6 +169,17 @@ def rest_item(
         block_index=item_facts.body.index(block),
         type_scale=type_scale,
     )
+
+
+def plate_width(
+    style: Style, item: ItemFacts, width_px: int, page_px: tuple[int, int] | None
+) -> int:
+    """The widest the still may draw: the measure, or less when its height would pass the share."""
+    aspect = picture_aspect(item)
+    if page_px is None or style.beat is None or aspect <= 0:
+        return width_px
+    measure, height = page_px
+    return max(width_px, min(measure, int(height * style.beat.rest_plate_share * aspect)))
 
 
 def best_picture(
@@ -298,6 +323,14 @@ def opener_page(section: Section) -> Section | None:
     )
 
 
+def _page_px(state: Built) -> tuple[int, int] | None:
+    """The frame's content measure and height, or None when the frame is not in the style."""
+    frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
+    if frame is None:
+        return None
+    return frame.content_px, frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+
+
 def arc(state: Built) -> list[Section]:
     """The edition's sections with its one earned page of air, when it earned one (§2c).
 
@@ -318,6 +351,7 @@ def arc(state: Built) -> list[Section]:
         width_px=state.column_width,
         type_scale=state.type_scale,
         drawn=printed_files(sections, state.facts) | set(state.drawn),
+        page_px=_page_px(state),
     )
     if rest is not None:
         return with_rest(sections, rest, slot)

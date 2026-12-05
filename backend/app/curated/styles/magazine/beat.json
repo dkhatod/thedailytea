@@ -5,6 +5,7 @@
     "dark_room_mix": 0.92,
     "mosaic_min_stills": 3,
     "lead_picture_share": 0.5,
+  "rest_plate_share": 0.75,
     "page_fill_min": 0.85,
     "reserved_room_share": 0.4,
     "dedupe": true,

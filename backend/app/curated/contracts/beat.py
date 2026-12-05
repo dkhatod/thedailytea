@@ -92,6 +92,10 @@ class BeatStyle(CuratedModel):
     #: The lead's picture takes this share of the page's height, over the head,
     #: text to the foot. 0.5 is the top-half picture the mock settled on.
     lead_picture_share: float = Field(default=0.5, gt=0.0, le=1.0)
+    #: The rest page's plate: the share of the page's content height a breathing page's
+    #: picture may take at the full measure. The plate runs the measure and stops here, so a
+    #: portrait still narrows to its height and a wide one spans the page, each with air.
+    rest_plate_share: float = Field(default=0.75, gt=0.0, le=1.0)
     #: The leaf's fit: a still whose measured height at the content width reaches this
     #: share of the content height takes a page of its own (the dedicated leaf); below it,
     #: the leaf shares the page in the room the text leaves (the inline leaf). 0.85 is the
