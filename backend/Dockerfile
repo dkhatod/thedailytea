@@ -46,6 +46,8 @@ COPY backend/ ./backend/
 # First-party plugins. The worker loads them from /app/plugins at boot.
 COPY plugins/ ./plugins/
 COPY scripts/ ./scripts/
+# Fetch pinned picture models and verify their SHA-256 before packaging.
+RUN python scripts/fetch_core_models.py
 COPY alembic.ini ./
 # pyproject.toml declares `readme = "README.md"`, so hatchling fails to build the
 # project without it. Keep this line and the `!README.md` exception in

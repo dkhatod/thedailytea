@@ -1,4 +1,9 @@
-# Models kept in the tree
+# Picture models
+
+The three small core weights are downloaded at Docker build time from pinned
+revisions and checked against SHA-256. Native developers can fetch the same
+files with `python3 scripts/fetch_core_models.py`. Built images work offline;
+a fresh build needs access to the pinned download hosts.
 
 `u2netp.onnx` — 4.6 MB, the small U-2-Net saliency model, used by `core/subject_mask.py` to state a
 picture's subject (a mask, a box and a coverage).
@@ -8,9 +13,7 @@ picture's subject (a mask, a box and a coverage).
   `https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx` (the URL this file was read
   from on 2026-12-01, 4 574 861 bytes).
 - **Licence:** U-2-Net is Apache-2.0; the ONNX conversion is the one `rembg` ships under MIT.
-- **Why in the tree and not fetched:** a 4.6 MB file with a fixed SHA keeps the Docker image
-  self-contained and a decode offline. A model that is fetched on first use makes the first ingest of
-  a fresh deployment depend on a third party's availability, and a paper never waits for a download.
+- **Distribution:** downloaded at build time and verified against the SHA-256 in `scripts/fetch_core_models.py`.
 - **Update rule:** replacing the file means replacing this note, the SHA in the module's test and the
   measured CPU number in ADR-0094 amendment 03.
 
@@ -41,8 +44,7 @@ clear and never a claim about the words.
   same recall at the same read size, and 4 more false boxes on the labelled set (precision 0.75
   against 0.84 at the time of the sweep), so the v4 weights ship. Sweep: `evidence/picture-sourcing/
   text_sweep.py`, `build-10/sweep.json`.
-- **Why in the tree and not fetched:** the same reason as `u2netp.onnx` — a decode stays offline and
-  a fresh deployment never waits for a third party.
+- **Distribution:** downloaded and verified alongside `u2netp.onnx`.
 - **Update rule:** replacing the file means replacing this note, the numbers in
   `docs/picture-facts.md` §7 and the measurement in `evidence/picture-sourcing/EXIT-BUILD-10.md`.
 

@@ -11,6 +11,7 @@ needed **only** if you choose a local container. The script says which answer
 required it, and never inspects Docker when your answers do not need it.
 
 ```bash
+python3 scripts/fetch_core_models.py
 make setup
 ```
 

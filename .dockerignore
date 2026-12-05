@@ -76,3 +76,6 @@ harness/
 docs/
 *.md
 !README.md
+
+# Fetch and verify core model weights inside the image, never from local state.
+backend/app/core/models/*.onnx

@@ -85,6 +85,7 @@ where to connect the app and test databases. A local Postgres container is the
 default.
 
 ```bash
+python3 scripts/fetch_core_models.py  # picture models, verified by SHA-256
 make setup
 ```
 
@@ -110,3 +111,14 @@ rules and architecture, start with [Architecture](docs/ARCHITECTURE.md) and
 - [Spotify](docs/connect-spotify.md) — connect an account and configure redirects.
 - [Testing and deployment](docs/testing-and-deployment.md) — checks, storage and operator responsibilities.
 - [Onboarding guide](docs/onboarding/index.html) — a walkthrough of the system and its current state.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md)
+to report a vulnerability privately.
+
+## License
+
+The Daily Tea is available under the [GNU AGPL-3.0-only](LICENSE). Third-party
+models, fonts and other assets retain their own licenses; see the
+[third-party asset inventory](docs/third-party-assets.md).

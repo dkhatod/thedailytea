@@ -256,7 +256,7 @@ $RECYCLE.BIN/
 !*.zip.example
 backups/
 
-# Pi agent runtime artefacts (project config in .pi/mcp.json stays tracked)
+# Pi agent runtime artefacts
 .pi/output/
 .pi/subagents/
 .pi/run-registry/
@@ -267,3 +267,7 @@ backups/
 # Composition workbench output and private fixtures: local, never committed.
 scripts/composition_workbench/.out/
 scripts/composition_workbench/private/
+
+# Downloaded core model weights and local frontend experiments.
+/backend/app/core/models/*.onnx
+/frontend/*.tmp.mjs
