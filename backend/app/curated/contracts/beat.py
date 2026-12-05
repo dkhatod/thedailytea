@@ -96,6 +96,10 @@ class BeatStyle(CuratedModel):
     #: picture may take at the full measure. The plate runs the measure and stops here, so a
     #: portrait still narrows to its height and a wide one spans the page, each with air.
     rest_plate_share: float = Field(default=0.75, gt=0.0, le=1.0)
+    #: The share of the page's content height a rest page's plate may take when it runs to
+    #: the trim (the picture alone breaks the margin; the words keep the measure). A still
+    #: that would pass it at the trim's width keeps its measure and its air; 0 turns the bleed off.
+    rest_plate_bleed_share: float = Field(default=0.0, ge=0.0, le=1.0)
     #: The leaf's fit: a still whose measured height at the content width reaches this
     #: share of the content height takes a page of its own (the dedicated leaf); below it,
     #: the leaf shares the page in the room the text leaves (the inline leaf). 0.85 is the

@@ -349,6 +349,16 @@ pool before any was taken. **Seam.** The later hole chooses again from what the 
 (`band_for(..., avoid=taken)`), and `EditionShape.band_ration` states the ration at the print frame's
 density. Falsifiers: `tests/test_curated_band_pool.py`.
 
+### GAP-22 · The pour knows only the content box; a bleed is a post-measure move — **open (DK0554)**
+
+**Symptom.** The mock's foot-bleed, jut and step break the margin; every pour measure
+(`Item.parts`, `columns`) assumes x in [0, content_px]. **Workaround that landed.** `breather.bled`
+builds a block twice (words at the measure, picture at the trim) and swaps the picture part to
+`x_px = -margin_left` (`write.py` adds the margin back, so the page sees x = 0). `beat.rest_plate_bleed_share`
+is the knob; 0 is the old paper. **Seam wanted.** A `Part.bleed: {left,right,foot}` the pour reads, so a
+bleed can move with the flow and not only sit on a page of its own, and a state of the bleed's reason in the
+colophon. Falsifier: `tests/test_curated_rest_plate.py`.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.

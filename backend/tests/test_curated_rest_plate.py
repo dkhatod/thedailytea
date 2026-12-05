@@ -60,3 +60,33 @@ def test_the_phone_frame_takes_the_same_rule_from_its_own_page() -> None:
 
 def test_a_frame_that_states_no_page_keeps_the_column() -> None:
     assert plate_width(STYLE, _still(1.0), 247, None) == 247
+
+
+def _with_bleed(share: float):
+    return STYLE.model_copy(
+        update={"beat": STYLE.beat.model_copy(update={"rest_plate_bleed_share": share})}
+    )
+
+
+TRIM_A4 = (794, 74)
+TRIM_PHONE = (390, 24)
+
+
+def test_a_wide_still_runs_to_the_trim_and_a_tall_one_keeps_its_air() -> None:
+    """The picture alone breaks the margin, and only when it still stops inside the share."""
+    assert breather.bleeds(STYLE, _still(1.0), A4, TRIM_A4)
+    assert breather.bleeds(STYLE, _still(1.6), A4, TRIM_A4)
+    assert not breather.bleeds(STYLE, _still(0.6), A4, TRIM_A4)
+
+
+def test_the_bleed_is_a_style_row() -> None:
+    """Knob test: only the row changes; 0 is the old paper (the plate stops at the measure)."""
+    assert not breather.bleeds(_with_bleed(0.0), _still(1.6), A4, TRIM_A4)
+    assert breather.bleeds(_with_bleed(0.95), _still(1.0), A4, TRIM_A4)
+    assert not breather.bleeds(_with_bleed(0.5), _still(1.0), A4, TRIM_A4)
+
+
+def test_the_phone_frame_bleeds_by_its_own_trim() -> None:
+    """Second consumer: the phone's trim and measure decide, no number is restated."""
+    assert breather.bleeds(STYLE, _still(1.0), PHONE, TRIM_PHONE)
+    assert not breather.bleeds(STYLE, _still(1.0), PHONE, None)
