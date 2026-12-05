@@ -235,3 +235,4 @@ Order, each step ends with a render at 100 % beside a reference and a recorded s
 7. Remaining holes (phone p28, p31, p32; p19 on 30 Nov and 1 Dec) only where they sit on the room's path.
 Rule for gaps: a gap that forces rework of the room is fixed first; the rest is written to
 `docs/composition-engine-gaps.md` and left.
+- 2026-12-05 (owner answers to the gameplan): (1) finish the phone holes first (p28, p31, p32, then p19 on 30 Nov / 1 Dec), then the room; (2) reference: editorial dark print; (3) ticks: hairlines in a row, drawn in left to right; (4) reader and colophon are in scope, targeted frontend tests only.
