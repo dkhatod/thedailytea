@@ -392,6 +392,62 @@ were red at the lane's base for it). `critic.rules.rule_of(code)` maps a row to 
 one list. Unresolved and noted: those fixture editions carry no item minute keys, so the cover and contents print
 unkeyed minutes. The critic is right; the fixture predates the ledger.
 
+### GAP-27 · The colophon's pour orphans one source row — **closed**
+
+On 2 Dec a4 p25 the sources list ends with one row ("Vox · 1 item") at the head of the second column, under no head. The balanced pour in `furniture/colophon.py::_pour` keeps a head with two rows but not a list's tail row; a guard for it did not fire, so a second path (the page fallback) splits the list. Foundation to build: one "a list never turns a column on its last row" rule that every pour path shares.
+
+GAP-27 closed: the note under a list is its own group (`colophon:<section>:note`), and `_never_one_row_over` ends every pour path, so a list never turns a column on its last row.
+
+### GAP-28 · The colophon has no style part of its own — **open**
+
+The closing plate's knobs (`beat.closing_plate_*`) live in `beat.json` because the colophon has no fragment, and its air constants (`INK_BAR_PX`, `COLOPHON_FOOT_AIR_PX`) are still Python. A `colophon.json` part would hold them all.
+
+### GAP-29 · The pour's tuning numbers are not style rows — **open (DK0555)**
+
+**Symptom.** Two numeric knobs ride the `labels` string channel: `pour.fill_floor`
+and `pour.max_trailing_slack_px` are read with `style.labels.get("...", "220")` — a missing
+key or a typo falls back to a number nobody stated, and neither knob is declared anywhere a
+reader finds it. The same family sits in code: `head_height + 96 > self.bottom` in `_place`
+(load-bearing for page breaks, no comment), `spacing_px[1] * 6` in `_stands_hollow`,
+`FILLER_MAX_ROWS = 12`, `FILLER_MIN_ROOM_PX = 60` and `PAGES_ALLOWANCE = 20` in
+`pour_state.py`. **Location.** `flow/pour_section.py` (the reads), `flow/pour_state.py`
+(constants). **Seam wanted.** One typed row on the style contract (a `PourRules` field, loaded
+and validated like `Fit` or `Tokens`) holding the floor, the max trailing slack, the filler
+cap and min room; the 96 px first-lines heuristic named and its measurement stated. Law 2:
+a number a designer would tune is a row, not a string or a constant.
+
+### GAP-30 · Dead plumbing in the pour — **open (DK0555)**
+
+**Symptom.** Three vestiges of earlier ladder designs: `_Pour.cuts` is stored in the
+constructor and read nowhere; `_Pour._columns_at` is defined and called nowhere; `_fill` takes
+`moves: list[str]`, the caller allocates the list and the callee ignores it. **Location.**
+`flow/pour.py` (`cuts`), `flow/pour_fill.py` (`_columns_at`, `moves`). **Seam wanted.**
+Remove once the surrounding placement is proved stable by the pour test suite; the page
+ladder's five moves now state themselves through the style's `fit.moves`, so no caller
+needs the vestige.
+
+### GAP-31 · The block metrics cluster is private: one measurement is held by its privacy, not by a name — **open (DK0555)**
+
+**Symptom.** Composition obeys RULE-006 (the same fonts and metrics in composition and
+rendering) only because the metrics helpers — `_text`, `_rows`, `_initial_font_px`,
+`_reserve_initial`, `_half_up`, `_up` — are private to `flow/blocks.py`. A copy-paste into the
+critic or the renderer would compile and drift silently. **Location.**
+`backend/app/curated/flow/blocks.py:717-846`. **Seam wanted.** One named metrics module that
+composition and critic import, so a second copy becomes a review event instead of a silent
+drift.
+
+### GAP-32 · The type checker does not see across the pour's lanes — **open (DK0555)**
+
+**Symptom.** After the split of the pour into its page, section and fill lanes, pyrefly
+type-checks each lane against its own class and rejects the self-type annotation (self must be
+a subclass of the defining class); cross-lane calls (`_filler` → `_group_head`, `_place` →
+`_roll_back`) were uncheckable until the lanes' cross contract was declared on the shared state
+(`pour_state._PourState` stubs, `raise NotImplementedError`). **Location.**
+`flow/pour_state.py`, `flow/pour_page.py`, `flow/pour_section.py`, `flow/pour_fill.py`.
+**Seam wanted.** Nothing to fix in the engine: a contributor splitting `book.py` or
+`compose_settle.py` the same way must budget for the stub contract, and knows the test suite
+is the cross-lane oracle, pyrefly the within-lane one.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.
@@ -415,12 +471,3 @@ Do not read a document that omits them as claiming they exist.
 - The known-red list is the set this lane measured. A full-suite inventory lives in the integration
   health run, not here.
 
-### GAP-27 · The colophon's pour orphans one source row — **closed**
-
-On 2 Dec a4 p25 the sources list ends with one row ("Vox · 1 item") at the head of the second column, under no head. The balanced pour in `furniture/colophon.py::_pour` keeps a head with two rows but not a list's tail row; a guard for it did not fire, so a second path (the page fallback) splits the list. Foundation to build: one "a list never turns a column on its last row" rule that every pour path shares.
-
-### GAP-28 · The colophon has no style part of its own — **open**
-
-The closing plate's knobs (`beat.closing_plate_*`) live in `beat.json` because the colophon has no fragment, and its air constants (`INK_BAR_PX`, `COLOPHON_FOOT_AIR_PX`) are still Python. A `colophon.json` part would hold them all.
-
-GAP-27 closed: the note under a list is its own group (`colophon:<section>:note`), and `_never_one_row_over` ends every pour path, so a list never turns a column on its last row.

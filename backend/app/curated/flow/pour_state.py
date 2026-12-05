@@ -1,18 +1,105 @@
-"""The records a pour carries: one page, one rollback mark, one column take.
+"""The records a pour carries: the session state, one page, one rollback mark, one take.
 
-These are data, not decisions. Keeping them here lets `pour.py` own the placement rules
-alone and stay under the module ceiling (ADAGENTS structural rule 3).
+These are data, not decisions. Keeping them here lets `pour.py` and its mixins own the
+placement rules alone and stay under the module ceiling (ADAGENTS structural rule 3).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset import Cut
 
+from .blocks import Part
 from .columns import Item
 from .fits import Growable
+from .plan import Edition
+from .section_types import Section
+
+
+class _PourState:
+    """The session state a pour carries between sections, declared once.
+
+    `pour.py`'s `_Pour` initialises it; the page, section and fill mixins read and write
+    it. The declaration lives here so each mixin type-checks against the same fields
+    without importing the class that owns them.
+
+    The stubs below are the lanes' cross contract: the calls a lane makes into another
+    lane, declared once so each mixin type-checks (the type checker does not see across
+    mixin boundaries). `_Pour` composes all three mixins, and each stub's real body is the
+    owning lane's definition, which stands first in the method order. A stub left without a
+    lane's definition would refuse at once: the contract is stated, not implied.
+    """
+
+    max_pages: int
+    style: Style
+    frame: Frame
+    cuts: Mapping[str, Cut]
+    edition: Edition
+    offset: int
+    reserve: int
+    run: Section | None
+    pool: dict[str, list[Item]]
+    last_group: str
+    rundown_started: bool
+    top: int
+    bottom: int
+    column_widths: list[int]
+    pages: list[_PageState]
+    crowns: list[Reason]
+    reached: list[Reason]
+    page: _PageState
+
+    # --- the lanes' cross contract -----------------------------------------------------
+    # pour_page:
+    def open_page(
+        self,
+        *,
+        stock: bool = False,
+        air: bool = False,
+        section: str = "",
+        stock_ground: str | None = None,
+    ) -> None:
+        raise NotImplementedError
+
+    def close_page(self) -> None:
+        raise NotImplementedError
+
+    def _mark(self) -> _Mark:
+        raise NotImplementedError
+
+    def _roll_back(self, mark: _Mark) -> bool:
+        raise NotImplementedError
+
+    def _air_share(self) -> float:
+        raise NotImplementedError
+
+    def _record_grow(self, head: Sequence[Part], start: int, top_px: int) -> None:
+        raise NotImplementedError
+
+    # pour_section:
+    def _columns_of(self, section: Section) -> list[int]:
+        raise NotImplementedError
+
+    def _group_head(self, label: str) -> Callable[[int], Item]:
+        raise NotImplementedError
+
+    # pour_fill:
+    def _level(self, items: Sequence[Item], start: int, limit: int) -> _Taken | None:
+        raise NotImplementedError
+
+    def _write(self, taken: _Taken, *, room_px: int = 0) -> None:
+        raise NotImplementedError
+
+    def _fill(self, items: Sequence[Item], start: int, height: int, moves: list[str]) -> _Taken:
+        raise NotImplementedError
+
+    def _limit(self, parts: Sequence[Part]) -> None:
+        raise NotImplementedError
 
 
 @dataclass
