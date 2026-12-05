@@ -18,12 +18,17 @@ def head_pages(
 
     A picture or other non-text part stays whole. Overlapping parts share a cut, so this
     does not separate a plate by arbitrarily moving only one of its pictures.
+
+    **A row is not cut either.** Parts that share a `group_id` are one item (a rundown row's
+    title, picture, words and credit). When the item fits a page, a cut never falls inside it:
+    the whole row moves to the next page, so a credit line is never left alone as a page.
     """
     cursor = 0
     end = height_of(parts)
     plate = [part for part in parts if part.group_id == "exhibit:story"]
     plate_top = min((part.y_px for part in plate), default=0)
     plate_bottom = max((part.y_px + part.height_px for part in plate), default=0)
+    spans = _item_spans(parts, page_room)
     room = first_room
     while cursor < end:
         cut = min(cursor + room, end)
@@ -31,6 +36,9 @@ def head_pages(
             previous = cut
             if plate_top < cut < plate_bottom:
                 cut = plate_top
+            for top, bottom in spans:
+                if top < cut < bottom and top > cursor:
+                    cut = top
             for part in parts:
                 top, bottom = part.y_px, part.y_px + part.height_px
                 if not top < cut < bottom:
@@ -71,3 +79,18 @@ def head_pages(
         yield sliced, cut - cursor
         cursor = cut
         room = page_room
+
+
+def _item_spans(parts: Sequence[Part], page_room: int) -> list[tuple[int, int]]:
+    """The vertical span of each item (parts sharing a group) that is whole enough to keep whole."""
+    boxes: dict[str, tuple[int, int, int]] = {}
+    for part in parts:
+        if not part.group_id or part.group_id == "exhibit:story":
+            continue
+        top, bottom, count = boxes.get(part.group_id, (part.y_px, 0, 0))
+        boxes[part.group_id] = (
+            min(top, part.y_px),
+            max(bottom, part.y_px + part.height_px),
+            count + 1,
+        )
+    return [(top, bottom) for top, bottom, count in boxes.values() if count > 1 and bottom - top <= page_room]

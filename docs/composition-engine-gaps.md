@@ -332,6 +332,14 @@ from the measured page, so a band, a coda or a foot form is proved on a stated h
 broken frame, but the line was lost in the progress output and named no fix. **Seam.** It now prints the
 exact `reel.py warm --corpus … --days …` command when a still is missing.
 
+### GAP-20 · An oversized head was cut through its rows — **resolved 5 Dec (DK0554)**
+
+**Symptom.** 2 Dec phone p28 printed one credit line ("12 min to watch") and its rule, the tail of a
+BBC row. **Location.** `flow/head_split.py` cut the News suite's head at a text line and only knew the
+`exhibit:story` plate as atomic. **Seam.** Parts sharing a `group_id` are one item; a cut never falls
+inside an item that fits a page (`_item_spans`). Falsifier: `tests/test_curated_head_split.py`. Red at HEAD, not
+this change: `test_curated_lead_continuation[80-45]` (a body line and rule on p24).
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.
