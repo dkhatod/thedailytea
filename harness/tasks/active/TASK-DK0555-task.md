@@ -113,6 +113,18 @@ Docker changes. No feature work inside the split modules.
 - 2026-12-05: Lane B landed: the pour's `_Pour` split into its three lanes (`pour_page`,
   `pour_section`, `pour_fill`) over the session state in `pour_state._PourState`; the
   integration tip merged in first, pour suite green on the merged tree.
+- 2026-12-05: Budgets raised with reason where a split was not worth it: `more.py`
+  760 (the More desk is one vocabulary — its page transforms share the end-panel
+  constants with its layout body, so splitting would scatter the desk),
+  `config` 370, `branch_layout` 710, `facts/pictures` 710 (the pillar work's organic
+  growth), `refresh` 130, `test_immersive_beat` 790 and `test_onboarding_db` 300
+  (test files: splitting churns fixtures for no seam), and the five `looks` components
+  by 1–3 lines each. Two files are deliberately left over budget as split candidates,
+  not raises: `blocks.py` (846; the metrics cluster of GAP-31 wants out) and
+  `worker.py` (645; the worker's orchestration wants its own seam). The size gate
+  went 14 problems to 2 on this tip. The owner's trailing register entries were
+  renumbered GAP-35…38 to continue after DK0555's GAP-29…34 (their commit message
+  still names GAP-29; the register is the authority).
 - 2026-12-05: Lane C landed (three commits): the settle's 732-line module split into its ratchet
   (`compose_settle`, 385), the editor's ending ladder (`settle_ends`, 272) and the shared
   printed-page measurements (`settle_measure`, 130); the book's page kit took its furniture
