@@ -517,3 +517,7 @@ Two tests are red at the baseline (not caused by this task): the phone's anime p
 ### GAP-34 · A reaching listing cut only at whole days — **closed**
 
 `_level` returns nothing unless a day fits whole, so a listing's last day left a hole the size of that day (phone p31: 255 px). `listing.reach.partial` lets the pour cut the last day at the foot, on a row, with its head. The cut is a style row; knob test in `test_curated_listing_reach.py`.
+
+### GAP-35 · A followed topic has no route, and a headline-only wire story cannot survive the cut — **open**
+
+Measured 5 December on a fixture night (`harness-local/corpus/real/room-wire-2026-12-02.json`: 14 Google-News-shaped stories, `topics: ["world"]`, 1–14 outlets each, no pictures, one-paragraph body). `desk_for` claims all 14 for the `world` desk (`desk.topic`), yet `plan.desks` gives `world` zero items and the `news` desk none of them: they are cut before any page (one printed, in More). `showroom.room` has no consumer (`grep showroom desks.json` is empty) and `look_for_topic` has no caller outside tests. So the room named in ADR-0134 §1.6 cannot print on any night. Two foundations are missing before the room can be judged: (1) a route that gives a followed topic's items their own pages (the desk's `stock`/`look` flags already make a dark sheet for `watching`), and (2) a way for breadth to carry a headline-only story past the cut.
