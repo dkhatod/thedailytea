@@ -103,6 +103,12 @@ class BeatStyle(CuratedModel):
     #: bleeds runs off the head edge too. A style names them; no module learns a section's name.
     sheet_sections: tuple[str, ...] = ()
     rest_plate_bleed_share: float = Field(default=0.0, ge=0.0, le=1.0)
+    #: The colophon's closing plate (the paper laid out as a press sheet) prints only when the
+    #: record's last page keeps at least this share of its content height free; 0 prints it
+    #: whenever any room is left, 1 turns it off.
+    closing_plate_min_share: float = Field(default=1.0, ge=0.0, le=1.0)
+    #: The share of that free room the plate may take: the page keeps the rest as air.
+    closing_plate_share: float = Field(default=0.7, gt=0.0, le=1.0)
     #: The leaf's fit: a still whose measured height at the content width reaches this
     #: share of the content height takes a page of its own (the dedicated leaf); below it,
     #: the leaf shares the page in the room the text leaves (the inline leaf). 0.85 is the

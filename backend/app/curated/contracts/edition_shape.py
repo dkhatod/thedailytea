@@ -116,6 +116,7 @@ class EditionShape(CuratedModel):
     band_max_per_edition: int = Field(
         default=2, ge=0, description="How many bands one edition may print (owner, D183)."
     )
+
     def band_ration(self, frame_id: str, print_frame_id: str) -> int:
         """The bands this frame may print: the edition's ration at the density of the print frame.
 

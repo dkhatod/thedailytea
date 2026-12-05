@@ -395,6 +395,7 @@ def fill_last_page(
     candidates: list[tuple[int, BandChoice, float, list[Reason]]] = []
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
+
     def band_for(
         number: int, story: str, share: float, top: int, avoid: frozenset[str] | set[str]
     ) -> tuple[BandChoice | None, list[Reason]]:
@@ -479,7 +480,11 @@ def fill_last_page(
             # **A story prints once.** Two holes were offered the same stories before either
             # band was chosen; the later one chooses again from what the earlier left.
             choice, again = band_for(
-                number, story, share, int(holes[number]["top"]), taken  # type: ignore[arg-type]
+                number,
+                story,
+                share,
+                int(holes[number]["top"]),
+                taken,  # type: ignore[arg-type]
             )
             causes = [*causes, *again]
             if choice is None:

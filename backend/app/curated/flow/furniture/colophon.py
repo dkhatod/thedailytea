@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import quote
 
+from app.curated.contracts.beat import BeatStyle
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
@@ -23,6 +24,7 @@ from ..block_layout import height_of
 from ..blocks import Part
 from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
+from .imposition import imposition
 from .page import render, written
 
 #: The page's own name and the group prefix of its furniture.
@@ -107,10 +109,67 @@ def colophon_pages(
                 break
             offset += len(pending) - len(left)
             head, _ = _units(style, record, frame, cuts, continued=True)
+        written_pages[-1] = _closed(style, frame, record, cuts, written_pages[-1])
         pages = written_pages
         if first + len(pages) - 1 == estimate:
             return pages, record.numbers()
     return pages, record.numbers() if record is not None else ()
+
+
+def _closed(
+    style: Style, frame: Frame, record: ColophonFacts, cuts: Mapping[str, Cut], page: Page
+) -> Page:
+    """The record's last page, with the press sheet at its foot when the page has the room.
+
+    The plate asks for the free room under the record (`beat.closing_plate_*`); a page the
+    record fills is returned as it was. The sentence that reads the sheet sits under it, the
+    way every chart's sentence does, and the page states the choice (`fit.colophon_sheet`).
+    """
+    beat = style.beat or BeatStyle()
+    foot = frame.height_px - frame.margin_bottom_px - COLOPHON_FOOT_AIR_PX
+    parts = render(
+        style,
+        CHART_NOTE_BLOCK,
+        {"colophon.note": style.labels["colophon.imposition"]},
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    note, note_foot = written(
+        parts, frame, owners=[(None, f"{SECTION}:imposition")] * len(parts), top_px=0
+    )
+    room = page.slack_px - COLOPHON_FOOT_AIR_PX - note_foot - CHART_NOTE_AIR_PX
+    sheet = imposition(frame, record.inks, beat, room_px=room)
+    if sheet is None:
+        return page
+    top = foot - note_foot - CHART_NOTE_AIR_PX - sheet.h_px
+    marks = [
+        sheet.model_copy(update={"y_px": top}),
+        *(
+            one.model_copy(update={"y_px": one.y_px + top + sheet.h_px + CHART_NOTE_AIR_PX})
+            for one in note
+        ),
+    ]
+    fit = [
+        *(
+            move.model_copy(update={"params": {**move.params, "field_px": COLOPHON_FOOT_AIR_PX}})
+            if move.code == "fit.colophon_page"
+            else move
+            for move in page.fit
+        ),
+        FitCode(
+            step=5,
+            code="fit.colophon_sheet",
+            params={"tiles": len(record.inks), "tile_px": sheet.h_px},
+        ),
+    ]
+    return page.model_copy(
+        update={
+            "primitives": [*page.primitives, *marks],
+            "fit": fit,
+            "slack_px": COLOPHON_FOOT_AIR_PX,
+        }
+    )
 
 
 def _units(
@@ -536,7 +595,12 @@ def _pour(
                 taken.append(left.pop(0))
             # The balanced pour is where a head can end a column with one row under it: give
             # the head back so it opens the next column with its rows (D138, read at 100 %).
-            balanced.append(_with_two_rows(_with_its_row(taken, left), left))
+            column_units = _with_two_rows(_with_its_row(taken, left), left)
+            # A list never turns the column on its last row: the one row alone under the next
+            # column's head is an orphan (the sources list on the a4 colophon's second page).
+            if left and not left[0].starts and (len(left) == 1 or left[1].starts):
+                column_units.append(left.pop(0))
+            balanced.append(column_units)
         if not left:
             return balanced, []
         left = [unit for column in balanced for unit in column]
