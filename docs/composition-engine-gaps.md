@@ -448,6 +448,28 @@ a subclass of the defining class); cross-lane calls (`_filler` → `_group_head`
 `compose_settle.py` the same way must budget for the stub contract, and knows the test suite
 is the cross-lane oracle, pyrefly the within-lane one.
 
+### GAP-33 · The pour and the More desk balance columns with two private copies of one mechanism — **open (DK0555)**
+
+**Symptom.** The page's column engine (`pour_fill._PourColumns`: the per-column heights, the
+balanced take, the "never turn a column on its last row" guard) and the More desk's layout
+(`furniture/more.py`: `_column_height`, `_balanced`, `_take`, `_with_its_row`,
+`_never_one_row_over`) implement the same column-balancing rule twice, each with its own
+constants. A fix to one balancing rule (like the owner's list-tail rule of GAP-27) can drift
+from the other. **Location.** `flow/pour_fill.py`, `flow/furniture/more.py`. **Seam wanted.**
+One named column module both import: heights, the take, the tail guard — so the rule "a
+column never turns on its last row" stands in one place.
+
+### GAP-34 · `book._compose_at` is a 300-line pipeline whose middle stages have no names — **open (DK0555)**
+
+**Symptom.** The book's page kit (the running head/folio, the opener picture) now stands in its
+furniture homes, but the middle of `_compose_at` — settle, cover claim, build, plate offer,
+beat offer, pour, wash, recipe, render, compositions, more, ending, furnish, ground, findings,
+and the colophon's one-time append — runs as one unbroken function of sixteen parameters, with
+its state in locals. A new stage (a desk, a mark, a negotiation) joins by inserting a block, and the
+order of stages is visible only by reading. **Location.** `flow/book.py` (`_compose_at`).
+**Seam wanted.** Named stage functions over one small pipeline state, in a list whose order
+is the paper's order: the pipeline that reads like the paper it builds.
+
 ## Deliberately not in the engine yet
 
 These are not defects found by accident; they are the state the owner and the lanes already stated.

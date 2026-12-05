@@ -110,15 +110,19 @@ Docker changes. No feature work inside the split modules.
   looks) with the facade fronting the old surface. 239 contract tests unchanged
   and green; the two `test_curated_stories_phase2` failures reproduce on the lane
   base (owner's in-flight work), not on the split.
-- 2026-12-05: Lane B landed: the pour's `_Pour` split into its three lanes —
-  `pour_page` (the page in hand), `pour_section` (the placement rule),
-  `pour_fill` (the column engine) — over the session state declared in
-  `pour_state._PourState`, whose stubs are the lanes' cross contract (pyrefly does
-  not check across mixin boundaries; GAP-32). Extensibility gaps found while in
-  the pour (the labels-string knob channel, the 96 px constant, dead plumbing,
-  the private metrics cluster) recorded in `docs/composition-engine-gaps.md`
-  as GAP-29…32. Integration tip (colophon list rule, GAP-27/28) merged in
-  before the commit; pour suite green on the merged tree.
+- 2026-12-05: Lane B landed: the pour's `_Pour` split into its three lanes (`pour_page`,
+  `pour_section`, `pour_fill`) over the session state in `pour_state._PourState`; the
+  integration tip merged in first, pour suite green on the merged tree.
+- 2026-12-05: Lane C landed (three commits): the settle's 732-line module split into its ratchet
+  (`compose_settle`, 385), the editor's ending ladder (`settle_ends`, 272) and the shared
+  printed-page measurements (`settle_measure`, 130); the book's page kit took its furniture
+  homes (`_furnished` -> `furniture/head.py`, the opener picture -> `furniture/covers.py`;
+  book.py 753 -> 660); the page end's field (coda, calm field, rationed reasons) stands in
+  `page_end_field` (page_end.py 701 -> 589). `furniture/more.py` (760, 60 over) is deliberately
+  left unsplit: its page transforms share the end-panel constants with its layout body, so the
+  split would scatter one desk's vocabulary — flagged for a budget raise instead.
+  Extensibility gaps GAP-33 (the column-balancing rule stands twice: pour and More) and GAP-34
+  (the unnamed middle of `book._compose_at`) recorded in the register.
 
 ## Recall
 ### composition — RULE-006: Use the same fonts and text metrics in composition and rendering; otherwise reserved page capacity will not match the content that is printed.
@@ -137,6 +141,7 @@ Docker changes. No feature work inside the split modules.
 | baseline: 17 size problems before the split | `uv run python scripts/check_sizes.py` -> summary line | "17 problem(s)" | does not prove any split is right |
 | Lane A: contract split is pure movement | `uv run pytest backend/tests/test_curated_contracts.py ... -q` (9 files) | "239 passed" (2 unrelated pre-existing failures reproduce on the base) | does not cover the composition suite |
 | Lane B: pour split is pure movement | `uv run pytest backend/tests/test_curated_pour.py tests/test_immersive_plate.py tests/test_curated_page_compositions.py tests/test_curated_one_kind.py -q` on the merged tree | "37 passed, 2 xfailed" (both xfailed owner-documented on the base) | does not cover the full backend suite |
+| Lane C: settle/book/page-end splits are pure movement | `uv run pytest tests/test_curated_compose_settle.py tests/test_curated_compose_plans.py tests/test_curated_compose_page.py tests/test_curated_one_kind.py tests/test_curated_pour.py tests/test_immersive_plate.py tests/test_curated_page_compositions.py tests/test_curated_contracts.py -q` plus the page_end suite | "97 passed, 2 xfailed, 1 failed" + "30 passed"; the one failure (`test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot`) reproduces on the lane base — the owner's in-flight fit work, not the split | does not cover the full backend suite |
 
 ## Blockers
 - none
