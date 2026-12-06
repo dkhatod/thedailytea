@@ -440,7 +440,10 @@ def _accents(
     rows: list[ColophonRow] = []
     for page_n, reason in accents:
         if reason.kind == "layout":
-            words = label.get(f"colophon.page.{reason.code}")
+            variant = reason.params.get("why") or reason.params.get("ground")
+            words = label.get(f"colophon.page.{reason.code}.{variant}") or label.get(
+                f"colophon.page.{reason.code}"
+            )
             if words:
                 rows.append(ColophonRow(label=f"p{page_n}", value=words.format_map(reason.params)))
             continue

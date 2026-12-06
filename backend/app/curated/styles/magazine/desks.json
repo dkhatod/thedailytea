@@ -137,6 +137,15 @@
      "pages": 1,
      "min_items": 1,
      "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.45,
+       "scrim_min": 0.55,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5
+      },
       "tiers": [
        {
         "name": "busy",

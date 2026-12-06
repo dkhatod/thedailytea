@@ -618,7 +618,7 @@ After the room the stories it cut print as the desk's generic rows (`rows_stock:
 
 `room._ground` sets the topic's word at a fixed place: behind the rows on A4, across the subhead on phone. It should measure the free rectangles after the blocks are placed and choose a band, stating it. Spec: DK0554, M2.
 
-### GAP-59 · A picture's subject and luma are not stored facts — **open**
+### GAP-59 · A picture's subject and luma are not stored facts — **mostly answered 6 December**
 
 Completes GAP-43: the room cannot offer a photograph as its ground until a still states `subject {cx, cy, w, h, confidence}` and `luma {mean, p5, p95}` as facts measured on bytes already fetched. Spec: DK0554, M3.
 
@@ -637,3 +637,9 @@ A `colophon.page.*` sentence of about 80 characters raised `OversetError: ... wi
 ### GAP-63 · The same story prints on two pages of a desk paper — **open**
 
 Seen 6 December on every real `-desks` day when `once` counts a form page's stories (`room-wire-2026-12-02-desks`: a news story in the body, p6-7, and again in More, p24; a video in a rundown row, a wall and its tape). `test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once` was red before the room work; the cause is in the band and More code, not the forms. Also red since before the room: `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (the 28 Nov events desk edition states 13.5 minutes and prints 3747 words, limit 3695) and `test_curated_word_cut::test_a_cut_is_recorded_as_numbers_not_the_words`.
+
+> GAP-59, 6 December: the facts exist (`PictureFacts.capacity.subject` with `confidence`, `focus`, `quiet_region.luma`, `palette`). The room's photo gate reads focus and subject confidence and proves contrast by arithmetic on the Look's inks, so no new measure was needed. What stays open is that most items carry no `subject`; the room then needs `focus` and states `no_focus` when it has neither.
+
+### GAP-64 · A form cannot be proved on a real night without a picture in the warm cache — **open**
+
+The room's photo ground is proved by fixtures (`test_curated_room.py`): a measured 2400x1600 picture takes the sheet with contrast at least 4.5, and each failed gate names itself. The real 2 Dec night has no picture in its lead cluster (Google News items carry none), so it prints the word with `why: no_picture`. A visual proof needs a night whose lead story has a cached, measured picture; `scripts/page_png.py` serves only warmed pictures and a corpus day cannot be overlaid with one by name. Direction: `page_png --overlay <json>` to state a picture for an item in a throwaway copy of the day.

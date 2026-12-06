@@ -450,6 +450,7 @@ def _room_page(
         topic=desk.name,
         desk_id=desk.desk_id,
         seated=plate.seated,
+        palette=_look_palette(style, desk.desk_id),
     )
     return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
@@ -551,6 +552,13 @@ def _draw(
                 }
             )
     return out
+
+
+def _look_palette(style: Style, desk_id: str) -> Palette | None:
+    """The palette of the Look the desk's row states: the inks a form's photograph is toned in."""
+    record = style.desk_row(desk_id)
+    look = style.look(record.look) if record is not None and record.look else None
+    return palette_for_look(style, look) if look is not None else None
 
 
 def _feats_of(printed: Sequence[Primitive]) -> list[str]:

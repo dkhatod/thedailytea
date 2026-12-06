@@ -228,6 +228,26 @@ class RoomTier(CuratedModel):
     row_meta: bool = False
 
 
+class PhotoSpec(CuratedModel):
+    """When a room's ground may be a photograph, and how it is treated (DK0554 M3).
+
+    A picture takes the sheet only when it passes every gate: measured, not refused, sharp
+    enough for the sheet (`min_density` pixels per printed pixel), a stated focus, and, after
+    the duotone and the scrim, every text keeping `floor` contrast. A night that passes none
+    keeps the topic's word, and the plan says which gate refused.
+    """
+
+    min_density: float = Field(default=1.2, gt=0.0, le=4.0)
+    min_confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    #: The duotone: shadows are the stock, highlights are the stock stepped toward the accent.
+    light_share: float = Field(default=0.45, ge=0.0, le=1.0)
+    #: The scrim: the stock laid over the picture, raised in steps until the text passes.
+    scrim_min: float = Field(default=0.55, ge=0.0, le=1.0)
+    scrim_max: float = Field(default=0.9, ge=0.0, le=1.0)
+    scrim_step: float = Field(default=0.05, gt=0.0, le=0.2)
+    floor: float = Field(default=4.5, ge=3.0, le=21.0)
+
+
 class RoomSpec(CuratedModel):
     """A followed topic as a room: a headline, a counted gauge, ranked rows and a dated axis.
 
@@ -264,6 +284,8 @@ class RoomSpec(CuratedModel):
     axis_px: int = Field(default=84, ge=40, le=200)
     #: The ground: the topic's word set across the sheet, faint. `none` leaves the stock bare.
     ground: Literal["word", "none"] = "word"
+    #: A photograph may take the ground when it passes the gates; none states the word only.
+    photo: PhotoSpec | None = None
     ground_opacity: float = Field(default=0.05, ge=0.0, le=0.3)
     #: The air between blocks, in px.
     gap_px: int = Field(default=26, ge=4, le=80)

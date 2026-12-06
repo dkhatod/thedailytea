@@ -254,3 +254,90 @@ def test_the_ground_word_sits_in_the_band_the_text_covers_least() -> None:
         word = next(one for one in page.primitives if one.group_id == "room:ground")
         mine = [one for one in page.primitives if (one.group_id or "").startswith("room:")]
         assert mine[0] is word, "the ground must print under the room's own text"
+
+
+def _photo_paper(picture, breadths=(8, 5, 3, 2, 1), *, style=None):
+    """A paper whose lead cluster's story w00 states `picture` as its own."""
+    style = style or load_style()
+    items = [
+        _story(n, b).model_copy(update={"picture": picture if n == 0 else None})
+        for n, b in enumerate(breadths)
+    ]
+    plan = edit(edition(*items, source_desks={"wire": "world"}), style=style)
+    return book.compose(
+        style=style,
+        plan=plan,
+        facts={one.item_id: one for one in items},
+        cuts=cuts_for(style),
+        frame_id="a4",
+    )
+
+
+def _good_photo(**over):
+    from tests.curated_editor_fixtures import drawn_picture
+
+    picture = drawn_picture(size=(2400, 1600), url="https://img.example/lead.jpg", **over)
+    facts = picture.facts.model_copy(
+        update={"capacity": picture.facts.capacity.model_copy(update={"focus": (0.6, 0.4)})}
+    )
+    return picture.model_copy(update={"facts": facts})
+
+
+def _ground_reason(paper):
+    page = _room_pages(paper)[0]
+    return page, next(one for one in page.reasons if one.code == "room.ground")
+
+
+def test_a_photograph_takes_the_sheet_when_it_passes_and_the_text_keeps_its_contrast() -> None:
+    page, ground = _ground_reason(_photo_paper(_good_photo()))
+    assert ground.params["ground"] == "photo", ground.params
+    assert ground.params["contrast"] >= 4.5
+    assert {one.group_id for one in page.primitives} >= {"room:photo", "room:scrim"}
+    assert not any(one.group_id == "room:ground" for one in page.primitives), "word and photo both"
+
+
+def test_a_picture_that_fails_a_gate_leaves_the_word_and_says_which_gate() -> None:
+    small = _good_photo()
+    small = small.model_copy(
+        update={
+            "facts": small.facts.model_copy(
+                update={"capacity": small.facts.capacity.model_copy(update={"px_w": 600})}
+            )
+        }
+    )
+    _, ground = _ground_reason(_photo_paper(small))
+    assert (ground.params["ground"], ground.params["why"]) == ("word", "too_small")
+    _, none = _ground_reason(_photo_paper(None))
+    assert none.params["why"] == "no_picture"
+
+
+def test_the_photo_knob_is_data_and_the_scrim_rises_until_the_text_passes() -> None:
+    """Change only the floor: the same photograph is refused with `contrast`, or the scrim rises."""
+    style = load_style()
+    world = next(one for one in style.desks if one.id == "world")
+
+    def with_floor(floor):
+        comps = tuple(
+            one.model_copy(
+                update={
+                    "room": one.room.model_copy(
+                        update={"photo": one.room.photo.model_copy(update={"floor": floor})}
+                    )
+                }
+            )
+            if one.name == "page.room"
+            else one
+            for one in world.compositions
+        )
+        return style.model_copy(
+            update={
+                "desks": tuple(
+                    world.model_copy(update={"compositions": comps}) if d is world else d
+                    for d in style.desks
+                )
+            }
+        )
+
+    easy = _ground_reason(_photo_paper(_good_photo(), style=with_floor(3.0)))[1].params
+    hard = _ground_reason(_photo_paper(_good_photo(), style=with_floor(12.0)))[1].params
+    assert easy["ground"] == "photo" and hard["ground"] == "word" and hard["why"] == "contrast"

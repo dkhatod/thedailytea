@@ -18,15 +18,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from math import sqrt
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Reason, contrast_ratio, mix
 from app.curated.contracts.desk_records import RoomSpec, RoomTier
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import resolve_fact
-from app.curated.contracts.page_draw import ShapeGeometry
-from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.page_draw import Filter, ShapeGeometry
+from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .form_primitives import _lines, _text, _width
+from .picture_offer import PictureOffer, pictures_of_all
 from .screen_furniture import cut_of, size_of
 
 #: How many rows' worth of "+ N more" the room keeps room for under its last row.
@@ -110,6 +111,7 @@ def room(
     topic: str,
     desk_id: str = "",
     seated: Sequence[str] = (),
+    palette: Palette | None = None,
 ) -> Room:
     """The room: stories ranked by the spec's weight, at the tier the lead's breadth earns.
 
@@ -204,19 +206,28 @@ def room(
         _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
     # The ground is set last, where the blocks leave it the most air (GAP-58): the word's
     # three candidate bands are measured against every text box and the least covered wins.
-    ground, band, covered = _ground(style, spec, topic, out, x0=x0, w=w, h=h)
-    if ground is not None:
+    photo, photo_reason = _photo(spec, items, palette, frame)
+    ground, band, covered = (
+        (None, "", 0.0) if photo else _ground(style, spec, topic, out, x0=x0, w=w, h=h)
+    )
+    if photo and photo_reason is not None:
+        reasons.append(photo_reason)
+    elif ground is not None:
         out.insert(0, ground)
+        # One reason states the ground: the word, where it sits, and why no photograph took it.
+        why = {"why": photo_reason.params["why"]} if photo_reason is not None else {}
         reasons.append(
             Reason(
                 kind="layout",
                 code="room.ground",
                 params={"ground": "word", "word": topic, "band": band, "covered": covered,
-                        "knob": "ground_anchor"},
+                        "knob": "ground_anchor", **why},
             )
         )  # fmt: skip
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
+    if photo:
+        out = [*photo, *out]
     return Room(
         primitives=out,
         placed=[lead.item_id, *[one.item_id for one in shown]],
@@ -656,3 +667,105 @@ def _ledger(
         reasons=reasons,
         height_px=h,
     )
+
+
+def _photo(
+    spec: RoomSpec,
+    items: Sequence[ItemFacts],
+    palette: Palette | None,
+    frame: Frame,
+) -> tuple[list[Primitive] | None, Reason | None]:
+    """The photograph that takes the whole sheet, when one passes every gate; else why not.
+
+    Offers come from the one picture offer (`picture_offer`), the lead's first. A picture is
+    refused by the first gate it fails and the reason names it: `no_picture`, `unmeasured`,
+    `refused`, `too_small`, `no_focus`, `low_subject`, `contrast`. A photo is a duotone in the
+    Look's own inks under a scrim raised in steps until the room's three text tones keep the
+    floor against the brightest pixel the duotone can print: the contrast is proved, not hoped.
+    """
+    photo = spec.photo
+    if photo is None or spec.ground == "none":
+        return None, None
+    offers = pictures_of_all(items)
+
+    def refused(why: str, **params: object) -> tuple[None, Reason]:
+        return None, Reason(
+            kind="layout",
+            code="room.ground",
+            params={"ground": "word", "why": why, "knob": "photo", **params},
+        )
+
+    if not offers:
+        return refused("no_picture")
+    if palette is None:
+        return refused("no_palette")
+    last = ""
+    for offer in offers:
+        last = _gate(offer, photo, frame)
+        if last:
+            continue
+        light = mix(palette.stock, palette.accent, photo.light_share)
+        scrim, worst = photo.scrim_min, 0.0
+        while scrim <= photo.scrim_max + 1e-9:
+            ground = mix(light, palette.stock, scrim)
+            worst = min(
+                contrast_ratio(tone, ground)
+                for tone in (palette.chalk, palette.muted_stock or palette.soft, palette.accent)
+            )
+            if worst >= photo.floor:
+                break
+            scrim += photo.scrim_step
+        else:
+            last = "contrast"
+            continue
+        facts = offer.facts
+        focus = facts.capacity.focus or (0.5, 0.5)
+        width, height = frame.width_px, frame.height_px
+        picture = Primitive(
+            type="picture", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
+            src=offer.url, alt=offer.picture.label or "", credit=offer.picture.credit,
+            picture_item_id=offer.item_id, picture_focal=focus,
+            filter=Filter(kind="duotone", dark_hex=palette.stock, light_hex=light),
+            group_id="room:photo",
+        )  # fmt: skip
+        veil = Primitive(
+            type="shape", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
+            shape=(
+                ShapeGeometry(
+                    kind="path", d=f"M0 0 H{width} V{height} H0 Z", fill_hex=palette.stock
+                ),
+            ),
+            opacity=round(scrim, 2), group_id="room:scrim",
+        )  # fmt: skip
+        return [picture, veil], Reason(
+            kind="layout",
+            code="room.ground",
+            params={
+                "ground": "photo", "item": offer.item_id, "source": offer.source,
+                "px_w": facts.capacity.px_w, "scrim": round(scrim, 2),
+                "contrast": round(worst, 2), "knob": "photo",
+            },
+        )  # fmt: skip
+    return refused(last or "no_picture")
+
+
+def _gate(offer: PictureOffer, photo, frame: Frame) -> str:
+    """The first gate an offered picture fails, or an empty string when it passes them all."""
+    facts = offer.facts
+    if not facts.affordance.measured:
+        return "unmeasured"
+    if facts.affordance.refusal is not None:
+        return "refused"
+    px_w = facts.capacity.px_w or 0
+    if px_w < frame.width_px * photo.min_density:
+        return "too_small"
+    subject = facts.capacity.subject
+    if facts.capacity.focus is None and subject is None:
+        return "no_focus"
+    if (
+        subject is not None
+        and subject.confidence is not None
+        and subject.confidence < photo.min_confidence
+    ):
+        return "low_subject"
+    return ""
