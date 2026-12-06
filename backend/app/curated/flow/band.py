@@ -2,9 +2,9 @@
 
 The band is one negotiation (ADR-0121) inside the family ADR-0114 names. The material offers
 stories with a printable line (and, for a spotlight, one clean picture); the layout asks for a
-cell, a column count and a hole; `choose_band` takes the highest preference whose needs hold,
-and skips a form this edition already printed so neighbouring bands vary. Every choice is a row
-in the shape (`band_forms`) and states `page_end.band_form {form, cause}`; a band that wins its
+cell, a column count and a hole; `choose_band` compares the measured remaining air, with style
+preferences and a small repetition penalty. Every choice is a row in the shape (`band_forms`)
+and states `page_end.band_form {form, cause}`; a band that wins its
 page but cannot be placed states `page_end.band_unplaced`.
 """
 
@@ -135,11 +135,8 @@ def choose_band(
         if band is None:
             reasons.append(form_reason(story, page, share, form.name, refusal, shape))
             continue
-        air = (
-            FOOT_AIR_PX / max(1, hole_px)
-            if band.anchor == "foot"
-            else max(0, hole_px - KICKER_AIR_PX - band.height_px) / max(1, hole_px)
-        )
+        # A foot anchor moves the remaining gap above the band; it does not remove it.
+        air = max(0, hole_px - KICKER_AIR_PX - band.height_px) / max(1, hole_px)
         score = air + (0.03 if form.name in used else 0.0) - form.preference * 0.0001
         popping = figure and form.picture
         if popping:
@@ -169,7 +166,8 @@ def _fitted(
     hole_px: int,
 ) -> tuple[BandChoice | None, str]:
     """The form at the largest row count that fits the hole: a page end never forces a band."""
-    for rows in range(form.rows, -1, -1):
+    # No row beyond the offered stories or the style's story budget can be printed.
+    for rows in range(min(form.rows, len(ids), shape.band_max), -1, -1):
         band = _rendered(
             style,
             shape,
@@ -241,6 +239,10 @@ def _rendered(
             width=width,
             type_scale=type_scale,
         )
+    # Only printable stories spend the style's per-band story budget.
+    pool = pool[: shape.band_max]
+    if not pool:
+        return "no_line_fits"
     # The layout asks for the cells the material can fill: a story whose line fits no cell
     # did not bid, and a band of one story prints it across the measure, never half-width.
     grid = grid.model_copy(update={"columns": min(grid.columns, len(pool))})
@@ -327,7 +329,7 @@ def _spotlight(
         # The crop rules refused the still: the spotlight cannot earn its picture, so the
         # form does not bid (the next form prints rows instead).
         return "picture_refused"
-    rest = [one for one in pool if one != first]
+    rest = [one for one in pool if one != first][: max(0, shape.band_max - 1)]
     rows: list[Primitive] = []
     # The stories the rows print beside the spotlight: none until a row grid holds them.
     kept = 0
@@ -447,6 +449,7 @@ def form_reason(
     story: str, page: int, share: float, form: str, cause: str, shape: EditionShape
 ) -> Reason:
     """Why a form was chosen or skipped: the measured facts, never prose (D182/D183)."""
+    row = next((one for one in shape.band_forms if one.name == form), None)
     return Reason(
         kind="editor",
         code="page_end.band_form",
@@ -457,6 +460,12 @@ def form_reason(
             "form": form,
             "cause": cause,
             "family": ",".join(one.name for one in shape.band_forms),
+            "band_max": shape.band_max,
+            **(
+                {"min_share": row.min_share, "max_share": row.max_share, "rows": row.rows}
+                if row is not None
+                else {}
+            ),
         },
     )
 

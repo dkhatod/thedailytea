@@ -44,7 +44,7 @@ class BandForm(CuratedModel):
         default=False, description="Only when the page above the hole prints no picture."
     )
     rows: int = Field(
-        default=0, ge=0, le=3, description="One-line story rows under a spotlight's picture."
+        default=0, ge=0, description="Maximum story rows the form may fit."
     )
     rows_brief_lines: int = Field(
         default=1,

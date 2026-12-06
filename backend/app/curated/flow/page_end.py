@@ -458,7 +458,7 @@ def fill_last_page(
             for item_id in more_pool(
                 plan,
                 printed,
-                max(shape.band_pool, shape.band_max),
+                shape.band_pool,
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,
                 words=words,
