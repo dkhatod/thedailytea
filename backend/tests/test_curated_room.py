@@ -637,7 +637,7 @@ def test_a_room_page_on_the_phone_keeps_its_ink_above_the_content_foot() -> None
     frame = next(one for one in style.frames if one.frame_id == "phone")
     foot = frame.height_px - frame.margin_bottom_px
     paper = _paper(style, [14, 11, 9, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1], frame_id="phone")
-    for page in _room_pages(paper) + [_ledger_page(paper)]:
+    for page in [*_room_pages(paper), _ledger_page(paper)]:
         for one in page.primitives:
             if one.role in ("folio", "credit") or one.type == "picture":
                 continue
