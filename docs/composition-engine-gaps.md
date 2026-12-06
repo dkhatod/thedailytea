@@ -621,3 +621,19 @@ After the room the stories it cut print as the desk's generic rows (`rows_stock:
 ### GAP-59 · A picture's subject and luma are not stored facts — **open**
 
 Completes GAP-43: the room cannot offer a photograph as its ground until a still states `subject {cx, cy, w, h, confidence}` and `luma {mean, p5, p95}` as facts measured on bytes already fetched. Spec: DK0554, M3.
+
+### GAP-60 · A text `limit` cuts silently — **open**
+
+`flow/form_primitives._lines(limit=N)` drops lines past N with no mark, so a headline or summary ends mid-sentence (the room's phone rows lost "long-term problem remains", 6 December). The room now prints titles whole and ends a cut summary on "…" (`ellipsis=True`); the wall, feature and plate callers still cut silently. Direction: make the ellipsis the default and let a caller opt out, with a test over every caller.
+
+### GAP-61 · A form's leftover prints as plain rows after it — **open**
+
+On phone the ledger seats 4 of 9 rows and the pour prints the other 5 as the desk's generic list on the next page. A form that has more material than a page should ask for the pages it needs (negotiated against `page_cap`), not hand the rest to a different drawing. Direction: a ledger composition with `pages: auto` up to the cap, each page a ledger.
+
+### GAP-62 · A long colophon row value crashes the page — **open**
+
+A `colophon.page.*` sentence of about 80 characters raised `OversetError: ... wider than the 0 px measure` in the colophon furniture instead of wrapping. The row's label column should never take the whole measure. Worked around by a shorter sentence; the cause is in `furniture/colophon.py` row layout.
+
+### GAP-63 · The same story prints on two pages of a desk paper — **open**
+
+Seen 6 December on every real `-desks` day when `once` counts a form page's stories (`room-wire-2026-12-02-desks`: a news story in the body, p6-7, and again in More, p24; a video in a rundown row, a wall and its tape). `test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once` was red before the room work; the cause is in the band and More code, not the forms. Also red since before the room: `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (the 28 Nov events desk edition states 13.5 minutes and prints 3747 words, limit 3695) and `test_curated_word_cut::test_a_cut_is_recorded_as_numbers_not_the_words`.

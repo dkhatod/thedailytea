@@ -547,10 +547,21 @@ def _draw(
                     "reasons": [*page.reasons, *drawn.reasons],
                     # The stories the form printed are the page's features: the critic's `once`
                     # counts a story the page states, so a form page's own prints are counted.
-                    "feats": list(dict.fromkeys(one.item_id for one in printed if one.item_id)),
+                    "feats": _feats_of(printed),
                 }
             )
     return out
+
+
+def _feats_of(printed: Sequence[Primitive]) -> list[str]:
+    """The stories a form printed in full, in print order; a tape only points at the wall's."""
+    return list(
+        dict.fromkeys(
+            one.item_id
+            for one in printed
+            if one.item_id and "tape" not in str(one.group_id or "").split(":")[:2]
+        )
+    )
 
 
 def _direction_of(
