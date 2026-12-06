@@ -692,3 +692,7 @@ Seen 6 December. `live-2026-11-28-events-desks`, a4: the desk plan's extent is r
 ### GAP-73 · The branch's fast suite carries 66 reds from before DK0554 — **open**
 
 Seen 6 December. `make verify-fast` ran 5,139 passed, 73 failed. The same test ids run on a worktree at `8147b289` (before the room form) fail 66 of them (60 failed, 6 error), so DK0554 did not cause them. By file: `test_curated_desk_corpus` 9, `test_curated_variety` 6, `test_curated_printed_minutes` 4, `test_curated_ledger_fit` 4 (`0.0 == 3.0`), `test_curated_real_pictures` 3, `test_curated_facts_corpus` 3, and about 25 more files with one or two. Most read the private corpus. The gate cannot go green until an owner triages them. The 7 that fail only at HEAD are listed in the task file; DK0554 fixes those.
+
+### GAP-74 · No fixture drives the settle cycle — **open**
+
+Seen 6 December. `test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_so` stopped stating `layout.settle_cycle` at `cc6e8761` (the desk plan now leaves wire rows out of the selector's pool, so the essays fixture settles on two reads without cycling). The test is re-pinned to the no-error, two-reads guard. The `settle_cycle` finding is now unproved by any test until a fixture that oscillates is built.
