@@ -483,7 +483,11 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
 
 def _numeral(page):
     """The one text set at monument scale: the lead's breadth, counted."""
-    return [p for p in page.primitives if p.type == "text" and (p.size_px or 0) >= 150 and (p.opacity or 1) == 1]
+    return [
+        p
+        for p in page.primitives
+        if p.type == "text" and (p.size_px or 0) >= 150 and (p.opacity or 1) == 1
+    ]
 
 
 def _gauge(page):
@@ -530,3 +534,44 @@ def test_a_quiet_night_has_no_monument_and_the_knob_is_data() -> None:
     page = _room_pages(_paper(other, [8, 5, 3, 2, 1]))[0]
     assert not _numeral(page)
     assert _gauge(page).h_px <= room.gauge_px
+
+
+def _with_room(style, **over):
+    """The world desk's room row with `over` stated, for a knob or a second consumer."""
+    world = next(one for one in style.desks if one.id == "world")
+    first = world.compositions[0]
+    room = first.room.model_copy(update=over)
+    changed = world.model_copy(
+        update={"compositions": (first.model_copy(update={"room": room}), *world.compositions[1:])}
+    )
+    return style.model_copy(
+        update={"desks": tuple(changed if one.id == "world" else one for one in style.desks)}
+    )
+
+
+def test_ticks_thinner_than_the_pitch_floor_drop_the_monument_and_say_so() -> None:
+    page = _room_pages(
+        _paper(
+            _with_room(load_style(), monument_gap_px=120, monument_min_pitch_px=50), [8, 5, 3, 2]
+        )
+    )[0]
+    assert not _numeral(page)
+    assert any(
+        r.code == "room.block_dropped" and r.params["block"] == "monument" for r in page.reasons
+    )
+
+
+def test_a_second_desk_inherits_the_monument_by_data_alone() -> None:
+    style = load_style()
+    world = next(one for one in style.desks if one.id == "world")
+    tech = world.model_copy(
+        update={
+            "id": "tech",
+            "name": "Tech",
+            "position": 20,
+            "claim": [world.claim[0].model_copy(update={"value": "tech"})],
+        }
+    )
+    other = style.model_copy(update={"desks": (*style.desks, tech)})
+    page = _room_pages(_paper(other, [6, 4, 2], topic="tech", desk="tech"), "tech")[0]
+    assert [line.text for line in _numeral(page)[0].lines] == ["6"]

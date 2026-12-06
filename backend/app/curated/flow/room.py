@@ -500,15 +500,26 @@ def _monument(
     ink_top, ink_bottom = round(_INK_TOP * size), round(_INK_BOTTOM * size)
     out.append(
         _text(
-            "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w, h=ink_bottom + ink_top,
-            size=size, cut=cut, tone="accent", group="room:numeral",
+            "title",
+            text,
+            x=x0,
+            y=max(0, y - ink_top),
+            w=numeral_w,
+            h=ink_bottom + ink_top,
+            size=size,
+            cut=cut,
+            tone="accent",
+            group="room:numeral",
         )
     )
     high = ink_bottom - ink_top
     out.append(
         _shape(
             _bars(n, tick=tick, gap=pitch - tick, high=high),
-            x=x0 + w - n * pitch + (pitch - tick), y=y, w=n * pitch - (pitch - tick), h=high,
+            x=x0 + w - n * pitch + (pitch - tick),
+            y=y,
+            w=n * pitch - (pitch - tick),
+            h=high,
             group="room:gauge",
         )
     )
