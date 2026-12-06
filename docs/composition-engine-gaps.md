@@ -565,3 +565,15 @@ Found 6 December reading `blocks.json` for the room. The `marks` primitive draws
 ### GAP-46 · No composition form packs a list of blocks by what fits — **open**
 
 The block language (`stack`, `row`, `flow`, `repeat`, `regions`, `layer`, `board`) can express every block a room needs, and `compositions` rows choose a form per desk, but each form (`feature`, `wall`, `plate`) places its own fixed parts. None takes an ordered list of blocks with a priority and a span, measures each at its width, keeps what fits and drops the rest with a `{kind, code, params}` reason. That is the room form. It is also what a quiet and a busy page need to differ by kind (scale and count), not only by amount.
+
+### GAP-47 · A summary that restates its headline has no fact — **open**
+
+Found 6 December in the room mock (`harness-local/agent-workflow/studies/room-instrument/`). Google News summaries often begin with the title ("Preserving 30 Years of Salon Journalism - Internet Archive Blogs"). A block that prints title and summary prints the same words twice. The mock drops the summary with a reason; the engine has no `facts.summary_repeats_title` for a block's `requires` to test, so every block would redo the string compare.
+
+### GAP-48 · The block language cannot draw a dated axis or a fit-to-measure numeral — **open**
+
+The room's two signature marks need two primitives the language lacks: an **axis** (items placed along a time scale, size by a fact, a labelled ring on the lead), and a **numeral that sets to fill a box** (the lead count at 176-420 px, the topic word as a ground). Both are reusable beyond a room (a release calendar, a race season, a price scale). They are built once, in Python, and every block that wants them states them as data.
+
+### GAP-49 · An instrument has no scale beyond one night — **open**
+
+A tick ruler is honest but relative: 2 newsrooms and 14 newsrooms both span the page. A "ghost" scale (empty slots up to the topic's usual busiest lead) would show how big the story is against the topic's own history. It needs per-topic history from stored editions (the same read GAP-35's "since Tuesday" needs).
