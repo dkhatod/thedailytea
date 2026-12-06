@@ -15,20 +15,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
-from math import sqrt
 
 from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.desk_records import RoomSpec, RoomTier
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.form_route import resolve_fact
-from app.curated.contracts.page_draw import ShapeGeometry
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .form_primitives import _lines, _text, _width
+from .room_axis import _axis
+from .room_monument import _monument
 from .room_photo import photo_ground
-from .screen_furniture import cut_of, size_of
+from .room_support import _bars, _day, _row, _shape, weight_of
+from .screen_furniture import cut_of
 
 #: How many rows' worth of "+ N more" the room keeps room for under its last row.
 _MORE_PX = 30
@@ -45,59 +44,15 @@ class Room:
     height_px: int = 0
 
 
-def weight_of(item: ItemFacts, path: str) -> int:
-    """The number a room ranks one story by; a story that states none weighs nothing."""
-    value = resolve_fact(path, [item], ())
-    return int(value) if isinstance(value, int | float) else 0
-
-
 def tier_of(spec: RoomSpec, weight: int) -> RoomTier:
     """The widest tier the lead's weight reaches: tiers run widest first, the last states 0."""
     return next(one for one in spec.tiers if weight >= one.min_weight)
-
-
-def _row(style: Style, name: str, fallback: str) -> tuple[float, int, str]:
-    """A type row's size, line and cut: the designer's row, never a number in code."""
-    row = style.types.get(name) or style.types[fallback]
-    size = float(size_of(style, name, fallback=fallback) or 14)
-    line = int(getattr(row, "line_px", None) or round(size * 1.2))
-    return size, line, cut_of(style, name, fallback=fallback)
-
-
-def _day(item: ItemFacts) -> str:
-    when = item.when.at if item.when is not None else None
-    return f"{when.day} {when:%b}".upper() if isinstance(when, datetime) else ""
 
 
 def _restates(item: ItemFacts) -> bool:
     """Whether a summary only repeats its headline (GAP-47): it prints once, not twice."""
     brief = (item.brief or "").casefold().strip()
     return not brief or brief.startswith(item.title.casefold()[:40])
-
-
-def _bars(count: int, *, tick: int, gap: int, high: int, tone: str = "accent") -> tuple:
-    """One mark per unit: a thin bar each, left to right (the gauge and a row's strip)."""
-    return tuple(
-        ShapeGeometry(
-            kind="path",
-            d=f"M{i * (tick + gap)} 0 H{i * (tick + gap) + tick} V{high} H{i * (tick + gap)} Z",
-            fill=tone,  # type: ignore[arg-type]
-        )
-        for i in range(count)
-    )
-
-
-def _shape(marks: tuple, *, x: int, y: int, w: int, h: int, group: str) -> Primitive:
-    return Primitive(
-        type="shape",
-        role="marks",
-        x_px=x,
-        y_px=y,
-        w_px=max(1, w),
-        h_px=max(1, h),
-        shape=marks,
-        group_id=group,
-    )
 
 
 def room(
@@ -231,10 +186,6 @@ def room(
         height_px=h,
     )
 
-
-#: The same for Fraunces' lining figures, which stand taller than the capitals' ink box
-#: (measured on the 14 monument, 6 December: ink at 0.14 to 0.85 of the box).
-_DIGIT_TOP, _DIGIT_BOTTOM = 0.14, 0.85
 
 #: The share of a caps line's box its ink covers, top and bottom (Fraunces capitals).
 _INK_TOP, _INK_BOTTOM = 0.2, 0.92
@@ -489,57 +440,6 @@ def _lead(
     return y - top
 
 
-def _monument(
-    out: list[Primitive],
-    style: Style,
-    spec: RoomSpec,
-    numeral_type: str,
-    outlets: Sequence[str],
-    *,
-    x0: int,
-    w: int,
-    y: int,
-) -> tuple[int, str]:
-    """The breadth as the page's poster: the count at display scale, one tall tick per newsroom.
-
-    The ticks stand beside the numeral and as tall as its ink, so the number can be checked by
-    counting. When the numeral leaves the ticks less than `monument_min_pitch_px` each, nothing
-    is drawn and (0, "") is returned (the caller states why). Returns the height spent and the
-    arrangement that fit (`beside`, or `stacked` when the frame is too narrow for it).
-    """
-    size, _, cut = _row(style, numeral_type, "title")
-    n, text = len(outlets), str(len(outlets))
-    numeral_w = _width(text, cut, size)
-    ink_top, ink_bottom = round(_DIGIT_TOP * size), round(_DIGIT_BOTTOM * size)
-    high = ink_bottom - ink_top
-    for arrangement in spec.monument_arrangements:
-        beside = arrangement == "beside"
-        room_w = w - numeral_w - spec.monument_gap_px if beside else w
-        pitch = room_w // n
-        if pitch < spec.monument_min_pitch_px:
-            continue
-        pitch = min(pitch, spec.monument_max_pitch_px)
-        tick = max(1, round(pitch * spec.monument_bar_share))
-        out.append(
-            _text(
-                "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w, h=ink_bottom,
-                size=size, cut=cut, tone="accent", group="room:numeral",
-            )
-        )  # fmt: skip
-        tick_x = x0 + numeral_w + spec.monument_gap_px if beside else x0
-        tick_y = y if beside else y + high + spec.monument_gap_px // 2
-        tick_h = high if beside else spec.monument_stack_px
-        out.append(
-            _shape(
-                _bars(n, tick=tick, gap=pitch - tick, high=tick_h),
-                x=tick_x, y=tick_y, w=n * pitch - (pitch - tick), h=tick_h, group="room:gauge",
-            )
-        )  # fmt: skip
-        spent = (tick_y - y) + tick_h if not beside else high
-        return spent + 18, arrangement
-    return 0, ""
-
-
 def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int) -> int:
     pad = 12
     t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
@@ -633,76 +533,6 @@ def _rows(
         )  # fmt: skip
         cursor += cost
     return cursor - y
-
-
-def _axis(
-    out: list[Primitive],
-    style: Style,
-    spec: RoomSpec,
-    items: Sequence[ItemFacts],
-    *,
-    x0: int,
-    w: int,
-    y: int,
-) -> None:
-    """The dated axis: each story a dot on the day it was published, larger as more filed it."""
-    dated = [(one, one.when.at) for one in items if one.when is not None]
-    if len(dated) < 2:
-        return
-    l_size, _, l_cut = _row(style, spec.label_type, "label")
-    first = min(at for _, at in dated)
-    last = max(at for _, at in dated)
-    span = max((last - first).total_seconds(), 86400.0)
-    base = 40
-    marks: list[ShapeGeometry] = [
-        ShapeGeometry(kind="path", d=f"M0 {base} H{w} V{base + 1} H0 Z", fill="hair")
-    ]
-    pad = 14
-    for one, at in dated:
-        cx = pad + (at - first).total_seconds() / span * (w - 2 * pad)
-        r = max(3.0, sqrt(weight_of(one, spec.weight)) * 3.2)
-        marks.append(ShapeGeometry(kind="circle", cx=cx, cy=base, r=r, fill="accent", opacity=0.85))
-        if one is items[0]:
-            marks.append(
-                ShapeGeometry(
-                    kind="circle", cx=cx, cy=base, r=r + 4, stroke="accent", stroke_px=1.0
-                )
-            )
-    out.append(_shape(tuple(marks), x=x0, y=y, w=w, h=base + 14, group="room:axis"))
-    title = style.labels.get("room.axis", "When published")
-    out.append(
-        _text(
-            "label", title, x=x0, y=y, w=w // 2, h=int(l_size) + 4, size=l_size, cut=l_cut,
-            tone="soft", caps=True, tracking=1.6,
-        )
-    )  # fmt: skip
-    ends = f"{first.day} {first:%b} - {last.day} {last:%b}".upper()
-    width = _width(ends, l_cut, l_size, 1.6)
-    out.append(
-        _text(
-            "label", ends, x=x0 + w - width, y=y, w=width + 2, h=int(l_size) + 4, size=l_size,
-            cut=l_cut, tone="soft", caps=True, tracking=1.6, align="right",
-        )
-    )  # fmt: skip
-    # The three heaviest stories name their day; a label that would land on another, or past the
-    # sheet's edge, is moved inside it, and one that still collides is not printed (two stories
-    # on one day state it once).
-    taken: list[tuple[int, int]] = []
-    heavy = sorted(dated, key=lambda p: -weight_of(p[0], spec.weight))[:3]
-    for one, at in heavy:
-        cx = x0 + pad + (at - first).total_seconds() / span * (w - 2 * pad)
-        text = _day(one)
-        tw = _width(text, l_cut, l_size, 1.6)
-        left = int(min(max(cx - tw / 2, x0), x0 + w - tw - 2))
-        if any(left < end + 8 and left + tw + 2 > start - 8 for start, end in taken):
-            continue
-        taken.append((left, left + tw + 2))
-        out.append(
-            _text(
-                "label", text, x=left, y=y + base + 20, w=tw + 2,
-                h=int(l_size) + 4, size=l_size, cut=l_cut, tone="soft", caps=True, tracking=1.6,
-            )
-        )  # fmt: skip
 
 
 def _ledger(
