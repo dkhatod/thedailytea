@@ -301,3 +301,9 @@ Order, each step with a falsifier that fails first:
    touched tests; commit.
 
 Not in this slice: picture ground by measured fit (GAP-43), motion, cluster rooms, "since Tuesday" (needs stored plans).
+
+### Owner answers, 6 December (slice 2)
+
+Scope: ledger + colophon + picture ground (motion next pass). Reference: Bloomberg Businessweek / NYT Magazine at 100 %.
+Before-after: same nights (2 Dec busy, a quiet night), pre-room page left, today's right, A4 and phone. Ground: the
+topic's word huge and faint; the photo only when its measured subject and contrast pass.

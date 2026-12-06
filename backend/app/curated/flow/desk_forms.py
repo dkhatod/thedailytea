@@ -76,6 +76,9 @@ class Drawn:
     primitives: list[Primitive]
     reasons: list[Reason]
     chosen: str = ""
+    #: The stories the page seated, for a form that prints more than one: the desk prints the
+    #: rest as its own rows, so nothing it claims is dropped.
+    placed: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -445,7 +448,7 @@ def _room_page(
         topic=desk.name,
         desk_id=desk.desk_id,
     )
-    return Drawn(drawn.primitives, list(drawn.reasons))
+    return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
 
 #: How a composition's page is drawn, by the row's `form`. One row per procedure: a new

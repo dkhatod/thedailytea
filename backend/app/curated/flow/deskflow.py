@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
@@ -108,7 +109,8 @@ def build_desks(state: Built) -> None:
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
             from .desk_compositions import chosen_compositions, offers_of
-            from .desk_pages import SECTION_PROCEDURES, unknown_form_section
+            from .desk_forms import PROCEDURES
+            from .desk_pages import SECTION_PROCEDURES, form_section, unknown_form_section
 
             record = state.style.desk_row(desk.desk_id)
             # The book chooses the desk's page compositions (one chooser, `flow/desk_compositions`),
@@ -122,6 +124,8 @@ def build_desks(state: Built) -> None:
             drawn_a_page = False
             for composition in chosen:
                 adapter = SECTION_PROCEDURES.get(composition.form)
+                if adapter is None and composition.form in PROCEDURES:
+                    adapter = partial(form_section, form=composition.form)
                 spec = composition.spec()
                 if adapter is None or spec is None:
                     unknown_form_section(state, desk, composition.form)

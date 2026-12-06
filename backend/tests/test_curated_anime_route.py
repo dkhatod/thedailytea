@@ -183,6 +183,9 @@ def test_a_day_with_no_route_keeps_todays_paper() -> None:
     document = style_document()
     document["form_routes"] = []
     document["form_recipes"] = {}
+    for desk in document["desks"]:
+        # A desk row may name a route (the practical desk's board); with none stated it cannot.
+        desk["form_routes"] = []
     routeless = Style.model_validate(document)
     plain = make_plan(
         edition(item, source_desks={"src1": "local"}), cut_rule=HOUSE_RULE, style=routeless

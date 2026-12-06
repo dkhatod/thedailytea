@@ -109,31 +109,29 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
     return ""
 
 
-def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> list[str]:
-    """The desk's page as a room, and the ids it seated: the rest print as the desk's rows.
+def form_section(
+    state: Built, desk: DeskPlan, ids: list[str], spec: object, *, form: str
+) -> list[str]:
+    """The sheet a page form reserves in the pour, drawn by the form's own procedure (GAP-50).
 
-    The page states its own reasons (`desk_forms._room_page`, GAP-51); this section only
-    reserves the sheet, so it states none.
+    A form registers once, in `desk_forms.PROCEDURES`: the pour draws the same function in page
+    space, shifts it into the content box and places it as one unbreakable page. The page states
+    its own reasons (GAP-51), so this section states none. Forms with a custom seat (the feature
+    takes one story, the wall none) keep their adapter in `SECTION_PROCEDURES`.
     """
+    from .desk_forms import PROCEDURES, Slot, _PlateAsk, content_box
     from .page_parts import items_of
-    from .room import room as draw_room
 
     frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
-    box = (
-        frame.margin_left_px,
-        0,
-        frame.content_px,
-        frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
-    )
-    drawn = draw_room(
-        state.style,
-        state.facts,
-        ids,
-        box=box,
-        spec=spec,  # type: ignore[arg-type]
+    slot = Slot(first=0, count=1, name=form, form=form, spec=spec)  # type: ignore[arg-type]
+    drawn = PROCEDURES[form](
+        slot,
+        desk=desk.model_copy(update={"item_ids": list(ids)}),
+        facts=state.facts,
+        style=state.style,
         frame=frame,
-        topic=desk.name,
-        desk_id=desk.desk_id,
+        cuts=state.cuts,
+        plate=_PlateAsk(),
     )
     if not drawn.primitives:
         return []
@@ -144,9 +142,10 @@ def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
                 name=desk.format,
                 items=items_of(
                     drawn.primitives,
-                    group_id=f"room:{desk.desk_id}",
+                    group_id=f"{form}:{desk.desk_id}",
                     desk=desk.desk_id,
                     origin_x=frame.margin_left_px,
+                    origin_y=content_box(frame)[1],
                 ),
                 width_px=state.frame_width,
                 **_character(state, desk),
@@ -154,7 +153,7 @@ def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
             starts_page=True,
         )
     )
-    return drawn.placed
+    return list(drawn.placed or ([drawn.chosen] if drawn.chosen else []))
 
 
 def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
@@ -183,10 +182,9 @@ def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
 
 #: The section adapter for each page procedure, by the composition row's `form`. A procedure
 #: that draws in page space joins this table to print through the pour; no line names a form.
-SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str | list[str]]] = {
+SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str]] = {
     "feature": feature_section,
     "wall": wall_section,
-    "room": room_section,
 }
 
 
