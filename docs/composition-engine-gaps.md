@@ -668,7 +668,11 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 
 A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `dev/review.py`, with one lookup helper both call.
 
-### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **open**
+### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **answered 6 December**
+
+> `RoomSpec.monument_arrangements` (data, default `beside, stacked`) lists the arrangements; the first that fits prints and the page states `room.monument {arrangement}`. Phone 2 Dec: `14` at 150 px with a full-width tick row; the rows give way to the ledger page. Falsifier `test_a_monument_that_does_not_fit_beside_stacks_and_says_so`. Left: the room's rows are all cut on the phone sheet (`+ 10 more` sits close to the folio).
+
+The original record:
 
 Seen 6 December on the phone frame of the world room (`room-wire-2026-12-02`, 14 newsrooms): the numeral at 150 px leaves 14 ticks less than `monument_min_pitch_px`, so `room._monument` returns 0 and the room falls back to the small gauge (`room.block_dropped {block: monument, why: no_room}`). The law says that when a form does not fit, the layout changes, not the material. A second arrangement (numeral over a full-width row of ticks) is a candidate the room should offer and measure, the way the ledger offers tiers. Not built: it needs the monument to be a list of arrangements in the `RoomSpec` (data), with `beside` and `stacked` as its first two rows.
 

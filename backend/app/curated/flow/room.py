@@ -411,10 +411,22 @@ def _lead(
     outlets = lead.coverage.outlets if lead.coverage else ()
     monument = False
     if tier.numeral_type and len(outlets) >= 2:
-        spent = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y)
+        spent, arranged = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y)
         monument = spent > 0
         y += spent
-        if not monument:
+        if monument:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="room.monument",
+                    params={
+                        "arrangement": arranged,
+                        "ticks": len(outlets),
+                        "knob": "monument_arrangements",
+                    },
+                )
+            )
+        else:
             reasons.append(
                 Reason(
                     kind="layout",
@@ -487,48 +499,45 @@ def _monument(
     x0: int,
     w: int,
     y: int,
-) -> int:
+) -> tuple[int, str]:
     """The breadth as the page's poster: the count at display scale, one tall tick per newsroom.
 
     The ticks stand beside the numeral and as tall as its ink, so the number can be checked by
     counting. When the numeral leaves the ticks less than `monument_min_pitch_px` each, nothing
-    is drawn and 0 is returned (the caller states why). Returns the height spent.
+    is drawn and (0, "") is returned (the caller states why). Returns the height spent and the
+    arrangement that fit (`beside`, or `stacked` when the frame is too narrow for it).
     """
     size, _, cut = _row(style, numeral_type, "title")
     n, text = len(outlets), str(len(outlets))
     numeral_w = _width(text, cut, size)
-    pitch = (w - numeral_w - spec.monument_gap_px) // n
-    if pitch < spec.monument_min_pitch_px:
-        return 0
-    pitch = min(pitch, spec.monument_max_pitch_px)
-    tick = max(1, round(pitch * spec.monument_bar_share))
     ink_top, ink_bottom = round(_DIGIT_TOP * size), round(_DIGIT_BOTTOM * size)
-    out.append(
-        _text(
-            "title",
-            text,
-            x=x0,
-            y=max(0, y - ink_top),
-            w=numeral_w,
-            h=ink_bottom,
-            size=size,
-            cut=cut,
-            tone="accent",
-            group="room:numeral",
-        )
-    )
     high = ink_bottom - ink_top
-    out.append(
-        _shape(
-            _bars(n, tick=tick, gap=pitch - tick, high=high),
-            x=x0 + numeral_w + spec.monument_gap_px,
-            y=y,
-            w=n * pitch - (pitch - tick),
-            h=high,
-            group="room:gauge",
-        )
-    )
-    return high + 18
+    for arrangement in spec.monument_arrangements:
+        beside = arrangement == "beside"
+        room_w = w - numeral_w - spec.monument_gap_px if beside else w
+        pitch = room_w // n
+        if pitch < spec.monument_min_pitch_px:
+            continue
+        pitch = min(pitch, spec.monument_max_pitch_px)
+        tick = max(1, round(pitch * spec.monument_bar_share))
+        out.append(
+            _text(
+                "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w, h=ink_bottom,
+                size=size, cut=cut, tone="accent", group="room:numeral",
+            )
+        )  # fmt: skip
+        tick_x = x0 + numeral_w + spec.monument_gap_px if beside else x0
+        tick_y = y if beside else y + high + spec.monument_gap_px // 2
+        tick_h = high if beside else spec.monument_stack_px
+        out.append(
+            _shape(
+                _bars(n, tick=tick, gap=pitch - tick, high=tick_h),
+                x=tick_x, y=tick_y, w=n * pitch - (pitch - tick), h=tick_h, group="room:gauge",
+            )
+        )  # fmt: skip
+        spent = (tick_y - y) + tick_h if not beside else high
+        return spent + 18, arrangement
+    return 0, ""
 
 
 def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int) -> int:

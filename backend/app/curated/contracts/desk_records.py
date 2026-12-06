@@ -301,6 +301,13 @@ class RoomSpec(CuratedModel):
     #: The widest a tick's pitch may grow: a few newsrooms stay ticks beside the numeral instead
     #: of stretching into slabs across the sheet.
     monument_max_pitch_px: int = Field(default=24, ge=4, le=80)
+    #: The arrangements the monument may take, most preferred first; the first that fits prints
+    #: and is stated. `beside`: ticks stand right of the numeral. `stacked`: the numeral, then
+    #: a row of ticks `monument_stack_px` tall across the measure (a narrow frame's answer).
+    monument_arrangements: tuple[Literal["beside", "stacked"], ...] = Field(
+        default=("beside", "stacked"), min_length=1
+    )
+    monument_stack_px: int = Field(default=36, ge=8, le=120)
     #: The rows: how many a room keeps at least before it gives anything else up.
     min_rows: int = Field(default=3, ge=1)
     #: The dated axis: whether the room asks for one, how few stories justify it and its height.

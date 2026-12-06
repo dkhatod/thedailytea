@@ -552,7 +552,13 @@ def _with_room(style, **over):
 def test_ticks_thinner_than_the_pitch_floor_drop_the_monument_and_say_so() -> None:
     page = _room_pages(
         _paper(
-            _with_room(load_style(), monument_gap_px=120, monument_min_pitch_px=50), [8, 5, 3, 2]
+            _with_room(
+                load_style(),
+                monument_gap_px=120,
+                monument_min_pitch_px=50,
+                monument_arrangements=("beside",),
+            ),
+            [8, 5, 3, 2],
         )
     )[0]
     assert not _numeral(page)
@@ -586,3 +592,22 @@ def test_a_few_newsrooms_stay_ticks_and_do_not_stretch_into_slabs() -> None:
     assert gauge.w_px <= 6 * widest, "six ticks, not six slabs"
     narrow = _room_pages(_paper(_with_room(style, monument_max_pitch_px=60), [6, 4, 2]))[0]
     assert _gauge(narrow).w_px > gauge.w_px, "the knob is data: a wider pitch widens the gauge"
+
+
+def test_a_monument_that_does_not_fit_beside_stacks_and_says_so() -> None:
+    """GAP-69: the layout changes, not the material. Beside refused, the ticks go under the numeral."""
+    style = _with_room(load_style(), monument_gap_px=120, monument_min_pitch_px=50)
+    page = _room_pages(_paper(style, [8, 5, 3, 2, 1]))[0]
+    (numeral,) = _numeral(page)
+    gauge = _gauge(page)
+    assert gauge.x_px == numeral.x_px, "the ticks start at the numeral's left edge"
+    assert gauge.y_px >= numeral.y_px + 0.7 * numeral.size_px, "and stand under it"
+    assert len(gauge.shape) == 8
+    monument = next(r for r in page.reasons if r.code == "room.monument")
+    assert monument.params["arrangement"] == "stacked"
+
+
+def test_the_default_monument_stands_beside_and_states_it() -> None:
+    page = _room_pages(_paper(load_style(), [8, 5, 3, 2, 1]))[0]
+    monument = next(r for r in page.reasons if r.code == "room.monument")
+    assert monument.params["arrangement"] == "beside"
