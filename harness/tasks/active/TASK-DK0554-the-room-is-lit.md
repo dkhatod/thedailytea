@@ -516,3 +516,19 @@ Open: (1) GAP-63, the 3 red `test_curated_desk_flow` tests: job `j1` was running
 result, then fix the cause (a story printed twice on real desk days; the 28 Nov events paper 52 words over its sitting) or leave it
 logged. (2) Watch the motion in the real reader. (3) ADR-0137 implementation. (4) DK0556 census (C0, todo #17) and C2-C5.
 (5) Gate before READY_FOR_REVIEW: `harness task update ... --status READY_FOR_REVIEW` (runs `make verify-fast`; not run this session).
+
+### M8 · The monument: the cover sheet's one idea (owner picks, 6 December)
+
+Owner picks: the target is the room's cover sheet; references Businessweek + NYT Magazine; same row, bolder composition; art pass
+before the GAP-63 reds. Critique of slice 5's sheet at 100 %: tidy, and a headline-first news page. The page's central claim (the
+paper counted 14 newsrooms) sits in an 11 px label and a 20 px gauge. The one idea is the count.
+
+- **Idea:** the count is the poster. The numeral at display scale (300 px A4) in the row's gold; beside it one tall tick per
+  newsroom, as tall as the numeral's ink, so the reader can count and the number proves itself. The headline reads under it.
+  A quiet night keeps its huge headline (no numeral: it would shout over it).
+- **Mechanism:** `RoomTier.numeral_type` (type row, None = small gauge), `RoomSpec.monument_{bar_share,gap_px,min_pitch_px}`;
+  `room._monument`; type rows `room-numeral-{busy,mid}`; reason `room.block_dropped {block: monument, why: no_room}` when the
+  ticks would be thinner than the pitch floor. The group ids `room:numeral` / `room:gauge` ride the existing load moment.
+- **Falsifiers:** `test_a_broad_lead_prints_its_breadth_as_a_monument_the_ticks_stand_beside`; `test_a_quiet_night_has_no_monument_and_the_knob_is_data`.
+- **Eye test:** A4 + phone of the world room on 2 Dec beside Businessweek; then the four nights (the mid numeral).
+- **Judge loop:** render, write what an art director would cut, fix, re-render; no round limit.

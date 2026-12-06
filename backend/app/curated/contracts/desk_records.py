@@ -226,6 +226,10 @@ class RoomTier(CuratedModel):
     #: Whether a row prints its summary and its outlets line. A busy night has no room for them.
     row_summary: bool = False
     row_meta: bool = False
+    #: A type row that sets the lead's breadth as a monument: one numeral at display scale with
+    #: one tall tick per newsroom beside it. None keeps the small gauge (a quiet night's headline
+    #: is the poster; a numeral would shout over it).
+    numeral_type: str | None = None
 
 
 class PhotoSpec(CuratedModel):
@@ -288,6 +292,12 @@ class RoomSpec(CuratedModel):
     tick_px: int = Field(default=3, ge=1, le=12)
     tick_gap_px: int = Field(default=4, ge=1, le=12)
     gauge_px: int = Field(default=20, ge=6, le=48)
+    #: The monument (a tier's `numeral_type`): the ticks stand as tall as the numeral's ink,
+    #: each `monument_bar_share` of its pitch wide; the air between numeral and ticks; and the
+    #: narrowest pitch a tick may have (a numeral that leaves less is dropped, and says so).
+    monument_bar_share: float = Field(default=0.45, ge=0.1, le=0.9)
+    monument_gap_px: int = Field(default=28, ge=0, le=120)
+    monument_min_pitch_px: int = Field(default=6, ge=2, le=40)
     #: The rows: how many a room keeps at least before it gives anything else up.
     min_rows: int = Field(default=3, ge=1)
     #: The dated axis: whether the room asks for one, how few stories justify it and its height.

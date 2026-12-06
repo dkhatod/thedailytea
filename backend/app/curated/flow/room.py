@@ -404,6 +404,20 @@ def _lead(
         )
     )  # fmt: skip
     y += int(k_size) + 12
+    outlets = lead.coverage.outlets if lead.coverage else ()
+    monument = False
+    if tier.numeral_type and len(outlets) >= 2:
+        spent = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y)
+        monument = spent > 0
+        y += spent
+        if not monument:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="room.block_dropped",
+                    params={"block": "monument", "why": "no_room", "knob": "monument_min_pitch_px"},
+                )
+            )
     h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
     lines = _lines(lead.title, w, int(h_size), h_cut, limit=8)
     headline = _text(
@@ -426,24 +440,25 @@ def _lead(
             )
         )  # fmt: skip
         y += s_line * len(sm) + 14
-    outlets = lead.coverage.outlets if lead.coverage else ()
     if outlets:
-        n = len(outlets)
-        pitch = spec.tick_px + spec.tick_gap_px
-        out.append(
-            _shape(
-                _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px),
-                x=x0, y=y, w=n * pitch, h=spec.gauge_px, group="room:gauge",
-            )
-        )  # fmt: skip
-        said = style.labels.get("room.reported", "reported by {n}").format(n=n)
-        out.append(
-            _text(
-                "label", said, x=x0 + n * pitch + 12, y=y + 5, w=w - n * pitch - 12,
-                h=int(k_size) + 4, size=k_size, cut=k_cut, tone="soft", caps=True, tracking=1.6,
-            )
-        )  # fmt: skip
-        y += spec.gauge_px + 10
+        if not monument:
+            n = len(outlets)
+            pitch = spec.tick_px + spec.tick_gap_px
+            out.append(
+                _shape(
+                    _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px),
+                    x=x0, y=y, w=n * pitch, h=spec.gauge_px, group="room:gauge",
+                )
+            )  # fmt: skip
+            said = style.labels.get("room.reported", "reported by {n}").format(n=n)
+            out.append(
+                _text(
+                    "label", said, x=x0 + n * pitch + 12, y=y + 5, w=w - n * pitch - 12,
+                    h=int(k_size) + 4, size=k_size, cut=k_cut, tone="soft", caps=True,
+                    tracking=1.6,
+                )
+            )  # fmt: skip
+            y += spec.gauge_px + 10
         m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
         names = _lines(
             " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
@@ -456,6 +471,48 @@ def _lead(
         )  # fmt: skip
         y += m_line * len(names)
     return y - top
+
+
+def _monument(
+    out: list[Primitive],
+    style: Style,
+    spec: RoomSpec,
+    numeral_type: str,
+    outlets: Sequence[str],
+    *,
+    x0: int,
+    w: int,
+    y: int,
+) -> int:
+    """The breadth as the page's poster: the count at display scale, one tall tick per newsroom.
+
+    The ticks stand beside the numeral and as tall as its ink, so the number can be checked by
+    counting. When the numeral leaves the ticks less than `monument_min_pitch_px` each, nothing
+    is drawn and 0 is returned (the caller states why). Returns the height spent.
+    """
+    size, _, cut = _row(style, numeral_type, "title")
+    n, text = len(outlets), str(len(outlets))
+    numeral_w = _width(text, cut, size)
+    pitch = (w - numeral_w - spec.monument_gap_px) // n
+    if pitch < spec.monument_min_pitch_px:
+        return 0
+    tick = max(1, round(pitch * spec.monument_bar_share))
+    ink_top, ink_bottom = round(_INK_TOP * size), round(_INK_BOTTOM * size)
+    out.append(
+        _text(
+            "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w, h=ink_bottom + ink_top,
+            size=size, cut=cut, tone="accent", group="room:numeral",
+        )
+    )
+    high = ink_bottom - ink_top
+    out.append(
+        _shape(
+            _bars(n, tick=tick, gap=pitch - tick, high=high),
+            x=x0 + w - n * pitch + (pitch - tick), y=y, w=n * pitch - (pitch - tick), h=high,
+            group="room:gauge",
+        )
+    )
+    return high + 18
 
 
 def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int) -> int:

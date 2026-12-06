@@ -157,14 +157,16 @@
         "name": "busy",
         "min_weight": 8,
         "headline_type": "room-headline-busy",
-        "row_type": "room-row-busy"
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
        },
        {
         "name": "mid",
         "min_weight": 4,
         "headline_type": "room-headline-mid",
         "row_type": "room-row-mid",
-        "row_meta": true
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
        },
        {
         "name": "quiet",

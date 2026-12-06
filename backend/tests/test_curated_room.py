@@ -291,7 +291,8 @@ def _ground_reason(paper):
 def test_a_photograph_takes_the_sheet_when_it_passes_and_the_text_keeps_its_contrast() -> None:
     page, ground = _ground_reason(_photo_paper(_good_photo()))
     assert ground.params["ground"] == "photo", ground.params
-    assert ground.params["contrast"] >= 4.5
+    # The worst text on the sheet: the monument numeral is large type, which keeps `floor_large`.
+    assert ground.params["contrast"] >= 3.0
     assert {one.group_id for one in page.primitives} >= {"room:photo", "room:scrim"}
     assert not any(one.group_id == "room:ground" for one in page.primitives), "word and photo both"
 
@@ -478,3 +479,54 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
     loose = spec.model_copy(update={"ground_max_cover": 1.0})
     word, params = _ground(style, loose, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
     assert word is not None and params["scale"] == 1.0
+
+
+def _numeral(page):
+    """The one text set at monument scale: the lead's breadth, counted."""
+    return [p for p in page.primitives if p.type == "text" and (p.size_px or 0) >= 150 and (p.opacity or 1) == 1]
+
+
+def _gauge(page):
+    return next(p for p in page.primitives if (p.group_id or "").endswith("room:gauge"))
+
+
+def test_a_broad_lead_prints_its_breadth_as_a_monument_the_ticks_stand_beside() -> None:
+    """DK0554 M8: the count is the poster. One numeral at display scale, one tall tick per outlet.
+
+    The ticks stand as tall as the numeral's ink, so the reader can count the newsrooms with
+    their own eyes and the number beside them proves itself.
+    """
+    page = _room_pages(_paper(load_style(), [8, 5, 3, 2, 1]))[0]
+    (numeral,) = _numeral(page)
+    assert [line.text for line in numeral.lines] == ["8"]
+    gauge = _gauge(page)
+    assert len(gauge.shape) == 8
+    assert gauge.h_px >= 0.6 * numeral.size_px, "the ticks stand as tall as the numeral"
+    assert gauge.x_px > numeral.x_px, "the ticks stand beside the numeral, not under it"
+    assert numeral.x_px + numeral.w_px <= gauge.x_px + 1, "the two never overlap"
+    assert numeral.tone == "accent"
+
+
+def test_a_quiet_night_has_no_monument_and_the_knob_is_data() -> None:
+    """A lead two newsrooms filed sets its headline huge instead; a tier without the row is old."""
+    style = load_style()
+    assert not _numeral(_room_pages(_paper(style, [2, 1, 1, 1]))[0])
+    world = next(one for one in style.desks if one.id == "world")
+    room = world.compositions[0].room
+    tiers = tuple(one.model_copy(update={"numeral_type": None}) for one in room.tiers)
+    flat = world.model_copy(
+        update={
+            "compositions": (
+                world.compositions[0].model_copy(
+                    update={"room": room.model_copy(update={"tiers": tiers})}
+                ),
+                *world.compositions[1:],
+            )
+        }
+    )
+    other = style.model_copy(
+        update={"desks": tuple(flat if one.id == "world" else one for one in style.desks)}
+    )
+    page = _room_pages(_paper(other, [8, 5, 3, 2, 1]))[0]
+    assert not _numeral(page)
+    assert _gauge(page).h_px <= room.gauge_px
