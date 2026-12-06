@@ -238,3 +238,28 @@ Rule for gaps: a gap that forces rework of the room is fixed first; the rest is 
 - 2026-12-05 (owner answers to the gameplan): (1) finish the phone holes first (p28, p31, p32, then p19 on 30 Nov / 1 Dec), then the room; (2) reference: editorial dark print; (3) ticks: hairlines in a row, drawn in left to right; (4) reader and colophon are in scope, targeted frontend tests only.
 - 2026-12-05 (phone holes): p28 was the suite's third story alone (549 px): `suite-story-sub-phone` is now a row, picture beside words (test in `test_curated_poster_plate.py`); the suite sits whole on p27. p31 (255 px) was a listing tail that would not cut a day: `listing.reach.partial` (words.json) lets `_reach` cut the last day on a row; falsifier `test_a_reaching_listing_may_cut_its_last_day_at_the_foot` (fails with the row off). Real consumer: 2 Dec phone p28 gone, p31 255 -> p30 45 px; rest page (p31 now) stays centred by design. Oracle moved only cover, contents and Local pages on 1 Dec. GAP-33, 34. Targeted tests 55 pass.
 - 2026-12-05 (owner: world waits; pictures across the whole paper are the north star, foundations first): contact sheet of the 2 Dec a4: covers, plates and dark rooms are strong; reading pages p4-13 are type walls with at most a thumbnail. Built the jut (picture keeps its column and leaves by the margin beside it): `Part.bleed = "outer"` resolved per column (`write.outer_edges`, `pour_fill`), `beat/jut.py` (stream op), `beat/land.py` (one registry for how a form lands), `jut` row in beat.json with data `ink`, `min_aspect`, `max_aspect` and an `aspect` gate. Foundations found on the way: GAP-36 (lead has no consumer; flow offered stills the stream does not hold, 12 of 12 unapplied: fixed with `landable`), GAP-37 (`enabled:false` ignored: fixed), GAP-38 (stale real-night pins). `tests/test_curated_jut.py` 7 pass; beat suites 44 pass. NOT yet visible on the real night: the stream holds 2 body images of the whole night, so no jut lands (policy question for the owner: how many of a story's stills may print).
+
+## Engine plan — the room is built from blocks (owner, 6 December)
+
+Owner direction: no hobby-specific kits for now (a later design layer); one **general room** that works for any
+followed topic, built from small **blocks** the layout negotiates by what the material offers. Prototype and proof of
+shape: `harness-local/agent-workflow/studies/room-light/{room-engine.js,rooms.html}` (blocks, measured packing, drops with
+reasons, contrast audit, palette variants). Findings from reading the engine on 6 December:
+
+- A desk's page forms are page procedures (`flow/wall.py`, `flow/feature_page.py`) that return primitives and reasons;
+  `flow/desk_pages.py::SECTION_PROCEDURES` adapts each to a section; the desk row's `compositions` choose one. A `room`
+  form is a third procedure of the same kind. Nothing in it may name a desk.
+- On `room-wire-2026-12-02` the `world` desk claims 11 rows (WIP `prints_all` + `rank_by` on the `wire` format) but prints
+  no page: the rows have no section procedure. This is GAP-35's first foundation.
+- A Google News story carries title, origin URL, summary, `coverage.outlets` (names) and `coverage.position`. No headline
+  per outlet (GAP-42). The wire's blocks are therefore: lead, lede, who is covering, breadth (a mark per newsroom),
+  also moving, when it broke.
+
+Slices, each with a falsifier that fails first:
+1. `RoomSpec` (desk row data: blocks, spans, priority, quiet scale) + `flow/room/` (block registry, measured pack, drops
+   with `{kind, code, params}`) + `room_section` in `SECTION_PROCEDURES`. Falsifier: the `world` desk prints a room page on
+   `room-wire-2026-12-02`; the mark count of each breadth row equals `facts.coverage.count`; a block that does not fit is
+   dropped with `layout.room_block_dropped`; a second desk states a room by data alone.
+2. Quiet scale: a thin night (<= 4 stories or lead breadth <= 3) prints fewer, larger blocks and a closing line.
+3. Reader: the room's ground and marks draw from the plan; contrast audit as a test (4.5:1 against the stock).
+4. Palette variants as a data layer over the style's looks (after the general room is judged).
