@@ -533,3 +533,7 @@ Measured on the 2 Dec night. (1) `beat.lead` is a stated reason with no consumer
 ### GAP-38 · Real-night tests are minutes each and some pins are stale — **open**
 
 `test_curated_stories_phase2` (two tests) and `test_curated_short_entry_landings::..._legacy_remainder_rows_stack...` are red at the baseline: the last pins 17 "More" rows and the page now prints none (the More page was redesigned). A 120-test selection that touches the real night takes 15 minutes. The pure forms of these laws (fixture stills, no compose) are the fast kind; the real-night pins want a refresh by whoever owns the More page.
+
+### GAP-39 · The cut window and the once-rule leave a story few pictures — **open (finding)**
+
+Measured on the 2 Dec night; the loss is not a bug in the stream. Story `06f24d` states 107 blocks and 35 pictures; the editor's window is blocks 3–10 (start 3, end 9–20 across its pages) and 7 of its files were already `drawn` by the card, plates and covers, so a body picture in the window prints its words only (the once-rule). `140647` and `32d4b4` show the same shape (window 8–19 of 26; 0–7 of 111). The window is chosen by reading time, blind to where the pictures are. **Foundation to build:** the window negotiates with its material (ADR-0121): where the editor has the choice of end block, a block that carries a measured, undrawn picture is a better end than a paragraph. That is an editor-side change (`end_block`), and it feeds every picture form. Not started; the room (DK0554) goes first.
