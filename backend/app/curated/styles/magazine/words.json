@@ -112,6 +112,7 @@
   "colophon.ink.house": "the house ink, on every page: no picture cleared the colour floor",
   "colophon.accent.silent": "{n} pages looked and kept the house ink: their own pictures measured under the {floor} colour floor, the loudest at {best}.",
   "colophon.colours": "Every page's colour",
+  "colophon.page.room.monument": "the breadth is a numeral and {ticks} ticks, one per newsroom",
   "colophon.page.room.tier": "a {tier} night: the lead story's breadth is {lead_weight}",
   "colophon.page.room.ground": "the ground is the topic's word, {word}",
   "colophon.page.room.ground.photo": "a photograph is the ground, {contrast} to 1 under the text",
