@@ -382,3 +382,14 @@ def test_reasons_reports_a_note_that_prints_no_words() -> None:
     """A note whose parts do not carry its words is a note the reader never reads."""
     blank = page(1, [text(LEFT, TOP, item_id="a1", note_n=1, words="")], feats=["a1"])
     assert world_of([blank]).codes("reasons") == ["reasons.blank"]
+
+
+def test_a_more_row_stated_as_a_cut_continuation_is_not_a_second_print() -> None:
+    """ADR-0117: a story the paper cut is named once in More; that row is its continuation."""
+    row = text(LEFT, TOP, item_id="a1", group_id="more:desk:news")
+    bare = [page(1, [], feats=["a1"]), page(2, [row])]
+    assert "once.twice" in world_of(bare).codes("once"), "unstated, it is a second print"
+    stated = page(2, [row]).model_copy(
+        update={"reasons": [Reason(kind="editor", code="article.cut", params={"item": "a1"})]}
+    )
+    assert "once.twice" not in world_of([page(1, [], feats=["a1"]), stated]).codes("once")

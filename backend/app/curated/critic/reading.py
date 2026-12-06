@@ -73,10 +73,17 @@ def printed(plan: PagePlan) -> dict[str, Printed]:
     for page in plan.pages:
         for item in page.feats:
             _remember(found, item, "features", page.n)
+        # A More row the page states as a cut story's continuation is the story's own end, not a
+        # second print of it (ADR-0117; `flow/more_cuts.py` states `article.cut` with the item).
+        continued = {
+            str(one.params.get("item")) for one in page.reasons if one.code == "article.cut"
+        }
         for primitive in page.primitives:
             if primitive.item_id is None:
                 continue
             group = group_of(primitive)
+            if group == "more" and primitive.item_id in continued:
+                continue
             if group in ROW_GROUPS or group in (PAIRING_GROUP, ALSO_GROUP):
                 _remember(found, primitive.item_id, group, page.n)
     return found
