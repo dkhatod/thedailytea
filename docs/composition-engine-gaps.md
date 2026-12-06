@@ -557,3 +557,11 @@ Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-
 ### GAP-44 · A room is built from blocks that exist only in a prototype — **open**
 
 `harness-local/agent-workflow/studies/room-light/room-engine.js` holds the shape the engine needs: a block (`data -> drawing`, width-agnostic), a kit row (palette, ground, one unit mark, instrument skins, variants), a negotiation that measures each block and drops what does not fit with a `{kind, code, params}` reason, and a contrast audit. None of it is in `backend/app/curated`. Carry forward: the block registry, kit rows with palette variants, measured packing, and the audit as a test.
+
+### GAP-45 · A `marks` part can only count an episode — **open**
+
+Found 6 December reading `blocks.json` for the room. The `marks` primitive draws one square per `episode.of` (see the `previously` block and `flow/marks.py`); it has no way to count another fact. A breadth mark (one per newsroom, `facts.coverage.count`) or any other "one mark per unit" needs the count bound as data (`"of": "{item.coverage.count}"`), with the same measured width (`marks_width`).
+
+### GAP-46 · No composition form packs a list of blocks by what fits — **open**
+
+The block language (`stack`, `row`, `flow`, `repeat`, `regions`, `layer`, `board`) can express every block a room needs, and `compositions` rows choose a form per desk, but each form (`feature`, `wall`, `plate`) places its own fixed parts. None takes an ordered list of blocks with a priority and a span, measures each at its width, keeps what fits and drops the rest with a `{kind, code, params}` reason. That is the room form. It is also what a quiet and a busy page need to differ by kind (scale and count), not only by amount.
