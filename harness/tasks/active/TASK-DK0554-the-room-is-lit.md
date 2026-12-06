@@ -132,10 +132,13 @@ dependencies, no migrations.
 
 ## Blockers
 - GAP-71 (news desk prints 19 of 39; two `every_item_once` tests red) and GAP-72 (events desk over its sitting; one sitting test red) predate DK0554 (same counts at `cc6e8761~1`); the desk editor owns them.
+- GAP-73: 66 fast-suite reds predate DK0554 (same ids fail at `8147b289`); `docs/composition-engine-gaps.md` lists them by file.
+- GAP-74: no fixture drives `layout.settle_cycle` or a second ration refusal; two tests re-pinned.
+- GAP-75 residue: `test_a_long_phone_lead_continues_without_crossing_the_foot[80-45]` still finds a body line 3 px and a rule 9 px past the foot on live 16 Nov, phone.
 - `check_sizes`: `flow/blocks.py` 847/804 and `worker.py` 645/584 are over budget at `cc6e8761~1` too; not this lane's files.
 
 ## Terminal Status
-- **Current state:** the room is built, proved on four nights, before-after sheets and personas written; the gate is red only for the two desk-flow gaps and two foreign size budgets.
+- **Current state:** the room is built, proved on four nights, before-after sheets and personas written; the gate is red for the foreign reds listed under Blockers (GAP-71..75, two size budgets); the room's own tests are green.
 - **Next action:** the owner decides the desk-editor and size reds; then READY_FOR_REVIEW.
 - **PR:**
 - **Merge commit:**

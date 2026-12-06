@@ -218,7 +218,7 @@ def facts(
     )
 
 
-def with_a_stated_break(item: ItemFacts) -> ItemFacts:
+def with_a_stated_break(item: ItemFacts, paragraph_words: int = 100) -> ItemFacts:
     """Six paragraphs and one author heading: one good ending after paragraph three.
 
     The cut-truth rule refuses an unstated break; this fixture states one in the
@@ -229,8 +229,8 @@ def with_a_stated_break(item: ItemFacts) -> ItemFacts:
         blocks.append(
             BodyBlock(
                 kind="paragraph",
-                text=" ".join(f"word{number}" for _ in range(100)),
-                words=100,
+                text=" ".join(f"word{number}" for _ in range(paragraph_words)),
+                words=paragraph_words,
             )
         )
         if number == 2:

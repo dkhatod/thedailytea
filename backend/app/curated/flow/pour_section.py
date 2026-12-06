@@ -402,10 +402,12 @@ class _PourSection(_PourState):
     def _begin(self, section: Section) -> None:
         """The rule over the section, then its head, across the columns."""
         if self.page.y > self.top:
+            ruled = self.page.y
             self.page.y += self.style.tokens.spacing_px[2]
-            self.page.primitives.append(
-                rule_primitive(self.frame, self.page.y - self.style.tokens.spacing_px[2])
-            )
+            # A page spent to its foot prints no rule: the section moves on, and the rule would
+            # stand alone on this page, its pixel past the foot (GAP-75, live 16 Nov phone).
+            if ruled + 1 <= self.bottom:
+                self.page.primitives.append(rule_primitive(self.frame, ruled))
             self.page.y += self.style.tokens.spacing_px[2]
         # A head taller than the page is sliced across pages, whatever the section is: a lead's
         # ruptured head was the only one allowed to split, so an oversized exhibit head (a suite
