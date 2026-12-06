@@ -537,3 +537,15 @@ Measured on the 2 Dec night. (1) `beat.lead` is a stated reason with no consumer
 ### GAP-39 · The cut window and the once-rule leave a story few pictures — **open (finding)**
 
 Measured on the 2 Dec night; the loss is not a bug in the stream. Story `06f24d` states 107 blocks and 35 pictures; the editor's window is blocks 3–10 (start 3, end 9–20 across its pages) and 7 of its files were already `drawn` by the card, plates and covers, so a body picture in the window prints its words only (the once-rule). `140647` and `32d4b4` show the same shape (window 8–19 of 26; 0–7 of 111). The window is chosen by reading time, blind to where the pictures are. **Foundation to build:** the window negotiates with its material (ADR-0121): where the editor has the choice of end block, a block that carries a measured, undrawn picture is a better end than a paragraph. That is an editor-side change (`end_block`), and it feeds every picture form. Not started; the room (DK0554) goes first.
+
+### GAP-40 · A room has one fixed shape; it cannot choose its forms from its material — **open**
+
+Found 5 December while mocking the followed topic's room (`harness-local/agent-workflow/studies/room-light/forms.html`, sheets f1b, f1q, f1p). The room's zones (beams, collation, timeline, thread, queue, ledger) are each right for one shape of material, and a quiet day, a hobby and the wire want different sets. Today a room is one page shape in Python. A form registry would let a desk row state `needs` (data the form requires) and `preference` (order), and let the negotiation pick by measured fit, so a topic row, not code, changes the paper. Second consumers to prove it: World (wire only) and a hobby (own sources).
+
+### GAP-41 · No story knows an earlier edition's story — **open**
+
+"Since Friday" and a thread of linked stories need the previous editions' stored plans: ids, cluster titles and outlets. The composer reads none of them. Derivation (shared entities and title words) belongs in one place, stated as a reason, with the match threshold a style row.
+
+### GAP-42 · A cluster's member headlines do not reach the page plan — **open (unverified)**
+
+The collation form prints each outlet's own headline, with the words all outlets used set in gold. `facts.coverage.outlets` carries the count and names; whether member titles survive to `Section` is not confirmed.
