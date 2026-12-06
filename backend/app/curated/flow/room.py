@@ -279,7 +279,7 @@ def _ground(
     bands = {
         "foot": h - size * _INK_BOTTOM,
         "middle": (h - size) * 0.5,
-        "head": -size * _INK_TOP,
+        "head": 0.0,
     }
     name = min(bands, key=lambda key: covered(bands[key]))
     return (
@@ -303,6 +303,12 @@ def _ground(
     )
 
 
+def _counted(style: Style, key: str, n: int, fallback: str) -> str:
+    """A count in words: `<key>.one` states the singular, `<key>` the plural (a label, not code)."""
+    word = style.labels.get(f"{key}.one") if n == 1 else None
+    return (word or style.labels.get(key, fallback)).format(n=n)
+
+
 def _line(text: str, width: int):
     from app.curated.contracts.page_plan import TextLine
 
@@ -322,9 +328,11 @@ def _head(
     counts: str = "",
 ) -> int:
     size, _, cut = _row(style, spec.head_type, "label")
-    counts = counts or style.labels.get(
-        "room.head", "{stories} stories · {reports} reports"
-    ).format(stories=len(items), reports=sum(weight_of(one, spec.weight) for one in items))
+    stories, reports = len(items), sum(weight_of(one, spec.weight) for one in items)
+    counts = counts or style.labels.get("room.head", "{stories} · {reports}").format(
+        stories=_counted(style, "room.stories", stories, "{n} stories"),
+        reports=_counted(style, "room.reports", reports, "{n} reports"),
+    )
     width = _width(counts.upper(), cut, size, 1.6)
     for text, x, align in ((topic, x0, "left"), (counts, x0 + w - width, "right")):
         out.append(
@@ -619,7 +627,7 @@ def _ledger(
     if not items:
         return Room(primitives=[], reasons=[])
     out: list[Primitive] = []
-    count = style.labels.get("room.ledger.head", "{n} more stories").format(n=len(items))
+    count = _counted(style, "room.ledger.head", len(items), "{n} more stories")
     y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count) + spec.gap_px
     room_px = h - y
     chosen, costs = spec.tiers[-1], []

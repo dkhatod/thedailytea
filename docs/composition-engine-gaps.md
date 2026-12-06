@@ -657,3 +657,11 @@ The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the la
 > The gate `flat` refuses a measured picture under `min_contrast`. The veil is no longer one sheet: it is cut in `strips`, thin (`scrim_open`) where no text stands, and as thick as each text box needs (`floor` for small type, `floor_large` for type of `large_px`+) with a `falloff` toward its neighbours, so the picture shows between the lines. Edges are exact integers and equal strips merge (an overlap paints a row twice and shows a seam). Still open: the veil proves against the lightest pixel the duotone can print, not the picture's own luma; a gradient primitive would replace 64 strips (a contract and reader change). The original text follows.
 
 The photo gate refuses by structured reasons (`no_picture`, `refused`, `too_small`, `low_subject`, `contrast`). It has no "too flat" gate: the glasses photograph passes, then the duotone and scrim leave it a low-contrast ghost. `quiet_region.luma` and `contrast` are measured facts and the unmeasured day carries none. Direction: a `min_tonal_range` gate once the measured overlay states `contrast`, and the scrim stepping from the picture's own luma, not a fixed floor.
+
+### GAP-67 · The ground word has bands but no size: it can print over the last row — **open**
+
+On the mid and quiet nights (M5) every band of the room is partly covered, so the foot wins and the word runs 40 px under the last row's outlets line. It is faint (5 %) and still a collision a reader sees. The word is always as wide as the sheet; a negotiation would also offer a smaller size that fits the clear band, or none (`covered` over a knob). Direction: `ground_max_cover` on `RoomSpec`; above it the word steps down in size, then is dropped with `room.ground {ground: none, why: covered}`.
+
+### GAP-68 · A night's item can leave a desk as `more.curated_out` without a reason a reader can use — **open**
+
+A single "Cyber Monday deals" story on the world desk printed no page: `more.curated_out cause: over_page`, rank 567. The cause names a rule, not the story's own reason (a deal item). One story is a poster (`room-wire-one`), so the empty night is the engine's choice, not the room's. Direction: the colophon states, per kept-out item of a followed desk, the structured reason (`deal`, `over_page`, `over_source`) in words.

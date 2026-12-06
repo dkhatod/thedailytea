@@ -393,3 +393,60 @@ def test_axis_day_labels_never_overlap_each_other_or_leave_the_sheet() -> None:
             if abs(a.y_px - b.y_px) < 4:
                 assert a.x_px + a.w_px <= b.x_px, (a.lines[0].text, b.lines[0].text)
         assert all(one.x_px >= 0 for one in labels)
+
+
+def test_a_ground_word_in_the_head_band_stays_on_the_sheet() -> None:
+    """M5: text across the middle and foot left the head band the least covered, and the word
+    printed at y < 0, which the plan refuses: a quiet night did not compose."""
+    from app.curated.flow.room import _ground
+    from app.curated.flow.screen_furniture import cut_of
+    from app.curated.flow.form_primitives import _text
+
+    style = load_style()
+    spec = next(d for d in style.desks if d.id == "world").compositions[0].room
+    busy = [
+        _text(
+            "body",
+            "x",
+            x=0,
+            y=y,
+            w=700,
+            h=120,
+            size=20,
+            cut=cut_of(style, spec.label_type, fallback="label"),
+            tone="chalk",
+        )
+        for y in (330, 460, 590, 720, 850, 980)
+    ]
+    word, band, _ = _ground(style, spec, "World", busy, x0=0, w=700, h=1000)
+    assert band == "head"
+    assert word is not None and word.y_px >= 0
+
+
+def test_one_story_and_one_report_read_in_the_singular() -> None:
+    page = _room_pages(_paper(load_style(), [1]))[0]
+    texts = " ".join(_texts(page)).lower()
+    assert "1 story · 1 report" in texts, texts
+    assert "1 stories" not in texts and "1 reports" not in texts
+
+
+def test_four_nights_print_four_forms_and_no_block_leaves_the_sheet() -> None:
+    """M5, law 1: the material changes the page. Busy, mid, quiet and one story state different
+    tiers, and every box stays inside the frame."""
+    style = load_style()
+    nights = {
+        "busy": [14, 11, 9, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1],
+        "mid": [6, 5, 4, 4, 3],
+        "quiet": [2, 1, 1],
+        "one": [1],
+    }
+    tiers = {}
+    for name, breadths in nights.items():
+        page = _room_pages(_paper(style, breadths))[0]
+        tiers[name] = next(r.params["tier"] for r in page.reasons if r.code == "room.tier")
+        assert all(
+            one.x_px >= 0 and one.y_px >= 0 and one.x_px + one.w_px <= 794 + 1
+            for one in page.primitives
+        ), name
+    assert tiers["busy"] != tiers["mid"] != tiers["quiet"], tiers
+    assert len({tiers["busy"], tiers["mid"], tiers["quiet"]}) == 3, tiers

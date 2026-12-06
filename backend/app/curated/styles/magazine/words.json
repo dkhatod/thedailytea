@@ -306,12 +306,17 @@
   "coverage.ledger_alone": "Filed by {first}",
   "coverage.ledger_more": " +{more}",
   "coverage.names": "3",
-  "room.head": "{stories} stories · {reports} reports",
+  "room.head": "{stories} · {reports}",
+  "room.stories": "{n} stories",
+  "room.stories.one": "1 story",
+  "room.reports": "{n} reports",
+  "room.reports.one": "1 report",
   "room.kicker": "Lead · published {day}",
   "room.reported": "reported by {n}",
   "room.more": "+ {n} more",
   "room.axis": "When published",
   "room.ledger.head": "{n} more stories",
+  "room.ledger.head.one": "1 more story",
   "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
  },
  "reason_text": {

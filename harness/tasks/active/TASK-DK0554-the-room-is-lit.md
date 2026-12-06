@@ -485,3 +485,13 @@ edges are exact so no seam shows. The ledger fills its slack with the room's own
 The axis day labels no longer collide. `room.py` split: `flow/room_photo.py`. Tests: veil follows the text, `flat` gate,
 short ledger fills by axis, labels never overlap (`test_curated_room.py`, 19 pass). Left: M5 (four nights), the motion
 moment, a gradient primitive (would replace 64 strips), a form for a ledger of one or two stories.
+
+### Slice 5, 6 December: M5, four nights
+
+Sheet: `harness-local/evidence/room-sheets/four-nights-2026-12-02.png` (A4: busy 14 newsrooms, mid 4, quiet 2, one story).
+The material changes the page: busy sets a small headline, six ranked rows and an axis; mid a large headline and three
+rows; quiet a five-line headline and one row; one story is a poster. Found and fixed by the nights: a ground word printed
+at y < 0 and a thin night refused to compose (falsifier `test_a_ground_word_in_the_head_band_stays_on_the_sheet` fails
+first); "1 stories · 1 reports" (singular labels, data). New gaps: GAP-67 (ground word has no size), GAP-68 (a kept-out
+item has no reason in words). The four-night test: `test_four_nights_print_four_forms...`. Left: motion, DK0556 census,
+the 3 red `test_curated_desk_flow` tests (GAP-63), phone sheets of the four nights.
