@@ -640,6 +640,16 @@ Seen 6 December on every real `-desks` day when `once` counts a form page's stor
 
 > GAP-59, 6 December: the facts exist (`PictureFacts.capacity.subject` with `confidence`, `focus`, `quiet_region.luma`, `palette`). The room's photo gate reads focus and subject confidence and proves contrast by arithmetic on the Look's inks, so no new measure was needed. What stays open is that most items carry no `subject`; the room then needs `focus` and states `no_focus` when it has neither.
 
-### GAP-64 · A form cannot be proved on a real night without a picture in the warm cache — **open**
+### GAP-64 · A form cannot be proved on a real night without a picture in the warm cache — **answered 6 December**
+
+> `scripts/page_png.py --lend TARGET=DONOR[@DAY]` copies a donor's picture facts and payload image onto the target in a throwaway day, and borrows the donor day's measured overlay. The photo ground is seen on 2 Dec A4 and phone (`harness-local/evidence/room-sheets/room-2026-12-02.png`). The original text follows.
 
 The room's photo ground is proved by fixtures (`test_curated_room.py`): a measured 2400x1600 picture takes the sheet with contrast at least 4.5, and each failed gate names itself. The real 2 Dec night has no picture in its lead cluster (Google News items carry none), so it prints the word with `why: no_picture`. A visual proof needs a night whose lead story has a cached, measured picture; `scripts/page_png.py` serves only warmed pictures and a corpus day cannot be overlaid with one by name. Direction: `page_png --overlay <json>` to state a picture for an item in a throwaway copy of the day.
+
+### GAP-65 · A short ledger leaves its sheet 40 % empty, and nothing fills it — **open**
+
+The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the largest that fits, and a form that has no more material has no other move. A page is a negotiation with its material (law 1), so the answer is a second form for the slack (a pull quote, a timeline of the whole desk, the topic's word at full size), chosen by measured fit. Direction: a `slack` knob on `RoomSpec` that names a filler form by data, with a second consumer on another desk.
+
+### GAP-66 · A room's picture is judged only by size and refusal; a muddy photograph still passes — **open**
+
+The photo gate refuses by structured reasons (`no_picture`, `refused`, `too_small`, `low_subject`, `contrast`). It has no "too flat" gate: the glasses photograph passes, then the duotone and scrim leave it a low-contrast ghost. `quiet_region.luma` and `contrast` are measured facts and the unmeasured day carries none. Direction: a `min_tonal_range` gate once the measured overlay states `contrast`, and the scrim stepping from the picture's own luma, not a fixed floor.

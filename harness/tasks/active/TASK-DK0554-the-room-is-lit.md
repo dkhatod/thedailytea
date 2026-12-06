@@ -469,3 +469,11 @@ Not done: M3's visual proof (GAP-64: the real night has no lead picture; the pro
 M7's before-after sheet and persona pass, the ledger spilling to a second ledger page on phone (GAP-61). Red tests found and
 left, with causes, in GAP-63: `test_curated_desk_flow` captured-day `once` and sitting tests (a story prints twice on
 real desk days; the 28 Nov events paper is 52 words over its sitting).
+
+### Slice 3, 6 December: the photo ground is seen
+
+`page_png --lend` closed GAP-64. The photo ground now tones in the Look's chalk (`light_ink`, a data knob), reads size and
+refusal and states `focus: centre` when no focus was measured (the `measured` gate was wrong: the contrast is proved by
+arithmetic, so the room does not need a measured file). Sheet: `harness-local/evidence/room-sheets/room-2026-12-02.png`
+(word ground, photo ground, daylight ledger; the phone frame is the earlier accent-toned render). Gaps found: GAP-65
+(a thin ledger leaves 40 % of the sheet empty), GAP-66 (no "too flat" gate). Not done: M5 four nights, motion.
