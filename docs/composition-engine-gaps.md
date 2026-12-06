@@ -593,6 +593,8 @@ Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py`
 
 ### GAP-53 · The picture pool is starved before taste: only body stills are offered — **open**
 
+> Spec: TASK-DK0556 (C1). GAP-54, 55, 56 are its C2, C3, C4.
+
 Measured 6 December on the dev edition 0f4a8ede (probes `harness-local/probes/beat_diag.py`, `pool_diag.py`): the pool holds 262 items, 229 body picture blocks and 90 videos, yet the beat negotiation was offered 4 stills. `flow/beat/offer.py::edition_stills` offers only body image blocks of the ten stories the editor ordered; a video's picture is the payload's top-level `image`, so all 90 thumbnails are never offered. The room has the same blind spot: its picture ground can only come from what is offered. Fix direction: one offer of "every picture the material has" (body block, top-level image, best probed form), measured once, that beats, rooms and walls all read. Falsifier: a pool of videos alone offers its thumbnails.
 
 ### GAP-54 · The print-density floor refuses the probed rendition — **open**

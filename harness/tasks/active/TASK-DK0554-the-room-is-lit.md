@@ -374,7 +374,7 @@ Today the ledger is the desk's generic rows: plain, headless, two thirds empty (
 
 The ground is the word by default. A photograph takes the ground only when the material offers one that passes.
 
-1. **One offer of every picture the material has (GAP-53).** `flow/picture_offer.py`: for an item, return its body stills,
+1. **One offer of every picture the material has (GAP-53, built in TASK-DK0556 C1).** `flow/picture_offer.py`: for an item, return its body stills,
    its top-level `image` and its best probed rendition (`best_form`), each as `{item, url, w, h, measured}`. Beats
    (`beat/offer.py::edition_stills`), the room and walls read this one function. Falsifier: a pool of three videos with
    no body offers three thumbnails; today it offers none.
@@ -411,11 +411,13 @@ copy: busy = headline + gauge + 6 ranked rows + axis; mid = headline + 4 rows wi
 the stories as a sentence-length list; one story = a poster. The tiers are rows. Falsifier: the four nights print
 four different `room.tier` or `room.form` reasons, and no block is cropped by the margin.
 
-### M6 · The foundations the picture work exposed (GAP-53..56)
+### M6 · The foundations the picture work exposed: moved to TASK-DK0556
 
-Only what the room forces is built in this task: GAP-53 (the offer) and the density statement. GAP-54 (size the box to
-the best probed rendition), GAP-55 (beats and desks in one negotiation) and GAP-56 (open art errors send the page back)
-are logged with their falsifiers and wait for the owner's go: each changes what the whole paper prints.
+The starved pool, the density ask, beat rationing and open art errors (GAP-53..56) are the spec of
+`TASK-DK0556-feed-the-beat-every.md` (6 December, owner: move them, keep this file room-only). This task depends on that
+one for exactly one thing: M3's offer of every picture (GAP-53) and its density statement (GAP-54). Until C1 lands, M3
+reads the room's own item stills and top-level `image` through a local function that C1 replaces; no beat or wall
+code changes here.
 
 ### M7 · Judge and prove
 
