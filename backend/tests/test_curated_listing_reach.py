@@ -142,7 +142,7 @@ def test_a_second_listing_desk_reaches_on_data_alone() -> None:
     gigs = local.model_copy(
         update={"id": "gigs", "name": "Gigs", "format": "calendar", "position": 3, "claim": ()}
     )
-    desks = tuple(row for row in base.desks if row.id != "local") + (gigs,)
+    desks = (*tuple(row for row in base.desks if row.id != "local"), gigs)
     style = base.model_copy(
         update={"formats": {**base.formats, "calendar": calendar}, "desks": desks}
     )

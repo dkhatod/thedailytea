@@ -13,6 +13,8 @@ one rule:
 
 from __future__ import annotations
 
+import itertools
+
 from app.curated.contracts.shapes import Coverage
 from app.curated.flow import book, cuts_for
 from app.curated.styles import load_style
@@ -220,7 +222,7 @@ def test_the_ledger_ink_is_a_knob_and_a_second_desk_prints_one_by_data() -> None
 
 
 def test_no_headline_is_cut_mid_sentence_and_a_cut_summary_says_so() -> None:
-    """A title prints whole (the tier changes, the words do not); a cut summary ends on an ellipsis."""
+    """A title prints whole (the tier changes, not the words); a cut summary ends on an ellipsis."""
     paper = _paper(load_style(), BREADTHS)
     for page in (_room_pages(paper)[0], _ledger_page(paper)):
         for one in page.primitives:
@@ -390,7 +392,7 @@ def test_axis_day_labels_never_overlap_each_other_or_leave_the_sheet() -> None:
             (one for one in page.primitives if one.role == "label" and one.y_px > 900),
             key=lambda one: one.x_px,
         )
-        for a, b in zip(labels, labels[1:], strict=False):
+        for a, b in itertools.pairwise(labels):
             if abs(a.y_px - b.y_px) < 4:
                 assert a.x_px + a.w_px <= b.x_px, (a.lines[0].text, b.lines[0].text)
         assert all(one.x_px >= 0 for one in labels)
@@ -399,9 +401,9 @@ def test_axis_day_labels_never_overlap_each_other_or_leave_the_sheet() -> None:
 def test_a_ground_word_in_the_head_band_stays_on_the_sheet() -> None:
     """M5: text across the middle and foot left the head band the least covered, and the word
     printed at y < 0, which the plan refuses: a quiet night did not compose."""
+    from app.curated.flow.form_primitives import _text
     from app.curated.flow.room import _ground
     from app.curated.flow.screen_furniture import cut_of
-    from app.curated.flow.form_primitives import _text
 
     style = load_style()
     spec = next(d for d in style.desks if d.id == "world").compositions[0].room
@@ -468,7 +470,7 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
             _text("label", "x", x=0, y=y, w=700, h=60, size=20, cut=cut, tone="chalk") for y in ys
         ]
 
-    # Text to 900 of 1000 leaves 100 px: the full-width word (130 px of ink) collides, a smaller fits.
+    # Text to 900 of 1000 leaves 100 px: the full-width word (130 px) collides, a smaller fits.
     word, params = _ground(style, spec, "World", rows(*range(0, 900, 60)), x0=0, w=700, h=1000)
     assert word is not None and params["scale"] < 1.0, params
     assert params["covered"] <= spec.ground_max_cover
@@ -595,7 +597,7 @@ def test_a_few_newsrooms_stay_ticks_and_do_not_stretch_into_slabs() -> None:
 
 
 def test_a_monument_that_does_not_fit_beside_stacks_and_says_so() -> None:
-    """GAP-69: the layout changes, not the material. Beside refused, the ticks go under the numeral."""
+    """GAP-69: the layout changes, not the material. Beside refused, the ticks go under."""
     style = _with_room(load_style(), monument_gap_px=120, monument_min_pitch_px=50)
     page = _room_pages(_paper(style, [8, 5, 3, 2, 1]))[0]
     (numeral,) = _numeral(page)

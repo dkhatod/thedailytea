@@ -31,7 +31,9 @@ def _still(aspect: float) -> float:
 
 
 def _with_share(share: float):
-    return STYLE.model_copy(update={"beat": STYLE.beat.model_copy(update={"rest_plate_share": share})})
+    return STYLE.model_copy(
+        update={"beat": STYLE.beat.model_copy(update={"rest_plate_share": share})}
+    )
 
 
 A4 = (646, 971)
@@ -90,4 +92,3 @@ def test_the_phone_frame_bleeds_by_its_own_trim() -> None:
     """Second consumer: the phone's trim and measure decide, no number is restated."""
     assert breather.bleeds(STYLE, _still(1.0), PHONE, TRIM_PHONE)
     assert not breather.bleeds(STYLE, _still(1.0), PHONE, None)
-

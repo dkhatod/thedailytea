@@ -12,8 +12,18 @@ from app.curated.flow.head_split import head_pages
 
 
 def _part(group: str, y: int, h: int, kind: str = "rule") -> Part:
-    return Part(type=kind, role="credit", tone="ink", cut="", size_px=0, line_px=0,
-                w_px=100, height_px=h, y_px=y, group_id=group)
+    return Part(
+        type=kind,
+        role="credit",
+        tone="ink",
+        cut="",
+        size_px=0,
+        line_px=0,
+        w_px=100,
+        height_px=h,
+        y_px=y,
+        group_id=group,
+    )
 
 
 def _row(group: str, top: int) -> list[Part]:

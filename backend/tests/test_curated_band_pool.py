@@ -96,8 +96,11 @@ def test_two_bands_never_print_the_same_story(monkeypatch) -> None:
     style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=3)
     paper = compose(style=style, plan=plan, facts=item_facts, frame_id="a4")
     per_page = [
-        {one.item_id for one in page.primitives
-         if (one.group_id or "").startswith("preview:band:") and one.item_id}
+        {
+            one.item_id
+            for one in page.primitives
+            if (one.group_id or "").startswith("preview:band:") and one.item_id
+        }
         for page in paper.pages
     ]
     per_page = [ids for ids in per_page if ids]
