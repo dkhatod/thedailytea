@@ -4,7 +4,7 @@ title: "Feed the beat: every picture the paper has reaches the page"
 owner: "Dhruv Khatod"
 branch: ""
 base: "809d338042e8f8f5f3640d7c731b10d0b0c7c065"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0551"]
 created: "2026-12-06"
@@ -150,7 +150,7 @@ before a third fix.
 3. Is the critic loop (C4) in this task or its own? Pick: here, as the last milestone; split it if it grows past one commit.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-12-06 (C0, the census): `app/curated/dev/pool_census.py` (+ `tests/test_curated_pool_census.py`, 2 tests) counts the pictures by stage from the plan, the facts and the composed paper; no database needed. First read, `live-2026-11-16-desks`, a4 and phone: 322 items, 620 pictures in the material (265 own, 355 body); the beat is offered 30; **12 of 620 are measured**; the scene gate refuses 527 as `unmeasured:absent`, 79 `missing_file`, 2 `unmeasured_past_ceiling`; 26 pictures print, the largest 50 % of its page (a4) and 33 % (phone). Finding: on a capture that carries no picture facts the beat starves by *measurement*, not by offer; the offer gap (265 own pictures) is real but the measurement gap is larger. Evidence: `harness-local/agent-workflow/evidence/beat-feed/census-before*.txt`.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
