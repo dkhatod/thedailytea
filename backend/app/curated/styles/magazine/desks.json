@@ -129,6 +129,7 @@
    "parent": "news",
    "look": "showroom",
    "stock": true,
+   "rows_stock": false,
    "compositions": [
     {
      "name": "page.room",

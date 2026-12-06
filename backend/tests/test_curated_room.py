@@ -168,3 +168,40 @@ def test_the_colophon_states_the_room_s_reasons_by_page() -> None:
     assert any("is the ground" in row.value for row in mine), rows
     # A layout reason with no words (the wall's) prints no row: words are the only gate.
     assert not any("room.rows_cut" in row.value for row in rows)
+
+
+def _ledger_pages(paper, room):
+    """The pages after the room that print the desk's stories."""
+    return [
+        page
+        for page in paper.pages
+        if page.n > room.n and any((one.item_id or "").startswith("w") for one in page.primitives)
+    ]
+
+
+def test_the_ledger_after_a_room_prints_in_daylight_and_the_knob_turns_it_back() -> None:
+    """The stories the room had no room for print on the paper, not the room's dark stock.
+
+    `rows_stock` is the knob: false is daylight, null follows the desk's own stock.
+    """
+    breadths = [8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]
+    style = load_style()
+    paper = _paper(style, breadths)
+    room = _room_pages(paper)[0]
+    after = _ledger_pages(paper, room)
+    assert room.stock, "the room is not dark"
+    assert after, "no ledger page follows the room"
+    assert not any(page.stock for page in after), "the ledger prints on the room's dark stock"
+    world = next(one for one in style.desks if one.id == "world")
+    dark_style = style.model_copy(
+        update={
+            "desks": tuple(
+                one.model_copy(update={"rows_stock": None}) if one is world else one
+                for one in style.desks
+            )
+        }
+    )
+    dark = _paper(dark_style, breadths)
+    assert all(page.stock for page in _ledger_pages(dark, _room_pages(dark)[0])), (
+        "knob moved nothing"
+    )

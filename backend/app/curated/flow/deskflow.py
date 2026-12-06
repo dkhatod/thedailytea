@@ -151,6 +151,7 @@ def build_desks(state: Built) -> None:
                             type_scale=state.type_scale,
                         ),
                         width,
+                        after_form=True,
                     )
             elif format_spec(state.style, desk).body_shape == "program":
                 # A format that states the programme slate is the Screening Room (§14.6, the
@@ -249,7 +250,7 @@ def _owns_pages(state: Built, desk: DeskPlan) -> bool:
     return False
 
 
-def _character(state: Built, desk: DeskPlan) -> dict[str, object]:
+def _character(state: Built, desk: DeskPlan, *, after_form: bool = False) -> dict[str, object]:
     """The section a desk's rows print in: its own row states the stock and the section id.
     A desk that states neither keeps the format's name and the paper's stock (amendment 35).
     """
@@ -258,7 +259,9 @@ def _character(state: Built, desk: DeskPlan) -> dict[str, object]:
         return {"section_id": desk.format}
     return {
         "section_id": record.section or desk.format,
-        "stock": record.stock and _stocked(state, desk),
+        "stock": record.stock
+        and not (after_form and record.rows_stock is False)
+        and _stocked(state, desk),
     }
 
 
@@ -430,8 +433,13 @@ def _append_rows(
     width_px: int | None,
     *,
     offers: Offers | None = None,
+    after_form: bool = False,
 ) -> None:
-    """One section of the desk's own rows, in its format: the desk's items in that shape."""
+    """One section of the desk's own rows, in its format: the desk's items in that shape.
+
+    `after_form` marks the rows a page form had no room for: the desk's `rows_stock` may turn
+    those to the paper's daylight (the room's ledger).
+    """
     if not items:
         return
     state.sections.append(
@@ -441,7 +449,7 @@ def _append_rows(
             items=tuple(items),
             width_px=width_px,
             offers=offers,
-            **_character(state, desk),
+            **_character(state, desk, after_form=after_form),
         )
     )
 

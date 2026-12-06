@@ -70,7 +70,8 @@ def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[P
             out.append(page)
             continue
         look = style.look(record.look)
-        if look is None:
+        if look is None or (record.rows_stock is False and not _is_form_page(page)):
+            # The desk's ledger after its page form prints in daylight (`rows_stock`).
             out.append(page)
             continue
         out.append(
@@ -82,6 +83,16 @@ def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[P
             )
         )
     return out
+
+
+def _is_form_page(page: Page) -> bool:
+    """Whether a desk's page form drew this page (its groups are `<desk>:<form>:...`)."""
+    from .desk_forms import PROCEDURES
+
+    return any(
+        len(parts := str(one.group_id or "").split(":")) >= 3 and parts[1] in PROCEDURES
+        for one in page.primitives
+    )
 
 
 def _drawn_desk(page: Page) -> str:

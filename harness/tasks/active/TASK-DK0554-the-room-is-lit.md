@@ -307,3 +307,11 @@ Not in this slice: picture ground by measured fit (GAP-43), motion, cluster room
 Scope: ledger + colophon + picture ground (motion next pass). Reference: Bloomberg Businessweek / NYT Magazine at 100 %.
 Before-after: same nights (2 Dec busy, a quiet night), pre-room page left, today's right, A4 and phone. Ground: the
 topic's word huge and faint; the photo only when its measured subject and contrast pass.
+
+### Slice 2 progress, 6 December
+
+Done: GAP-51 (8ee0ce3f), GAP-50 (5486f5c0), colophon words for a page's layout reasons, daylight ledger via the desk
+knob `rows_stock: false` (`ground.py` keeps a form page on its Look and gives the rows after it the paper). Rendered
+`room-wire-2026-12-02` a4 and phone at 100 %: the room reads, the ledger is daylight. Judged against the bar: the ledger
+page is plain (4 rows, two thirds empty, no desk head) and the ground word sits arbitrarily on phone. Open:
+`test_a_cut_is_recorded_as_numbers_not_the_words` is red at cc6e8761 too (before this slice).

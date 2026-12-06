@@ -377,6 +377,9 @@ class DeskRecord(CuratedModel):
     #: remainder continues as a numbered list, and the form plane that list's floors and
     #: cuts are read from. A new section states these five values; no compose line names it.
     stock: bool = False
+    #: Whether the stories a page form had no room for print on the desk's stock too. `None`
+    #: follows `stock`; `False` turns the ledger to the paper's own daylight after the form.
+    rows_stock: bool | None = None
     look: str | None = None
     section: str | None = None
     continuation: bool = False
