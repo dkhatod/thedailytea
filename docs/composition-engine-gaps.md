@@ -688,3 +688,7 @@ Seen 6 December. `fullstory-2026-11-16-desks`, a4: the plan's news desk holds 39
 ### GAP-72 · The events desk paper states a 13.5-minute sitting and prints 3,747 words — **open**
 
 Seen 6 December. `live-2026-11-28-events-desks`, a4: the desk plan's extent is read 6.5 + watch 7.0 = 13.5 minutes; the legacy plan's is 22.5 + 3.0 = 25.5. The desk paper prints 23 pages and 3,747 words, so the critic's `length.over_sitting` fires (legacy: 0). It is the only red left in `test_a_desk_paper_does_not_print_more_than_its_sitting`. Two causes are possible and not told apart: the desk editor states a smaller extent than the legacy editor did for the same night, or the flow does not cut its desks to the extent it is given. Either belongs to `editor/desk_plan.py` or the desk flow, not to the room.
+
+### GAP-73 · The branch's fast suite carries 66 reds from before DK0554 — **open**
+
+Seen 6 December. `make verify-fast` ran 5,139 passed, 73 failed. The same test ids run on a worktree at `8147b289` (before the room form) fail 66 of them (60 failed, 6 error), so DK0554 did not cause them. By file: `test_curated_desk_corpus` 9, `test_curated_variety` 6, `test_curated_printed_minutes` 4, `test_curated_ledger_fit` 4 (`0.0 == 3.0`), `test_curated_real_pictures` 3, `test_curated_facts_corpus` 3, and about 25 more files with one or two. Most read the private corpus. The gate cannot go green until an owner triages them. The 7 that fail only at HEAD are listed in the task file; DK0554 fixes those.
