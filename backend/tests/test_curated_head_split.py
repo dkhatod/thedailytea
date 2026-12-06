@@ -13,7 +13,12 @@ from app.curated.flow.blocks import Part
 from app.curated.flow.head_split import head_pages
 
 
-def _part(group: str, y: int, h: int, kind: Literal["marks", "picture", "rows", "rule", "shape", "text"] = "rule") -> Part:
+def _part(
+    group: str,
+    y: int,
+    h: int,
+    kind: Literal["marks", "picture", "rows", "rule", "shape", "text"] = "rule",
+) -> Part:
     return Part(
         type=kind,
         role="credit",

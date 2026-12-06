@@ -192,6 +192,7 @@ async def test_telemetry_failure_does_not_fail_real_compose_consumer(monkeypatch
         1,
         telemetry=recorder,
     )
+    assert finish.await_args is not None
     assert finish.await_args.kwargs["ok"] is True
 
 

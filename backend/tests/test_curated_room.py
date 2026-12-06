@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import itertools
 
-from app.curated.contracts.desk_records import DeskComposition, RoomSpec
+from app.curated.contracts.desk_records import DeskComposition, PhotoSpec, RoomSpec
 from app.curated.contracts.shapes import Coverage
 from app.curated.flow import book, cuts_for
 from app.curated.styles import load_style
@@ -25,6 +25,13 @@ from tests.curated_editor_fixtures import edit, edition, facts
 def _room_of(composition: DeskComposition) -> RoomSpec:
     assert composition.room is not None
     return composition.room
+
+
+def _photo_of(composition: DeskComposition) -> PhotoSpec:
+    photo = _room_of(composition).photo
+    assert photo is not None
+    return photo
+
 
 TITLES = (
     "Apple glasses are coming together",
@@ -330,7 +337,7 @@ def test_the_photo_knob_is_data_and_the_scrim_rises_until_the_text_passes() -> N
             one.model_copy(
                 update={
                     "room": _room_of(one).model_copy(
-                        update={"photo": _room_of(one).photo.model_copy(update={"floor": floor})}
+                        update={"photo": _photo_of(one).model_copy(update={"floor": floor})}
                     )
                 }
             )

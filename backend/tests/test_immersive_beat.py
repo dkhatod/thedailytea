@@ -10,6 +10,8 @@ alone, and the pool it reads is the first story's spent pool.
 
 from __future__ import annotations
 
+from typing import cast
+
 from app.curated.contracts.beat import BeatFormRow, BeatStyle
 from app.curated.contracts.picture_facts import PictureFacts
 from app.curated.flow.beat import (
@@ -19,6 +21,7 @@ from app.curated.flow.beat import (
     negotiate_beat,
     scene_quality,
 )
+from tests.beat_style import with_beat
 from tests.curated_editor_fixtures import drawn_picture
 
 
@@ -60,15 +63,15 @@ def beat_style(**overrides: object) -> BeatStyle:
     return base.model_copy(update=dict(overrides))
 
 
-def frame(**overrides: float) -> Frame:
-    one: Frame = {
+def frame(**overrides: float | str) -> Frame:
+    one = {
         "content_px": 646.0,
         "content_height_px": 900.0,
         "lead_picture_share": 0.5,
         "reserved_room_share": 0.4,
+        **overrides,
     }
-    one.update(overrides)
-    return one
+    return cast(Frame, one)
 
 
 def test_one_file_under_two_names_offers_one_placement() -> None:
@@ -199,7 +202,7 @@ def _palette(night: str = "#0a1420", **values: object) -> object:
     """A measured palette: the still's own night tone, the room's one vote."""
     from app.curated.contracts.picture_facts import PicturePalette
 
-    base = {"night": night, "accent": "#e0b26a", "ink": "#1b221f", "chroma": 0.3}
+    base: dict[str, object] = {"night": night, "accent": "#e0b26a", "ink": "#1b221f", "chroma": 0.3}
     base.update(values)
     return PicturePalette.model_validate(base)
 
@@ -317,13 +320,14 @@ def test_the_wash_follows_the_room_at_the_styles_own_share() -> None:
     room = Page(n=2, role="body", slack_px=0, stock=True, palette=room_palette)
     after = Page(n=3, role="body", slack_px=0)
     last = Page(n=4, role="body", slack_px=0)
+    assert style.beat is not None
     washed = wash_pages(style, [room, after, last])
     assert washed[1].palette is not None
     assert washed[1].palette.paper == mix(paper, room_ground, style.beat.wash_mix)
     # the linger fades: one page, then the paper's own ground again.
     assert washed[2].palette is None or washed[2].palette.paper == paper
     # the knob: 0.0 flips the wash off and the page keeps the paper.
-    off = style.model_copy(update={"beat": style.beat.model_copy(update={"wash_mix": 0.0})})
+    off = with_beat(style, wash_mix=0.0)
     washed_off = wash_pages(off, [room, after])
     assert washed_off[1].palette is None or washed_off[1].palette.paper == paper
 
@@ -500,7 +504,7 @@ def test_the_lead_prices_above_the_later_story() -> None:
     assert len(lead) == 2
     first = next(one for one in lead if one.params["item"] == lead_item.item_id)
     later = next(one for one in lead if one.params["item"] != lead_item.item_id)
-    assert first.params["price"] > later.params["price"]
+    assert float(first.params["price"]) > float(later.params["price"])
 
 
 def test_one_file_in_two_stories_places_once() -> None:
@@ -765,7 +769,7 @@ def test_the_dedicated_leaf_lands_a_page_in_the_flow() -> None:
     assert leaves[0].params["item"] == "m-e1"
     assert leaves[0].params["block"] == 1
     assert leaves[0].params["slot_kind"] == "dedicated"
-    assert leaves[0].params["price"] <= 1.0  # the picture never buys rank
+    assert float(leaves[0].params["price"]) <= 1.0  # the picture never buys rank
 
 
 def test_the_inline_leaf_shares_the_page_in_the_flow() -> None:

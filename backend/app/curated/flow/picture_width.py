@@ -351,10 +351,9 @@ def stated_at(picture: Picture, rendition: PictureRendition) -> Picture:
         update={"px_w": rendition.w_px, "px_h": rendition.h_px, "frame": frame, "bars": bars}
     )
     content_w, content_h = content_size(capacity)
-    assert content_w is not None and content_h is not None  # the rendition just set both
-    capacity = capacity.model_copy(
-        update={"aspect_label": aspect_label_of(content_w, content_h)}
-    )
+    if content_w is None or content_h is None:  # the rendition just set both
+        raise ValueError("a printed rendition has a size")
+    capacity = capacity.model_copy(update={"aspect_label": aspect_label_of(content_w, content_h)})
     capacity = capacity.model_copy(update={"shape": shape_of(capacity)})
     return picture.model_copy(
         update={

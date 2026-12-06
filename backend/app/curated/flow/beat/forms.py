@@ -27,6 +27,7 @@ from app.curated.contracts.common import contrast_ratio, mix
 
 from .pool import BeatStill
 
+
 #: A frame the geometry measures against: the content box, its room and the
 #: style's knobs, stated by the caller as plain numbers (and the paper colour).
 class Frame(TypedDict, total=False):
