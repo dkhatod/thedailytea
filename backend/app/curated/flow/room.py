@@ -29,8 +29,6 @@ from app.curated.contracts.style import Frame, Style
 from .form_primitives import _lines, _text, _width
 from .screen_furniture import cut_of, size_of
 
-#: How many characters of a summary a block asks for before the measured lines cut it.
-_SUMMARY_CHARS = 220
 #: How many rows' worth of "+ N more" the room keeps room for under its last row.
 _MORE_PX = 30
 
@@ -111,13 +109,24 @@ def room(
     frame: Frame,
     topic: str,
     desk_id: str = "",
+    seated: Sequence[str] = (),
 ) -> Room:
-    """The room: stories ranked by the spec's weight, at the tier the lead's breadth earns."""
+    """The room: stories ranked by the spec's weight, at the tier the lead's breadth earns.
+
+    A `ledger` spec is the same sheet read closely (DK0554 M1): it takes the stories the
+    desk's earlier pages did not seat (`seated`), ranks on from where they stopped, and sets
+    its rows at the largest tier whose whole list fits the page.
+    """
     items = [facts[one] for one in ids if one in facts]
     reasons: list[Reason] = []
     if not items:
         return Room(primitives=[], reasons=reasons)
     items.sort(key=lambda one: -weight_of(one, spec.weight))
+    if spec.mode == "ledger":
+        return _ledger(
+            style, spec, [one for one in items if one.item_id not in set(seated)],
+            first=len(set(seated)) + 1, box=box, topic=topic,
+        )  # fmt: skip
     lead, rest = items[0], items[1:]
     tier = tier_of(spec, weight_of(lead, spec.weight))
     reasons.append(
@@ -254,11 +263,12 @@ def _head(
     x0: int,
     w: int,
     y: int,
+    counts: str = "",
 ) -> int:
     size, _, cut = _row(style, spec.head_type, "label")
-    counts = style.labels.get("room.head", "{stories} stories · {reports} reports").format(
-        stories=len(items), reports=sum(weight_of(one, spec.weight) for one in items)
-    )
+    counts = counts or style.labels.get(
+        "room.head", "{stories} stories · {reports} reports"
+    ).format(stories=len(items), reports=sum(weight_of(one, spec.weight) for one in items))
     width = _width(counts.upper(), cut, size, 1.6)
     for text, x, align in ((topic, x0, "left"), (counts, x0 + w - width, "right")):
         out.append(
@@ -316,7 +326,7 @@ def _lead(
     )  # fmt: skip
     y += int(k_size) + 12
     h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
-    lines = _lines(lead.title, w, int(h_size), h_cut, limit=5)
+    lines = _lines(lead.title, w, int(h_size), h_cut, limit=8)
     headline = _text(
         "title", lead.title, x=x0, y=y, w=w, h=h_line * len(lines), size=h_size, cut=h_cut,
         tone="chalk", lines=lines, slot="lead",
@@ -329,7 +339,7 @@ def _lead(
         )
     else:
         s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
-        sm = _lines((lead.brief or "")[:_SUMMARY_CHARS], int(w * 0.8), int(s_size), s_cut, limit=3)
+        sm = _lines((lead.brief or ""), int(w * 0.8), int(s_size), s_cut, limit=3, ellipsis=True)
         out.append(
             _text(
                 "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=s_line * len(sm),
@@ -356,7 +366,9 @@ def _lead(
         )  # fmt: skip
         y += spec.gauge_px + 10
         m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
-        names = _lines(" · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2)
+        names = _lines(
+            " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
+        )
         out.append(
             _text(
                 "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=m_line * len(names),
@@ -372,12 +384,12 @@ def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w
     t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
     gutter = 52
     strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
-    title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=3)
+    title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=8)
     h = pad * 2 + t_line * len(title)
     if tier.row_summary and not _restates(item):
         s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
         h += 8 + s_line * len(
-            _lines(item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2)
+            _lines(item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True)
         )
     if tier.row_meta:
         h += 20
@@ -395,14 +407,15 @@ def _rows(
     w: int,
     y: int,
     costs: Sequence[int],
+    first: int = 2,
 ) -> int:
     pad, gutter = 12, 52
     strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
     t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
     l_size, _, l_cut = _row(style, spec.label_type, "label")
     cursor = y
-    for rank, item in enumerate(shown, start=2):
-        cost = costs[rank - 2]
+    for rank, item in enumerate(shown, start=first):
+        cost = costs[rank - first]
         out.append(
             Primitive(
                 type="rule", role="rule", x_px=x0, y_px=cursor, w_px=w, h_px=1, tone="hair",
@@ -415,7 +428,7 @@ def _rows(
                 size=l_size, cut=l_cut, tone="soft", caps=True, tracking=1.6,
             )
         )  # fmt: skip
-        title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=3)
+        title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=8)
         text_y = cursor + pad
         heading = _text(
             "heading", item.title, x=x0 + gutter, y=text_y, w=w - gutter - strip,
@@ -425,11 +438,27 @@ def _rows(
         text_y += t_line * len(title)
         if tier.row_summary and not _restates(item):
             s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
-            sm = _lines(item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2)
+            sm = _lines(
+                item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True
+            )
             out.append(
                 _text(
                     "deck", item.brief or "", x=x0 + gutter, y=text_y + 8, w=w - gutter - strip,
                     h=s_line * len(sm), size=s_size, cut=s_cut, tone="soft", lines=sm,
+                )
+            )  # fmt: skip
+        outlets = item.coverage.outlets if item.coverage else ()
+        if tier.row_meta and outlets:
+            # The room reserved this line (`_row_height`): it names who filed, small.
+            m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
+            meta_y = cursor + cost - pad - m_line
+            names = _lines(
+                " · ".join(outlets), w - gutter - strip, int(m_size), m_cut, limit=1, ellipsis=True
+            )
+            out.append(
+                _text(
+                    "note", " · ".join(outlets), x=x0 + gutter, y=meta_y, w=w - gutter - strip,
+                    h=m_line, size=m_size, cut=m_cut, tone="soft", lines=names,
                 )
             )  # fmt: skip
         n = weight_of(item, spec.weight)
@@ -505,3 +534,80 @@ def _axis(
                 h=int(l_size) + 4, size=l_size, cut=l_cut, tone="soft", caps=True, tracking=1.6,
             )
         )  # fmt: skip
+
+
+def _ledger(
+    style: Style,
+    spec: RoomSpec,
+    items: Sequence[ItemFacts],
+    *,
+    first: int,
+    box: tuple[int, int, int, int],
+    topic: str,
+) -> Room:
+    """The room's books: the stories it had no room for, ranked on, on the paper's daylight.
+
+    The negotiation is the sheet's own: tiers run largest type first, and the first whose whole
+    list fits prints; none fitting prints the smallest and states what it left. The page states
+    its ink (`room.ledger`), so the ground follows the page and no engine line names a desk.
+    """
+    x0, top, w, h = box
+    if not items:
+        return Room(primitives=[], reasons=[])
+    out: list[Primitive] = []
+    count = style.labels.get("room.ledger.head", "{n} more stories").format(n=len(items))
+    y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count) + spec.gap_px
+    room_px = h - y
+    chosen, costs = spec.tiers[-1], []
+    for tier in spec.tiers:
+        costs = [_row_height(style, spec, tier, one, w) for one in items]
+        chosen = tier
+        if sum(costs) <= room_px:
+            break
+    shown, used = [], 0
+    for one, cost in zip(items, costs, strict=True):
+        more = len(items) - len(shown) - 1
+        if used + cost + (_MORE_PX if more > 0 else 0) > room_px:
+            break
+        shown.append(one)
+        used += cost
+    left = items[len(shown) :]
+    reasons = [
+        Reason(
+            kind="layout",
+            code="room.ledger",
+            params={
+                "ink": spec.ink,
+                "tier": chosen.name,
+                "rows": len(shown),
+                "fill": round((y + used) / h, 2),
+                "knob": "tiers",
+            },
+        )
+    ]
+    y += _rows(out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first)
+    if left:
+        l_size, _, l_cut = _row(style, spec.label_type, "label")
+        out.append(
+            _text(
+                "label", style.labels.get("room.more", "+ {n} more").format(n=len(left)),
+                x=x0, y=y + 9, w=w, h=int(l_size) + 4, size=l_size, cut=l_cut, tone="soft",
+                caps=True, tracking=1.6,
+            )
+        )  # fmt: skip
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="room.rows_cut",
+                params={"printed": len(shown), "more": len(left), "knob": "tiers"},
+            )
+        )
+    if top:
+        out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
+    return Room(
+        primitives=out,
+        placed=[one.item_id for one in shown],
+        left=[one.item_id for one in left],
+        reasons=reasons,
+        height_px=h,
+    )

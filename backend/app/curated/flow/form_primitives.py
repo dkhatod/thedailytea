@@ -118,14 +118,27 @@ def _lines(
     cut: str,
     tracking: float = 0.0,
     limit: int | None = None,
+    ellipsis: bool = False,
 ) -> list[TextLine]:
-    """Break on the font's metrics, never on a guessed character share."""
+    """Break on the font's metrics, never on a guessed character share.
+
+    A `limit` that cuts the text ends the last line on "…" when `ellipsis` is set, so a cut
+    never reads as the author's own full stop (GAP-60: the other callers still cut silently).
+    """
     lines = break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    cut_here = limit is not None and len(lines) > limit
     if limit is not None:
         lines = lines[:limit]
-    return [
-        TextLine(text=line.text, width_px=min(width_px, round(line.width_px))) for line in lines
-    ]
+    out = [TextLine(text=line.text, width_px=min(width_px, round(line.width_px))) for line in lines]
+    if ellipsis and cut_here and out:
+        words = out[-1].text.rstrip().split(" ")
+        while len(words) > 1 and _width(" ".join(words) + "…", cut, size_px, tracking) > width_px:
+            words.pop()
+        shown = " ".join(words).rstrip(",;:. ") + "…"
+        out[-1] = TextLine(
+            text=shown, width_px=min(width_px, _width(shown, cut, size_px, tracking))
+        )
+    return out
 
 
 def _meta(rows: Sequence[Entry], *, studio: bool = False, style: Style | None = None) -> str:

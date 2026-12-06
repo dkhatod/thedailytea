@@ -67,6 +67,8 @@ class _PlateAsk:
     offset: int = 0
     taken: str = ""
     direction: FormDirection | None = None
+    #: The stories the desk's earlier pages seated: a ledger takes what is left.
+    seated: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -447,6 +449,7 @@ def _room_page(
         frame=frame,
         topic=desk.name,
         desk_id=desk.desk_id,
+        seated=plate.seated,
     )
     return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
@@ -487,6 +490,7 @@ def _draw(
     cuts = cuts_for(style)
     direction = _direction_of(editorial, style, desk.desk_id)
     taken = ""
+    seated: list[str] = []
     for slot in slots:
         for offset in range(slot.count):
             index = slot.first + offset
@@ -513,10 +517,14 @@ def _draw(
                 style=style,
                 frame=frame,
                 cuts=cuts,
-                plate=_PlateAsk(offset=offset, taken=taken, direction=direction),
+                plate=_PlateAsk(
+                    offset=offset, taken=taken, direction=direction, seated=tuple(seated)
+                ),
             )
             taken = drawn.chosen or taken
+            seated.extend(drawn.placed)
             printed = drawn.primitives
+            paper = any(one.params.get("ink") == "paper" for one in drawn.reasons)
             if direction is not None:
                 printed = compile_form_marks(
                     direction,
@@ -528,14 +536,18 @@ def _draw(
             out[index] = page.model_copy(
                 update={
                     "primitives": [*kept, *printed],
-                    "stock": record.stock or page.stock,
-                    "palette": palette,
+                    # A page that states its ink as the paper's prints in daylight (room.ledger).
+                    "stock": page.stock if paper else record.stock or page.stock,
+                    "palette": page.palette if paper else palette,
                     "desk": desk.desk_id,
                     "section": section,
                     "finding": slot.finding or page.finding,
                     # A form's reasons are the page's own choices (GAP-51): the page states
                     # them, so a finding carries its sheet and the colophon can name it.
                     "reasons": [*page.reasons, *drawn.reasons],
+                    # The stories the form printed are the page's features: the critic's `once`
+                    # counts a story the page states, so a form page's own prints are counted.
+                    "feats": list(dict.fromkeys(one.item_id for one in printed if one.item_id)),
                 }
             )
     return out

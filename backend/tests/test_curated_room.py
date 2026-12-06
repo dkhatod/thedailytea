@@ -48,6 +48,10 @@ def _story(n: int, breadth: int, *, topic: str = "world"):
     )
 
 
+def facts_title(item_id: str) -> str:
+    return _story(int(item_id[1:]), 1).title
+
+
 def _paper(style, breadths, *, topic: str = "world", desk: str = "world"):
     pool = [_story(n, b, topic=topic) for n, b in enumerate(breadths)]
     lead = facts("lead", minutes=8, words=1600, source="src1", title="The pier reopens")
@@ -170,38 +174,71 @@ def test_the_colophon_states_the_room_s_reasons_by_page() -> None:
     assert not any("room.rows_cut" in row.value for row in rows)
 
 
-def _ledger_pages(paper, room):
-    """The pages after the room that print the desk's stories."""
-    return [
-        page
-        for page in paper.pages
-        if page.n > room.n and any((one.item_id or "").startswith("w") for one in page.primitives)
-    ]
+BREADTHS = [8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]
 
 
-def test_the_ledger_after_a_room_prints_in_daylight_and_the_knob_turns_it_back() -> None:
-    """The stories the room had no room for print on the paper, not the room's dark stock.
+def _ledger_page(paper):
+    return next(
+        page for page in paper.pages if any(one.code == "room.ledger" for one in page.reasons)
+    )
 
-    `rows_stock` is the knob: false is daylight, null follows the desk's own stock.
-    """
-    breadths = [8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]
+
+def test_the_ledger_is_a_room_read_closely_in_daylight() -> None:
+    """The stories the room cut print once, ranked on, on the paper, at a size that fills."""
+    paper = _paper(load_style(), BREADTHS)
+    room, ledger = _room_pages(paper)[0], _ledger_page(paper)
+    assert ledger.n == room.n + 1 and room.stock and not ledger.stock
+    seated = {p.item_id for p in room.primitives if p.item_id}
+    rows = {p.item_id for p in ledger.primitives if p.item_id}
+    assert rows and not rows & seated, "a story prints on both sheets"
+    assert seated | rows == {f"w{n:02d}" for n in range(len(BREADTHS))}
+    stated = next(one for one in ledger.reasons if one.code == "room.ledger")
+    assert stated.params["fill"] >= 0.5, stated.params
+    first = min(t for t in _texts(ledger) if t[:1].isdigit() and len(t) == 2)
+    assert int(first) == len(seated) + 1, "the ledger does not rank on from the room"
+
+
+def test_the_ledger_ink_is_a_knob_and_a_second_desk_prints_one_by_data() -> None:
+    """`ink: look` keeps the ledger on the room's dark stock; no engine line names the desk."""
     style = load_style()
-    paper = _paper(style, breadths)
-    room = _room_pages(paper)[0]
-    after = _ledger_pages(paper, room)
-    assert room.stock, "the room is not dark"
-    assert after, "no ledger page follows the room"
-    assert not any(page.stock for page in after), "the ledger prints on the room's dark stock"
     world = next(one for one in style.desks if one.id == "world")
-    dark_style = style.model_copy(
+    dark = world.model_copy(
         update={
-            "desks": tuple(
-                one.model_copy(update={"rows_stock": None}) if one is world else one
-                for one in style.desks
+            "compositions": tuple(
+                one.model_copy(update={"room": one.room.model_copy(update={"ink": "look"})})
+                if one.name == "page.ledger"
+                else one
+                for one in world.compositions
             )
         }
     )
-    dark = _paper(dark_style, breadths)
-    assert all(page.stock for page in _ledger_pages(dark, _room_pages(dark)[0])), (
-        "knob moved nothing"
+    other = style.model_copy(
+        update={"desks": tuple(dark if one.id == "world" else one for one in style.desks)}
     )
+    paper = _paper(other, BREADTHS)
+    assert _ledger_page(paper).stock, "the knob moved nothing"
+
+
+def test_no_headline_is_cut_mid_sentence_and_a_cut_summary_says_so() -> None:
+    """A title prints whole (the tier changes, the words do not); a cut summary ends on an ellipsis."""
+    paper = _paper(load_style(), BREADTHS)
+    for page in (_room_pages(paper)[0], _ledger_page(paper)):
+        for one in page.primitives:
+            if one.role == "heading" and one.item_id:
+                printed = "".join(line.text for line in one.lines).replace(" ", "")
+                title = facts_title(one.item_id).replace(" ", "")
+                assert printed == title, (page.n, one.item_id, printed, title)
+            if one.role == "deck" and one.lines and one.lines[-1].text.endswith("…"):
+                assert len(one.lines) <= 3
+
+
+def test_a_limit_that_cuts_ends_on_an_ellipsis_that_fits() -> None:
+    """The cut is stated in the text and the last line still fits its measure."""
+    from app.curated.flow.form_primitives import _lines, _width
+
+    text = "A single plain sentence about what happened in a story that runs on and on " * 4
+    cut = "fraunces-600-opsz44"
+    lines = _lines(text, 180, 16, cut, limit=2, ellipsis=True)
+    assert len(lines) == 2 and lines[-1].text.endswith("…")
+    assert _width(lines[-1].text, cut, 16) <= 180
+    assert not _lines(text, 180, 16, cut, limit=2)[-1].text.endswith("…"), "default must not change"

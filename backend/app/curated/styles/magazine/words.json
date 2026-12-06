@@ -308,7 +308,9 @@
   "room.kicker": "Lead · published {day}",
   "room.reported": "reported by {n}",
   "room.more": "+ {n} more",
-  "room.axis": "When published"
+  "room.axis": "When published",
+  "room.ledger.head": "{n} more stories",
+  "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
  },
  "reason_text": {
   "cover.lead_refused": {

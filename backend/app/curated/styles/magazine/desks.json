@@ -161,6 +161,44 @@
        }
       ]
      }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "none",
+      "axis": false,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
     }
    ]
   },

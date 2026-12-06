@@ -131,7 +131,7 @@ def form_section(
         style=state.style,
         frame=frame,
         cuts=state.cuts,
-        plate=_PlateAsk(),
+        plate=_PlateAsk(seated=tuple(one for one in desk.item_ids if one not in ids)),
     )
     if not drawn.primitives:
         return []
@@ -148,7 +148,10 @@ def form_section(
                     origin_y=content_box(frame)[1],
                 ),
                 width_px=state.frame_width,
-                **_character(state, desk),
+                **{
+                    **_character(state, desk),
+                    **({"stock": False} if getattr(spec, "ink", "look") == "paper" else {}),
+                },
             ),
             starts_page=True,
         )

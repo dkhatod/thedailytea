@@ -237,6 +237,11 @@ class RoomSpec(CuratedModel):
     not a fact that headlines), so the gauge and the outlets line are small by design.
     """
 
+    #: `room` is the opening sheet; `ledger` is its books: the stories the desk's earlier pages
+    #: did not seat, ranked on, at the largest tier whose list fits the page.
+    mode: Literal["room", "ledger"] = "room"
+    #: The ink the sheet prints on: the desk's Look, or the paper's daylight.
+    ink: Literal["look", "paper"] = "look"
     #: The typed fact that ranks the stories and picks the tier (larger first): a count.
     weight: str = Field(default="facts.coverage.count", min_length=1)
     #: The tiers, widest first. The last states `min_weight` 0, so every night has one.
@@ -265,9 +270,9 @@ class RoomSpec(CuratedModel):
 
     @model_validator(mode="after")
     def _tiers_cover_every_night(self) -> Self:
-        """One rule: tiers run widest first and the last one begins at 0."""
+        """One rule: tiers run widest first and the last one begins at 0 (a ledger's run by fit)."""
         weights = [one.min_weight for one in self.tiers]
-        if weights != sorted(weights, reverse=True) or weights[-1] != 0:
+        if self.mode == "room" and (weights != sorted(weights, reverse=True) or weights[-1] != 0):
             raise ValueError("room tiers run widest first and the last states min_weight 0")
         return self
 

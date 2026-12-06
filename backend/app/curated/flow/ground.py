@@ -70,7 +70,11 @@ def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[P
             out.append(page)
             continue
         look = style.look(record.look)
-        if look is None or (record.rows_stock is False and not _is_form_page(page)):
+        if (
+            look is None
+            or _states_paper(page)
+            or (record.rows_stock is False and not _is_form_page(page))
+        ):
             # The desk's ledger after its page form prints in daylight (`rows_stock`).
             out.append(page)
             continue
@@ -83,6 +87,11 @@ def grounded(style: Style, plan: EditorialPlan, pages: Sequence[Page]) -> list[P
             )
         )
     return out
+
+
+def _states_paper(page: Page) -> bool:
+    """Whether the page's own reasons state the paper's ink (a ledger sheet): it keeps it."""
+    return any(one.params.get("ink") == "paper" for one in page.reasons)
 
 
 def _is_form_page(page: Page) -> bool:
