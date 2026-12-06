@@ -12,7 +12,8 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TypedDict
+from itertools import permutations
+from typing import NamedTuple, TypedDict
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
@@ -167,6 +168,32 @@ def _blurb_key(item: object, min_chars: int) -> bytes:
         digest.update(encoded)
     digest.update(min_chars.to_bytes(8, "big"))
     return digest.digest()
+
+
+class _Column(NamedTuple):
+    """A vacant column's room: where it starts, how wide, and how tall the band may stand."""
+
+    left: int
+    width: int
+    top: int
+    px: int
+
+
+@dataclass
+class _Settled:
+    """One order of asking the pool: the bands it served and the air it left."""
+
+    choices: dict[int, BandChoice] = field(default_factory=dict)
+    sides: dict[int, tuple[int, int]] = field(default_factory=dict)
+    chosen: list[int] = field(default_factory=list)
+    taken: set[str] = field(default_factory=set)
+    forms: set[str] = field(default_factory=set)
+    reasons: list[Reason] = field(default_factory=list)
+    air: float = 0.0
+
+
+#: How many holes' orders are measured whole (4! = 24); more keep the sorted order.
+POOL_ORDERS_MAX = 4
 
 
 class _Hole(TypedDict):
@@ -411,7 +438,7 @@ def fill_last_page(
     #    make their page legal are spent before the ones that only shrink a hole; then the
     #    edition cap and the spread gap decide. The largest hole is not automatically first:
     #    a band that cannot fill a page is no better than the page's own air (D221).
-    candidates: list[tuple[int, BandChoice, float, list[Reason]]] = []
+    candidates: list[tuple[int, BandChoice, float, list[Reason], _Column | None, float]] = []
     used_forms: set[str] = set()
     by_number = {one.n: one for one in paper.pages}
 
@@ -422,7 +449,8 @@ def fill_last_page(
         top: int,
         avoid: frozenset[str] | set[str],
         *,
-        column: tuple[int, int] | None = None,
+        column: _Column | None = None,
+        forms: set[str] | None = None,
     ) -> tuple[BandChoice | None, list[Reason]]:
         """The band this hole's page can take, from the stories no other band has taken."""
         pool = [
@@ -454,10 +482,10 @@ def fill_last_page(
             page=number,
             page_has_picture=has_picture,
             share=share,
-            hole_px=column[1] if column else foot - top,
-            width=column[0] if column else width,
+            hole_px=column.px if column else foot - top,
+            width=column.width if column else width,
             type_scale=type_scale,  # type: ignore[arg-type]
-            used=used_forms,
+            used=used_forms if forms is None else forms,
         )
 
     for number in sorted(holes, key=lambda one: -holes[one]["share"]):
@@ -481,75 +509,118 @@ def fill_last_page(
             reasons.extend(causes)
             reasons.append(_rationed(story, number, share, shape, "no_form_fits", name))
             continue
-        if choice.anchor == "foot":
-            final_air = FOOT_AIR_PX / max(1, foot)
-        else:
-            final_air = max(0, foot - (top + KICKER_AIR_PX + choice.height_px)) / max(1, foot)
-        candidates.append((number, choice, final_air, causes))
-    # The offers that make a page legal go first; the rest are spent on the emptiest pages.
-    candidates.sort(
-        key=lambda one: (
-            one[2] > shape.empty_floor,
-            one[2] if one[2] <= shape.empty_floor else -one[2],
-        )
-    )
-    ration = shape.band_ration(paper.frame_id, style.frames[0].frame_id)
-    chosen: list[int] = []
-    choices: dict[int, BandChoice] = {}
-    taken: set[str] = set()
-    for number, choice, _, causes in candidates:
-        story = str(holes[number]["story"])
-        share = holes[number]["share"]
-        name = shape.name or shape.default_name
-        if taken.intersection(choice.stories):
-            # **A story prints once.** Two holes were offered the same stories before either
-            # band was chosen; the later one chooses again from what the earlier left.
-            choice, again = band_for(
-                number,
-                story,
-                share,
-                int(holes[number]["top"]),
-                taken,
-            )
-            causes = [*causes, *again]
-            if choice is None:
-                reasons.extend(causes)
-                reasons.append(_rationed(story, number, share, shape, "stories_taken", name))
-                continue
-        reasons.extend(causes)
-        if len(chosen) >= ration:
-            reasons.append(_rationed(story, number, share, shape, "edition_rationed", name))
-            continue
-        if any(abs(number - other) <= shape.band_spread_gap for other in chosen):
-            reasons.append(_rationed(story, number, share, shape, "neighbouring_spread", name))
-            continue
-        chosen.append(number)
-        choices[number] = choice
-        reasons.append(form_reason(story, number, share, choice.form, choice.cause, shape))
-        taken.update(choice.stories)
-        used_forms.add(choice.form)
-    # 4b. **Ask again for the room an offer leaves.** A side picture fills the top of its column
-    #     and the column under it stays empty: the same forms are asked at that column's width
-    #     and height, never over the picture, from the stories no other band took.
-    sides: dict[int, tuple[int, int]] = {}
+        # The air the page keeps is the room the band leaves, wherever it stands: a band
+        # anchored to the foot slides down and leaves its gap above it, so it is not "legal"
+        # for printing at the foot (the live 5 Dec p4 and p11 read legal and kept 30 % air).
+        final_air = max(0, foot - (top + KICKER_AIR_PX + choice.height_px)) / max(1, foot)
+        candidates.append((number, choice, final_air, causes, None, share))
+    # **Ask again for the room an offer leaves.** A side picture fills the top of its column and
+    # the column under it stays empty: the same forms are asked at that column's width and
+    # height, never over the picture. These asks stand in the same list as the foot bands, so
+    # the pool is spent where it makes a page legal first (the pool is the budget, GAP-78).
     for number, (left, column_width, column_top) in room.items():
         story = str(holes[number]["story"])
         px = foot - column_top - KICKER_AIR_PX
         # The windows are shares of the page: a column's room is its area over the page's.
-        share = (px / max(1, foot)) * (column_width / max(1, width))
-        if number in choices or share < shape.band_min_share or share > shape.band_max_share:
+        area = column_width / max(1, width)
+        share = (px / max(1, foot)) * area
+        if share < shape.band_min_share or share > shape.band_max_share:
             continue
-        choice, causes = band_for(
-            number, story, share, column_top, taken, column=(column_width, px)
-        )
-        reasons.extend(causes)
+        column = _Column(left, column_width, column_top, px)
+        choice, causes = band_for(number, story, share, column_top, frozenset(), column=column)
+        reasons.extend(causes if choice is None else [])
         if choice is None:
             continue
-        choices[number] = choice
-        sides[number] = (left, column_top)
-        reasons.append(form_reason(story, number, share, choice.form, choice.cause, shape))
-        taken.update(choice.stories)
-        used_forms.add(choice.form)
+        final_air = max(0, px - choice.height_px) / max(1, foot) * area
+        candidates.append((number, choice, final_air, causes, column, share))
+    # The offers that make a page legal go first, and among them the emptiest page: the pool is
+    # one budget, and two neighbours cannot both hold a band, so the page with more to lose wins.
+    candidates.sort(key=lambda one: (one[2] > shape.empty_floor, -one[5]))
+    ration = shape.band_ration(paper.frame_id, style.frames[0].frame_id)
+    memo: dict[tuple[int, frozenset[str], frozenset[str]], tuple[BandChoice | None, list[Reason]]]
+    memo = {}
+
+    def again_for(
+        number: int, column: _Column | None, taken: set[str], forms: set[str]
+    ) -> tuple[BandChoice | None, list[Reason]]:
+        """The band a hole chooses from what the earlier holes left (measured once per state)."""
+        key = (number, frozenset(taken), frozenset(forms))
+        if key not in memo:
+            memo[key] = band_for(
+                number,
+                str(holes[number]["story"]),
+                holes[number]["share"],
+                column.top if column else int(holes[number]["top"]),
+                taken,
+                column=column,
+                forms=forms,
+            )
+        return memo[key]
+
+    def settle(order: Sequence[int]) -> tuple[float, _Settled]:
+        """One order of asking: who is served from the one pool, and how much air is left."""
+        state = _Settled(air=sum(one[5] for one in candidates))
+        for index in order:
+            number, choice, _, causes, column, _need = candidates[index]
+            story = str(holes[number]["story"])
+            share = holes[number]["share"]
+            name = shape.name or shape.default_name
+            if state.taken.intersection(choice.stories):
+                # **A story prints once.** Two holes were offered the same stories before
+                # either band was chosen; the later one chooses again from what is left.
+                choice, again = again_for(number, column, state.taken, state.forms)
+                causes = [*causes, *again]
+                if choice is None:
+                    state.reasons.extend(causes)
+                    state.reasons.append(
+                        _rationed(story, number, share, shape, "stories_taken", name)
+                    )
+                    continue
+            state.reasons.extend(causes)
+            if column is not None:
+                # A column's room is not a page's band: it takes no share of the ration.
+                state.sides[number] = (column.left, column.top)
+            elif len(state.chosen) >= ration:
+                state.reasons.append(
+                    _rationed(story, number, share, shape, "edition_rationed", name)
+                )
+                continue
+            elif any(abs(number - other) <= shape.band_spread_gap for other in state.chosen):
+                state.reasons.append(
+                    _rationed(story, number, share, shape, "neighbouring_spread", name)
+                )
+                continue
+            else:
+                state.chosen.append(number)
+            state.choices[number] = choice
+            state.reasons.append(
+                form_reason(story, number, share, choice.form, choice.cause, shape)
+            )
+            state.taken.update(choice.stories)
+            state.forms.add(choice.form)
+            # A served hole keeps only the air the band leaves; an unserved one keeps all of it.
+            if column is not None:
+                after = max(0, column.px - choice.height_px) / max(1, foot)
+                after *= column.width / max(1, width)
+            else:
+                top = int(holes[number]["top"])
+                after = max(0, foot - (top + KICKER_AIR_PX + choice.height_px)) / max(1, foot)
+            state.air -= candidates[index][5] - after
+        # The score: the air every hole keeps in all (lower is better).
+        return state.air, state
+
+    # **The pool is the budget** (GAP-78). The first order is the sorted one (legal first, the
+    # emptiest page first). Every other order of the first few holes is measured too, and the
+    # one that leaves the paper the least air prints: a hole that eats stories no
+    # other hole could spare loses to the orders that serve both.
+    base = list(range(len(candidates)))
+    orders = [base]
+    if 1 < len(base) <= POOL_ORDERS_MAX:
+        orders += [list(one) for one in permutations(base) if list(one) != base]
+    _, best = min((settle(one) for one in orders), key=lambda one: one[0])
+    choices, sides = best.choices, best.sides
+    reasons.extend(best.reasons)
+    used_forms.update(best.forms)
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
