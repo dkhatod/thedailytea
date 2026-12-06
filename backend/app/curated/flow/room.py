@@ -500,6 +500,7 @@ def _monument(
     pitch = (w - numeral_w - spec.monument_gap_px) // n
     if pitch < spec.monument_min_pitch_px:
         return 0
+    pitch = min(pitch, spec.monument_max_pitch_px)
     tick = max(1, round(pitch * spec.monument_bar_share))
     ink_top, ink_bottom = round(_DIGIT_TOP * size), round(_DIGIT_BOTTOM * size)
     out.append(
@@ -520,7 +521,7 @@ def _monument(
     out.append(
         _shape(
             _bars(n, tick=tick, gap=pitch - tick, high=high),
-            x=x0 + w - n * pitch + (pitch - tick),
+            x=x0 + numeral_w + spec.monument_gap_px,
             y=y,
             w=n * pitch - (pitch - tick),
             h=high,

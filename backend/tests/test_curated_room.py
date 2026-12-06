@@ -575,3 +575,14 @@ def test_a_second_desk_inherits_the_monument_by_data_alone() -> None:
     other = style.model_copy(update={"desks": (*style.desks, tech)})
     page = _room_pages(_paper(other, [6, 4, 2], topic="tech", desk="tech"), "tech")[0]
     assert [line.text for line in _numeral(page)[0].lines] == ["6"]
+
+
+def test_a_few_newsrooms_stay_ticks_and_do_not_stretch_into_slabs() -> None:
+    """The mid night: six newsrooms print ticks at the knob's widest pitch, beside the numeral."""
+    style = load_style()
+    page = _room_pages(_paper(style, [6, 4, 2]))[0]
+    gauge = _gauge(page)
+    widest = 24
+    assert gauge.w_px <= 6 * widest, "six ticks, not six slabs"
+    narrow = _room_pages(_paper(_with_room(style, monument_max_pitch_px=60), [6, 4, 2]))[0]
+    assert _gauge(narrow).w_px > gauge.w_px, "the knob is data: a wider pitch widens the gauge"

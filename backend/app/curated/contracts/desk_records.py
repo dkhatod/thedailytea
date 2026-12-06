@@ -298,6 +298,9 @@ class RoomSpec(CuratedModel):
     monument_bar_share: float = Field(default=0.45, ge=0.1, le=0.9)
     monument_gap_px: int = Field(default=28, ge=0, le=120)
     monument_min_pitch_px: int = Field(default=6, ge=2, le=80)
+    #: The widest a tick's pitch may grow: a few newsrooms stay ticks beside the numeral instead
+    #: of stretching into slabs across the sheet.
+    monument_max_pitch_px: int = Field(default=24, ge=4, le=80)
     #: The rows: how many a room keeps at least before it gives anything else up.
     min_rows: int = Field(default=3, ge=1)
     #: The dated axis: whether the room asks for one, how few stories justify it and its height.
