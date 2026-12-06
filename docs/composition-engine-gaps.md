@@ -696,3 +696,7 @@ Seen 6 December. `make verify-fast` ran 5,139 passed, 73 failed. The same test i
 ### GAP-74 · No fixture drives the settle cycle — **open**
 
 Seen 6 December. `test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_so` stopped stating `layout.settle_cycle` at `cc6e8761` (the desk plan now leaves wire rows out of the selector's pool, so the essays fixture settles on two reads without cycling). The test is re-pinned to the no-error, two-reads guard. The `settle_cycle` finding is now unproved by any test until a fixture that oscillates is built.
+
+### GAP-75 · A breather page's lone rule ends one pixel past the phone's content foot — **open**
+
+Seen 6 December. `live-2026-11-16-desks`, phone, page 16 (a breather): a 1 px rule at y=784 ends at 785; the content foot is 784. It is the only primitive near the foot. `test_a_long_phone_lead_continues_without_crossing_the_foot[30-20]` and `test_no_desk_page_prints_ink_past_the_content_foot[phone]` report it. It first shows at `cc6e8761` only because that desk plan puts a breather on this page; the room does not draw it. The breather furniture (`flow/furniture/breather.py`) owns the fix: a rule sits inside the foot, or the page states why it is exempt.
