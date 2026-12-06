@@ -166,7 +166,10 @@ def test_knob_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
 def test_the_feature_s_still_prints_at_the_rendition_its_card_needs() -> None:
     """The feature's still is asked at the size its card prints, never at the 320 px file."""
     paper = _paper(_laddered(6), desks=(FORM_DESK,))
-    card = _params(paper, "feature.card_fit")[-1]
+    # The feature's reasons ride its page (GAP-51); `findings` keeps only the paper's own.
+    card = dict(
+        next(one for one in _feature_page(paper).reasons if one.code == "feature.card_fit").params
+    )
     assert card["rendition"] > 320, (
         f"the card states rendition {card['rendition']} px: the ladder was not asked"
     )
@@ -496,7 +499,14 @@ def test_second_consumer_a_board_sized_by_its_own_fact_prints_at_print_size() ->
         and one.picture_scale.native_px[0] > 320
     ]
     assert bigger, "no board screen read a form bigger than the 320 px copy"
-    weights = {str(one.params.get("weight")) for one in paper.findings if one.code == "wall.band"}
+    # The wall's reasons ride its pages (GAP-51), not the paper's findings.
+    weights = {
+        str(one.params.get("weight"))
+        for page in paper.pages
+        if any(str(g).startswith("wall:") for g in _groups(page))
+        for one in page.reasons
+        if one.code == "wall.band"
+    }
     assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"
 
 
