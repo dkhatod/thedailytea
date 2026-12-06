@@ -541,3 +541,14 @@ Mid night (6 newsrooms) read as six slabs, not ticks; `RoomSpec.monument_max_pit
 Phone: the monument stacks (GAP-69 answered); sheet /tmp/m8f/phone/page-29.png. The rows give way (printed 0), '+ 10 more' close to the folio: seen, not fixed.
 
 Phone monument sheet (6 Dec): judged at 100 %. The lead (numeral, ticks, headline, summary, sources) fills the phone page and the ranked rows give way to the ledger page; "+ 10 more" is the More furniture's line near the folio, not the room's. Accepted, not a room defect. GAP-71 (news desk prints half its items) and GAP-72 (events desk over its sitting) predate DK0554; both are the desk editor's and stay open.
+
+### M7 evidence (6 Dec)
+
+Before (`cc6e8761`) and after (HEAD), 2 Dec world night, A4 + phone: `harness-local/agent-workflow/evidence/room-slice2/before-after-{a4,phone}.png`. 28 Nov has no `wire` section, so it is not drawn here.
+Before: a title and a small gauge; seven rows crowd the lead page and the rest is a bare list. After: the breadth is a numeral at display scale with one tick per newsroom; the lead page keeps three ranked rows; the ledger page sets the other seven on the paper tier, each with its own ticks.
+Personas, one line each:
+- Three minutes: reads `14`, the headline and the three rows, and knows the rest is one turn away (`+ 7 more`). Better than before.
+- Follows the topic: the ticks per row show which stories many newsrooms carried; the row order and ticks agree. Better.
+- Phone in bright light: gold on near-black at display size reads from an arm's length; the small captions (`+ 10 more`, dates) are the weakest contrast. Watch.
+- Reduced motion: the page is whole without the moment; the animations sit under `no-preference`. Not yet watched in the reader (Unverified).
+Art-director cut list: the ledger page leaves a wide gap between its last row and the dated axis (A4); the ghost word crosses the axis labels. Neither stops the reader; both are noted, not fixed.

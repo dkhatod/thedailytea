@@ -21,7 +21,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..blocks import BleedEdge
+from ..blocks import BleedEdge, Slots
 from ..columns import Item
 from ..exhibit import src_key
 from ..pieces import block_item, item_words, picture_aspect
@@ -146,8 +146,8 @@ def rest_item(
         )
         # The plate sits on the page's own centre line: a rest is the one page that is
         # composed about its middle, not set flush to the column it used to take.
-        if bleeds(style, item_facts, page_px, trim_px):
-            return bled(style, item, item_facts, values, cuts, type_scale, trim_px, page_px)  # type: ignore[arg-type]
+        if trim_px is not None and bleeds(style, item_facts, page_px, trim_px):
+            return bled(style, item, item_facts, values, cuts, type_scale, trim_px, page_px)
         shift = ((page_px[0] if page_px else wide) - wide) // 2
         if shift > 0:
             item = replace(
@@ -197,7 +197,7 @@ def bled(
     style: Style,
     item: Item,
     facts: ItemFacts,
-    values: Mapping[str, object],
+    values: Slots,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None,
     trim_px: tuple[int, int, int],

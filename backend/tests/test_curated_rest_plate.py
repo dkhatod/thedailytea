@@ -11,11 +11,14 @@ more than `beat.rest_plate_share` of the page's content height:
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from app.curated.flow.furniture import breather
 from app.curated.flow.furniture.breather import plate_width
 from app.curated.styles import load_style
+from tests.beat_style import with_beat
 
 STYLE = load_style()
 
@@ -26,14 +29,12 @@ def _aspect(monkeypatch):
     monkeypatch.setattr(breather, "picture_aspect", lambda item: item)
 
 
-def _still(aspect: float) -> float:
+def _still(aspect: float) -> Any:
     return aspect
 
 
 def _with_share(share: float):
-    return STYLE.model_copy(
-        update={"beat": STYLE.beat.model_copy(update={"rest_plate_share": share})}
-    )
+    return with_beat(STYLE, rest_plate_share=share)
 
 
 A4 = (646, 971)
@@ -65,9 +66,7 @@ def test_a_frame_that_states_no_page_keeps_the_column() -> None:
 
 
 def _with_bleed(share: float):
-    return STYLE.model_copy(
-        update={"beat": STYLE.beat.model_copy(update={"rest_plate_bleed_share": share})}
-    )
+    return with_beat(STYLE, rest_plate_bleed_share=share)
 
 
 TRIM_A4 = (794, 74, 107)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TypedDict
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
@@ -168,6 +169,16 @@ def _blurb_key(item: object, min_chars: int) -> bytes:
     return digest.digest()
 
 
+class _Hole(TypedDict):
+    """What a page's foot keeps for the ration: its story, its ink's depth and the offers."""
+
+    story: str
+    top: int | float
+    share: float
+    coda: list[Primitive]
+    own: list[Primitive]
+
+
 @dataclass
 class MoreWords:
     """One compose's blurb verdicts, each read once for the material that earns it.
@@ -287,7 +298,7 @@ def fill_last_page(
     }
     # 2-3. The furniture and the own offer: every read that closed on its mark gets its coda
     #      line, then its own picture when the page still keeps more than the floor's air.
-    holes: dict[int, dict[str, object]] = {}
+    holes: dict[int, _Hole] = {}
     reasons: list[Reason] = [*balance_reasons]
     for page in paper.pages:
         story = next(
@@ -435,12 +446,12 @@ def fill_last_page(
             used=used_forms,
         )
 
-    for number in sorted(holes, key=lambda one: -float(holes[one]["share"])):  # type: ignore[arg-type]
+    for number in sorted(holes, key=lambda one: -holes[one]["share"]):
         if by_number[number].air:
             continue
         story = str(holes[number]["story"])
-        share = float(holes[number]["share"])  # type: ignore[arg-type]
-        top = int(holes[number]["top"])  # type: ignore[arg-type]
+        share = holes[number]["share"]
+        top = int(holes[number]["top"])
         name = shape.name or shape.default_name
         if shape.band_max <= 0:
             reasons.append(_rationed(story, number, share, shape, "no_family", name))
@@ -474,7 +485,7 @@ def fill_last_page(
     taken: set[str] = set()
     for number, choice, _, causes in candidates:
         story = str(holes[number]["story"])
-        share = float(holes[number]["share"])  # type: ignore[arg-type]
+        share = holes[number]["share"]
         name = shape.name or shape.default_name
         if taken.intersection(choice.stories):
             # **A story prints once.** Two holes were offered the same stories before either
@@ -484,7 +495,7 @@ def fill_last_page(
                 story,
                 share,
                 int(holes[number]["top"]),
-                taken,  # type: ignore[arg-type]
+                taken,
             )
             causes = [*causes, *again]
             if choice is None:
@@ -512,11 +523,11 @@ def fill_last_page(
         if closing is None:
             pages.append(page)
             continue
-        top = int(closing["top"])  # type: ignore[arg-type]
-        primitives.extend(closing["coda"])  # type: ignore[arg-type]
-        primitives.extend(closing["own"])  # type: ignore[arg-type]
+        top = int(closing["top"])
+        primitives.extend(closing["coda"])
+        primitives.extend(closing["own"])
         choice = choices.get(page.n)
-        if choice is None and not closing["own"]:  # type: ignore[index]
+        if choice is None and not closing["own"]:
             # No offer took this page: the coda moves into the calm field it leaves, centred,
             # so the air is the page's rest and not a hole the reader cannot name. The field
             # is page-wide, so it may begin below the deepest ink on either column, never

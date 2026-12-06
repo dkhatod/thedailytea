@@ -103,8 +103,9 @@ def aspect_gate(row: BeatFormRow, still: BeatStill) -> Reason | None:
         params={
             "form": row.form_id,
             "aspect": round(aspect, 3),
-            "min": row.min_aspect,
-            "max": row.max_aspect,
+            # An open end of the band is absent, not null: a reason param is a scalar.
+            **({"min": row.min_aspect} if row.min_aspect is not None else {}),
+            **({"max": row.max_aspect} if row.max_aspect is not None else {}),
         },
     )
 

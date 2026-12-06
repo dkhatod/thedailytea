@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypedDict
 
 from app.curated.contracts.beat import BeatFormRow
 from app.curated.contracts.common import contrast_ratio, mix
@@ -28,8 +28,17 @@ from app.curated.contracts.common import contrast_ratio, mix
 from .pool import BeatStill
 
 #: A frame the geometry measures against: the content box, its room and the
-#: style's knobs, stated by the caller as plain numbers.
-Frame = dict[str, float]
+#: style's knobs, stated by the caller as plain numbers (and the paper colour).
+class Frame(TypedDict, total=False):
+    content_px: float
+    content_height_px: float
+    lead_picture_share: float
+    page_fill_min: float
+    reserved_room_share: float
+    dark_room_mix: float
+    contrast_floor: float
+    margin_px: float
+    paper: str
 
 
 @dataclass(frozen=True)

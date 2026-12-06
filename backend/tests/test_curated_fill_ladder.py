@@ -19,7 +19,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from app.curated.flow import compose_settle
+from app.curated.flow import compose_settle, settle_ends
 from app.curated.flow.choices import Candidate, Composed
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -159,14 +159,14 @@ def test_the_ladder_runs_on_the_settled_paper_and_fills_it(monkeypatch: Any) -> 
         "lower_caps",
         lambda _p, _f, _s, caps, _bodies, **_kwargs: dict(caps),
     )
-    real_openings = compose_settle._fill_openings
+    real_openings = settle_ends._fill_openings
     measured: list[int] = []
 
     def openings(style: Any, paper: Any, tried: set[str]) -> Any:
         measured.append(paper.printed_bodies[ITEM].end_block)
         return real_openings(style, paper, tried)
 
-    monkeypatch.setattr(compose_settle, "_fill_openings", openings)
+    monkeypatch.setattr(settle_ends, "_fill_openings", openings)
     #: The search's choice, as `settle_winner` reads it: a candidate exists, so the settle replays
     #: the pinned walk and never composes again (`compose` below is the fallback it does not take).
     winner = Composed(
@@ -210,18 +210,18 @@ def test_a_fill_may_not_buy_reading_the_house_refuses() -> None:
     plan = _plan()
     before = _paper(13, 600, (1, 0.95), (2, 0.50))
     after = _paper(9, 600, (1, 0.95), (2, 0.95))
-    kept = compose_settle._fill_kept(plan, before, after, {ITEM: 9}, STYLE)
+    kept = settle_ends._fill_kept(plan, before, after, {ITEM: 9}, STYLE)
     assert kept is not None and kept >= 0.9, "the control: inside the patience, the move is kept"
     too_long = (STYLE.body_cut.continuation_max_minutes * STYLE.words_per_minute) + 1
     after.printed_bodies[ITEM] = SimpleNamespace(
         **{**vars(after.printed_bodies[ITEM]), "body_words": too_long}
     )
-    assert compose_settle._fill_kept(plan, before, after, {ITEM: 9}, STYLE) is None
+    assert settle_ends._fill_kept(plan, before, after, {ITEM: 9}, STYLE) is None
 
 
 def test_the_ladder_reaches_both_sides_of_the_printed_ending() -> None:
     """A page fills by running on or by stopping earlier: both are rungs, nearest first."""
-    ends = compose_settle._fill_openings(STYLE, SHORT, set())[ITEM]
+    ends = settle_ends._fill_openings(STYLE, SHORT, set())[ITEM]
     assert ends.index(14) < ends.index(16), f"the deeper rungs must run nearest first: {ends}"
     assert ends.index(12) < ends.index(10), f"the shallower rungs must run nearest first: {ends}"
     assert 19 in ends and 8 in ends, f"the window does not reach the editor's ends: {ends}"

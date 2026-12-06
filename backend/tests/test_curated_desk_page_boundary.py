@@ -13,14 +13,15 @@ def _page_locations(second_desk: str) -> tuple[set[int], set[int]]:
         starts_page=True,
     )
     pages = at(first, second).pages
-    return tuple(
-        {
+
+    def pages_of(item: str) -> set[int]:
+        return {
             page.n
             for page in pages
             if any(primitive.item_id == item for primitive in page.primitives)
         }
-        for item in ("one", "two")
-    )
+
+    return pages_of("one"), pages_of("two")
 
 
 def test_a_hollow_page_cannot_pull_up_another_desk() -> None:

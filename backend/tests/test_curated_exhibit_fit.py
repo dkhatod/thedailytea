@@ -1,6 +1,7 @@
 """An exhibit must fit its offered page, rather than strand part on another page."""
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -33,7 +34,7 @@ def test_oversized_suite_is_left_to_the_desks_existing_sections(monkeypatch, fra
     monkeypatch.setattr(
         section_exhibits, "record_drawn", lambda *_: pytest.fail("oversized exhibit was staged")
     )
-    section_exhibits.stage_exhibits(state)
+    section_exhibits.stage_exhibits(cast(Any, state))
     assert original in state.sections
     reasons = [section.finding for section in state.sections if section.finding]
     assert len(reasons) == 1 and reasons[0].code == "layout.exhibit_does_not_fit"

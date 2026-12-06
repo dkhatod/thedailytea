@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from app.curated.contracts.common import Reason, contrast_ratio, mix
+from app.curated.contracts.common import JsonScalar, Reason, contrast_ratio, mix
 from app.curated.contracts.desk_records import PhotoSpec, RoomSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_draw import Filter, ShapeGeometry
@@ -60,7 +60,7 @@ def photo_ground(
         return None, None
     offers = pictures_of_all(items)
 
-    def refused(why: str, **params: object) -> tuple[None, Reason]:
+    def refused(why: str, **params: JsonScalar) -> tuple[None, Reason]:
         return None, Reason(
             kind="layout",
             code="room.ground",
@@ -148,7 +148,7 @@ def photo_ground(
             code="room.ground",
             params={
                 "ground": "photo", "item": offer.item_id, "source": offer.source,
-                "px_w": facts.capacity.px_w,
+                "px_w": facts.capacity.px_w or 0,
                 "focus": "stated" if facts.capacity.focus else "centre",
                 "scrim_open": photo.scrim_open, "scrim_max": round(max(blend), 2),
                 "contrast": round(worst, 2), "knob": "photo",

@@ -382,7 +382,7 @@ def _compose_at(
             },
             tables,
             claimed=claimed
-            | {src_key(opener.url) for one in (opener,) if one is not None and one.url},
+            | {src_key(one.url) for one in (opener,) if one is not None and one.url},
             type_scale=frame.type_scale,
         )
         if style.beat is not None

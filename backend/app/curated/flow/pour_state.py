@@ -92,6 +92,9 @@ class _PourState:
     def _level(self, items: Sequence[Item], start: int, limit: int) -> _Taken | None:
         raise NotImplementedError
 
+    def _take(self, items: Sequence[Item], start: int, height: int) -> _Taken:
+        raise NotImplementedError
+
     def _write(self, taken: _Taken, *, room_px: int = 0) -> None:
         raise NotImplementedError
 

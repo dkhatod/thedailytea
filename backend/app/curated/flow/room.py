@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from math import sqrt
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.desk_records import RoomSpec, RoomTier
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import resolve_fact
@@ -249,7 +249,7 @@ def _ground(
     x0: int,
     w: int,
     h: int,
-) -> tuple[Primitive | None, dict[str, object]]:
+) -> tuple[Primitive | None, dict[str, JsonScalar]]:
     """The topic's word set across the sheet, faint, in the band the text covers least.
 
     The word starts as wide as the sheet; its three candidate bands (head, middle, foot) are
@@ -293,7 +293,7 @@ def _ground(
     if best is None:
         return None, {"ground": "none", "why": "off"}
     size, name, share, y = best
-    params: dict[str, object] = {
+    params: dict[str, JsonScalar] = {
         "word": topic,
         "band": name,
         "covered": round(share, 3),

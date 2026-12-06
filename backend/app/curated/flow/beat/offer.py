@@ -26,6 +26,7 @@ from app.curated.typeset import Cut
 
 from ..pieces import src_key
 from ..section_types import Section
+from .forms import Frame
 from .land import land
 from .negotiate import negotiate_beat
 from .pool import BeatPool, BeatStill
@@ -124,7 +125,7 @@ def offer_beats(
     facts: Mapping[str, ItemFacts],
     style: Style,
     plan: EditorialPlan,
-    frame: dict[str, float],
+    frame: Frame,
     cuts: Mapping[str, Cut],
     *,
     claimed: set[str],

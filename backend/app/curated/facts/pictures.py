@@ -614,7 +614,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
         forms_absent=tuple(one.url for one in image.facts.absent) if image is not None else (),
     )
     pillar = _pillar_of(image)
-    if pillar is None:
+    if pillar is None or rebuilt is None:  # `sized` refuses only an empty url; this one is set
         return rebuilt
     facts = rebuilt.facts
     capacity = facts.capacity.model_copy(update={"frame": pillar, "bars": "pillar"})

@@ -113,7 +113,7 @@ def test_the_reach_states_its_reason_and_its_knob() -> None:
     assert params["desk"] == "local"
     assert params["window_days"] == 7
     assert params["reach_days"] == 28
-    assert params["rows"] >= 1
+    assert int(params["rows"]) >= 1
     assert params["rows"] == len([e for e in later if e.item_id in _printed(paper)])
 
 

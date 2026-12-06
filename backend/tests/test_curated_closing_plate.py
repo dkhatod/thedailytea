@@ -12,12 +12,12 @@ from app.curated.flow.book import cuts_for
 from app.curated.flow.colophon_facts import ColophonInk
 from app.curated.flow.furniture import colophon as furniture
 from app.curated.styles import load_style
+from tests.beat_style import with_beat
 from tests.test_curated_colophon import _plan
 
 
 def _with(**row: float):
-    base = load_style()
-    return base.model_copy(update={"beat": base.beat.model_copy(update=row)})
+    return with_beat(load_style(), **row)
 
 
 #: The fixture's record is short but its charts fill the page; the knob is lowered to its room.
@@ -56,9 +56,7 @@ def test_the_last_page_prints_one_tile_per_page_inside_its_room() -> None:
 
 
 def test_the_knob_changes_the_page_with_data_only() -> None:
-    off = STYLE.model_copy(
-        update={"beat": STYLE.beat.model_copy(update={"closing_plate_min_share": 1.0})}
-    )
+    off = with_beat(STYLE, closing_plate_min_share=1.0)
     assert not _sheet(_pages(off, 14)[-1])
     tighter = _with(closing_plate_min_share=0.05, closing_plate_share=0.5)
     assert _sheet(_pages(tighter, 14)[-1])[0].h_px < _sheet(_pages(STYLE, 14)[-1])[0].h_px

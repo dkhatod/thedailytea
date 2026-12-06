@@ -15,10 +15,16 @@ from __future__ import annotations
 
 import itertools
 
+from app.curated.contracts.desk_records import DeskComposition, RoomSpec
 from app.curated.contracts.shapes import Coverage
 from app.curated.flow import book, cuts_for
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
+
+
+def _room_of(composition: DeskComposition) -> RoomSpec:
+    assert composition.room is not None
+    return composition.room
 
 TITLES = (
     "Apple glasses are coming together",
@@ -207,7 +213,7 @@ def test_the_ledger_ink_is_a_knob_and_a_second_desk_prints_one_by_data() -> None
     dark = world.model_copy(
         update={
             "compositions": tuple(
-                one.model_copy(update={"room": one.room.model_copy(update={"ink": "look"})})
+                one.model_copy(update={"room": _room_of(one).model_copy(update={"ink": "look"})})
                 if one.name == "page.ledger"
                 else one
                 for one in world.compositions
@@ -323,8 +329,8 @@ def test_the_photo_knob_is_data_and_the_scrim_rises_until_the_text_passes() -> N
         comps = tuple(
             one.model_copy(
                 update={
-                    "room": one.room.model_copy(
-                        update={"photo": one.room.photo.model_copy(update={"floor": floor})}
+                    "room": _room_of(one).model_copy(
+                        update={"photo": _room_of(one).photo.model_copy(update={"floor": floor})}
                     )
                 }
             )
@@ -406,7 +412,7 @@ def test_a_ground_word_in_the_head_band_stays_on_the_sheet() -> None:
     from app.curated.flow.screen_furniture import cut_of
 
     style = load_style()
-    spec = next(d for d in style.desks if d.id == "world").compositions[0].room
+    spec = _room_of(next(d for d in style.desks if d.id == "world").compositions[0])
     busy = [
         _text(
             "body",
@@ -462,7 +468,7 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
     from app.curated.flow.screen_furniture import cut_of
 
     style = load_style()
-    spec = next(d for d in style.desks if d.id == "world").compositions[0].room
+    spec = _room_of(next(d for d in style.desks if d.id == "world").compositions[0])
     cut = cut_of(style, spec.label_type, fallback="label")
 
     def rows(*ys):
@@ -472,8 +478,8 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
 
     # Text to 900 of 1000 leaves 100 px: the full-width word (130 px) collides, a smaller fits.
     word, params = _ground(style, spec, "World", rows(*range(0, 900, 60)), x0=0, w=700, h=1000)
-    assert word is not None and params["scale"] < 1.0, params
-    assert params["covered"] <= spec.ground_max_cover
+    assert word is not None and float(params["scale"]) < 1.0, params
+    assert float(params["covered"]) <= spec.ground_max_cover
     # Text everywhere: no size is clear, so no word, with the reason.
     word, params = _ground(style, spec, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
     assert word is None and (params["ground"], params["why"]) == ("none", "covered"), params
@@ -518,7 +524,7 @@ def test_a_quiet_night_has_no_monument_and_the_knob_is_data() -> None:
     style = load_style()
     assert not _numeral(_room_pages(_paper(style, [2, 1, 1, 1]))[0])
     world = next(one for one in style.desks if one.id == "world")
-    room = world.compositions[0].room
+    room = _room_of(world.compositions[0])
     tiers = tuple(one.model_copy(update={"numeral_type": None}) for one in room.tiers)
     flat = world.model_copy(
         update={
@@ -542,7 +548,7 @@ def _with_room(style, **over):
     """The world desk's room row with `over` stated, for a knob or a second consumer."""
     world = next(one for one in style.desks if one.id == "world")
     first = world.compositions[0]
-    room = first.room.model_copy(update=over)
+    room = _room_of(first).model_copy(update=over)
     changed = world.model_copy(
         update={"compositions": (first.model_copy(update={"room": room}), *world.compositions[1:])}
     )

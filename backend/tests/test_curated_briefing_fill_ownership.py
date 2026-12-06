@@ -1,6 +1,7 @@
 """A briefing's optional fill can only offer that desk's own material."""
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -34,7 +35,7 @@ def test_briefing_fill_never_takes_another_desks_items(monkeypatch, desk_id: str
         return SimpleNamespace(height_px=100, parts=[])
 
     monkeypatch.setattr(section_exhibits, "preview_grid", grid)
-    section_exhibits._fill_short_briefing(state, desk, set())
+    section_exhibits._fill_short_briefing(cast(Any, state), cast(Any, desk), set())
     assert seen == [["owned"]]
 
 
@@ -54,4 +55,4 @@ def test_briefing_does_not_create_a_grid_from_foreign_items(monkeypatch) -> None
     monkeypatch.setattr(
         section_exhibits, "preview_grid", lambda *_args, **_kwargs: pytest.fail("foreign grid")
     )
-    section_exhibits._fill_short_briefing(state, desk, set())
+    section_exhibits._fill_short_briefing(cast(Any, state), cast(Any, desk), set())

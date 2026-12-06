@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.beat_style import with_beat
+
 
 def test_the_rest_is_a_whole_sheet_on_the_real_night() -> None:
     """The 2 Dec a4 rest: no running head, the picture runs off the trim and the head edge."""
@@ -43,9 +45,7 @@ def test_the_sheet_is_a_style_row() -> None:
         "day-2026-12-02",
         corpus_dir=root / "harness-local/corpus/nightly",
         measured_dir=root / "harness-local/corpus/measured",
-        restyle=lambda style: style.model_copy(
-            update={"beat": style.beat.model_copy(update={"sheet_sections": ()})}
-        ),
+        restyle=lambda style: with_beat(style, sheet_sections=()),
     )
     plan = next(f for f in result["bundle"]["frames"] if f["frame"]["frame_id"] == "a4")["plan"]
     rest = next(p for p in plan["pages"] if p["section"] == "breather")
