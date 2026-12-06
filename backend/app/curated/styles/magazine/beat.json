@@ -9,7 +9,7 @@
   "rest_plate_bleed_share": 0.88,
   "closing_plate_min_share": 0.25,
   "closing_plate_share": 0.7,
-  "sheet_sections": ["breather"],
+  "sheet_sections": ["breather", "watch_grid"],
     "page_fill_min": 0.85,
     "reserved_room_share": 0.4,
     "dedupe": true,

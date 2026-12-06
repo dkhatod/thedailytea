@@ -138,6 +138,19 @@ def test_ghost_accepts_a_movement_opener_that_states_its_flag() -> None:
     assert "ghost.absent" not in _codes(world, "ghost")
 
 
+def test_ghost_reads_a_page_that_states_it_is_a_whole_sheet_or_a_back_room() -> None:
+    """A section the style names a whole sheet (`beat.sheet_sections`) or a back room prints no
+    thin head, and says so by its section: the critic reads the statement, never the picture."""
+    bare = [text(COLS[0], TOP), text(COLS[0], FOOT, w=98, role="folio")]
+    for section in ("watch_grid", "more", "breather"):
+        sheet = page(2, list(bare), section=section, slack_px=0)
+        world = world_of([_furnished(1, [text(COLS[0], TOP)]), sheet])
+        assert "ghost.absent" not in _codes(world, "ghost"), section
+    unnamed = page(2, list(bare), section="news", slack_px=0)
+    world = world_of([_furnished(1, [text(COLS[0], TOP)]), unnamed])
+    assert "ghost.absent" in _codes(world, "ghost"), "a reading page still owes its head"
+
+
 def _picture_facts(
     *,
     dark: bool = True,

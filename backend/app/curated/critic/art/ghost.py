@@ -30,6 +30,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from app.curated.contracts.faces import face_cut
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
 
 from ..geometry import HEAD_ROLES, Box, boxes_of, folio_band, head_band
@@ -192,6 +193,7 @@ def _absent(ctx: Context, modal: dict[str, tuple[Signature, ...]]) -> list[RuleR
             page.role in HEAD_ROLES
             and HEAD_WORDS not in furniture(ctx, page)
             and not _is_opener(page)
+            and not _is_sheet(ctx, page)
         )
         if not missing:
             runs.append([])
@@ -216,6 +218,18 @@ def _absent(ctx: Context, modal: dict[str, tuple[Signature, ...]]) -> list[RuleR
             )
         )
     return rows
+
+
+def _is_sheet(ctx: Context, page: Page) -> bool:
+    """Whether the page states that it prints no thin head: it is a back room or a whole sheet.
+
+    More and the colophon draw their own heads in their own bodies; a section the style's
+    `beat.sheet_sections` names is a whole sheet (a rest, a desk's cinema or wall page) and the
+    flow prints no running head on it. The page states it by its section, a style row, so the
+    critic reads the statement and does not guess from the picture.
+    """
+    sheets = ctx.style.beat.sheet_sections if ctx.style.beat is not None else ()
+    return page.section in BACK_MATTER_SECTIONS or page.section in sheets
 
 
 def _is_opener(page: Page) -> bool:
