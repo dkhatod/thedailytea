@@ -549,3 +549,7 @@ Found 5 December while mocking the followed topic's room (`harness-local/agent-w
 ### GAP-42 · A cluster's member headlines do not reach the page plan — **open (unverified)**
 
 The collation form prints each outlet's own headline, with the words all outlets used set in gold. `facts.coverage.outlets` carries the count and names; whether member titles survive to `Section` is not confirmed.
+
+### GAP-43 · A picture has no measured subject, so a room cannot crop or mask it by fit — **open**
+
+Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-through-beams, picture-through-the-word and the hung picture each need to know where the subject sits in the still: a centre crop of the same photo showed sky and one wheel inside the letters of "F1". The engine stores `shot_fit` for rectangles only. A subject box per still (measured once, stored with the picture) would let a ground negotiate by fit and fall back to the word ground, with the reason in the colophon.
