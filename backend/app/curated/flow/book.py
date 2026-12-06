@@ -49,7 +49,7 @@ from .furniture.covers import (
     lead_family,
 )
 from .furniture.end import more_ending
-from .furniture.head import _furnished
+from .furniture.head import _furnished, furnish_run
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .ground import grounded, printed_paper
@@ -484,8 +484,8 @@ def _compose_at(
     # desk heads state how many of that desk's rows it really prints (decision 9).
     restated = restated_details([*front, *body], style, ledger, tables)
     front, body = restated[: len(front)], restated[len(front) :]
-    body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
-    front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
+    body = furnish_run(style, plan, facts, tables, frame, body)
+    front = furnish_run(style, plan, facts, tables, frame, front)
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger, facts)
     composed = composed.model_copy(update={"findings": [*composed.findings, *item_findings]})

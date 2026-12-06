@@ -14,7 +14,7 @@ the folio's band, because nothing else reserves that room. Both numbers are the 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.editorial import EditorialPlan
@@ -233,6 +233,8 @@ def _furnished(
     cuts: Mapping[str, Cut],
     frame: Frame,
     page: Page,
+    *,
+    carried: str = "",
 ) -> Page:
     """The running head and the folio a page prints about itself (page kit §2).
 
@@ -246,7 +248,9 @@ def _furnished(
     # a module-level import would stand the two modules on each other's import line.
     from ..page_names import section_label, section_name
 
-    section = section_name(style, plan, page) if page.role == "body" else ""
+    # A page the pour opened by overflow names no section of its own: it continues the page
+    # before it, and its head says so (`carried`) instead of printing a rule with no words.
+    section = (section_name(style, plan, page) or carried) if page.role == "body" else ""
     # More and the colophon draw their own heads in their own bodies: a second running
     # head printed the page's name twice (More5's r11 self-review of the first More shot).
     sheets = style.beat.sheet_sections if style.beat is not None else ()
@@ -290,3 +294,37 @@ def _furnished(
         cover=page.role == "cover",
     )
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
+
+
+def furnish_run(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    pages: Sequence[Page],
+) -> list[Page]:
+    """The pages' heads and folios, in order: a page with no name of its own carries the last.
+
+    The name a body page's head prints is the reading section of the first thing it prints. A
+    continuation page (a story's overflow) prints nothing the plan can place in a section, so
+    its head drew only the rule and the ghost test named the run `ghost.absent`. The name is
+    carried from the page before; a page that names itself, or a back-matter page, resets it.
+    """
+    out: list[Page] = []
+    carried = ""
+    for page in pages:
+        done = _furnished(style, plan, facts, cuts, frame, page, carried=carried)
+        out.append(done)
+        if page.role != "body":
+            continue
+        words = next(
+            (
+                " ".join(line.text for line in one.lines).strip()
+                for one in done.primitives
+                if one.group_id == RUNNING_HEAD_GROUP and one.role == "label"
+            ),
+            "",
+        )
+        carried = words or carried
+    return out
