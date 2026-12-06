@@ -29,4 +29,4 @@ def test_an_item_with_no_picture_adds_nothing_to_the_material() -> None:
     pool = [facts("a1", picture=False)]
     found = census(_plan_of(pool), {"a1": pool[0]})
     assert found.material == 0
-    assert found.rows()[2] == ("offered to the beat today", "0 of 0")
+    assert found.usable_in_order == 0 and found.usable_offered == 0

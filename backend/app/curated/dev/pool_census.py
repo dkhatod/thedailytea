@@ -40,6 +40,11 @@ class Census:
     measured: int
     #: The scene gate's refusals over the material, by its code and cause.
     refused: Mapping[str, int] = field(default_factory=dict)
+    #: Of what the beat is offered today, the pictures the scene gate lets through.
+    usable_offered: int = 0
+    #: Of the pictures the gate lets through, those whose story the plan orders: the rest sit in
+    #: desks' rows (a video's thumbnail) and meet no beat.
+    usable_in_order: int = 0
     #: Pictures printed (one per primitive) and the largest as a share of its page's area.
     printed: int = 0
     largest_share: float = 0.0
@@ -63,7 +68,9 @@ class Census:
                 f"{self.material} ({self.material_top} own, {self.material_body} body)",
             ),
             ("offered to the beat today", f"{self.offered_to_beat} of {self.material}"),
-            ("measured", f"{self.measured} of {self.material}"),
+            ("measured and usable", f"{self.measured} of {self.material}"),
+            ("  of those, in a story the plan orders", str(self.usable_in_order)),
+            ("  of those, offered to the beat today", str(self.usable_offered)),
             ("refused by the scene gate", refused or "none"),
             ("printed", str(self.printed)),
             (
@@ -94,8 +101,11 @@ def census(
     """
     offers = pictures_of_all(facts.values())
     top = sum(1 for one in offers if one.source == "top")
+    offered = edition_stills(facts, plan, set())
     refused: Counter[str] = Counter()
     measured = 0
+    ordered = {*plan.order, *([plan.lead] if plan.lead else [])}
+    in_order = 0
     for offer in offers:
         still = BeatStill(
             item_id=offer.item_id,
@@ -109,6 +119,7 @@ def census(
             refused[cause] += 1
         else:
             measured += 1
+            in_order += offer.item_id in ordered
     printed = 0
     largest = 0.0
     largest_page: int | None = None
@@ -133,7 +144,9 @@ def census(
         material=len(offers),
         material_top=top,
         material_body=len(offers) - top,
-        offered_to_beat=len(edition_stills(facts, plan, set())),
+        offered_to_beat=len(offered),
+        usable_offered=sum(1 for still in offered if scene_gate(still) is None),
+        usable_in_order=in_order,
         measured=measured,
         refused=dict(refused),
         printed=printed,
