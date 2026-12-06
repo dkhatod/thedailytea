@@ -232,6 +232,10 @@ def room(
     )
 
 
+#: The same for Fraunces' lining figures, which stand taller than the capitals' ink box
+#: (measured on the 14 monument, 6 December: ink at 0.14 to 0.85 of the box).
+_DIGIT_TOP, _DIGIT_BOTTOM = 0.14, 0.85
+
 #: The share of a caps line's box its ink covers, top and bottom (Fraunces capitals).
 _INK_TOP, _INK_BOTTOM = 0.2, 0.92
 
@@ -497,7 +501,7 @@ def _monument(
     if pitch < spec.monument_min_pitch_px:
         return 0
     tick = max(1, round(pitch * spec.monument_bar_share))
-    ink_top, ink_bottom = round(_INK_TOP * size), round(_INK_BOTTOM * size)
+    ink_top, ink_bottom = round(_DIGIT_TOP * size), round(_DIGIT_BOTTOM * size)
     out.append(
         _text(
             "title",
@@ -505,7 +509,7 @@ def _monument(
             x=x0,
             y=max(0, y - ink_top),
             w=numeral_w,
-            h=ink_bottom + ink_top,
+            h=ink_bottom,
             size=size,
             cut=cut,
             tone="accent",

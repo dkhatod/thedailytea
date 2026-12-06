@@ -621,6 +621,12 @@ def _page(
         slack_px=max(bottom - END_FOOT_AIR_PX - deepest, 0),
         primitives=primitives,
         fit=[FitCode(step=5, code="fit.more_last_page", params={"rows": len(ids)})],
+        # A continuation row says so on its own page: the critic and the colophon read it there.
+        reasons=[
+            entry.reason
+            for entry in entries.entries
+            if entry.reason.code == "article.cut" and entry.item_id in ids
+        ],
         rids=ids,
         refs=dict.fromkeys(ids, n),
     )

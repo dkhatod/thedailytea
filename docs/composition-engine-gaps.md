@@ -667,3 +667,12 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
 A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `dev/review.py`, with one lookup helper both call.
+
+### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **open**
+
+Seen 6 December on the phone frame of the world room (`room-wire-2026-12-02`, 14 newsrooms): the numeral at 150 px leaves 14 ticks less than `monument_min_pitch_px`, so `room._monument` returns 0 and the room falls back to the small gauge (`room.block_dropped {block: monument, why: no_room}`). The law says that when a form does not fit, the layout changes, not the material. A second arrangement (numeral over a full-width row of ticks) is a candidate the room should offer and measure, the way the ledger offers tiers. Not built: it needs the monument to be a list of arrangements in the `RoomSpec` (data), with `beside` and `stacked` as its first two rows.
+
+### GAP-70 · A form that sets figures guesses their ink box — **open**
+
+`room._monument` sets the numeral's ink at 0.14 to 0.85 of its box (`_DIGIT_TOP/_DIGIT_BOTTOM`), measured by eye on one render; the capitals' box (`_INK_TOP/_INK_BOTTOM`) is another guess. The font's own glyph bounds should give both, once, so a numeral and its ticks align by measure on any face a designer picks. Defect seen twice (the ground word at y < 0, the kicker colliding with the numeral): this is the record before a third fix.
+

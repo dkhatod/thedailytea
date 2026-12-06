@@ -209,10 +209,12 @@ def test_look_contrast_reports_the_sheet_accent_the_style_cannot_read() -> None:
     world = world_of([page(1, [text(LEFT, TOP)])], palette=PAPER_PALETTE, style=bare)
     rows = contrast.look_contrast(world.context)
 
-    # Only Watch borrows its art chord's light gold; on the cream sheet that hue cannot
-    # set a word, so its `accent_paper` must stay deep. The house Looks use deep gold.
+    # Watch borrows its art chord's light gold and the showroom's room is lit by the same light
+    # gold; on the cream sheet that hue cannot set a word, so both keep a deep `accent_paper`
+    # (the ledger prints in it). The house Looks use deep gold.
     assert [(row.code, row.params["look_id"]) for row in rows] == [
         ("look_contrast.look_unreadable", "watch"),
+        ("look_contrast.look_unreadable", "showroom"),
     ]
     watch = rows[0]
     assert watch.params["surface"] == "paper"
