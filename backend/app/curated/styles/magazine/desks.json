@@ -675,6 +675,7 @@
    "feature": {
     "plane": "plane.watch",
     "kicker": "feature.kicker",
+    "card_trim_bleed": true,
     "strip_frames": 8,
     "strip_fraction": 0.32,
     "strip_floor_px": {

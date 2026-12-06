@@ -199,30 +199,57 @@ def feature_page(
     osd_cut = _cut_of(style, spec.osd_type, fallback="label")
     meta_cut = _cut_of(style, spec.meta_type, fallback="label")
     usable = max(1, int(width * spec.title_fit_share))
-    size = TITLE_CEIL_PX
-    lines: list = []
     wanted = " ".join((chosen.title or "").split())
     floor = spec.title_floor_px
-    while size > floor:
-        lines = _fitted_lines(
-            chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines
-        )
-        if (
-            lines
-            and all(one.width_px <= usable for one in lines)
-            and " ".join(one.text for one in lines) == wanted
-        ):
-            break
-        size -= 2
-    if " ".join(one.text for one in lines) != wanted:
+
+    def band_of(size: int, count: int) -> int:
+        return KICKER_PX + 10 + int(size * 1.05) * max(1, count) + 8 + OSD_PX + 20
+
+    def fit_title(room: int | None) -> tuple[int, list]:
+        """The largest title that holds its whole phrase and, when asked, a band of `room`."""
+        size = TITLE_CEIL_PX
+        lines: list = []
+        while size > floor:
+            lines = _fitted_lines(
+                chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines
+            )
+            if (
+                lines
+                and all(one.width_px <= usable for one in lines)
+                and " ".join(one.text for one in lines) == wanted
+                and (room is None or band_of(size, len(lines)) <= room)
+            ):
+                return size, lines
+            size -= 2
         # A title never prints a prefix of itself (art-direction poster rule): if the floor and
         # the line cap cannot hold the whole phrase, the title takes the lines it needs.
-        size = floor
-        lines = _fitted_lines(
-            chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines + 3
+        return floor, _fitted_lines(
+            chosen.title or "", usable, floor, title_cut, limit=spec.title_max_lines + 3
         )
+
+    # **The cinema card** (`FeatureSpec.card_trim_bleed`): a type-led page whose still has to be
+    # framed whole may still take the sheet's width. The card runs trim to trim at its own shape,
+    # the page's room is spent on it first, and the title takes what is left down to its floor.
+    # When the title cannot hold even there, the page keeps the card it always printed.
+    trim_card = 0
+    if type_led and spec.card_trim_bleed:
+        card_h = round(frame.width_px * native_h / native)
+        room_left = strip_top - card_h - 12
+        size, lines = fit_title(room_left)
+        if band_of(size, len(lines)) <= room_left and " ".join(one.text for one in lines) == wanted:
+            trim_card = card_h
+        else:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="feature.card_bleed_refused",
+                    params={"card_h_px": card_h, "room_px": room_left, "floor_px": floor},
+                )
+            )
+    if not trim_card:
+        size, lines = fit_title(None)
     title_h = int(size * 1.05) * max(1, len(lines))
-    band_h = KICKER_PX + 10 + title_h + 8 + OSD_PX + 20
+    band_h = band_of(size, len(lines))
     band_top = strip_top - band_h
     reasons.append(
         Reason(
@@ -235,7 +262,9 @@ def feature_page(
     # own aspect in the room above the band — never a slice of a card whose words are its art.
     density = spec.density or _house_density(style)
     share = round(width * spec.card_max_share)
-    if type_led:
+    if trim_card:
+        cell = (0, 0, frame.width_px, trim_card)
+    elif type_led:
         # The card: the widest box the room above the band and the row's share allow, at the
         # still's own shape, drawn from the form that holds it (`screen_picture.at`).
         room_h = max(80, band_top - box_top - 24)

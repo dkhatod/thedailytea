@@ -168,6 +168,10 @@ class FeatureSpec(CuratedModel):
     strip_share: float = Field(default=0.26, gt=0.0, le=0.5)
     #: The most the framed card may take of the measure, so the title stays the one dominant.
     card_max_share: float = Field(default=0.72, gt=0.2, le=1.0)
+    #: A type-led page prints its still across the sheet, trim to trim at its own shape (a cinema
+    #: card), when the title can still hold its whole phrase at its floor in the room left. Off
+    #: keeps the framed card of `card_max_share`; the refusal states `feature.card_bleed_refused`.
+    card_trim_bleed: bool = False
     #: The house density a rendition is offered at (CSS px per source px). None reads the style.
     density: float | None = Field(default=None, ge=1.0, le=4.0)
     #: The rest of the tape, as one strip: how many frames and how wide each prints.
