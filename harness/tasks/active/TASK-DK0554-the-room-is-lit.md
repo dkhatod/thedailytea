@@ -267,3 +267,37 @@ Slices, each with a falsifier that fails first:
 - 2026-12-06 (art direction, the instrument that counts the story): owner chose hybrid (data blocks + one packing form + new primitives in Python), material-led variation, busy and quiet first, references Upshot/Businessweek/Pentagram + title sequences/Apple/Kinfolk + Teenage Engineering/Rams. Mock from the real `room-wire-2026-12-02` Google News rows: `harness-local/agent-workflow/studies/room-instrument/room.html` (`render.sh name "from=0&to=14"`). One idea: a huge lead numeral, one gold tick per newsroom (the count you can verify by eye), ranked rows with their own tick strips, a dated axis, a roll of newsrooms, the topic word as ground. Three tiers from one rule set, by measured lead breadth: busy 14 (176 px numeral, vertical outlet labels, 13 rows, axis, roll), mid 6 (280 px, horizontal labels, 2 rows + tail), quiet 2 (360 px numeral, chunky bars named in display type, summaries). Drops stated: `room.rows_cut`, `room.block_dropped`. New findings: GAP-47 (summary restates title), GAP-48 (axis and fit-numeral primitives), GAP-49 (scale needs history).
 - 2026-12-06 (owner: publishers matter less): the counted-ticks mock (kept as `room-v1-counted.html`) made outlets the hero; owner said the room is not about publishers. Revised hierarchy in `room.html`: the **headline is the hero** (64/76/92 px by tier), the summary second, breadth a **small gauge** (one 3 px tick per newsroom, "reported by N", names in 13 px italic under it), rows ranked by breadth but showing only a muted tick strip, no outlet roll, no newsroom total in the head. Breadth still ranks and sizes the tier; it no longer shouts. Rule for the engine: a fact that ranks is not a fact that headlines (the tier is chosen by breadth, the hierarchy is stated by role).
 - 2026-12-06 (engine slice 1, room form): `RoomSpec`/`RoomTier` (desk row data) + `flow/room.py` (measured pack, three tiers, stated drops) + `desk_forms._room_page` and `desk_pages.room_section` + type rows in `tokens.json` + labels in `words.json` + the `world` desk row (`look: showroom`, `stock: true`, `page.room`). Falsifiers `tests/test_curated_room.py` (5: gauge holds one mark per outlet, tiers differ by breadth, a cut is stated and nothing claimed is lost, a second desk prints a room by data alone, tiers must reach 0). Real consumer: `room-wire-2026-12-02` a4 p16-17 and phone p29-30 in the real reader (whole sheet dark, headline leads, gauge counts 14, axis dated). Fixed on the way: the selector featured a wire story (`prints_all` desks no longer feed the selector, `desk_plan.row_desks`); 17 reds from the lane base (GAP-52). Not yet: the ledger sheet is still dark (task asked daylight), colophon line for the ground (GAP-51), motion, picture ground by measured fit.
+
+## Plan, slice 2 — foundations first, then the daylight ledger and the colophon (owner, 6 December)
+
+Owner: do it ambitiously and extensibly; address a gap first when leaving it would force rework. Read of the engine
+(6 December) before building:
+
+- `dev/review.py:505-517` turns `Page.finding` into a plan finding with its page number, and every loose finding (a
+  form's reasons from `desk_forms._draw`) into `page_n: 0`. `Page.reasons` already exists ("the choices this page states
+  about itself"; the accent reasons use it) and the colophon already reads it (`colophon_facts.accents_of` -> one ruled
+  row per page, words from `style.labels["colophon.accent.*"]`). So GAP-51 is a routing fix, not a new field.
+- `deskflow.build_desks` reserves a form's page through `desk_pages.SECTION_PROCEDURES`; `desk_forms.PROCEDURES` redraws
+  it in page space (GAP-50). A new form must be added in both.
+
+Order, each step with a falsifier that fails first:
+
+1. **GAP-51, a form's reasons ride their page.** `desk_forms._draw` stamps a form's reasons on `Page.reasons` (every form,
+   not only the room), so a plan finding carries its page and the colophon can state it. Falsifier: after composing, the
+   room's `room.tier` and `room.ground` are on the room page's `reasons`, and the plan finding states that page number;
+   the wall's reasons ride the wall page too. Risk: tests and digests that read `paper.findings` for form codes: keep one
+   statement (page) and update only those readers.
+2. **GAP-50, one registry.** `SECTION_PROCEDURES` is derived from `PROCEDURES` (a form is one function and one row; the
+   pour's placeholder section is the same drawing). Falsifier: a test form registered once prints in the pour and on its
+   page; the existing wall, feature and room pages are byte-identical.
+3. **Colophon words for any page reason (extensible, not room-specific).** `colophon_facts.pages_of(pages)`: one ruled row
+   per page whose reasons have `colophon.page.<code>` words in the style, the sentence filled from `params`
+   (`p16 · World: busy night, lead filed by 14 newsrooms; the topic's word is the ground`). Words live in `words.json`.
+   A second consumer test: the wall's `wall.head` or `page.composition` reason gets its row by adding words alone.
+4. **Daylight ledger.** The continuation after a room prints on paper (the desk's `continuation` ground), not on the dark
+   stock; stated as a style row (`RoomSpec.ledger`: `daylight` | `room`), so a designer can keep it dark. Falsifier: the
+   ledger page's `stock` is False and its palette is the paper's; with the knob set to `room` the old paper returns.
+5. **Judge.** Render `room-wire-2026-12-02` a4 and phone, busy and quiet, at 100 %; fix what the eye finds; run the
+   touched tests; commit.
+
+Not in this slice: picture ground by measured fit (GAP-43), motion, cluster rooms, "since Tuesday" (needs stored plans).
