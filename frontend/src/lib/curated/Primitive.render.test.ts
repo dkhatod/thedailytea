@@ -236,3 +236,54 @@ describe("the picture's hard edges (L2.2)", () => {
     expect(plate).toContain("border-width: 1px 1px 1px 1px");
   });
 });
+
+describe("the room's one moment is keyed by the plan's own group id", () => {
+  const css = readFileSync(new URL("./primitives/primitive.css", import.meta.url), "utf8");
+
+  it("a text and a shape carry the plan's group id as data-group", () => {
+    const word = render(PrimitiveView, {
+      props: { primitive: { ...line, role: "label", group_id: "room:ground" }, palette },
+    }).body;
+    expect(word).toContain('data-group="room:ground"');
+    const gauge = render(PrimitiveView, {
+      props: {
+        primitive: {
+          type: "shape" as const,
+          role: "marks",
+          x_px: 0,
+          y_px: 0,
+          w_px: 40,
+          h_px: 20,
+          group_id: "room:gauge",
+          shape: [{ kind: "circle", cx: 5, cy: 5, r: 3, fill: "accent" }],
+        } as unknown as Primitive,
+        palette,
+      },
+    }).body;
+    expect(gauge).toContain('data-group="room:gauge"');
+  });
+
+  it("a primitive without a group states no data-group", () => {
+    const plain = render(PrimitiveView, { props: { primitive: line, palette } }).body;
+    expect(plain).not.toContain("data-group");
+  });
+
+  it("every animation of a room group lives under prefers-reduced-motion: no-preference", () => {
+    const at = css.indexOf("@media (prefers-reduced-motion: no-preference)");
+    expect(at).toBeGreaterThan(-1);
+    const open = css.indexOf("{", at);
+    let depth = 1;
+    let end = open + 1;
+    while (depth > 0 && end < css.length) {
+      if (css[end] === "{") depth += 1;
+      if (css[end] === "}") depth -= 1;
+      end += 1;
+    }
+    const guarded = css.slice(open, end);
+    for (const group of ["room:ground", "room:gauge", "room:strip", "room:axis"]) {
+      expect(guarded, group).toContain(`data-group='${group}'`);
+    }
+    const unguarded = css.slice(0, at) + css.slice(end);
+    expect(unguarded).not.toMatch(/animation\s*:/);
+  });
+});
