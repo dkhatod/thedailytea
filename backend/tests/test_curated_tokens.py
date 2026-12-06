@@ -74,6 +74,8 @@ CURRENT_MOCKUPS = (
     "bold-moves.html",
     "method-and-wire.html",
     "back-more.html",
+    "the-room.html",
+    "the-wire.html",
 )
 
 #: The mockups that keep their own `:root`, and WHY. Rewriting a record page to today's values
