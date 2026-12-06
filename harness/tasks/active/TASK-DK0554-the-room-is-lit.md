@@ -119,20 +119,24 @@ dependencies, no migrations.
 ### 2026-12-05T03:08:57+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 
 ## Artifacts
-- <PR URL, ADR links>
+- ADR-0137 (gradient fill, accepted; code not started); `docs/composition-engine-gaps.md` GAP-57..72
+- Before-after sheets: `harness-local/agent-workflow/evidence/room-slice2/before-after-{a4,phone}.png`
 
 ## Claims
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The room's breadth is a numeral with one tick per newsroom; it stacks when it does not fit beside | `cd backend && uv run pytest tests/test_curated_room.py -q` | 30 passed (knob and second-consumer tests included) | the motion in a live reader |
+| Its colophon states `room.monument` | `uv run pytest tests/test_curated_colophon.py -q` | 26 passed | other styles' words |
+| A More continuation is not a second print (ADR-0117) | `once.twice` rows on `fullstory-2026-11-16-desks` | 18 -> 0 | the news desk printing half its items (GAP-71) |
 
 ## Blockers
-- none
+- GAP-71 (news desk prints 19 of 39; two `every_item_once` tests red) and GAP-72 (events desk over its sitting; one sitting test red) predate DK0554 (same counts at `cc6e8761~1`); the desk editor owns them.
+- `check_sizes`: `flow/blocks.py` 847/804 and `worker.py` 645/584 are over budget at `cc6e8761~1` too; not this lane's files.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** the room is built, proved on four nights, before-after sheets and personas written; the gate is red only for the two desk-flow gaps and two foreign size budgets.
+- **Next action:** the owner decides the desk-editor and size reds; then READY_FOR_REVIEW.
 - **PR:**
 - **Merge commit:**
 
