@@ -684,3 +684,7 @@ Seen 6 December on the phone frame of the world room (`room-wire-2026-12-02`, 14
 ### GAP-71 · The desk paper's news desk prints half its items; the every-item-once test is red — **open**
 
 Seen 6 December. `fullstory-2026-11-16-desks`, a4: the plan's news desk holds 39 items and the paper prints 19; the critic's `once.missing` names the other 20 (`once.foreign` 0). The same count (39, 19, 20) appears at `cc6e8761~1`, before the room form, so DK0554 did not cause it. `test_a_captured_days_desks_print_in_order_and_every_item_once` (a4, phone) has been red since. Not a critic artefact: the first missing item sits on no page. The desk editor and the news-desk form (`editor/desk_plan.py`, `flow/desks`) own it. Open question: should the desk paper's More rundown take the items its sitting cuts?
+
+### GAP-72 · The events desk paper states a 13.5-minute sitting and prints 3,747 words — **open**
+
+Seen 6 December. `live-2026-11-28-events-desks`, a4: the desk plan's extent is read 6.5 + watch 7.0 = 13.5 minutes; the legacy plan's is 22.5 + 3.0 = 25.5. The desk paper prints 23 pages and 3,747 words, so the critic's `length.over_sitting` fires (legacy: 0). It is the only red left in `test_a_desk_paper_does_not_print_more_than_its_sitting`. Two causes are possible and not told apart: the desk editor states a smaller extent than the legacy editor did for the same night, or the flow does not cut its desks to the extent it is given. Either belongs to `editor/desk_plan.py` or the desk flow, not to the room.
