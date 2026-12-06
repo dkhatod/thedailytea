@@ -578,14 +578,31 @@ The room's two signature marks need two primitives the language lacks: an **axis
 
 A tick ruler is honest but relative: 2 newsrooms and 14 newsrooms both span the page. A "ghost" scale (empty slots up to the topic's usual busiest lead) would show how big the story is against the topic's own history. It needs per-topic history from stored editions (the same read GAP-35's "since Tuesday" needs).
 
-### GAP-50 · One form is registered twice — **open**
+### GAP-50 · One form is registered twice — **closed 6 December (5486f5c0)**
 
 Found 6 December adding the `room` form. A page procedure needs two registrations: `flow/desk_pages.py::SECTION_PROCEDURES` (the pour reserves a page by drawing a placeholder section) and `flow/desk_forms.py::PROCEDURES` (the book redraws that page in page space). The room's drawing is one function called by both, but a new form that forgets one prints nothing and states `desk.form_unknown`. One registry, with the section adapter derived from the procedure, would make a new form one function and one row.
 
-### GAP-51 · A room's reasons have no page — **open**
+### GAP-51 · A room's reasons have no page — **closed 6 December (8ee0ce3f)**
 
 `room.tier`, `room.ground`, `room.rows_cut` and `room.block_dropped` land on the plan with `page_n: 0`, so the colophon cannot say which sheet they belong to or print them next to the desk. The form's reasons need to ride the page they describe (as `page.composition` does).
 
 ### GAP-52 · Stale tests were red at HEAD — **closed in part**
 
 Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desks.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
+
+
+### GAP-53 · The picture pool is starved before taste: only body stills are offered — **open**
+
+Measured 6 December on the dev edition 0f4a8ede (probes `harness-local/probes/beat_diag.py`, `pool_diag.py`): the pool holds 262 items, 229 body picture blocks and 90 videos, yet the beat negotiation was offered 4 stills. `flow/beat/offer.py::edition_stills` offers only body image blocks of the ten stories the editor ordered; a video's picture is the payload's top-level `image`, so all 90 thumbnails are never offered. The room has the same blind spot: its picture ground can only come from what is offered. Fix direction: one offer of "every picture the material has" (body block, top-level image, best probed form), measured once, that beats, rooms and walls all read. Falsifier: a pool of videos alone offers its thumbnails.
+
+### GAP-54 · The print-density floor refuses the probed rendition — **open**
+
+`art.rendition.below_density` ×10 on the same plan: cells print the 480×360 `hqdefault` although ingest probed `maxresdefault` 1280×720 into the payload (`best_form`), and 1280×720 still fails a 1.4-density box (needs 1418×798), so the dramatic shape falls back (`form.next_best_shape_after_photo` ×5, `crop.gave_back`). The ask should size the box to the best probed rendition and state the density it reached, not fail the shape.
+
+### GAP-55 · Dramatic beats are rationed by constants — **open**
+
+`beat.json`: `leaf_cap: 1`, mosaic, step and `room_wash` off. Desks compose after the beat negotiation, so a watch desk's cinema material never meets the cinema forms. The pool, the cap and the order are one negotiation that should see desks' material (laws 1 and 2).
+
+### GAP-56 · Open art errors print instead of refusing — **open**
+
+Same plan: `ghost.absent` ×6, `ma.unplanned` ×4 (26-31 % unplanned air), `legible.below_floor` ×7 (type on art with no scrim, contrast 1.18-3.4 against 4.5). The critic names them; the composer does not act on them. A finding rated error should send the page back through the negotiation.
