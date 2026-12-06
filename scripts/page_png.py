@@ -101,6 +101,59 @@ def resolve_day(asked: str, roots: tuple[Path, ...] = ()) -> Day:
     raise SystemExit(f"page_png: {asked!r} names {len(hits)} days: {names}. Name one exactly.")
 
 
+def lend_pictures(day: Day, lends: list[str]) -> Day:
+    """A throwaway copy of `day` where each `TARGET=DONOR` item wears its donor's picture (GAP-64).
+
+    A form that wants a photograph cannot be seen on a night whose story has none. The loan copies
+    the donor's picture facts and payload image onto the target, in a temporary corpus, so the
+    engine reads a real, measured, warm-cached picture through its one path. The measured overlay
+    is copied under the new name; nothing in the corpus moves.
+    """
+    import shutil
+
+    import json as _json
+
+    path = day.corpus_dir / f"{day.name}.json"
+    bundle = _json.loads(path.read_text())
+    items = {one["item_id"]: one for one in bundle["items"]}
+    for lend in lends:
+        target, _, donor = lend.partition("=")
+        donor, _, from_day = donor.partition("@")
+        pool = items
+        if from_day:
+            pool = {
+                one["item_id"]: one
+                for one in _json.loads(
+                    resolve_day(from_day)
+                    .corpus_dir.joinpath(f"{resolve_day(from_day).name}.json")
+                    .read_text()
+                )["items"]
+            }
+        if target not in items or donor not in pool:
+            raise SystemExit(f"page_png: --lend {lend!r}: target and donor must be items")
+        for key in ("picture_url", "picture_px", "picture_blocks"):
+            items[target]["facts"][key] = pool[donor]["facts"].get(key)
+        for key in ("image", "body"):
+            if key in pool[donor]["payload"]:
+                items[target]["payload"][key] = pool[donor]["payload"][key]
+    name = f"{day.name}-lent"
+    corpus = Path(tempfile.mkdtemp(prefix="page-png-lent-"))
+    (corpus / f"{name}.json").write_text(_json.dumps(bundle))
+    measured = corpus / "measured"
+    measured.mkdir()
+    from compose_days import measured_overlay
+
+    # The loan wears the donor day's measurements when the day has none: a picture is measured by
+    # its address, so the donor's overlay is the one that knows this picture.
+    donors = [resolve_day(lend.partition("@")[2]) for lend in lends if "@" in lend]
+    overlay = measured_overlay(day.measured_dir, day.name)
+    if overlay is None and donors:
+        overlay = measured_overlay(donors[0].measured_dir, donors[0].name)
+    if overlay is not None:
+        shutil.copy(overlay, measured / f"{name}.json")
+    return Day(name, corpus, measured)
+
+
 def _measured_for(directory: Path) -> Path:
     """The measured overlay beside a corpus directory, when the corpus grew one."""
     beside = directory.parent / "measured"
@@ -252,6 +305,13 @@ def main(argv: list[str] | None = None) -> int:
             "page's own `section`, else its desk, is what matches"
         ),
     )
+    parser.add_argument(
+        "--lend",
+        action="append",
+        default=[],
+        metavar="TARGET=DONOR",
+        help="item ids (donor may be ID@DAY): the target wears the donor's picture in a throwaway copy",
+    )
     parser.add_argument("--frames", default="a4,phone", help="frames to draw (default a4,phone)")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="output directory")
     parser.add_argument(
@@ -268,6 +328,8 @@ def main(argv: list[str] | None = None) -> int:
 
     started = time.perf_counter()
     day = resolve_day(args.day)
+    if args.lend:
+        day = lend_pictures(day, args.lend)
     out = Path(args.out).expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
     engine = engine_key()

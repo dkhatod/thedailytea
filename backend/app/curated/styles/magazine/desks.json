@@ -140,8 +140,9 @@
       "photo": {
        "min_density": 1.2,
        "min_confidence": 0.5,
-       "light_share": 0.45,
-       "scrim_min": 0.55,
+       "light_share": 0.5,
+       "light_ink": "chalk",
+       "scrim_min": 0.45,
        "scrim_max": 0.9,
        "scrim_step": 0.05,
        "floor": 4.5

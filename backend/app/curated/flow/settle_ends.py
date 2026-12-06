@@ -276,5 +276,3 @@ def _fill_kept(
             return None
         earned.append(share)
     return min(earned) if earned else None
-
-

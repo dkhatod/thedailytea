@@ -231,8 +231,9 @@ class RoomTier(CuratedModel):
 class PhotoSpec(CuratedModel):
     """When a room's ground may be a photograph, and how it is treated (DK0554 M3).
 
-    A picture takes the sheet only when it passes every gate: measured, not refused, sharp
-    enough for the sheet (`min_density` pixels per printed pixel), a stated focus, and, after
+    A picture takes the sheet only when it passes every gate: not refused, wide enough for the
+    sheet (`min_density` pixels per printed pixel), a subject read with confidence when one was
+    read (no focus stated: the centre, and the reason says so), and, after
     the duotone and the scrim, every text keeping `floor` contrast. A night that passes none
     keeps the topic's word, and the plan says which gate refused.
     """
@@ -241,6 +242,8 @@ class PhotoSpec(CuratedModel):
     min_confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     #: The duotone: shadows are the stock, highlights are the stock stepped toward the accent.
     light_share: float = Field(default=0.45, ge=0.0, le=1.0)
+    #: Which of the Look's inks the highlights step toward: its accent, or its chalk (neutral).
+    light_ink: Literal["accent", "chalk"] = "accent"
     #: The scrim: the stock laid over the picture, raised in steps until the text passes.
     scrim_min: float = Field(default=0.55, ge=0.0, le=1.0)
     scrim_max: float = Field(default=0.9, ge=0.0, le=1.0)

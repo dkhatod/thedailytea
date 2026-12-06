@@ -678,8 +678,8 @@ def _photo(
     """The photograph that takes the whole sheet, when one passes every gate; else why not.
 
     Offers come from the one picture offer (`picture_offer`), the lead's first. A picture is
-    refused by the first gate it fails and the reason names it: `no_picture`, `unmeasured`,
-    `refused`, `too_small`, `no_focus`, `low_subject`, `contrast`. A photo is a duotone in the
+    refused by the first gate it fails and the reason names it: `no_picture`, `refused`,
+    `too_small`, `low_subject`, `contrast`. A photo is a duotone in the
     Look's own inks under a scrim raised in steps until the room's three text tones keep the
     floor against the brightest pixel the duotone can print: the contrast is proved, not hoped.
     """
@@ -704,7 +704,7 @@ def _photo(
         last = _gate(offer, photo, frame)
         if last:
             continue
-        light = mix(palette.stock, palette.accent, photo.light_share)
+        light = mix(palette.stock, getattr(palette, photo.light_ink), photo.light_share)
         scrim, worst = photo.scrim_min, 0.0
         while scrim <= photo.scrim_max + 1e-9:
             ground = mix(light, palette.stock, scrim)
@@ -719,7 +719,7 @@ def _photo(
             last = "contrast"
             continue
         facts = offer.facts
-        focus = facts.capacity.focus or (0.5, 0.5)
+        focus = facts.capacity.focus or (0.5, 0.4)
         width, height = frame.width_px, frame.height_px
         picture = Primitive(
             type="picture", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
@@ -742,7 +742,7 @@ def _photo(
             code="room.ground",
             params={
                 "ground": "photo", "item": offer.item_id, "source": offer.source,
-                "px_w": facts.capacity.px_w, "scrim": round(scrim, 2),
+                "px_w": facts.capacity.px_w, "focus": "stated" if facts.capacity.focus else "centre", "scrim": round(scrim, 2),
                 "contrast": round(worst, 2), "knob": "photo",
             },
         )  # fmt: skip
@@ -752,16 +752,12 @@ def _photo(
 def _gate(offer: PictureOffer, photo, frame: Frame) -> str:
     """The first gate an offered picture fails, or an empty string when it passes them all."""
     facts = offer.facts
-    if not facts.affordance.measured:
-        return "unmeasured"
     if facts.affordance.refusal is not None:
         return "refused"
     px_w = facts.capacity.px_w or 0
     if px_w < frame.width_px * photo.min_density:
         return "too_small"
     subject = facts.capacity.subject
-    if facts.capacity.focus is None and subject is None:
-        return "no_focus"
     if (
         subject is not None
         and subject.confidence is not None

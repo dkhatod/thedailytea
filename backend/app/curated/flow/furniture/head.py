@@ -223,7 +223,6 @@ def head_band(parts: list[Part]) -> int:
     return HEAD_BAND_PX
 
 
-
 RUNNING_HEAD_GROUP = "head:page"
 
 

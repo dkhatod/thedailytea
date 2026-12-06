@@ -237,7 +237,6 @@ def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
     return block, Reason(kind="layout", code="cover.picture_choice", params=params)
 
 
-
 def _opener_picture(
     plan: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> tuple[Picture | None, bool]:

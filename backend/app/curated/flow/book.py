@@ -603,7 +603,6 @@ def _edition(plan: EditorialPlan, style: Style) -> Edition:
 #: flattened every spread's dominance: 646 x 323 px against 646 x 303 px, wanted 1.8x).
 
 
-
 def _with_colophon(
     style: Style,
     plan: EditorialPlan,

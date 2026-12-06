@@ -94,7 +94,6 @@ def _over_patience(plan: EditorialPlan, style: Style, bodies: Mapping[str, Any])
     )
 
 
-
 def _last_body_page(paper: PagePlan, item_id: str) -> Any:
     """The last page that prints one cut's body."""
     found = None

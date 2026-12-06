@@ -663,6 +663,3 @@ def _first_row(units: Sequence[_Unit]) -> int:
         if not unit.starts:
             return unit.height()
     return 0
-
-
-
