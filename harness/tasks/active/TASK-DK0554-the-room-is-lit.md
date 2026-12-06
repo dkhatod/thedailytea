@@ -315,3 +315,141 @@ knob `rows_stock: false` (`ground.py` keeps a form page on its Look and gives th
 `room-wire-2026-12-02` a4 and phone at 100 %: the room reads, the ledger is daylight. Judged against the bar: the ledger
 page is plain (4 rows, two thirds empty, no desk head) and the ground word sits arbitrarily on phone. Open:
 `test_a_cut_is_recorded_as_numbers_not_the_words` is red at cc6e8761 too (before this slice).
+
+## Spec: the room, finished (owner asked for the full plan, 6 December)
+
+This is the guide for the rest of DK0554 and the foundations it forces. Each milestone has an idea, the engine change,
+the data row (laws 2, 3), its falsifier written first (it fails before the work), its reasons (law 4) and the eye test.
+Owner decisions bind it: the bar is Bloomberg Businessweek and NYT Magazine at 100 %; the ground is the topic's word,
+and a photo only when its measured subject and contrast pass; the proof is a before-after on the same nights (2 Dec
+busy, a quiet night, A4 and phone); motion waits for a later pass; no hobby kits (the room is general).
+
+### The idea
+
+A room is one sheet that says how much the world cared about one thing tonight. The headline is the hero. The count is a
+gauge of ticks, one per newsroom. Everything that follows is a *ledger* of the same night: the same ticks, the same
+ranking, the same gold, on the paper's daylight. The reader turns one page and goes from the room to its books. Every
+block draws at any width and negotiates its place by measured fit. A quiet night prints a quiet room, not a small busy one.
+
+References for the eye: Businessweek's one-idea cover pages (a number or word at poster scale, the rest in a hairline
+grid), NYT Magazine's data pages (a ranked list as the design, no chart junk), a stock-exchange board (ticks as the
+unit), a printer's index (daylight ledger: rule, figure, name). The turn: the ledger is not "more rows", it is the room
+read closely.
+
+### M1 · The ledger is a form (`ledger`, GAP-57)
+
+Today the ledger is the desk's generic rows: plain, headless, two thirds empty (p17 on 2 Dec A4).
+
+- **Change:** a `ledger` page form in `flow/ledger.py`, registered once in `desk_forms.PROCEDURES` (GAP-50 closed, so a
+  row, not a second registration). It reuses the room's row drawer (`room._rows`, `_row_height`) by moving those to a
+  small shared module `flow/ranked_rows.py` (one responsibility: draw a ranked row at a width; the room and the ledger
+  are its two consumers). The ledger prints the stories the room had no room for, on paper ink, with the tick gauge in the
+  accent, a head that continues the room's ("World, the rest of the night"), and the type one size larger than the room's
+  rows because the page is quieter. When the stories do not fill the sheet, the ledger sets fewer rows larger (tier by
+  measured fill), and adds the dated axis when the room had none.
+- **Data:** `LedgerSpec` in `contracts/desk_records.py` (type rows, tick geometry, `min_fill`, `ink: "paper"|"look"`), a
+  `page.ledger` composition on the world desk after `page.room`, and words `room.ledger.*` in `words.json`. `rows_stock`
+  stays the knob for the ground; it is read by the form, not by `ground.py`'s special case (remove `_is_form_page`).
+- **Falsifiers (first, red):** (a) after the room the next page is a `ledger` form page with `stock` false; (b) its fill
+  is at least `min_fill` or it states why not (`ledger.underfill` with the fill); (c) every story the room cut prints on
+  the ledger, once; (d) second consumer: another desk prints a ledger by data only; (e) knob: `ink: "look"` prints it
+  dark.
+- **Reasons:** `ledger.tier`, `ledger.rows` (printed and left), `ledger.axis`. Words in the colophon by page.
+- **Eye test:** p17 on A4 and p30 on phone have a head, a gauge, rows sized to the page, no dead two thirds. Beside
+  Businessweek's index page.
+
+### M2 · The ground word is placed by measure (GAP-58)
+
+- **Problem:** `room._ground` sets the topic's word at a fixed place. On A4 it hides behind rows; on phone it crosses the
+  subhead.
+- **Change:** the form measures the free rectangles after the blocks are placed (the same measure the negotiation uses),
+  and sets the word in the largest free band: huge at the sheet's foot (clipped by the margin on purpose, like a printer's
+  folio), or behind the headline when no band is free. It never lies under a row's text. The choice is a reason
+  (`room.ground` params `{band, size_px}`), and the knobs are style rows: `ground_opacity`, `ground_anchor`
+  (`free`|`foot`|`head`).
+- **Falsifier:** on a quiet night and on phone, no ground glyph box intersects any text box; the reason names the band.
+- **Eye test:** the word reads as architecture, not as debris.
+
+### M3 · The photo ground, by measured fit (GAP-43 + GAP-53)
+
+The ground is the word by default. A photograph takes the ground only when the material offers one that passes.
+
+1. **One offer of every picture the material has (GAP-53).** `flow/picture_offer.py`: for an item, return its body stills,
+   its top-level `image` and its best probed rendition (`best_form`), each as `{item, url, w, h, measured}`. Beats
+   (`beat/offer.py::edition_stills`), the room and walls read this one function. Falsifier: a pool of three videos with
+   no body offers three thumbnails; today it offers none.
+2. **A measured subject (GAP-43).** A picture states `subject: {cx, cy, w, h, confidence}` and `luma: {mean, p5, p95}` at
+   ingest or compose (a small saliency pass on the already-fetched bytes; no network in the engine). Stored on the facts, so
+   it is a fact, not a guess.
+3. **The negotiation.** The room offers `ground: photo | word | none`. `photo` is offered only if (a) the lead cluster has
+   an offered picture of at least `min_px` after the print-density floor for the sheet; (b) `subject.confidence` at or above
+   `min_confidence`; (c) after a duotone in the look's two inks, every text on it keeps contrast at least 4.5 (the same
+   audit the mock passed: all text at least 4.5:1). Otherwise it states why not (`room.ground` `{ground: "word", why:
+   "no_picture" | "low_subject" | "contrast" | "density"}`).
+4. **The look:** the picture is cropped by the subject box into the sheet's ratio, duotoned from `showroom` inks, set under
+   a scrim measured to pass contrast, with grain from the style (`ground_grain`). All numbers are `RoomSpec.photo` rows.
+- **Falsifiers:** (a) a night with a passing picture prints `ground: photo` and every text passes 4.5; (b) lower the
+  contrast knob and it falls back to the word with the reason; (c) a night with only 480x360 thumbnails falls back with
+  `density`; (d) the crop keeps the subject box inside the visible window.
+- **Risk:** the density floor (GAP-54) refuses many real thumbnails. The photo ground uses the best probed rendition; if
+  `best_form` states 1280x720 and the floor is 1.4 density on A4, the room states `density` rather than lowering the floor.
+  Lowering the floor is a separate owner decision.
+- **Eye test:** a night with a real photograph reads like a Businessweek cover; a night without reads like a poster of
+  type. Neither looks like a fallback.
+
+### M4 · Colophon and the paper explain themselves
+
+Done: page layout reasons print where words exist. Add: words for `room.ground` variants (photo and why-not), `ledger.*`,
+and `room.rows_cut`. The colophon's one row per page states the ground, the tier, and the cut in one ruled line. Falsifier:
+the colophon row for each page changes when the knob changes the ground.
+
+### M5 · The room negotiates with material (law 1) and quiet nights
+
+Prove the engine's claim on three nights, not one: a busy night (2 Dec, lead breadth 14), a mid night and a quiet night
+(three stories, small breadth), and an empty-ish night (one story). Each must print a different form, not a smaller
+copy: busy = headline + gauge + 6 ranked rows + axis; mid = headline + 4 rows with meta; quiet = headline + summary and
+the stories as a sentence-length list; one story = a poster. The tiers are rows. Falsifier: the four nights print
+four different `room.tier` or `room.form` reasons, and no block is cropped by the margin.
+
+### M6 · The foundations the picture work exposed (GAP-53..56)
+
+Only what the room forces is built in this task: GAP-53 (the offer) and the density statement. GAP-54 (size the box to
+the best probed rendition), GAP-55 (beats and desks in one negotiation) and GAP-56 (open art errors send the page back)
+are logged with their falsifiers and wait for the owner's go: each changes what the whole paper prints.
+
+### M7 · Judge and prove
+
+1. `make` targets by touch: room, desk forms, colophon, anime route, plate indices tests, then the two-day digest on the
+   real nightlies (page and item counts must equal `cc6e8761` except the world desk), one run, with a timeout.
+2. Before-after sheet: `scripts/page_png.py` on the same nights at `cc6e8761` (before) and HEAD (after), A4 and phone, saved in
+   `harness-local/agent-workflow/evidence/room-slice2/` with a side-by-side.
+3. Self-review loop with no round limit: look at each sheet at 100 %, write what a Businessweek art director would cut or
+   redo, fix, re-render. Stop when the list is empty or at a blocker.
+4. Persona check (owner asked): a reader with three minutes, a reader who follows the topic, a reader on a phone in bright
+   light (contrast), and a reduced-motion reader. Each looks at the same sheet; write one line per persona.
+5. Gate: `harness task update DK0554 --status READY_FOR_REVIEW` (docs and engine; `--full` only if the frontend changes).
+
+### Order, and why
+
+M1 (the plain page is the loudest defect) -> M2 (cheap, same files) -> M3 (the big one, needs GAP-53 first inside it) ->
+M4 (words follow the reasons) -> M5 (prove on four nights) -> M7. M6 is inside M3. Each milestone commits alone with its
+falsifier and its eye test written in the commit message.
+
+### Gaps to record as we go (law 5)
+
+- GAP-57 · A ledger is the room read closely, and it is not a form yet.
+- GAP-58 · A ground glyph is placed by a constant, not by the free space.
+- GAP-59 · A picture has luma and subject as guesses; none are stored facts (completes GAP-43).
+- Any defect seen twice during M1-M5 gets its ADR line before a third fix.
+
+### Not in this task
+
+Hobby kits, motion (the load moment), cluster rooms, "since Tuesday" (needs stored plans), lowering the density floor,
+the beat rationing and critic-driven refusal (GAP-54..56), per-topic palettes (owner decided against, 5 December).
+
+### Open questions for the owner (each with my pick; I continue on the pick)
+
+1. Ledger head: "World, the rest of the night" or the plain desk name? Pick: the sentence, from words.
+2. Photo ground on a day with a good photo but a weak subject measure: use the word, or centre crop? Pick: the word, and say why.
+3. Is a new ADR needed for `ledger` and the picture offer (touches the `docs/extension-seams.md` seam list)? Pick: yes, one ADR
+   for "a room has a ground, a ledger and an offer" before M3.

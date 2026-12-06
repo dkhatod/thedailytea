@@ -606,3 +606,16 @@ Measured 6 December on the dev edition 0f4a8ede (probes `harness-local/probes/be
 ### GAP-56 · Open art errors print instead of refusing — **open**
 
 Same plan: `ghost.absent` ×6, `ma.unplanned` ×4 (26-31 % unplanned air), `legible.below_floor` ×7 (type on art with no scrim, contrast 1.18-3.4 against 4.5). The critic names them; the composer does not act on them. A finding rated error should send the page back through the negotiation.
+
+
+### GAP-57 · A ledger is the room read closely, and it is not a form yet — **open**
+
+After the room the stories it cut print as the desk's generic rows (`rows_stock: false` only turns the ground to daylight). On 2 Dec A4 p17 holds four rows over two thirds of empty sheet, with no gauge and no continuing head. Direction: a `ledger` page form that shares the room's ranked-row drawer (one module, two consumers) and negotiates its row size by measured fill. Spec: DK0554, M1.
+
+### GAP-58 · A ground glyph is placed by a constant — **open**
+
+`room._ground` sets the topic's word at a fixed place: behind the rows on A4, across the subhead on phone. It should measure the free rectangles after the blocks are placed and choose a band, stating it. Spec: DK0554, M2.
+
+### GAP-59 · A picture's subject and luma are not stored facts — **open**
+
+Completes GAP-43: the room cannot offer a photograph as its ground until a still states `subject {cx, cy, w, h, confidence}` and `luma {mean, p5, p95}` as facts measured on bytes already fetched. Spec: DK0554, M3.
