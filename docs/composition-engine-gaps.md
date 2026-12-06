@@ -680,3 +680,7 @@ Seen 6 December on the phone frame of the world room (`room-wire-2026-12-02`, 14
 
 `room._monument` sets the numeral's ink at 0.14 to 0.85 of its box (`_DIGIT_TOP/_DIGIT_BOTTOM`), measured by eye on one render; the capitals' box (`_INK_TOP/_INK_BOTTOM`) is another guess. The font's own glyph bounds should give both, once, so a numeral and its ticks align by measure on any face a designer picks. Defect seen twice (the ground word at y < 0, the kicker colliding with the numeral): this is the record before a third fix.
 
+
+### GAP-71 · The desk paper's news desk prints half its items; the every-item-once test is red — **open**
+
+Seen 6 December. `fullstory-2026-11-16-desks`, a4: the plan's news desk holds 39 items and the paper prints 19; the critic's `once.missing` names the other 20 (`once.foreign` 0). The same count (39, 19, 20) appears at `cc6e8761~1`, before the room form, so DK0554 did not cause it. `test_a_captured_days_desks_print_in_order_and_every_item_once` (a4, phone) has been red since. Not a critic artefact: the first missing item sits on no page. The desk editor and the news-desk form (`editor/desk_plan.py`, `flow/desks`) own it. Open question: should the desk paper's More rundown take the items its sitting cuts?
