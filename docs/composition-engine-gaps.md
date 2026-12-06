@@ -546,10 +546,14 @@ Found 5 December while mocking the followed topic's room (`harness-local/agent-w
 
 "Since Friday" and a thread of linked stories need the previous editions' stored plans: ids, cluster titles and outlets. The composer reads none of them. Derivation (shared entities and title words) belongs in one place, stated as a reason, with the match threshold a style row.
 
-### GAP-42 · A cluster's member headlines do not reach the page plan — **open (unverified)**
+### GAP-42 · A Google News story has no per-outlet headlines — **closed (answered)**
 
-The collation form prints each outlet's own headline, with the words all outlets used set in gold. `facts.coverage.outlets` carries the count and names; whether member titles survive to `Section` is not confirmed.
+Checked 5 December on `room-wire-2026-12-02.json`: a story carries one title, the origin URL, a summary, `coverage.outlets` (names) and `coverage.position`. No headline per outlet, so a collation block cannot print from the wire. The wire room instead shows breadth (a mark per outlet), who is covering, when it broke and what is also moving. Collation stays a block for sources that do carry several titles.
 
 ### GAP-43 · A picture has no measured subject, so a room cannot crop or mask it by fit — **open**
 
 Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-through-beams, picture-through-the-word and the hung picture each need to know where the subject sits in the still: a centre crop of the same photo showed sky and one wheel inside the letters of "F1". The engine stores `shot_fit` for rectangles only. A subject box per still (measured once, stored with the picture) would let a ground negotiate by fit and fall back to the word ground, with the reason in the colophon.
+
+### GAP-44 · A room is built from blocks that exist only in a prototype — **open**
+
+`harness-local/agent-workflow/studies/room-light/room-engine.js` holds the shape the engine needs: a block (`data -> drawing`, width-agnostic), a kit row (palette, ground, one unit mark, instrument skins, variants), a negotiation that measures each block and drops what does not fit with a `{kind, code, params}` reason, and a contrast audit. None of it is in `backend/app/curated`. Carry forward: the block registry, kit rows with palette variants, measured packing, and the audit as a test.
