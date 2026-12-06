@@ -153,3 +153,18 @@ def test_a_forms_reasons_ride_its_page() -> None:
     assert {"room.tier", "room.ground"} <= codes
     # Stated once: the page has them, the edition's loose findings do not repeat them.
     assert not {"room.tier", "room.ground"} & {one.code for one in paper.findings}
+
+
+def test_the_colophon_states_the_room_s_reasons_by_page() -> None:
+    """The colophon names the sheet and why: a row per layout reason the style has words for."""
+    from app.curated.flow.colophon_facts import _accents, accents_of
+
+    style = load_style()
+    paper = _paper(style, [8, 5, 3, 2, 1])
+    page = _room_pages(paper)[0]
+    rows = _accents(style, accents_of(paper.pages))
+    mine = [row for row in rows if row.label == f"p{page.n}"]
+    assert any("night" in row.value for row in mine), rows
+    assert any("is the ground" in row.value for row in mine), rows
+    # A layout reason with no words (the wall's) prints no row: words are the only gate.
+    assert not any("room.rows_cut" in row.value for row in rows)

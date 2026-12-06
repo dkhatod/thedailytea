@@ -259,9 +259,16 @@ def inks_of(
 
 
 def accents_of(pages: Sequence[Any]) -> tuple[tuple[int, Reason], ...]:
-    """Every page's accent reason, with its page number: the colophon's one list (D132)."""
+    """Every page's accent or layout reason, with its page number: the colophon's one list.
+
+    The colophon prints a layout reason only where the style has words for it
+    (`colophon.page.<code>`), so a form's reason joins the page by adding words (GAP-51).
+    """
     return tuple(
-        (page.n, reason) for page in pages for reason in page.reasons if reason.kind == "accent"
+        (page.n, reason)
+        for page in pages
+        for reason in page.reasons
+        if reason.kind in ("accent", "layout")
     )
 
 
@@ -432,6 +439,11 @@ def _accents(
     label = style.labels
     rows: list[ColophonRow] = []
     for page_n, reason in accents:
+        if reason.kind == "layout":
+            words = label.get(f"colophon.page.{reason.code}")
+            if words:
+                rows.append(ColophonRow(label=f"p{page_n}", value=words.format_map(reason.params)))
+            continue
         word, how = accent_words(reason)
         if not word:
             continue

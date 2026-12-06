@@ -112,6 +112,8 @@
   "colophon.ink.house": "the house ink, on every page: no picture cleared the colour floor",
   "colophon.accent.silent": "{n} pages looked and kept the house ink: their own pictures measured under the {floor} colour floor, the loudest at {best}.",
   "colophon.colours": "Every page's colour",
+  "colophon.page.room.tier": "a {tier} night: the lead story's breadth is {lead_weight}",
+  "colophon.page.room.ground": "the topic's word, {word}, is the ground",
   "colophon.accent.from_pictures": "the article's own pictures",
   "colophon.accent.named_by_text": "named in the text",
   "colophon.owners": "Who decided what",
