@@ -67,7 +67,7 @@ def facts_title(item_id: str) -> str:
     return _story(int(item_id[1:]), 1).title
 
 
-def _paper(style, breadths, *, topic: str = "world", desk: str = "world"):
+def _paper(style, breadths, *, topic: str = "world", desk: str = "world", frame_id: str = "a4"):
     pool = [_story(n, b, topic=topic) for n, b in enumerate(breadths)]
     lead = facts("lead", minutes=8, words=1600, source="src1", title="The pier reopens")
     plan = edit(
@@ -75,7 +75,9 @@ def _paper(style, breadths, *, topic: str = "world", desk: str = "world"):
         style=style,
     )
     facts_by_id = {one.item_id: one for one in (lead, *pool)}
-    return book.compose(style=style, plan=plan, facts=facts_by_id, cuts=cuts_for(style))
+    return book.compose(
+        style=style, plan=plan, facts=facts_by_id, cuts=cuts_for(style), frame_id=frame_id
+    )
 
 
 def _room_pages(paper, desk: str = "world"):
@@ -626,3 +628,17 @@ def test_the_default_monument_stands_beside_and_states_it() -> None:
     page = _room_pages(_paper(load_style(), [8, 5, 3, 2, 1]))[0]
     monument = next(r for r in page.reasons if r.code == "room.monument")
     assert monument.params["arrangement"] == "beside"
+
+
+def test_a_room_page_on_the_phone_keeps_its_ink_above_the_content_foot() -> None:
+    """The ground word's box ends at the capitals' foot and "+ N more" never drops below the
+    content foot (seen 6 December: 22 px and 7 px past it on the phone)."""
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "phone")
+    foot = frame.height_px - frame.margin_bottom_px
+    paper = _paper(style, [14, 11, 9, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1], frame_id="phone")
+    for page in _room_pages(paper) + [_ledger_page(paper)]:
+        for one in page.primitives:
+            if one.role in ("folio", "credit") or one.type == "picture":
+                continue
+            assert one.y_px + one.h_px <= foot, (page.n, one.role, one.group_id)

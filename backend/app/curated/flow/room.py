@@ -13,6 +13,7 @@ prints small (one tick per newsroom), and the outlets' names are a footnote.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -139,7 +140,7 @@ def room(
                 "label",
                 (style.labels.get("room.more", "+ {n} more").format(n=len(left))),
                 x=x0,
-                y=y + 9,
+                y=min(y + 9, h - int(label_size) - 4),  # never below the content foot
                 w=w,
                 h=int(label_size) + 4,
                 size=label_size,
@@ -260,7 +261,7 @@ def _ground(
             x_px=x0,
             y_px=int(y),
             w_px=w,
-            h_px=int(size),
+            h_px=math.ceil(size * _INK_BOTTOM),  # the box ends at the capitals' foot: no descenders
             cut=cut,
             size_px=size,
             line_px=int(size),
