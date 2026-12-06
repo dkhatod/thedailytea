@@ -87,6 +87,12 @@ class MoreEntries:
             out.setdefault(entry.desk_id, []).append(entry)
         return {desk_id: tuple(rows) for desk_id, rows in out.items()}
 
+    def continuations(self, ids: Sequence[str]) -> list[Reason]:
+        """The `article.cut` reasons of the given rows: a continuation says so on its own page."""
+        return [
+            e.reason for e in self.entries if e.reason.code == "article.cut" and e.item_id in ids
+        ]
+
     def for_desk(self, desk_id: str) -> int:
         """How many rows the back prints for one desk: what its front's "+N more" counts."""
         return sum(1 for entry in self.entries if entry.desk_id == desk_id)

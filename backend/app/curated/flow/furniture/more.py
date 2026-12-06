@@ -612,21 +612,15 @@ def _page(
     primitives, deepest = written(parts, frame, owners=owners)
     # One row prints several parts; the page names the item once, in reading order.
     ids = list(dict.fromkeys(one for one in (p.item_id for p in primitives) if one))
-    bottom = frame.height_px - frame.margin_bottom_px
     return Page(
         n=n,
         role="body",
         section="more",
         stock=False,
-        slack_px=max(bottom - END_FOOT_AIR_PX - deepest, 0),
+        slack_px=max(frame.height_px - frame.margin_bottom_px - END_FOOT_AIR_PX - deepest, 0),
         primitives=primitives,
         fit=[FitCode(step=5, code="fit.more_last_page", params={"rows": len(ids)})],
-        # A continuation row says so on its own page: the critic and the colophon read it there.
-        reasons=[
-            entry.reason
-            for entry in entries.entries
-            if entry.reason.code == "article.cut" and entry.item_id in ids
-        ],
+        reasons=entries.continuations(ids),
         rids=ids,
         refs=dict.fromkeys(ids, n),
     )
