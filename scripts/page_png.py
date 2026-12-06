@@ -109,9 +109,8 @@ def lend_pictures(day: Day, lends: list[str]) -> Day:
     engine reads a real, measured, warm-cached picture through its one path. The measured overlay
     is copied under the new name; nothing in the corpus moves.
     """
-    import shutil
-
     import json as _json
+    import shutil
 
     path = day.corpus_dir / f"{day.name}.json"
     bundle = _json.loads(path.read_text())
@@ -310,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="TARGET=DONOR",
-        help="item ids (donor may be ID@DAY): the target wears the donor's picture in a throwaway copy",
+        help="item ids (donor ID@DAY): the target wears the donor's picture, in a throwaway copy",
     )
     parser.add_argument("--frames", default="a4,phone", help="frames to draw (default a4,phone)")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="output directory")
