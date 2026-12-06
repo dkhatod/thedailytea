@@ -60,7 +60,11 @@ def _texts(composed) -> list[str]:
 
 
 def _pool():
-    return [facts("short", minutes=4), facts("long", minutes=15), facts("video", kind="video")]
+    return [
+        facts("short", minutes=4),
+        facts("long", minutes=15),
+        facts("video", kind="video", picture=True),
+    ]
 
 
 def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> None:
@@ -76,9 +80,19 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
         for primitive in page.primitives
         if (group := primitive.group_id or "").startswith("desk:")
     }
-    assert openers == {desk.desk_id for desk in plan.desks if desk.item_ids}
+    # A desk that prints a page composition (feature, wall, room) wears that form's letterhead,
+    # not a desk opener (`flow/desk_forms.py`), so its page states no `desk:` group.
+    formed = {
+        page.desk
+        for page in composed.pages
+        if any(
+            (primitive.group_id or "").startswith(("feature:", "wall:", "room:", "plate:"))
+            for primitive in page.primitives
+        )
+    }
+    assert openers == {desk.desk_id for desk in plan.desks if desk.item_ids} - formed
     for desk in plan.desks:
-        if not desk.item_ids:
+        if not desk.item_ids or desk.desk_id in formed:
             continue
         page = next(
             page
@@ -269,10 +283,11 @@ def test_a_desk_paper_does_not_print_more_than_its_sitting(
     assert not failures, failures
 
 
-def test_a_desk_prints_one_tail_line_and_the_end_panel_names_the_rest() -> None:
+def test_a_desk_prints_no_tail_line_and_the_end_panel_names_the_rest() -> None:
     """The owner's 17 November look (`shots3/r3-7.png`): six `YouTube X …, 15 more` rows led a
-    page and six `source …, N more` rows filled 330 px of a spread. A desk's tail is one line:
-    its largest. The end panel still prints every source, so nothing is lost from the paper."""
+    page and six `source …, N more` rows filled 330 px of a spread. The owner then ruled (1 Dec)
+    that a desk page prints its own items only: `more()` states no tail, and the end panel still
+    prints every source, so nothing is lost from the paper."""
     pool = _pool()
     plan = _desk_plan(*pool)
     desk = next(one for one in plan.desks if one.item_ids)
@@ -300,16 +315,14 @@ def test_a_desk_prints_one_tail_line_and_the_end_panel_names_the_rest() -> None:
     plan = plan.model_copy(update={"rundown_more": entries})
     by_id = {item.item_id: item for item in [*pool, *extra]}
     tail = more(STYLE, plan, desk, by_id, width=520, cuts=CUTS)
-    assert len(tail) == 1, f"a desk prints one tail line, not {len(tail)}"
-    printed = " ".join(line.text for part in tail[0].parts for line in part.lines)
-    assert "15 more" in printed and "Source 0" in printed, printed
+    assert tail == [], "a desk page prints its own items only; the end panel names the sources"
 
 
 def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
     """One `source, N more` row is not a page: the live day's a4 p11 stood at fill 0.09.
 
-    A composed desk cannot take the line on its measured pages, so the line is not printed:
-    the end panel names every source, and the edition states the choice.
+    A desk prints no tail line at all (`flow/desks.py::more`), so no page can stand on one: the
+    end panel names every source.
     """
     pool = _pool()
     plan = _desk_plan(*pool)
@@ -338,4 +351,3 @@ def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
         texts = texts_of(page)
         tail = [text for text in texts if text.endswith("more")]
         assert not (tail and len(texts) == 1), f"page {page.n} prints the tail alone"
-    assert "layout.rundown_more_dropped" in [finding.code for finding in composed.findings]

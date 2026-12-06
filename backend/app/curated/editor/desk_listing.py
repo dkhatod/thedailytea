@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta
 from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import RundownGroup
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.form_route import stated_instant
+from app.curated.contracts.form_route import resolve_fact, stated_instant
 from app.curated.contracts.style import Style
 
 from .types import Edition
@@ -58,6 +58,13 @@ def listing_rows(
         if desk not in desk_ids:
             continue
         spec: FormatSpec | None = style.formats.get(fmt)
+        if spec is not None and spec.prints_all:
+            claimed = [item for item in pool if membership.get(item.item_id) == desk]
+            if spec.rank_by is not None:
+                claimed.sort(key=lambda item: _rank(spec.rank_by or "", item), reverse=True)
+            if claimed:
+                printed[desk] = [item.item_id for item in claimed]
+            continue
         if spec is None or spec.listing_days is None or spec.group_by is None:
             continue
         first, after = _listing_window(edition.date, spec.listing_days)
@@ -89,6 +96,12 @@ def listing_rows(
             if len(inside) < len(timed):
                 offered[desk] = [item_id for moment, item_id in timed if moment.date() >= after]
     return printed, offered
+
+
+def _rank(path: str, item: ItemFacts) -> float:
+    """The number a desk ranks one claimed item by; an item that states none ranks last."""
+    value = resolve_fact(path, [item], ())
+    return float(value) if isinstance(value, int | float) else float("-inf")
 
 
 def _states_no_clock(moment: datetime) -> bool:

@@ -56,6 +56,17 @@
    "module_block": "second-module",
    "module_block_narrow": "second-module-narrow"
   },
+  "wire": {
+   "row_block": "brief-row",
+   "group_block": null,
+   "detail_key": "desk.detail.items",
+   "costs_minutes": false,
+   "rows_across": 1,
+   "printed_minutes": false,
+   "list_form": "rows",
+   "prints_all": true,
+   "rank_by": "facts.coverage.count"
+  },
   "digest": {
    "row_block": "digest-row",
    "group_block": "rundown-group",
@@ -100,7 +111,7 @@
   {
    "id": "world",
    "name": "World",
-   "format": "briefing",
+   "format": "wire",
    "position": 2,
    "claim": [
     {
@@ -115,7 +126,42 @@
    "page_cap": 2,
    "hidden": false,
    "priority": 30,
-   "parent": "news"
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ]
   },
   {
    "id": "local",

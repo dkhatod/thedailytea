@@ -36,6 +36,7 @@ from app.curated.contracts.desk_records import (
     DeskRecord,
     FeatureSpec,
     PlateSpec,
+    RoomSpec,
     WallSpec,
 )
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
@@ -85,11 +86,13 @@ class Slot:
     count: int
     name: str
     form: str
-    spec: FeatureSpec | WallSpec | PlateSpec
+    spec: FeatureSpec | WallSpec | PlateSpec | RoomSpec
     finding: Reason | None = None
 
 
-def stated_forms(record: DeskRecord) -> list[tuple[str, FeatureSpec | WallSpec | PlateSpec]]:
+def stated_forms(
+    record: DeskRecord,
+) -> list[tuple[str, FeatureSpec | WallSpec | PlateSpec | RoomSpec]]:
     """The drawing rows a desk states, in the row's own order: one per candidate composition.
 
     A style written before `compositions` existed states `feature` / `wall`, and
@@ -97,7 +100,7 @@ def stated_forms(record: DeskRecord) -> list[tuple[str, FeatureSpec | WallSpec |
     one place a caller asks "does this desk state a page of its own", so a new procedure joins
     `PROCEDURES` and nothing else changes.
     """
-    out: list[tuple[str, FeatureSpec | WallSpec | PlateSpec]] = []
+    out: list[tuple[str, FeatureSpec | WallSpec | PlateSpec | RoomSpec]] = []
     for one in candidates(record):
         spec = one.spec()
         if spec is not None:
@@ -417,12 +420,41 @@ def _plate_page(
     return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
 
 
+def _room_page(
+    slot: Slot,
+    *,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame: Frame,
+    cuts: Mapping[str, object],
+    plate: _PlateAsk,
+) -> Drawn:
+    """The desk's page as a room: the headline leads, breadth is a counted gauge (DK0554)."""
+    from .room import room as draw_room
+
+    if not isinstance(slot.spec, RoomSpec):
+        return Drawn([], [])
+    drawn = draw_room(
+        style,
+        facts,
+        desk.item_ids,
+        box=content_box(frame),
+        spec=slot.spec,
+        frame=frame,
+        topic=desk.name,
+        desk_id=desk.desk_id,
+    )
+    return Drawn(drawn.primitives, list(drawn.reasons))
+
+
 #: How a composition's page is drawn, by the row's `form`. One row per procedure: a new
 #: composition of an existing procedure is data; a new procedure is one function and one row.
 PROCEDURES: dict[str, Callable[..., Drawn]] = {
     "feature": _feature_page,
     "wall": _wall_page,
     "plate": _plate_page,
+    "room": _room_page,
 }
 
 

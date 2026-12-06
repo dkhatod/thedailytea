@@ -73,6 +73,12 @@ class FormatSpec(CuratedModel):
     #: the pour prints whole days of them into the room the last page leaves (ADR-0121: the
     #: material offers, the layout asks). Absent, the window is the whole listing.
     listing_reach_days: int | None = Field(default=None, ge=1)
+    #: Whether the desk prints every item it claims, as rows, in the order `rank_by` states (a
+    #: typed fact, larger first). A wire's story is a headline and its outlets: it earns no
+    #: reading minutes, so the rundown cap that keeps 24 rows for the whole paper by reading
+    #: weight would send all of it to More. The page asks how many it can hold.
+    prints_all: bool = False
+    rank_by: str | None = None
     #: Where the desk's row ids land in the plan: its briefs (a briefing) or its rows. The
     #: form states it, so a desk's name never chooses which list its items are read from.
     list_form: Literal["briefs", "rows"] = "rows"
@@ -202,6 +208,70 @@ class PlateSpec(CuratedModel):
     item_index: int = Field(default=0, ge=0)
 
 
+class RoomTier(CuratedModel):
+    """One scale of a room: how large its words set when the lead is this broad (ADR-0121).
+
+    A quiet night and a busy night are different forms, not one form with fewer rows: a lead two
+    newsrooms filed sets its headline huge and prints a summary under every row, a lead fourteen
+    filed sets it smaller and lists thirteen more. The tier is chosen by the lead's weight, and
+    the plan states it (`room.tier`) with the knob that chose it.
+    """
+
+    name: str = Field(pattern=CODE)
+    #: The lead's weight at which this tier begins (inclusive). The last tier states 0.
+    min_weight: int = Field(ge=0)
+    #: Type rows (token names, never a face in code): the lead's headline and each row's title.
+    headline_type: str = Field(min_length=1)
+    row_type: str = Field(min_length=1)
+    #: Whether a row prints its summary and its outlets line. A busy night has no room for them.
+    row_summary: bool = False
+    row_meta: bool = False
+
+
+class RoomSpec(CuratedModel):
+    """A followed topic as a room: a headline, a counted gauge, ranked rows and a dated axis.
+
+    One procedure draws every room (`flow/room.py`); a desk states which fact ranks its stories,
+    the tiers a night's breadth can take, the type rows its words set in, and the ground its
+    sheet stands on. Breadth ranks and sizes the tier; it never headlines (a fact that ranks is
+    not a fact that headlines), so the gauge and the outlets line are small by design.
+    """
+
+    #: The typed fact that ranks the stories and picks the tier (larger first): a count.
+    weight: str = Field(default="facts.coverage.count", min_length=1)
+    #: The tiers, widest first. The last states `min_weight` 0, so every night has one.
+    tiers: tuple[RoomTier, ...] = Field(min_length=1)
+    #: Type rows for the running head, the small labels, the summary and the outlets line.
+    head_type: str = "room-head"
+    label_type: str = "room-label"
+    summary_type: str = "room-summary"
+    meta_type: str = "room-meta"
+    ground_type: str = "room-ground"
+    #: The gauge: one tick per newsroom, its width, the air between two, and its height.
+    tick_px: int = Field(default=3, ge=1, le=12)
+    tick_gap_px: int = Field(default=4, ge=1, le=12)
+    gauge_px: int = Field(default=20, ge=6, le=48)
+    #: The rows: how many a room keeps at least before it gives anything else up.
+    min_rows: int = Field(default=3, ge=1)
+    #: The dated axis: whether the room asks for one, how few stories justify it and its height.
+    axis: bool = True
+    axis_min_items: int = Field(default=3, ge=2)
+    axis_px: int = Field(default=84, ge=40, le=200)
+    #: The ground: the topic's word set across the sheet, faint. `none` leaves the stock bare.
+    ground: Literal["word", "none"] = "word"
+    ground_opacity: float = Field(default=0.05, ge=0.0, le=0.3)
+    #: The air between blocks, in px.
+    gap_px: int = Field(default=26, ge=4, le=80)
+
+    @model_validator(mode="after")
+    def _tiers_cover_every_night(self) -> Self:
+        """One rule: tiers run widest first and the last one begins at 0."""
+        weights = [one.min_weight for one in self.tiers]
+        if weights != sorted(weights, reverse=True) or weights[-1] != 0:
+            raise ValueError("room tiers run widest first and the last states min_weight 0")
+        return self
+
+
 class DeskComposition(CuratedModel):
     """One candidate page composition a desk states (ADR-0114: a count band holds several forms).
 
@@ -214,7 +284,7 @@ class DeskComposition(CuratedModel):
     #: The id the plan, the colophon and the critic state for this composition.
     name: str = Field(pattern=CODE)
     #: Which page procedure draws it: the row that names the spec below.
-    form: Literal["feature", "wall", "plate"]
+    form: Literal["feature", "wall", "plate", "room"]
     #: The pages it asks for, counted against the desk's `page_cap`.
     pages: int = Field(default=1, ge=1, le=6)
     #: ADR-0114 needs: typed facts the night must hold for this composition to print.
@@ -227,10 +297,16 @@ class DeskComposition(CuratedModel):
     feature: FeatureSpec | None = None
     wall: WallSpec | None = None
     plate: PlateSpec | None = None
+    room: RoomSpec | None = None
 
-    def spec(self) -> FeatureSpec | WallSpec | PlateSpec | None:
+    def spec(self) -> FeatureSpec | WallSpec | PlateSpec | RoomSpec | None:
         """The drawing row this composition states: the one its `form` names."""
-        return {"feature": self.feature, "wall": self.wall, "plate": self.plate}[self.form]
+        return {
+            "feature": self.feature,
+            "wall": self.wall,
+            "plate": self.plate,
+            "room": self.room,
+        }[self.form]
 
     @model_validator(mode="after")
     def _states_its_own_spec(self) -> Self:
@@ -239,6 +315,7 @@ class DeskComposition(CuratedModel):
             "feature": self.feature,
             "wall": self.wall,
             "plate": self.plate,
+            "room": self.room,
         }
         if stated[self.form] is None:
             raise ValueError(f"a `{self.form}` composition must state `{self.form}`")

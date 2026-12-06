@@ -109,6 +109,52 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
     return ""
 
 
+def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> list[str]:
+    """The desk's page as a room, and the ids it seated: the rest print as the desk's rows."""
+    from .page_parts import items_of
+    from .room import room as draw_room
+
+    frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
+    box = (
+        frame.margin_left_px,
+        0,
+        frame.content_px,
+        frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
+    )
+    drawn = draw_room(
+        state.style,
+        state.facts,
+        ids,
+        box=box,
+        spec=spec,  # type: ignore[arg-type]
+        frame=frame,
+        topic=desk.name,
+        desk_id=desk.desk_id,
+    )
+    if not drawn.primitives:
+        return []
+    state.sections.append(
+        replace(
+            make_section(
+                state,
+                name=desk.format,
+                items=items_of(
+                    drawn.primitives,
+                    group_id=f"room:{desk.desk_id}",
+                    desk=desk.desk_id,
+                    origin_x=frame.margin_left_px,
+                ),
+                width_px=state.frame_width,
+                **_character(state, desk),
+                finding=drawn.reasons[0] if drawn.reasons else None,
+            ),
+            starts_page=True,
+        )
+    )
+    state.sections.extend(_reason_sections(state, desk, drawn.reasons[1:]))
+    return drawn.placed
+
+
 def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
     """A composition whose procedure has no section adapter: the paper states it, once.
 
@@ -135,9 +181,10 @@ def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
 
 #: The section adapter for each page procedure, by the composition row's `form`. A procedure
 #: that draws in page space joins this table to print through the pour; no line names a form.
-SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str]] = {
+SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str | list[str]]] = {
     "feature": feature_section,
     "wall": wall_section,
+    "room": room_section,
 }
 
 

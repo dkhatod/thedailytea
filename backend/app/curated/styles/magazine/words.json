@@ -301,7 +301,12 @@
   "coverage.ledger": "From {first} · Also {rest}{more}",
   "coverage.ledger_alone": "Filed by {first}",
   "coverage.ledger_more": " +{more}",
-  "coverage.names": "3"
+  "coverage.names": "3",
+  "room.head": "{stories} stories · {reports} reports",
+  "room.kicker": "Lead · published {day}",
+  "room.reported": "reported by {n}",
+  "room.more": "+ {n} more",
+  "room.axis": "When published"
  },
  "reason_text": {
   "cover.lead_refused": {

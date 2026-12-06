@@ -127,10 +127,27 @@ def build_desks(state: Built) -> None:
                     unknown_form_section(state, desk, composition.form)
                     continue
                 taken = adapter(state, desk, ids, spec)
-                ids = [one for one in ids if one != taken]
-                drawn_a_page = True
+                seated = {taken} if isinstance(taken, str) else set(taken)
+                ids = [one for one in ids if one not in seated]
+                drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
-                pass
+                if ids and format_spec(state.style, desk).prints_all:
+                    # A desk that prints every story it claims keeps the ones its page had no
+                    # room for as rows on the pages after it: nothing it claims is dropped.
+                    _append_rows(
+                        state,
+                        desk,
+                        desk_rows(
+                            state.style,
+                            desk,
+                            state.facts,
+                            [("", ids)],
+                            width=width,
+                            cuts=state.cuts,
+                            type_scale=state.type_scale,
+                        ),
+                        width,
+                    )
             elif format_spec(state.style, desk).body_shape == "program":
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one

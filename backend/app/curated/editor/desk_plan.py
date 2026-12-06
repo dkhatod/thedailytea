@@ -313,8 +313,12 @@ def make_desk_plan(
     membership = {item_id: match[0] for item_id, match in matches.items()}
     # Only principals reach the selector: one score and one print for each story. The
     # covered signal is passed with them and spent once, on that principal.
+    # A desk whose format prints all it claims as rows (a wire) never features a story: the
+    # selector's minutes are the reading desks', and a featured wire story would also be a row.
+    row_desks = {row.id for row in open_rows if style.formats[row.format].prints_all}
+    readable = [one for one in prepared.principals if membership[one.item_id] not in row_desks]
     features, spent, shares, factors, lead = _select_desks(
-        replace(selection, pool=list(prepared.principals)),
+        replace(selection, pool=readable),
         membership,
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,

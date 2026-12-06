@@ -149,7 +149,6 @@ def _second_consumer(style):
             "id": "essays",
             "name": "Essays",
             "position": 7,
-            "code": "desk.kind",
             "page_cap": 1,
             "priority": 0,
             "hidden": False,

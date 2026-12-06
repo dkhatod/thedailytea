@@ -577,3 +577,15 @@ The room's two signature marks need two primitives the language lacks: an **axis
 ### GAP-49 · An instrument has no scale beyond one night — **open**
 
 A tick ruler is honest but relative: 2 newsrooms and 14 newsrooms both span the page. A "ghost" scale (empty slots up to the topic's usual busiest lead) would show how big the story is against the topic's own history. It needs per-topic history from stored editions (the same read GAP-35's "since Tuesday" needs).
+
+### GAP-50 · One form is registered twice — **open**
+
+Found 6 December adding the `room` form. A page procedure needs two registrations: `flow/desk_pages.py::SECTION_PROCEDURES` (the pour reserves a page by drawing a placeholder section) and `flow/desk_forms.py::PROCEDURES` (the book redraws that page in page space). The room's drawing is one function called by both, but a new form that forgets one prints nothing and states `desk.form_unknown`. One registry, with the section adapter derived from the procedure, would make a new form one function and one row.
+
+### GAP-51 · A room's reasons have no page — **open**
+
+`room.tier`, `room.ground`, `room.rows_cut` and `room.block_dropped` land on the plan with `page_n: 0`, so the colophon cannot say which sheet they belong to or print them next to the desk. The form's reasons need to ride the page they describe (as `page.composition` does).
+
+### GAP-52 · Stale tests were red at HEAD — **closed in part**
+
+Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desks.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
