@@ -455,3 +455,17 @@ the beat rationing and critic-driven refusal (GAP-54..56), per-topic palettes (o
 2. Photo ground on a day with a good photo but a weak subject measure: use the word, or centre crop? Pick: the word, and say why.
 3. Is a new ADR needed for `ledger` and the picture offer (touches the `docs/extension-seams.md` seam list)? Pick: yes, one ADR
    for "a room has a ground, a ledger and an offer" before M3.
+
+### Slice 2 status, end of 6 December session
+
+Built and committed, each with a falsifier test in `backend/tests/test_curated_room.py`:
+M1 the ledger (`RoomSpec.mode: ledger`, paper ink, ranks on, tier by fit; 454ba2d4), M2 the ground word by measured band
+(GAP-58), M3 the photo ground (`PhotoSpec`; one reason `room.ground` states the photo and its contrast, or the word and
+`why`), M4 colophon words by page (`colophon.page.<code>[.<why|ground>]`). Titles print whole and a cut summary ends on
+"…" (GAP-60 for the other callers). Form pages state their feats. Judged at 100 % (A4 and phone, 2 Dec): the room, the
+ground word at the foot, the daylight ledger with its head, ranks and outlets line.
+
+Not done: M3's visual proof (GAP-64: the real night has no lead picture; the proof is fixtures), M5 (four nights),
+M7's before-after sheet and persona pass, the ledger spilling to a second ledger page on phone (GAP-61). Red tests found and
+left, with causes, in GAP-63: `test_curated_desk_flow` captured-day `once` and sitting tests (a story prints twice on
+real desk days; the 28 Nov events paper is 52 words over its sitting).

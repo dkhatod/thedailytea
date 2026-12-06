@@ -196,3 +196,12 @@ before a third fix.
 ``` bash
 make verify-fast
 ```
+
+### Progress, 6 December
+
+C1 (the offer) is built as `flow/picture_offer.py` (`pictures_of`, `pictures_of_all`: top-level picture first, then body
+stills, one offer per address) and has its first consumer, the room's photo ground (DK0554 M3). The beats do not read it
+yet: a beat lands on an image *block* of the stream, and a top-level picture has no block, so offering it to
+`negotiate_beat` needs a form that can land a block-less picture (DK0551 lane 2). Finding: `PictureFacts` already carries
+`subject`, `focus`, `quiet_region.luma` and `palette`, so the measure exists; the gap was the offer, not the facts.
+C0 (census), C2-C5 not started. The probes need the dev database.
