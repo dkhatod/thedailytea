@@ -186,8 +186,8 @@
      "room": {
       "mode": "ledger",
       "ink": "paper",
-      "ground": "none",
-      "axis": false,
+      "ground": "word",
+      "axis": true,
       "tiers": [
        {
         "name": "large",

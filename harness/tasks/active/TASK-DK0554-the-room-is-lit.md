@@ -477,3 +477,11 @@ refusal and states `focus: centre` when no focus was measured (the `measured` ga
 arithmetic, so the room does not need a measured file). Sheet: `harness-local/evidence/room-sheets/room-2026-12-02.png`
 (word ground, photo ground, daylight ledger; the phone frame is the earlier accent-toned render). Gaps found: GAP-65
 (a thin ledger leaves 40 % of the sheet empty), GAP-66 (no "too flat" gate). Not done: M5 four nights, motion.
+
+### Slice 4, 6 December: GAP-66 and GAP-65 answered
+
+The photograph is veiled per text box (strips, `falloff`, `floor_large`), a flat measured picture is refused, and the veil
+edges are exact so no seam shows. The ledger fills its slack with the room's own axis and the ground word (`room.slack`).
+The axis day labels no longer collide. `room.py` split: `flow/room_photo.py`. Tests: veil follows the text, `flat` gate,
+short ledger fills by axis, labels never overlap (`test_curated_room.py`, 19 pass). Left: M5 (four nights), the motion
+moment, a gradient primitive (would replace 64 strips), a form for a ledger of one or two stories.

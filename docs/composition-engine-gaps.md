@@ -646,7 +646,9 @@ Seen 6 December on every real `-desks` day when `once` counts a form page's stor
 
 The room's photo ground is proved by fixtures (`test_curated_room.py`): a measured 2400x1600 picture takes the sheet with contrast at least 4.5, and each failed gate names itself. The real 2 Dec night has no picture in its lead cluster (Google News items carry none), so it prints the word with `why: no_picture`. A visual proof needs a night whose lead story has a cached, measured picture; `scripts/page_png.py` serves only warmed pictures and a corpus day cannot be overlaid with one by name. Direction: `page_png --overlay <json>` to state a picture for an item in a throwaway copy of the day.
 
-### GAP-65 · A short ledger leaves its sheet 40 % empty, and nothing fills it — **open**
+### GAP-65 · A short ledger leaves its sheet 40 % empty, and nothing fills it — **answered 6 December**
+
+> The ledger row states `axis: true` and `ground: word`. A ledger whose slack holds the axis (`axis_px` + `gap_px`) sets the room's own axis block at its foot and states `room.slack {filled_by: axis}`; the topic's word follows by the same band measure. No filler form was needed: the second consumer of an existing block was the answer. The axis's day labels now keep inside the sheet and never land on each other (two stories of one day state it once). Still open: a ledger with fewer than `axis_min_items` stories stays short; the sheet's remaining form for that case (a pull quote) is not built. `room.py` was 828 lines; the photograph moved to `flow/room_photo.py` (669 + 178). The original text follows.
 
 The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the largest that fits, and a form that has no more material has no other move. A page is a negotiation with its material (law 1), so the answer is a second form for the slack (a pull quote, a timeline of the whole desk, the topic's word at full size), chosen by measured fit. Direction: a `slack` knob on `RoomSpec` that names a filler form by data, with a second consumer on another desk.
 

@@ -38,7 +38,7 @@ OUTLETS = ("Reuters", "AP", "BBC", "Al Jazeera", "The Guardian", "CNN", "NPR", "
 
 
 def _story(n: int, breadth: int, *, topic: str = "world"):
-    one = facts(f"w{n:02d}", title=TITLES[n], source="wire", minutes=None, words=12)
+    one = facts(f"w{n:02d}", title=TITLES[n % len(TITLES)], source="wire", minutes=None, words=12)
     return one.model_copy(
         update={
             "topics": (topic,),
@@ -368,3 +368,28 @@ def test_a_measured_flat_picture_is_refused_and_says_flat() -> None:
     )
     _, ground = _ground_reason(_photo_paper(flat))
     assert (ground.params["ground"], ground.params["why"]) == ("word", "flat")
+
+
+def test_a_short_ledger_fills_its_slack_with_the_rooms_own_axis_and_says_so() -> None:
+    """GAP-65: the ledger's foot is the axis block (a second consumer), stated as `room.slack`."""
+    papers = _room_pages(
+        _photo_paper(_good_photo(), breadths=(8, 5, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1))
+    )
+    ledger = next(p for p in papers if any(r.code == "room.ledger" for r in p.reasons))
+    slack = next((r for r in ledger.reasons if r.code == "room.slack"), None)
+    assert slack is not None and slack.params["filled_by"] == "axis", ledger.reasons
+    assert any(one.group_id == "room:axis" for one in ledger.primitives)
+
+
+def test_axis_day_labels_never_overlap_each_other_or_leave_the_sheet() -> None:
+    for page in _room_pages(
+        _photo_paper(_good_photo(), breadths=(8, 5, 4, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1))
+    ):
+        labels = sorted(
+            (one for one in page.primitives if one.role == "label" and one.y_px > 900),
+            key=lambda one: one.x_px,
+        )
+        for a, b in zip(labels, labels[1:], strict=False):
+            if abs(a.y_px - b.y_px) < 4:
+                assert a.x_px + a.w_px <= b.x_px, (a.lines[0].text, b.lines[0].text)
+        assert all(one.x_px >= 0 for one in labels)
