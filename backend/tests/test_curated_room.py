@@ -89,15 +89,17 @@ def test_a_busy_night_and_a_quiet_night_print_different_forms() -> None:
     busy = _room_pages(_paper(style, [8, 5, 3, 2]))[0]
     quiet = _room_pages(_paper(style, [2, 1, 1, 1]))[0]
     assert _headline_px(quiet) > _headline_px(busy)
-    codes = {(one.code, one.params.get("tier")) for one in _paper(style, [2, 1, 1, 1]).findings}
-    assert ("room.tier", "quiet") in codes
+    quiet_page = _room_pages(_paper(style, [2, 1, 1, 1]))[0]
+    assert ("room.tier", "quiet") in {(r.code, r.params.get("tier")) for r in quiet_page.reasons}
 
 
 def test_what_does_not_fit_is_dropped_with_a_reason_and_still_printed_as_a_row() -> None:
     style = load_style()
     breadths = [8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1]
     paper = _paper(style, breadths)
-    cut = [one for one in paper.findings if one.code == "room.rows_cut"]
+    cut = [
+        one for page in _room_pages(paper) for one in page.reasons if one.code == "room.rows_cut"
+    ]
     assert len(cut) == 1
     assert cut[0].params["more"] > 0
     assert cut[0].params["printed"] + cut[0].params["more"] == len(breadths) - 1
@@ -137,3 +139,17 @@ def test_without_tiers_that_reach_the_lead_the_style_is_refused() -> None:
         RoomSpec.model_validate(
             {"tiers": [{"name": "busy", "min_weight": 8, "headline_type": "a", "row_type": "b"}]}
         )
+
+
+def test_a_forms_reasons_ride_its_page() -> None:
+    """GAP-51: a form's reasons are the page's own choices, so the page states them.
+
+    A loose finding has no page, so the colophon could not say which sheet was lit how. The
+    reasons ride `Page.reasons` (where the accent reasons already are), for every form.
+    """
+    paper = _paper(load_style(), [8, 5, 3, 2, 1])
+    page = _room_pages(paper)[0]
+    codes = {one.code for one in page.reasons}
+    assert {"room.tier", "room.ground"} <= codes
+    # Stated once: the page has them, the edition's loose findings do not repeat them.
+    assert not {"room.tier", "room.ground"} & {one.code for one in paper.findings}

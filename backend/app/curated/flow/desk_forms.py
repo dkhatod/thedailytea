@@ -513,7 +513,6 @@ def _draw(
                 plate=_PlateAsk(offset=offset, taken=taken, direction=direction),
             )
             taken = drawn.chosen or taken
-            findings.extend(drawn.reasons)
             printed = drawn.primitives
             if direction is not None:
                 printed = compile_form_marks(
@@ -531,6 +530,9 @@ def _draw(
                     "desk": desk.desk_id,
                     "section": section,
                     "finding": slot.finding or page.finding,
+                    # A form's reasons are the page's own choices (GAP-51): the page states
+                    # them, so a finding carries its sheet and the colophon can name it.
+                    "reasons": [*page.reasons, *drawn.reasons],
                 }
             )
     return out

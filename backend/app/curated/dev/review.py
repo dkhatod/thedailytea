@@ -514,6 +514,13 @@ def _plan_findings(pages: Sequence[Page], findings: Sequence[Reason] = ()) -> li
     says they came from.
     """
     stated = [finding for finding in (_finding(page) for page in pages) if finding]
+    # A page's layout choices (a form's tier, ground, cuts) are findings pinned to their sheet.
+    stated.extend(
+        {"source": "plan", "page_n": page.n, **_reason(reason)}
+        for page in pages
+        for reason in page.reasons
+        if reason.kind == "layout"
+    )
     stated.extend({"source": "plan", "page_n": 0, **_reason(reason)} for reason in findings)
     return stated
 

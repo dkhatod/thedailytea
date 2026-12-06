@@ -44,12 +44,17 @@ def _paper(items, *, desks: tuple[dict, ...], source: str = "clips") -> PagePlan
     return compose_plans(style=style, editorial=plan, facts=facts_by_id).lead_frame
 
 
+def _stated(paper: PagePlan) -> list:
+    """Every reason the paper states: its own findings and the reasons its pages ride."""
+    return [*paper.findings, *(one for page in paper.pages for one in page.reasons)]
+
+
 def _codes(paper: PagePlan) -> list[str]:
-    return [one.code for one in paper.findings]
+    return [one.code for one in _stated(paper)]
 
 
 def _params(paper: PagePlan, code: str) -> list[dict]:
-    return [dict(one.params or {}) for one in paper.findings if one.code == code]
+    return [dict(one.params or {}) for one in _stated(paper) if one.code == code]
 
 
 def _groups(page: Page) -> set[str]:
@@ -311,5 +316,5 @@ def test_a_second_desk_states_a_wall_of_its_own_with_pages() -> None:
     pages = _wall_pages(paper)
     assert len(pages) == 2, f"the board states two wall pages and printed {len(pages)}"
     assert "desk.page_budget" in _codes(paper), _codes(paper)
-    weights = {str(one.params.get("weight")) for one in paper.findings if one.code == "wall.band"}
+    weights = {str(one.params.get("weight")) for one in _stated(paper) if one.code == "wall.band"}
     assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"

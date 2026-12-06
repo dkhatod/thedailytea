@@ -110,7 +110,11 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
 
 
 def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> list[str]:
-    """The desk's page as a room, and the ids it seated: the rest print as the desk's rows."""
+    """The desk's page as a room, and the ids it seated: the rest print as the desk's rows.
+
+    The page states its own reasons (`desk_forms._room_page`, GAP-51); this section only
+    reserves the sheet, so it states none.
+    """
     from .page_parts import items_of
     from .room import room as draw_room
 
@@ -146,12 +150,10 @@ def room_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
                 ),
                 width_px=state.frame_width,
                 **_character(state, desk),
-                finding=drawn.reasons[0] if drawn.reasons else None,
             ),
             starts_page=True,
         )
     )
-    state.sections.extend(_reason_sections(state, desk, drawn.reasons[1:]))
     return drawn.placed
 
 
