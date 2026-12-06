@@ -503,3 +503,16 @@ one moment on it under `prefers-reduced-motion: no-preference`: `room:ground` br
 draw in from the left (0.7 s, 0.3 s delay), `room:axis` draws in (0.9 s, 0.6 s delay). Keyframes state only `from`, so the plan's
 own opacity is the end state. svelte-check: 0 errors. Not yet watched in the real reader. Phone sheet of the four nights:
 `harness-local/evidence/room-sheets/four-nights-phone-2026-12-02.png`.
+
+### Slice 7, 6 December: state at compaction
+
+Done since slice 5: GAP-67 answered (`ground_max_cover`, `ground_steps`; the word steps down or is dropped, stated); the room's
+motion test (`Primitive.render.test.ts`, 19 pass); ADR-0137 (gradient fill) **accepted** by the owner, code not started (replaces
+the 64 veil strips; contract + `Shape.svelte` + `drawing-vocabulary.md`; needs its own task because it is a reserved seam);
+GAP-68 corrected (the reason exists, its words do not vary by cause). Tooling: `~/.pi/agent/extensions/bg-jobs.ts` v2 (`bg_run` with
+`next`, `after`, `timeout_s`; a wake message when a job ends; waiting is refused while a job runs).
+
+Open: (1) GAP-63, the 3 red `test_curated_desk_flow` tests: job `j1` was running (`-k "every_item_once or sitting"`); read its
+result, then fix the cause (a story printed twice on real desk days; the 28 Nov events paper 52 words over its sitting) or leave it
+logged. (2) Watch the motion in the real reader. (3) ADR-0137 implementation. (4) DK0556 census (C0, todo #17) and C2-C5.
+(5) Gate before READY_FOR_REVIEW: `harness task update ... --status READY_FOR_REVIEW` (runs `make verify-fast`; not run this session).

@@ -1,6 +1,6 @@
 # ADR-0137: A shape may fill with a gradient
 
-- **Status:** proposed
+- **Status:** accepted (owner, 6 December; code lands in its own task)
 - **Date:** 2026-12-06
 - **Deciders:** owner (to accept); drafted by the DK0554 lane
 - **Related:** TASK-DK0554 (the room), GAP-66, ADR-0121 (the page negotiates with its material), ADR-0122 (the page can draw anything), `docs/drawing-vocabulary.md`, `docs/extension-seams.md` (the page-draw contract is a reserved seam: this needs human review before code)
