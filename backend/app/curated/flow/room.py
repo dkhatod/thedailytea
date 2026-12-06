@@ -207,23 +207,18 @@ def room(
     # The ground is set last, where the blocks leave it the most air (GAP-58): the word's
     # three candidate bands are measured against every text box and the least covered wins.
     photo, photo_reason = photo_ground(spec, items, palette, frame, out)
-    ground, band, covered = (
-        (None, "", 0.0) if photo else _ground(style, spec, topic, out, x0=x0, w=w, h=h)
+    ground, ground_params = (
+        (None, {}) if photo else _ground(style, spec, topic, out, x0=x0, w=w, h=h)
     )
     if photo and photo_reason is not None:
         reasons.append(photo_reason)
-    elif ground is not None:
-        out.insert(0, ground)
+    elif ground_params:
+        if ground is not None:
+            out.insert(0, ground)
         # One reason states the ground: the word, where it sits, and why no photograph took it.
-        why = {"why": photo_reason.params["why"]} if photo_reason is not None else {}
-        reasons.append(
-            Reason(
-                kind="layout",
-                code="room.ground",
-                params={"ground": "word", "word": topic, "band": band, "covered": covered,
-                        "knob": "ground_anchor", **why},
-            )
-        )  # fmt: skip
+        key = "why" if ground is not None else "photo"
+        why = {key: photo_reason.params["why"]} if photo_reason is not None else {}
+        reasons.append(Reason(kind="layout", code="room.ground", params={**ground_params, **why}))
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
     if photo:
@@ -250,44 +245,65 @@ def _ground(
     x0: int,
     w: int,
     h: int,
-) -> tuple[Primitive | None, str, float]:
+) -> tuple[Primitive | None, dict[str, object]]:
     """The topic's word set across the sheet, faint, in the band the text covers least.
 
-    The word is as wide as the sheet; its three candidate bands (head, middle, foot) are scored
-    by the share of the word's ink box that real text boxes cover, and the least covered wins
-    (the foot on a tie: a printer's folio). Returns the primitive, the band's name and the share.
+    The word starts as wide as the sheet; its three candidate bands (head, middle, foot) are
+    scored by the share of the word's ink box that real text boxes cover, and the least covered
+    wins (the foot on a tie: a printer's folio). When even that band is covered above
+    `ground_max_cover`, the word steps down (`ground_steps`) and looks again; no size finds a
+    clear band, no word is printed. Returns the primitive and the reason's params (GAP-67).
     """
     if spec.ground == "none" or not topic:
-        return None, "", 0.0
+        return None, {"ground": "none", "why": "off"}
     cut = cut_of(style, spec.ground_type, fallback="label")
     word = topic.upper()
     unit = max(1, _width(word, cut, 100))
-    size = min(w * 1.0 / unit * 100, h * 0.5)
+    full = min(w * 1.0 / unit * 100, h * 0.5)
     texts = [one for one in placed if one.type == "text"]
-    ink_h = size * (_INK_BOTTOM - _INK_TOP)
+    best: tuple[float, str, float, float] | None = None
+    for step in spec.ground_steps:
+        size = full * step
+        ink_h = size * (_INK_BOTTOM - _INK_TOP)
 
-    def covered(y: float) -> float:
-        top, bottom = y + size * _INK_TOP, y + size * _INK_BOTTOM
-        area = 0.0
-        for one in texts:
-            dy = min(bottom, one.y_px + one.h_px) - max(top, one.y_px)
-            dx = min(x0 + w, one.x_px + one.w_px) - max(x0, one.x_px)
-            if dy > 0 and dx > 0:
-                area += dy * dx
-        return area / (ink_h * w)
+        def covered(y: float, size: float = size, ink_h: float = ink_h) -> float:
+            top, bottom = y + size * _INK_TOP, y + size * _INK_BOTTOM
+            area = 0.0
+            for one in texts:
+                dy = min(bottom, one.y_px + one.h_px) - max(top, one.y_px)
+                dx = min(x0 + w, one.x_px + one.w_px) - max(x0, one.x_px)
+                if dy > 0 and dx > 0:
+                    area += dy * dx
+            return area / (ink_h * w)
 
-    bands = {
-        "foot": h - size * _INK_BOTTOM,
-        "middle": (h - size) * 0.5,
-        "head": 0.0,
+        bands = {
+            "foot": h - size * _INK_BOTTOM,
+            "middle": (h - size) * 0.5,
+            "head": 0.0,
+        }
+        name = min(bands, key=lambda key: covered(bands[key]))
+        share = covered(bands[name])
+        best = (size, name, share, bands[name])
+        if share <= spec.ground_max_cover:
+            break
+    if best is None:
+        return None, {"ground": "none", "why": "off"}
+    size, name, share, y = best
+    params: dict[str, object] = {
+        "word": topic,
+        "band": name,
+        "covered": round(share, 3),
+        "scale": round(size / full, 2),
+        "knob": "ground_max_cover",
     }
-    name = min(bands, key=lambda key: covered(bands[key]))
+    if share > spec.ground_max_cover:
+        return None, {"ground": "none", "why": "covered", **params}
     return (
         Primitive(
             type="text",
             role="label",
             x_px=x0,
-            y_px=int(bands[name]),
+            y_px=int(y),
             w_px=w,
             h_px=int(size),
             cut=cut,
@@ -298,8 +314,7 @@ def _ground(
             opacity=spec.ground_opacity,
             group_id="room:ground",
         ),
-        name,
-        round(covered(bands[name]), 3),
+        {"ground": "word", **params},
     )
 
 
@@ -687,17 +702,11 @@ def _ledger(
                 params={"slack_px": int(slack), "filled_by": "axis", "knob": "axis"},
             )
         )
-    ground, band, covered = _ground(style, spec, topic, out, x0=x0, w=w, h=h)
+    ground, ground_params = _ground(style, spec, topic, out, x0=x0, w=w, h=h)
     if ground is not None:
         out.insert(0, ground)
-        reasons.append(
-            Reason(
-                kind="layout",
-                code="room.ground",
-                params={"ground": "word", "word": topic, "band": band, "covered": covered,
-                        "knob": "ground_anchor"},
-            )
-        )  # fmt: skip
+    if ground_params.get("why") != "off":
+        reasons.append(Reason(kind="layout", code="room.ground", params=ground_params))
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
     return Room(

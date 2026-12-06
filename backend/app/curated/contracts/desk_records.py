@@ -299,6 +299,10 @@ class RoomSpec(CuratedModel):
     #: A photograph may take the ground when it passes the gates; none states the word only.
     photo: PhotoSpec | None = None
     ground_opacity: float = Field(default=0.05, ge=0.0, le=0.3)
+    #: The most of the word's ink that text may cover. Above it the word steps down in size
+    #: (`ground_steps`, each a share of the last) to find a clear band; no band, no word.
+    ground_max_cover: float = Field(default=0.12, ge=0.0, le=1.0)
+    ground_steps: tuple[float, ...] = (1.0, 0.8, 0.64, 0.5)
     #: The air between blocks, in px.
     gap_px: int = Field(default=26, ge=4, le=80)
 

@@ -115,6 +115,7 @@
   "colophon.page.room.tier": "a {tier} night: the lead story's breadth is {lead_weight}",
   "colophon.page.room.ground": "the ground is the topic's word, {word}",
   "colophon.page.room.ground.photo": "a photograph is the ground, {contrast} to 1 under the text",
+  "colophon.page.room.ground.covered": "no clear band for the topic's word, so the page prints none",
   "colophon.page.room.ground.no_picture": "no photograph tonight: the topic's word is the ground",
   "colophon.accent.from_pictures": "the article's own pictures",
   "colophon.accent.named_by_text": "named in the text",

@@ -418,8 +418,8 @@ def test_a_ground_word_in_the_head_band_stays_on_the_sheet() -> None:
         )
         for y in (330, 460, 590, 720, 850, 980)
     ]
-    word, band, _ = _ground(style, spec, "World", busy, x0=0, w=700, h=1000)
-    assert band == "head"
+    word, params = _ground(style, spec, "World", busy, x0=0, w=700, h=1000)
+    assert params["band"] == "head"
     assert word is not None and word.y_px >= 0
 
 
@@ -450,3 +450,31 @@ def test_four_nights_print_four_forms_and_no_block_leaves_the_sheet() -> None:
         ), name
     assert tiers["busy"] != tiers["mid"] != tiers["quiet"], tiers
     assert len({tiers["busy"], tiers["mid"], tiers["quiet"]}) == 3, tiers
+
+
+def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() -> None:
+    """GAP-67: when every band is covered the word shrinks; when no size is clear it is dropped."""
+    from app.curated.flow.form_primitives import _text
+    from app.curated.flow.room import _ground
+    from app.curated.flow.screen_furniture import cut_of
+
+    style = load_style()
+    spec = next(d for d in style.desks if d.id == "world").compositions[0].room
+    cut = cut_of(style, spec.label_type, fallback="label")
+
+    def rows(*ys):
+        return [
+            _text("label", "x", x=0, y=y, w=700, h=60, size=20, cut=cut, tone="chalk") for y in ys
+        ]
+
+    # Text to 900 of 1000 leaves 100 px: the full-width word (130 px of ink) collides, a smaller fits.
+    word, params = _ground(style, spec, "World", rows(*range(0, 900, 60)), x0=0, w=700, h=1000)
+    assert word is not None and params["scale"] < 1.0, params
+    assert params["covered"] <= spec.ground_max_cover
+    # Text everywhere: no size is clear, so no word, with the reason.
+    word, params = _ground(style, spec, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
+    assert word is None and (params["ground"], params["why"]) == ("none", "covered"), params
+    # The knob is data: a permissive row keeps the full word over the same text.
+    loose = spec.model_copy(update={"ground_max_cover": 1.0})
+    word, params = _ground(style, loose, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
+    assert word is not None and params["scale"] == 1.0

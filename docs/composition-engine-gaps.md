@@ -658,7 +658,9 @@ The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the la
 
 The photo gate refuses by structured reasons (`no_picture`, `refused`, `too_small`, `low_subject`, `contrast`). It has no "too flat" gate: the glasses photograph passes, then the duotone and scrim leave it a low-contrast ghost. `quiet_region.luma` and `contrast` are measured facts and the unmeasured day carries none. Direction: a `min_tonal_range` gate once the measured overlay states `contrast`, and the scrim stepping from the picture's own luma, not a fixed floor.
 
-### GAP-67 · The ground word has bands but no size: it can print over the last row — **open**
+### GAP-67 · The ground word has bands but no size: it can print over the last row — **answered 6 December**
+
+> `RoomSpec.ground_max_cover` (0.12) and `ground_steps` (1, .8, .64, .5): when the least covered band is still covered above the cap, the word steps down in size and looks again; no size clear, no word, and `room.ground {ground: none, why: covered}` says so. The original text follows.
 
 On the mid and quiet nights (M5) every band of the room is partly covered, so the foot wins and the word runs 40 px under the last row's outlets line. It is faint (5 %) and still a collision a reader sees. The word is always as wide as the sheet; a negotiation would also offer a smaller size that fits the clear band, or none (`covered` over a knob). Direction: `ground_max_cover` on `RoomSpec`; above it the word steps down in size, then is dropped with `room.ground {ground: none, why: covered}`.
 
