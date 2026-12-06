@@ -144,13 +144,6 @@ def room(
     out: list[Primitive] = []
 
     label_size, _, label_cut = _row(style, spec.label_type, "label")
-    ground = _ground(style, spec, topic, x0=x0, w=w, h=h, frame=frame)
-    if ground is not None:
-        out.append(ground)
-        reasons.append(
-            Reason(kind="layout", code="room.ground", params={"ground": "word", "word": topic})
-        )
-
     y = 0
     y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y)
     y += spec.gap_px
@@ -209,6 +202,19 @@ def room(
         )
     if use_axis:
         _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
+    # The ground is set last, where the blocks leave it the most air (GAP-58): the word's
+    # three candidate bands are measured against every text box and the least covered wins.
+    ground, band, covered = _ground(style, spec, topic, out, x0=x0, w=w, h=h)
+    if ground is not None:
+        out.insert(0, ground)
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="room.ground",
+                params={"ground": "word", "word": topic, "band": band, "covered": covered,
+                        "knob": "ground_anchor"},
+            )
+        )  # fmt: skip
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
     return Room(
@@ -220,30 +226,69 @@ def room(
     )
 
 
+#: The share of a caps line's box its ink covers, top and bottom (Fraunces capitals).
+_INK_TOP, _INK_BOTTOM = 0.2, 0.92
+
+
 def _ground(
-    style: Style, spec: RoomSpec, topic: str, *, x0: int, w: int, h: int, frame: Frame
-) -> Primitive | None:
-    """The topic's word set across the sheet, faint: the ground when no picture lends one."""
+    style: Style,
+    spec: RoomSpec,
+    topic: str,
+    placed: Sequence[Primitive],
+    *,
+    x0: int,
+    w: int,
+    h: int,
+) -> tuple[Primitive | None, str, float]:
+    """The topic's word set across the sheet, faint, in the band the text covers least.
+
+    The word is as wide as the sheet; its three candidate bands (head, middle, foot) are scored
+    by the share of the word's ink box that real text boxes cover, and the least covered wins
+    (the foot on a tie: a printer's folio). Returns the primitive, the band's name and the share.
+    """
     if spec.ground == "none" or not topic:
-        return None
+        return None, "", 0.0
     cut = cut_of(style, spec.ground_type, fallback="label")
     word = topic.upper()
     unit = max(1, _width(word, cut, 100))
     size = min(w * 1.0 / unit * 100, h * 0.5)
-    return Primitive(
-        type="text",
-        role="label",
-        x_px=x0,
-        y_px=int(h * 0.46),
-        w_px=w,
-        h_px=int(size),
-        cut=cut,
-        size_px=size,
-        line_px=int(size),
-        lines=[_line(word, min(w, int(unit * size / 100)))],
-        tone="chalk",
-        opacity=spec.ground_opacity,
-        group_id="room:ground",
+    texts = [one for one in placed if one.type == "text"]
+    ink_h = size * (_INK_BOTTOM - _INK_TOP)
+
+    def covered(y: float) -> float:
+        top, bottom = y + size * _INK_TOP, y + size * _INK_BOTTOM
+        area = 0.0
+        for one in texts:
+            dy = min(bottom, one.y_px + one.h_px) - max(top, one.y_px)
+            dx = min(x0 + w, one.x_px + one.w_px) - max(x0, one.x_px)
+            if dy > 0 and dx > 0:
+                area += dy * dx
+        return area / (ink_h * w)
+
+    bands = {
+        "foot": h - size * _INK_BOTTOM,
+        "middle": (h - size) * 0.5,
+        "head": -size * _INK_TOP,
+    }
+    name = min(bands, key=lambda key: covered(bands[key]))
+    return (
+        Primitive(
+            type="text",
+            role="label",
+            x_px=x0,
+            y_px=int(bands[name]),
+            w_px=w,
+            h_px=int(size),
+            cut=cut,
+            size_px=size,
+            line_px=int(size),
+            lines=[_line(word, min(w, int(unit * size / 100)))],
+            tone="chalk",
+            opacity=spec.ground_opacity,
+            group_id="room:ground",
+        ),
+        name,
+        round(covered(bands[name]), 3),
     )
 
 

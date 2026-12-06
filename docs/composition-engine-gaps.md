@@ -610,11 +610,11 @@ Measured 6 December on the dev edition 0f4a8ede (probes `harness-local/probes/be
 Same plan: `ghost.absent` ×6, `ma.unplanned` ×4 (26-31 % unplanned air), `legible.below_floor` ×7 (type on art with no scrim, contrast 1.18-3.4 against 4.5). The critic names them; the composer does not act on them. A finding rated error should send the page back through the negotiation.
 
 
-### GAP-57 · A ledger is the room read closely, and it is not a form yet — **open**
+### GAP-57 · A ledger is the room read closely, and it is not a form yet — **closed 6 December (454ba2d4): `RoomSpec.mode: ledger`**
 
 After the room the stories it cut print as the desk's generic rows (`rows_stock: false` only turns the ground to daylight). On 2 Dec A4 p17 holds four rows over two thirds of empty sheet, with no gauge and no continuing head. Direction: a `ledger` page form that shares the room's ranked-row drawer (one module, two consumers) and negotiates its row size by measured fill. Spec: DK0554, M1.
 
-### GAP-58 · A ground glyph is placed by a constant — **open**
+### GAP-58 · A ground glyph is placed by a constant — **closed 6 December: three bands scored by the text they cover**
 
 `room._ground` sets the topic's word at a fixed place: behind the rows on A4, across the subhead on phone. It should measure the free rectangles after the blocks are placed and choose a band, stating it. Spec: DK0554, M2.
 
