@@ -139,6 +139,7 @@
 	class:curated-outline={primitive.stroke_only}
 	data-primitive="text"
 	data-role={primitive.role}
+	data-group={primitive.group_id ?? undefined}
 	data-slot={primitive.slot ?? undefined}
 	data-franchise={primitive.franchise_id ?? undefined}
 	data-align={primitive.align ?? 'left'}

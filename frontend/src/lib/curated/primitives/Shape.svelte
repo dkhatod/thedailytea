@@ -33,6 +33,7 @@
 	aria-hidden="true"
 	data-primitive="shape"
 	data-role={primitive.role}
+	data-group={primitive.group_id ?? undefined}
 	width={primitive.w_px}
 	height={primitive.h_px}
 	viewBox={`0 0 ${primitive.w_px} ${primitive.h_px}`}

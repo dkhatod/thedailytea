@@ -495,3 +495,11 @@ at y < 0 and a thin night refused to compose (falsifier `test_a_ground_word_in_t
 first); "1 stories · 1 reports" (singular labels, data). New gaps: GAP-67 (ground word has no size), GAP-68 (a kept-out
 item has no reason in words). The four-night test: `test_four_nights_print_four_forms...`. Left: motion, DK0556 census,
 the 3 red `test_curated_desk_flow` tests (GAP-63), phone sheets of the four nights.
+
+### Slice 6, 6 December: the motion moment (wired, not yet watched)
+
+`frontend/src/lib/curated/primitives/{Text,Shape}.svelte` now carry `data-group` (the plan's `group_id`); `primitive.css` keys
+one moment on it under `prefers-reduced-motion: no-preference`: `room:ground` brightens (1.6 s), `room:gauge` and `room:strip`
+draw in from the left (0.7 s, 0.3 s delay), `room:axis` draws in (0.9 s, 0.6 s delay). Keyframes state only `from`, so the plan's
+own opacity is the end state. svelte-check: 0 errors. Not yet watched in the real reader. Phone sheet of the four nights:
+`harness-local/evidence/room-sheets/four-nights-phone-2026-12-02.png`.

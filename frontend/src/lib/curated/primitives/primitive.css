@@ -282,3 +282,25 @@
 	color: var(--curated-soft, currentColor);
 	overflow: hidden;
 }
+
+	/* The room's one moment (DK0554): the topic's word brightens, then the gauge's ticks and the
+	   axis draw in from the left, in that order. Keyed by the plan's own group ids, so any form
+	   that names a group "room:*" gets it; a reader who asks for reduced motion gets the page. */
+	@media (prefers-reduced-motion: no-preference) {
+		[data-group='room:ground'] {
+			animation: curated-brighten 1.6s ease-out backwards;
+		}
+		[data-group='room:gauge'],
+		[data-group='room:strip'] {
+			animation: curated-draw 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s backwards;
+		}
+		[data-group='room:axis'] {
+			animation: curated-draw 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.6s backwards;
+		}
+	}
+	@keyframes curated-brighten {
+		from { opacity: 0; }
+	}
+	@keyframes curated-draw {
+		from { clip-path: inset(0 100% 0 0); }
+	}
