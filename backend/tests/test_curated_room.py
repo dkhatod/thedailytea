@@ -341,3 +341,30 @@ def test_the_photo_knob_is_data_and_the_scrim_rises_until_the_text_passes() -> N
     easy = _ground_reason(_photo_paper(_good_photo(), style=with_floor(3.0)))[1].params
     hard = _ground_reason(_photo_paper(_good_photo(), style=with_floor(12.0)))[1].params
     assert easy["ground"] == "photo" and hard["ground"] == "word" and hard["why"] == "contrast"
+
+
+def _veil(page):
+    return [one.opacity for one in page.primitives if one.group_id == "room:scrim"]
+
+
+def test_the_veil_is_thin_where_no_text_stands_and_thick_where_it_does() -> None:
+    """The picture shows between the lines: the veil is not one sheet."""
+    page, ground = _ground_reason(_photo_paper(_good_photo()))
+    veil = _veil(page)
+    assert ground.params["ground"] == "photo"
+    assert len(set(veil)) > 3, "one flat sheet, not a veil that follows the text"
+    assert min(veil) < max(veil) - 0.15
+    assert min(veil) >= ground.params["scrim_open"] - 1e-9
+
+
+def test_a_measured_flat_picture_is_refused_and_says_flat() -> None:
+    flat = _good_photo()
+    flat = flat.model_copy(
+        update={
+            "facts": flat.facts.model_copy(
+                update={"capacity": flat.facts.capacity.model_copy(update={"contrast": 0.02})}
+            )
+        }
+    )
+    _, ground = _ground_reason(_photo_paper(flat))
+    assert (ground.params["ground"], ground.params["why"]) == ("word", "flat")

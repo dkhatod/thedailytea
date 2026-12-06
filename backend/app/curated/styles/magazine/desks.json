@@ -140,12 +140,17 @@
       "photo": {
        "min_density": 1.2,
        "min_confidence": 0.5,
-       "light_share": 0.5,
+       "light_share": 0.6,
        "light_ink": "chalk",
-       "scrim_min": 0.45,
+       "scrim_open": 0.2,
        "scrim_max": 0.9,
        "scrim_step": 0.05,
-       "floor": 4.5
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
       },
       "tiers": [
        {

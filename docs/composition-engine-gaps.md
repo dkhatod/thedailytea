@@ -650,6 +650,8 @@ The room's photo ground is proved by fixtures (`test_curated_room.py`): a measur
 
 The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the largest that fits, and a form that has no more material has no other move. A page is a negotiation with its material (law 1), so the answer is a second form for the slack (a pull quote, a timeline of the whole desk, the topic's word at full size), chosen by measured fit. Direction: a `slack` knob on `RoomSpec` that names a filler form by data, with a second consumer on another desk.
 
-### GAP-66 · A room's picture is judged only by size and refusal; a muddy photograph still passes — **open**
+### GAP-66 · A room's picture is judged only by size and refusal; a muddy photograph still passes — **answered 6 December**
+
+> The gate `flat` refuses a measured picture under `min_contrast`. The veil is no longer one sheet: it is cut in `strips`, thin (`scrim_open`) where no text stands, and as thick as each text box needs (`floor` for small type, `floor_large` for type of `large_px`+) with a `falloff` toward its neighbours, so the picture shows between the lines. Edges are exact integers and equal strips merge (an overlap paints a row twice and shows a seam). Still open: the veil proves against the lightest pixel the duotone can print, not the picture's own luma; a gradient primitive would replace 64 strips (a contract and reader change). The original text follows.
 
 The photo gate refuses by structured reasons (`no_picture`, `refused`, `too_small`, `low_subject`, `contrast`). It has no "too flat" gate: the glasses photograph passes, then the duotone and scrim leave it a low-contrast ghost. `quiet_region.luma` and `contrast` are measured facts and the unmeasured day carries none. Direction: a `min_tonal_range` gate once the measured overlay states `contrast`, and the scrim stepping from the picture's own luma, not a fixed floor.

@@ -244,11 +244,20 @@ class PhotoSpec(CuratedModel):
     light_share: float = Field(default=0.45, ge=0.0, le=1.0)
     #: Which of the Look's inks the highlights step toward: its accent, or its chalk (neutral).
     light_ink: Literal["accent", "chalk"] = "accent"
-    #: The scrim: the stock laid over the picture, raised in steps until the text passes.
-    scrim_min: float = Field(default=0.55, ge=0.0, le=1.0)
+    #: The veil: the stock laid over the picture, strip by strip. `scrim_open` where no text
+    #: stands; where text stands, the thinnest veil (raised by `scrim_step`, up to `scrim_max`)
+    #: that keeps `floor` for small type and `floor_large` for type of `large_px` and up.
+    scrim_open: float = Field(default=0.2, ge=0.0, le=1.0)
     scrim_max: float = Field(default=0.9, ge=0.0, le=1.0)
     scrim_step: float = Field(default=0.05, gt=0.0, le=0.2)
     floor: float = Field(default=4.5, ge=3.0, le=21.0)
+    floor_large: float = Field(default=3.0, ge=3.0, le=21.0)
+    large_px: float = Field(default=24.0, ge=12.0, le=200.0)
+    #: How many strips the veil is cut in, and how fast it thins away from a text strip.
+    strips: int = Field(default=24, ge=4, le=64)
+    falloff: float = Field(default=0.06, ge=0.0, le=0.5)
+    #: A measured picture flatter than this is refused (`flat`); an unmeasured one passes.
+    min_contrast: float = Field(default=0.1, ge=0.0, le=1.0)
 
 
 class RoomSpec(CuratedModel):

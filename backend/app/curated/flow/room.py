@@ -206,7 +206,7 @@ def room(
         _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
     # The ground is set last, where the blocks leave it the most air (GAP-58): the word's
     # three candidate bands are measured against every text box and the least covered wins.
-    photo, photo_reason = _photo(spec, items, palette, frame)
+    photo, photo_reason = _photo(spec, items, palette, frame, out)
     ground, band, covered = (
         (None, "", 0.0) if photo else _ground(style, spec, topic, out, x0=x0, w=w, h=h)
     )
@@ -669,19 +669,41 @@ def _ledger(
     )
 
 
+def _ink(palette: Palette, tone: str | None) -> str | None:
+    """The hex a text tone prints in on this Look; none for a tone that is not text ink."""
+    return {
+        "chalk": palette.chalk,
+        "soft": palette.muted_stock or palette.soft,
+        "accent": palette.accent,
+    }.get(tone or "")
+
+
+def _need(photo, light: str, stock: str, ink: str, floor: float) -> float | None:
+    """The thinnest scrim over the lightest the photograph can print that keeps `floor`."""
+    scrim = photo.scrim_open
+    while scrim <= photo.scrim_max + 1e-9:
+        if contrast_ratio(ink, mix(light, stock, scrim)) >= floor:
+            return scrim
+        scrim += photo.scrim_step
+    return None
+
+
 def _photo(
     spec: RoomSpec,
     items: Sequence[ItemFacts],
     palette: Palette | None,
     frame: Frame,
+    placed: Sequence[Primitive] = (),
 ) -> tuple[list[Primitive] | None, Reason | None]:
     """The photograph that takes the whole sheet, when one passes every gate; else why not.
 
     Offers come from the one picture offer (`picture_offer`), the lead's first. A picture is
     refused by the first gate it fails and the reason names it: `no_picture`, `refused`,
-    `too_small`, `low_subject`, `contrast`. A photo is a duotone in the
-    Look's own inks under a scrim raised in steps until the room's three text tones keep the
-    floor against the brightest pixel the duotone can print: the contrast is proved, not hoped.
+    `too_small`, `low_subject`, `flat`, `contrast`. A photo is a duotone in the Look's own inks.
+    The veil over it is not one sheet: it is thin where no text stands and as thick as each text
+    box needs where one does, against the lightest pixel the duotone can print (large type keeps
+    `floor_large`, small type `floor`), so the picture shows between the lines and the contrast
+    is proved per box, not hoped.
     """
     photo = spec.photo
     if photo is None or spec.ground == "none":
@@ -705,22 +727,40 @@ def _photo(
         if last:
             continue
         light = mix(palette.stock, getattr(palette, photo.light_ink), photo.light_share)
-        scrim, worst = photo.scrim_min, 0.0
-        while scrim <= photo.scrim_max + 1e-9:
-            ground = mix(light, palette.stock, scrim)
-            worst = min(
-                contrast_ratio(tone, ground)
-                for tone in (palette.chalk, palette.muted_stock or palette.soft, palette.accent)
-            )
-            if worst >= photo.floor:
+        width, height = frame.width_px, frame.height_px
+        count = photo.strips
+        strip = height / count
+        need = [photo.scrim_open] * count
+        worst = 99.0
+        failed = False
+        for one in placed:
+            ink = _ink(palette, one.tone) if one.type == "text" else None
+            if ink is None:
+                continue
+            floor = photo.floor_large if (one.size_px or 0) >= photo.large_px else photo.floor
+            thin = _need(photo, light, palette.stock, ink, floor)
+            if thin is None:
+                failed = True
                 break
-            scrim += photo.scrim_step
-        else:
+            first = max(0, int(one.y_px // strip))
+            last_row = min(count - 1, int((one.y_px + one.h_px) // strip))
+            for row in range(first, last_row + 1):
+                need[row] = max(need[row], thin)
+        if failed:
             last = "contrast"
             continue
+        # Blend each strip toward its neighbours so the veil reads as a gradient, never a stripe.
+        blend = [
+            max(need[j] - photo.falloff * abs(i - j) for j in range(count)) for i in range(count)
+        ]
+        for one in placed:
+            ink = _ink(palette, one.tone) if one.type == "text" else None
+            if ink is None:
+                continue
+            row = min(count - 1, max(0, int((one.y_px + one.h_px / 2) // strip)))
+            worst = min(worst, contrast_ratio(ink, mix(light, palette.stock, blend[row])))
         facts = offer.facts
         focus = facts.capacity.focus or (0.5, 0.4)
-        width, height = frame.width_px, frame.height_px
         picture = Primitive(
             type="picture", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
             src=offer.url, alt=offer.picture.label or "", credit=offer.picture.credit,
@@ -728,21 +768,39 @@ def _photo(
             filter=Filter(kind="duotone", dark_hex=palette.stock, light_hex=light),
             group_id="room:photo",
         )  # fmt: skip
-        veil = Primitive(
-            type="shape", role="ground", x_px=0, y_px=0, w_px=width, h_px=height,
-            shape=(
-                ShapeGeometry(
-                    kind="path", d=f"M0 0 H{width} V{height} H0 Z", fill_hex=palette.stock
+        # Strips share exact integer edges and equal neighbours merge: an overlap would paint
+        # its row twice, and a seam would show where two veils meet.
+        edges = [round(i * strip) for i in range(count)] + [height]
+        runs: list[list[float]] = []
+        for i in range(count):
+            level = round(blend[i], 3)
+            if runs and runs[-1][2] == level:
+                runs[-1][1] = edges[i + 1]
+            else:
+                runs.append([edges[i], edges[i + 1], level])
+        veils = [
+            Primitive(
+                type="shape", role="ground", x_px=0, y_px=int(top), w_px=width,
+                h_px=int(bottom - top),
+                shape=(
+                    ShapeGeometry(
+                        kind="path",
+                        d=f"M0 0 H{width} V{int(bottom - top)} H0 Z",
+                        fill_hex=palette.stock,
+                    ),
                 ),
-            ),
-            opacity=round(scrim, 2), group_id="room:scrim",
-        )  # fmt: skip
-        return [picture, veil], Reason(
+                opacity=level, group_id="room:scrim",
+            )
+            for top, bottom, level in runs
+        ]  # fmt: skip
+        return [picture, *veils], Reason(
             kind="layout",
             code="room.ground",
             params={
                 "ground": "photo", "item": offer.item_id, "source": offer.source,
-                "px_w": facts.capacity.px_w, "focus": "stated" if facts.capacity.focus else "centre", "scrim": round(scrim, 2),
+                "px_w": facts.capacity.px_w,
+                "focus": "stated" if facts.capacity.focus else "centre",
+                "scrim_open": photo.scrim_open, "scrim_max": round(max(blend), 2),
                 "contrast": round(worst, 2), "knob": "photo",
             },
         )  # fmt: skip
@@ -754,6 +812,9 @@ def _gate(offer: PictureOffer, photo, frame: Frame) -> str:
     facts = offer.facts
     if facts.affordance.refusal is not None:
         return "refused"
+    stated = facts.capacity.contrast
+    if stated is not None and stated < photo.min_contrast:
+        return "flat"
     px_w = facts.capacity.px_w or 0
     if px_w < frame.width_px * photo.min_density:
         return "too_small"
