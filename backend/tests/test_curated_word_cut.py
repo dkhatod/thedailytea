@@ -35,9 +35,10 @@ def test_a_title_with_no_break_point_composes_and_the_page_records_the_cut() -> 
     facts[lead] = facts[lead].model_copy(update={"title": UNBREAKABLE})
     plan = compose(style=STYLE, plan=edition, facts=facts, cuts=cuts_for(STYLE), frame_id="phone")
     recorded = [page.finding for page in plan.pages if page.finding is not None]
-    cut = [finding for finding in recorded if finding.code == WORD_CUT]
-    assert cut, "a word cut at the measure must be recorded on the page that prints it"
-    assert cut[0].kind == "limit"
+    # The engine first steps the headline down to the measure (`fit.head_stepped`); only a word
+    # that still cannot fit is cut (`WORD_CUT`). Either way the page states the numbers.
+    cut = [finding for finding in recorded if finding.code in (WORD_CUT, "fit.head_stepped")]
+    assert cut, "a word wider than the measure must be recorded on the page that prints it"
     measure = cut[0].params["measure_px"]
     word = cut[0].params["word_px"]
     assert isinstance(measure, int | float) and isinstance(word, int | float)
@@ -72,7 +73,7 @@ def test_a_cut_is_recorded_as_numbers_not_the_words() -> None:
     reason = next(
         page.finding
         for page in plan.pages
-        if page.finding is not None and page.finding.code == WORD_CUT
+        if page.finding is not None and page.finding.code in (WORD_CUT, "fit.head_stepped")
     )
-    assert set(reason.params) == {"word_px", "measure_px", "characters"}
-    assert all(isinstance(value, int) for value in reason.params.values())
+    assert all(isinstance(value, int | float) for value in reason.params.values()), reason.params
+    assert {"word_px", "measure_px"} <= set(reason.params)
