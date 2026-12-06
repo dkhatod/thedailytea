@@ -108,3 +108,41 @@ def test_a_deliberate_air_page_rejects_page_end_picture_fill() -> None:
     result = _close(paper.model_copy(update={"pages": [page]}), item)
     assert not any(part.type == "picture" for part in result.pages[0].primitives)
     assert not any(reason.code == "page_end.own_picture" for reason in result.findings)
+
+
+def _with_spares(item, count: int = 4):
+    """The case's plan, plus a More pool that can state a band."""
+    from app.curated.contracts.facts import BodyBlock
+    from tests.test_curated_editor import facts
+
+    clean = (
+        "The pier is rebuilt. "
+        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
+    )
+    spares = [
+        facts(f"m{index}", minutes=2, words=200, ways=2, source=f"m{index}").model_copy(
+            update={
+                "body": (BodyBlock(kind="paragraph", text=clean, words=len(clean.split())),),
+                "brief": clean,
+            }
+        )
+        for index in range(count)
+    ]
+    pool = {one.item_id: one for one in [item, *spares]}
+    return edit(edition(item, *spares)), pool
+
+
+def test_the_room_a_side_picture_leaves_is_asked_again() -> None:
+    """GAP-78: the column under a side picture takes a band at the column's own width."""
+    paper, item = _case()
+    plan, pool = _with_spares(item)
+    result = page_end.fill_last_page(paper, plan, STYLE, pool, CUTS)
+    page = result.pages[0]
+    picture = next(p for p in page.primitives if p.type == "picture")
+    band = [p for p in page.primitives if (p.group_id or "").startswith(("preview:band:", "band"))]
+    assert band, "the column under the picture prints a band"
+    assert all(
+        p.x_px >= picture.x_px and p.x_px + p.w_px <= picture.x_px + picture.w_px + 1 for p in band
+    )
+    assert all(p.y_px >= picture.y_px + picture.h_px for p in band), "never over the picture"
+    assert all(p.y_px + p.h_px <= FOOT for p in band)

@@ -677,3 +677,35 @@ def test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_and_says_
     # is no longer stated. The guard that remains is that no cycle error is raised and the
     # paper prints the richer two. The cycle path wants a new fixture (GAP-74).
     assert not any(one.code == "layout.cut.label_mismatch" for one in paper.findings)
+
+
+def _only_rows(style, rows: int):
+    """The same style with one band form, the two-column `rows`, at `rows` rows. Data only."""
+    shape = style.pages.shape("long")
+    form = next(one for one in shape.band_forms if one.name == "rows")
+    changed = shape.model_copy(
+        update={
+            "band_min_share": 0.0,
+            "band_max_per_edition": 1,
+            "band_forms": [
+                form.model_copy(update={"rows": rows, "min_share": 0.0, "max_share": 1.0})
+            ],
+        }
+    )
+    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
+    return style.model_copy(update={"pages": pages})
+
+
+def _band_stories(style) -> set[str]:
+    base = _one_page_cap(style)
+    plan, pool = _with_spares(base, spares=8)
+    paper = compose(style=base, plan=plan, facts=pool, frame_id="a4")
+    return {one.item_id for one in _bands(paper) if one.item_id}
+
+
+def test_knob_band_rows_stack_pairs_into_the_hole() -> None:
+    """A two-column form that states `rows` grows by whole rows into its hole (GAP-78)."""
+    one_row = _band_stories(_only_rows(STYLE, 0))
+    stacked = _band_stories(_only_rows(STYLE, 3))
+    assert one_row, "a rows band prints"
+    assert len(stacked) > len(one_row), "three stated rows print more stories than one"

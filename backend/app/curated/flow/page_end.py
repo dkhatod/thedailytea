@@ -299,6 +299,7 @@ def fill_last_page(
     # 2-3. The furniture and the own offer: every read that closed on its mark gets its coda
     #      line, then its own picture when the page still keeps more than the floor's air.
     holes: dict[int, _Hole] = {}
+    room: dict[int, tuple[int, int, int]] = {}  # page -> (left, width, top) of a column's room
     reasons: list[Reason] = [*balance_reasons]
     for page in paper.pages:
         story = next(
@@ -392,6 +393,13 @@ def fill_last_page(
                 own, source, reason = side
                 drawn.add(source)
                 reasons.append(reason)
+                # The room the picture leaves under itself in its own column: asked again below.
+                left = min(part.x_px for part in own)
+                room[page.n] = (
+                    left,
+                    max(part.x_px + part.w_px for part in own) - left,
+                    frame.margin_top_px + int(reason.params["height_px"]),
+                )
         holes[page.n] = {
             "story": story,
             "top": content_top,
@@ -408,7 +416,13 @@ def fill_last_page(
     by_number = {one.n: one for one in paper.pages}
 
     def band_for(
-        number: int, story: str, share: float, top: int, avoid: frozenset[str] | set[str]
+        number: int,
+        story: str,
+        share: float,
+        top: int,
+        avoid: frozenset[str] | set[str],
+        *,
+        column: tuple[int, int] | None = None,
     ) -> tuple[BandChoice | None, list[Reason]]:
         """The band this hole's page can take, from the stories no other band has taken."""
         pool = [
@@ -425,7 +439,7 @@ def fill_last_page(
             if item_id in facts and item_id not in avoid
         ]
         page = by_number[number]
-        has_picture = any(
+        has_picture = column is not None or any(
             primitive.type == "picture" and primitive.item_id == story
             for primitive in page.primitives
         )
@@ -440,8 +454,8 @@ def fill_last_page(
             page=number,
             page_has_picture=has_picture,
             share=share,
-            hole_px=foot - top,
-            width=width,
+            hole_px=column[1] if column else foot - top,
+            width=column[0] if column else width,
             type_scale=type_scale,  # type: ignore[arg-type]
             used=used_forms,
         )
@@ -514,6 +528,28 @@ def fill_last_page(
         reasons.append(form_reason(story, number, share, choice.form, choice.cause, shape))
         taken.update(choice.stories)
         used_forms.add(choice.form)
+    # 4b. **Ask again for the room an offer leaves.** A side picture fills the top of its column
+    #     and the column under it stays empty: the same forms are asked at that column's width
+    #     and height, never over the picture, from the stories no other band took.
+    sides: dict[int, tuple[int, int]] = {}
+    for number, (left, column_width, column_top) in room.items():
+        story = str(holes[number]["story"])
+        px = foot - column_top - KICKER_AIR_PX
+        # The windows are shares of the page: a column's room is its area over the page's.
+        share = (px / max(1, foot)) * (column_width / max(1, width))
+        if number in choices or share < shape.band_min_share or share > shape.band_max_share:
+            continue
+        choice, causes = band_for(
+            number, story, share, column_top, taken, column=(column_width, px)
+        )
+        reasons.extend(causes)
+        if choice is None:
+            continue
+        choices[number] = choice
+        sides[number] = (left, column_top)
+        reasons.append(form_reason(story, number, share, choice.form, choice.cause, shape))
+        taken.update(choice.stories)
+        used_forms.add(choice.form)
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
@@ -550,12 +586,10 @@ def fill_last_page(
             if field and max(part.y_px + part.h_px for part in field) <= foot:
                 primitives = [*kept, *field]
         if choice is not None:
+            at_x, at_y = sides.get(page.n, (frame.margin_left_px, top))
             parts = [
                 part.model_copy(
-                    update={
-                        "x_px": part.x_px + frame.margin_left_px,
-                        "y_px": part.y_px + top + KICKER_AIR_PX,
-                    }
+                    update={"x_px": part.x_px + at_x, "y_px": part.y_px + at_y + KICKER_AIR_PX}
                 )
                 for part in choice.parts
             ]

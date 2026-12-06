@@ -250,8 +250,10 @@ def _rendered(
     # as many one-line rows as the form allows, so every story keeps a readable measure and
     # the paper keeps its material.
     rows = 1
-    if grid.columns == 1 and form.rows:
-        rows = max(1, min(form.rows, len(pool)))
+    if form.rows:
+        # A form that states rows grows by whole rows into the hole (`_fitted` takes the largest
+        # count that fits), in as many columns as it has: a two-column form stacks pairs.
+        rows = max(1, min(form.rows, -(-len(pool) // grid.columns)))
     grid = grid.model_copy(update={"rows": rows})
     printed = pool[: grid.columns * rows]
     label = _label(style, len(printed), width)

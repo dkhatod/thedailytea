@@ -377,7 +377,7 @@
         "band_columns": {"a4": 3, "phone": 1},
         "band_forms": [
           {"name": "spotlight", "min_share": 0.42, "max_share": 0.92, "preference": 30, "columns": 1, "brief_lines": 4, "picture": true, "without_picture": true, "rows": 2, "rows_brief_lines": 2, "anchor": "after"},
-          {"name": "rows", "min_share": 0.28, "max_share": 0.50, "preference": 20, "columns": 2, "brief_lines": 2},
+          {"name": "rows", "min_share": 0.28, "max_share": 0.50, "preference": 20, "columns": 2, "brief_lines": 2, "rows": 3},
           {"name": "briefs", "min_share": 0.18, "max_share": 0.34, "preference": 10, "columns": 1, "rows": 3,
       "brief_lines": 2}
         ]
