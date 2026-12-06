@@ -250,7 +250,7 @@ def _furnished(
 
     # A page the pour opened by overflow names no section of its own: it continues the page
     # before it, and its head says so (`carried`) instead of printing a rule with no words.
-    section = (section_name(style, plan, page) or carried) if page.role == "body" else ""
+    section = section_name(style, plan, page) if page.role == "body" else ""
     # More and the colophon draw their own heads in their own bodies: a second running
     # head printed the page's name twice (More5's r11 self-review of the first More shot).
     sheets = style.beat.sheet_sections if style.beat is not None else ()
@@ -265,7 +265,7 @@ def _furnished(
                 style,
                 plan,
                 frame,
-                section=section,
+                section=section or carried,
                 label=section_label(style, plan, facts, page),
                 cuts=cuts,
             )
