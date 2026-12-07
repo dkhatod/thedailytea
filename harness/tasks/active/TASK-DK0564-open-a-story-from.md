@@ -111,6 +111,14 @@ plan: an edition composed before this task keeps the paper it printed.
 - 51f2448f-3612-4712-b985-e356cce661ac — `git stash push -- app/` reverts the owner's WIP.
 
 ## Artifacts
+- commits `2b1f7a56` (title/contents/new tab, ADR-0147) and `548aad56` (judge measures
+  prints, `route.fallback.held_by`, ADR-0148)
+- **not committed on purpose:** `styles/magazine/desks.json` and `forms.json` hold the desk
+  split that was already in flight (891 lines: the Anime and Substack desks, priorities) plus
+  this task's five data lines — `anime.grid.desk_id: anime`, and the `page.atelier` block moved
+  from `watching` to `anime`. They belong to the desks change, not to this one. The two desk
+  test files that name the Anime desk (`test_curated_anime_route.py`,
+  `test_curated_anime_look.py`) are left with them for the same reason.
 - `docs/adr/0147-a-title-opens-the-story-it-prints.md` (accepted by the owner)
 - `docs/adr/0148-a-route-states-its-material.md` (proposed)
 - `backend/app/curated/editor/route.py`, `editor/direction.py`, `editor/plan.py`,
@@ -128,7 +136,7 @@ plan: an edition composed before this task keeps the paper it printed.
 | The reader turns to a contents row's page, and opens an item from a title | `cd frontend && npx vitest run src/lib/reader/contents-jump.input.test.ts src/lib/reader/curated-controls.render.test.ts` | 15 passed (5 render, 10 input) | the press with a real composed plan (needs a new edition) |
 | The live reader acts on both | agent-browser on `/papers/8454b9df…/editions/1`: title with `data-article-control` -> article opened; contents row with `data-page-ref=14` -> `P14, current page`; row without -> unchanged | observed | the attributes were injected: the stored plan predates the composer change |
 | The lead is not called repeated for being named three times, and a lead printed twice still fails | `cd backend && uv run python -m pytest tests/test_curated_lead_not_repeated.py -q` | 3 passed | no shipped style enables the axis, so no composed paper was re-cut by it |
-| A route whose desk lost its material states where the material stood | `cd backend && uv run python -m pytest tests/test_curated_j5_judge.py -q -m "not slow"` | 26 passed with `test_curated_anime_route.py`; the same test failed before the data line | the style tables can still disagree; only the plan's report is proved |
+| A route whose desk lost its material states where the material stood | `cd backend && uv run python -m pytest tests/test_curated_j5_judge.py tests/test_curated_anime_route.py -q -m "not slow"` | 26 passed in the worktree; the same test failed until the desk line changed | the data half (`forms.json`, `desks.json`) is uncommitted with the in-flight desk split, so `base..HEAD` alone does not turn that test green |
 | The engine change moves no page on a day without anime material | `/tmp/ripple.py` before/after, a4: `watching-2026-11-28` and `room-wire-mid-2026-12-02` | `watching-2026-11-28` keeps 6 pages, 3 form marks move `label`→`numeral`; `room-wire-mid` gains its anime page (31→32) | 2 days sampled, a4 only: the ripple on the second day is the same defect being fixed, and the owner has not ruled on it |
 | Naming a title does not re-cut the paper | plan diff (HEAD vs this tree) for `watching-2026-11-28`, a4 + phone | 27 differing leaves: 20 `page_ref`, plus a role/shape difference the tree's own uncommitted style change already carries | not re-measured on a second real day |
 | A press on a video still opens YouTube in a new tab, and the edition stays open | agent-browser: press on `a boring video`, then `tab list` | new tab `youtube.com/watch?v=vrk40pZ8Kc8`, paper tab still listed | the paper tab is not re-focused for the reader |
@@ -137,9 +145,11 @@ plan: an edition composed before this task keeps the paper it printed.
 - none
 
 ## Terminal Status
-- **Current state:** code and tests complete; ADR-0147 drafted (gated: a human merges it).
-- **Next action:** restart the dev worker, compose a new edition, and press page 3's headline in
-  the real reader with the new plan.
+- **Current state:** code, tests and both ADRs committed; ADR-0147 and ADR-0148 accepted by the
+  owner. The desk data that completes the route fix is uncommitted, with the desk split it
+  belongs to.
+- **Next action:** land the desk data (two style files, listed under Artifacts), then restart the
+  dev worker, compose a new edition, and press page 3's headline in the real reader.
 - **PR:** none yet
 - **Merge commit:**
 
