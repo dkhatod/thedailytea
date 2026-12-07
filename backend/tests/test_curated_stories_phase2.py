@@ -85,26 +85,34 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
     plan = edit(edition(*pool, source_desks=_desks()))
     facts_by_id = {item.item_id: item for item in pool}
     composed = compose(style=load_style(), plan=plan, facts=facts_by_id, frame_id="a4")
-    mark = printed(composed).get("member")
-    assert mark is not None and mark.groups == {"also"}
-    assert not once(Context.of(composed, plan, facts_by_id, load_style()))
-    # Inject the defect the example day had: the same member back as its own row. The guard
-    # must still name it, or counting ALSO would hide a second print.
-    page = composed.pages[0].model_copy(
-        update={
-            "primitives": [
-                *composed.pages[0].primitives,
-                composed.pages[0]
-                .primitives[0]
-                .model_copy(update={"item_id": "member", "group_id": "rundown:news:member"}),
-            ]
-        }
-    )
-    pages = [page, *composed.pages[1:]]
-    doubled = composed.model_copy(update={"pages": pages})
-    assert [row.code for row in once(Context.of(doubled, plan, facts_by_id, load_style()))] == [
-        "once.twice"
+    # Reading pages now return ALSO members to More (owner D59). Inject an ALSO line so this
+    # critic test still proves its contract without requiring the current form to print one.
+    pages = [
+        page.model_copy(
+            update={"primitives": [p for p in page.primitives if p.item_id != "member"]}
+        )
+        for page in composed.pages
     ]
+    sample = pages[0].primitives[0]
+    also = sample.model_copy(update={"item_id": "member", "group_id": "also:principal:member"})
+    pages[0] = pages[0].model_copy(update={"primitives": [*pages[0].primitives, also]})
+    with_also = composed.model_copy(update={"pages": pages})
+    mark = printed(with_also).get("member")
+    assert mark is not None and mark.groups == {"also"}
+    assert not [
+        r
+        for r in once(Context.of(with_also, plan, facts_by_id, load_style()))
+        if r.code == "once.twice"
+    ]
+    # Put the same member back as its own row: counting ALSO must not hide a second print.
+    row = sample.model_copy(update={"item_id": "member", "group_id": "rundown:news:member"})
+    pages[0] = pages[0].model_copy(update={"primitives": [*pages[0].primitives, row]})
+    doubled = composed.model_copy(update={"pages": pages})
+    assert [
+        r.code
+        for r in once(Context.of(doubled, plan, facts_by_id, load_style()))
+        if r.code == "once.twice"
+    ] == ["once.twice"]
 
 
 def test_the_plan_refuses_a_member_declared_twice() -> None:

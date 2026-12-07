@@ -48,6 +48,7 @@ from app.curated.editor import (
     PreviewPresetRefused,
     edit,
 )
+from app.curated.editor.desks import stated_rooms
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
@@ -61,6 +62,7 @@ from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
+from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 
 # The record this engine writes is derived in its own module; these names stay importable here
@@ -73,6 +75,7 @@ from app.services.curated_record import (
     stored_plans,
 )
 from app.services.edition_header import edition_header
+from app.services.paper_desks import editor_choices, followed_style
 from app.services.picture_facts_resolve import with_stored_facts
 
 #: The record's own derivations stay importable from here: callers reach them through the
@@ -410,9 +413,11 @@ class CuratedComposeService:
     def __init__(
         self, session: AsyncSession, *, user_id: uuid.UUID, style_name: str = STYLE_NAME
     ) -> None:
+        self._session = session
         self._reads = EditionReadRepo(session)
         self._history = CuratedHistoryRepo(session, user_id=user_id)
         self._plugins = SourcePluginRepo(session, user_id=user_id)
+        self._desks = ProfileDeskRepository(session, user_id=user_id)
         self._style_name = style_name
 
     async def run(self, profile: Profile, *, now: datetime) -> CuratedRun:
@@ -436,6 +441,9 @@ class CuratedComposeService:
         candidates, capped = cap_source_pool(loaded.candidates, sources)
         facts, left_out = await self.facts(candidates, sources)
         left_out.extend(capped)
+        style = await followed_style(
+            self._session, user_id=profile.user_id, profile_id=profile.id, style=style
+        )
         edition_id = uuid.uuid4()
         source_by_item = {
             str(candidate.ref.item_id): str(candidate.source_id) for candidate in loaded.candidates
@@ -537,6 +545,8 @@ class CuratedComposeService:
             profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
         )
         source_names = {str(source.source_id): source.name for source in sources}
+        source_desks = {str(source.source_id): source.desk for source in sources}
+        chosen = editor_choices(await self._desks.list(profile.id))
         return Edition(
             edition_id=str(edition_id),
             date=day,
@@ -544,7 +554,10 @@ class CuratedComposeService:
             reader_name=profile.name,
             facts_version=SCHEMA_VERSION,
             history=History(featured=memory.featured, opened=memory.opened),
-            source_desks={str(source.source_id): source.desk for source in sources},
+            source_desks=source_desks,
+            desk_rooms={**stated_rooms(source_desks), **chosen.rooms},
+            desk_hidden=chosen.hidden,
+            desk_order=chosen.order,
             source_treatment={str(source.source_id): source.treatment for source in sources},
             capped_sources={
                 source: (source_names[source], count) for source, count in (capped or {}).items()

@@ -25,5 +25,6 @@ export const LOOKS: readonly LookChoice[] = [
 	{ id: 'vivid', name: 'Vivid', group: 'Page', sentence: 'Colour and big pictures', stock: '#f2eee4', ink: '#1b221f', accent: '#876223', second: '#37605b', lead: 'full', weight: 600 },
 	{ id: 'cover', name: 'Cover story', group: 'Magazine', sentence: 'Full-bleed cover', stock: '#f2eee4', ink: '#1b221f', accent: '#876223', second: '#6b4a63', lead: 'full', weight: 600 },
 	{ id: 'grid', name: 'Split', group: 'Magazine', sentence: 'Title left, picture right', stock: '#f2eee4', ink: '#1b221f', accent: '#876223', second: '#b9c8e0', lead: 'split', weight: 600 },
-	{ id: 'watch', name: 'Watch', group: 'Watching', sentence: 'The lights go down', stock: '#1b211c', ink: '#f2eee4', accent: '#c9b27a', second: '#5b6e57', lead: 'full', weight: 600 }
+	{ id: 'watch', name: 'Watch', group: 'Watching', sentence: 'The lights go down', stock: '#1b211c', ink: '#f2eee4', accent: '#c9b27a', second: '#5b6e57', lead: 'full', weight: 600 },
+	{ id: 'showroom', name: 'Showroom', group: 'Showroom', sentence: "A room after dark: the day's own picture, and a wall of work.", stock: '#161c19', ink: '#f2ecdc', accent: '#d9b451', second: '#8ea294', lead: 'full', weight: 600 }
 ];

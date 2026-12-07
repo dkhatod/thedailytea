@@ -70,6 +70,12 @@
 		{#if data.error}
 			<p role="alert" class="banner">{data.error}</p>
 		{:else}
+			{#if data.paper}
+				<p class="where" data-testid="where-things-live">
+					Add or remove what you read here. To change when the paper arrives, its look or its
+					sections, open <a href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Paper settings</a>.
+				</p>
+			{/if}
 			<SourceManager
 				sources={data.sources}
 				catalog={data.catalog}
@@ -129,6 +135,8 @@
 </main>
 
 <style>
+	.where { margin: 0 0 1rem; font-size: 0.9rem; color: #5b5147; }
+	.where a { color: inherit; text-decoration: underline; }
 	.wrap {
 		max-width: 62rem;
 		margin: 0 auto;

@@ -198,3 +198,5 @@ never states prose, and it never states a choice it did not try.
 Amendments 03 to 10 are separate files beside this one: `0088-amendment-NN-*.md`. Each states its
 own status. Amendment 10, the edited paper (proposed, 21 November 2026), sets the rules for
 printed numbers, the front and the back, breaks, stories, form, covers and desk fronts.
+
+ADR-0143 proposes contract version 13: item facts may state the source plugin so a style can claim a platform without a platform-specific editor branch.

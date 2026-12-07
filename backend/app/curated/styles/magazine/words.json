@@ -1,8 +1,9 @@
 {
- "schema_version": "12",
+ "schema_version": "13",
  "name": "magazine",
  "version": "3",
  "labels": {
+  "topic.template": "technology",
   "wall.head.untimed": "{screens} screens",
   "sections.read": "To read",
   "sections.watch": "To watch",
@@ -173,6 +174,9 @@
   "colophon.reason.more.grouped_source": "{n} stories · one keyed line stands for their source.",
   "colophon.reason.more.grouped_source.one": "one story · one keyed line stands for its source.",
   "colophon.reason_name.desk.stated": "READER'S DESK",
+  "colophon.reason_name.desk.hidden": "LEFT OUT BY YOU",
+  "colophon.reason.desk.hidden": "{n} stories · you left their section out of your paper.",
+  "colophon.reason.desk.hidden.one": "one story · you left its section out of your paper.",
   "colophon.reason.desk.stated": "{n} stories · their desk was set in your paper's settings.",
   "colophon.reason.desk.stated.one": "one story · its desk was set in your paper's settings.",
   "suite.kicker.creator": "{n} from {creator}",

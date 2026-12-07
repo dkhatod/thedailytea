@@ -24,7 +24,9 @@ from app.services.picture_sizes import HeaderBudget, fill_changed
 # printability now appends a version; an item stored before this lands gets one
 # extra version on its next fetch, which is the only way an append-only store
 # can pick the claim up.
-CONTENT_HASH_VERSION = 3
+# 4: `topics` and `coverage` joined the allowlist (DK0557); same one-extra-version cost.
+# 5: `open_at` joined the allowlist; a destination change is a new item version.
+CONTENT_HASH_VERSION = 5
 
 
 def version_row(raw: dict[str, Any]) -> dict[str, Any]:

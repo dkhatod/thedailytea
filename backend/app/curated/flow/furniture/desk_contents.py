@@ -231,7 +231,8 @@ def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
     # `desk_rows` still skipped the quiet More desk, so the refetched paper named More
     # nowhere on p02 (both frames). OakNova restored main's line on 24 Nov; a truthful
     # More row is Craft2's work, not a number invented here.
-    names = [desk.name for desk in plan.desks if quiet(desk)]
+    muted = {row.id for row in style.desks if row.mute_when_quiet}
+    names = [desk.name for desk in plan.desks if quiet(desk) and desk.desk_id not in muted]
     if not names:
         return ""
     if len(names) == 1:

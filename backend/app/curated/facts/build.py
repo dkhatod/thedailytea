@@ -189,6 +189,7 @@ def build_facts(
         item_id=version.item_id,
         version_id=version.version_id,
         source_id=version.source_id,
+        source_plugin=version.plugin_id or None,
         kind=draft.kind,
         group_rows=capabilities(version.plugin_id).group_rows,
         topics=draft.topics or _topics(version.payload),

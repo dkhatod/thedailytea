@@ -288,7 +288,9 @@ def make_desk_plan(
 
     # The desks this reader's paper places items on: an opt-in desk the reader did not ask for
     # claims nothing and takes no share (ruling D131), so every article falls to the open one.
-    open_rows = open_desks(style, edition.desk_rooms)
+    open_rows = open_desks(
+        style, edition.desk_rooms, hidden=edition.desk_hidden, order=edition.desk_order
+    )
     desk_ids = tuple(row.id for row in open_rows)
     desk_meta = {row.id: (row.name, row.format) for row in open_rows}
     reading_desks = tuple(row.id for row in open_rows if style.formats[row.format].costs_minutes)
@@ -306,7 +308,13 @@ def make_desk_plan(
     selection = replace(edition, pool=cut)
     matches = {
         item.item_id: desk_for(
-            item, edition.source_desks, cut_rule, style, rooms=edition.desk_rooms
+            item,
+            edition.source_desks,
+            cut_rule,
+            style,
+            rooms=edition.desk_rooms,
+            hidden=edition.desk_hidden,
+            order=edition.desk_order,
         )
         for item in edition.pool
     }
@@ -548,7 +556,20 @@ def make_desk_plan(
                     params={
                         "count": len(merged_here),
                         "rule": ",".join(
-                            sorted({merge_rule(by_id[item_id]) for item_id in merged_here})
+                            sorted(
+                                {
+                                    merge_rule(
+                                        by_id[item_id],
+                                        [by_id[merged[item_id]]]
+                                        + [
+                                            by_id[other]
+                                            for other, principal in merged.items()
+                                            if principal == merged[item_id]
+                                        ],
+                                    )
+                                    for item_id in merged_here
+                                }
+                            )
                         ),
                         "kept": ",".join(sorted({merged[item_id] for item_id in merged_here})),
                     },

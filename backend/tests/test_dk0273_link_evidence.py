@@ -86,13 +86,12 @@ def _plugin(item: dict[str, object]) -> LoadedPlugin:
 # --- Falsifier 4: the hash decision, on ingestion ----------------------------
 
 
-def test_the_hash_schema_did_not_change_so_the_version_does_not_move() -> None:
-    """`body` was always hashed; the payload now says more. A bump is not earned.
+def test_link_evidence_hashes_deterministically() -> None:
+    """A body with the same link evidence hashes the same on a later fetch.
 
-    `CONTENT_HASH_VERSION` marks a change in *what is hashed*, so a stored payload can be
-    reinterpreted. Nothing is reinterpreted here: an old payload still hashes to itself.
+    The hash version tracks the full allowlist, not this feature in isolation.
     """
-    assert CONTENT_HASH_VERSION == 3
+    assert CONTENT_HASH_VERSION == 5
     plain = content_hash({"body": html_to_blocks(BODY_PLAIN)})
     again = content_hash({"body": html_to_blocks(BODY_PLAIN)})
     assert plain == again

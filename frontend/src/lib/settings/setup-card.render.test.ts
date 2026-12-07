@@ -146,3 +146,8 @@ describe('the AllEvents settings card, from its own schema', () => {
 		expect(body).toContain('name="cfg.timezone"');
 	});
 });
+
+it('carries the section chosen from the paper settings into the setup form', () => {
+	const html = render(SourceSetupCard, { props: { plugin, section: 'topic-climate', action: '?/setupSource', closeHref: '/sources' } }).body;
+	expect(html).toMatch(/name="section"[^>]*value="topic-climate"/);
+});

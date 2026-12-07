@@ -396,7 +396,7 @@ async def get_edition(
     curated = str(edition["composer_version"] or "").startswith("curated/")
     columns = (
         "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-        " v.type, v.published_at, v.item_id, ei.item_version_id,"
+        " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id, ei.item_version_id,"
         " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
         " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
         " ei.block_start, ei.block_end, ei.lines"

@@ -1344,6 +1344,12 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, shown);
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	const paper = url.pathname.match(/^\/v1\/profiles\/([^/]+)$/);
+	if (paper && req.method === 'GET') {
+		const id = paper[1];
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { id, name: 'Popup test paper' });
+	}
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
@@ -1706,6 +1712,14 @@ const server = http.createServer(async (req, res) => {
 			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
 			: [];
 		return send(res, 200, { status, notes });
+	}
+	const v5Desks = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	if (v5Desks && req.method === 'GET') {
+		if (!v5Papers[v5Desks[1]]) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { desks: [
+			{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+			{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+		] });
 	}
 	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
 	if (v5Library) {

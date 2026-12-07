@@ -61,7 +61,7 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import get_or_create_default, list_paper_sources
+from app.services.papers import get_or_create_default, get_paper, list_paper_sources
 from app.services.recipes import install_recipe
 from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
@@ -353,6 +353,16 @@ async def get_default_paper(
 ) -> PaperOut:
     profile = await get_or_create_default(session, user_id=user.id)
     await session.commit()
+    return PaperOut(id=profile.id, name=profile.name)
+
+
+@router.get("/profiles/{profile_id}", response_model=PaperOut)
+async def get_owned_paper(
+    profile_id: uuid.UUID,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PaperOut:
+    profile = await get_paper(session, user_id=user.id, profile_id=profile_id)
     return PaperOut(id=profile.id, name=profile.name)
 
 

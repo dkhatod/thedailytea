@@ -1,0 +1,60 @@
+"""A paper's per-section choices (ADR-0138). Every statement filters by `user_id`."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy import text
+
+from app.repositories.base import BaseRepository
+from app.repositories.errors import NotFoundError
+
+
+@dataclass(frozen=True)
+class DeskChoice:
+    desk_id: str
+    room: str
+    hidden: bool
+    position: int | None
+
+
+class ProfileDeskRepository(BaseRepository):
+    async def list(self, profile_id: uuid.UUID) -> list[DeskChoice]:
+        rows = await self._session.execute(
+            text(
+                "SELECT desk_id, room, hidden, position FROM profile_desks"
+                " WHERE profile_id = :p AND user_id = :u ORDER BY position NULLS LAST, desk_id"
+            ),
+            {"p": profile_id, "u": self.user_id},
+        )
+        return [DeskChoice(**row) for row in rows.mappings()]
+
+    async def replace(self, profile_id: uuid.UUID, choices: list[DeskChoice]) -> None:
+        """Make these the paper's only choices: one write, so the set is never half-saved."""
+        owned = await self._session.execute(
+            text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u AND archived_at IS NULL"),
+            {"p": profile_id, "u": self.user_id},
+        )
+        if owned.first() is None:
+            raise NotFoundError("paper")
+        await self._session.execute(
+            text("DELETE FROM profile_desks WHERE profile_id = :p AND user_id = :u"),
+            {"p": profile_id, "u": self.user_id},
+        )
+        for choice in choices:
+            await self._session.execute(
+                text(
+                    "INSERT INTO profile_desks"
+                    " (profile_id, user_id, desk_id, room, hidden, position)"
+                    " VALUES (:p, :u, :d, :r, :h, :pos)"
+                ),
+                {
+                    "p": profile_id,
+                    "u": self.user_id,
+                    "d": choice.desk_id,
+                    "r": choice.room,
+                    "h": choice.hidden,
+                    "pos": choice.position,
+                },
+            )

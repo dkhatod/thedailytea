@@ -3,7 +3,9 @@
 from dataclasses import replace
 
 from app.curated.editor import PRESETS
+from app.curated.editor.desks import open_desks
 from app.curated.editor.modes import printed_cost
+from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
@@ -12,15 +14,7 @@ def test_explicit_desks_classify_items_and_record_reasons() -> None:
     pool = [facts("short", minutes=4), facts("long", minutes=15), facts("video", kind="video")]
     plan = edit(replace(edition(*pool), source_desks={}))
     # Long reads is opt-in (ruling D131), so an unasked paper places no item on it.
-    assert [d.desk_id for d in plan.desks] == [
-        "news",
-        "world",
-        "local",
-        "watching",
-        "youtube",
-        "listening",
-        "more",
-    ]
+    assert [d.desk_id for d in plan.desks] == [row.id for row in open_desks(load_style("magazine"))]
     assert {i: r.code for i, r in plan.desk_reasons.items()} == {
         "short": "desk.kind",
         "long": "desk.kind",
@@ -37,13 +31,7 @@ def test_listening_desk_owns_listen_kinds_and_keeps_empty_desks() -> None:
     pool = [facts("pod", kind="podcast"), facts("album", kind="album"), facts("song", kind="track")]
     plan = edit(replace(edition(*pool), source_desks={}))
     assert [desk.desk_id for desk in plan.desks] == [
-        "news",
-        "world",
-        "local",
-        "watching",
-        "youtube",
-        "listening",
-        "more",
+        row.id for row in open_desks(load_style("magazine"))
     ]
     listening = next(desk for desk in plan.desks if desk.desk_id == "listening")
     assert listening.format == "digest"

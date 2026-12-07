@@ -10,6 +10,9 @@ const data: PaperSettingsData = {
 	time: '07:00',
 	timezone: 'America/New_York',
 	sources: [],
+	deskRows: [
+		{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false }
+	],
 	summary: {
 		total: 2, in_paper: 0, changed: 0, failing: 0, quiet: 0, by_desk: [], by_kind: []
 	},
@@ -17,19 +20,19 @@ const data: PaperSettingsData = {
 	view: 'paper',
 	q: '',
 	scope: 'paper',
-	desks: [{ id: 'news', name: 'News', format: 'briefing', sources: 0 }],
 	latest: 2,
 	next_name: null,
 	next_id: null
 };
 
-const page = () => render(Page, { props: { data, form: null, params: { slug: 'paper' } } }).body;
+const page = () => render(Page, { props: { data: { ...data, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
 
 describe('the v5 paper settings page', () => {
 	it('shows arrival, generated sections and the Look gallery', () => {
 		const html = page();
 		expect(html).toContain('When your paper arrives');
-		expect(html).toContain('Sections of your paper');
+		expect(html).toContain('>Sections<');
+		expect(html).toContain('Generate now');
 		expect(html).toContain('>Look<');
 		expect(html).toContain('The Daily Tea');
 	});
@@ -50,4 +53,32 @@ describe('the v5 paper settings page', () => {
 	it('states memory counts behind More', () => {
 		expect(page()).toContain('This paper remembers 41 stories from its last 14 editions. You opened 6.');
 	});
+});
+
+it('does not imply automatically filed stories require an assigned source', () => {
+	const html = render(Page, { props: { data: { ...data, deskRows: [{ desk_id: 'listening', name: 'Listening', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false }], sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
+	expect(html).toContain('No sources assigned');
+	expect(html).toContain('Stories may be filed here automatically');
+});
+
+it('names automatically placed sources as observed in the last edition', () => {
+	const html = render(Page, { props: { data: { ...data, deskRows: [{ desk_id: 'listening', name: 'Listening', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false, recent_sources: ['Switched On Pop'] }], sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
+	expect(html).toContain('Seen in the last edition');
+	expect(html).toContain('Switched On Pop');
+	expect(html).not.toContain('No sources assigned');
+});
+
+it('puts source addition on main sections, not nested topics', () => {
+	const deskRows = [
+		{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+		{ desk_id: 'topic-space', name: 'Space', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+	];
+	const html = render(Page, { props: { data: { ...data, deskRows, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
+	expect(html).toContain('aria-label="Add source to News"');
+	expect(html).not.toContain('aria-label="Add source to Space"');
+});
+
+it('names the destination of each section add-source link for assistive technology', () => {
+	const html = render(Page, { props: { data: { ...data, deskRows: [{ desk_id: 'listening', name: 'Listening', room: 'usual', hidden: false, position: null, default_hidden: false, stated: false }], sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
+	expect(html).toContain('aria-label="Add source to Listening"');
 });

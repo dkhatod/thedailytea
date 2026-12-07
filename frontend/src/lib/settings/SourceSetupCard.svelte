@@ -30,6 +30,7 @@
 	let {
 		plugin,
 		link = '',
+		section = '',
 		result = null,
 		action,
 		closeHref,
@@ -37,6 +38,7 @@
 	}: {
 		plugin: PluginOut;
 		link?: string;
+		section?: string;
 		result?: { message?: string; errors?: FieldError[] } | null;
 		action: string;
 		closeHref: string;
@@ -108,6 +110,7 @@
 >
 	<div class="card-content">
 		<input type="hidden" name="plugin_id" value={plugin.id} />
+		<input type="hidden" name="section" value={section} />
 		<header class="card-header">
 			<h1 id={`${uid}-name`}>Set up {plugin.name}</h1>
 			<span class="plugin" title={plugin.id}>{plugin.id}</span>

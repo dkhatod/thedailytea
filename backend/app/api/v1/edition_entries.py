@@ -64,12 +64,16 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     # docs/adr/0070). The summary, the deck and the plate do print: they are what
     # the source publishes to everyone.
     body = payload.get("body") if printable(payload) else None
+    # Curated detail projects this small fact without fetching the full article body;
+    # preview has the payload already. Sources which make no claim stay in the reader.
+    open_at = r.get("open_at", payload.get("open_at"))
     entry = EditionItemEntry(
         section_key=cast("str", r["section_key"]),
         position=cast("int", r["position"]),
         type=r["type"],
         title=r["title"],
         url=r["url"],
+        open_at="source" if open_at == "source" else "reader",
         published_at=published_at,
         source=source_name(reasons, frozen_sources),
         summary=payload.get("summary"),

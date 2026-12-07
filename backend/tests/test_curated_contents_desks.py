@@ -68,7 +68,10 @@ def test_the_rows_are_the_plan_s_desks_in_order_with_number_name_format_and_page
     pages = _pages(plan, desk_pages=_desk_pages())
     text = " ".join(_texts(pages))
     assert len(plan.desks) >= 4, "the fixture day prints several desks"
+    muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
     for desk in plan.desks:
+        if desk.empty is not None and desk.desk_id in muted:
+            continue
         assert desk.name in text, desk.desk_id
         if desk.empty is None:
             assert format_name(STYLE, desk) in text, desk.desk_id
@@ -131,7 +134,9 @@ def test_an_empty_desk_prints_no_row_and_the_quiet_desks_share_one_line() -> Non
     assert "Nothing new today" not in text, "a hollow row is not indexed"
     sentences = [one for one in _texts(pages) if "quiet today" in one]
     assert len(sentences) == 1, sentences
-    assert all(name in sentences[0] for name in quiet), sentences[0]
+    muted = {row.name for row in STYLE.desks if row.mute_when_quiet}
+    assert all(name in sentences[0] for name in quiet if name not in muted), sentences[0]
+    assert not any(name in sentences[0] for name in muted), sentences[0]
 
 
 def test_the_running_head_states_the_day_s_shape_in_its_own_terms() -> None:
@@ -151,13 +156,20 @@ def test_the_running_head_states_the_day_s_shape_in_its_own_terms() -> None:
 def test_the_quiet_line_names_the_quiet_desks_from_their_reasons() -> None:
     """The line is built from each desk's `no_new_items` reason, in the reader's order."""
     plan = _plan()
-    quiet = [desk.name for desk in plan.desks if desk.empty is not None]
-    sentence = next(
+    muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
+    quiet = [
+        desk.name for desk in plan.desks if desk.empty is not None and desk.desk_id not in muted
+    ]
+    sentences = [
         one for one in _texts(_pages(plan, desk_pages=_desk_pages())) if "quiet today" in one
-    )
+    ]
+    if not quiet:
+        assert not sentences
+        return
+    sentence = sentences[0]
     listed = [word.strip(" .") for name in quiet for word in [name] if name in sentence]
     assert listed == quiet, sentence
-    assert sentence.index(quiet[0]) < sentence.index(quiet[-1]), "the reader's order"
+    assert sentence.index(quiet[0]) <= sentence.index(quiet[-1]), "the reader's order"
 
 
 def test_a_desk_with_no_room_says_so_and_prints_no_page() -> None:
@@ -250,7 +262,10 @@ def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> N
     assert "fit.contents_columns" in codes, codes
     assert codes <= {"fit.contents_columns", "fit.contents_tight"}, codes
     text = " ".join(_texts(pages))
+    muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
     for desk in plan.desks:
+        if desk.empty is not None and desk.desk_id in muted:
+            continue
         assert desk.name in text
 
 
@@ -327,10 +342,36 @@ def test_a_live_desks_contents_prints_every_desk_once(frame_id: str) -> None:
         # Re-pinned (Cover2, 24 Nov): a More section that prints rows is never a quiet desk.
         # More's name is not in the quiet line, but its row count is printed in the index.
         more_prints = any(more.count for more in plan.rundown_more)
+        muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
         for desk in plan.desks:
             if desk.desk_id == "more" and more_prints:
                 assert "more" in text.lower(), name
                 continue
+            if desk.empty is not None and desk.desk_id in muted:
+                continue
             assert desk.name in text, (name, desk.desk_id)
             if desk.empty is None:
                 assert format_name(STYLE, desk) in text, (name, desk.desk_id)
+
+
+@pytest.mark.xfail(strict=True, reason="ADR-0141: contents still reads pre-overflow desk state")
+@pytest.mark.parametrize("frame_id", ["a4", "phone"])
+def test_final_overflow_makes_more_active_in_contents(frame_id: str) -> None:
+    """A final More count must take part in measured contents, not leave a quiet line."""
+    plan = _plan()
+    assert plan.ledger is not None
+    assert next(desk for desk in plan.desks if desk.desk_id == "more").empty == "no_new_items"
+    final = LedgerNumber(
+        key="more.items", value=2, unit="items", sitting_minutes=60, item_ids=("short", "long")
+    )
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, final.key: final}})
+    settled = plan.model_copy(update={"ledger": ledger})
+    text = " ".join(_texts(_pages(settled, frame_id, desk_pages={**_desk_pages(), "more": 9})))
+    assert "More is quiet today" not in text
+    rows = [
+        part
+        for page in _pages(settled, frame_id, desk_pages={**_desk_pages(), "more": 9})
+        for part in page.primitives
+        if part.group_id == "contents:list"
+    ]
+    assert any("More" in " ".join(line.text for line in part.lines) for part in rows)

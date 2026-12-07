@@ -436,6 +436,9 @@ class DeskRecord(CuratedModel):
     #: share, so its items fall to an open desk (ruling D131). A desk with no row is never
     #: opt-in, and the fallback desk is always open.
     hidden: bool = False
+    #: A desk that is empty today is not named on the "quiet today" line. For a room the reader
+    #: did not ask for by name (a wire topic): eight empty topic rooms would bury the line.
+    mute_when_quiet: bool = False
     length_min_minutes: int | None = Field(default=None, ge=1)
     priority: int = 0
     fallback: bool = False

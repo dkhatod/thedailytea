@@ -12,6 +12,8 @@
  * - `video` and `audio` — the pair `page.ts`'s `mediaOf` already reads as
  *   "a media panel" — live on a platform. Their story is the source's own
  *   page, so an open goes there: a video to YouTube, a show to Spotify.
+ * - a source may declare `open_at: source` when its own page has the story
+ *   and the paper holds only a summary, regardless of its item type.
  * - everything else is read inside the paper, in the overlay. A type with no
  *   url is still honest there: the overlay says the text is unavailable
  *   instead of pretending to be a link.
@@ -27,7 +29,16 @@ export type ItemLanding =
 const PLATFORM_TYPES = new Set(['video', 'audio']);
 
 export function landingOf(item: EditionItem): ItemLanding {
-	if (PLATFORM_TYPES.has(item.type) && item.url) return { kind: 'external', url: item.url };
+	if ((item.openAt === 'source' || PLATFORM_TYPES.has(item.type)) && item.url) {
+		try {
+			const url = new URL(item.url);
+			if (url.protocol === 'https:' || url.protocol === 'http:') {
+				return { kind: 'external', url: item.url };
+			}
+		} catch {
+			// An invalid source URL cannot be opened safely.
+		}
+	}
 	return { kind: 'reader' };
 }
 

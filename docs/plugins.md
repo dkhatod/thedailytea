@@ -172,6 +172,8 @@ in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
 
+**`payload.open_at`** may be `"source"` when the source URL is where the full story is read, even if the payload has a summary. The reader opens a valid HTTP(S) item URL in a new tab. A missing or unrecognised value uses the in-paper reader; video and audio retain their platform behavior. This is an item fact, not a plugin-ID or URL-host rule (ADR-0144).
+
 **`payload.source_name`** is the publisher's own words for itself: a feed's
 `channel`/`feed` `<title>`, or a YouTube channel's title (SDK 1.6.0, ADR-0095
 §2). A plugin that knows the name writes it on **every** item it returns; a

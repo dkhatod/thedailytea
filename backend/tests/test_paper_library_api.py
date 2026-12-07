@@ -37,6 +37,7 @@ _SWEEP = (
     "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
     "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
     "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
+    "DELETE FROM edition_page_plans WHERE user_id = ANY(:ids)",
     "DELETE FROM editions WHERE user_id = ANY(:ids)",
     "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
     "DELETE FROM profiles WHERE user_id = ANY(:ids)",
@@ -300,7 +301,29 @@ async def test_another_readers_paper_and_source_are_404(
     await _source(session, user_id=other, papers=(own_paper,), alias="beta")
     await session.commit()
 
+    count_before = await session.scalar(
+        text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": other}
+    )
+    refused_add = await client.post(
+        "/v1/sources/feed",
+        json={
+            "url": "https://example.org/foreign.xml",
+            "profile_id": str(first_paper),
+            "verify": False,
+        },
+    )
+    assert refused_add.status_code == 404, refused_add.text
+    assert (
+        await session.scalar(text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": other})
+        == count_before
+    )
     assert (await client.get(f"/v1/profiles/{first_paper}/library/sources")).status_code == 404
+    assert (await client.get(f"/v1/profiles/{first_paper}/desks")).status_code == 404
+    assert (
+        await client.put(
+            f"/v1/profiles/{first_paper}/desks", json={"desks": [{"desk_id": "unknown"}]}
+        )
+    ).status_code == 404
     assert (
         await client.put(
             f"/v1/profiles/{first_paper}/sources/{first_source}", json={"desk": "Stolen"}
@@ -489,3 +512,146 @@ async def test_memory_counts_and_forget_are_scoped_to_this_paper(
     assert untouched.status_code == 200, untouched.text
     assert untouched.json() == {"placed": len(other_items), "opened": 1, "editions": 1}
     assert (await client.get(f"/v1/profiles/{first_paper}/memory")).status_code == 404
+
+
+async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The real add and remove routes respect the addressed paper, not the default."""
+    user_id = await _reader(client, session)
+    first = await _paper(session, user_id)
+    second = await _paper(session, user_id)
+    await session.commit()
+
+    added = await client.post(
+        "/v1/sources/feed",
+        json={
+            "url": "https://example.org/isolated-feed.xml",
+            "profile_id": str(second),
+            "verify": False,
+        },
+    )
+    assert added.status_code == 201, added.text
+    source_id = uuid.UUID(added.json()["source_id"])
+    assert added.json()["profile_id"] == str(second)
+    assert await _link(session, user_id, first, source_id) is None
+    assert await _link(session, user_id, second, source_id) is not None
+
+    first_sources = await client.get(f"/v1/profiles/{first}/sources")
+    second_sources = await client.get(f"/v1/profiles/{second}/sources")
+    assert first_sources.status_code == second_sources.status_code == 200
+    assert str(source_id) not in {source["id"] for source in first_sources.json()}
+    assert str(source_id) in {source["id"] for source in second_sources.json()}
+
+    assert (await client.delete(f"/v1/profiles/{second}/sources/{source_id}")).status_code == 204
+    assert await _link(session, user_id, first, source_id) is None
+    assert await _link(session, user_id, second, source_id) is None
+
+
+async def test_sections_report_sources_printed_in_this_papers_latest_edition(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from tests.test_curated_compose_db import NOW as CURATED_NOW
+    from tests.test_curated_compose_db import paper as curated_paper
+
+    user_id = await _reader(client, session)
+    paper = await curated_paper(session, user_id=user_id)
+    other = await _paper(session, user_id)
+    await session.execute(
+        text(
+            "UPDATE sources SET name = 'Printed Publication' WHERE user_id = :u AND name = 'alpha'"
+        ),
+        {"u": user_id},
+    )
+    await session.commit()
+    await ComposeService(session).compose(paper, now=CURATED_NOW, trigger="manual")
+    await session.commit()
+    response = await client.get(f"/v1/profiles/{paper}/desks")
+    assert response.status_code == 200, response.text
+    assert any("Printed Publication" in desk["recent_sources"] for desk in response.json()["desks"])
+    untouched = await client.get(f"/v1/profiles/{other}/desks")
+    assert untouched.status_code == 200, untouched.text
+    assert all(not desk["recent_sources"] for desk in untouched.json()["desks"])
+
+
+async def test_followed_topic_creates_a_desk_only_for_its_paper_and_composes(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from tests.test_curated_compose_db import NOW as CURATED_NOW
+    from tests.test_curated_compose_db import paper as curated_paper
+
+    user_id = await _reader(client, session)
+    paper = await curated_paper(session, user_id=user_id, items=0)
+    other = await _paper(session, user_id)
+    await session.commit()
+    saved = await client.put(
+        f"/v1/profiles/{paper}/desks",
+        json={"desks": [{"desk_id": "anime", "position": 0}, {"desk_id": "news", "position": 1}]},
+    )
+    assert saved.status_code == 200, saved.text
+    source = await session.scalar(
+        text("SELECT id FROM sources WHERE user_id = :u AND name = 'alpha'"), {"u": user_id}
+    )
+    assert source is not None
+    await session.execute(
+        text(
+            "UPDATE sources SET plugin_id = 'google_news', config = CAST(:c AS jsonb) "
+            "WHERE id = :s AND user_id = :u"
+        ),
+        {"s": source, "u": user_id, "c": '{"feed":"search:archaeology"}'},
+    )
+    await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source,
+        external_id="archaeology-1",
+        title="Archaeologists uncover a Roman harbour",
+        url="https://example.org/archaeology",
+        published_at=CURATED_NOW,
+        payload={
+            "title": "Archaeologists uncover a Roman harbour",
+            "url": "https://example.org/archaeology",
+            "summary": "A harbour emerged from the sand.",
+            "topics": ["archaeology"],
+        },
+    )
+    await session.commit()
+    before = await client.get(f"/v1/profiles/{paper}/desks")
+    untouched = await client.get(f"/v1/profiles/{other}/desks")
+    assert before.status_code == untouched.status_code == 200
+    assert "topic-archaeology" in {row["desk_id"] for row in before.json()["desks"]}
+    assert "topic-archaeology" not in {row["desk_id"] for row in untouched.json()["desks"]}
+    assert "world" not in {row["desk_id"] for row in before.json()["desks"]}
+    edition = await ComposeService(session).compose(paper, now=CURATED_NOW, trigger="manual")
+    await session.commit()
+    plan = await session.scalar(
+        text(
+            "SELECT composer_plan FROM editions WHERE id = :e AND user_id = :u AND profile_id = :p"
+        ),
+        {"e": edition, "u": user_id, "p": paper},
+    )
+    desks = plan["editorial"]["desks"]
+    assert any(row["desk_id"] == "topic-archaeology" and row["item_ids"] for row in desks)
+    ids = [row["desk_id"] for row in desks]
+    assert ids.index("anime") < ids.index("news") < ids.index("topic-archaeology")
+
+
+async def test_listening_names_automatically_filed_source_from_its_last_edition(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from tests.test_curated_compose_db import NOW as CURATED_NOW
+    from tests.test_curated_compose_db import paper as curated_paper
+
+    user_id = await _reader(client, session)
+    paper = await curated_paper(session, user_id=user_id)
+    await session.execute(
+        text("UPDATE sources SET name = 'Switched On Pop' WHERE user_id = :u AND name = 'alpha'"),
+        {"u": user_id},
+    )
+    await session.commit()
+    await ComposeService(session).compose(paper, now=CURATED_NOW, trigger="manual")
+    await session.commit()
+    response = await client.get(f"/v1/profiles/{paper}/desks")
+    assert response.status_code == 200, response.text
+    listening = next(desk for desk in response.json()["desks"] if desk["desk_id"] == "listening")
+    assert "Switched On Pop" in listening["recent_sources"]

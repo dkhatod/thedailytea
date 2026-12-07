@@ -7,6 +7,7 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -59,6 +60,7 @@ class EditionItemEntry(BaseModel):
     type: str | None = None
     title: str | None = None
     url: str | None = None
+    open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
     summary: str | None = None

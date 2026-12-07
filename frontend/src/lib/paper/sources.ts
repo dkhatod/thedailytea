@@ -38,7 +38,8 @@ export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
 	anilist: { key: 'anime', label: 'Anime & manga' },
 	youtube: { key: 'video', label: 'Video' },
 	google_news: { key: 'news', label: 'News' },
-	spotify: { key: 'music', label: 'Spotify' }
+	spotify: { key: 'music', label: 'Spotify' },
+	web_recipe: { key: 'recipes', label: 'Recipes' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */

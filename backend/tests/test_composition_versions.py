@@ -53,6 +53,13 @@ def test_hash_changes_when_a_stable_field_changes() -> None:
     assert content_hash(first) != content_hash(second)
 
 
+def test_a_changed_story_destination_appends_a_new_version() -> None:
+    old = content_hash({"title": "Story", "body": "A summary"})
+    new = content_hash({"title": "Story", "body": "A summary", "open_at": "source"})
+    assert should_insert_version(new_hash=new, latest_hash=old)
+    assert not should_insert_version(new_hash=new, latest_hash=new)
+
+
 def test_hash_is_stable_across_key_order() -> None:
     """Dict ordering must not leak into the hash."""
     a = {"title": "T", "body": "B"}

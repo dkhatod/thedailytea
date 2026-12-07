@@ -117,3 +117,13 @@ def test_a_new_plugins_item_lands_in_a_desk_with_one_reason(
     # The reason names its rule and its desk, so the colophon can say where the item went.
     assert reason.kind == "desk"
     assert reason.params["desk"] == desk
+
+
+def test_an_anilist_item_reaches_the_anime_desk_by_data_alone() -> None:
+    """The Anime desk is a style row: an AniList item lands on it, any other item does not."""
+    style = load_style("magazine")
+    row = next(one for one in style.desks if one.id == "anime")
+    assert row.claim, "the desk claims by data, not by a code path"
+    from app.curated.contracts.form_route import FormPredicate
+
+    assert any(isinstance(one, FormPredicate) and one.value == "anilist:" for one in row.claim)

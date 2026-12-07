@@ -33,6 +33,7 @@ the two are equal by definition, so the page reads the same either way.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.titles import title_key
@@ -42,6 +43,8 @@ from app.curated.facts.franchise import canonical_id
 #: title in its comparable form, and the summary the row prints. A reader who disagrees can
 #: see both in the reason and widen or narrow the rule without touching the facts.
 REPEAT_RULE = "title_key+summary"
+#: Two sources can state the same story address and comparable title.
+ADDRESS_RULE = "url+title_key"
 #: An AniList catalogue record is named by its series id and episode, whatever account
 #: fetched it. Two accounts sending one record are one item, not a story match.
 CATALOG_RULE = "catalogue_record"
@@ -114,11 +117,34 @@ def catalog_key(item: ItemFacts) -> tuple[str, int | None, int | None] | None:
     return key, item.episode, item.of
 
 
-def merge_rule(item: ItemFacts) -> str:
-    """Which rule merged this item, for the reason the desk states."""
-    if event_of(item) is not None:
-        return EVENT_RULE
-    return CATALOG_RULE if catalog_key(item) is not None else REPEAT_RULE
+def address_of(item: ItemFacts) -> tuple[str, str] | None:
+    """A stated web address and title identify a story across source accounts."""
+    if not item.url:
+        return None
+    try:
+        parsed = urlsplit(item.url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return None
+    except ValueError:
+        return None
+    title = title_key(item.title, byline=item.creator.name)
+    return (item.url, title) if title else None
+
+
+def merge_rule(item: ItemFacts, witnesses: Sequence[ItemFacts]) -> str:
+    """Name the fact shared with a member of the kept item's identity group."""
+    for rule, fact in (
+        (CATALOG_RULE, catalog_key),
+        (REPEAT_RULE, story_of),
+        (EVENT_RULE, event_of),
+        (ADDRESS_RULE, address_of),
+    ):
+        key = fact(item)
+        if key is not None and any(
+            other.item_id != item.item_id and key == fact(other) for other in witnesses
+        ):
+            return rule
+    raise ValueError("merged items do not share a stated identity")
 
 
 def event_of(item: ItemFacts) -> tuple[str, str] | None:
@@ -166,27 +192,36 @@ def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[st
     is not lost: its desk states the count, and the plan still accounts for it on the
     desk's "N more" line.
     """
-    standing: dict[tuple[str | int | None, ...], str] = {}
+    standing: dict[tuple[str | int | None, ...], int] = {}
+    parent = list(range(len(pool)))
+
+    def root(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    for index, item in enumerate(pool):
+        for name, fact in (
+            ("catalog", catalog_key),
+            ("repeat", story_of),
+            ("event", event_of),
+            ("address", address_of),
+        ):
+            value = fact(item)
+            if value is None:
+                continue
+            key = (name, *value)
+            previous = standing.setdefault(key, index)
+            left, right = root(index), root(previous)
+            parent[max(left, right)] = min(left, right)
+
     kept: list[ItemFacts] = []
     merged: dict[str, str] = {}
-    for item in pool:
-        record = catalog_key(item)
-        key: tuple[str | int | None, ...] | None = ("catalog", *record) if record else None
-        if key is None:
-            story = story_of(item)
-            if story is not None:
-                key = ("repeat", *story)
-        if key is None:
-            night = event_of(item)
-            if night is not None:
-                key = ("event", *night)
-        if key is None:
+    for index, item in enumerate(pool):
+        first = root(index)
+        if first == index:
             kept.append(item)
-            continue
-        first = standing.get(key)
-        if first is None:
-            standing[key] = item.item_id
-            kept.append(item)
-            continue
-        merged[item.item_id] = first
+        else:
+            merged[item.item_id] = pool[first].item_id
     return kept, merged

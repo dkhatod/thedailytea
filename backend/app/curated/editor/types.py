@@ -75,6 +75,9 @@ class Edition:
     #: A desk's room in the reader's words: `less`, `usual` or `more` (design §14.4).
     #: An omitted desk prints at its usual weight.
     desk_rooms: Mapping[str, str] = field(default_factory=dict)
+    #: Desks the reader left out, and the position they gave the others (ADR-0138).
+    desk_hidden: frozenset[str] = frozenset()
+    desk_order: Mapping[str, int] = field(default_factory=dict)
     source_treatment: Mapping[str, str | None] = field(default_factory=dict)
     capped_sources: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 

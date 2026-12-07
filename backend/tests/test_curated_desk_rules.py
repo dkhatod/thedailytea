@@ -47,6 +47,32 @@ def test_an_opt_in_desk_claims_nothing_until_the_reader_opens_it() -> None:
     assert (desk, reason.code) == ("long_reads", "desk.length")
 
 
+def test_source_platform_claim_is_data_and_explicit_assignment_wins() -> None:
+    """A source platform claims its material unless the reader chooses another desk."""
+    item = facts(kind="article").model_copy(update={"source_plugin": "substack"})
+    style = load_style()
+    desk, reason = desk_for(item, {}, HOUSE_RULE, style)
+    assert desk == "substack"
+    assert reason.params["desk"] == "substack"
+    assert desk_for(item, {item.source_id: "news"}, HOUSE_RULE, style)[0] == "news"
+    assert (
+        desk_for(item.model_copy(update={"source_plugin": "another"}), {}, HOUSE_RULE, style)[0]
+        == "news"
+    )
+
+
+def test_second_platform_can_claim_another_section_with_style_data_only() -> None:
+    style = load_style()
+    template = next(row for row in style.desks if row.id == "substack")
+    claim = template.claim[0].model_copy(update={"value": "another_platform"})
+    other = template.model_copy(update={"id": "other_publications", "claim": (claim,)})
+    style = style.model_copy(
+        update={"desks": tuple(other if row.id == "substack" else row for row in style.desks)}
+    )
+    item = facts(kind="article").model_copy(update={"source_plugin": "another_platform"})
+    assert desk_for(item, {}, HOUSE_RULE, style)[0] == "other_publications"
+
+
 def test_a_stated_opt_in_desk_is_not_opened_by_the_source_mapping() -> None:
     """A source routed to a closed desk falls through, exactly like an unknown desk."""
     item = facts(kind="article", minutes=16)

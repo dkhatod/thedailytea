@@ -66,8 +66,8 @@ def _frame_of(state: Built) -> object:
     return next(one for one in state.style.frames if one.content_px == state.frame_width)
 
 
-def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> str:
-    """The desk's pages as a wall of screens sized by one fact: it takes no single item."""
+def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> list[str]:
+    """The wall returns the screens it actually drew, so later forms cannot repeat them."""
     from .wall import wall as draw_wall
 
     frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
@@ -83,7 +83,7 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
         desk_id=desk.desk_id,
     )
     if not drawn.primitives:
-        return ""
+        return []
     from .page_parts import items_of
 
     state.sections.append(
@@ -106,7 +106,8 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
             starts_page=True,
         )
     )
-    return ""
+    printed = {part.item_id for part in drawn.primitives if part.type == "picture" and part.item_id}
+    return [item_id for item_id in ids if item_id in printed]
 
 
 def form_section(
@@ -185,7 +186,7 @@ def unknown_form_section(state: Built, desk: DeskPlan, form: str) -> None:
 
 #: The section adapter for each page procedure, by the composition row's `form`. A procedure
 #: that draws in page space joins this table to print through the pour; no line names a form.
-SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str]] = {
+SECTION_PROCEDURES: dict[str, Callable[[Built, DeskPlan, list[str], object], str | list[str]]] = {
     "feature": feature_section,
     "wall": wall_section,
 }

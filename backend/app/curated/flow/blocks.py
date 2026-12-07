@@ -502,6 +502,17 @@ def _with_clip(
     return replace(part, drawn=replace(drawn, clip=clip) if clip is not None else drawn)
 
 
+def _text_role(primitive: StylePrimitive, ctx: BlockContext) -> PrimitiveRole:
+    """A real item's title slot stays a headline regardless of its type treatment."""
+    if (
+        ctx.item is not None
+        and primitive.text == "{item.title}"
+        and ctx.values.get("item.title") == ctx.item.title
+    ):
+        return "title"
+    return ROLE_BY_TYPE.get(primitive.style or "body", UNKNOWN_ROLE)
+
+
 def _text(
     style: Style,
     primitive: StylePrimitive,
@@ -609,7 +620,7 @@ def _text(
             initial_w_px + gap if initial_w_px is not None and index < head else 0
             for index in range(len(lines))
         ]
-    role = ROLE_BY_TYPE.get(role_name, UNKNOWN_ROLE)
+    role = _text_role(primitive, ctx)
     return Part(
         type="text",
         role=role,
@@ -689,7 +700,7 @@ def _vertical(
             )
         )
     widths = [_up(width_px(char, cut, size_px) + tracking) for char in glyphs]
-    role = ROLE_BY_TYPE.get(primitive.style or "body", UNKNOWN_ROLE)
+    role = _text_role(primitive, ctx)
     return Part(
         type="text",
         role=role,

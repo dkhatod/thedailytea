@@ -262,7 +262,8 @@ def test_every_top_level_schema_is_generated() -> None:
         assert schema["title"]
     # Amendment 17 adds picture scale, amendment 18 the franchise and plane facts,
     # picture facts take 11 at batch 2, and ADR-0088 am. 24 adds the block language.
-    assert SCHEMA_VERSION == "12"  # the version is a contract, not a comment
+    # ADR-0143 adds the source plugin as a filing fact.
+    assert SCHEMA_VERSION == "13"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:

@@ -259,6 +259,7 @@ def story_item(story: Story, config: Config) -> Item:
         "url": story.url,
         "summary": summary[:_SUMMARY_MAX],
         "body": body,
+        "open_at": "source",
         "news": {
             "outlet": story.outlet or None,
             "outlet_url": story.outlet_url,
@@ -270,6 +271,17 @@ def story_item(story: Story, config: Config) -> Item:
             "edition": config.edition,
         },
     }
+    # What the page reads (ADR-0134 §1.2, §1.4): the section the feed names, and the newsrooms
+    # that ran the story. A search or an opaque topic id names no section, so it states no topic.
+    match = _FEED.match(config.feed)
+    if match and match["topic"]:
+        payload["topics"] = [match["topic"].lower()]
+    elif match and match["search"]:
+        # A followed search is a topic the reader named: it states that word (ADR-0139).
+        payload["topics"] = [match["search"]]
+    outlets = list(dict.fromkeys([story.outlet, *others] if story.outlet else others))
+    if outlets:
+        payload["coverage"] = {"outlets": outlets}
     if story.published is not None:
         payload["published_at"] = story.published.isoformat()
     return Item(

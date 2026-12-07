@@ -63,12 +63,12 @@ export interface PaperSettingsData {
 	time: string;
 	timezone: string;
 	sources: LibrarySource[];
+	deskRows: import('./deskChoices').DeskApi[];
 	summary: LibrarySummary;
 	memory: MemoryReport;
 	view: 'paper' | 'library';
 	q: string;
 	scope: 'paper' | 'all';
-	desks: { id: string; name: string; format: string; sources: number }[];
 	latest: number | null;
 	next_name: string | null;
 	next_id: string | null;

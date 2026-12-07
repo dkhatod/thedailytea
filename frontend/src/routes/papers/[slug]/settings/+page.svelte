@@ -7,13 +7,19 @@
  * are visibly disabled and say so beside the control.
  */
 import { applyAction, enhance } from '$app/forms';
-import { beforeNavigate } from '$app/navigation';
+import { beforeNavigate, goto } from '$app/navigation';
 import { onMount, untrack } from 'svelte';
 import { WEEKDAYS } from '../../../../lib/paper/schedule';
 import { readerBase } from '../../../../lib/paper/routes';
-import { DESKS } from '../../../../lib/settingsV5/desks';
+import SectionList from '../../../../lib/settingsV5/SectionList.svelte';
+import SourceManager from '../../../../lib/paper/SourceManager.svelte';
+import SourceSetupCard from '../../../../lib/settings/SourceSetupCard.svelte';
+import SourceSettingsCard from '../../../../lib/settings/SourceSettingsCard.svelte';
+import SettingsPopup from '../../../../lib/settings/SettingsPopup.svelte';
+import { page } from '$app/state';
+import { changedDesks, draftsFrom, move, payload, type DeskDraft, type Room } from '../../../../lib/settingsV5/deskChoices';
 import { LOOKS } from '../../../../lib/settingsV5/looks';
-import { arrivalLine, changeCount, memoryLine, receipt, treatmentLabel } from '../../../../lib/settingsV5/summary';
+import { arrivalLine, changeCount, memoryLine, receipt } from '../../../../lib/settingsV5/summary';
 import type { LibrarySource, PaperSettingsData, SourceChange, Treatment } from '../../../../lib/settingsV5/types';
 import type { PageProps } from './$types';
 
@@ -34,17 +40,26 @@ let receiptLines = $state<string[]>(untrack(() =>
 		? (form as { saved: string[] }).saved
 		: []
 ));
+const firstDesks = untrack(() => draftsFrom(data.deskRows));
+const styleOrder = firstDesks.styleOrder;
+let desks = $state<DeskDraft[]>(firstDesks.drafts.map((one) => ({ ...one })));
+let savedDesks = $state.raw<DeskDraft[]>(firstDesks.drafts.map((one) => ({ ...one })));
+const deskChanges = $derived(changedDesks(desks, savedDesks));
 let forgetTimer: ReturnType<typeof setTimeout> | null = null;
 let forgetPending = $state(false);
 let memoryOpened = $state(untrack(() => data.memory.opened));
 
-const dirty = $derived(
-	changeCount(changes, days.join() !== savedDays.join(), time !== savedTime) > 0
-);
 const changeLabel = $derived(
-	changeCount(changes, days.join() !== savedDays.join(), time !== savedTime)
+	changeCount(changes, days.join() !== savedDays.join(), time !== savedTime) + deskChanges.size
 );
+const dirty = $derived(changeLabel > 0);
 const inPaper = $derived(sources.filter((one) => one.in_paper));
+const sourcesByDesk = $derived(
+	Object.fromEntries(desks.map((desk) => [desk.id, inPaper.filter((one) => one.desk === desk.id).map((one) => one.alias ?? one.name)]))
+);
+const recentSources = $derived(Object.fromEntries(data.deskRows.map((row) => [row.desk_id, row.recent_sources ?? []])));
+const unfiled = $derived(inPaper.filter((one) => !one.desk || !desks.some((desk) => desk.id === one.desk)));
+const shownDesks = $derived(desks.filter((desk) => !desk.hidden).length);
 const libraryRow = $derived(data.scope === 'all' || sources.length > 0);
 
 $effect(() => {
@@ -53,8 +68,9 @@ $effect(() => {
 	addEventListener('beforeunload', warn);
 	return () => removeEventListener('beforeunload', warn);
 });
+let saving = false;
 beforeNavigate(({ cancel }) => {
-	if (!dirty) return;
+	if (!dirty || saving) return;
 	if (!confirm('You have unsaved changes to this paper. Leave without saving?')) cancel();
 });
 
@@ -82,7 +98,18 @@ function chooseRemove(id: string, on: boolean) {
 	setChange(id, { remove: on });
 }
 
+function setRoom(id: string, room: Room) {
+	desks = desks.map((one) => (one.id === id ? { ...one, room } : one));
+}
+function setHidden(id: string, hidden: boolean) {
+	desks = desks.map((one) => (one.id === id ? { ...one, hidden } : one));
+}
+function moveDesk(id: string, by: -1 | 1) {
+	desks = move(desks, id, by);
+}
+
 function discard() {
+	desks = savedDesks.map((one) => ({ ...one }));
 	days = [...savedDays];
 	time = savedTime;
 	changes = {};
@@ -91,6 +118,7 @@ function discard() {
 }
 
 function applySaved() {
+	const deskCount = deskChanges.size;
 	const removed = new Set(Object.entries(changes).filter(([, change]) => change.remove).map(([id]) => id));
 	sources = sources
 		.filter((one) => !removed.has(one.id))
@@ -105,20 +133,23 @@ function applySaved() {
 				changed: true
 			};
 		});
+	savedDesks = desks.map((one) => ({ ...one }));
 	savedDays = [...days];
 	savedTime = time;
-	receiptLines = receipt(changes, days, time);
+	receiptLines = [...receipt(changes, days, time), ...(deskCount ? [`Sections: ${deskCount} changed`] : [])];
 	changes = {};
 }
 
 function onSubmit() {
+	saving = true;
 	return async ({ result, update }: {
 		result: { type: string; data?: unknown };
 		update: (opts: { reset: boolean }) => Promise<void>;
 	}) => {
+		if (result.type === 'success') applySaved();
 		await update({ reset: false });
+		saving = false;
 		if (result.type === 'success') {
-			applySaved();
 			message = null;
 		} else if (result.type === 'failure') {
 			message = String((result.data as { message?: string } | undefined)?.message ?? 'The paper was not saved.');
@@ -151,40 +182,35 @@ function undoForget() {
 	message = 'Nothing was cleared.';
 }
 
-function formatArt(format: string): string {
-	if (format === 'briefing') return 'M2';
-	if (format === 'agenda') return 'MT';
-	if (format === 'watch_grid' || format === 'watch_channels') return 'WW';
-	if (format === 'feature') return 'TH';
-	return 'DM';
-}
 </script>
 
 <svelte:head><title>Paper settings · {data.paperName}</title></svelte:head>
 
-<main class="v5 paper-ground">
-	<nav class="tabs" aria-label="Paper sections">
-		<a href="?view=paper" aria-current={data.view === 'paper' ? 'page' : undefined}>Papers</a>
-		<a href="?view=library" aria-current={data.view === 'library' ? 'page' : undefined}>Library</a>
-		<span class="tab-name">{data.paperName}</span>
-		<a class="today" href={data.latest ? `${readerBase(data.slug)}/${data.latest}` : `${readerBase(data.slug)}`}>Open today’s paper</a>
-	</nav>
+<div class="app">
+	<aside class="rail" aria-label="Settings">
+		<div>
+			<a class="brand" href="/home">The Daily Tea</a>
+			<p class="papername">{data.paperName} · {inPaper.length} sources</p>
+		</div>
+		<nav aria-label="Paper settings">
+			<a href="?view=paper#sections" aria-current={data.view === 'paper' ? 'page' : undefined}>Sections <small>{shownDesks} of {desks.length}</small></a>
+			<a href="?view=paper#arrival">Arrival <small>{arrivalLine(days, time)}</small></a>
+			<a href="?view=paper#look">Look <small>Paper</small></a>
+			<a href="?view=library" aria-current={data.view === 'library' ? 'page' : undefined}>Sources <small>{inPaper.length}</small></a>
+		</nav>
+		<a class="back" href={data.latest ? `${readerBase(data.slug)}/${data.latest}` : `${readerBase(data.slug)}`}>&larr; Open today’s paper</a>
+	</aside>
 
-	<header class="masthead">
+	<main class="paper-ground">
+		<header class="masthead">
 			<div>
 				<p class="kick">Settings</p>
 				<h1>{data.paperName}</h1>
-				<p class="line">{arrivalLine(days, time)}<span class="sep"> · </span>{inPaper.length} sources in this paper</p>
+				<p class="line">Choose what the paper gives room to. It takes effect with the next edition.</p>
 			</div>
-			<div class="actions">
-				{#if enhanced && dirty}
-					<button type="button" class="quiet" onclick={discard}>Discard</button>
-				{/if}
-				<button type="submit" form="settings-form" class="primary" disabled={!dirty && enhanced}>Save changes</button>
-				<p class="sr-only" role="status" data-testid="save-hint" data-dirty={dirty}>
-					{dirty ? `${changeLabel} unsaved ${changeLabel === 1 ? 'change' : 'changes'}` : 'All changes saved'}
-				</p>
-			</div>
+			<form method="POST" action="?/generate" class="generate">
+				<button type="submit" class="btn" disabled={enhanced && dirty} title={enhanced && dirty ? 'Save your changes first: the paper is made from what is saved' : 'Make a new edition now'}>Generate now</button>
+			</form>
 		</header>
 
 		{#if message}<p role="alert" class="alert" data-testid="settings-error">{message}</p>{/if}
@@ -196,16 +222,21 @@ function formatArt(format: string): string {
 		{/if}
 
 		{#if data.view === 'library'}
-			<section class="panel" aria-labelledby="library-title">
-				<div class="panel-head">
-					<h2 id="library-title">Library</h2>
-					<span class="right">{data.summary.total} sources · {inPaper.length} in this paper</span>
-				</div>
+			<section class="card" aria-labelledby="library-title">
+				<header class="card-head">
+					<h2 id="library-title">Sources</h2>
+					<span>{data.summary.total} sources · {inPaper.length} in this paper</span>
+				</header>
+				<div class="card-body">
+				{#if data.sourceWorkspace}
+					<div class="source-workspace"><SourceManager sources={data.sourceWorkspace.sources} catalog={data.sourceWorkspace.catalog} plugins={data.sourceWorkspace.plugins} providers={data.sourceWorkspace.providers} connections={data.sourceWorkspace.connections} notice={data.sourceWorkspace.notice} form={form as never} actionPath={`/papers/${data.slug}/settings`} showHeading={false} /></div>
+				{/if}
+				<h3 class="assignment-title">Section assignments</h3>
 				<form method="GET" class="search" role="search">
 					<input type="hidden" name="view" value="library" />
 					<input type="search" name="q" value={data.q} placeholder="Search sources, writers, bundles" aria-label="Search sources" />
 					<input type="hidden" name="scope" value={data.scope} />
-					<button type="submit">Search</button>
+					<button type="submit" class="btn">Search</button>
 				</form>
 				<div class="chips" role="group" aria-label="Library scope">
 					<a class="chip" href="?view=library&scope=paper&q={encodeURIComponent(data.q)}" aria-current={data.scope === 'paper' ? 'true' : undefined}>In this paper · {data.summary.in_paper}</a>
@@ -213,7 +244,7 @@ function formatArt(format: string): string {
 				</div>
 				<form id="settings-form" method="POST" action="?/save" use:enhance={onSubmit} data-testid="settings-form">
 				{#if !libraryRow}
-					<p class="empty">No sources here yet. Search the Library and follow one to give this paper something to print.</p>
+					<p class="empty">No sources in this paper yet. <a href="/sources">Add a source</a> to give it something to print.</p>
 				{:else}
 					<ul class="source-list" data-testid="library-rows">
 						{#each sources as source (source.id)}
@@ -226,7 +257,7 @@ function formatArt(format: string): string {
 									<span>Section</span>
 									<select name="desk:{source.id}" value={source.desk ?? 'auto'} onchange={(event) => chooseDesk(source.id, event.currentTarget.value)}>
 										<option value="auto">Paper decides</option>
-										{#each DESKS as desk}<option value={desk.id}>{desk.name}</option>{/each}
+										{#each desks as desk}<option value={desk.id}>{desk.name}</option>{/each}
 									</select>
 								</label>
 								<label>
@@ -246,64 +277,54 @@ function formatArt(format: string): string {
 					</ul>
 				{/if}
 				</form>
+				</div>
 			</section>
 		{:else}
 			<form id="settings-form" method="POST" action="?/save" use:enhance={onSubmit} data-testid="settings-form">
-			<div class="two-col">
-				<section class="panel" aria-labelledby="arrival-title">
-					<div class="panel-head">
-						<h2 id="arrival-title">When your paper arrives</h2>
-						<span class="right">{arrivalLine(days, time)}</span>
-					</div>
-					<p class="hint">The paper is made on these days at this time, in {data.timezone}.</p>
-					<div class="days" role="group" aria-label="Days this paper prints">
-						{#each WEEKDAYS as day}
-							<label class:on={days.includes(day.iso)}>
-								<input type="checkbox" name="day" value={day.iso} checked={days.includes(day.iso)} onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)} />
-								<abbr title={day.long}>{day.short}</abbr>
-							</label>
-						{/each}
-					</div>
-					<label class="clock">Press runs at <input type="time" name="time" required bind:value={time} /></label>
-					<p class="future">A second time, a custom length and a named cut need another schedule row. <span>Not saved yet.</span></p>
+				<input type="hidden" name="desks" value={JSON.stringify(payload(desks, styleOrder))} />
+
+				<section class="card" id="sections" aria-labelledby="sections-title">
+					<header class="card-head">
+						<h2 id="sections-title">Sections</h2>
+						<span>Room is how much of the paper a section gets. Hide one to leave it out.</span>
+					</header>
+					<SectionList drafts={desks} changed={deskChanges} sources={sourcesByDesk} recentSources={recentSources} addPath={`/papers/${data.slug}/settings`} onroom={setRoom} onhide={setHidden} onmove={moveDesk} />
+					<p class="foot">
+						{#if unfiled.length}{unfiled.length} {unfiled.length === 1 ? 'source is' : 'sources are'} filed by the paper by what {unfiled.length === 1 ? 'it is' : 'they are'}.{' '}{/if}Choose a section for one source in the <a href="?view=library">Sources</a>.
+					</p>
 				</section>
 
-				<section class="panel" aria-labelledby="sections-title">
-					<div class="panel-head">
-						<h2 id="sections-title">Sections of your paper</h2>
-						<span class="right">The paper sorts what arrives into these.</span>
-					</div>
-					<ul class="section-list">
-						{#each data.desks as desk}
-							<li>
-								<span class="art" aria-hidden="true">{formatArt(desk.format)}</span>
-								<span class="section-name"><strong>{desk.name}</strong><small>{desk.sources} sources · {treatmentLabel(null)}</small></span>
-								<span class="unsaved" title="No stored field exists for a section's name, format, order or hide flag">Not saved yet</span>
-							</li>
-						{/each}
-					</ul>
-				</section>
-			</div>
-
-			<section class="panel look-panel" aria-labelledby="look-title">
-				<div class="panel-head">
-					<h2 id="look-title">Look</h2>
-					<span class="right">Today’s lead page · not saved yet</span>
-				</div>
-				<div class="gallery">
-					{#each LOOKS as look}
-						<div class="look" style:--stock={look.stock} style:--ink={look.ink} style:--accent={look.accent} style:--second={look.second} aria-disabled="true">
-							<div class="lead" style:font-weight={look.weight}>
-								<span class="ms">{data.paperName}</span>
-								<span class="plate" class:type={look.lead === 'type'} class:split={look.lead === 'split'}></span>
-								<strong>The paper the valley kept</strong>
-								<small>Ines Varga · 12 min</small>
-							</div>
-							<span class="look-name">{look.name}<small>{look.group} · {look.sentence}</small></span>
+				<div class="two">
+					<section class="card" id="arrival" aria-labelledby="arrival-title">
+						<header class="card-head"><h2 id="arrival-title">When your paper arrives</h2><span>{data.timezone}</span></header>
+						<div class="days" role="group" aria-label="Days this paper prints">
+							{#each WEEKDAYS as day}
+								<label class:on={days.includes(day.iso)}>
+									<input type="checkbox" name="day" value={day.iso} checked={days.includes(day.iso)} onchange={(event) => toggleDay(day.iso, event.currentTarget.checked)} />
+									<abbr title={day.long}>{day.short}</abbr>
+								</label>
+							{/each}
 						</div>
-					{/each}
+						<label class="clock">Press runs at <input type="time" name="time" required bind:value={time} /></label>
+						<p class="future">A second time or a custom length <b>Not saved yet</b></p>
+					</section>
+
+					<section class="card" id="look" aria-labelledby="look-title">
+						<header class="card-head"><h2 id="look-title">Look</h2><span>Not saved yet</span></header>
+						<div class="gallery">
+							{#each LOOKS as look}
+								<div class="look" style:--stock={look.stock} style:--ink={look.ink} style:--accent={look.accent} style:--second={look.second} aria-disabled="true">
+									<div class="lead" style:font-weight={look.weight}>
+										<span class="ms">{data.paperName}</span>
+										<span class="plate" class:type={look.lead === 'type'} class:split={look.lead === 'split'}></span>
+										<strong>The paper the valley kept</strong>
+									</div>
+									<span class="look-name">{look.name}</span>
+								</div>
+							{/each}
+						</div>
+					</section>
 				</div>
-			</section>
 			</form>
 		{/if}
 
@@ -314,92 +335,128 @@ function formatArt(format: string): string {
 				<p>{memoryLine({ ...data.memory, opened: memoryOpened })}</p>
 				<p class="hint">Forget clears what you opened in this paper. The paper’s back numbers stay.</p>
 				<form method="POST" action="?/forget" onsubmit={forgetClicked}>
-					<button type="submit" class="quiet danger">Forget what I opened in this paper</button>
+					<button type="submit" class="btn ghost danger">Forget what I opened in this paper</button>
 				</form>
 			</section>
 		</details>
+	</main>
+</div>
 
-	{#if forgetPending}
-		<div class="toast" role="status">Opens will be cleared in 8 seconds. <button type="button" onclick={undoForget}>Undo</button></div>
-	{/if}
-</main>
+
+{#if data.sourceWorkspace && (data.sourceWorkspace.openSetup || data.sourceWorkspace.openSettings)}
+	<SettingsPopup onclose={() => void goto(`?view=library`)}>
+		{#if data.sourceWorkspace.openSetup}
+			<SourceSetupCard plugin={data.sourceWorkspace.openSetup} link={data.sourceWorkspace.setupLink ?? ''} section={page.url.searchParams.get('section') ?? ''} result={form as never} action="?/setupSource" closeHref="?view=library" />
+		{:else if data.sourceWorkspace.openSettings}
+			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
+		{/if}
+	</SettingsPopup>
+{/if}
+
+<div class="bar" class:on={dirty} role="status" data-testid="save-hint" data-dirty={dirty}>
+	<span><em>{changeLabel}</em> unsaved {changeLabel === 1 ? 'change' : 'changes'}</span>
+	{#if enhanced}<button type="button" class="btn ghost" onclick={discard}>Discard</button>{/if}
+	<button type="submit" form="settings-form" class="btn" disabled={!dirty && enhanced}>Save changes</button>
+</div>
+
+{#if forgetPending}
+	<div class="toast" role="status">Opens will be cleared in 8 seconds. <button type="button" onclick={undoForget}>Undo</button></div>
+{/if}
 
 <style>
-	.v5 { max-width: 1180px; margin: 0 auto; padding: 0 24px 5rem; color: var(--pp-ink); font-family: var(--font-body); }
-	.tabs { display: flex; align-items: baseline; gap: 22px; border-bottom: 1px solid var(--pp-edge-2); padding: 22px 0 12px; }
-	.tabs a { color: var(--pp-ink-2); text-decoration: none; border-bottom: 2px solid transparent; padding-bottom: 5px; }
-	.tabs a[aria-current='page'] { color: var(--pp-ink); border-bottom-color: var(--pp-tea); }
-	.tabs .tab-name { font-style: italic; color: var(--pp-ink-3); }
-	.tabs .today { margin-left: auto; color: var(--pp-tea); border-bottom: 1px solid currentColor; }
-	.masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 30px 0 18px; border-bottom: 3px double var(--pp-ink); }
-	.kick { margin: 0; font: 600 12px/1 var(--font-ui, system-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--pp-tea); }
-	h1 { margin: 6px 0; font-size: clamp(36px, 6vw, 58px); font-weight: 600; line-height: 1; letter-spacing: -.02em; }
-	.line { margin: 0; color: var(--pp-ink-2); }
-	.sep { color: var(--pp-ink-3); }
-	.actions { display: flex; align-items: center; gap: 10px; }
+	.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); width: 100%; min-height: 100vh; color: var(--pp-ink); font-family: var(--font-body); }
+	.rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: 26px; height: 100vh; padding: 28px 18px; background: #3e2413; color: #f3e7d3; }
+	.brand { font: 600 20px/1 var(--font-display, 'Playfair Display', Georgia, serif); color: inherit; text-decoration: none; }
+	.papername { margin: 6px 0 0; color: #d9c3a3; font-size: 14px; }
+	.rail nav { display: flex; flex-direction: column; gap: 2px; }
+	.rail nav a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; color: #e9d9bf; text-decoration: none; font: 600 12px/1 var(--font-ui, system-ui); letter-spacing: 0.1em; text-transform: uppercase; }
+	.rail nav a[aria-current] { background: #5a3a24; color: #fff; }
+	.rail nav a small { overflow: hidden; max-width: 110px; color: #cdb690; font: 500 12px/1 var(--font-body); letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+	.back { margin-top: auto; padding-top: 16px; border-top: 1px solid #5a3a24; color: #e0c79d; text-decoration: none; font: 600 12px/1 var(--font-ui, system-ui); letter-spacing: 0.1em; text-transform: uppercase; }
+	main { min-width: 0; padding: 34px 40px 140px; }
+	.masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 16px; border-bottom: 3px double var(--pp-ink); }
+	.kick { margin: 0; color: var(--pp-tea); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; }
+	h1 { margin: 8px 0 0; font-family: var(--font-display, 'Playfair Display', Georgia, serif); font-size: clamp(34px, 5vw, 46px); font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
+	.line { margin: 6px 0 0; color: var(--pp-ink-2); }
+	h2 { margin: 0; font-family: var(--font-display, 'Playfair Display', Georgia, serif); font-size: 24px; font-weight: 600; }
+	.btn { padding: 11px 18px; border: 1px solid var(--pp-coffee); border-radius: 6px; background: var(--pp-coffee); color: var(--pp-paper); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+	.btn:disabled { opacity: 0.4; cursor: default; }
+	.btn.ghost { background: transparent; color: var(--pp-coffee); border-color: var(--pp-edge-2); }
+	.btn.danger { color: var(--pp-red); border-color: var(--pp-red); }
 	button, select, input { font: inherit; }
-	.primary, .quiet { min-height: 36px; padding: 7px 14px; border: 1px solid var(--pp-ink); border-radius: 0; background: var(--pp-ink); color: var(--pp-paper); cursor: pointer; }
-	.primary:disabled { opacity: .45; cursor: default; }
-	.quiet { background: transparent; color: var(--pp-ink); border-color: var(--pp-edge-2); }
-	.quiet.danger { color: var(--pp-red); border-color: var(--pp-red); }
-	button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--pp-tea); outline-offset: 2px; }
-	.alert { padding: 12px 14px; border-left: 3px solid var(--pp-red); background: var(--pp-deep); }
-	.receipt { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--pp-edge-2); background: var(--paper-band); }
-	.receipt strong { font: 600 13px/1 var(--font-ui, system-ui); letter-spacing: .08em; text-transform: uppercase; }
+	select, input { color: var(--pp-ink); }
+	.btn { font: 600 11px/1 var(--font-ui, system-ui); }
+	a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--pp-tea); outline-offset: 2px; }
+	.alert { margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--pp-red); background: var(--pp-deep); }
+	.receipt { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--pp-edge-2); border-radius: 10px; background: var(--pp-paper); }
+	.receipt strong { font: 600 12px/1 var(--font-ui, system-ui); letter-spacing: 0.08em; text-transform: uppercase; }
 	.receipt ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
-	.two-col { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 32px; margin-top: 28px; }
-	.panel { margin-top: 28px; }
-	.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--pp-edge-2); padding-bottom: 7px; }
-	h2 { margin: 0; font-size: 21px; font-weight: 600; }
-	.right, .hint, .future { color: var(--pp-ink-2); font-size: 14px; }
-	.hint { margin: 10px 0; }
-	.days { display: flex; gap: 6px; margin: 14px 0; }
-	.days label { display: grid; place-items: center; width: 42px; height: 38px; border: 1px solid var(--pp-edge-2); cursor: pointer; }
-	.days label.on { background: var(--pp-ink); color: var(--pp-paper); }
-	.days input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+	.card { margin-top: 26px; border: 1px solid var(--pp-edge); border-radius: 14px; background: var(--pp-paper); box-shadow: 0 14px 30px -22px rgb(62 36 19 / 45%); }
+	.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 18px 22px 12px; border-bottom: 1px solid var(--pp-edge); }
+	.card-head span { color: var(--pp-ink-3); font-size: 14px; text-align: right; }
+	.card-body { padding: 8px 22px 18px; }
+	.source-workspace { padding: 1px 16px 16px; border-radius: 8px; background: #fbf9f4; }
+	.foot { margin: 0; padding: 14px 22px; border-top: 1px dashed var(--pp-edge-2); color: var(--pp-ink-3); font-size: 15px; }
+	.foot a, .empty a { color: var(--pp-tea); }
+	.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 26px; }
+	.days { display: flex; gap: 6px; padding: 16px 22px 6px; }
+	.days label { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid var(--pp-edge-2); border-radius: 8px; background: var(--pp-paper); color: var(--pp-ink-2); font: 600 12px/1 var(--font-ui, system-ui); cursor: pointer; }
+	.days label.on { border-color: var(--pp-coffee); background: var(--pp-coffee); color: var(--pp-paper); }
+	.days abbr { text-decoration: none; }
+	.days input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 	.days label:has(input:focus-visible) { outline: 2px solid var(--pp-tea); outline-offset: 2px; }
-	.clock { display: block; margin: 12px 0; }
-	.clock input { margin-left: 8px; padding: 6px; border: 1px solid var(--pp-edge-2); background: var(--pp-paper); }
-	.future span { color: var(--pp-tea); }
-	.section-list, .source-list { list-style: none; margin: 0; padding: 0; }
-	.section-list li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--pp-edge); }
-	.art { display: grid; place-items: center; width: 36px; height: 48px; border: 1px solid var(--pp-ink); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: .08em; }
-	.section-name { display: flex; flex-direction: column; gap: 3px; }
-	.section-name small { color: var(--pp-ink-2); }
-	.unsaved { margin-left: auto; color: var(--pp-ink-3); font: 600 11px/1 var(--font-ui, system-ui); letter-spacing: .08em; text-transform: uppercase; }
+	.clock { display: block; padding: 10px 22px 8px; color: var(--pp-ink-2); }
+	.clock input { margin-left: 10px; padding: 8px 10px; border: 1px solid var(--pp-edge-2); border-radius: 8px; background: var(--pp-paper); }
+	:global(body[data-time='night']) .clock input { color-scheme: dark; }
+	.future { margin: 0; padding: 4px 22px 18px; color: var(--pp-ink-3); font-size: 14px; }
+	.future b { margin-left: 6px; color: var(--pp-tea); font: 600 10px/1 var(--font-ui, system-ui); letter-spacing: 0.12em; text-transform: uppercase; }
+	.gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 22px 20px; }
+	.look { overflow: hidden; border: 1px solid var(--pp-edge); border-radius: 10px; background: var(--pp-paper); color: var(--pp-ink-2); font-size: 12px; }
+	.lead { display: flex; flex-direction: column; gap: 4px; height: 96px; padding: 8px; overflow: hidden; background: var(--stock); color: var(--ink); }
+	.lead .ms { color: var(--accent); font: 600 6px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; }
+	.plate { display: block; height: 34%; background: linear-gradient(160deg, var(--accent), var(--second)); }
+	.plate.type { background: none; border-top: 3px double var(--ink); }
+	.plate.split { align-self: flex-end; width: 45%; }
+	.lead strong { font-size: 11px; line-height: 1.05; }
+	.look-name { display: block; padding: 6px 8px; border-top: 1px solid var(--pp-edge); }
+	.assignment-title { margin: 28px 0 0; padding-top: 22px; border-top: 1px solid var(--pp-edge); font-family: var(--font-display, Georgia, serif); font-size: 20px; }
 	.search { display: flex; gap: 8px; margin-top: 14px; }
-	.search input[type='search'] { flex: 1; min-height: 38px; padding: 8px 10px; border: 1px solid var(--pp-edge-2); background: var(--pp-paper); }
-	.search button { padding: 8px 14px; border: 1px solid var(--pp-ink); background: var(--pp-ink); color: var(--pp-paper); cursor: pointer; }
-	.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
-	.chip { padding: 6px 11px; border: 1px solid var(--pp-edge-2); border-radius: 999px; color: var(--pp-ink-2); text-decoration: none; font-size: 13px; }
-	.chip[aria-current='true'] { background: var(--pp-ink); color: var(--pp-paper); border-color: var(--pp-ink); }
+	.search input[type='search'] { flex: 1; min-height: 38px; padding: 8px 10px; border: 1px solid var(--pp-edge-2); border-radius: 8px; background: var(--pp-paper); }
+	.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+	.chip { padding: 6px 11px; border: 1px solid var(--pp-edge-2); border-radius: 999px; color: var(--pp-ink-2); font-size: 13px; text-decoration: none; }
+	.chip[aria-current='true'] { border-color: var(--pp-coffee); background: var(--pp-coffee); color: var(--pp-paper); }
+	.source-list { margin: 0; padding: 0; list-style: none; }
 	.source-list li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px 120px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--pp-edge); }
-	.source-list li.removing { opacity: .5; }
+	.source-list li.removing { opacity: 0.5; }
 	.source-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-	.source-name span { color: var(--pp-ink-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
-	.source-list label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--pp-ink-2); }
-	.source-list select { min-height: 36px; padding: 5px; border: 1px solid var(--pp-edge-2); background: var(--pp-paper); }
+	.source-name span { overflow: hidden; color: var(--pp-ink-2); font-size: 13px; text-overflow: ellipsis; }
+	.source-list label { display: flex; flex-direction: column; gap: 4px; color: var(--pp-ink-2); font-size: 12px; }
+	.source-list select { min-height: 36px; padding: 5px; border: 1px solid var(--pp-edge-2); border-radius: 8px; background: var(--pp-paper); }
 	.source-list .remove { flex-direction: row; align-items: center; }
 	.empty { padding: 22px 0; color: var(--pp-ink-2); }
-	.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 14px; margin-top: 14px; }
-	.look { color: var(--pp-ink-2); }
-	.lead { display: flex; flex-direction: column; gap: 6px; aspect-ratio: 3/4; padding: 10px; background: var(--stock); color: var(--ink); }
-	.lead .ms { font: 600 7px/1 var(--font-ui, system-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
-	.plate { display: block; height: 36%; background: linear-gradient(160deg, var(--accent), var(--second)); }
-	.plate.type { background: none; border-top: 3px double var(--ink); }
-	.plate.split { width: 45%; align-self: flex-end; }
-	.lead strong { font-size: 14px; line-height: 1.05; }
-	.lead small { font-size: 8px; opacity: .8; }
-	.look-name { display: block; margin-top: 6px; color: var(--pp-ink); }
-	.look-name small { display: block; color: var(--pp-ink-2); font-size: 12px; }
-	.more { margin-top: 30px; border-top: 1px solid var(--pp-edge-2); padding-top: 14px; }
-	.more summary { cursor: pointer; font: 600 13px/1 var(--font-ui, system-ui); letter-spacing: .1em; text-transform: uppercase; }
+	.more { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--pp-edge-2); }
+	.more summary { cursor: pointer; font: 600 13px/1 var(--font-ui, system-ui); letter-spacing: 0.1em; text-transform: uppercase; }
 	.memory p { max-width: 62ch; }
-	.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--pp-ink); color: var(--pp-paper); padding: 12px 16px; box-shadow: 0 12px 30px -12px #0008; }
-	.toast button { margin-left: 10px; background: none; border: 0; color: var(--pp-paper); text-decoration: underline; cursor: pointer; }
+	.hint { color: var(--pp-ink-2); font-size: 14px; }
+	.bar { position: fixed; z-index: 5; bottom: 22px; left: calc(50% + 124px); display: flex; align-items: center; gap: 16px; padding: 12px 14px 12px 20px; border-radius: 12px; background: var(--pp-coffee); color: var(--pp-paper); box-shadow: 0 22px 40px -18px rgb(0 0 0 / 60%); transform: translate(-50%, 140%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+	.bar.on { transform: translate(-50%, 0); }
+	.bar em { color: inherit; font-style: normal; }
+	.bar .btn { border-color: var(--pp-paper); background: var(--pp-paper); color: var(--pp-coffee); }
+	.bar .btn.ghost { border-color: var(--pp-paper); background: transparent; color: var(--pp-paper); }
+	.toast { position: fixed; bottom: 24px; left: 50%; padding: 12px 16px; background: var(--pp-ink); color: var(--pp-paper); box-shadow: 0 12px 30px -12px #0008; transform: translateX(-50%); }
+	.toast button { margin-left: 10px; border: 0; background: none; color: var(--pp-paper); text-decoration: underline; cursor: pointer; }
 	@media (width <= 900px) {
-		.two-col { grid-template-columns: 1fr; }
+		.app { grid-template-columns: 1fr; }
+		.rail { position: static; flex-direction: row; flex-wrap: wrap; height: auto; }
+		.rail nav { flex-direction: row; flex-wrap: wrap; }
+		.back { margin-top: 0; padding-top: 0; border-top: 0; }
+		main { padding: 24px 16px 140px; }
+		.two { grid-template-columns: minmax(0, 1fr); }
+		.days { gap: 4px; }
+		.days label { flex: 1 1 0; min-width: 0; }
+		.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.source-list li { grid-template-columns: 1fr 1fr; }
+		.bar { left: 50%; }
 	}
 	@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>

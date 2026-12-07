@@ -13,7 +13,7 @@
  *
  * Rendering the edition itself belongs to the reading story.
  */
-import { fail, isRedirect, redirect, type RequestEvent } from "@sveltejs/kit";
+import { error, fail, isHttpError, isRedirect, redirect, type RequestEvent } from "@sveltejs/kit";
 import { apiFetch, messageFor, postAuth } from "../../lib/server/api";
 import {
   editionRows,
@@ -85,9 +85,12 @@ function tagsFrom(form: FormData): string[] | null {
 
 /** The user's default paper, or a redirect to /login when the session is gone. */
 async function defaultPaper(event: ApiEvent): Promise<Paper> {
-  const paper = await apiFetch<Paper>(event, "/v1/profiles/default");
+  const slug = (event as ApiEvent & { params?: { slug?: string } }).params?.slug;
+  const path = slug ? `/v1/profiles/${encodeURIComponent(slug)}` : "/v1/profiles/default";
+  const paper = await apiFetch<Paper>(event, path);
   if (!paper.ok) {
     if (paper.status === 401) redirect(303, "/login");
+    if (paper.status === 404) error(404, "Paper not found");
     throw new Error(`default paper: ${paper.code ?? paper.status}`);
   }
   return paper.data;
@@ -102,7 +105,7 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
     paper = await defaultPaper(event);
   } catch (e) {
     // defaultPaper redirects to /login on 401; that redirect must win.
-    if (isRedirect(e)) throw e;
+    if (isRedirect(e) || isHttpError(e)) throw e;
     return {
       paper: null,
       sources: [],
@@ -195,6 +198,11 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 
 export const load: PageServerLoad = async (event) => {
   const overview = await loadPaperOverview(event);
+  // Sources belong to a paper (ADR-0140): the page lives at /papers/<id>/sources. This route
+  // only forwards there, keeping the query so setup, settings and job links still work.
+  if (overview.paper && !(event.params as { slug?: string }).slug) {
+    redirect(303, `/papers/${encodeURIComponent(overview.paper.id)}/sources${event.url.search}`);
+  }
   // `?settings=<id>` opens the settings card over the paper, so that URL is a
   // real page: a reload or a link renders the card server-side, and without
   // JavaScript the form below still posts and validates.
@@ -480,9 +488,10 @@ export const actions: Actions = {
       });
     }
     // `build` asks the page for the pour; `job` alone only marks a job in flight.
+    const slug = (event.params as { slug?: string } | undefined)?.slug;
     redirect(
       303,
-      `/sources?build=${encodeURIComponent(String(result.data.job_id))}`,
+      `${slug ? `/papers/${encodeURIComponent(slug)}/sources` : '/sources'}?build=${encodeURIComponent(String(result.data.job_id))}`,
     );
   },
 

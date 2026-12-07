@@ -235,6 +235,7 @@ export function toEdition(
       type: text(entry.type) ?? "article",
       title: entry.title,
       url: entry.url,
+      openAt: entry.open_at === 'source' ? 'source' : 'reader',
       publishedAt: text(entry.published_at),
       // The API names the source; fall back to resolving it from the snapshot.
       source:

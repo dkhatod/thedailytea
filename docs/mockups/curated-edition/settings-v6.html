@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Paper settings v6 · a workspace in the paper's own theme</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  Mock for the settings workspace (DK0558). Real material: this paper's sources and desks.
+  Knobs drawn here are the ones the engine already reads: a section's ROOM (less/usual/more,
+  curated/editor/ledger.py), HIDDEN (desks.json) and ORDER (position). Each has a store ADR.
+  Tokens are the app's (frontend/src/routes/layout.css): paper, deep, edge, ink, tea, coffee.
+-->
+<style>
+:root{--paper:#fbf9f4;--deep:#efe9dd;--edge:#e8e2d6;--edge2:#d9d2c5;--ink:#1a1817;--ink2:#4a4540;--ink3:#6b645c;--tea:#8e5f2e;--coffee:#3e2413;--red:#b3322b;--ok:#4b6b3f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#fffdf8,transparent),linear-gradient(160deg,#fbf8f1,#ede4d2);color:var(--ink);font:16px/1.45 "Source Serif 4",Georgia,serif;min-height:100vh}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;margin:0;letter-spacing:-.01em}
+.caps{font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh;max-width:1280px;margin:0 auto}
+/* rail: the reader's dark chrome, so settings reads as a room of the same house */
+.rail{background:var(--coffee);color:#f3e7d3;padding:28px 18px;display:flex;flex-direction:column;gap:26px;position:sticky;top:0;height:100vh}
+.rail .brand{font:600 20px/1 "Playfair Display",Georgia,serif}
+.rail .paper{margin-top:6px;color:#d9c3a3;font-size:14px}
+.rail nav{display:flex;flex-direction:column;gap:2px}
+.rail nav a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;color:#e9d9bf;text-decoration:none;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.rail nav a[aria-current]{background:#5a3a24;color:#fff}
+.rail nav a small{font-weight:500;letter-spacing:0;text-transform:none;color:#cdb690;font-size:12px}
+.rail .back{margin-top:auto;color:#e0c79d;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;border-top:1px solid #5a3a24;padding-top:16px}
+main{padding:34px 40px 120px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:3px double var(--ink);padding-bottom:16px}
+.head .caps{color:var(--tea)}
+h1{font-size:46px;line-height:1.05;margin-top:8px;font-weight:700}
+.head p{margin:6px 0 0;color:var(--ink2)}
+.btn{border:0;border-radius:6px;padding:11px 18px;background:var(--coffee);color:#fff;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.btn.ghost{background:transparent;color:var(--coffee);border:1px solid var(--edge2)}
+.btn:disabled{opacity:.4;cursor:default}
+.card{background:#fffdf9;border:1px solid var(--edge);border-radius:14px;box-shadow:0 1px 0 #fff inset,0 14px 30px -22px rgba(62,36,19,.45);margin-top:26px}
+.card>header{display:flex;justify-content:space-between;align-items:baseline;padding:18px 22px 12px;border-bottom:1px solid var(--edge)}
+.card>header h2{font-size:24px}
+.card>header span{color:var(--ink3);font-size:14px}
+/* section rows */
+.row{display:grid;grid-template-columns:22px 40px minmax(0,1fr) auto 34px;gap:14px;align-items:center;padding:14px 22px;border-bottom:1px solid var(--edge);background:#fffdf9;transition:background .15s}
+.row:last-child{border-bottom:0}
+.row.hidden{background:repeating-linear-gradient(135deg,#faf6ee,#faf6ee 8px,#f5efe2 8px,#f5efe2 16px)}
+.row.hidden .name,.row.hidden .how{opacity:.5}
+.row.changed{box-shadow:inset 3px 0 0 var(--tea)}
+.grip{color:var(--edge2);background:none;border:0;padding:0;line-height:0}
+.row:hover .grip{color:var(--ink3)}
+.art{color:var(--ink)}
+.name{font:600 20px/1.15 "Playfair Display",Georgia,serif}
+.how{color:var(--ink2);font-size:14px;margin-top:3px}
+.how b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--edge2);border-radius:8px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:none;padding:8px 13px;color:var(--ink3);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;border-right:1px solid var(--edge)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--coffee);color:#fff}
+.seg[aria-disabled=true]{opacity:.35;pointer-events:none}
+.eye{width:34px;height:34px;border-radius:8px;border:1px solid var(--edge2);background:var(--paper);color:var(--ink2);display:grid;place-items:center}
+.eye[aria-pressed=true]{color:var(--ink3);background:var(--deep)}
+.rowmeta{grid-column:3 / span 3;display:none}
+.empty-hint{padding:14px 22px;color:var(--ink3);font-size:15px;display:flex;gap:10px;align-items:center;border-top:1px dashed var(--edge2)}
+/* two small cards */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
+.days{display:flex;gap:6px;padding:16px 22px 6px}
+.days button{width:44px;height:40px;border:1px solid var(--edge2);background:var(--paper);border-radius:8px;font:600 12px/1 Inter,system-ui,sans-serif;color:var(--ink2)}
+.days button[aria-pressed=true]{background:var(--coffee);color:#fff;border-color:var(--coffee)}
+.clock{padding:10px 22px 18px;color:var(--ink2)}
+.clock input{margin-left:10px;padding:8px 10px;border:1px solid var(--edge2);border-radius:8px;background:var(--paper);font:inherit}
+.future{padding:0 22px 18px;color:var(--ink3);font-size:14px}
+.future b{color:var(--tea);font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-left:6px}
+.looks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 22px 20px}
+.look{border:1px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--paper);font-size:12px;color:var(--ink2)}
+.look .p{height:78px;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+.look .p i{display:block;height:4px;width:60%;background:currentColor;opacity:.7;border-radius:2px}
+.look .p i+i{width:40%;opacity:.4}
+.look span{display:block;padding:6px 8px;border-top:1px solid var(--edge)}
+/* the one save bar: a change count, Discard, Save */
+.bar{position:fixed;left:50%;transform:translate(-50%,120%);bottom:22px;background:var(--coffee);color:#f3e7d3;border-radius:12px;padding:12px 14px 12px 20px;display:flex;gap:16px;align-items:center;box-shadow:0 22px 40px -18px rgba(0,0,0,.6);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:5}
+.bar.on{transform:translate(-50%,0)}
+.bar .btn{background:#f3e7d3;color:var(--coffee)}
+.bar .btn.ghost{background:transparent;color:#f3e7d3;border-color:#7a5238}
+.bar em{font-style:normal;color:#e9c89a}
+@media (max-width:860px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.row{grid-template-columns:22px 40px 1fr}.row .seg,.row .eye{grid-column:3}.two,.looks{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<div class="app">
+  <aside class="rail" aria-label="Settings">
+    <div><div class="brand">The Daily Tea</div><div class="paper">My paper · 20 sources</div></div>
+    <nav>
+      <a href="#sections" aria-current="page">Sections <small id="nsec">3 of 16</small></a>
+      <a href="#arrival">Arrival <small>Weekdays 07:00</small></a>
+      <a href="#look">Look <small>Paper</small></a>
+      <a href="#">Sources <small>20</small></a>
+      <a href="#">Memory <small>12 opened</small></a>
+    </nav>
+    <a class="back" href="#">&larr; Open today&rsquo;s paper</a>
+  </aside>
+  <main>
+    <header class="head">
+      <div><div class="caps">Settings</div><h1>My paper</h1><p>Choose what the paper gives room to. It takes effect with the next edition.</p></div>
+      <button class="btn ghost">Open today&rsquo;s paper</button>
+    </header>
+
+    <section class="card" id="sections" aria-labelledby="h-sec">
+      <header><h2 id="h-sec">Sections</h2><span>Room is how much of the paper a section gets. Hide a section to leave it out.</span></header>
+      <div id="rows"></div>
+      <div class="empty-hint"><svg width="18" height="24" viewBox="0 0 36 48" aria-hidden="true"><rect x=".5" y=".5" width="35" height="47" rx="1.5" fill="none" stroke="currentColor" stroke-opacity=".3"/></svg><span>Local appears when you follow events near you.</span></div>
+    </section>
+
+    <div class="two">
+      <section class="card" id="arrival" aria-labelledby="h-arr">
+        <header><h2 id="h-arr">When your paper arrives</h2><span>America/New_York</span></header>
+        <div class="days" id="days"></div>
+        <div class="clock">Press runs at <input type="time" value="07:00"></div>
+        <p class="future">A second time or a custom length <b>Not saved yet</b></p>
+      </section>
+      <section class="card" id="look" aria-labelledby="h-look">
+        <header><h2 id="h-look">Look</h2><span>Not saved yet</span></header>
+        <div class="looks" id="looks"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="bar" id="bar" role="status"><span><em id="n">0</em> unsaved changes</span><button class="btn ghost" id="discard">Discard</button><button class="btn" id="save">Save changes</button></div>
+
+<script>
+/* real material: the desks of desks.json, the plain line each states, the sources placed in them */
+const FORMATS={briefing:'b',wire:'d',digest:'d',agenda:'a',watch_grid:'w',watch_channels:'w',feature:'f'};
+const DESKS=[
+ {id:'news',n:'News',f:'briefing',how:'Articles from your sources',src:['Platformer','Doomberg','The Ankler'],more:3},
+ {id:'technology',n:'Technology',f:'wire',how:'Stories filed under Technology',src:['Google News · Technology'],more:0},
+ {id:'world',n:'World',f:'wire',how:'Stories filed under World',src:[],more:0,off:1},
+ {id:'practical',n:'Practical',f:'briefing',how:'Recipes and how-tos, with steps',src:['Smitten Kitchen'],more:0},
+ {id:'youtube',n:'YouTube',f:'watch_channels',how:'Videos from channels you follow',src:['EthosLab','fern'],more:4},
+ {id:'listening',n:'Listening',f:'digest',how:'Podcasts, albums and tracks',src:['Switched On Pop'],more:0},
+ {id:'long_reads',n:'Long reads',f:'feature',how:'Articles over 15 minutes',src:['The Ankler'],more:0,hid:1}];
+const orig=JSON.parse(JSON.stringify(DESKS.map(d=>({id:d.id,room:'usual',hid:!!d.hid}))));
+let st=DESKS.map(d=>({id:d.id,room:'usual',hid:!!d.hid}));
+const art=f=>{let b='<rect x="3" y="3" width="30" height="2.6" opacity=".5"/>';
+ if(f==='feature')b+='<rect x="3" y="9.5" width="30" height="19" rx="1" opacity=".22"/><rect x="3" y="31.5" width="26" height="2.6" opacity=".5"/><rect x="3" y="36" width="30" height="1.1" opacity=".22"/><rect x="3" y="39" width="30" height="1.1" opacity=".22"/>';
+ else if(f.startsWith('watch'))b+=[[3,9.5],[19.5,9.5],[3,26],[19.5,26]].map(([x,y])=>`<rect x="${x}" y="${y}" width="13.5" height="13" rx="1" opacity=".2"/>`).join('');
+ else if(f==='wire'||f==='digest')for(let k=0;k<6;k++)b+=`<rect x="8.5" y="${9.5+k*6}" width="${24-k*1.5}" height="1.5" opacity=".28"/><circle cx="4.6" cy="${11.3+k*6}" r="1" opacity=".4"/>`;
+ else for(let k=0;k<11;k++)b+=`<rect x="3" y="${9+k*3.3}" width="${k%4==3?20:30}" height="1.2" opacity=".24"/>`;
+ return `<svg class="art" width="36" height="48" viewBox="0 0 36 48" aria-hidden="true"><rect x=".5" y=".5" width="35" height="47" rx="1.5" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-opacity=".22"/><g fill="currentColor">${b}</g></svg>`};
+const EYE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const GRIP='<svg width="10" height="16" viewBox="0 0 10 16"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></g></svg>';
+function changed(i){const o=orig.find(x=>x.id===st[i].id);return st[i].room!==o.room||st[i].hid!==o.hid||orig.findIndex(x=>x.id===st[i].id)!==i}
+function paint(){
+ rows.innerHTML=st.map((s,i)=>{const d=DESKS.find(x=>x.id===s.id);
+  const who=d.src.length?`<b>${d.src.length+d.more} ${d.src.length+d.more===1?'source':'sources'}</b> · ${d.src.slice(0,2).join(', ')}${d.src.length+d.more>2?' +'+(d.src.length+d.more-2):''}`:'<b>No sources yet</b>';
+  return `<div class="row ${s.hid?'hidden':''} ${changed(i)?'changed':''}"><button class="grip" aria-label="Move ${d.n}" data-up="${i}" title="Click: move up">${GRIP}</button>${art(d.f)}
+   <div><div class="name">${d.n}${s.hid?' <span class="caps" style="color:var(--ink3);font-size:10px">Hidden</span>':''}</div><div class="how">${d.how} · ${who}</div></div>
+   <div class="seg" role="group" aria-label="Room for ${d.n}" aria-disabled="${s.hid}">${['less','usual','more'].map(r=>`<button aria-pressed="${s.room===r}" data-room="${i}:${r}">${r}</button>`).join('')}</div>
+   <button class="eye" aria-pressed="${s.hid}" aria-label="${s.hid?'Show':'Hide'} ${d.n}" data-hid="${i}">${EYE}</button></div>`}).join('');
+ const n=st.filter((_,i)=>changed(i)).length+(days.join()!==day0.join()?1:0);
+ document.getElementById('n').textContent=n;bar.classList.toggle('on',n>0);
+ nsec.textContent=st.filter(s=>!s.hid).length+' of '+st.length;
+}
+const day0=[1,2,3,4,5];let days=[...day0];
+function paintDays(){document.getElementById('days').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,k)=>`<button aria-pressed="${days.includes(k+1)}" data-day="${k+1}">${d}</button>`).join('')}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.room){const[i,r]=t.dataset.room.split(':');st[+i].room=r}
+ else if(t.dataset.hid){st[+t.dataset.hid].hid=!st[+t.dataset.hid].hid}
+ else if(t.dataset.up){const i=+t.dataset.up;if(i>0)[st[i-1],st[i]]=[st[i],st[i-1]]}
+ else if(t.dataset.day){const d=+t.dataset.day;days=days.includes(d)?days.filter(x=>x!==d):[...days,d].sort()}
+ else if(t.id==='discard'){st=JSON.parse(JSON.stringify(orig));days=[...day0]}
+ else if(t.id==='save'){alert('Saved: next edition prints with these rooms.');return}
+ else return;paintDays();paint()});
+const LOOKS=[['Paper','#f2eee4','#1b221f'],['Daylight','#e6d8b6','#1b221f'],['Quiet','#f7f4ec','#222'],['Vivid','#f2eee4','#1b221f'],['Cover story','#f2eee4','#1b221f'],['Split','#f2eee4','#1b221f'],['Watch','#1b211c','#f2eee4'],['Showroom','#161c19','#f2ecdc']];
+looks.innerHTML=LOOKS.map(l=>`<div class="look"><div class="p" style="background:${l[1]};color:${l[2]}"><i></i><i></i></div><span>${l[0]}</span></div>`).join('');
+paintDays();paint();
+</script></body></html>

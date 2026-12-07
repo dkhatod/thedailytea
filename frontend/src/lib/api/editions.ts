@@ -29,6 +29,7 @@ export interface EditionItemEntryDto {
 	position: number;
 	title: string | null;
 	url: string | null;
+	open_at?: 'reader' | 'source';
 	reasons: Record<string, unknown>[];
 	/** Added by ADR-0010; absent on an older API. */
 	type?: string | null;

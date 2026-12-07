@@ -27,13 +27,14 @@ beforeEach(() => {
 describe('scheduled compose status', () => {
 	it('loads an unresolved page-limit failure for the current paper', async () => {
 		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
-			if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [{ id: 42 }] } };
 			if (path.endsWith('/layout')) return { ok: false, status: 404 };
 			return { ok: true, data: [] };
 		});
-		const event = { ...makeEvent(new FormData()), url: new URL('http://localhost/sources') };
-		const result = await load(event as Parameters<typeof load>[0]);
+		const event = { ...makeEvent(new FormData()), params: { slug: 'paper-1' }, url: new URL('http://localhost/sources') };
+		const result = await load(event as unknown as Parameters<typeof load>[0]);
 		expect(result).toMatchObject({ pageLimitFailure: true });
 		expect(fetchMock).toHaveBeenCalledWith(expect.anything(),
 			'/v1/jobs/failures?profile_id=paper-1&unresolved=true&error_code=edition_page_limit&limit=1');
@@ -144,4 +145,51 @@ describe('the save action', () => {
 		expect(result.data).toMatchObject({ action: 'save', message: 'message:invalid_json' });
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
+});
+
+describe('sources belong to a paper (ADR-0140)', () => {
+	beforeEach(() => {
+		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
+			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
+			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
+			if (path.endsWith('/layout')) return { ok: false, status: 404 };
+			return { ok: true, data: [] };
+		});
+	});
+	it('/sources forwards to the paper page and keeps the query', async () => {
+		const event = { ...makeEvent(new FormData()), params: {}, url: new URL('http://localhost/sources?setup=anilist') };
+		await expect(load(event as Parameters<typeof load>[0])).rejects.toMatchObject({
+			status: 303,
+			location: '/papers/paper-1/sources?setup=anilist'
+		});
+	});
+	it("another paper's page is a 404", async () => {
+		const { load: paperLoad } = await import('../papers/[slug]/sources/+page.server');
+		const event = { ...makeEvent(new FormData()), params: { slug: 'other' }, url: new URL('http://localhost/papers/other/sources') };
+		await expect(paperLoad(event as never)).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+it('loads the requested paper rather than the default paper', async () => {
+	fetchMock.mockImplementation(async (_event: unknown, path: string) => {
+		if (path === '/v1/profiles/paper-2') return { ok: true, data: { id: 'paper-2', name: 'Second paper' } };
+		if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-1' } };
+		if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
+		if (path.endsWith('/layout')) return { ok: false, status: 404 };
+		return { ok: true, data: [] };
+	});
+	const { load: paperLoad } = await import('../papers/[slug]/sources/+page.server');
+	const request = { ...makeEvent(new FormData()), params: { slug: 'paper-2' }, url: new URL('http://localhost/papers/paper-2/sources') };
+	const result = await paperLoad(request as never);
+	expect(result).toMatchObject({ paper: { id: 'paper-2' } });
+	expect(fetchMock).toHaveBeenCalledWith(expect.anything(), '/v1/profiles/paper-2/sources');
+});
+
+it('generates the addressed paper and keeps its pour on that paper', async () => {
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { id: 'paper-2' } });
+	fetchMock.mockResolvedValueOnce({ ok: true, data: { job_id: 'compose-2' } });
+	const request = { ...makeEvent(new FormData()), params: { slug: 'paper-2' } };
+	await expect(actions.generate(request as never)).rejects.toMatchObject({ status: 303, location: '/papers/paper-2/sources?build=compose-2' });
+	expect(fetchMock).toHaveBeenNthCalledWith(2, expect.anything(), '/v1/profiles/paper-2/editions', { method: 'POST' });
 });

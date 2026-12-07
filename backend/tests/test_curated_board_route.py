@@ -220,13 +220,13 @@ def test_the_shipped_composition_draws_a_shelf_into_a_page_box() -> None:
 def test_a_reader_s_room_is_what_prints_the_shelf() -> None:
     """The setting is the reader's, the mechanics are the engine's: no room, no section.
 
-    The Practical desk is opt-in (design §13, ruling D131), so a paper prints a board exactly when
-    the reader states a room for it. Nothing else changes: the same route, the same row, the same
+    The Practical desk opens by default (DK0557), so a paper prints a board whenever a procedure
+    arrives. Nothing else changes: the same route, the same row, the same
     packer.
     """
     from app.curated.editor.desks import open_desks
 
-    assert "practical" not in {row.id for row in open_desks(STYLE)}
+    assert "practical" in {row.id for row in open_desks(STYLE)}  # open by default (DK0557)
     opened = {row.id for row in open_desks(STYLE, {"practical": "usual"})}
     assert "practical" in opened
 

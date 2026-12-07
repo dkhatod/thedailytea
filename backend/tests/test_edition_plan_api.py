@@ -82,7 +82,11 @@ def payload(title: str) -> dict[str, object]:
 
 
 async def composed_edition(
-    session: AsyncSession, *, user_id: uuid.UUID, composer: str = "curated"
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    composer: str = "curated",
+    open_at: str | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """A paper with three feed entries, composed and committed. Returns (edition, profile)."""
     profile_id = await seed_profile(session, user_id=user_id)
@@ -107,7 +111,7 @@ async def composed_edition(
             title=title,
             url=f"https://example.test/entry-{index + 1}",
             published_at=NOW - timedelta(hours=index),
-            payload=payload(title),
+            payload={**payload(title), **({"open_at": open_at} if open_at else {})},
         )
     await session.flush()
     edition_id = await ComposeService(session).compose(profile_id, now=NOW, trigger="manual")
@@ -139,6 +143,20 @@ async def test_the_plan_route_returns_one_frame_of_a_curated_edition(
     phone = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "phone"})
     assert phone.status_code == 200
     assert phone.json()["page_plan"]["frame_id"] == "phone"
+
+
+async def test_a_curated_edition_projects_the_story_destination_without_its_body(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user, open_at="source")
+    await auth(client, session, user)
+
+    response = await client.get(f"/v1/editions/{edition_id}")
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert items and all(item["open_at"] == "source" for item in items)
+    assert all(not item.get("body") for item in items)
 
 
 async def test_a_curated_edition_detail_holds_no_item_body(

@@ -33,20 +33,16 @@ def _bad_style(**changes: object) -> object:
 
 
 def test_each_watching_room_claims_its_own_kind_from_its_style_record() -> None:
-    """Two rooms, two rows: the Anime desk claims an aired episode, YouTube a video.
-
-    Both are subsections of one Watching section (`parent`), and neither needs an engine
-    line to be claimed: the rows state the fact and the priority decides who is first.
-    """
+    """Anime and YouTube claim their material through style rows, not engine branches."""
     style = load_style()
-    anime = next(one for one in style.desks if one.id == "watching")
+    anime = next(one for one in style.desks if one.id == "anime")
     youtube = next(one for one in style.desks if one.id == "youtube")
-    assert anime.format == "watch_grid" and anime.parent is None
+    assert anime.format == "digest" and anime.parent is None
     assert youtube.format == "watch_channels" and youtube.parent == "watching"
     episode = facts(kind="episode", minutes=25, series="A show", series_id="anilist:1", episode=7)
     desk, reason = desk_for(episode, {}, HOUSE_RULE, style)
-    assert desk == "watching"
-    assert reason.code == "desk.kind"
+    assert desk == "anime"
+    assert reason.code == "desk.claim"
     video = facts(kind="video", minutes=5)
     desk, reason = desk_for(video, {}, HOUSE_RULE, style)
     assert desk == "youtube"

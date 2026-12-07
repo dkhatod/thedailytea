@@ -44,6 +44,11 @@ def version(plugin_id: str, payload: dict[str, object], **overrides: object) -> 
     return StoredVersion(**data)  # type: ignore[arg-type]
 
 
+def test_source_platform_is_carried_into_facts() -> None:
+    item = build_facts(version("substack", {"title": "A publication", "author": "Writer"}))
+    assert item.source_plugin == "substack"
+
+
 def substack(**overrides: object) -> dict[str, object]:
     """A Substack post: the author, the whole body, and a sized CDN picture."""
     payload: dict[str, object] = {

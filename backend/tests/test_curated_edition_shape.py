@@ -193,10 +193,10 @@ def test_second_consumer_a_new_desk_and_shape_take_the_same_rules() -> None:
         frame_id="a4",
     )
     # The new desk opened exactly the reads its shape row allows, each on the pages its row states.
-    assert [desk.desk_id for desk in plan.desks] == [
-        row.id for row in style.desks if not row.hidden
-    ]
-    assert any(desk.desk_id == "essays" for desk in plan.desks)
+    ordered = [desk.desk_id for desk in plan.desks]
+    assert set(ordered) == {row.id for row in style.desks if not row.hidden}
+    # News retains its contiguous children; the new top-level desk uses its style position.
+    assert ordered.index("entertainment") < ordered.index("essays") < ordered.index("anime")
     assert len(paper.printed_bodies) == 1
     for item_id in paper.printed_bodies:
         pages = {

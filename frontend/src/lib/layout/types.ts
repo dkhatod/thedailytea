@@ -181,6 +181,8 @@ export interface EditionItem {
   type: string;
   title: string | null;
   url: string | null;
+  /** Where the source says the full story is read. */
+  openAt?: 'reader' | 'source';
   /** ISO 8601 UTC, or null when the source gave no date. */
   publishedAt: string | null;
   /** The source's own display name, from the edition's frozen source snapshot. */

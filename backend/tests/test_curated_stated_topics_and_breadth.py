@@ -96,7 +96,7 @@ def test_has_is_exact_membership_while_in_stays_the_substring_test() -> None:
 def test_a_shape_claim_routes_a_recipe_and_a_topic_claim_routes_wire_copy() -> None:
     """Both routes are style data: no engine file names `web_recipe` or `google_news`."""
     style = load_style("magazine")
-    rooms = {"practical": "usual"}  # the reader opens the desk, exactly like Long reads
+    rooms = {"practical": "usual"}
 
     desk, reason = desk_for(
         build_facts(version("web_recipe", RECIPE, "A food page")),
@@ -129,10 +129,14 @@ def test_a_shape_claim_routes_a_recipe_and_a_topic_claim_routes_wire_copy() -> N
 
 
 def test_an_unopened_opt_in_desk_changes_no_paper() -> None:
-    """`practical` ships hidden, like Long reads: a paper that never asks for it is unchanged."""
+    """`long_reads` ships hidden: a paper that never asks for it is unchanged.
+
+    `practical` opened by default (DK0557): a recipe a reader follows prints without a setting.
+    """
     style = load_style("magazine")
-    assert "practical" not in {row.id for row in open_desks(style)}
-    assert "practical" in {row.id for row in open_desks(style, {"practical": "usual"})}
+    assert "long_reads" not in {row.id for row in open_desks(style)}
+    assert "long_reads" in {row.id for row in open_desks(style, {"long_reads": "usual"})}
+    assert "practical" in {row.id for row in open_desks(style)}
 
 
 # --- breadth prices a story (ADR-0134 §1.4) -------------------------------------------

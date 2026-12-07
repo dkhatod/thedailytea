@@ -190,6 +190,11 @@
 		</p>
 	</div>
 
+	<div class="source-toolbar">
+		{#if showSourceList && sources.length && mounted}
+			<input type="search" class="search creators-search" placeholder="Search your sources"
+				aria-label="Search your sources" autocomplete="off" bind:value={creatorQuery} />
+		{/if}
 	<details class="add" bind:open={addOpen}>
 		<summary class="btn">Add a source</summary>
 		<div class="panel">
@@ -370,6 +375,7 @@
 			</div>
 		</div>
 	</details>
+	</div>
 
 	{#if added}
 		<p role="status" class="status">
@@ -383,16 +389,6 @@
 	{/if}
 
 	{#if showSourceList && sources.length}
-		{#if mounted}
-			<input
-				type="search"
-				class="search creators-search"
-				placeholder="Search your sources"
-				aria-label="Search your sources"
-				autocomplete="off"
-				bind:value={creatorQuery}
-			/>
-		{/if}
 		{#each groups as group (group.key)}
 			<details class="container" open>
 				<summary>
@@ -446,7 +442,7 @@
 								<!-- The settings-only prefetch owns this link; do not preload the whole route. -->
 								<a
 									class="gear"
-									href={sourceSettingsPath(source.id)}
+									href={actionPath && actionPath !== '/sources' ? `${actionPath}?settings=${encodeURIComponent(source.id)}` : sourceSettingsPath(source.id)}
 									data-sveltekit-preload-data="off"
 									onclick={onsettings}
 									onpointerdown={onsettingsdown}
@@ -614,12 +610,28 @@
 	}
 
 	/* ---- add panel ---- */
-	.add {
+	.source-toolbar {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) max-content;
 		margin-top: 16px;
 	}
-	.add > summary {
-		width: fit-content;
+	.source-toolbar .creators-search {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: start;
+		z-index: 1;
+		width: calc(100% - 12px);
+		min-width: 0;
+		margin: 0;
 	}
+	.add {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		display: grid;
+		grid-template-columns: subgrid;
+	}
+	.add > summary { grid-column: 2; }
+	.add > .panel { grid-column: 1 / -1; }
 	.panel {
 		margin-top: 12px;
 		padding: 18px 20px 20px;

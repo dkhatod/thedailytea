@@ -1,3 +1,5 @@
+import { load as loadSourceWorkspace, actions as sourceWorkspaceActions } from '../../../sources/+page.server';
+import { sourceActions } from '../../../../lib/server/sourceActions';
 /**
  * The v5 paper settings route (ADR-0126).
  *
@@ -10,8 +12,8 @@ import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
-import { DESKS } from '../../../../lib/settingsV5/desks';
 import { changesFrom } from '../../../../lib/settingsV5/form';
+import type { DeskApi, DeskChoiceBody } from '../../../../lib/settingsV5/deskChoices';
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
 } from '../../../../lib/settingsV5/types';
@@ -27,7 +29,7 @@ async function latestEdition(event: RequestEvent): Promise<number | null> {
 
 export const load: PageServerLoad = async (event) => {
 	if (!event.cookies.get('tdt_session')) redirect(303, '/login');
-	const view = event.url.searchParams.get('view') === 'library' ? 'library' : 'paper';
+	const view = event.url.searchParams.get('view') === 'library' || event.url.searchParams.has('setup') || event.url.searchParams.has('settings') ? 'library' : 'paper';
 	const q = event.url.searchParams.get('q') ?? '';
 	const scope = event.url.searchParams.get('scope') === 'all' ? 'all' : 'paper';
 	const afterName = event.url.searchParams.get('after_name') ?? '';
@@ -38,22 +40,22 @@ export const load: PageServerLoad = async (event) => {
 	if (afterName) search.set('after_name', afterName);
 	if (afterId) search.set('after_id', afterId);
 
-	const [schedule, page, memory, paper] = await Promise.all([
+	const [schedule, page, memory, paper, desks] = await Promise.all([
 		apiFetch<PaperSchedule>(event, `${profile(event)}/schedule`),
 		apiFetch<LibraryPage>(event, `${profile(event)}/library/sources?${search}`),
 		apiFetch<MemoryReport>(event, `${profile(event)}/memory`),
-		apiFetch<{ id: string; name: string }>(event, '/v1/profiles/default')
+		apiFetch<{ id: string; name: string }>(event, profile(event)),
+		apiFetch<{ desks: DeskApi[] }>(event, `${profile(event)}/desks`)
 	]);
-	for (const result of [schedule, page, memory, paper]) {
+	for (const result of [schedule, page, memory, paper, desks]) {
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			if (result.status === 404 || result.status === 422) error(404, 'Paper not found');
 			error(502, messageFor(result.code));
 		}
 	}
-	if (!schedule.ok || !page.ok || !memory.ok || !paper.ok) error(502, 'Something went wrong.');
+	if (!schedule.ok || !page.ok || !memory.ok || !paper.ok || !desks.ok) error(502, 'Something went wrong.');
 
-	const counts = new Map(page.data.summary.by_desk.map((row) => [row.key ?? '', row.count]));
 	return {
 		slug: event.params.slug!,
 		paperName: paper.data.name || 'Your paper',
@@ -61,12 +63,13 @@ export const load: PageServerLoad = async (event) => {
 		time: schedule.data.time,
 		timezone: schedule.data.timezone,
 		sources: page.data.items,
+		deskRows: desks.data.desks,
 		summary: page.data.summary,
 		memory: memory.data,
 		view,
+		sourceWorkspace: view === 'library' ? await loadSourceWorkspace(event as never) : null,
 		q,
 		scope,
-		desks: DESKS.map((desk) => ({ ...desk, sources: counts.get(desk.id) ?? 0 })),
 		latest: await latestEdition(event),
 		next_name: page.data.next_name,
 		next_id: page.data.next_id
@@ -74,6 +77,11 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	addSource: sourceActions.addSource,
+	setupSource: sourceActions.setupSource,
+	fetchNow: sourceActions.fetchNow,
+	removeSource: sourceActions.removeSource,
+	saveSource: (event) => sourceWorkspaceActions.save(event as never),
 	save: async (event) => {
 		const form = await event.request.formData();
 		// The Library form carries source fields only. It must not rewrite arrival
@@ -83,6 +91,26 @@ export const actions: Actions = {
 		if (schedule && !schedule.ok) return fail(400, { message: schedule.message });
 		const changes = changesFrom(form);
 		const written: string[] = [];
+
+		// Sections are one JSON field: the whole set is replaced in one write (ADR-0138).
+		const deskField = form.get('desks');
+		if (typeof deskField === 'string') {
+			let body: DeskChoiceBody[];
+			try {
+				body = JSON.parse(deskField);
+			} catch {
+				return fail(400, { message: 'The sections were not understood.' });
+			}
+			const result = await apiFetch(event, `${profile(event)}/desks`, { method: 'PUT', body: { desks: body } });
+			if (!result.ok) {
+				if (result.status === 401) redirect(303, '/login');
+				if (result.status === 404) error(404, 'Paper not found');
+				return fail(result.status >= 500 ? 502 : result.status, {
+					message: `Sections were not saved: ${messageFor(result.code)}`
+				});
+			}
+			written.push('sections: saved');
+		}
 
 		for (const [id, change] of Object.entries(changes)) {
 			const source = `/v1/profiles/${encodeURIComponent(event.params.slug!)}/sources/${encodeURIComponent(id)}`;
@@ -129,6 +157,19 @@ export const actions: Actions = {
 			written.push(`arrival: ${timed.data.days.join(',')} at ${timed.data.time}`);
 		}
 		return { saved: written };
+	},
+
+	generate: async (event) => {
+		const result = await apiFetch<{ job_id: number | string }>(event, `${profile(event)}/editions`, { method: 'POST' });
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			if (result.status === 404) error(404, 'Paper not found');
+			return fail(result.status >= 500 ? 502 : result.status, {
+				message: `The paper was not started: ${messageFor(result.code)}`
+			});
+		}
+		// The sources page owns the pour that follows a build.
+		redirect(303, `/sources?build=${encodeURIComponent(String(result.data.job_id))}`);
 	},
 
 	forget: async (event) => {

@@ -298,6 +298,9 @@ class ItemFacts(ShapeFacts):
         min_length=1, description="The immutable item version these facts were built from."
     )
     source_id: str = Field(min_length=1)
+    source_plugin: str | None = Field(
+        default=None, min_length=1, description="The stored source's plugin identifier, when known."
+    )
     kind: ItemKind
     title: str = Field(min_length=1)
     title_edits: list[TitleEdit] = Field(
