@@ -23,7 +23,7 @@ def test_a_claimed_topic_adds_nothing() -> None:
 def test_the_front_sections_run_news_topics_then_anime_then_the_rest() -> None:
     """The reader's main sections come first; moving a position moves the section (knob)."""
     ids = [row.id for row in sorted(load_style("magazine").desks, key=lambda r: r.position)]
-    assert ids[0] == "news" and ids.index("anime") == ids.index("entertainment") + 1
+    assert ids[0] == "news" and ids.index("anime") == ids.index("substack") + 1
     assert ids.index("anime") < ids.index("youtube") < ids.index("more")
 
 
@@ -80,7 +80,7 @@ async def test_saving_other_choices_keeps_unfollowed_topic_preferences(monkeypat
     )()
     monkeypatch.setattr(paper_desks, "ProfileDeskRepository", lambda *a, **k: repository)
     await paper_desks.set_choices(
-        None,
+        None,  # type: ignore[arg-type]
         user_id=uuid.uuid4(),
         profile_id=uuid.uuid4(),
         choices=[current],

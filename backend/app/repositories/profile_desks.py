@@ -19,8 +19,13 @@ class DeskChoice:
     position: int | None
 
 
+# `list` is also a method name below, so method annotations read the builtin
+# `list` through this module-scope alias, not the shadowing method.
+DeskChoices = list[DeskChoice]
+
+
 class ProfileDeskRepository(BaseRepository):
-    async def list(self, profile_id: uuid.UUID) -> list[DeskChoice]:
+    async def list(self, profile_id: uuid.UUID) -> DeskChoices:
         rows = await self._session.execute(
             text(
                 "SELECT desk_id, room, hidden, position FROM profile_desks"
@@ -28,9 +33,17 @@ class ProfileDeskRepository(BaseRepository):
             ),
             {"p": profile_id, "u": self.user_id},
         )
-        return [DeskChoice(**row) for row in rows.mappings()]
+        return [
+            DeskChoice(
+                desk_id=row["desk_id"],
+                room=row["room"],
+                hidden=row["hidden"],
+                position=row["position"],
+            )
+            for row in rows.mappings()
+        ]
 
-    async def replace(self, profile_id: uuid.UUID, choices: list[DeskChoice]) -> None:
+    async def replace(self, profile_id: uuid.UUID, choices: DeskChoices) -> None:
         """Make these the paper's only choices: one write, so the set is never half-saved."""
         owned = await self._session.execute(
             text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u AND archived_at IS NULL"),

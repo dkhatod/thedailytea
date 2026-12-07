@@ -96,7 +96,8 @@
    "form_routes": [],
    "page_cap": 2,
    "hidden": false,
-   "priority": 10
+   "priority": 10,
+   "mute_when_quiet": true
   },
   {
    "id": "news",

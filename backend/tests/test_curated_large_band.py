@@ -51,7 +51,7 @@ def test_large_text_hole_prints_the_chosen_band_on_the_page(desk_id: str, frame_
     if desk_id == "essays":
         style = _second_consumer(STYLE)
     # The first spare belongs to another desk. It ranks first but must not enter the band.
-    sources = {
+    sources: dict[str, str | None] = {
         item.source_id: "youtube" if item.item_id == "m0" else desk_id for item in facts.values()
     }
     plan = edit(edition(*facts.values(), source_desks=sources), style=style)

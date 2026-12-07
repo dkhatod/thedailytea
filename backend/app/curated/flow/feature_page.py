@@ -231,13 +231,21 @@ def feature_page(
     # framed whole may still take the sheet's width. The card runs trim to trim at its own shape,
     # the page's room is spent on it first, and the title takes what is left down to its floor.
     # When the title cannot hold even there, the page keeps the card it always printed.
+    # The floor fit every page takes unless the card's room earns a tighter band.
+    # Computed first so `size` and `lines` are always set for the band below.
+    size, lines = fit_title(None)
     trim_card = 0
     if type_led and spec.card_trim_bleed:
         card_h = round(frame.width_px * native_h / native)
         room_left = strip_top - card_h - 12
-        size, lines = fit_title(room_left)
-        if band_of(size, len(lines)) <= room_left and " ".join(one.text for one in lines) == wanted:
+        card_size, card_lines = fit_title(room_left)
+        card_holds = (
+            band_of(card_size, len(card_lines)) <= room_left
+            and " ".join(one.text for one in card_lines) == wanted
+        )
+        if card_holds:
             trim_card = card_h
+            size, lines = card_size, card_lines
         else:
             reasons.append(
                 Reason(
@@ -246,8 +254,6 @@ def feature_page(
                     params={"card_h_px": card_h, "room_px": room_left, "floor_px": floor},
                 )
             )
-    if not trim_card:
-        size, lines = fit_title(None)
     title_h = int(size * 1.05) * max(1, len(lines))
     band_h = band_of(size, len(lines))
     band_top = strip_top - band_h

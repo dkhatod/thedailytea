@@ -1,12 +1,13 @@
 """A page form must return every story its marks actually print."""
 
 from types import SimpleNamespace
+from typing import cast
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.plan import make_plan
 from app.curated.flow import desk_pages
 from app.curated.flow.book import cuts_for
-from app.curated.flow.section_types import Section
+from app.curated.flow.section_types import Built, Section
 from tests.curated_editor_fixtures import edition
 from tests.wall_fixtures import FORM_DESK, videos, walled_style
 
@@ -34,8 +35,10 @@ def test_wall_returns_the_stories_it_really_prints(monkeypatch):
             name=kw["name"], section_id=kw["name"], items=tuple(kw["items"])
         ),
     )
-    spec = style.desk_row("clips").wall
-    seated = desk_pages.wall_section(state, desk, list(desk.item_ids), spec)
+    record = style.desk_row("clips")
+    assert record is not None
+    spec = record.wall
+    seated = desk_pages.wall_section(cast(Built, state), desk, list(desk.item_ids), spec)
     printed = {
         part.item_id
         for item in state.sections[0].items

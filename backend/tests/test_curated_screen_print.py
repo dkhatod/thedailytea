@@ -170,7 +170,7 @@ def test_the_feature_s_still_prints_at_the_rendition_its_card_needs() -> None:
     card = dict(
         next(one for one in _feature_page(paper).reasons if one.code == "feature.card_fit").params
     )
-    assert card["rendition"] > 320, (
+    assert int(card["rendition"]) > 320, (
         f"the card states rendition {card['rendition']} px: the ladder was not asked"
     )
     still = next(
