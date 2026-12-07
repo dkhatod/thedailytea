@@ -206,6 +206,13 @@ Three of the four are data that already exists:
   stream (page kit §7.2, `end`). The breath page is the same shape: a head that holds one
   plate or one quote, and no stream. The pour already places a section from the top of a
   page, so it needs no new rule.
+- **A rest is composed about its middle, whichever block it prints.** The plate has always
+  hung in the sheet; the quote was set from the head edge until 7 December 2026, when the desk
+  split took both of the 2 Dec night's dominating stills for the desks' own pages and the rest
+  fell to its quote at y 125 of 1 123 and left two thirds of the sheet empty. The centring is
+  the same rule for both variants and one line of `breather.rest_item`, and it is a style
+  question only when the page names its sheet: `beat.sheet_sections` holds the row that lifts
+  the block off the head.
 - **The quote spread is one opener grammar.** `flow/sections.py` already chooses how an
   opener head is built. The move adds one grammar to that choice, and the grammar is a
   `stack` of two primitives the style already draws (`quote`, then the title parts).

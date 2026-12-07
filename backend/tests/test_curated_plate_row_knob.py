@@ -154,8 +154,9 @@ def _news_item() -> ItemFacts:
 
 
 def _direction(
-    style: Style, item: ItemFacts | None = None, desk: str = "watching"
+    style: Style, item: ItemFacts | None = None, desk: str = "anime"
 ) -> FormDirection:
+    """The route direction the probe's own material earns (the Anime desk holds the shows)."""
     chosen = item if item is not None else _item()
     by_id = {chosen.item_id: chosen}
     plan = make_plan(

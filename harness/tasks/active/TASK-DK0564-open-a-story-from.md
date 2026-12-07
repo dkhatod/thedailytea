@@ -166,6 +166,44 @@ plan: an edition composed before this task keeps the paper it printed.
   300 s compose timeout). None of them touches a file this task changed; they compose the
   nightly corpus with the in-flight desk split.
 
+
+## The four reds, fixed (7 Dec 2026, second pass)
+
+- **A compose was 100 s a desk day, and the corpus tests timed out at 300 s.** The measurement:
+  `bundle_of` for `live-2026-11-16-desks` is **1.29 billion function calls, 271 s**; the paper is
+  28 pages, so the cost was not the page count. Two pure functions were asked the same question
+  tens of thousands of times: `widest_piece_px` **993 030 calls, 1 525 answers** (one body text
+  measured 38 262 times), and `echoes_title` **140 051 `difflib` ratios** (the most expensive call
+  in a compose, 19 s of 68 alone). Each now answers once: `typeset/lines.py` keeps its
+  measurements by (cut, text, size, tracking) and holds the cut it measured beside the answer, so
+  a freed address cannot be read as another table; `flow/row.py` memoises the normalised pair.
+  **49.2 s → 24.0 s** on `live-2026-11-28-desks`, byte-identical output (the frozen page digest of
+  both named nights regenerated to the same bytes).
+- **The 300 s timeout was also the wrong read.** `read_house_bundles()` composed all thirty
+  captured days to answer a question about six. `bundle_snapshot.reader` now takes the days a
+  caller names and `real_cache.build_real_bundles` composes only those, so the opener test reads
+  the `-desks` days it inspects: **24 passed in 4 min** where the run before it expired at 600 s.
+- **The rest-sheet case pinned one night's variant.** `day-2026-12-02`'s rest used to print a plate;
+  after the desk split both dominating stills are printed on the desks' own pages, so the rest
+  falls to the run's quote — `rest_item`'s documented second answer. The plate's laws are judged
+  where the paper states them (`day-2026-12-01`: the picture at the trim's edge, the words in the
+  measure, no running head) and the quote's laws on the 2 Dec night (no picture, a phrase composed
+  about the middle). The knob test now holds `beat.sheet_sections` for both variants: with the row
+  the page prints no running head and hangs its block; without it the head returns and the block
+  sits at the head edge. The 2 Dec quote sat at y 125 of 1 123 with two thirds of the sheet empty,
+  so the quote gained the plate's centring — ADR-0088 states the rule for both.
+- **The crown case assumed one cast.** The desk split moved `live-2026-11-16-refetched-desks`'s
+  equal form to two judged pages (31, 33), and the poured trial now clears **neither**, so the
+  floor refuses it: the paper keeps the equal form and states no crown. The case now holds the
+  floor's answer both ways — a stated crown stands on a named page the judge no longer calls a
+  cast, and a trial that clears nothing leaves the paper byte-identical to the equal form.
+- **Three fixtures still named the old desks.** `tests/curated_form_fixtures.ROUTE` said
+  `desk_id: watching` where `forms.json` now says `anime`, so the emitter case saw one admissible
+  route where the paper states two; the grammar case merged a forms fragment holding a single
+  route while `desks.json` names `procedure.board`, so the whole style was refused; the plate-row
+  knob asked for a `watching` direction the Anime desk now holds. All three are desk-split ripples
+  in test data, fixed in test data.
+
 ## Blockers
 - none
 

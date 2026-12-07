@@ -11,7 +11,9 @@ from typing import Any
 ROUTE: dict[str, Any] = {
     "route_id": "anime.grid",
     "shape": "programme",
-    "desk_id": "watching",
+    # The Anime desk holds the anime form (7 December 2026: the desk split gave the
+    # shows a desk of their own, so a route naming the form names that desk).
+    "desk_id": "anime",
     "form": "anime.grid",
     "format": "watch_grid",
     "head_block": "watch-hero",

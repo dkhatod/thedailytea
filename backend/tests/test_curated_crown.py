@@ -154,7 +154,12 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         assert _crown(paper) is None, "no judged cast, no crown"
         assert paper.model_dump() == _compose(day, crown=False).model_dump()
         return
-    assert len(named) == 1, f"the equal form names one cast, found {named}"
+    # The judge names as many fields of equals as the paper prints, and the crown answers one
+    # page at a time: after the desk split (7 December 2026) this day's equal form names two
+    # (pages 31 and 33), where the case used to see one. The law is per page — a stated crown
+    # stands on a page the equal form named and the judge no longer calls a cast — so the case
+    # asks for at least one and holds the bound for every page the pins name.
+    assert named, "the equal form names no cast, so the crown has nothing to clear"
     pins = arrange._crown_pins(incumbent, named)
     assert set(pins) == set(named), "each judged cast pins its own lead"
     for page_n, item_id in pins.items():
@@ -188,11 +193,22 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
 
     assert printed_ids(trial) == printed_ids(incumbent), "the trial keeps the edition's items"
     cleared = cast_pages(trial, FRAME)
-    assert len(cleared) < len(named), "a trial the floor may keep names fewer cast pages"
-    # The paper the reader gets states the crown the floor accepted, and only on a page the
-    # equal form named and the judge no longer calls a field of equals.
     paper = _compose(day)
     crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    if len(cleared) == len(named):
+        # The floor's other half, stated by the material the desk split made (7 December 2026):
+        # the poured trial clears no judged page, so the floor refuses it and the paper keeps the
+        # equal form and states no crown. A crown that printed here would stand on a page the
+        # judge still calls a field of equals, which is the one thing the crown may not do.
+        assert crowns == [], (
+            f"a crown stands only where the trial cleared a cast; the trial cleared none of {named}"
+        )
+        assert paper.model_dump() == _compose(day, crown=False).model_dump(), (
+            "a refused crown leaves the paper exactly as the equal form states it"
+        )
+        return
+    # The paper the reader gets states the crown the floor accepted, and only on a page the
+    # equal form named and the judge no longer calls a field of equals.
     assert crowns, "the crowned pass states the crown the floor accepted"
     crowned_pages = {one.params["page"] for one in crowns}
     assert crowned_pages <= set(named), "a crown stands only on a page the equal form named"

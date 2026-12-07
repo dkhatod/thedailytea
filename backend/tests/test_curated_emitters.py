@@ -106,7 +106,7 @@ def test_every_admissible_form_is_emitted_with_two_route_reasons() -> None:
         entries,
         style=_two_route_style(),
         desk_ids=load_style().desk_ids(),
-        desks={"watching"},
+        desks={"anime"},
     )
     assert [decision.route.route_id for decision in decisions] == ["anime.grid", "anime.alt"]
     for decision in decisions:
@@ -260,7 +260,7 @@ def test_the_plan_set_emits_one_variant_per_form_and_lead() -> None:
     items = [_programme_item("ep-1", 1, 2), _programme_item("ep-2", 2, 9)]
     day = edition(
         *items,
-        source_desks={"src1": "watching"},
+        source_desks={"src1": "anime"},
         favourites=([items[0].creator.creator_id], []),
     )
     chosen = make_plan_set(

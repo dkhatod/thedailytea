@@ -164,7 +164,7 @@ def rest_item(
         "block.text": block.text,
         "block.by": block.by or item_facts.creator.name,
     }
-    return block_item(
+    quoted_item = block_item(
         style,
         QUOTE,
         values,
@@ -176,6 +176,23 @@ def rest_item(
         block_index=item_facts.body.index(block),
         type_scale=type_scale,
     )
+    # A sheet page sets its phrase about the middle too. The plate has always been composed
+    # this way ("a rest is the one page that is composed about its middle"); the quote never
+    # was, so 2 Dec's phrase sat at the head edge and left two thirds of its sheet empty
+    # (0, 125 on an 1123 px sheet after the desk split took both dominating stills).
+    if (
+        page_px is not None
+        and trim_px is not None
+        and style.beat is not None
+        and SECTION in style.beat.sheet_sections
+    ):
+        move = max(0, (page_px[1] - quoted_item.height_px) // 2)
+        if move:
+            quoted_item = replace(
+                quoted_item,
+                parts=tuple(replace(one, y_px=one.y_px + move) for one in quoted_item.parts),
+            )
+    return quoted_item
 
 
 def bleeds(
