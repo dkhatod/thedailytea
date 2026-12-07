@@ -19,7 +19,8 @@ from app.curated.contracts.judge_axis import CheckPath, CheckPredicate
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Style
 
-from .piece import TITLE_ROLES, blocks_of
+from .piece import blocks_of
+from .reading import printed
 from .rhythm import DOMINANCE
 
 CHECK_VOCABULARY = frozenset(get_args(CheckPath))
@@ -60,16 +61,18 @@ def _resolve(plan: PagePlan, path: CheckPath) -> object:
                 return True
         return False
     if path == "lead.not_repeated":
+        # The lead is not printed twice: one story, one print. The plan's own print record
+        # (`critic.reading.printed`) says how an item prints — its page's features, a row, a
+        # pairing line, an ALSO line — so a title, a deck or a note that merely *names* the
+        # lead is not a second print. This check counted naming until 7 Dec 2026 (`TITLE_ROLES`
+        # primitives naming the lead): on one real page that was the cover's title, the rail's
+        # note heading and the lead's own headline, three "prints" of one story. A lead printed
+        # as a feature *and* as a row still states two groups and still fails.
         lead = _lead_id(plan)
         if lead is None:
             return False
-        titles = sum(
-            1
-            for page in pages
-            for primitive in page.primitives
-            if primitive.item_id == lead and primitive.role in TITLE_ROLES
-        )
-        return titles <= 1
+        mark = printed(plan).get(lead)
+        return mark is None or len(mark.groups) <= 1
     if path == "page.owns_one_feature":
         return any(
             len({one.item_id for one in blocks_of(page) if one.item_id}) == 1 for page in pages

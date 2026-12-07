@@ -38,6 +38,7 @@ from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 from .form_direction import build_forms, printed_items
 from .longread import body_words, is_commerce
 from .route import RouteDecision, fallback_reason, shape_has_route
+from .route import held_by as route_held_by
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -81,6 +82,7 @@ def build_direction(
     style: Style | None = None,
     route_override: RouteDecision | None = None,
     routes: Sequence[RouteDecision] = (),
+    held: Mapping[str, Sequence[str]] | None = None,
 ) -> ArtDirection:
     """The edition's one record: one decision per move, built once from the plan and facts.
 
@@ -135,7 +137,14 @@ def build_direction(
         forms = build_forms(ordered, items, entries, style)
         selections = tuple(seed.selection for seed in ordered)
         fallback = fallback_reason(
-            items, style=style, routed=shape_has_route(items, style) and decision is None
+            items,
+            style=style,
+            routed=shape_has_route(items, style) and decision is None,
+            held_by=(
+                None
+                if decision is not None or not items
+                else route_held_by(str(items[0].shape), items, held)
+            ),
         )
     return ArtDirection(
         moves=moves,

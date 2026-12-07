@@ -241,20 +241,53 @@ def _count(route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry
 
 
 def fallback_reason(
-    items: Sequence[ItemFacts], *, style: Style, routed: bool = False
+    items: Sequence[ItemFacts],
+    *,
+    style: Style,
+    routed: bool = False,
+    held_by: str | None = None,
 ) -> Reason | None:
     """Name the shape the style routes but this edition could not seat.
 
     A shape with no route keeps Story silently: it was never offered a form. A routed
     shape whose desk, predicates or rungs all fail is a limit, so the paper states it.
     `routed` is true when a route was found for this shape before the match was tried.
+
+    `held_by` is the desk that holds material of this shape, when another desk has it and the
+    route's own does not. A route names a desk; the desk partition may give that desk's
+    material to a more specific claim (`anime` over `watching` for an anilist series, 7 Dec
+    2026), and then the day lost its form with nothing on the plan saying where it went. The
+    limit now states the desk, so the fix is the style row it belongs to.
     """
     if not routed or not items:
         return None
-    return Reason(
-        kind="limit",
-        code="route.fallback",
-        params={"shape": str(items[0].shape), "routes": len(style.form_routes)},
+    params: dict[str, JsonScalar] = {
+        "shape": str(items[0].shape),
+        "routes": len(style.form_routes),
+    }
+    if held_by is not None:
+        params["held_by"] = held_by
+    return Reason(kind="limit", code="route.fallback", params=params)
+
+
+def held_by(
+    shape: str, items: Sequence[ItemFacts], held: Mapping[str, Sequence[str]] | None
+) -> str | None:
+    """The desk that holds material of this shape, in the plan's own desk order.
+
+    The plan's desk records are the partition's one statement (`editor.desk_plan` builds
+    them), so a route asks who holds its shape and never restates who should.
+    """
+    if held is None:
+        return None
+    drawn = {item.item_id for item in items if item.shape == shape}
+    return next(
+        (
+            desk_id
+            for desk_id, item_ids in held.items()
+            if any(item_id in drawn for item_id in item_ids)
+        ),
+        None,
     )
 
 

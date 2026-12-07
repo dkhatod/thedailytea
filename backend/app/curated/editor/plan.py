@@ -408,11 +408,22 @@ def _with_direction(
                 style=style,
                 route_override=route_override,
                 routes=seeds,
+                held=_partition(plan),
             ),
             "features": features,
             "text_run": run,
         }
     )
+
+
+def _partition(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
+    """Each desk and the items it holds this day, in the plan's own desk order.
+
+    The plan's desk records are the partition's one statement (`editor.desk_plan` builds
+    them). It is read here only to say where a shape's material stood when a route could not
+    seat on the desk it named (`editor.route.held_by`).
+    """
+    return {desk.desk_id: tuple(desk.item_ids) for desk in plan.desks if desk.item_ids}
 
 
 def _with_route_seeds(
