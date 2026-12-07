@@ -69,7 +69,7 @@ test('@smoke saves a treatment and reads it back on this paper', async ({ page, 
 	expect(items.find((one) => one.name === 'New River Dispatch')?.treatment).toBeNull();
 
 	// A fresh page read, not just the draft the action kept in memory.
-	await page.reload();
+	await page.goto(`/papers/${PROFILE}/settings?view=library`);
 	const again = page.getByTestId('library-rows').getByRole('listitem')
 		.filter({ hasText: 'The Long Margin' });
 	await expect(again.getByRole('combobox', { name: 'Treatment' })).toHaveValue('always');

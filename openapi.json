@@ -1344,6 +1344,65 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Owned Paper",
+        "operationId": "get_owned_paper_v1_profiles__profile_id__get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/settings/sources/lookup": {
       "post": {
         "tags": [
@@ -5802,6 +5861,132 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/desks": {
+      "get": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Get Paper Desks",
+        "operationId": "get_paper_desks_v1_profiles__profile_id__desks_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesksOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Put Paper Desks",
+        "operationId": "put_paper_desks_v1_profiles__profile_id__desks_put",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesksIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesksOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/layout": {
       "get": {
         "tags": [
@@ -7397,6 +7582,156 @@
         "title": "DecidedByTypeDefault",
         "description": "The selected item type's own default look decided it."
       },
+      "DeskChoiceIn": {
+        "properties": {
+          "desk_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Desk Id"
+          },
+          "room": {
+            "type": "string",
+            "title": "Room",
+            "default": "usual"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "default": false
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "desk_id"
+        ],
+        "title": "DeskChoiceIn"
+      },
+      "DeskOut": {
+        "properties": {
+          "desk_id": {
+            "type": "string",
+            "title": "Desk Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "room": {
+            "type": "string",
+            "title": "Room"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "default_hidden": {
+            "type": "boolean",
+            "title": "Default Hidden"
+          },
+          "stated": {
+            "type": "boolean",
+            "title": "Stated"
+          },
+          "recent_sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recent Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desk_id",
+          "name",
+          "room",
+          "hidden",
+          "position",
+          "parent",
+          "default_hidden",
+          "stated"
+        ],
+        "title": "DeskOut"
+      },
+      "DesksIn": {
+        "properties": {
+          "desks": {
+            "items": {
+              "$ref": "#/components/schemas/DeskChoiceIn"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Desks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "desks"
+        ],
+        "title": "DesksIn"
+      },
+      "DesksOut": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rooms"
+          },
+          "desks": {
+            "items": {
+              "$ref": "#/components/schemas/DeskOut"
+            },
+            "type": "array",
+            "title": "Desks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rooms",
+          "desks"
+        ],
+        "title": "DesksOut"
+      },
       "DraftCoverageIn": {
         "properties": {
           "sections": {
@@ -7687,6 +8022,15 @@
               }
             ],
             "title": "Url"
+          },
+          "open_at": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "source"
+            ],
+            "title": "Open At",
+            "default": "reader"
           },
           "published_at": {
             "anyOf": [
@@ -11761,6 +12105,17 @@
                 "type": "null"
               }
             ]
+          },
+          "content_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Hash"
           }
         },
         "additionalProperties": false,
@@ -12556,6 +12911,31 @@
               }
             ],
             "title": "Item Id"
+          },
+          "open_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Item Id",
+            "description": "The item a press on this primitive opens. A story's title opens the story, and it is not a print of it: `item_id` says which piece a primitive belongs to (`critic.piece.blocks_of` reads the page's pieces by it), so naming a head's title there moves a real day's route. This is the same distinction `picture_item_id` makes for a picture. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and an older plan draws as it did."
+          },
+          "page_ref": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Ref",
+            "description": "The page this primitive points at: a contents row's name and number turn the reader to the page its desk (or its read) prints on. The plan states the page number it already prints, and the reader resolves its key; it measures nothing and guesses no target. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and a plan stored before the field draws exactly as it did."
           },
           "franchise_id": {
             "anyOf": [
@@ -14099,7 +14479,8 @@
           "9",
           "10",
           "11",
-          "12"
+          "12",
+          "13"
         ]
       },
       "SecretStatus": {

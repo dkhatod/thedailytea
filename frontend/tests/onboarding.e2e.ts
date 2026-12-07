@@ -79,7 +79,7 @@ test.describe('first paper reveal', () => {
 		// branch's).
 		await page.goto('/onboarding');
 		await expect(page.locator('.mastbar')).toHaveCount(0);
-		await expect(page.getByText('a starter mix of Substacks already added')).toBeVisible();
+		await expect(page.getByText('a starter mix of sources')).toBeVisible();
 		await page.getByRole('button', { name: 'Create my paper' }).click();
 
 		// The build redirects mid-flow, so the scene comes up while the job runs.

@@ -346,6 +346,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Owned Paper */
+        get: operations["get_owned_paper_v1_profiles__profile_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/settings/sources/lookup": {
         parameters: {
             query?: never;
@@ -1353,6 +1370,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/desks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Desks */
+        get: operations["get_paper_desks_v1_profiles__profile_id__desks_get"];
+        /** Put Paper Desks */
+        put: operations["put_paper_desks_v1_profiles__profile_id__desks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/layout": {
         parameters: {
             query?: never;
@@ -2024,6 +2059,56 @@ export interface components {
             code: "type-default";
             params: components["schemas"]["NoParams"];
         };
+        /** DeskChoiceIn */
+        DeskChoiceIn: {
+            /** Desk Id */
+            desk_id: string;
+            /**
+             * Room
+             * @default usual
+             */
+            room: string;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Position */
+            position?: number | null;
+        };
+        /** DeskOut */
+        DeskOut: {
+            /** Desk Id */
+            desk_id: string;
+            /** Name */
+            name: string;
+            /** Room */
+            room: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Position */
+            position: number | null;
+            /** Parent */
+            parent: string | null;
+            /** Default Hidden */
+            default_hidden: boolean;
+            /** Stated */
+            stated: boolean;
+            /** Recent Sources */
+            recent_sources?: string[];
+        };
+        /** DesksIn */
+        DesksIn: {
+            /** Desks */
+            desks: components["schemas"]["DeskChoiceIn"][];
+        };
+        /** DesksOut */
+        DesksOut: {
+            /** Rooms */
+            rooms: string[];
+            /** Desks */
+            desks: components["schemas"]["DeskOut"][];
+        };
         /** DraftCoverageIn */
         DraftCoverageIn: {
             /** Sections */
@@ -2115,6 +2200,12 @@ export interface components {
             title?: string | null;
             /** Url */
             url?: string | null;
+            /**
+             * Open At
+             * @default reader
+             * @enum {string}
+             */
+            open_at: "reader" | "source";
             /** Published At */
             published_at?: string | null;
             /** Source */
@@ -3672,6 +3763,8 @@ export interface components {
             absent?: components["schemas"]["app__curated__contracts__picture_facts__PictureRendition"][];
             cutout?: components["schemas"]["PictureCutout"] | null;
             cutout_absent?: components["schemas"]["CutoutAbsent"] | null;
+            /** Content Hash */
+            content_hash?: string | null;
         };
         /**
          * PictureFigure
@@ -3967,6 +4060,16 @@ export interface components {
             lines?: components["schemas"]["TextLine"][];
             /** Item Id */
             item_id?: string | null;
+            /**
+             * Open Item Id
+             * @description The item a press on this primitive opens. A story's title opens the story, and it is not a print of it: `item_id` says which piece a primitive belongs to (`critic.piece.blocks_of` reads the page's pieces by it), so naming a head's title there moves a real day's route. This is the same distinction `picture_item_id` makes for a picture. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and an older plan draws as it did.
+             */
+            open_item_id?: string | null;
+            /**
+             * Page Ref
+             * @description The page this primitive points at: a contents row's name and number turn the reader to the page its desk (or its read) prints on. The plan states the page number it already prints, and the reader resolves its key; it measures nothing and guesses no target. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and a plan stored before the field draws exactly as it did.
+             */
+            page_ref?: number | null;
             /**
              * Franchise Id
              * @description The canonical franchise this primitive belongs to, resolved from stated media relations in facts; one id appears once per frame (amendment 18).
@@ -4575,7 +4678,7 @@ export interface components {
             next_compose_at: string | null;
         };
         /** @enum {string} */
-        SchemaVersion: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12";
+        SchemaVersion: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13";
         /** SecretStatus */
         SecretStatus: {
             /** Set */
@@ -5975,6 +6078,39 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_owned_paper_v1_profiles__profile_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
             cookie?: {
                 tdt_session?: string | null;
             };
@@ -8360,6 +8496,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_desks_v1_profiles__profile_id__desks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_paper_desks_v1_profiles__profile_id__desks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesksOut"];
                 };
             };
             /** @description Validation Error */
