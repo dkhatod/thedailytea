@@ -48,30 +48,26 @@ export function useMarginNotes(opts: {
 	wrap: () => HTMLElement | undefined;
 	/** What to place, in the order it should read. */
 	notes: () => MarginNote[];
-	/**
-	 * The things that move the text without changing a note: a new headline, an
-	 * edited card, a card that appeared or went. Reading them re-places.
-	 */
-	replaceWhen: () => unknown;
 }): MarginPlacement {
 	let wide = $state(true);
 	let tops = $state<Record<string, number>>({});
 	let headingTop = $state(0);
 
+	function cardFor(wrap: HTMLElement, id: string): HTMLElement | null {
+		return wrap.querySelector<HTMLElement>(`[data-inline-card="${id}"]`);
+	}
+
 	function place(): void {
 		const wrap = opts.wrap();
 		if (!wrap) return;
+		// Everything below is measured against the top of the reading column, so
+		// the offsets do not depend on how far the reader has scrolled.
 		const origin = wrap.getBoundingClientRect().top;
-		const anchors = opts.notes().map((note) => {
-			const card = wrap.querySelector<HTMLElement>(`[data-inline-card="${note.id}"]`);
-			return {
-				id: note.id,
-				top: note.anchor
-					? Math.max(0, note.anchor.getBoundingClientRect().top - origin) + (wrap.scrollTop || 0)
-					: 0,
-				height: card?.offsetHeight ?? note.fallbackHeight
-			};
-		});
+		const anchors = opts.notes().map((note) => ({
+			id: note.id,
+			top: note.anchor ? Math.max(0, note.anchor.getBoundingClientRect().top - origin) : 0,
+			height: cardFor(wrap, note.id)?.offsetHeight ?? note.fallbackHeight
+		}));
 		const { placed } = layoutMargin(anchors, CARD_GAP);
 		tops = Object.fromEntries(placed.map((card) => [card.id, card.top]));
 		// The heading belongs above the first card, not above the page.
@@ -89,14 +85,29 @@ export function useMarginNotes(opts: {
 	});
 
 	$effect(() => {
-		// Re-place when the article, its comments or the composer change.
-		void opts.replaceWhen();
-		void wide;
+		// Re-place when the geometry the cards are measured from changes. The
+		// causes are not listed by hand — a list of causes is what once left a
+		// new comment unmeasured at the top of the column. The notes are read
+		// here so a mark that appears, leaves or is renamed re-places, and the
+		// boxes are observed so reflow (a headline, an image, a webfont, a
+		// larger text size) and a card that grows (an edit, a longer note) do.
+		void opts.notes();
+		void opts.wrap();
+		const observer = new ResizeObserver(() => place());
 		void tick().then(() => {
+			// Observed after the paint that drew them: a card that appeared with
+			// the note is only queryable once it is in the document.
+			const wrap = opts.wrap();
+			if (wrap) {
+				observer.observe(wrap);
+				for (const note of opts.notes()) {
+					const card = cardFor(wrap, note.id);
+					if (card) observer.observe(card);
+				}
+			}
 			place();
-			// Images and webfonts move the text after first paint.
-			requestAnimationFrame(place);
 		});
+		return () => observer.disconnect();
 	});
 
 	return {

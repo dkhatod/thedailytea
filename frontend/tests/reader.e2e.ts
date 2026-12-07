@@ -300,6 +300,53 @@ test('starting a comment keeps the reading where it is', async ({ page, baseURL 
 	await expect.poll(() => surface.evaluate((element) => element.scrollTop)).toBe(before);
 });
 
+// A saved comment must keep the place its composer had: the card takes the
+// offset the paragraph gives it, not the top of the column. Regression: the
+// gutter re-placed from a hand-written list of causes that did not include the
+// saved mark, so a new card had no measured offset and fell back to `top: 0`
+// (`useMarginNotes` `replaceWhen`, `ReaderComments` `tops[id] ?? 0`).
+test('a saved comment sits beside its passage, not at the top of the column', async ({
+	page,
+	baseURL
+}) => {
+	// A gutter needs a centred 720px column plus 286px of margin beside it, and
+	// the passage must be far enough down the column for the top to be wrong.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	// Start with no marked passages, so the case is the reader's first comment.
+	await page.route('**/api/highlights/**', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue()
+	);
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-surface')).toBeVisible();
+	const surface = page.locator('.article-surface');
+
+	await page.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	const field = page.getByRole('textbox', { name: 'Add comment' });
+	await expect(field).toBeFocused();
+	await field.fill('The card should sit beside these words.');
+	const scrollWhenSaved = await surface.evaluate((element) => element.scrollTop);
+	await field.press('Enter');
+	await expect(page.locator('[data-comment-id]')).toHaveCount(1);
+
+	const measured = await page.evaluate(() => {
+		const card = document.querySelector('[data-inline-card]');
+		const block = document.querySelector('[data-block-index="3"]');
+		if (!card || !block) return null;
+		return {
+			cardTop: card.getBoundingClientRect().top,
+			blockTop: block.getBoundingClientRect().top,
+			styleTop: (card as HTMLElement).style.top
+		};
+	});
+	expect(measured).not.toBeNull();
+	// Beside the words it quotes, not at the article's first line.
+	expect(Math.abs(measured!.cardTop - measured!.blockTop)).toBeLessThan(40);
+	// And the reading has not moved to the top either.
+	expect(await surface.evaluate((element) => element.scrollTop)).toBe(scrollWhenSaved);
+});
+
 test('magazine: folds back to its cover, and opens on the title leaf', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();

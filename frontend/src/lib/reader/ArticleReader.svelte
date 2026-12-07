@@ -153,9 +153,7 @@
 						}
 					]
 				: []
-		],
-		// A new headline moves the text; so does a card being edited in place.
-		replaceWhen: () => [item.title, editingId, hasComments]
+		]
 	});
 
 	const inlineComments = $derived(anchoredPresentation && gutter.wide);
@@ -423,8 +421,12 @@
 		// still at the top of the column scrolls the reading there, and the writer
 		// loses the passage they marked (TASK-DK0083).
 		if (!pendingNote) return;
-		void tick().then(() => {
+		void tick().then(async () => {
 			gutter.place();
+			// The card is drawn only once it has an offset (a card at the top of
+			// the column would read as a comment that moved), so the field is
+			// focusable one render after it was measured.
+			await tick();
 			inlineField?.focus({ preventScroll: true });
 		});
 	});

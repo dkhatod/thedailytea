@@ -5,7 +5,9 @@
 	 * Beside the text when the window is wide enough for a gutter of its own, so
 	 * the words never move when a comment appears; under the article when it is
 	 * not, so nothing is lost. Each card sits at the offset the reader measured
-	 * for it, and a card that would collide is pushed down. The draft lives in the
+	 * for it, and a card that would collide is pushed down. A card the reader has
+	 * not measured yet is not drawn at all, because a card at the top of the
+	 * column reads as a comment that escaped its passage. The draft lives in the
 	 * reader and arrives as a binding, so the same words read the same here and in
 	 * the notes panel.
 	 */
@@ -28,7 +30,8 @@
 		editingId: string | null;
 		editText?: string;
 		annotationStudy?: boolean;
-		/** Card id to its measured top offset inside the reading wrap. */
+		/** Card id to its measured top offset inside the reading wrap. A card the
+		 *  gutter has not measured yet has no entry, and is not drawn. */
 		tops: Record<string, number>;
 		/** The heading's top offset, above the highest card. */
 		headingTop: number;
@@ -68,11 +71,13 @@
 </script>
 
 {#snippet composer(inline: boolean)}
+	{@const top = inline ? tops['__composer'] : undefined}
 	<form
 		class={inline ? 'card-slot inline-note inline-composer' : 'composer below'}
 		data-comment-id={inline ? undefined : '__composer'}
 		data-inline-card={inline ? '__composer' : undefined}
-		style:top={inline ? `${tops['__composer'] ?? 0}px` : undefined}
+		data-placed={top === undefined ? undefined : 'true'}
+		style:top={top === undefined ? undefined : `${top}px`}
 		onsubmit={(event) => {
 			event.preventDefault();
 			onSaveDraft();
@@ -93,13 +98,15 @@
 {/snippet}
 
 {#snippet commentCard(mark: Mark, mode: 'gutter' | 'below')}
+	{@const top = mode === 'gutter' ? tops[mark.id] : undefined}
 	<div
 		class="card-slot"
 		class:inline-note={mode === 'gutter'}
 		class:active-comment={isActive(mark)}
 		data-comment-id={mark.id}
 		data-inline-card={mode === 'gutter' ? mark.id : undefined}
-		style:top={mode === 'gutter' ? `${tops[mark.id] ?? 0}px` : undefined}
+		data-placed={top === undefined ? undefined : 'true'}
+		style:top={top === undefined ? undefined : `${top}px`}
 	>
 		<CommentCard
 			quote={mark.quote}
@@ -144,6 +151,10 @@
 	.inline-notes { position: absolute; top: 0; left: calc(100% + 22px); width: 264px; }
 	/* Same card as the notebook margin, so a comment reads the same in both. */
 	.card-slot.inline-note { position: absolute; left: 0; width: 100%; }
+	/* A card the gutter has not measured yet stays invisible rather than showing
+	   at the top of the column, which reads as a comment that moved away. It is
+	   measured while hidden, so its height is still counted. */
+	.inline-notes > .card-slot:not([data-placed]) { visibility: hidden; }
 	.composer,
 	.inline-composer {
 		box-sizing: border-box;
