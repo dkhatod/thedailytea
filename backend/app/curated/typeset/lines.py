@@ -185,6 +185,17 @@ def glyph_reason(missing: Counter[str]) -> Reason:
     )
 
 
+#: The widest piece already measured, by the cut that measured it: `{(id(cut), text, size_px,
+#: tracking_px): (cut, px)}`. The pour asks the same question tens of thousands of times — one
+#: body text of the 28 Nov desk day was measured 38 262 times — so the answer is measured once.
+#: The cut is held with the answer and checked by identity: an address that a collected cut
+#: freed is never read as another cut's table.
+_MEASURED: dict[tuple[int, str, float, float], tuple[Cut, float]] = {}
+
+#: Upper bound on the measurement cache: a paper's worth of words, cleared rather than grown.
+_MEASURED_LIMIT = 400_000
+
+
 def widest_piece_px(text: str, cut: Cut, size_px: float, tracking_px: float = 0.0) -> float:
     """The width of the widest unbreakable piece of `text`, as the reader draws it at this size.
 
@@ -192,14 +203,27 @@ def widest_piece_px(text: str, cut: Cut, size_px: float, tracking_px: float = 0.
     the piece before it. This is the number that decides whether a measure can hold a line at
     all — a 44 px head in a 141 px column has pieces wider than the column, so every line it
     sets is a cut word.
+
+    Measured once per (cut, text, size, tracking): the arrangement search pours every candidate
+    from the same material, so the second pour of a story asks a question the first pour
+    answered (measured on the corpus days: 993 030 calls, 1 525 answers). It is a pure function
+    of its arguments, and the cut it holds is the cut that answered.
     """
-    return max(
+    key = (id(cut), text, size_px, tracking_px)
+    held = _MEASURED.get(key)
+    if held is not None and held[0] is cut:
+        return held[1]
+    widest = max(
         (
             width_px(piece, cut, size_px) + tracking_px * len(piece)
             for piece, _spaced in _pieces(drawable(text, cut)[0])
         ),
         default=0.0,
     )
+    if len(_MEASURED) >= _MEASURED_LIMIT:
+        _MEASURED.clear()
+    _MEASURED[key] = (cut, widest)
+    return widest
 
 
 def fits_unbroken(

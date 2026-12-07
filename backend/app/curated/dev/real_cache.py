@@ -167,12 +167,17 @@ def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
     return named_source_desks(name, (REFETCHED, CORPUS))
 
 
-def build_real_bundles(*, style: Any = None) -> dict[str, dict[str, Any]]:
+def build_real_bundles(
+    *, style: Any = None, names: tuple[str, ...] = ()
+) -> dict[str, dict[str, Any]]:
     """Every captured day as a bundle; the house snapshot serves a later reader.
 
     A call that states its own style composes under that style, since its answer
     differs. Desk provenance lives in `desk_provenance`; this module keeps the
     composition, not the decision about which desk a source belongs to.
+
+    `names` states the days to compose: a reader that inspects one kind of day does not pay for
+    the rest (a cold corpus compose is a hundred seconds a desk day).
 
     The house composition is cached in `_house`, and every caller gets a `deepcopy` of
     it: a `functools.cache` here handed the same object to every caller, so an editor
@@ -195,18 +200,20 @@ def build_real_bundles(*, style: Any = None) -> dict[str, dict[str, Any]]:
 
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
-    if style is None and _house is not None:
+    if style is None and not names and _house is not None:
         return deepcopy(_house)
     house = style if style is not None else load_style()
+    wanted = set(names)
+    plans = [one for one in real_day_plans() if not wanted or one[0] in wanted]
     bundles = station_bundles(
-        real_day_plans(),
+        plans,
         paths=(CORPUS, REFETCHED, MEASURED),
         answers=answer_key(),
         style=house,
         cuts=cuts_for(house),
         desks_of=_named_source_desks,
     )
-    if style is None:
+    if style is None and not names:
         _house = bundles
     return deepcopy(bundles) if style is None else bundles
 

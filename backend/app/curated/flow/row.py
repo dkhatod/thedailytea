@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import lru_cache
 
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.editorial import format_minutes
@@ -285,13 +286,24 @@ def _brief(
 
 
 def echoes_title(text: str, title: str) -> bool:
-    """Whether a brief only restates its headline: a line the reader already has is no line."""
-    from difflib import SequenceMatcher
+    """Whether a brief only restates its headline: a line the reader already has is no line.
 
+    Answered once per pair of texts: the ratio compares two strings and nothing else, and the
+    arrangement search asks the same cell the same question at every width (140 000 asks on one
+    corpus day, and `difflib` is the most expensive call in a compose — 19 s of 68 s alone).
+    """
     left = " ".join((text or "").casefold().split())
     right = " ".join((title or "").casefold().split())
     if not left or not right:
         return False
+    return _echoes(left, right)
+
+
+@lru_cache(maxsize=250_000)
+def _echoes(left: str, right: str) -> bool:
+    """The ratio itself, memoised by the two normalised texts."""
+    from difflib import SequenceMatcher
+
     return SequenceMatcher(None, left, right).ratio() >= TITLE_ECHO
 
 

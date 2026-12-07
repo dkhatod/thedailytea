@@ -245,10 +245,20 @@ def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
     ]
 
 
+def _desk_days() -> tuple[str, ...]:
+    """The captured days whose bundles state desks, and only those.
+
+    The opener's laws read desk pages. A reader that asks for every day composes the corpus: a
+    cold desk day costs a minute and a half, so the reader timed out before it read the frame it
+    came for (7 December 2026). Naming the days is the same reading and a sixth of the work.
+    """
+    return tuple(one[0] for one in real_day_plans() if one[0].endswith("-desks"))
+
+
 @pytest.mark.parametrize("frame_id", ["phone", "a4"])
 def test_no_desk_page_prints_ink_past_the_content_foot(frame_id: str) -> None:
     """Every desk page's body ink ends above the folio's margin (A1's own boundary)."""
-    bundles = read_house_bundles()
+    bundles = read_house_bundles(_desk_days())
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     over: list[tuple[str, int, int]] = []
@@ -273,7 +283,7 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
     line's place, not the page it landed on: find the lead by the item the cover prints and
     read the first page that previews it. A missing preview or a line in the folio fails here.
     """
-    bundle = read_house_bundles().get("live-2026-11-16-desks")
+    bundle = read_house_bundles(_desk_days()).get("live-2026-11-16-desks")
     if bundle is None:
         pytest.skip("the captured corpus is not in this checkout")
     drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == "phone")

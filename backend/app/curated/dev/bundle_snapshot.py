@@ -16,9 +16,9 @@ from typing import Any, Protocol, cast
 
 
 class CachedReader(Protocol):
-    """A zero-argument reader whose cache a caller can clear."""
+    """A reader over the whole snapshot, or over the days a caller names."""
 
-    def __call__(self) -> Mapping[str, Any]: ...
+    def __call__(self, names: tuple[str, ...] = ...) -> Mapping[str, Any]: ...
 
     def cache_clear(self) -> None: ...
 
@@ -32,11 +32,18 @@ def _readonly(value: Any) -> Any:
     return value
 
 
-def reader(source: Callable[[], Mapping[str, Any]]) -> CachedReader:
-    """A cached read function over one process-lived snapshot source."""
+def reader(source: Callable[..., Mapping[str, Any]]) -> CachedReader:
+    """A cached read function over one process-lived snapshot source.
+
+    `names` states the days a caller reads, so a reader that inspects one frame of one kind of
+    day composes that kind of day and not the corpus (7 December 2026: the opener test composed
+    all thirty captured days to read six, and the per-test timeout expired before it could).
+    Every name still comes from the source, so a subset and the whole agree.
+    """
 
     @cache
-    def read() -> Mapping[str, Any]:
-        return MappingProxyType({name: _readonly(bundle) for name, bundle in source().items()})
+    def read(names: tuple[str, ...] = ()) -> Mapping[str, Any]:
+        bundles = source(names=names) if names else source()
+        return MappingProxyType({name: _readonly(bundle) for name, bundle in bundles.items()})
 
     return cast(CachedReader, read)
