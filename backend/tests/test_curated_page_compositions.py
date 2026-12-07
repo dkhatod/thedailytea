@@ -19,6 +19,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
@@ -36,9 +38,20 @@ CORPUS = ROOT / "harness-local" / "corpus" / "measured"
 #: The two real nights the lane names: refetched, so the native titles exist for the spine.
 NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
 
+#: The one stated reason. A machine without the owner's corpus skips, not reds — `private_study.py`
+#: documents the rule: `harness-local/` is the owner's scratch and is not carried by a worktree.
+REASON = "the measured corpus is absent; harness-local/corpus/measured is not carried by a worktree"
+
+
+def _require_corpus() -> None:
+    """Skip when a named night is not on disk: the real-night oracle needs the owner's corpus."""
+    if any(not (CORPUS / f"{name}.json").is_file() for name in NIGHTS):
+        pytest.skip(REASON)
+
 
 def _compose(frames: tuple[str, ...] = ("a4",)) -> dict[str, PagePlan]:
     """Compose today's paper on both named nights, through the production composer."""
+    _require_corpus()
     review.MEASURED = CORPUS
     out: dict[str, PagePlan] = {}
     for name in NIGHTS:
@@ -78,6 +91,7 @@ def test_knob_a_desk_row_chooses_its_page_composition() -> None:
     draw different pages from the same material (a plate and a wall), so a page's own shape says
     which one printed: the swap is visible in the plan, not inferred from a reason.
     """
+    _require_corpus()
     document = copy.deepcopy(style_document())
     anime = next(row for row in document["desks"] if row["id"] == "anime")
     plate = anime["compositions"][0]

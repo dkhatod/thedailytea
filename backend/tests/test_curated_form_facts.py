@@ -28,6 +28,11 @@ REAL_CORPUS = (
     else (ROOT.parent.parent / "thedailytea/harness-local/corpus/real/watching-2026-11-28.json")
 )
 
+requires_corpus = pytest.mark.skipif(
+    not REAL_CORPUS.exists(),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
+
 
 def _version(payload: dict[str, object], **overrides: object) -> StoredVersion:
     data: dict[str, object] = {
@@ -99,6 +104,7 @@ def test_a_malformed_form_token_value_is_refused_at_load() -> None:
         TokenSheet.model_validate(document)
 
 
+@requires_corpus
 def test_real_next_rows_become_two_typed_entries_with_stable_ids() -> None:
     """The saved listing's two rows are facts, each named by its media and episode."""
     facts = build_facts(_real_listing())
@@ -244,15 +250,17 @@ def test_picture_credit_comes_only_from_a_stated_credit() -> None:
 
 
 def test_house_style_still_loads_with_typed_form_ids() -> None:
-    """The positive control: both landed routes and every form token load.
+    """The positive control: every landed route and every form token load.
 
     Amendment 19 adds the reading route and its tokens; amendment 21 adds the
-    measured palette ground. Neither replaces the watch route or its five tokens.
+    measured palette ground; the procedure board reuses the reading tokens.
+    Neither replaces the watch route or its five tokens.
     """
     style = load_style()
     assert {route.route_id for route in style.form_routes} == {
         "anime.grid",
         "news.front",
+        "procedure.board",
     }
     assert set(style.tokens.form.root) == {
         "plane.watch",

@@ -43,6 +43,14 @@ def _local(relative: str) -> Path:
 ASSETS = _local("review/shots/news-art/round3/assets")
 SOURCE = _local("agent-workflow/evidence/news-art/source-round3.json")
 
+#: The real corpus day the headshot-refusal test reads, absent without the owner's harness-local.
+_CORPUS_DAY = _local("corpus/real/live-2026-11-16.json")
+
+requires_corpus = pytest.mark.skipif(
+    not (ASSETS.is_dir() and SOURCE.is_file() and _CORPUS_DAY.is_file()),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
+
 
 def _measured(url: str, body: bytes) -> PictureFacts:
     """The facts the real ingest write puts in a payload, from one whole-file decode."""
@@ -91,6 +99,7 @@ def _oklch_hue_of_hls_degrees(hue: float) -> float:
     return math.degrees(math.atan2(b, a)) % 360
 
 
+@requires_corpus
 @pytest.mark.parametrize(
     ("still", "study_day", "expected"),
     [
@@ -122,6 +131,7 @@ def test_oklch_hue_and_unchanged_palette_on_real_art(
     assert facts.affordance.measured is True
 
 
+@requires_corpus
 def test_quiet_region_on_the_mercedes_band_but_not_the_faa_board() -> None:
     """A quiet area exists under the round-3 slab, but the board's art has none.
 
@@ -205,6 +215,7 @@ def test_the_three_real_hero_chrome_families_are_refused() -> None:
     assert work.refusal is None and work.usable_work_art
 
 
+@requires_corpus
 def test_build_states_the_headshot_refusal_from_the_real_payload() -> None:
     """The consuming path records the headshot refusal, not just the classifier helper."""
     from app.curated.facts.build import build_facts

@@ -9,11 +9,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.curated.dev import review
 
 CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "nightly"
 
+requires_corpus = pytest.mark.skipif(
+    not CORPUS.is_dir(),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
 
+
+@requires_corpus
 def test_the_day29_anilist_card_does_not_take_the_cover_lead() -> None:
     day = review.one_day_edition("day-2026-11-29", directory=CORPUS, desks=True)
     by_id = {item.item_id: item for item in day.pool}

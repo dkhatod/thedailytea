@@ -11,6 +11,7 @@ Synthetic frames are generated with Pillow, so these tests never touch the netwo
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,6 +24,16 @@ from app.core.picture_quality import (
     measure,
 )
 from app.curated.facts.pictures import can_dominate, safe_crop, sized
+
+#: The saved 28 Nov 2026 AniList assets the one real-art palette test reads.
+ANILIST_ASSETS = (
+    Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "anilist" / "assets"
+)
+
+requires_corpus = pytest.mark.skipif(
+    not ANILIST_ASSETS.is_dir(),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
 
 
 def frame(
@@ -306,17 +317,16 @@ def test_a_measured_picture_states_its_whole_numbers() -> None:
     assert (unmeasured.ink, unmeasured.flat, unmeasured.edge) == (None, None, None)
 
 
+@requires_corpus
 def test_palette_from_real_art_covers_four_extremes() -> None:
     """Pastel, neon, near-monochrome and near-black art each give a readable chord.
 
     The four frames are real AniList assets from the saved 28 Nov 2026 capture. No image is
     invented: the desk measures the same bytes the reader will draw.
     """
-    from pathlib import Path
-
     from app.curated.contracts.common import contrast_ratio
 
-    assets = Path(__file__).resolve().parents[2] / "harness-local/corpus/anilist/assets"
+    assets = ANILIST_ASSETS
     cases = {
         "207191": "pastel",  # pale sky and hair
         "206949": "neon",  # pink and cyan
