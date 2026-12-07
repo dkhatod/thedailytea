@@ -355,6 +355,8 @@ def feature_page(
     cursor += KICKER_PX + 8
     out.append(
         _place(
+            # The title card's title is how a reader opens the film: it states the item a
+            # press opens, and claims no print (`open_item_id`, not `item_id`).
             _text(
                 "title",
                 " ".join(one.text for one in lines),
@@ -367,7 +369,7 @@ def feature_page(
                 lines=list(lines),
                 tone="chalk",
                 caps=True,
-            ),
+            ).model_copy(update={"open_item_id": chosen.item_id}),
             x=box_left,
             y=cursor,
         )

@@ -171,7 +171,7 @@ Owned = tuple[Part, Owner]
 
 def _own(parts: Sequence[Part]) -> list[Owned]:
     """Parts with no owner yet."""
-    return [(part, (None, None)) for part in parts]
+    return [(part, (None, None, None)) for part in parts]
 
 
 def _glue_owned(owned: Sequence[Owned], gap_px: int) -> list[Owned]:
@@ -320,7 +320,7 @@ def end_panel(
         parts, owners = _stack_owned([body, _glue_owned(_own(mark), close_top - body_px)])
     computed = _owners(style, parts, plan, facts)
     for index, (_, owner) in enumerate(zip(parts, owners, strict=True)):
-        if owner != (None, None):
+        if owner != (None, None, None):
             computed[index] = owner
     primitives, _ = written(parts, frame, owners=computed)
     return Panel(
@@ -390,7 +390,7 @@ def _rundown_more(
             continue
         values = {"source.name": name, "source.count": str(entry.count)}
         rows = render(style, "rundown-more", values, column_px, cuts, type_scale=frame.type_scale)
-        owner: Owner = (None, f"rundown:more:{entry.source_id}")
+        owner: Owner = (None, f"rundown:more:{entry.source_id}", None)
         groups.append([(part, owner) for part in rows])
     if len(groups) < 2 or columns < 2:
         return _level_rows(groups)
@@ -434,7 +434,7 @@ def more_cue(
         cuts,
         type_scale=frame.type_scale,
     )
-    return parts, [(None, "more:colophon") for _ in parts]
+    return parts, [(None, "more:colophon", None) for _ in parts]
 
 
 def more_thin_note(
@@ -471,7 +471,7 @@ def more_coming(
             type_scale=frame.type_scale,
         )
     ]
-    owners: list[Owner] = [(None, "more:coming") for _ in blocks[0]]
+    owners: list[Owner] = [(None, "more:coming", None) for _ in blocks[0]]
     for item_id in plan.coming_up:
         if item_id not in facts:
             continue
@@ -487,7 +487,7 @@ def more_coming(
                 type_scale=frame.type_scale,
             )
         )
-        owners.extend((item_id, "rundown:ahead") for _ in blocks[-1])
+        owners.extend((item_id, "rundown:ahead", None) for _ in blocks[-1])
     parts = [part for block in blocks for part in block]
     for index, part in enumerate(parts):
         if index >= len(blocks[0]):
@@ -510,10 +510,10 @@ def _form(style: Style, room_px: int) -> str:
 
 def _owners(
     style: Style, parts: Sequence, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
-) -> list[tuple[str | None, str | None]]:
+) -> list[Owner]:
     """Name the three computed lines so a critic reads the panel as the browser draws it."""
     labels = [style.labels.get(f"numbers.{key}", key) for key in NUMBER_KEYS]
-    owners: list[tuple[str | None, str | None]] = [(None, None)] * len(parts)
+    owners: list[Owner] = [(None, None, None)] * len(parts)
     for index, part in enumerate(parts):
         if not part.lines:
             continue
@@ -522,9 +522,9 @@ def _owners(
             if head.startswith(label):
                 # The row is the label and the value that sits beside it: the critic reads
                 # the group's words as one line, so both parts carry `numbers:<key>`.
-                owners[index] = (None, f"numbers:{key}")
+                owners[index] = (None, f"numbers:{key}", None)
                 if index + 1 < len(parts):
-                    owners[index + 1] = (None, f"numbers:{key}")
+                    owners[index + 1] = (None, f"numbers:{key}", None)
     return owners
 
 

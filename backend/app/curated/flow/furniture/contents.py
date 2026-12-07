@@ -404,6 +404,18 @@ def _pages_needed(heights: Sequence[int], room: int, tail_px: int) -> int:
     return pages
 
 
+def row_ref(key: str, pages: Mapping[str, int]) -> int | None:
+    """The page a contents row points at, from the number the row already prints.
+
+    A desk's row points at the page its first item prints on; a read's row points at its own
+    page. Both are entries in `pages` (a desk is keyed `_desk:<id>`, a read by its item), and
+    a row the edition gave no page — a desk with items and no room — points nowhere: the
+    reader turns to no page rather than to page 0.
+    """
+    number = pages.get(key)
+    return number if number else None
+
+
 def _page(
     style: Style,
     plan: EditorialPlan,
@@ -436,7 +448,7 @@ def _page(
     )
     owners: list[Owner] = []
     for item_id, parts in rows:
-        owners.extend(own(parts, item_of(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list", row_ref(item_id, pages)))
     for group_id, parts in quiet + foot:
         owners.extend(own(parts, None, group_id))
     if index:
@@ -490,9 +502,9 @@ def _two_columns(
     top = max(height_of(rows_left), height_of(rows_right))
     owners: list[Owner] = []
     for item_id, parts in left:
-        owners.extend(own(parts, item_of(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list", row_ref(item_id, pages)))
     for item_id, parts in right:
-        owners.extend(own(parts, item_of(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list", row_ref(item_id, pages)))
     parts = [*both]
     for group_id, block in tail:
         parts.extend(_moved(block, top + INDEX_GAP_PX))

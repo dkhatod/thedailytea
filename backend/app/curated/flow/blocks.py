@@ -267,6 +267,8 @@ class Part:
     """The item each row this part prints belongs to: a pairing's row names the paired item,
     so a reader can open it (a page plan primitive carries one id, the row's)."""
     item_id: str | None = None
+    open_item_id: str | None = None
+    """The item a press on this part opens, when the part opens one (a story's title)."""
     group_id: str | None = None
     note_n: int | None = None
     """What this part prints, when it prints something a page must name and it stands in a

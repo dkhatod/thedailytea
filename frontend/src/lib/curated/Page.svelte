@@ -16,7 +16,8 @@
 		textColourOn,
 		type Frame,
 		type Page,
-		type PagePlan
+		type PagePlan,
+		type Primitive as Planned
 	} from './page-plan';
 
 	interface Props {
@@ -25,12 +26,30 @@
 		frame: Frame;
 		/** The first sheet: its pictures load eagerly, so a reader never sees an empty frame. */
 		first?: boolean;
+		/** Whether this sheet is the surface a reader presses: print and the plan viewer are not. */
+		interactive?: boolean;
 		interactiveItems?: string[];
 	}
 
-	let { page, plan, frame, first = false, interactiveItems = [] }: Props = $props();
+	let { page, plan, frame, first = false, interactive = false, interactiveItems = [] }: Props = $props();
 
 	const primitives = $derived(orderedPrimitives(plan, page));
+
+/**
+ * Whether a primitive can be pressed: it opens an item this edition prints, or it turns the
+ * reader to a page the paper prints.
+ *
+ * A pressable sheet is the reader's alone: the printed page and the plan viewer draw every
+ * page as print (`page kit §2`), so they offer no control. On the reader's sheet an item is
+ * gated by the edition's own items, so a press never lands nowhere; a page number is always a
+ * page this reader mounted.
+ */
+function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean {
+	if (!sheet) return false;
+	if (primitive.page_ref) return true;
+	const opens = primitive.open_item_id ?? primitive.item_id;
+	return !!opens && items.includes(opens);
+}
 	// Every tone treatment this page draws, once: the filters are a page document, not a
 	// primitive's, because two primitives may share one treatment (ADR-0122 item 5).
 	const filters = $derived(
@@ -84,7 +103,7 @@
 >
 	<Filters {filters} />
 	{#each primitives as primitive, index (index)}
-		<Primitive {primitive} {palette} eager={first} interactive={!!primitive.item_id && interactiveItems.includes(primitive.item_id)} />
+		<Primitive {primitive} {palette} eager={first} interactive={pressable(primitive, interactive, interactiveItems)} />
 	{/each}
 </section>
 

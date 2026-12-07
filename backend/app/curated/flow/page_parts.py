@@ -78,6 +78,7 @@ def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Pa
         picture_item_id=primitive.picture_item_id,
         picture_scale=primitive.picture_scale,
         item_id=primitive.item_id,
+        open_item_id=primitive.open_item_id,
     )
 
 

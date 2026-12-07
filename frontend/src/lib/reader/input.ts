@@ -6,6 +6,7 @@
  * bookkeeping a gesture needs, so nothing here is reachable from the model.
  */
 import type { EditionItem } from '../layout/types';
+import { planKeyOfPage } from '../curated/reader';
 import {
 	axisOfDelta,
 	dragCommits,
@@ -467,12 +468,31 @@ function articleOf(r: ReaderState, itemKey: string): EditionItem | undefined {
 export function onArticleClick(r: ReaderState, event: MouseEvent) {
 	const target = event.target as Element | null;
 	const control = target?.closest('[data-article-control]');
-	if (!control || r.openItem || r.gallery) return;
+	if (!control || r.openItem || r.gallery) {
+		pressPage(r, target);
+		return;
+	}
 	const found = articleOf(r, control.getAttribute('data-article-control') ?? '');
 	if (found) {
 		(control as HTMLElement).focus({ preventScroll: true });
 		void r.openArticle(found, control);
 	}
+}
+
+/**
+ * Turn to the page a primitive points at (a contents row, `page_ref`).
+ *
+ * The plan states the page's own number and the camera frames pages by key, so the key comes
+ * from `planKeyOfPage`, the one place the two meet. A row the edition gave no page states no
+ * number, and a press on it does nothing.
+ */
+function pressPage(r: ReaderState, target: Element | null) {
+	const ref = target?.closest('[data-page-ref]');
+	if (!ref || r.openItem || r.gallery) return;
+	const n = Number(ref.getAttribute('data-page-ref'));
+	if (!Number.isInteger(n) || n < 1) return;
+	(ref as HTMLElement).focus({ preventScroll: true });
+	jumpTo(r, planKeyOfPage(n));
 }
 
 // ---- keyboard -------------------------------------------------------------
@@ -487,7 +507,11 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	const target = event.target as HTMLElement | null;
 	if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 
-	if ((event.key === 'Enter' || event.key === ' ') && target?.closest('[data-article-control]')) return;
+	if (
+		(event.key === 'Enter' || event.key === ' ') &&
+		(target?.closest('[data-article-control]') || target?.closest('[data-page-ref]'))
+	)
+		return;
 
 	const headline = titleHandle(target);
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {

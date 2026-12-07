@@ -72,9 +72,12 @@ def side_by_side(
     ]
 
 
-def own(parts: Sequence[Part], item_id: str | None, group_id: str | None) -> list[Owner]:
-    """Name every part of one block: the item it prints, and the group the plan knows it by."""
-    return [(item_id, group_id)] * len(parts)
+def own(
+    parts: Sequence[Part], item_id: str | None, group_id: str | None, page_ref: int | None = None
+) -> list[Owner]:
+    """Name every part of one block: the item it prints, the group the plan knows it by, and
+    the page it points at (a contents row is a pointer; most blocks point nowhere)."""
+    return [(item_id, group_id, page_ref)] * len(parts)
 
 
 def written(
@@ -87,7 +90,8 @@ def written(
     """A page's parts as primitives at the frame's content edge, and the deepest y.
 
     `owners` names what each part prints, so a cover's list line and a contents row carry
-    the item they name (`item_id`) and the plan's group (`cover:list`, `contents:list`).
+    the item they name (`item_id`), the plan's group (`cover:list`, `contents:list`), and
+    the page a reader turns to from it (`page_ref`).
     """
     primitives, depth = parts_primitives(
         parts,
@@ -97,8 +101,10 @@ def written(
     )
     if owners is not None:
         primitives = [
-            primitive.model_copy(update={"item_id": item_id, "group_id": group_id})
-            for primitive, (item_id, group_id) in zip(primitives, owners, strict=True)
+            primitive.model_copy(
+                update={"item_id": item_id, "group_id": group_id, "page_ref": page_ref}
+            )
+            for primitive, (item_id, group_id, page_ref) in zip(primitives, owners, strict=True)
         ]
     return primitives, depth
 
@@ -108,13 +114,14 @@ def room(frame: Frame) -> int:
     return frame.height_px - frame.margin_top_px - frame.margin_bottom_px
 
 
-#: Who a part prints: the item it names, and the group the plan knows it by.
-Owner = tuple[str | None, str | None]
+#: Who a part prints: the item it names, the group the plan knows it by, and the page a
+#: reader turns to from it (None for every part that points nowhere).
+Owner = tuple[str | None, str | None, int | None]
 
 
 def blank(parts: Sequence[Part]) -> list[Owner]:
-    """No item and no group: a part the plan names by its block only."""
-    return [(None, None)] * len(parts)
+    """No item, no group, no page: a part the plan names by its block only."""
+    return [(None, None, None)] * len(parts)
 
 
 #: The feature lines a cover lists when the edition also prints a contents page (§5).

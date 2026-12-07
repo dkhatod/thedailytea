@@ -68,7 +68,7 @@
 		style:width="{width}px"
 		style:height="{height}px"
 	>
-		<CuratedPage page={planned} {plan} frame={frameOf(plan)} first={planned.n === 1} interactiveItems={interactive ? edition.items.flatMap((item) => item.itemId ? [item.itemId] : []) : []} />
+		<CuratedPage page={planned} {plan} frame={frameOf(plan)} first={planned.n === 1} {interactive} interactiveItems={interactive ? edition.items.flatMap((item) => item.itemId ? [item.itemId] : []) : []} />
 	</div>
 {:else}
 	<PlacedSheet

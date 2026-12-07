@@ -152,6 +152,14 @@ export interface Primitive {
   } | null;
   lines?: TextLine[];
   item_id?: string | null;
+  /**
+   * The item a press on this primitive opens. A story's title opens the story without being a
+   * print of it: `item_id` says which piece a primitive belongs to, and naming a head's title
+   * there moved a real day's route (7 Dec 2026). The same distinction `picture_item_id` makes.
+   */
+  open_item_id?: string | null;
+  /** The page this primitive turns the reader to: a contents row's name and page number. */
+  page_ref?: number | null;
   /** The canonical franchise id from stated media relations; one appearance per frame. */
   franchise_id?: string | null;
   /** Which slot of the form this prints, for the drawn hierarchy checks. */

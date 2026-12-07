@@ -109,7 +109,7 @@ def rundown_page(
     owners = [
         *blank(head),
         *blank(opening),
-        *[(None, "cover:why")] * sum(len(band) for band in why_band),
+        *[(None, "cover:why", None)] * sum(len(band) for band in why_band),
         *(
             name
             for row, item_id in zip(rows, listed, strict=False)

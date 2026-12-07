@@ -69,7 +69,7 @@ def head_parts(
     slots = dict(values or {})
     if feature is not None:
         slots.update(previously_words(style, item, feature.reasons))
-    return render(
+    parts = render(
         style,
         block_name,
         BlockContext(
@@ -84,6 +84,18 @@ def head_parts(
         width_px,
         cuts,
     )
+    # The head prints this item, and its title is how a reader opens the story: the title
+    # states the item a press on it opens. It does not claim the item as a *print*: `item_id`
+    # says which piece a primitive belongs to, and the critic reads a page's pieces by it
+    # (`critic.piece.blocks_of`), so naming the head there moved a real day's route on
+    # 7 Dec 2026. A title that opens a story is `open_item_id`, the same distinction
+    # `picture_item_id` makes for a picture.
+    return [
+        replace(part, open_item_id=part.open_item_id or item.item_id)
+        if part.role == "title"
+        else part
+        for part in parts
+    ]
 
 
 def lead_head(

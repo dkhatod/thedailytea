@@ -325,10 +325,10 @@ def cover_page(
     owners = [
         *blank(head),
         *own(body, cast.lead, block),
-        *[(None, "cover:opening")] * len(opening),
+        *[(None, "cover:opening", None)] * len(opening),
         *blank(picture),
         *(
-            (part.line_ids[0] if part.line_ids else None, f"pairing:{cast.lead}")
+            (part.line_ids[0] if part.line_ids else None, f"pairing:{cast.lead}", None)
             for part in pairing
         ),
         *kept_owners,

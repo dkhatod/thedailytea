@@ -18,7 +18,7 @@ import { frameOf, type Frame, type PagePlan } from '../curated/page-plan';
  */
 export function planPages(plan: PagePlan): DrawnPage[] {
 	return plan.pages.map((page) => ({
-		key: `P${page.n}`,
+		key: planKeyOfPage(page.n),
 		// A plan page belongs to no legacy section. The running head is drawn by the
 		// page plan's own primitives, so an empty key here prints nothing.
 		sectionKey: '',
@@ -37,4 +37,14 @@ export function planFrame(plan: PagePlan): Frame {
 export function planPageOf(plan: PagePlan, key: string) {
 	const n = Number(key.slice(1));
 	return plan.pages.find((page) => page.n === n) ?? null;
+}
+
+/**
+ * The sheet key a page number mints.
+ *
+ * The plan states the page a contents row points at by its own number, and the camera frames
+ * pages by key. This is the one place the two meet, so the key's format is stated once.
+ */
+export function planKeyOfPage(n: number): string {
+	return `P${n}`;
 }

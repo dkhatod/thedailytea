@@ -133,7 +133,7 @@ def more_pages(
     note = (
         _Unit(
             note_parts,
-            ((None, "more:note"),) * len(note_parts),
+            ((None, "more:note", None),) * len(note_parts),
             lead=_px_label(style, "more.thin.note_gap_px"),
         )
         if thin and note_words
@@ -196,7 +196,7 @@ def _head(style: Style, entries: MoreEntries, frame: Frame, cuts: Mapping[str, C
         cuts,
         type_scale=frame.type_scale,
     )
-    return _Unit(tuple(parts), tuple((None, "more:head") for _ in parts))
+    return _Unit(tuple(parts), tuple((None, "more:head", None) for _ in parts))
 
 
 def _continued(style: Style, frame: Frame, cuts: Mapping[str, Cut]) -> _Unit:
@@ -208,7 +208,7 @@ def _continued(style: Style, frame: Frame, cuts: Mapping[str, Cut]) -> _Unit:
         cuts,
         type_scale=frame.type_scale,
     )
-    return _Unit(tuple(parts), tuple((None, "more:head") for _ in parts))
+    return _Unit(tuple(parts), tuple((None, "more:head", None) for _ in parts))
 
 
 def _units(
@@ -310,7 +310,7 @@ def _row(
     numbered: bool,
 ) -> _Unit:
     """One line, its minutes when stated, and its own ordinal when it is an item line."""
-    owner: Owner = (entry.item_id, f"more:desk:{desk_id}")
+    owner: Owner = (entry.item_id, f"more:desk:{desk_id}", None)
     if not numbered:
         parts = render(
             style,
@@ -407,7 +407,8 @@ def _row(
     return _Unit(
         (*tuple(number_parts), *tuple(body_parts)),
         (
-            *[(entry.item_id, f"more:number:{desk_id}:{entry.item_id}")] * len(number_parts),
+            *[(entry.item_id, f"more:number:{desk_id}:{entry.item_id}", None)]
+            * len(number_parts),
             *([owner] * len(body_parts)),
         ),
         source=entry.source,

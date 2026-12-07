@@ -22,6 +22,11 @@
 
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
+	// What a press on this primitive does, from the plan's own two statements: it opens an item
+	// (a title's `open_item_id`, or the item a heading names) or it turns to a page (a contents
+	// row's `page_ref`). The reader decides neither.
+	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
+	const pressed = $derived(interactive && (!!opens || !!primitive.page_ref));
 	const cut = $derived(primitive.cut ?? '');
 	// A refused numeral fill prints the ink the composer measured; every other part its slot.
 	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
@@ -211,21 +216,28 @@
 			>{line.text}</span>
 		{/each}
 	{/snippet}
-	{#if interactive && level !== null && primitive.item_id}
-		<button type="button" class="article-control" data-article-control={primitive.item_id}>
-			{@render lines()}
-		</button>
+	{#if pressed}
 		<button
 			type="button"
-			class="not-this-one"
-			class:revealed
-			data-not-this-one={primitive.item_id}
-			onpointerdown={pressStart}
-			onpointerup={pressEnd}
-			onpointercancel={pressEnd}
-			onpointerleave={pressEnd}
-			onclick={notThisOne}
-		>Not this one</button>
+			class="article-control"
+			data-article-control={opens ?? undefined}
+			data-page-ref={primitive.page_ref ?? undefined}
+		>
+			{@render lines()}
+		</button>
+		{#if opens}
+			<button
+				type="button"
+				class="not-this-one"
+				class:revealed
+				data-not-this-one={opens}
+				onpointerdown={pressStart}
+				onpointerup={pressEnd}
+				onpointercancel={pressEnd}
+				onpointerleave={pressEnd}
+				onclick={notThisOne}
+			>Not this one</button>
+		{/if}
 	{:else}
 		{@render lines()}
 	{/if}

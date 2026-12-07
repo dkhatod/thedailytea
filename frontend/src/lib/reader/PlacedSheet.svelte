@@ -590,7 +590,13 @@
 						>
 							Full story, page
 							{#if pointerHref(item.display.pointer)}
-								<a href={pointerHref(item.display.pointer)}>{item.display.pointer}</a>
+								<!-- A link leaves the paper in its own tab (`landing.ts` states the same rule for
+								     a press on an item): the edition a reader is holding stays behind it. -->
+								<a
+									href={pointerHref(item.display.pointer)}
+									target="_blank"
+									rel="noreferrer noopener">{item.display.pointer}</a
+								>
 							{:else}
 								<span>{item.display.pointer}</span>
 							{/if}

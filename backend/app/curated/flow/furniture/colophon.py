@@ -25,7 +25,7 @@ from ..blocks import Part
 from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
 from .imposition import imposition
-from .page import render, written
+from .page import Owner, render, written
 
 #: The page's own name and the group prefix of its furniture.
 SECTION = "colophon"
@@ -136,7 +136,7 @@ def _closed(
         type_scale=frame.type_scale,
     )
     note, note_foot = written(
-        parts, frame, owners=[(None, f"{SECTION}:imposition")] * len(parts), top_px=0
+        parts, frame, owners=[(None, f"{SECTION}:imposition", None)] * len(parts), top_px=0
     )
     room = page.slack_px - COLOPHON_FOOT_AIR_PX - note_foot - CHART_NOTE_AIR_PX
     sheet = imposition(frame, record.inks, beat, room_px=room)
@@ -390,7 +390,7 @@ def _above(
     above, y = written(
         head.parts,
         frame,
-        owners=[(None, head.group)] * len(head.parts),
+        owners=[(None, head.group, None)] * len(head.parts),
         top_px=frame.margin_top_px,
     )
     y += CHART_BLOCK_AIR_PX
@@ -413,7 +413,7 @@ def _above(
         note, deep = written(
             parts,
             frame,
-            owners=[(None, f"{SECTION}:{chart.kind}")] * len(parts),
+            owners=[(None, f"{SECTION}:{chart.kind}", None)] * len(parts),
             top_px=y,
         )
         above.extend(note)
@@ -545,7 +545,7 @@ def _page(
     # The first page's head is placed above, with its charts (`_above`); a continuation page
     # prints its own head here, so a page never turns without saying what it continues.
     parts: list[Part] = [] if above else list(head.parts)
-    owners: list[tuple[str | None, str]] = [] if above else [(None, head.group)] * len(head.parts)
+    owners: list[Owner] = [] if above else [(None, head.group, None)] * len(head.parts)
     for side, column in enumerate(poured):
         y = top - frame.margin_top_px
         for unit in column:
@@ -553,7 +553,7 @@ def _page(
                 replace(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + y)
                 for part in unit.parts
             )
-            owners.extend([(None, unit.group)] * len(unit.parts))
+            owners.extend([(None, unit.group, None)] * len(unit.parts))
             y += unit.height()
     primitives, deepest = written(parts, frame, owners=owners)
     primitives = [*above, *primitives]

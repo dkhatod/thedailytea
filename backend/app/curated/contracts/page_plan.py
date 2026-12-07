@@ -230,6 +230,27 @@ class Primitive(CuratedModel):
     )
     lines: list[TextLine] = Field(default_factory=list)
     item_id: str | None = None
+    open_item_id: str | None = Field(
+        None,
+        description=(
+            "The item a press on this primitive opens. A story's title opens the story, and "
+            "it is not a print of it: `item_id` says which piece a primitive belongs to "
+            "(`critic.piece.blocks_of` reads the page's pieces by it), so naming a head's "
+            "title there moves a real day's route. This is the same distinction "
+            "`picture_item_id` makes for a picture. Additive and optional, so the schema "
+            "stays (ADR-0094 amendment 01's rule) and an older plan draws as it did."
+        ),
+    )
+    page_ref: Annotated[int, Field(ge=1)] | None = Field(
+        default=None,
+        description=(
+            "The page this primitive points at: a contents row's name and number turn the "
+            "reader to the page its desk (or its read) prints on. The plan states the page "
+            "number it already prints, and the reader resolves its key; it measures nothing "
+            "and guesses no target. Additive and optional, so the schema stays (ADR-0094 "
+            "amendment 01's rule) and a plan stored before the field draws exactly as it did."
+        ),
+    )
     franchise_id: str | None = Field(
         default=None,
         description=(
