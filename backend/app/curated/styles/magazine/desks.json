@@ -1,5 +1,5 @@
 {
- "schema_version": "12",
+ "schema_version": "13",
  "formats": {
   "briefing": {
    "row_block": "brief-row",
@@ -79,6 +79,25 @@
   }
  },
  "desks": [
+  {
+   "id": "substack",
+   "name": "Substack",
+   "format": "briefing",
+   "position": 10,
+   "claim": [
+    {
+     "path": "facts.source_plugin",
+     "op": "eq",
+     "value": "substack"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 10
+  },
   {
    "id": "news",
    "name": "News",
@@ -217,52 +236,808 @@
       ]
      }
     }
-   ]
+   ],
+   "mute_when_quiet": true
   },
   {
-   "id": "local",
-   "name": "Local",
-   "format": "agenda",
+   "id": "nation",
+   "name": "Nation",
+   "format": "wire",
    "position": 3,
    "claim": [
     {
-     "path": "facts.kind",
-     "op": "eq",
-     "value": "event"
+     "path": "facts.topics",
+     "op": "has",
+     "value": "nation"
     }
    ],
    "templates": [],
    "arrangements": [],
    "form_routes": [],
-   "hidden": false
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
   },
   {
-   "id": "watching",
-   "name": "Watching",
-   "format": "watch_grid",
+   "id": "business",
+   "name": "Business",
+   "format": "wire",
    "position": 4,
    "claim": [
     {
-     "path": "facts.kind",
-     "op": "eq",
-     "value": "episode"
-    },
-    {
-     "path": "facts.shape",
-     "op": "eq",
-     "value": "ranking"
+     "path": "facts.topics",
+     "op": "has",
+     "value": "business"
     }
    ],
    "templates": [],
    "arrangements": [],
    "form_routes": [],
+   "page_cap": 2,
    "hidden": false,
-   "priority": 20,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
    "stock": true,
-   "look": "watch",
-   "section": "watch_grid",
-   "continuation": true,
-   "plane": "plane.watch",
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "technology",
+   "name": "Technology",
+   "format": "wire",
+   "position": 5,
+   "claim": [
+    {
+     "path": "facts.topics",
+     "op": "has",
+     "value": "technology"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "science",
+   "name": "Science",
+   "format": "wire",
+   "position": 6,
+   "claim": [
+    {
+     "path": "facts.topics",
+     "op": "has",
+     "value": "science"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "health",
+   "name": "Health",
+   "format": "wire",
+   "position": 7,
+   "claim": [
+    {
+     "path": "facts.topics",
+     "op": "has",
+     "value": "health"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "sports",
+   "name": "Sports",
+   "format": "wire",
+   "position": 8,
+   "claim": [
+    {
+     "path": "facts.topics",
+     "op": "has",
+     "value": "sports"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "entertainment",
+   "name": "Entertainment",
+   "format": "wire",
+   "position": 9,
+   "claim": [
+    {
+     "path": "facts.topics",
+     "op": "has",
+     "value": "entertainment"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "page_cap": 2,
+   "hidden": false,
+   "priority": 30,
+   "parent": "news",
+   "look": "showroom",
+   "stock": true,
+   "rows_stock": false,
+   "compositions": [
+    {
+     "name": "page.room",
+     "form": "room",
+     "pages": 1,
+     "min_items": 1,
+     "room": {
+      "photo": {
+       "min_density": 1.2,
+       "min_confidence": 0.5,
+       "light_share": 0.6,
+       "light_ink": "chalk",
+       "scrim_open": 0.2,
+       "scrim_max": 0.9,
+       "scrim_step": 0.05,
+       "floor": 4.5,
+       "floor_large": 3.0,
+       "large_px": 24,
+       "strips": 64,
+       "falloff": 0.02,
+       "min_contrast": 0.1
+      },
+      "tiers": [
+       {
+        "name": "busy",
+        "min_weight": 8,
+        "headline_type": "room-headline-busy",
+        "row_type": "room-row-busy",
+        "numeral_type": "room-numeral-busy"
+       },
+       {
+        "name": "mid",
+        "min_weight": 4,
+        "headline_type": "room-headline-mid",
+        "row_type": "room-row-mid",
+        "row_meta": true,
+        "numeral_type": "room-numeral-mid"
+       },
+       {
+        "name": "quiet",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       }
+      ]
+     }
+    },
+    {
+     "name": "page.ledger",
+     "form": "room",
+     "pages": 1,
+     "min_items": 9,
+     "preference": -1,
+     "room": {
+      "mode": "ledger",
+      "ink": "paper",
+      "ground": "word",
+      "axis": true,
+      "tiers": [
+       {
+        "name": "large",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-quiet",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "mid",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-mid",
+        "row_summary": true,
+        "row_meta": true
+       },
+       {
+        "name": "small",
+        "min_weight": 0,
+        "headline_type": "room-headline-quiet",
+        "row_type": "room-row-busy",
+        "row_meta": true
+       }
+      ]
+     }
+    }
+   ],
+   "mute_when_quiet": true
+  },
+  {
+   "id": "anime",
+   "name": "Anime",
+   "format": "digest",
+   "position": 11,
+   "claim": [
+    {
+     "path": "facts.series_id",
+     "op": "in",
+     "value": "anilist:"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
    "compositions": [
     {
      "name": "page.atelier",
@@ -629,14 +1404,64 @@
       ]
      }
     }
-   ]
+   ],
+   "hidden": false,
+   "priority": 16,
+   "mute_when_quiet": true
+  },
+  {
+   "id": "local",
+   "name": "Local",
+   "format": "agenda",
+   "position": 12,
+   "claim": [
+    {
+     "path": "facts.kind",
+     "op": "eq",
+     "value": "event"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "hidden": false,
+   "mute_when_quiet": true
+  },
+  {
+   "id": "watching",
+   "name": "Watching",
+   "format": "watch_grid",
+   "position": 13,
+   "claim": [
+    {
+     "path": "facts.kind",
+     "op": "eq",
+     "value": "episode"
+    },
+    {
+     "path": "facts.shape",
+     "op": "eq",
+     "value": "ranking"
+    }
+   ],
+   "templates": [],
+   "arrangements": [],
+   "form_routes": [],
+   "hidden": false,
+   "priority": 20,
+   "stock": true,
+   "look": "watch",
+   "section": "watch_grid",
+   "continuation": true,
+   "plane": "plane.watch",
+   "mute_when_quiet": true
   },
   {
    "id": "youtube",
    "name": "YouTube",
    "parent": "watching",
    "format": "watch_channels",
-   "position": 5,
+   "position": 14,
    "claim": [
     {
      "path": "facts.kind",
@@ -682,13 +1507,14 @@
      "a4": 120,
      "phone": 96
     }
-   }
+   },
+   "mute_when_quiet": true
   },
   {
    "id": "listening",
    "name": "Listening",
    "format": "digest",
-   "position": 6,
+   "position": 15,
    "claim": [
     {
      "path": "facts.kind",
@@ -715,13 +1541,14 @@
    "arrangements": [],
    "form_routes": [],
    "hidden": false,
-   "priority": 15
+   "priority": 15,
+   "mute_when_quiet": true
   },
   {
    "id": "long_reads",
    "name": "Long reads",
    "format": "feature",
-   "position": 7,
+   "position": 16,
    "claim": [
     {
      "path": "facts.kind",
@@ -739,13 +1566,14 @@
    "arrangements": [],
    "form_routes": [],
    "hidden": true,
-   "priority": 15
+   "priority": 15,
+   "mute_when_quiet": true
   },
   {
    "id": "more",
    "name": "More",
    "format": "digest",
-   "position": 8,
+   "position": 17,
    "claim": [],
    "templates": [],
    "arrangements": [],
@@ -757,7 +1585,7 @@
    "id": "practical",
    "name": "Practical",
    "format": "briefing",
-   "position": 9,
+   "position": 18,
    "claim": [
     {
      "path": "facts.shape",
@@ -770,8 +1598,9 @@
    "form_routes": [
     "procedure.board"
    ],
-   "hidden": true,
-   "priority": 22
+   "hidden": false,
+   "priority": 22,
+   "mute_when_quiet": true
   }
  ]
 }

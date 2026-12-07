@@ -1,5 +1,5 @@
 {
- "schema_version": "12",
+ "schema_version": "13",
  "weights": {
   "premiere": 2,
   "finale": 2,
@@ -9,7 +9,7 @@
   {
    "route_id": "anime.grid",
    "shape": "programme",
-   "desk_id": "watching",
+   "desk_id": "anime",
    "form": "anime.grid",
    "format": "watch_grid",
    "head_block": "watch-hero",

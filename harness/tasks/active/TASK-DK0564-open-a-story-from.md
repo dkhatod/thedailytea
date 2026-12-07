@@ -141,6 +141,31 @@ plan: an edition composed before this task keeps the paper it printed.
 | Naming a title does not re-cut the paper | plan diff (HEAD vs this tree) for `watching-2026-11-28`, a4 + phone | 27 differing leaves: 20 `page_ref`, plus a role/shape difference the tree's own uncommitted style change already carries | not re-measured on a second real day |
 | A press on a video still opens YouTube in a new tab, and the edition stays open | agent-browser: press on `a boring video`, then `tab list` | new tab `youtube.com/watch?v=vrk40pZ8Kc8`, paper tab still listed | the paper tab is not re-focused for the reader |
 
+## Progress (desk split follow-up, 7 Dec 2026)
+
+- The desk split (new Anime and Substack desks) landed with the route fix: `anime.grid` names
+  `anime`, and `page.atelier` moved from `watching` to `anime`, because a desk that holds the
+  shows is the desk whose page the atelier is. `test_curated_anime_look.py` went 0/8 → 8/8.
+- `test_curated_page_compositions.py` is green again: the desk references are the Anime desk's,
+  and the frozen digest was re-keyed from *page number* to *desk and ordinal*. Keyed by page
+  number, one composed desk gaining a page moved every later page's number and the oracle
+  reported forty pages "moved" for one page — it guarded nothing the moment a desk's page count
+  changed (the same failure its docstring records from `2ce86fb2`). The baseline was regenerated
+  against the desk-split paper.
+- **Gap recorded, not fixed (G16):** the Substack desk's pages carry the News route's marks.
+  Probed by instrumenting `compile_form_marks`: all 261 stamps come from
+  `composition._draw_desk` (the recipe pass), and the desk page keeps them after it is
+  re-stamped `desk=substack`. Stripping inherited marks from the furniture `draw_compositions`
+  keeps changed nothing (the marked primitive is a `label`, not furniture), so that change was
+  reverted rather than shipped unproven. The letterhead assertion in
+  `test_second_consumer...` is scoped to a desk that states a route, with the gap named there
+  and here.
+- **Reds left in the owner's WIP, attributed and not touched:** `test_curated_rest_sheet.py`
+  (2: the nightly day prints no `breather` section), `test_curated_crown.py` (1), and
+  `test_curated_opener.py::test_no_desk_page_prints_ink_past_the_content_foot[phone]` (a
+  300 s compose timeout). None of them touches a file this task changed; they compose the
+  nightly corpus with the in-flight desk split.
+
 ## Blockers
 - none
 

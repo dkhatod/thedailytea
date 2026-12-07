@@ -69,7 +69,7 @@ def _programme(
     # The entries aired on 28 and 29 Nov; on the fixture's default day they are
     # future bands and `printed_items` withholds them. State the day they aired.
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 30)),
+        edition(item, source_desks={"src1": "anime"}, day=date(2026, 11, 30)),
         cut_rule=HOUSE_RULE,
         style=load_style() if style is None else style,
     )
@@ -93,7 +93,7 @@ def test_anime_route_is_selected_and_emitted_with_its_reasons() -> None:
     route = _selection(plan)
     assert route.route_id == style.form_routes[0].route_id
     assert route.route_id == "anime.grid"
-    assert route.desk_id == "watching"
+    assert route.desk_id == "anime"
     assert route.shape == "programme"
     assert route.head_block == style.form_routes[0].head_block
     assert route.slots == style.form_routes[0].slots
@@ -161,7 +161,7 @@ def test_moving_a_rung_boundary_in_style_moves_the_choice() -> None:
             facts("i1", kind="video", title=TITLE, minutes=10).model_copy(
                 update={"shape": "programme", "entries": _entries(5)}
             ),
-            source_desks={"src1": "watching"},
+            source_desks={"src1": "anime"},
             day=date(2026, 11, 30),
         ),
         cut_rule=HOUSE_RULE,

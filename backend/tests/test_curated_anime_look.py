@@ -96,7 +96,7 @@ def _compose() -> Any:
         }
     )
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=load_style(),
     )
@@ -146,7 +146,7 @@ def test_the_anime_desk_states_the_atelier_and_keeps_the_marquee_as_fallback() -
     spine and the shots, is `tests/test_curated_page_compositions.py
     ::test_second_consumer_two_desks_compose_their_own_pages_in_one_paper`.
     """
-    row = load_style().desk_row("watching")
+    row = load_style().desk_row("anime")
     assert row is not None
     names = [one.name for one in copy.deepcopy(row.compositions)]
     assert names[0] == "page.atelier", f"the Anime desk's first composition is {names}"
@@ -296,7 +296,7 @@ def test_the_atelier_takes_one_night_from_the_show_s_own_art() -> None:
     from tests.test_curated_page_compositions import _compose as compose_real_nights
 
     plan = compose_real_nights()["day-2026-12-01-refetched"]
-    page = next(one for one in plan.pages if one.desk == "watching")
+    page = next(one for one in plan.pages if one.desk == "anime")
     marked = [one.form for one in page.primitives if one.form is not None]
     assert marked, "the atelier page carries no form marks at all"
     nights = {one.night for one in marked if one.night is not None}
