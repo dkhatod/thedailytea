@@ -98,9 +98,15 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars \
-    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars
+# Every directory the process writes to is created here and owned by 10001: `/app` belongs to
+# root, so a relative default cannot be created at run time. The picture cache is one of them:
+# its default `.cache/pictures` resolves against `/app`, and without this line every picture
+# route answered `PermissionError` on a fresh self-host, so the first paper printed dashed
+# `NO PICTURE` boxes where its pictures belonged (a reader's instance, 8 Dec 2026).
+RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures \
+    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures
 ENV DERIVED_PICTURE_DIR=/var/lib/dailytea/derived-pictures
+ENV PICTURE_CACHE_DIR=/var/lib/dailytea/pictures
 
 USER dailytea
 
