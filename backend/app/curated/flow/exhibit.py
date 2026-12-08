@@ -43,7 +43,6 @@ from .block_layout import height_of, render
 from .blocks import BlockContext, Part
 from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
-from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
@@ -345,41 +344,6 @@ def plate(
         _rule(width_px, top_px + plate_h - 1, plate_group),
     ]
     return _group(out, exhibit, plate_group), plate_h
-
-
-def _register(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    exhibit: Exhibit,
-    entries: Sequence[tuple[str | Keyed, str]],
-    width_px: int,
-    *,
-    top_px: int,
-    desk_id: str = "",
-) -> list[Part]:
-    """The plate's key register: a rule, then one stated entry per line."""
-    out = [_rule(width_px, top_px, _item_group(exhibit, exhibit.item_ids[0], desk_id))]
-    y = top_px + 12
-    for words, item_id in entries:
-        parts = render(
-            style,
-            "exhibit-key",
-            BlockContext(values={"exhibit.key": words}),
-            width_px,
-            cuts,
-        )
-        for part in parts:
-            out.append(
-                replace(
-                    part,
-                    x_px=part.x_px,
-                    y_px=y + part.y_px,
-                    item_id=item_id,
-                    group_id=_item_group(exhibit, item_id, desk_id),
-                )
-            )
-        y += height_of(parts) + 6
-    return _group(out, exhibit, _item_group(exhibit, exhibit.item_ids[0], desk_id))
 
 
 def story_head(

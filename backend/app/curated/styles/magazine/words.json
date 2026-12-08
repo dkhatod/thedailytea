@@ -374,6 +374,10 @@
    "says": "A desk prints its stories on {cap} pages at most, so this story ends at break {to_break} instead of {from_break} and continues in More.",
    "control": "Articles"
   },
+  "page_end.coda_refused": {
+   "says": "The page's foot leaves {room_px} px and the coda needs {need_px} px more, so {item} closes on its end mark alone.",
+   "control": "Design"
+  },
   "layout.cut.no_fit": {
    "says": "No earlier legal break fits in frame {frame_id}, so this article stays a row.",
    "control": "Articles"

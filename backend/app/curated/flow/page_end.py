@@ -374,6 +374,27 @@ def fill_last_page(
             )
         )
         content_top = max([top, *(part.y_px + part.h_px for part in coda)])
+        # The coda is an offer, and the page is the one that decides (ADR-0121: the material
+        # offers, the layout asks; when nothing fits the layout changes, never the material by
+        # force). A coda set 10 px under a story's last line can land past the foot on a phone
+        # page, where the line above it already ends near the folio — so it does not print, and
+        # the reason says which measure refused it rather than leaving a silent hole.
+        if coda and content_top > foot:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="page_end.coda_refused",
+                    params={
+                        "item": story,
+                        "page": page.n,
+                        "need_px": content_top - foot,
+                        "room_px": foot - top,
+                        "cause": "foot",
+                    },
+                )
+            )
+            coda = []
+            content_top = top
         air = (foot - content_top) / max(1, foot)
         own: list[Primitive] = []
         if not page.air and air > shape.empty_floor:

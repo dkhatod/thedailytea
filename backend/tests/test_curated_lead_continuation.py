@@ -36,6 +36,11 @@ def test_a_long_phone_lead_continues_without_crossing_the_foot(
         for n, part in primitives
         if part.role in ("title", "deck")
         and any(line.text.startswith(("Democracy", "Evidence")) for line in part.lines)
+        # The paper's own "from More" band lists a printed story again, title and length, and
+        # GAP-09 records that band as accepted (ADR-0114's tail pool). This oracle is about the
+        # lead's HEAD: that it splits across pages in order and never crosses the foot. A row in
+        # the tail is the band's business, not the head's, so it is not counted here.
+        and not str(part.group_id or "").startswith("more:")
     ]
     assert (
         " ".join(line.text for _, part in words if part.role == "title" for line in part.lines)
@@ -87,6 +92,15 @@ def test_a_long_phone_lead_continues_without_crossing_the_foot(
 
 
 def test_oversized_lead_keeps_a_three_picture_plate_usable_and_together() -> None:
+    """Three pictures, one page, numbered — and the title never rides the plate.
+
+    **This retires the plate's key register as an oracle** (`2dc94ab4`): the plate prints its
+    frames, a badge on each and its closing rule, and states nothing else. The register it used
+    to print was named by the story's own title, so an oversized lead was the case that broke it;
+    the ruling that removed it is the same one that left `_register` unreferenced here. What
+    survives is what a reader still needs from a plate: the pictures on ONE page, big enough to
+    see, numbered in reading order, inside the frame, with the head's words printed above it.
+    """
     plan = _plan("reading")
     assert plan.lead is not None
     facts = _story_facts()
@@ -111,8 +125,9 @@ def test_oversized_lead_keeps_a_three_picture_plate_usable_and_together() -> Non
     plate = [part for part in page.primitives if part.group_id == "exhibit:story"]
     badges = [line.text for part in plate if part.role == "label" for line in part.lines]
     assert badges == ["1", "2", "3"]
-    key = " ".join(line.text for part in plate if part.role == "credit" for line in part.lines)
-    assert facts[plan.lead].title in key
+    # The plate states its pictures' identity: every frame is the lead's own, and no part of the
+    # plate carries another item's words.
+    assert {part.item_id for part in plate if part.item_id} == {plan.lead}
     frame = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
     foot = frame.height_px - frame.margin_bottom_px
     assert all(part.y_px >= frame.margin_top_px and part.y_px + part.h_px <= foot for part in plate)
