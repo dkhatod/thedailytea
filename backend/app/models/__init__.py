@@ -1,16 +1,10 @@
 """SQLAlchemy Core table definitions for edition composition.
 
-**Source of truth is `docs/schema.md` + the Alembic migrations.** These
-definitions mirror the columns the app reads and writes; constraints,
-indexes and defaults live in the migrations, not here. When a migration
-changes a column, change the matching definition in this module.
-
-`alembic/env.py` imports `Base` so `revision --autogenerate` diffs against
-this metadata (see the comment there).
-
-Only the tables the edition engine and its API touch are defined. Other
-tables (jobs, profiles, sources, items) stay in `text()` SQL until they
-need typed expressions.
+**Source of truth is `docs/schema.md` + the Alembic migrations.** These mirror
+the columns the app reads and writes; constraints, indexes and defaults live in
+the migrations. `alembic/env.py` imports `Base` so `revision --autogenerate`
+diffs against this metadata. Only the tables the edition engine and its API
+touch are defined: the rest stay in `text()` SQL until they need expressions.
 """
 
 from __future__ import annotations
@@ -73,6 +67,8 @@ editions = Table(
     # charged (ADR-0047). Nullable: an edition composed before the column has
     # none, and a paper whose sections all printed has none either.
     Column("notes", JSONB()),
+    Column("composer_plan", JSONB()),  # the intent plan beside the layout (ADR-0082)
+    Column("composer_reasons", JSONB()),  # why that engine composed it
 )
 
 edition_items = Table(

@@ -42,3 +42,13 @@ export const CARD_COPY: Record<string, { label: string; genre: string; host: str
 			'New releases from the artists you follow and new episodes of the podcasts you have saved. Connect your Spotify account to add it.'
 	}
 };
+
+/** New plugins still get a card named from their manifest. */
+export function copyFor(plugin: { id: string; name: string }) {
+	return CARD_COPY[plugin.id] ?? {
+		label: plugin.name,
+		genre: 'Source',
+		host: plugin.id.replace(/_/g, '.'),
+		blurb: 'Add this source and set its options.'
+	};
+}

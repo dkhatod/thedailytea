@@ -37,7 +37,7 @@
           "required": { "type": "boolean", "default": true }
         }
       },
-      "description": "title and url are required; body, summary, author, image, published_at and external_id are optional."
+      "description": "title and url are required; body, summary, author, image, published_at, external_id, steps, ingredients, tools, yield, total_time and source_name are optional. steps/ingredients/tools take the list container with html: true."
     },
     "limit": {
       "type": "integer",

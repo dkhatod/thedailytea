@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { loadComposeFailure } from '../../../../../lib/server/composeFailure';
 import { loadEdition } from '../../../../../lib/server/editions';
 import { loadReaderPrefs } from '../../../../../lib/server/reader';
 import type { PageServerLoad } from './$types';
@@ -12,10 +13,13 @@ export const load: PageServerLoad = async ({ params, fetch, cookies }) => {
 	const reader = { fetch, cookies };
 	// Settings are not worth blocking a paper for: a failed read is a null and
 	// the reader uses its device defaults.
-	const [page, prefs] = await Promise.all([
+	const [page, prefs, composeFailure] = await Promise.all([
 		loadEdition(reader, params.slug, number),
-		loadReaderPrefs(reader)
+		loadReaderPrefs(reader),
+		// Why this paper's newest compose did not print, when it did not (ADR-0089 §2):
+		// a reader opening yesterday's edition should learn why today's is missing.
+		loadComposeFailure(reader, params.slug)
 	]);
 
-	return { ...page, prefs };
+	return { ...page, prefs, composeFailure };
 };

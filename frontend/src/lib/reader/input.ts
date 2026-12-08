@@ -5,6 +5,8 @@
  * navigation commands. They own no reader state of their own except the run
  * bookkeeping a gesture needs, so nothing here is reachable from the model.
  */
+import type { EditionItem } from '../layout/types';
+import { planKeyOfPage } from '../curated/reader';
 import {
 	axisOfDelta,
 	dragCommits,
@@ -396,8 +398,10 @@ export function onPointerUp(r: ReaderState, event: PointerEvent) {
 function onStageClick(r: ReaderState, event: PointerEvent) {
 	const hit = document.elementFromPoint(event.clientX, event.clientY);
 	if (!hit || r.interactive(hit)) return;
-	const sheet = hit.closest('[data-page]');
-	const key = sheet?.getAttribute('data-page') ?? '';
+	// A placed sheet names itself by `data-page`; a curated sheet states the camera key
+	// beside a page whose own `data-page` is its number in the plan (Sheet.svelte).
+	const sheet = hit.closest('[data-sheet], [data-page]');
+	const key = sheetKeyOf(sheet);
 	if (r.gallery) {
 		// A tap on a sheet in the contact sheet opens it. The cover is the
 		// magazine's gallery, and a tap on a contents thumbnail opens its
@@ -408,19 +412,87 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 		return;
 	}
 	if (r.mode === 'magazine' && r.cover) return;
-	if (key && !r.activeKeys.includes(key)) {
-		jumpTo(r, key);
+	// A headline opens its story. This is read before the sheet's own jump, as the
+	// docstring above says: a page that is not yet in the active set must not swallow the
+	// tap a reader makes on a title it can see (a curated sheet is one page per key, so
+	// every plan page a reader taps is one that is not active yet).
+	const cell = hit.closest('[data-item]');
+	const headline = titleHandle(hit);
+	if (cell && headline) {
+		const found = articleOf(r, cell.getAttribute('data-item') ?? '');
+		if (found) {
+			void r.openArticle(found, cell);
+			return;
+		}
+	}
+	if (key && !r.activeKeys.includes(key)) jumpTo(r, key);
+}
+
+/**
+ * The camera key a sheet states. A placed sheet names itself by `data-page`; a curated
+ * sheet states the key beside a page whose own `data-page` is its number in the plan.
+ */
+function sheetKeyOf(sheet: Element | null): string {
+	return sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
+}
+
+/**
+ * The element a title is drawn on, when the tap or keypress landed on one.
+ *
+ * Two contracts, one owner: a headline in a heading tag (HeadRows, the renderers),
+ * and the element an entry look marks `data-title` — a listings line, a tile
+ * caption, an agenda entry, a contents pointer, where the title is not a heading
+ * but is still the item's handle. Both paths that open an item — a click and a
+ * keypress — read this one function, so they cannot disagree.
+ */
+function titleHandle(el: Element | null): Element | null {
+	if (!el) return null;
+	return el.closest('h1, h2, h3') ?? el.closest('[data-title]');
+}
+
+/**
+ * The article a page names, from the `data-item` a title carries.
+ *
+ * Two engines, two keys: a placed sheet names a row by its section and place, and a
+ * curated page names the item itself (ADR-0089 §7). Both paths that open an article — a
+ * click and a keypress — read this one function, so they cannot disagree.
+ */
+function articleOf(r: ReaderState, itemKey: string): EditionItem | undefined {
+	const byPlace = r.edition.items.find(
+		(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
+	);
+	return byPlace ?? r.edition.items.find((candidate) => candidate.itemId === itemKey);
+}
+
+/** Activate the native article button, including assistive-technology clicks. */
+export function onArticleClick(r: ReaderState, event: MouseEvent) {
+	const target = event.target as Element | null;
+	const control = target?.closest('[data-article-control]');
+	if (!control || r.openItem || r.gallery) {
+		pressPage(r, target);
 		return;
 	}
-	const cell = hit.closest('[data-item]');
-	const headline = hit.closest('h1, h2, h3');
-	if (cell && headline) {
-		const itemKey = cell.getAttribute('data-item') ?? '';
-		const found = r.edition.items.find(
-			(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
-		);
-		if (found) void r.openArticle(found);
+	const found = articleOf(r, control.getAttribute('data-article-control') ?? '');
+	if (found) {
+		(control as HTMLElement).focus({ preventScroll: true });
+		void r.openArticle(found, control);
 	}
+}
+
+/**
+ * Turn to the page a primitive points at (a contents row, `page_ref`).
+ *
+ * The plan states the page's own number and the camera frames pages by key, so the key comes
+ * from `planKeyOfPage`, the one place the two meet. A row the edition gave no page states no
+ * number, and a press on it does nothing.
+ */
+function pressPage(r: ReaderState, target: Element | null) {
+	const ref = target?.closest('[data-page-ref]');
+	if (!ref || r.openItem || r.gallery) return;
+	const n = Number(ref.getAttribute('data-page-ref'));
+	if (!Number.isInteger(n) || n < 1) return;
+	(ref as HTMLElement).focus({ preventScroll: true });
+	jumpTo(r, planKeyOfPage(n));
 }
 
 // ---- keyboard -------------------------------------------------------------
@@ -435,19 +507,22 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	const target = event.target as HTMLElement | null;
 	if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 
-	const headline = target?.closest('h1, h2, h3');
+	if (
+		(event.key === 'Enter' || event.key === ' ') &&
+		(target?.closest('[data-article-control]') || target?.closest('[data-page-ref]'))
+	)
+		return;
+
+	const headline = titleHandle(target);
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {
 		event.preventDefault();
-		const sheet = headline.closest('[data-page]');
+		const sheet = headline.closest('[data-sheet], [data-page]');
 		if (r.stop === 'shelf') {
-			if (sheet) jumpTo(r, sheet.getAttribute('data-page') ?? '');
+			if (sheet) jumpTo(r, sheetKeyOf(sheet));
 			return;
 		}
 		const cell = headline.closest('[data-item]');
-		const itemKey = cell?.getAttribute('data-item') ?? '';
-		const found = r.edition.items.find(
-			(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
-		);
+		const found = articleOf(r, cell?.getAttribute('data-item') ?? '');
 		if (found) void r.openArticle(found);
 		return;
 	}

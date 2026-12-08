@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "note": "The matting tools and their rows. Everything a designer or an operator tunes lives here: which model cuts which material, the print tolerance its edge must hold, how big a plate may be, and what a run may spend. A row's `md5` is the file's own checksum (the fetch script verifies it); the files are not in git (1.4 GB) and a machine that lacks one states `model_absent`, never a guess.",
+  "matte": {
+    "hold_tolerance_px": 5.0,
+    "min_coverage": 0.01,
+    "plate_max_px": 2400,
+    "refine": {
+      "method": "none",
+      "radius": 2,
+      "eps": 0.01
+    },
+    "night": {
+      "peak_mb": 12000,
+      "max_seconds": 240
+    },
+    "default_kind": "photo",
+    "rows": [
+      {
+        "kind": "anime",
+        "model": "isnet-anime",
+        "file": "isnet-anime.onnx",
+        "md5": "6f184e756bb3bd901c8849220a83e38e",
+        "bytes": 176069933,
+        "licence": "Apache-2.0 (DIS, IS-Net anime)",
+        "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-anime.onnx",
+        "input_px": 1024,
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "sigmoid": false,
+        "hosts": [
+          "anilist.co",
+          "myanimelist.net"
+        ],
+        "picture_kinds": [
+          "illustration",
+          "key art"
+        ],
+        "min_px": 400,
+        "peak_mb": 2600,
+        "max_per_run": 8,
+        "lead_px": 640,
+        "cut": "general"
+      },
+      {
+        "kind": "photo",
+        "model": "birefnet-portrait",
+        "file": "birefnet-portrait.onnx",
+        "md5": "c3a64a6abf20250d090cd055f12a3b67",
+        "bytes": 972666916,
+        "licence": "MIT (BiRefNet, portrait)",
+        "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-portrait-epoch_150.onnx",
+        "input_px": 1024,
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "sigmoid": true,
+        "hosts": [],
+        "picture_kinds": [
+          "photograph",
+          "video still",
+          "sleeve"
+        ],
+        "min_px": 400,
+        "peak_mb": 12000,
+        "max_per_run": 4,
+        "lead_px": 640,
+        "cut": "portrait"
+      },
+      {
+        "kind": "photo",
+        "model": "isnet-general-use",
+        "file": "isnet-general-use.onnx",
+        "md5": "fc16ebd8b0c10d971d3513d564d01e29",
+        "bytes": 178648008,
+        "licence": "Apache-2.0 (DIS, IS-Net general)",
+        "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+        "input_px": 1024,
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "sigmoid": false,
+        "hosts": [],
+        "picture_kinds": [],
+        "min_px": 400,
+        "peak_mb": 2600,
+        "max_per_run": 6,
+        "lead_px": 640,
+        "cut": "object"
+      }
+    ],
+    "lead_only": true,
+    "note": "The matting tools and their rows. Everything a designer or an operator tunes lives here: which model cuts which MATERIAL (kind: photo or anime), what it CUTS (cut: portrait, object or general, the vocabulary PictureCutout states), the print tolerance its edge must hold, how big a plate may be, which pictures may win a cut-out (a lead only), and what a run may spend. A row's `md5` is the file's own checksum (scripts/fetch_models.py verifies it); the files are not in git (1.4 GB) and a machine that lacks one states `model_absent`, never a guess."
+  }
+}

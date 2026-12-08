@@ -1,0 +1,109 @@
+{
+  "schema_version": "13",
+  "picture_density": 1.4,
+  "picture_treatments": [
+    {
+      "treatment": "pair",
+      "at": "adjacent",
+      "code": "picture.pair",
+      "rank": 50
+    },
+    {
+      "treatment": "loupe",
+      "when": [
+        {
+          "path": "facts.picture.caption",
+          "op": "present"
+        }
+      ],
+      "code": "picture.loupe",
+      "rank": 40
+    },
+    {
+      "treatment": "bleed",
+      "when": [
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 2.4
+        }
+      ],
+      "code": "picture.bleed",
+      "rank": 35
+    },
+    {
+      "treatment": "strip",
+      "when": [
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 1.9
+        }
+      ],
+      "code": "picture.strip",
+      "rank": 30
+    },
+    {
+      "treatment": "on_paper",
+      "when": [
+        {
+          "path": "facts.picture.facts.cutout.holds_px",
+          "op": "gte",
+          "value": 400
+        },
+        {
+          "path": "facts.picture.facts.capacity.subject.count",
+          "op": "eq",
+          "value": 1
+        },
+        {
+          "path": "facts.picture.facts.palette.vivid_share",
+          "op": "lte",
+          "value": 0.2
+        },
+        {
+          "path": "facts.picture.facts.capacity.subject.coverage",
+          "op": "gte",
+          "value": 0.2
+        }
+      ],
+      "code": "picture.on_paper",
+      "rank": 25,
+      "clip": "cutout"
+    },
+    {
+      "treatment": "duotone",
+      "when": [
+        {
+          "path": "facts.picture.facts.palette.chroma",
+          "op": "lte",
+          "value": 0.08
+        }
+      ],
+      "code": "picture.duotone",
+      "rank": 20
+    },
+    {
+      "treatment": "plate",
+      "when": [
+        {
+          "path": "facts.picture.facts.capacity.px_w",
+          "op": "gte",
+          "value": 1200
+        }
+      ],
+      "code": "picture.plate",
+      "rank": 10
+    },
+    {
+      "treatment": "column",
+      "code": "picture.column"
+    }
+  ],
+  "figure": {
+    "band_bonus": 0.12,
+    "hold_px": 400,
+    "pops_rundown": true,
+    "page_share": 0.45
+  }
+}

@@ -13,6 +13,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
 import { editionLink, neighbours, toEdition } from '../layout/adapt';
 import type { EditionPageData, NextEdition } from '../layout/types';
+import type { PagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
 import { readerPath } from '../paper/routes';
 import { FIXTURES } from './fixtures';
@@ -132,14 +133,37 @@ export async function loadEdition(
 		getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`),
 		readNextEdition(reader, token, slug)
 	]);
+	const edition = toEdition(detail);
+	// The plan is one page source among two, and the reader fetches it only when the engine that
+	// wrote it says so: a legacy edition never pays for a request it cannot use. It stays out of
+	// this payload (1.36 MB to the browser) and travels on its own compressed url (ADR-0089 §7).
+	edition.planUrl = planUrlFor(found.match.id, edition.composerVersion);
 	return {
 		slug,
-		edition: toEdition(detail),
+		// The id the reader records an open against (ADR-0096 §3c). The sample editions
+		// above have none: no API answers for them, so there is nothing to record.
+		editionId: found.match.id,
+		edition,
 		editions: found.newest.map((s) => editionLink(s)),
 		hasMore: found.hasMore,
 		nextEdition,
 		...neighbours(found.seen, number)
 	};
+}
+
+/**
+ * Where the reader reads the curated page plan, when the curated engine composed this edition
+ * (ADR-0089 §7).
+ *
+ * The version string is the claim: `curated/<schema>` is written only when the plan was stored
+ * with the edition (`composer_record.check_binding`), so this names a url exactly when there is a
+ * plan behind it. The url is the reader's own route, which asks the internal API as this reader:
+ * another reader's edition is a 404 there, and a failed read leaves the reader the page source its
+ * payload already gives.
+ */
+function planUrlFor(editionId: string, composerVersion: string | undefined): string | null {
+	if (!composerVersion?.startsWith('curated/')) return null;
+	return `/api/editions/${encodeURIComponent(editionId)}/plan/a4`;
 }
 
 /**

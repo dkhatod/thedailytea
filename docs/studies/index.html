@@ -131,6 +131,20 @@ that was already decided against.</dd>
 </article>
 
 <article class="card">
+<a class="shot" href="stance-comparison.md"><img src="shots/broadside-edition.png" alt="two stances on one frozen day, as a table"></a>
+<div class="meta">
+<h3><a href="stance-comparison.md">Two stances on the same material: Broadside and Signal</a></h3>
+<span class="badge explore">current experiment</span><span class="badge">procedural</span><span class="badge">estimate</span><span class="badge">A4 + phone</span>
+<dl>
+<dt>What it is</dt><dd>One frozen day (<code>mixed-day</code>) and one long read (<code>long-read</code>) built twice, explicitly, in Broadside (two columns) and Signal (three), at both widths: sheets, columns and characters per role, <code>review.monotone</code>, and every page that ends short with the price of the opening it lost.</dd>
+<dt>What it proves</dt><dd>The number that changes when only the stance changes, and the numbers that do not. On <code>mixed-day</code> A4 the measure moves (2 x 42.2 to 3 x 27.1) and nothing else does: same 14 sheets, same pages refusing an opening. On <code>long-read</code> A4 one sheet and one page of the run follow the grid.</dd>
+<dt>What it does not prove</dt><dd>Anything about reading comfort: no page was drawn or measured. Signal's 27.1-character column is 1.1 above the band it declares and 2.9 below the 30 the north star proposes — a design risk until a human reads it. Nor does it prove the choice: both plans are built with the stance named, and the chooser still reaches Broadside for every day.</dd>
+<dt>Where it comes from</dt><dd><code>PYTHONPATH=backend uv run python scripts/slice/compare_stances.py --write</code>. The rendered round is the manager's; <code>--plans &lt;dir&gt;</code> writes the directories the real reader draws.</dd>
+</dl>
+</div>
+</article>
+
+<article class="card">
 <a class="shot" href="current-composer-a4.html"><img src="shots/current-composer-a4.png" alt="the current composer output"></a>
 <div class="meta">
 <h3><a href="current-composer-a4.html">Workbench "Spread" plan (renamed — was mislabelled as the shipped composer)</a></h3>

@@ -1,27 +1,16 @@
 """The scheduler: papers composed at the times their owners chose (TASK-U0003).
 
-docs/composition.md §1 and §7, docs/user-flows.md §2, decision 6. **Written
-before the implementation.**
+A paper is due at `next_compose_at - lead`; a tick enqueues ingest and a slot
+compose, then advances the slot in one transaction. A missed slot gets ONE
+`catchup` pair, never a backfill; the scheduler alone owns `next_compose_at`.
 
-- A paper is due when `next_compose_at - lead <= now`. The tick enqueues an
-  ingest job at `slot - lead` (never before now) and a compose job at the
-  slot, then advances `next_compose_at` to the slot after, in one
-  transaction.
-- A slot already passed when the tick first sees it (the worker was down)
-  gives ONE `catchup` ingest+compose now; the next slot is the next future
-  one. No backfill.
-- A scheduled compose that starts more than the lead time after its slot is
-  labelled `catchup` too.
-- The scheduler alone owns `next_compose_at`: compose does not move it.
-
-The scheduler sweeps every user's papers, so these tests share the database
-with other rows. Assertions only look at this test's own rows.
-
+DB cases request the `park` fixture; pure cases need no database.
 Marked `slow`: needs `TEST_DATABASE_URL`.
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -58,8 +47,7 @@ WEEKDAYS_7AM = {
 async def _jobs(session: AsyncSession, profile_id: uuid.UUID) -> list[dict]:
     rows = await session.execute(
         text(
-            "SELECT kind, run_at, payload, dedupe_key FROM jobs"
-            " WHERE payload->>'profile_id' = :p ORDER BY kind"
+            "SELECT kind, run_at, payload FROM jobs WHERE payload->>'profile_id' = :p ORDER BY kind"
         ),
         {"p": str(profile_id)},
     )
@@ -83,6 +71,7 @@ async def _paper(session: AsyncSession, next_compose_at: datetime | None) -> uui
 
 
 async def test_a_paper_inside_the_lead_window_gets_ingest_then_compose(
+    park: None,
     session: AsyncSession,
 ) -> None:
     paper = await _paper(session, SLOT)
@@ -98,7 +87,7 @@ async def test_a_paper_inside_the_lead_window_gets_ingest_then_compose(
     assert await _next(session, paper) == NEXT
 
 
-async def test_ingest_never_runs_before_now(session: AsyncSession) -> None:
+async def test_ingest_never_runs_before_now(park: None, session: AsyncSession) -> None:
     # The tick came late into the lead window: ingest now, compose on time.
     paper = await _paper(session, SLOT)
     late = SLOT - timedelta(minutes=4)
@@ -110,7 +99,10 @@ async def test_ingest_never_runs_before_now(session: AsyncSession) -> None:
     assert compose["payload"]["trigger"] == "schedule"
 
 
-async def test_a_paper_before_its_lead_window_is_left_alone(session: AsyncSession) -> None:
+async def test_a_paper_before_its_lead_window_is_left_alone(
+    park: None,
+    session: AsyncSession,
+) -> None:
     paper = await _paper(session, SLOT)
     await schedule_due(session, now=SLOT - LEAD - timedelta(seconds=1), lead=LEAD)
 
@@ -119,6 +111,7 @@ async def test_a_paper_before_its_lead_window_is_left_alone(session: AsyncSessio
 
 
 async def test_missed_slots_give_one_catchup_and_the_next_future_slot(
+    park: None,
     session: AsyncSession,
 ) -> None:
     # The worker was down from Friday to Tuesday 10:45 UTC: four slots missed.
@@ -134,7 +127,7 @@ async def test_missed_slots_give_one_catchup_and_the_next_future_slot(
     assert await _next(session, paper) == SLOT
 
 
-async def test_a_slot_only_just_passed_is_still_on_time(session: AsyncSession) -> None:
+async def test_a_slot_only_just_passed_is_still_on_time(park: None, session: AsyncSession) -> None:
     # A tick a few seconds after the slot is the scheduler's own latency, not
     # downtime. Within the grace, the edition is `schedule`, run now.
     paper = await _paper(session, SLOT)
@@ -146,7 +139,7 @@ async def test_a_slot_only_just_passed_is_still_on_time(session: AsyncSession) -
     assert compose["run_at"] == now
 
 
-async def test_scheduling_twice_does_not_duplicate_jobs(session: AsyncSession) -> None:
+async def test_scheduling_twice_does_not_duplicate_jobs(park: None, session: AsyncSession) -> None:
     paper = await _paper(session, SLOT)
     await schedule_due(session, now=NOW, lead=LEAD)
     await schedule_due(session, now=NOW + timedelta(minutes=1), lead=LEAD)
@@ -154,7 +147,10 @@ async def test_scheduling_twice_does_not_duplicate_jobs(session: AsyncSession) -
     assert len(await _jobs(session, paper)) == 2
 
 
-async def test_archived_papers_and_disabled_users_are_skipped(session: AsyncSession) -> None:
+async def test_archived_papers_and_disabled_users_are_skipped(
+    park: None,
+    session: AsyncSession,
+) -> None:
     archived = await _paper(session, SLOT)
     await session.execute(
         text("UPDATE profiles SET archived_at = now() WHERE id = :p"), {"p": archived}
@@ -174,6 +170,7 @@ async def test_archived_papers_and_disabled_users_are_skipped(session: AsyncSess
 
 
 async def test_a_paper_with_no_next_slot_is_seeded_without_a_catchup(
+    park: None,
     session: AsyncSession,
 ) -> None:
     # Papers created before the scheduler existed have NULL. They start at
@@ -193,7 +190,10 @@ async def test_a_paper_with_no_next_slot_is_seeded_without_a_catchup(
     ],
 )
 async def test_a_malformed_schedule_is_skipped_not_fatal(
-    session: AsyncSession, bad: dict, caplog: pytest.LogCaptureFixture
+    park: None,
+    session: AsyncSession,
+    bad: dict,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     # One bad paper is skipped and logged; every other paper still gets its
     # edition (principle 4: fail small).
@@ -222,29 +222,18 @@ PARKED = datetime(2099, 1, 1, tzinfo=UTC)
 
 
 async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetime]]:
-    """Move every due profile out of reach, and report what was moved.
-
-    `work_tick` has no paper scope: it schedules every due profile in the shared
-    test database. A profile left due by another test is ingested with *our* plugin
-    mapping, raises `plugin_crash` for each of its sources, and failed
-    `test_on_time_paper_ingests_early_and_composes_at_the_slot` about one run in
-    twenty.
-    """
+    """Move every due profile out of reach in one statement; report what moved."""
     async with database.session_factory() as session:
         rows = (
             await session.execute(
-                text(
-                    "SELECT id, next_compose_at FROM profiles"
-                    " WHERE next_compose_at IS NOT NULL AND next_compose_at < :parked"
-                ),
+                text("SELECT id, next_compose_at FROM profiles WHERE next_compose_at < :parked"),
                 {"parked": PARKED},
             )
         ).all()
         if rows:
             await session.execute(
                 text(
-                    "UPDATE profiles SET next_compose_at = :parked"
-                    " WHERE next_compose_at IS NOT NULL AND next_compose_at < :parked"
+                    "UPDATE profiles SET next_compose_at = :parked WHERE next_compose_at < :parked"
                 ),
                 {"parked": PARKED},
             )
@@ -252,17 +241,12 @@ async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetim
     return [(row[0], row[1]) for row in rows]
 
 
-async def unpark_profiles(
-    database: Database, parked: list[tuple[uuid.UUID, datetime]]
-) -> None:
+async def unpark_profiles(database: Database, parked: list[tuple[uuid.UUID, datetime]]) -> None:
     """Put the parked slots back exactly as they were."""
     if not parked:
         return
-    # One executemany, not a statement per row: the shared database can hold
-    # hundreds of leftovers, and a round trip each made teardown take seconds.
-    # Compare-and-set, not a blind write: a row that something else changed while
-    # it was parked keeps that newer state, and the test cannot resurrect a slot
-    # it no longer owns.
+    # One executemany, not a statement per row: a round trip each made teardown
+    # take seconds. Compare-and-set keeps a row changed while parked unchanged.
     async with database.session_factory() as session:
         await session.execute(
             text(
@@ -274,16 +258,9 @@ async def unpark_profiles(
         await session.commit()
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture(name="park")
 async def only_our_paper_is_due(database: Database) -> AsyncIterator[None]:
-    """Park every other profile that is due, then put it back.
-
-    `work_tick` has no paper scope: it schedules every due profile in the shared
-    test database. A profile left due by another test is ingested with *our* plugin
-    mapping, raises `plugin_crash` for each of its sources, and failed
-    `test_on_time_paper_ingests_early_and_composes_at_the_slot` about one run in
-    twenty. Parking the others makes the module's outcome depend only on the test.
-    """
+    """Park due profiles; a leftover would be ingested with our plugin mapping."""
     parked = await park_due_profiles(database)
     try:
         yield
@@ -291,19 +268,28 @@ async def only_our_paper_is_due(database: Database) -> AsyncIterator[None]:
         await unpark_profiles(database, parked)
 
 
-async def _setup(api: httpx.AsyncClient, database: Database, users: list[str]) -> str:
+@pytest.fixture()
+async def foreign_paper(database: Database, cleanup: list[uuid.UUID]) -> AsyncIterator[uuid.UUID]:
+    """Commit a due paper before parking; `cleanup` removes it afterwards."""
+    async with database.session_factory() as session:
+        user_id = await make_user(session)
+        cleanup.append(user_id)
+        paper = await seed_profile(session, user_id=user_id, next_compose_at=SLOT)
+        await session.commit()
+    yield paper
+
+
+async def _setup(api: httpx.AsyncClient, database: Database, users: list[str], web: FakeWeb) -> str:
     """A signed-in user who follows `demo`, with a weekday 07:00 NY schedule."""
     await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
+    web.bodies["demo.substack.com"] = feed(("one", "First post"))
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     async with database.session_factory() as s:
         await s.execute(
             text("UPDATE profiles SET schedule = CAST(:s AS jsonb) WHERE id = :p"),
-            {
-                "s": '{"schema":1,"days":[1,2,3,4,5],"time":"07:00","timezone":"America/New_York"}',
-                "p": paper,
-            },
+            {"s": json.dumps(WEEKDAYS_7AM), "p": paper},
         )
         await s.commit()
     return paper
@@ -312,7 +298,8 @@ async def _setup(api: httpx.AsyncClient, database: Database, users: list[str]) -
 async def _set_next(database: Database, paper: str, at: datetime) -> None:
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p"), {"t": at, "p": paper}
+            text("UPDATE profiles SET next_compose_at = :t WHERE id = :p"),
+            {"t": at, "p": paper},
         )
         await s.commit()
 
@@ -329,21 +316,20 @@ async def _trigger(database: Database, edition_id: str) -> str:
 async def _tick(
     database: Database, web: FakeWeb, plugins: dict[str, LoadedPlugin], now: datetime
 ) -> None:
+    factory = database.session_factory
     async with web.client() as http:
-        await work_tick(
-            database.session_factory, "test-worker", now, plugins=plugins, http=http, lead=LEAD
-        )
+        await work_tick(factory, "test-worker", now, plugins=plugins, http=http, lead=LEAD)
 
 
 async def test_on_time_paper_ingests_early_and_composes_at_the_slot(
+    park: None,
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    paper = await _setup(api, database, users)
-    web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    paper = await _setup(api, database, users, web)
     await _set_next(database, paper, SLOT)
 
     await _tick(database, web, plugins, NOW)  # 06:45: schedule + ingest
@@ -359,14 +345,14 @@ async def test_on_time_paper_ingests_early_and_composes_at_the_slot(
 
 
 async def test_worker_down_for_days_composes_one_catchup(
+    park: None,
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    paper = await _setup(api, database, users)
-    web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    paper = await _setup(api, database, users, web)
     await _set_next(database, paper, datetime(2026, 10, 9, 11, 0, tzinfo=UTC))
 
     for minute in range(3):  # ingest, then compose, then nothing more
@@ -377,14 +363,14 @@ async def test_worker_down_for_days_composes_one_catchup(
 
 
 async def test_a_compose_run_long_after_its_slot_is_labelled_catchup(
+    park: None,
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    paper = await _setup(api, database, users)
-    web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    paper = await _setup(api, database, users, web)
     await _set_next(database, paper, SLOT)
 
     await _tick(database, web, plugins, NOW)  # queued on time ...
@@ -395,14 +381,14 @@ async def test_a_compose_run_long_after_its_slot_is_labelled_catchup(
 
 
 async def test_ingest_skips_a_source_fetched_inside_the_lead_window(
+    park: None,
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    paper = await _setup(api, database, users)
-    web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    paper = await _setup(api, database, users, web)
     # A successful run five minutes ago: the source is fresh.
     async with database.session_factory() as s:
         await s.execute(
@@ -421,14 +407,14 @@ async def test_ingest_skips_a_source_fetched_inside_the_lead_window(
 
 
 async def test_manual_compose_leaves_the_schedule_alone(
+    park: None,
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    paper = await _setup(api, database, users)
-    web.bodies["demo.substack.com"] = feed(("one", "First post"))
+    paper = await _setup(api, database, users, web)
     future = datetime.now(UTC) + timedelta(days=1)
     await _set_next(database, paper, future)
 
@@ -446,49 +432,41 @@ def test_next_after_the_slot_matches_the_slot_function() -> None:
 
 
 async def test_parking_keeps_a_foreign_due_paper_out_of_the_schedule(
+    park: None,
     database: Database,
+    cleanup: list[uuid.UUID],
 ) -> None:
-    """The isolation the slot test depends on, tested without a whole tick.
-
-    A profile is moved out of the scheduler's horizon, so `schedule_due` cannot
-    enqueue a job for it, and unparking restores the exact slot afterwards.
-    """
+    """A parked profile is not scheduled, and unparking restores its slot."""
     async with database.session_factory() as session:
-        user_id = (
-            await session.execute(
-                text(
-                    "INSERT INTO users (username, password_hash, role)"
-                    " VALUES (:u, 'x', 'user') RETURNING id"
-                ),
-                {"u": f"u{uuid.uuid4().hex[:12]}"},
-            )
-        ).scalar_one()
-        paper = await seed_profile(
-            session, user_id=user_id, next_compose_at=SLOT
-        )
+        user_id = await make_user(session)
+        cleanup.append(user_id)
+        paper = await seed_profile(session, user_id=user_id, next_compose_at=SLOT)
         await session.commit()
 
     parked = await park_due_profiles(database)
     try:
         async with database.session_factory() as session:
             await schedule_due(session, now=SLOT, lead=timedelta())
-            jobs = (
-                await session.execute(
-                    text("SELECT count(*) FROM jobs WHERE user_id = :u"), {"u": user_id}
-                )
-            ).scalar_one()
+            jobs = await session.scalar(
+                text("SELECT count(*) FROM jobs WHERE user_id = :u"), {"u": user_id}
+            )
             await session.rollback()
         assert jobs == 0, "a parked profile must not be scheduled"
     finally:
         await unpark_profiles(database, parked)
 
     async with database.session_factory() as session:
-        when = (
-            await session.execute(
-                text("SELECT next_compose_at FROM profiles WHERE id = :p"), {"p": paper}
-            )
-        ).scalar_one()
+        when = await _next(session, paper)
         assert when == SLOT, "unparking restored the slot exactly"
-        await session.execute(text("DELETE FROM profiles WHERE id = :p"), {"p": paper})
-        await session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
-        await session.commit()
+
+
+async def test_parking_fixture_parks_a_due_profile_before_a_scheduler_case(
+    foreign_paper: uuid.UUID,
+    session: AsyncSession,
+    park: None,
+) -> None:
+    """The fixture parks a row created before it; without it the slot is due."""
+    paper = foreign_paper
+    assert await _next(session, paper) == PARKED
+    await schedule_due(session, now=SLOT, lead=timedelta())
+    assert await _jobs(session, paper) == []

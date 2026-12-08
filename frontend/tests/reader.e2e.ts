@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MOVE_END_MS } from '../src/lib/reader/motion';
+import { visibleEdition } from './support/visible-edition';
+import { FAKE_API } from './ports';
 
 const EDITION = '/papers/placed/editions/45';
 
@@ -8,6 +11,40 @@ async function openReader(page: Page, baseURL: string | undefined): Promise<void
 	await expect(page.locator('.reader-bar')).toBeVisible();
 	await expect(page.locator('.placed-sheet').first()).toBeVisible();
 }
+
+test('the camera settles after the opening fit and stays quiet while idle', async ({
+	page,
+	baseURL
+}) => {
+	// The measurement observer must not re-fit on a measurement that did not
+	// change: that re-arms MOVE_END_MS forever and leaves .world.smooth on.
+	await page.addInitScript((ms) => {
+		const original = window.setTimeout;
+		(window as unknown as { moveTimers: number }).moveTimers = 0;
+		window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+			if (timeout === ms) (window as unknown as { moveTimers: number }).moveTimers += 1;
+			return original(handler, timeout, ...args);
+		}) as typeof window.setTimeout;
+	}, MOVE_END_MS);
+	await openReader(page, baseURL);
+	await expect(page.locator('.world')).toBeAttached();
+	await page.waitForTimeout(MOVE_END_MS + 360);
+	const settled = await page.evaluate(() => ({
+		smooth: !!document.querySelector('.world.smooth'),
+		timers: (window as unknown as { moveTimers: number }).moveTimers
+	}));
+	await page.evaluate(() => {
+		(window as unknown as { moveTimers: number }).moveTimers = 0;
+	});
+	await page.waitForTimeout(800);
+	const idle = await page.evaluate(() => ({
+		smooth: !!document.querySelector('.world.smooth'),
+		timers: (window as unknown as { moveTimers: number }).moveTimers
+	}));
+	expect(idle.timers, 'an idle reader arms no camera timer').toBe(0);
+	expect(settled.smooth, 'the opening fit clears the moving flag').toBe(false);
+	expect(idle.smooth, 'an idle reader keeps the camera still').toBe(false);
+});
 
 test('newspaper: fits the first spread, opens the gallery and steps in reading order', async ({
 	page,
@@ -261,6 +298,53 @@ test('starting a comment keeps the reading where it is', async ({ page, baseURL 
 	await page.keyboard.press('n');
 	await expect(page.getByRole('textbox', { name: 'Add comment' })).toBeFocused();
 	await expect.poll(() => surface.evaluate((element) => element.scrollTop)).toBe(before);
+});
+
+// A saved comment must keep the place its composer had: the card takes the
+// offset the paragraph gives it, not the top of the column. Regression: the
+// gutter re-placed from a hand-written list of causes that did not include the
+// saved mark, so a new card had no measured offset and fell back to `top: 0`
+// (`useMarginNotes` `replaceWhen`, `ReaderComments` `tops[id] ?? 0`).
+test('a saved comment sits beside its passage, not at the top of the column', async ({
+	page,
+	baseURL
+}) => {
+	// A gutter needs a centred 720px column plus 286px of margin beside it, and
+	// the passage must be far enough down the column for the top to be wrong.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	// Start with no marked passages, so the case is the reader's first comment.
+	await page.route('**/api/highlights/**', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue()
+	);
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	await expect(page.locator('.article-surface')).toBeVisible();
+	const surface = page.locator('.article-surface');
+
+	await page.locator('[data-block-index="3"]').focus();
+	await page.keyboard.press('n');
+	const field = page.getByRole('textbox', { name: 'Add comment' });
+	await expect(field).toBeFocused();
+	await field.fill('The card should sit beside these words.');
+	const scrollWhenSaved = await surface.evaluate((element) => element.scrollTop);
+	await field.press('Enter');
+	await expect(page.locator('[data-comment-id]')).toHaveCount(1);
+
+	const measured = await page.evaluate(() => {
+		const card = document.querySelector('[data-inline-card]');
+		const block = document.querySelector('[data-block-index="3"]');
+		if (!card || !block) return null;
+		return {
+			cardTop: card.getBoundingClientRect().top,
+			blockTop: block.getBoundingClientRect().top,
+			styleTop: (card as HTMLElement).style.top
+		};
+	});
+	expect(measured).not.toBeNull();
+	// Beside the words it quotes, not at the article's first line.
+	expect(Math.abs(measured!.cardTop - measured!.blockTop)).toBeLessThan(40);
+	// And the reading has not moved to the top either.
+	expect(await surface.evaluate((element) => element.scrollTop)).toBe(scrollWhenSaved);
 });
 
 test('magazine: folds back to its cover, and opens on the title leaf', async ({ page, baseURL }) => {
@@ -907,7 +991,69 @@ test.describe('without JavaScript', () => {
 	test('the whole edition is still readable in semantic order', async ({ page, baseURL }) => {
 		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 		await page.goto(EDITION);
-		await expect(page.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
+		const edition = await visibleEdition(page);
+		await expect(edition.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
 		await expect(page.locator('.reader-bar')).toHaveCount(0);
 	});
+});
+
+/**
+ * [Memory2 phase 2 — authored, FIXME, not run] The reading is measured through the one write
+ * path: a scroll sends depth, leaving early sends the pass that overrides it, and "Not this one"
+ * sends the dismissal. Asserted against the stand-in API's `__reads` row, which is the fact the
+ * record would hold (ADR-0096 amendment 1 §2, §4).
+ *
+ * FIXME: every fixture paper the reader suite can open (`src/lib/server/fixtures.ts`) is design-
+ * review sample data — it carries no `editionId` — so `recordOpen`/`noteDepth`/`recordSeen`/
+ * `dismiss` all refuse, which is the behaviour `openOutcome.test.ts` pins for a sample edition.
+ * A browser read-back needs an API-served edition that also has a page plan; the stand-in API
+ * serves neither by number today. Phase 6's panel case (counts from `GET /v1/reads/summary`) is
+ * where the read-back belongs.
+ */
+test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records the refusal', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.request.post(`${FAKE_API}/__reset`);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	// The whole way down, then out inside ten seconds: a pass that keeps the depth it reached.
+	await surface.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+	await page.getByRole('button', { name: 'Not this one' }).click();
+	await page.keyboard.press('Escape');
+	await expect(surface).toHaveCount(0);
+
+	await expect
+		.poll(async () => (await (await page.request.get(`${fake}/__reads`)).json()).reads.length)
+		.toBeGreaterThan(0);
+	const { reads } = await (await page.request.get(`${fake}/__reads`)).json();
+	const row = reads[0];
+	expect(row.opened).toBe(true);
+	expect(row.depth_bp).toBeGreaterThan(0);
+	expect(row.passed).toBe(true);
+	expect(row.dismissed).toBe(true);
+});
+
+/**
+ * [Memory2 phase 2] The reader's own word about a piece: a quiet control at the end of the
+ * article, and a sentence that says what it did. No network is asserted here — the fixture
+ * paper has no edition id — but the control a reader actually presses is proved reachable and
+ * wired (amendment 1 "Answers" Q1).
+ */
+test('[Memory2] the article offers a quiet "Not this one" that says what it did', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	const control = page.getByRole('button', { name: 'Not this one' });
+	await expect(control).toBeVisible();
+	await control.click();
+	await expect(surface.getByText('Noted. The paper will not offer this again.')).toBeVisible();
 });

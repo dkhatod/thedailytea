@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<title>The Daily Tea — your shows, and the watch front, options</title>
+<!--
+  YOUR SHOWS AND THE WATCH FRONT (ADR-0088 amendment 10 §6b and §7, TASK-DK0465).
+  This file is a VISUAL decision for the owner. It answers two questions:
+
+    1 · "Your shows" strip near the front (on the contents spread) — three grammars (A, B, C),
+        one A4 contents page each, the same three caught-up episodes on every page:
+          A  a row of portrait cover-art cards across the foot of the contents page;
+          B  a narrow column of cover art with its text, beside the contents list;
+          C  my own: ONE dominant plate whose top edge breaks the foot rule, and two rows.
+        Plus the Inside plate: the strongest episode as the cover's plate (one A4 cover).
+
+    2 · The watch front ("a screening room") — two grammars, one A4 page each, plus A on the
+        phone frame:
+          A  one hero still, then a 2×3 grid of the other six, then the two episodes;
+          B  grouped by creator: a channel strip for each of the five channels.
+
+  The day is FICTIONAL: Monday 24 November 2026, sixty minutes for Dhruv. No corpus text.
+  The material, identical in every option:
+    · 3 caught-up episodes — Nightjar Ep 7 (aired Sat 09:00), The Salt Line Ep 3 (Fri 18:30),
+      Harbourlight Ep 12 (Thu 20:00); each 24 min, each "you've seen N-1".
+    · 8 videos from 5 channels. Rook Cinema holds 4 of them, so the cap of three prints
+      (ADR §6b, "volume is not presence") and the fourth goes to More. 4 + 3 = 7 videos print.
+    · Lengths: 14 + 9 + 6 (Rook) + 11 + 5 + 4 + 3 = 52 min of video, 2 × 24 = 48 min of
+      episodes → the extent line states 1 h 40.
+
+  WHY THE EXTENT LINE READS 7 VIDEOS, NOT 4. The brief's specimen line was
+  "To watch · 4 videos · 2 episodes · 1 h 40". With this material, a hero plus a 2×3 grid is
+  seven cells, and the cap leaves exactly seven videos after one goes to More — so a page
+  that printed four would print three empty cells (§15 rule 14(d): "An empty cell is a
+  defect"). The extent states what prints (§8, "furniture tells the truth"). One value in
+  `.dcount` flips it if the owner wants the smaller front.
+
+  CONTRAST. The owner said gold text on cream is hard to read, so THIS FILE SETS NO TEXT IN
+  GOLD. Against the paper #f2eee4, measured by WCAG 2.1: ink #1b221f 13.99:1, the sat labels
+  #3b463f 8.49:1, the smallest meta #4d564f 6.57:1, the length badge 12.46:1 at worst. Gold
+  #9c7538 is 3.61:1 — large text only — so it draws RULES AND MARKS ONLY. The table is
+  written to harness-local/review/shots/watching/contrast.txt.
+
+  House style, unchanged: magazine.html / mixed.html / type-cover.html — the page kit's tokens,
+  the static cuts in fonts.css, A4 at 794 × 1123, drawn placeholders for stills and cover art.
+  A type face set at 11.5 px is the floor; nothing a reader reads is smaller.
+  Every name, title, number and line of copy below is FICTIONAL.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{--ink-2:#3b463f;--ink-3:#4d564f;--chrome:#1a1e1b;--stage:#cbc6ba}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar span{max-width:1180px}
+
+  /* ---------- the sheet: one group per question, one item per option ---------- */
+  .grp{padding:34px 22px 10px}
+  .grp-h{margin:0 auto 6px;max-width:1652px;font:600 26px/1.1 var(--display);color:#1b221f}
+  .grp-h em{font:400 14px/1 var(--text);font-style:normal;color:#3b463f;letter-spacing:0;margin-left:12px}
+  .grp-n{margin:0 auto 22px;max-width:1652px;font:400 14px/1.5 var(--text);color:#2f322c;max-width:1180px}
+  .row{display:flex;flex-wrap:wrap;gap:40px 30px;align-items:flex-start;justify-content:center;padding:0 0 54px}
+  .item{display:flex;flex-direction:column;gap:10px;max-width:794px}
+  .cap{margin:0;max-width:640px;font:400 13.5px/1.42 var(--text);color:#2f322c}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px;color:#1b221f}
+  .cap i{font-style:italic;color:#3b463f}
+
+  /* ---------- the page: 794 × 1123, the page kit's frame ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+
+  /* ---------- type ---------- */
+  .name{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .h1{font:600 50px/.99 var(--display);letter-spacing:-.012em;margin:0}
+  .h2{font:600 26px/1.1 var(--display);margin:0}
+  .h3{font:600 20px/1.16 var(--display);margin:0}
+  .label{font:600 11.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--ink-2)}
+  .label--q{color:var(--ink-3)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:var(--ink-2)}
+  .standfirst{font:400 21px/1.34 var(--italic);margin:0;max-width:26em;color:var(--ink)}
+  .num{font-variant-numeric:lining-nums}
+
+  /* ---------- pictures: drawn placeholders, never a photograph ---------- */
+  .art{position:relative;overflow:hidden;flex:0 0 auto;
+    background-image:
+      radial-gradient(120% 90% at 18% 12%, color-mix(in srgb, var(--c3) 78%, transparent) 0%, transparent 62%),
+      linear-gradient(152deg, var(--c1) 0%, var(--c2) 54%, var(--c3) 100%);
+    outline:1px solid color-mix(in srgb, var(--ink) 24%, transparent);outline-offset:-1px}
+  .art::before{content:attr(data-mono);position:absolute;inset:0;display:grid;place-items:center;
+    font:600 30px/1 var(--display);letter-spacing:.16em;color:rgba(22,27,25,.62);
+    text-shadow:0 1px 0 rgba(255,255,255,.26);text-indent:.16em}
+  .art--still .mono{color:rgba(255,255,255,.80);text-shadow:0 1px 4px rgba(0,0,0,.45)}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.10) 0 1px,transparent 1px 3px)}
+  /* the still: the house's three-band frame, so a still never pretends to be a photograph */
+  .art--still::before{display:none}
+  .art--still{background-image:
+      linear-gradient(90deg, color-mix(in srgb,var(--c1) 92%,transparent) 0 18%, color-mix(in srgb,var(--c2) 92%,transparent) 18% 63%, color-mix(in srgb,var(--c3) 92%,transparent) 63% 100%),
+      linear-gradient(0deg, color-mix(in srgb,var(--c1) 88%,transparent) 0 20%, transparent 20%)}
+  .mono{position:absolute;left:12px;top:10px;z-index:2;font:600 15px/1 var(--display);letter-spacing:.14em;color:rgba(255,255,255,.80)}
+  .len{position:absolute;right:0;bottom:0;z-index:2;display:flex;align-items:center;gap:6px;
+    background:rgba(14,18,16,.86);color:#f2ede0;padding:4px 8px;font:600 11.5px/1 var(--display);letter-spacing:.03em}
+  .len i{width:0;height:0;border-left:7px solid #f2ede0;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;display:block}
+
+  /* ================================================================ 1 · CONTENTS */
+  .chead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:2px solid var(--accent);flex:none}
+  .chead .h2{margin:0}
+  .chead .cm{font:400 13px/1 var(--text);color:var(--ink-2);margin:0;white-space:nowrap}
+
+  .cont{list-style:none;margin:0;padding:0}
+  .crow{display:grid;grid-template-columns:32px minmax(0,1fr) 46px;grid-template-rows:auto auto auto;
+    gap:2px 0;padding:15px 0 16px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .crow .cn{grid-row:1 / span 3;grid-column:1;font:600 14px/1 var(--display);color:var(--ink-2);font-variant-numeric:lining-nums}
+  .crow .ct{grid-row:1;grid-column:2;font:600 26px/1.06 var(--display);margin:0}
+  .crow .cp{grid-row:1;grid-column:3;font:600 15px/1 var(--display);text-align:right;color:var(--ink-2);font-variant-numeric:lining-nums}
+  .crow .cm{grid-row:2;grid-column:2;font:400 12.5px/1.4 var(--text);color:var(--ink-3);margin:4px 0 0}
+  .crow .cd{grid-row:3;grid-column:2;font:400 13.5px/1.42 var(--text);color:var(--ink-2);margin:2px 0 0}
+  .quiet{margin:14px 0 0;font:400 13.5px/1.42 var(--text);color:var(--ink-2)}
+  .cnote{margin:10px 0 0;font:400 12px/1.4 var(--text);color:var(--ink-3);max-width:44em}
+  .bfoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--hair)}
+  .bfoot .quiet{margin-top:0}
+
+  /* A · a row of portrait cards across the foot */
+  .stripA{margin-top:auto;padding-top:11px;border-top:2px solid var(--accent)}
+  .strip-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:11px}
+  .strip-head .sh{font:600 19px/1 var(--display);margin:0}
+  .strip-head .shm{font:400 12px/1 var(--text);color:var(--ink-3);white-space:nowrap}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .ycard{display:flex;flex-direction:column;min-width:0}
+  .ycard .art{width:100%;aspect-ratio:3/4}
+  .ycard .art::before{font-size:26px}
+  .ycard h4{font:600 18px/1.1 var(--display);margin:9px 0 0}
+  .ycard .em{font:400 11.5px/1.38 var(--text);color:var(--ink-3);margin:4px 0 0}
+  .ycard .el{font:600 11.5px/1 var(--display);color:var(--ink-2);margin:6px 0 0;letter-spacing:.06em}
+
+  /* B · a narrow column beside the contents list */
+  .body--b{display:grid;grid-template-columns:minmax(0,1fr) 200px;column-gap:26px;align-items:start}
+  .bmain{display:flex;flex-direction:column;height:963px;min-width:0}
+  .bmain .crow{grid-template-columns:26px minmax(0,1fr) 38px}
+  .bmain .crow .ct{font-size:23px}
+  .bmain .cont .crow{padding:13px 0 14px}
+  .brail{display:flex;flex-direction:column;min-width:0;border-top:2px solid var(--accent);padding-top:11px}
+  .brail .strip-head{margin-bottom:13px}
+  .bcell{display:flex;flex-direction:column;padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid var(--hair)}
+  .bcell .art{width:100%;height:189px}
+  .bcell .art::before{font-size:24px}
+  .bcell h4{font:600 16px/1.1 var(--display);margin:8px 0 0}
+  .bcell .em{font:400 11.5px/1.35 var(--text);color:var(--ink-3);margin:4px 0 0}
+  .bcell .el{font:600 11px/1 var(--display);color:var(--ink-2);margin:5px 0 0;letter-spacing:.06em}
+  .brail .rfoot{margin:0;font:400 12px/1.4 var(--text);color:var(--ink-3)}
+
+  /* C · one dominant plate over the foot rule, two rows beside it */
+  .stripC{flex:none;margin-top:auto;display:grid;grid-template-columns:216px minmax(0,1fr);column-gap:26px;
+    border-top:2px solid var(--accent);padding-top:10px;align-items:start}
+  .cplate{margin-top:-56px}
+  .cplate .art{width:216px;height:344px;box-shadow:0 12px 26px -18px rgba(0,0,0,.55)}
+  .cplate .art::before{font-size:34px}
+  .cpin{display:flex;align-items:baseline;gap:9px;margin:9px 0 0}
+  .cpin h4{font:600 20px/1.08 var(--display);margin:0;flex:0 0 auto}
+  .cpin .ep{font:600 11.5px/1 var(--display);color:var(--ink-3);letter-spacing:.06em;white-space:nowrap}
+  .cplate .em{font:400 11.5px/1.4 var(--text);color:var(--ink-2);margin:5px 0 0}
+  .cplate .el{font:600 11.5px/1 var(--display);color:var(--ink-2);margin:6px 0 0;letter-spacing:.04em}
+  .cright{display:flex;flex-direction:column;min-width:0}
+  .cright .strip-head{margin-bottom:12px}
+  .crows{display:flex;flex-direction:column;padding-top:0}
+  .crow2{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;
+    padding:0 0 13px;margin-bottom:13px;border-bottom:1px solid var(--hair)}
+  .crow2 .art{width:64px;height:104px}
+  .crow2 .art::before{font-size:13px;letter-spacing:.1em}
+  .crow2 h4{font:600 16px/1.12 var(--display);margin:0}
+  .crow2 .em{font:400 11.5px/1.38 var(--text);color:var(--ink-3);margin:3px 0 0}
+  .crow2 .el{font:600 11px/1 var(--display);color:var(--ink-2);margin:4px 0 0;letter-spacing:.06em}
+  .cnext{display:flex;justify-content:space-between;gap:12px;padding-top:2px;font:400 12px/1.4 var(--text);color:var(--ink-3)}
+
+  /* ================================================================ 1b · THE INSIDE PLATE */
+  .cover{display:flex;flex-direction:column;height:100%;min-height:0}
+  .cover>*{flex:0 0 auto}
+  .field{flex:1 1 auto;min-height:0}
+  .dateline{display:flex;justify-content:space-between;gap:16px;margin-top:14px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+  .lead-head{display:flex;flex-direction:column;gap:11px}
+  .inside{display:flex;gap:16px;align-items:center;padding-top:12px;border-top:2px solid var(--accent)}
+  .inside .art{width:170px;aspect-ratio:3/4}
+  .inside .art::before{font-size:24px}
+  .inside-tx{display:flex;flex-direction:column;min-width:0;padding-top:2px}
+  .inside-tx .it{font:600 22px/1.1 var(--display);margin:8px 0 0}
+  .inside-tx .im{font:400 13px/1.42 var(--text);margin:7px 0 0;color:var(--ink-2)}
+  .inside-tx .ip{font:600 11.5px/1 var(--display);margin:9px 0 0;letter-spacing:.08em;color:var(--ink-2)}
+  .lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .lines li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:11px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .lines .a{font:600 12.5px/1 var(--display);color:var(--ink-3);font-variant-numeric:lining-nums;text-align:right}
+  .lines .b{font:600 17.5px/1.16 var(--display)}
+  .lines .c{font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+
+  /* ================================================================ 2 · THE WATCH FRONT */
+  .dhead{flex:none;padding-top:8px;border-top:3px solid var(--accent)}
+  .dhrow{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+  .dhrow .dcount{font:400 12.5px/1 var(--text);color:var(--ink-2);white-space:nowrap}
+  .dname{font:600 48px/1 var(--display);letter-spacing:-.014em;margin:6px 0 0}
+  .dline{margin:4px 0 0;font:400 13px/1.35 var(--text);color:var(--ink-2);max-width:44em}
+
+  .hero{flex:none;margin-top:11px}
+  /* the marquee still is cropped to 2:1: at 16:9 the front needs 1,070 px of a 963 px box */
+  .hero .art{width:100%;aspect-ratio:2/1}
+  .hero .art .mono{font-size:20px}
+  .hero h2{font:600 29px/1.06 var(--display);margin:7px 0 0;letter-spacing:-.008em}
+  .hmeta{display:flex;align-items:baseline;gap:8px;margin:5px 0 0;font:400 13px/1.3 var(--text);color:var(--ink-3)}
+  .hmeta b{font:600 15.5px/1 var(--display);color:var(--ink)}
+  .hmeta .dot{color:var(--ink-3)}
+
+  .wgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px 22px;margin-top:12px;flex:none}
+  .wcell{display:flex;flex-direction:column;min-width:0}
+  .wcell .art{width:100%;aspect-ratio:16/9}
+  .wcell .mono{font-size:12px;left:8px;top:7px}
+  .wcell h3{font:600 16.5px/1.14 var(--display);margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* the byline sits at the cell's foot, so a one-line title cannot ragged the row (§15 rule 14b) */
+  .wcell .cm{font:400 11.5px/1.3 var(--text);color:var(--ink-3);margin:auto 0 0;padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wcell .cm b{font:600 12px/1 var(--display);color:var(--ink)}
+
+  .eps{flex:none;margin-top:auto;padding-top:6px;border-top:2px solid var(--accent)}
+  .eps-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:6px}
+  .eps-head .eh{font:600 16px/1 var(--display);margin:0}
+  .eps-head .ec{font:400 12px/1 var(--text);color:var(--ink-3);white-space:nowrap}
+  .epgrid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .ep{display:grid;grid-template-columns:42px minmax(0,1fr);gap:11px;align-items:start}
+  .ep .art{width:42px;height:56px}
+  .ep .art::before{font-size:12px;letter-spacing:.08em}
+  .ep h3{font:600 15px/1.12 var(--display);margin:0}
+  .ep .em{font:400 11.5px/1.38 var(--text);color:var(--ink-3);margin:3px 0 0}
+  .ep .el{font:600 11px/1 var(--display);color:var(--ink-2);margin:5px 0 0;letter-spacing:.06em}
+
+  /* B · grouped by creator: a channel strip each */
+  .chans{display:flex;flex-direction:column;margin-top:12px;flex:0 0 auto}
+  .chan{display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:18px;
+    padding:11px 0 12px;border-bottom:1px solid var(--rule);align-items:start}
+  .cgut{min-width:0;padding-top:1px}
+  .cname{font:600 17.5px/1.16 var(--display);margin:0}
+  .cwhen{font:400 11.5px/1.35 var(--text);color:var(--ink-3);margin:5px 0 0}
+  .cmore{font:600 11px/1.3 var(--display);color:var(--ink-2);margin:6px 0 0;letter-spacing:.05em}
+  .cstrip{display:flex;gap:12px;min-width:0}
+  .vcell{display:flex;flex-direction:column;min-width:0;flex:0 0 151px}
+  .vcell .art{width:151px;aspect-ratio:16/9}
+  .vcell h4{font:600 14.5px/1.16 var(--display);margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .vcell .vm{font:400 11px/1.3 var(--text);color:var(--ink-3);margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* a channel with one video: the still takes the band's slack, so the row is not ragged */
+  .vcell--solo{flex:1 1 auto;flex-direction:row;gap:13px;align-items:flex-start}
+  .vcell--solo .art{width:214px;height:120px;flex:0 0 214px}
+  .vcell--solo .solo-tx{display:flex;flex-direction:column;min-width:0}
+  .vcell--solo h4{font-size:17px;margin:2px 0 0}
+  .vcell--solo .vm{margin-top:6px;white-space:normal}
+
+  /* ---------- the phone frame (532 × 1151, the r11 baseline's own size) ---------- */
+  .phone{position:relative;width:532px;height:1151px;flex:none;background:var(--paper);border:11px solid #0c0e0d;border-radius:30px;overflow:hidden;color:var(--ink)}
+  .pbody{position:absolute;inset:0;padding:38px 20px 26px;display:flex;flex-direction:column;min-height:0}
+  .pbody .dhrow .dcount{font-size:11.5px}
+  .pbody .dname{font-size:32px;margin-top:5px}
+  .pbody .dline{font-size:12.5px;margin-top:4px}
+  .pbody .hero{margin-top:11px}
+  .pbody .hero h2{font-size:19px;line-height:1.1;margin-top:7px}
+  .pbody .hmeta{font-size:11.5px;margin-top:4px}
+  .pbody .hmeta b{font-size:13px}
+  .pbody .wgrid{grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:11px}
+  .pbody .wcell h3{font-size:13.5px;line-height:1.16;margin-top:5px}
+  .pbody .wcell .cm{font-size:10.5px;margin-top:3px}
+  .pbody .wcell .cm b{font-size:11px}
+  .pbody .wcell .mono{font-size:10px;left:6px;top:5px}
+  .pbody .len{font-size:10.5px;padding:3px 6px}
+  .pbody .eps{margin-top:11px;padding-top:6px}
+  .pbody .eps-head{margin-bottom:4px}
+  .pbody .ep{grid-template-columns:42px minmax(0,1fr);gap:9px}
+  .pbody .ep .art{width:42px;height:52px}
+  .pbody .ep h3{font-size:14px}
+  .pbody .ep .em{font-size:10.5px}
+  .pbody .ep .el{font-size:10px}
+  .pfoot{margin-top:auto;display:flex;justify-content:space-between;font:600 9.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+
+  .note{max-width:1652px;margin:0 auto 30px;padding:14px 18px;background:#f7f4ec;border-left:3px solid var(--accent);font:400 13.5px/1.5 var(--text);color:#2f322c}
+  .note b{font:600 13px/1 var(--display);letter-spacing:.06em}
+  .note code{font:400 12.5px/1 var(--text);background:#e8e3d6;padding:1px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="bar"><b>The Daily Tea</b><span>Your shows on the contents spread, and the watch front — five A4 pages and one phone page for one fictional day, Monday 24 November 2026, sixty minutes for Dhruv. Drawn placeholders; no text in gold, because the owner finds gold on cream hard to read. A4 at 794 × 1123.</span></div>
+
+<!-- =================================================================== 1 · YOUR SHOWS -->
+<section class="grp" id="g-strip">
+  <h2 class="grp-h">1 · Your shows on the contents spread <em>three grammars, the same three episodes</em></h2>
+  <p class="grp-n">
+    Three episodes the reader is caught up on: <b>Nightjar</b> Ep 7 (you've seen 6, aired Sat 09:00, 24 min),
+    <b>The Salt Line</b> Ep 3 (seen 2, aired Fri 18:30, 24 min) and <b>Harbourlight</b> Ep 12 (seen 11, aired Thu 20:00, 24 min).
+    The strongest is Nightjar: it aired last, and it is the only one of the three whose next episode is already announced.
+    Every option prints the same contents above it, so the owner compares where the strip sits, not what it holds.
+  </p>
+
+  <div class="row">
+
+    <!-- ---------------------------------------------------------- A · cards at the foot -->
+    <div class="item">
+      <section class="page" id="pg-strip-a">
+        <div class="body">
+          <div class="chead"><h2 class="h2">In this edition</h2><p class="cm">4 desks · 59 min to read</p></div>
+          <ul class="cont">
+            <li class="crow"><span class="cn">1</span><h3 class="ct">News</h3><span class="cp">3</span>
+              <p class="cm">Briefing · 6 briefs · 21 min</p>
+              <p class="cd">Six briefs, and the day's one lead from the coast.</p></li>
+            <li class="crow"><span class="cn">2</span><h3 class="ct">Watching</h3><span class="cp">5</span>
+              <p class="cm">Screening room · 7 videos · 2 episodes · 1 h 40</p>
+              <p class="cd">A hero and six more, from five channels.</p></li>
+            <li class="crow"><span class="cn">3</span><h3 class="ct">Long reads</h3><span class="cp">7</span>
+              <p class="cm">Feature · 2 features · 38 min</p>
+              <p class="cd">The repair shop, and a town's fifty-year argument.</p></li>
+            <li class="crow"><span class="cn">4</span><h3 class="ct">More</h3><span class="cp">9</span>
+              <p class="cm">Digest · 31 items · no minutes</p>
+              <p class="cd">Everything the edition held and did not print.</p></li>
+          </ul>
+          <p class="quiet">Local and Listening are quiet today.</p>
+          <p class="cnote">Desks print in the order you set, every day. Room changes the pages a desk takes, never its place.</p>
+
+          <div class="stripA">
+            <div class="strip-head"><h3 class="sh">Your shows</h3><span class="shm">3 caught up</span></div>
+            <div class="cards">
+              <article class="ycard">
+                <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+                <h4>Nightjar</h4>
+                <p class="em">Episode 7 · you've seen 6<br>aired Sat 09:00</p>
+                <p class="el">24 min</p>
+              </article>
+              <article class="ycard">
+                <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+                <h4>The Salt Line</h4>
+                <p class="em">Episode 3 · you've seen 2<br>aired Fri 18:30</p>
+                <p class="el">24 min</p>
+              </article>
+              <article class="ycard">
+                <div class="art" style="--c1:#3f3a55;--c2:#6a6689;--c3:#a8a3b8" data-mono="HL"></div>
+                <h4>Harbourlight</h4>
+                <p class="em">Episode 12 · you've seen 11<br>aired Thu 20:00</p>
+                <p class="el">24 min</p>
+              </article>
+            </div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea · 2</span><span>Weekend</span></div>
+      </section>
+      <p class="cap"><b>A</b>Says: your shows are furniture of the paper — one look at the foot and you know what is waiting.
+        Fails: three equal cards are the cast of equals §15 rule 3 forbids, so nothing tells you Nightjar is the one that
+        just aired, and the strip lands under the fold of attention, after the contents has already stated the day.</p>
+    </div>
+
+    <!-- ---------------------------------------------------------- B · a column beside the list -->
+    <div class="item">
+      <section class="page" id="pg-strip-b">
+        <div class="body body--b">
+          <div class="bmain">
+            <div class="chead"><h2 class="h2">In this edition</h2><p class="cm">4 desks · 59 min</p></div>
+            <ul class="cont">
+              <li class="crow"><span class="cn">1</span><h3 class="ct">News</h3><span class="cp">3</span>
+                <p class="cm">Briefing · 6 briefs · 21 min</p>
+                <p class="cd">Six briefs, and the day's one lead.</p></li>
+              <li class="crow"><span class="cn">2</span><h3 class="ct">Watching</h3><span class="cp">5</span>
+                <p class="cm">Screening room · 1 h 40</p>
+                <p class="cd">A hero and six more, from five channels.</p></li>
+              <li class="crow"><span class="cn">3</span><h3 class="ct">Long reads</h3><span class="cp">7</span>
+                <p class="cm">Feature · 2 features · 38 min</p>
+                <p class="cd">The repair shop, and a town's argument.</p></li>
+              <li class="crow"><span class="cn">4</span><h3 class="ct">More</h3><span class="cp">9</span>
+                <p class="cm">Digest · 31 items</p>
+                <p class="cd">What the edition held and did not print.</p></li>
+            </ul>
+            <div class="bfoot">
+              <p class="quiet">Local and Listening are quiet today.</p>
+              <p class="cnote">Desks print in the order you set, every day. Room changes the pages a desk takes, never its place.</p>
+            </div>
+          </div>
+
+          <aside class="brail">
+            <div class="strip-head"><h3 class="sh">Your shows</h3><span class="shm">3</span></div>
+            <article class="bcell">
+              <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+              <h4>Nightjar</h4>
+              <p class="em">Episode 7 · you've seen 6 · aired Sat 09:00</p>
+              <p class="el">24 min</p>
+            </article>
+            <article class="bcell">
+              <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+              <h4>The Salt Line</h4>
+              <p class="em">Episode 3 · you've seen 2 · aired Fri 18:30</p>
+              <p class="el">24 min</p>
+            </article>
+            <article class="bcell">
+              <div class="art" style="--c1:#3f3a55;--c2:#6a6689;--c3:#a8a3b8" data-mono="HL"></div>
+              <h4>Harbourlight</h4>
+              <p class="em">Episode 12 · you've seen 11 · aired Thu 20:00</p>
+              <p class="el">24 min</p>
+            </article>
+            <p class="rfoot">Covers are the shows' own art. Nothing else airs before Thursday.</p>
+          </aside>
+        </div>
+        <div class="folio"><span>The Daily Tea · 2</span><span>Weekend</span></div>
+      </section>
+      <p class="cap"><b>B</b>Says: the shows are a rail you read in the same sweep as the day, and the cover art is large
+        enough to recognise a show by its shape.
+        Fails: 200 px is all the page can give the art, and it costs the contents list a third of its measure — the
+        list ends 454 px above the foot, and that band is the option's real price.</p>
+    </div>
+
+    <!-- ---------------------------------------------------------- C · one dominant plate -->
+    <div class="item">
+      <section class="page" id="pg-strip-c">
+        <div class="body">
+          <div class="chead"><h2 class="h2">In this edition</h2><p class="cm">4 desks · 59 min to read</p></div>
+          <ul class="cont">
+            <li class="crow"><span class="cn">1</span><h3 class="ct">News</h3><span class="cp">3</span>
+              <p class="cm">Briefing · 6 briefs · 21 min</p>
+              <p class="cd">Six briefs, and the day's one lead from the coast.</p></li>
+            <li class="crow"><span class="cn">2</span><h3 class="ct">Watching</h3><span class="cp">5</span>
+              <p class="cm">Screening room · 7 videos · 2 episodes · 1 h 40</p>
+              <p class="cd">A hero and six more, from five channels.</p></li>
+            <li class="crow"><span class="cn">3</span><h3 class="ct">Long reads</h3><span class="cp">7</span>
+              <p class="cm">Feature · 2 features · 38 min</p>
+              <p class="cd">The repair shop, and a town's fifty-year argument.</p></li>
+            <li class="crow"><span class="cn">4</span><h3 class="ct">More</h3><span class="cp">9</span>
+              <p class="cm">Digest · 31 items · no minutes</p>
+              <p class="cd">Everything the edition held and did not print.</p></li>
+          </ul>
+          <p class="quiet">Local and Listening are quiet today.</p>
+          <p class="cnote">Desks print in the order you set, every day. Room changes the pages a desk takes, never its place.</p>
+
+          <div class="stripC">
+            <article class="cplate">
+              <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+              <div class="cpin"><h4>Nightjar</h4><span class="ep">Episode 7</span></div>
+              <p class="em">You've seen 6 · aired Sat 09:00 · 24 min</p>
+              <p class="el">Next: Episode 8 · Thursday 20:00</p>
+            </article>
+            <div class="cright">
+              <div class="strip-head"><h3 class="sh">Your shows</h3><span class="shm">3 caught up</span></div>
+              <div class="crows">
+                <article class="crow2">
+                  <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+                  <div>
+                    <h4>The Salt Line</h4>
+                    <p class="em">Episode 3 · you've seen 2 · aired Fri 18:30</p>
+                    <p class="el">24 min</p>
+                  </div>
+                </article>
+                <article class="crow2">
+                  <div class="art" style="--c1:#3f3a55;--c2:#6a6689;--c3:#a8a3b8" data-mono="HL"></div>
+                  <div>
+                    <h4>Harbourlight</h4>
+                    <p class="em">Episode 12 · you've seen 11 · aired Thu 20:00</p>
+                    <p class="el">24 min</p>
+                  </div>
+                </article>
+                <p class="cnext"><span>Nothing else on your list airs before Thursday.</span><span>1 item in More</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea · 2</span><span>Weekend</span></div>
+      </section>
+      <p class="cap"><b>C</b>Says: the strongest episode is told apart — its plate breaks the foot rule, so the page stops
+        where the reader's own list begins, and the paper names the one thing it knows he did not watch.
+        Fails: the plate sits over the contents' last row, so the strip needs 52 px of room the page must find elsewhere
+        on a heavier day.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- =================================================================== 1b · THE INSIDE PLATE -->
+<section class="grp" id="g-inside">
+  <h2 class="grp-h">1b · The strongest episode as the cover's Inside plate <em>one page, shared by the three strip options</em></h2>
+  <p class="grp-n">ADR §6b: "The strongest one may be the cover's Inside plate." One A4 cover, so the owner can judge
+    whether a caught-up episode earns the plate that the cover normally gives to the best picture elsewhere in the edition.</p>
+
+  <div class="row">
+    <div class="item">
+      <section class="page" id="pg-inside">
+        <div class="body"><div class="cover">
+          <div>
+            <h1 class="name">The Daily Tea</h1>
+            <div class="dateline"><span class="label">Monday 24 November 2026</span><span class="label">Sixty minutes for Dhruv</span></div>
+          </div>
+
+          <div class="field"></div>
+
+          <div class="lead-head">
+            <p class="label">Lead · Long reads · page 7</p>
+            <h2 class="h1">The last repair shop on the coast</h2>
+            <p class="standfirst">Every radio on this headland was mended at the same bench. The man who mended them
+              is eighty-one, and he has started teaching.</p>
+          </div>
+
+          <div class="field"></div>
+
+          <div class="inside">
+            <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+            <div class="inside-tx">
+              <p class="label">Inside · your shows · Watching, page 5</p>
+              <p class="it">Nightjar, the third night</p>
+              <p class="im">Episode 7 · you've seen 6 · aired Sat 09:00 · 24 min</p>
+              <p class="ip">NEXT: EPISODE 8 · THURSDAY 20:00</p>
+            </div>
+          </div>
+
+          <ul class="lines" style="margin-top:18px">
+            <li><span class="a">3</span><span class="b">Six briefs, and who paid for the harbour wall</span><span class="c">News</span></li>
+            <li><span class="a">5</span><span class="b">The long take that took eleven days</span><span class="c">Watching</span></li>
+            <li><span class="a">7</span><span class="b">A town's fifty-year argument with its own grid</span><span class="c">Long reads</span></li>
+          </ul>
+        </div></div>
+        <div class="folio"><span>The Daily Tea · 1</span><span>Weekend</span></div>
+      </section>
+      <p class="cap"><b>Inside</b>Says: an episode the reader is two nights behind on outranks every photograph in the day,
+        which is the whole claim of "your shows lead with continuity".
+        Fails: the plate gives the cover no picture of the lead story, so a reader who does not follow Nightjar is shown
+        cover art where the day's own picture should be. <i>Page 1 of the three strip pages.</i></p>
+    </div>
+  </div>
+</section>
+
+<!-- =================================================================== 2 · THE WATCH FRONT -->
+<section class="grp" id="g-watch">
+  <h2 class="grp-h">2 · The watch front — a screening room <em>two grammars, plus A on the phone</em></h2>
+  <p class="grp-n">
+    Eight videos from five channels. <b>Rook Cinema holds four</b>, so three print and the fourth goes to More
+    (ADR §6b, "volume is not presence"), and <b>4 + 3 = 7 videos print</b>. Two episodes the reader is caught up on join
+    them. Lengths: 14 + 9 + 6 + 11 + 5 + 4 + 3 = 52 min of video, plus 2 × 24 = 48 min of episodes, so the extent reads
+    <b>1 h 40</b>. Every piece carries a still, the creator's name is prominent, and the length sits on the still
+    (§7, "no other line repeats the length").
+  </p>
+
+  <div class="row">
+
+    <!-- ---------------------------------------------------------- A · hero + 2×3 -->
+    <div class="item">
+      <section class="page" id="pg-watch-a">
+        <div class="body">
+          <div class="dhead">
+            <div class="dhrow"><span class="label">Desk 2 · Screening room</span>
+              <span class="dcount num">7 videos · 2 episodes · 1 h 40</span></div>
+            <h2 class="dname">Watching</h2>
+            <p class="dline">A hero and six more from five channels; one of Rook Cinema's four is in More, p. 9.</p>
+          </div>
+
+          <article class="hero">
+            <div class="art art--still" style="--c1:#332a24;--c2:#6f6053;--c3:#a89684">
+              <span class="mono">RC</span>
+              <span class="len"><i></i>14 min</span>
+            </div>
+            <h2>The long take that took eleven days</h2>
+            <p class="hmeta"><b>Rook Cinema</b><span class="dot">·</span><span>yesterday, 11:20</span></p>
+          </article>
+
+          <div class="wgrid">
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#2f3a3f;--c2:#5e6d73;--c3:#93a2a6"><span class="mono">RC</span><span class="len"><i></i>9 min</span></div>
+              <h3>Why the rain in that film looks wrong</h3>
+              <p class="cm"><b>Rook Cinema</b> · Friday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#46332e;--c2:#7d5f55;--c3:#b09184"><span class="mono">RC</span><span class="len"><i></i>6 min</span></div>
+              <h3>A cutter's notes on the third act</h3>
+              <p class="cm"><b>Rook Cinema</b> · Thursday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#37402f;--c2:#6a7857;--c3:#a3ad8a"><span class="mono">MF</span><span class="len"><i></i>11 min</span></div>
+              <h3>Nine winters in one valley</h3>
+              <p class="cm"><b>Marrow Field</b> · Saturday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#3c2f3f;--c2:#6b5870;--c3:#a691a9"><span class="mono">EC</span><span class="len"><i></i>5 min</span></div>
+              <h3>Ten records that sold nothing</h3>
+              <p class="cm"><b>The Eighty Club</b> · Sunday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#3f3a2c;--c2:#77704f;--c3:#ada78a"><span class="mono">SD</span><span class="len"><i></i>4 min</span></div>
+              <h3>How a chair gets its curve</h3>
+              <p class="cm"><b>Selby &amp; Daughter</b> · Friday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#2c3a3a;--c2:#567070;--c3:#8fa9a6"><span class="mono">HL</span><span class="len"><i></i>3 min</span></div>
+              <h3>A ferry crossing, 04:40</h3>
+              <p class="cm"><b>Harrow Line</b> · Saturday</p>
+            </article>
+          </div>
+
+          <div class="eps">
+            <div class="eps-head"><h3 class="eh">Your shows</h3><span class="ec">2 episodes · 48 min</span></div>
+            <div class="epgrid">
+              <article class="ep">
+                <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+                <div>
+                  <h3>Nightjar</h3>
+                  <p class="em">Episode 7 · you've seen 6 · aired Sat 09:00</p>
+                  <p class="el">24 min</p>
+                </div>
+              </article>
+              <article class="ep">
+                <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+                <div>
+                  <h3>The Salt Line</h3>
+                  <p class="em">Episode 3 · you've seen 2 · aired Fri 18:30</p>
+                  <p class="el">24 min</p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+      </section>
+      <p class="cap"><b>A</b>Says: this is a screening room, not a rail — one still earns the page, the creator's name
+        leads every cell, and three Rook Cinema cells show where four were held.
+        Fails: it only fits by cropping the marquee to 2:1; at the still's own 16:9 the front needs 1,070 px of a
+        963 px box, so one more video costs a second page — and the six print as a rank of equals under the hero.</p>
+    </div>
+
+    <!-- ---------------------------------------------------------- A · the phone -->
+    <div class="item">
+      <section class="phone" id="pg-watch-a-phone">
+        <div class="pbody">
+          <div class="dhead">
+            <div class="dhrow"><span class="label">Desk 2 · Screening room</span>
+              <span class="dcount num">7 videos · 2 episodes · 1 h 40</span></div>
+            <h2 class="dname">Watching</h2>
+          </div>
+
+          <article class="hero">
+            <div class="art art--still" style="--c1:#332a24;--c2:#6f6053;--c3:#a89684">
+              <span class="mono">RC</span><span class="len"><i></i>14 min</span>
+            </div>
+            <h2>The long take that took eleven days</h2>
+            <p class="hmeta"><b>Rook Cinema</b><span class="dot">·</span><span>yesterday, 11:20</span></p>
+          </article>
+
+          <div class="wgrid">
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#2f3a3f;--c2:#5e6d73;--c3:#93a2a6"><span class="mono">RC</span><span class="len"><i></i>9 min</span></div>
+              <h3>Why the rain in that film looks wrong</h3>
+              <p class="cm"><b>Rook Cinema</b> · Friday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#46332e;--c2:#7d5f55;--c3:#b09184"><span class="mono">RC</span><span class="len"><i></i>6 min</span></div>
+              <h3>A cutter's notes on the third act</h3>
+              <p class="cm"><b>Rook Cinema</b> · Thursday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#37402f;--c2:#6a7857;--c3:#a3ad8a"><span class="mono">MF</span><span class="len"><i></i>11 min</span></div>
+              <h3>Nine winters in one valley</h3>
+              <p class="cm"><b>Marrow Field</b> · Saturday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#3c2f3f;--c2:#6b5870;--c3:#a691a9"><span class="mono">EC</span><span class="len"><i></i>5 min</span></div>
+              <h3>Ten records that sold nothing</h3>
+              <p class="cm"><b>The Eighty Club</b> · Sunday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#3f3a2c;--c2:#77704f;--c3:#ada78a"><span class="mono">SD</span><span class="len"><i></i>4 min</span></div>
+              <h3>How a chair gets its curve</h3>
+              <p class="cm"><b>Selby &amp; Daughter</b> · Friday</p>
+            </article>
+            <article class="wcell">
+              <div class="art art--still" style="--c1:#2c3a3a;--c2:#567070;--c3:#8fa9a6"><span class="mono">HL</span><span class="len"><i></i>3 min</span></div>
+              <h3>A ferry crossing, 04:40</h3>
+              <p class="cm"><b>Harrow Line</b> · Saturday</p>
+            </article>
+          </div>
+
+          <div class="eps">
+            <div class="eps-head"><h3 class="eh">Your shows</h3><span class="ec">2 episodes · 48 min</span></div>
+            <div class="epgrid">
+              <article class="ep">
+                <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+                <div><h3>Nightjar</h3><p class="em">Episode 7 · seen 6 · Sat 09:00</p><p class="el">24 min</p></div>
+              </article>
+              <article class="ep">
+                <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+                <div><h3>The Salt Line</h3><p class="em">Episode 3 · seen 2 · Fri 18:30</p><p class="el">24 min</p></div>
+              </article>
+            </div>
+          </div>
+          <div class="pfoot"><span>The Daily Tea · 5</span><span>Watching</span></div>
+        </div>
+      </section>
+      <p class="cap"><b>A · phone</b>Says: the same grammar survives the narrow frame — the hero keeps its still and its
+        rank, and the six fall to two columns without a size change.
+        Fails: the episode meta must be cut to <i>Episode 7 · seen 6 · Sat 09:00</i> to fit, so the phone loses the
+        words "you've seen" and "aired" that make the line mean anything.</p>
+    </div>
+
+    <!-- ---------------------------------------------------------- B · grouped by creator -->
+    <div class="item">
+      <section class="page" id="pg-watch-b">
+        <div class="body">
+          <div class="dhead">
+            <div class="dhrow"><span class="label">Desk 2 · Screening room</span>
+              <span class="dcount num">7 videos · 2 episodes · 1 h 40</span></div>
+            <h2 class="dname">Watching</h2>
+            <p class="dline">Five channels, one strip each, and the two episodes your list is waiting for.</p>
+          </div>
+
+          <div class="chans">
+            <section class="chan">
+              <div class="cgut">
+                <h3 class="cname">Rook Cinema</h3>
+                <p class="cwhen">4 this week · 3 printed</p>
+                <p class="cmore">+1 more in More, p. 9</p>
+              </div>
+              <div class="cstrip">
+                <article class="vcell">
+                  <div class="art art--still" style="--c1:#332a24;--c2:#6f6053;--c3:#a89684"><span class="mono">RC</span><span class="len"><i></i>14 min</span></div>
+                  <h4>The long take that took eleven days</h4>
+                  <p class="vm">yesterday</p>
+                </article>
+                <article class="vcell">
+                  <div class="art art--still" style="--c1:#2f3a3f;--c2:#5e6d73;--c3:#93a2a6"><span class="mono">RC</span><span class="len"><i></i>9 min</span></div>
+                  <h4>Why the rain in that film looks wrong</h4>
+                  <p class="vm">Friday</p>
+                </article>
+                <article class="vcell">
+                  <div class="art art--still" style="--c1:#46332e;--c2:#7d5f55;--c3:#b09184"><span class="mono">RC</span><span class="len"><i></i>6 min</span></div>
+                  <h4>A cutter's notes on the third act</h4>
+                  <p class="vm">Thursday</p>
+                </article>
+              </div>
+            </section>
+
+            <section class="chan">
+              <div class="cgut"><h3 class="cname">Marrow Field</h3><p class="cwhen">1 this week</p></div>
+              <div class="cstrip">
+                <article class="vcell vcell--solo">
+                  <div class="art art--still" style="--c1:#37402f;--c2:#6a7857;--c3:#a3ad8a"><span class="mono">MF</span><span class="len"><i></i>11 min</span></div>
+                  <div class="solo-tx"><h4>Nine winters in one valley</h4><p class="vm">A year of the same field, filmed from the same stone, and what the frost did to it. Saturday.</p></div>
+                </article>
+              </div>
+            </section>
+
+            <section class="chan">
+              <div class="cgut"><h3 class="cname">The Eighty Club</h3><p class="cwhen">1 this week</p></div>
+              <div class="cstrip">
+                <article class="vcell vcell--solo">
+                  <div class="art art--still" style="--c1:#3c2f3f;--c2:#6b5870;--c3:#a691a9"><span class="mono">EC</span><span class="len"><i></i>5 min</span></div>
+                  <div class="solo-tx"><h4>Ten records that sold nothing</h4><p class="vm">Ten pressings nobody bought, and the shops that kept them anyway. Sunday.</p></div>
+                </article>
+              </div>
+            </section>
+
+            <section class="chan">
+              <div class="cgut"><h3 class="cname">Selby &amp; Daughter</h3><p class="cwhen">1 this week</p></div>
+              <div class="cstrip">
+                <article class="vcell vcell--solo">
+                  <div class="art art--still" style="--c1:#3f3a2c;--c2:#77704f;--c3:#ada78a"><span class="mono">SD</span><span class="len"><i></i>4 min</span></div>
+                  <div class="solo-tx"><h4>How a chair gets its curve</h4><p class="vm">One steam box, one jig, and eleven minutes of patience. Friday.</p></div>
+                </article>
+              </div>
+            </section>
+
+            <section class="chan">
+              <div class="cgut"><h3 class="cname">Harrow Line</h3><p class="cwhen">1 this week</p></div>
+              <div class="cstrip">
+                <article class="vcell vcell--solo">
+                  <div class="art art--still" style="--c1:#2c3a3a;--c2:#567070;--c3:#8fa9a6"><span class="mono">HL</span><span class="len"><i></i>3 min</span></div>
+                  <div class="solo-tx"><h4>A ferry crossing, 04:40</h4><p class="vm">Nothing happens for three minutes, and it is the best three minutes here. Saturday.</p></div>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <div class="eps">
+            <div class="eps-head"><h3 class="eh">Your shows</h3><span class="ec">2 episodes · 48 min</span></div>
+            <div class="epgrid">
+              <article class="ep">
+                <div class="art" style="--c1:#2f4257;--c2:#5c7386;--c3:#97a6ac" data-mono="NJ"></div>
+                <div><h3>Nightjar</h3><p class="em">Episode 7 · you've seen 6 · aired Sat 09:00</p><p class="el">24 min</p></div>
+              </article>
+              <article class="ep">
+                <div class="art" style="--c1:#4b5238;--c2:#7d8663;--c3:#c3bd9a" data-mono="SL"></div>
+                <div><h3>The Salt Line</h3><p class="em">Episode 3 · you've seen 2 · aired Fri 18:30</p><p class="el">24 min</p></div>
+              </article>
+            </div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea · 5</span><span>Watching</span></div>
+      </section>
+      <p class="cap"><b>B</b>Says: it names the creators before it names the videos, so the reader sees whose voices are in
+        the paper — and the cap is stated in words, not implied by a short row.
+        Fails: no still on the page outranks another, so §7's hero has no home and the eye enters at the channel
+        gutter; seven videos at 151 px make the watching feel like a channel list with thumbnails attached.</p>
+    </div>
+
+  </div>
+</section>
+
+<div class="note">
+  <b>What to choose.</b> For the strip, <b>C</b>: one dominant plate is the only option that tells the reader which
+  episode just aired, and it uses the spread grammar's own rule 3 instead of contradicting it. For the watch front,
+  <b>A</b>: §7 asks for a hero still, and B cannot draw one. Three things follow for the build — the extent line must
+  count what the front prints (<code>7 videos</code>, not <code>4</code>); the cap must be stated on the page, and both
+  options state it (<code>+1 more in More</code>); and the front fits one page only with a 2:1 crop of the marquee, so
+  the builder must choose the crop or the second page.
+</div>
+
+</body>
+</html>

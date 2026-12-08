@@ -1,0 +1,5 @@
+# A robots file that forbids the stories and allows the rest.
+User-agent: *
+Disallow: /news/
+Allow: /news/about
+Sitemap: https://example.test/sitemap.xml

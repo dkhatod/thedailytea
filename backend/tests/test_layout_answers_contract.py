@@ -274,7 +274,8 @@ def test_decided_by_states_the_composers_own_words_as_a_reason() -> None:
     """
     schema = LayoutOut.model_json_schema()["$defs"]
     codes = {
-        name: schema[model]["properties"]["code"]["const"] for name, model in (
+        name: schema[model]["properties"]["code"]["const"]
+        for name, model in (
             ("reader", "DecidedByLook"),
             ("automatic", "DecidedByAutomatic"),
             ("type_default", "DecidedByTypeDefault"),

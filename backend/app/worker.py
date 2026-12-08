@@ -16,11 +16,12 @@ import os
 import socket
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 from sqlalchemy import text
@@ -34,6 +35,10 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
+from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+
+if TYPE_CHECKING:
+    from app.telemetry import PerformanceRecorder
 
 RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
@@ -129,6 +134,12 @@ class _Job:
     slot: datetime | None
     # Set on an `ingest` job made by "Fetch now": fetch only this source.
     source_id: uuid.UUID | None = None
+    first_edition: bool = False
+
+
+def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
+    """Only a first edition waits for a fetch: its pool is empty and the reader just chose."""
+    return trigger == "manual" and first_edition
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -154,6 +165,7 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         trigger=trigger,
         slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
         source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
+        first_edition=data.get("first_edition") is True,
     )
 
 
@@ -168,6 +180,7 @@ async def work_tick(
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     """One worker pass: reap stale jobs, schedule due papers, then run one
     claimable job for every user that has one.
@@ -264,6 +277,7 @@ async def work_tick(
                     claim.attempt,
                     render,
                     provider_apps,
+                    telemetry=telemetry,
                 )
             else:
                 await _run_compose(
@@ -280,6 +294,7 @@ async def work_tick(
                     claim.attempt,
                     render,
                     provider_apps,
+                    telemetry=telemetry,
                 )
             await session.commit()
 
@@ -294,8 +309,16 @@ async def _refresh(
     secrets_key: str | None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    *,
+    first_edition: bool = False,
+    on_source: Callable[[uuid.UUID, int, str], None] | None = None,
+    on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
 ) -> None:
-    from app.services.refresh import refresh_profile_sources
+    from app.services.refresh import (
+        DEFAULT_DEADLINE_S,
+        FIRST_EDITION_DEADLINE_S,
+        refresh_profile_sources,
+    )
 
     if plugins is None:
         return
@@ -306,10 +329,17 @@ async def _refresh(
             profile_id=profile_id,
             plugins=plugins,
             http=client,
+            deadline_s=FIRST_EDITION_DEADLINE_S if first_edition else DEFAULT_DEADLINE_S,
+            # A first edition waits for every source, so it must state no grace period: the
+            # grace ends the wait just after the FASTEST source lands, which is what printed a
+            # one-story paper with an empty frame on a fresh account (2026-12-02).
+            settle_after_s=None,
             fresh_since=fresh_since,
             secrets_key=secrets_key,
             render=render.render if render else None,
             provider_apps=provider_apps,
+            on_source=on_source,
+            on_stage=on_stage,
         )
 
 
@@ -360,6 +390,7 @@ async def _run_ingest(
     attempt: int,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     from app.services.jobs import finish_job
 
@@ -387,6 +418,19 @@ async def _run_ingest(
             render,
             provider_apps,
         )
+    # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
+    # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
+    # raises for one picture, so this cannot fail the ingest.
+    if job.trigger == "schedule":
+        stage = time.monotonic()
+        await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
+        if telemetry is not None:
+            try:
+                telemetry.span(
+                    str(job.id), "pictures", round((time.monotonic() - stage) * 1000), "ok"
+                )
+            except Exception:  # telemetry must never affect the edition
+                logger.warning("performance recording failed")
     finished = await finish_job(
         session,
         job.id,
@@ -414,20 +458,47 @@ async def _run_compose(
     attempt: int,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    *,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
-    from app.composition.errors import EditionPageLimitError
     from app.services.compose import ComposeService
+    from app.services.job_failures import failure_code, failure_result
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
 
     started = time.monotonic()
-    stage = "refresh" if job.trigger == "manual" else "compose"
+    # A first edition is the one case where the compose must wait for the sources: the reader has
+    # just chosen them and there is nothing in the pool yet. Every other manual compose prints the
+    # pool as it stands — the scheduler's ingest job has already fetched at slot - lead, and the
+    # reader may fetch one source at a time from its own screen. Refreshing here re-fetched every
+    # source and cancelled it at the deadline, 20 s on every compose (measured 2026-12-02).
+    refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
+    stage = "refresh" if refreshing else "compose"
+    stage_started = started
+
+    def record(name: str, since: float, outcome: str) -> None:
+        if telemetry is not None:
+            try:
+                telemetry.span(str(job.id), name, round((time.monotonic() - since) * 1000), outcome)
+            except Exception as exc:  # Telemetry must never affect the edition.
+                logger.warning("performance recording failed: %s", type(exc).__name__)
+
+    def record_source(source_id: uuid.UUID, duration_ms: int, outcome: str) -> None:
+        if telemetry is not None:
+            telemetry.span(str(job.id), "source", duration_ms, outcome, source_id=str(source_id))
+
+    def record_source_stage(
+        source_id: uuid.UUID, stage: str, duration_ms: int, outcome: str
+    ) -> None:
+        if telemetry is not None:
+            telemetry.span(str(job.id), stage, duration_ms, outcome, source_id=str(source_id))
+
     logger.info(
         "compose job started",
         extra={"job_id": job.id, "job_kind": job.kind, "stage": stage, "outcome": "started"},
     )
     try:
-        if job.trigger == "manual":
+        if refreshing:
             await _refresh(
                 session_factory,
                 user_id,
@@ -438,10 +509,26 @@ async def _run_compose(
                 secrets_key,
                 render,
                 provider_apps,
+                first_edition=job.first_edition,
+                on_source=record_source if telemetry is not None else None,
+                on_stage=record_source_stage if telemetry is not None else None,
             )
+            record("refresh", stage_started, "ok")
+        if job.first_edition:
+            stage = "pictures"
+            stage_started = time.monotonic()
+            # A first edition is the one compose on the reader's path with an empty pool, so it
+            # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
+            # warm from the background pass that ran a lead before it (ADR-0127).
+            await pay_owed_for_paper(session, user_id=user_id, http=http)
+            record("pictures", stage_started, "ok")
         stage = "compose"
+        stage_started = time.monotonic()
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
+        record("compose", stage_started, "ok")
+        stage = "persist"
+        stage_started = time.monotonic()
         await session.commit()
         finished = await finish_job(
             session,
@@ -454,8 +541,12 @@ async def _run_compose(
             result={"edition_id": str(edition_id)},
         )
         if not finished:
+            record("persist", stage_started, "failed")
+            record("job", started, "failed")
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
             return
+        record("persist", stage_started, "ok")
+        record("job", started, "ok")
         logger.info(
             "compose job succeeded",
             extra={
@@ -467,6 +558,8 @@ async def _run_compose(
             },
         )
     except Exception as exc:
+        record(stage, stage_started, "failed")
+        record("job", started, "failed")
         # Do not attach exc_info: other handlers may print raw exception text.
         logger.error(
             "compose job failed",
@@ -488,9 +581,8 @@ async def _run_compose(
             user_id=user_id,
             attempt=attempt,
             now=datetime.now(UTC),
-            error=EditionPageLimitError.code
-            if isinstance(exc, EditionPageLimitError)
-            else "compose_failed",
+            error=failure_code(exc),
+            result=failure_result(exc),
         )
         if not finished:
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
@@ -516,6 +608,7 @@ def work_tick_blocking(
     secrets_key: str | None = None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    telemetry: PerformanceRecorder | None = None,
 ) -> None:
     import asyncio
 
@@ -529,6 +622,7 @@ def work_tick_blocking(
             secrets_key=secrets_key,
             render=render,
             provider_apps=provider_apps,
+            telemetry=telemetry,
         ),
         loop_factory=db.event_loop_factory(),
     )
@@ -545,6 +639,7 @@ def worker_main() -> None:
     from app.worker_cli import main
 
     main()
+
 
 if __name__ == "__main__":
     worker_main()

@@ -20,6 +20,14 @@
       "title": "Videos",
       "description": "How many of the newest videos to read. Without an API key YouTube's feed lists at most 15."
     },
+    "duration_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50,
+      "default": 0,
+      "title": "Read lengths (videos, 0 = off)",
+      "description": "Read the length of the newest N videos from their own watch page. Needs no API key and records where the number came from. Off by default: each page is about 1.4 MB, so the cost is one request per video, every fetch. A video whose length cannot be read prints without one."
+    },
     "api_key": {
       "type": "string",
       "secret": true,

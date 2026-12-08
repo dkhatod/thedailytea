@@ -98,6 +98,8 @@ async def test_a_headline_keeps_the_outlet_and_the_related_coverage(google_news)
     assert spain["url"].startswith("https://news.google.com/rss/articles/")
     assert spain["external_id"].startswith("gnews:")
     assert spain["type"] == "article"
+    # The body is a feed summary, not the publisher's article.
+    assert spain["payload"]["open_at"] == "source"
     news = spain["payload"]["news"]
     assert news["outlet"] == "The New York Times"
     assert news["outlet_url"] == "https://www.nytimes.com"
@@ -208,3 +210,26 @@ def test_manifest_and_schema_agree_with_the_plugin(google_news) -> None:
         "topic-id:short",
     ]:
         assert bool(pattern.match(feed)) == (google_news.feed_url(feed, "US:en") is not None), feed
+
+
+async def test_a_topic_feed_states_its_topic_and_its_newsrooms(google_news) -> None:
+    """The page reads `topics` and `coverage` (ADR-0134 §1.2, §1.4); the plugin must state them."""
+    items = await google_news.fetch(FakeGoogleNews(TOP_STORIES).ctx(), {"feed": "topic:WORLD"})
+    spain = next(i for i in items if "Spain" in i["title"])
+    payload = spain["payload"]
+    assert payload["topics"] == ["world"]
+    news = payload["news"]
+    # The story's own outlet first, then each distinct newsroom that also ran it.
+    assert payload["coverage"]["outlets"][0] == news["outlet"]
+    assert set(payload["coverage"]["outlets"]) == {
+        news["outlet"],
+        *(r["outlet"] for r in news["related"]),
+    }
+
+
+async def test_a_search_states_its_word_and_a_topic_id_states_none(google_news) -> None:
+    """A followed search is a topic the reader named (ADR-0139); an opaque id names nothing."""
+    items = await google_news.fetch(FakeGoogleNews(SEARCH).ctx(), {"feed": "search:climate change"})
+    assert all(i["payload"]["topics"] == ["climate change"] for i in items)
+    items = await google_news.fetch(FakeGoogleNews(TOPIC).ctx(), {"feed": f"topic-id:{TOPIC_ID}"})
+    assert all("topics" not in i["payload"] for i in items)

@@ -8,7 +8,7 @@ import {
 } from './connections';
 import type { Connection, ProviderStatus } from './types';
 
-const configured: ProviderStatus[] = [{ provider: 'spotify', configured: true }];
+const configured: ProviderStatus[] = [{ provider: 'spotify', configured: true, can_manage: false }];
 const account = (over: Partial<Connection> = {}): Connection => ({
 	id: '11111111-1111-4111-8111-111111111111',
 	provider: 'spotify',
@@ -26,7 +26,7 @@ describe('which card the Spotify tile shows', () => {
 	});
 
 	it('says it is not set up when the instance has no Spotify app', () => {
-		expect(cardState('spotify', [{ provider: 'spotify', configured: false }], [])).toEqual({
+		expect(cardState('spotify', [{ provider: 'spotify', configured: false, can_manage: false }], [])).toEqual({
 			kind: 'not_set_up'
 		});
 		expect(cardState('spotify', [], [])).toEqual({ kind: 'not_set_up' });

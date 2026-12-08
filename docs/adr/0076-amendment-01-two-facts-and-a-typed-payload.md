@@ -1,7 +1,12 @@
 # ADR-0076 amendment 01: a selector is not a kind, a choice is not an outcome, and the answer is typed
 
-- **Status:** **proposed** — drafted by an agent from the owner's Q70–Q75
-  (`harness-local/answers.md`); a human merges it with the code.
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
+- **Status:** **accepted by the owner** (2026-11-11). The code has been on the branch since before this session
+  (`backend/app/services/layouts.py` resolves block settings and refuses legacy feed keys; the composer takes look/width/
+  height as derived). `backend/app/composition/` is a gated doc trigger, so acceptance and code land together.
 - **Date:** 2026-11-10
 - **Deciders:** owner (the rules), agent (implementation)
 - **Amends:** ADR-0076's `resolved` table (item 2) and its payload shape. ADR-0076's

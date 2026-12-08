@@ -50,6 +50,7 @@ async def config_schema_for(session: AsyncSession, plugin_id: str) -> dict[str, 
         raise SettingsUnavailableError()
     return schema
 
+
 async def plugin_detail(session: AsyncSession) -> list[dict[str, Any]]:
     """Every loaded plugin, as the catalog route lists it: id, name, version,
     the config schema the setup card renders, and the fetch budget. An empty

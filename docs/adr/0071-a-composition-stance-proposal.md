@@ -1,16 +1,26 @@
 # ADR-0071: a composition stance — a proposal, not a template
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Renumbered.** This ADR was drafted as "0070", which collides with
 > [ADR-0070](0070-a-body-prints-only-when-it-is-whole.md) — accepted: *a body prints only
 > when the paper can prove it is the whole post*. Any earlier reference to "ADR-0070"
 > means **that** decision; this document is **ADR-0071**, the composition stance
 > proposal. Both numbers now exist and mean different things.
 
-**Status:** proposed. **Date:** January 2027. **Owner:** Dhruv.
+> **Amended by [amendment 01](0071-amendment-01-the-ambition-stands-the-prescription-becomes-experiments.md).**
+> The ambition stands — one edition-wide voice, a job for every page, material honesty, frozen decisions, and a real proof
+> loop. **The prescription does not:** gesture budgets, required roles, exact type sizes, the banker's ordering and the
+> critic's negative labels are **candidate techniques and experiments**, not obligations the paper must satisfy. Read the
+> amendment before implementing anything from this document.
+
+**Status:** **accepted by the owner, as amended** (2026-11-11). **Date:** January 2027. **Owner:** Dhruv.
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces
 `app/composition/` (the legacy solver) — not the reader's views, which stay.
 
-**Read the artistic direction first:** [`docs/paper-north-star.md`](../paper-north-star.md)
+**Read the artistic direction first:** [`docs/paper-north-star.md`](../archive/paper-north-star.md)
 records the promise, the six beats of an edition, the experience principles and the
 creative acceptance criteria. This ADR is the *decision*; the north star is the *feel*.
 Where they disagree on a number, the north star's reading floor wins, and anything marked
@@ -146,7 +156,7 @@ No invented caption, deck, statistic, quote or reason. No LLM choosing a layout.
 invented personalisation ("we thought you'd like this because…"). Every strange
 thing on a page has a `{kind, code, params}` reason the reader can open.
 
-**Read this with** [`docs/paper-stance-build.md`](../paper-stance-build.md): the build
+**Read this with** [`docs/paper-stance-build.md`](../archive/paper-stance-build.md): the build
 specification records the six passes, the stance file shape, the banker's catalogue
 and costs, the traps, and the acceptance criteria for the first milestone.
 

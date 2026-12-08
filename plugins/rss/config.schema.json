@@ -18,6 +18,12 @@
       "title": "Full article text",
       "description": "Off: keep a summary only, even for a post with no full content."
     },
+    "fetch_full_story": {
+      "type": "boolean",
+      "default": true,
+      "title": "Fetch the full story",
+      "description": "On: when a feed entry is only a summary of an article it links to, read that article once (respecting the site's robots.txt) so the paper can print it. A paywall or a refusal keeps the summary."
+    },
     "include_images": {
       "type": "boolean",
       "default": true,

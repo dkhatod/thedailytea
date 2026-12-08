@@ -16,6 +16,26 @@
   `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
+- **The static five, with the exact commands.** Each line below is copy-pasteable: they are
+  the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
+  `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes
+  'frontend/scripts/**'` (the excludes are CLI flags because pyrefly 1.3 ignores the
+  `pyproject.toml` key, and untracked scratch probes under `harness-local/` are not the
+  gate); `uv run lint-imports`; and `uv run python scripts/check_sizes.py`. On the way to a
+  fast-forward, `cd backend && uv run python -c "import app.services, app.main"` proves a
+  module's import that ruff and the diff cannot.
+- **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec), because `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), and so does `make verify-fast`; a landing script that calls `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) before it.
+- **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
+  --diff --changed lane/integration` runs only the test files that reach the modules a branch
+  touched (about a minute) and prints `NEW RED` / `FIXED` / `STILL RED` at test-name level
+  against the last full run, with each new red's premise; it exits 1 on a new red. `--diff`
+  without `--changed` asks the same question of the whole suite. A `--changed` run writes a
+  `partial` marker, so it can never become the baseline it is measured against. A run records its
+  `mode`: `fast` leaves out the `-m slow` modules, `--slow` measures them too, and a diff between
+  the two modes warns, because a red one of them never ran is not a red it fixed. A red the
+  per-test alarm took (`conftest.py`'s 300 s limit on a machine another lane was rendering on) is
+  reported in its own `timeout.under_load` column, never as a failed test: no commit fixes a busy
+  machine, so it is unmeasured and the run exits nonzero until the named file is re-run alone.
 - **Where the full Playwright suite runs.** `make verify-full` is the proof, and
   `harness task update --status READY_FOR_REVIEW` refuses without it, so the
   full suite runs on the machine making the change. On CI, pushes and PRs run
@@ -66,11 +86,11 @@
   database makes failures ambiguous: a migration collision or a job claimed by
   another developer's worker looks like a bug in your change. A local database
   removes the question, at no cost beyond running a container.
-- **Release:** two published images (`backend`, used for both `api` and
-  `worker`, and `web`), pushed by CI on tagged releases. A sample `compose.yaml`
-  ships with them. **The bundled Postgres is an optional profile**, so an
-  operator chooses the bundled database or any remote Postgres via
-  `DATABASE_URL`.
+- **Docker self-hosting:** `compose.yaml` builds the backend and web images,
+  runs migrations, and starts Postgres, the API, worker and web app. Follow the
+  [README](../README.md#self-host-with-docker) for the local setup. The app
+  profile currently starts its bundled Postgres even when database URLs name a
+  remote server.
 - **Migrations** run as a one-shot step before `api` and `worker` start. A
   Postgres advisory lock guards them.
 - **Postgres version:** pin the major version in CI and compose. A hosted dev

@@ -46,6 +46,8 @@ COPY backend/ ./backend/
 # First-party plugins. The worker loads them from /app/plugins at boot.
 COPY plugins/ ./plugins/
 COPY scripts/ ./scripts/
+# Fetch pinned picture models and verify their SHA-256 before packaging.
+RUN python scripts/fetch_core_models.py
 COPY alembic.ini ./
 # pyproject.toml declares `readme = "README.md"`, so hatchling fails to build the
 # project without it. Keep this line and the `!README.md` exception in
@@ -78,7 +80,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 # A non-root user (§13 operator hardening). The worker writes no files, so it
 # needs no writable directory beyond /tmp.
-RUN useradd --create-home --uid 10001 dailytea
+RUN useradd --create-home --uid 10001 dailytea \
+    && install -d -m 0700 -o dailytea -g dailytea /var/lib/dailytea/telemetry
 WORKDIR /app
 
 COPY --from=build --chown=dailytea:dailytea /app /app
@@ -94,6 +97,10 @@ RUN apt-get update \
     && /app/.venv/bin/python -m playwright install-deps chromium \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars \
+    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars
+ENV DERIVED_PICTURE_DIR=/var/lib/dailytea/derived-pictures
 
 USER dailytea
 

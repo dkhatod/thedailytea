@@ -1,6 +1,6 @@
 # ADR-0026: Private account profile and local avatars
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-26
 - **Deciders:** Human review pending; implementation scope approved by requester
 - **Related:** TASK-PG0004; ARCHITECTURE.md §5; auth-and-api.md §1

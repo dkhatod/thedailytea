@@ -30,7 +30,7 @@
 	 */
 	import type { DrawnPage } from '../layout/page';
 	import type { Edition, PageBox } from '../layout/types';
-	import PlacedSheet from './PlacedSheet.svelte';
+	import Sheet from './Sheet.svelte';
 
 	interface Props {
 		flight: CoverFlight;
@@ -45,7 +45,8 @@
 		onFollow: (page: string) => void;
 	}
 
-	let { flight, pages, edition, pageSize, grid, narrow, sectionOf, onFollow }: Props = $props();
+	let { flight, pages, edition, pageSize, grid, narrow, sectionOf, onFollow }: Props =
+		$props();
 
 	// The flight state is mutable, so a typeof narrowing on flight.spread[i]
 	// would not hold inside a block body; resolve the pages first.
@@ -55,15 +56,11 @@
 
 {#snippet face(page: DrawnPage, side: 'left' | 'right')}
 	<div class="cover-zoom-face {side}">
-		<PlacedSheet
+		<Sheet
 			{page}
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
-			columns={grid.columns}
-			gutter={grid.gutter_px}
-			rows={grid.rows}
-			rowPx={grid.row_px}
 			x={0}
 			y={0}
 			sectionTitle={sectionOf(page)}

@@ -53,12 +53,6 @@ def test_quote_and_code(rss) -> None:
     ]
 
 
-def test_link_text_kept_url_dropped(rss) -> None:
-    assert rss.html_to_blocks('<p>see <a href="https://t.co/x">this tweet</a></p>') == [
-        {"kind": "paragraph", "text": "see this tweet"}
-    ]
-
-
 def test_entities_decoded(rss) -> None:
     assert rss.html_to_blocks("<p>Tom &amp; Jerry</p>") == [
         {"kind": "paragraph", "text": "Tom & Jerry"}

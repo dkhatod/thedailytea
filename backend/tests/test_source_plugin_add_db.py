@@ -40,6 +40,7 @@ async def catalog(session, plugins: dict[str, LoadedPlugin]):
     await session.commit()
     yield
 
+
 LISTING = """
 <html><body>
 <li data-link="https://allevents.in/blacksburg/first/1" data-eid="1"
@@ -86,9 +87,7 @@ async def _post_with_worker(
     body: dict,
 ) -> httpx.Response:
     """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(
-        api.post("/v1/sources/plugin", json=body)
-    )
+    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
     async with web.client() as http:
         for _ in range(80):
             await work_tick(
@@ -116,7 +115,11 @@ async def test_a_valid_city_is_added_and_fetched(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
     assert r.status_code == 201, r.text
@@ -144,7 +147,11 @@ async def test_an_invalid_city_is_refused_and_not_kept(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {"plugin_id": "all_events", "config": {"city": "Black Burg!"}, "name": "Black Burg!"},
     )
     assert r.status_code == 422, r.text
@@ -167,7 +174,11 @@ async def test_an_unknown_plugin_is_a_404_not_a_settings_error(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {"plugin_id": "no_such_plugin", "config": {}, "name": "Nope"},
     )
     assert r.status_code == 404, r.text
@@ -195,7 +206,11 @@ async def test_a_quiet_day_with_the_today_window_keeps_the_source(
         "Sat, 07 Nov", later.strftime("%a, %d %b")
     )
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(listing),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(listing),
         {
             "plugin_id": "all_events",
             "config": {"city": "blacksburg", "window": "today"},
@@ -224,7 +239,11 @@ async def test_creation_stores_the_schema_defaults_explicitly(
     fallback only serves rows written before this rule."""
     await sign_up(api, users)
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
     assert r.status_code == 201, r.text
@@ -263,7 +282,11 @@ async def test_a_city_the_site_did_not_answer_for_is_kept_to_retry(
 
     render = fake_render(error=RenderError("unreachable", "render timed out"))
     r = await _post_with_worker(
-        api, database, web, plugins, render,
+        api,
+        database,
+        web,
+        plugins,
+        render,
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
     assert r.status_code == 201, r.text
@@ -288,7 +311,11 @@ async def test_a_city_page_the_site_refuses_is_still_refused(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(error=RenderError("not_found", "no such city")),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(error=RenderError("not_found", "no such city")),
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
     assert r.status_code == 422, r.text
@@ -312,7 +339,11 @@ async def test_a_quiet_city_day_is_kept_not_refused(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(html="<html><body>No events.</body></html>"),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(html="<html><body>No events.</body></html>"),
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
     assert r.status_code == 201, r.text
@@ -361,7 +392,11 @@ async def test_verify_false_keeps_the_source_unchecked(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {
             "plugin_id": "all_events",
             "config": {"city": "blacksburg"},
@@ -459,7 +494,11 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     web.bodies["graphql.anilist.co"] = _anilist_answer()
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {"plugin_id": "anilist", "config": {"username": "reader"}, "name": "AniList · reader"},
     )
     assert r.status_code == 201, r.text

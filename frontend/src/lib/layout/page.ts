@@ -69,6 +69,37 @@ const LEGACY_BAND_ROWS = 4;
 /** The row the composer charges for the index line (`INSIDE_ROWS`). */
 export const INSIDE_ROWS = 1;
 
+/** A label character at the index line's tracking, in ems; and the line it sits on (15px at 10px). */
+const LABEL_EM = 1.13;
+const LABEL_LINE = 1.5;
+
+/**
+ * The rows the index line needs, from the entries it prints.
+ *
+ * The composer charges **one** row (`INSIDE_ROWS`, `page_bounds.py`) because the line was designed
+ * for a paper with two or three sections: "Inside · Front Page A1 · Art B3". A paper with nine
+ * sections cannot set nine names in that row, and a grid item with a fixed row span does not grow
+ * — the text wraps and paints over the row below. On `mixed-day` A1 it printed 116px of entries
+ * into an 18.8px row, over the section band and the lead's own headline (2026-11-11 review).
+ *
+ * So the rows are counted from the entries, and the sheet is charged for what it prints. The
+ * count is deliberately generous: a row the line does not use is a row the page did not spend, but
+ * a row it needs and does not own is two texts in one place.
+ */
+export function indexLineRows(
+  entries: readonly { title: string }[],
+  measurePx: number,
+  microPx: number,
+  rowPx: number,
+): number {
+  if (entries.length === 0) return 0;
+  const perLine = Math.max(1, Math.floor(measurePx / (microPx * LABEL_EM)));
+  // "Inside" plus, per entry, its title, its letter and the separator between entries.
+  const characters = 6 + entries.reduce((total, entry) => total + entry.title.length + 5, 0);
+  const lines = Math.max(1, Math.ceil(characters / perLine));
+  return Math.max(1, Math.ceil((lines * microPx * LABEL_LINE) / rowPx));
+}
+
 /** The contract frozen on an edition, or the pre-contract defaults. */
 export function pageContract(edition: Edition): PageContract {
   const frozen = edition.geometry?.contract;
@@ -180,7 +211,31 @@ export function textColumns(span: number, minSpan = 6): number {
 export function textColumnsFor(edition: Edition, span: number): number {
   const frozen = edition.geometry?.contract;
   if (frozen) return textColumns(span, frozen.textColumnsMinSpan);
+  // An intent plan states the body's columns per page (`pages[].grid`) and the adapter copies
+  // that count into the placement's `colSpan`, so the span is the answer. The reader used to fall
+  // through to 1 and draw a two-column page as one wide column: the empty second column the gap
+  // audit found (TASK-DK0317).
+  if (edition.geometry?.pages) return Math.max(1, span);
   return edition.composerVersion === "4" ? textColumns(span) : 1;
+}
+
+/**
+ * The head runs at the size the plan reserved for it (`head_px`), and at the body's own row height
+ * when the plan states none: an invented 38px was the reader deciding what the plan had not.
+ */
+export function headSizeOf(placement: { headPx?: number | null } | undefined, fallbackPx: number): number {
+  return placement?.headPx ?? fallbackPx;
+}
+
+/**
+ * The box one page draws in: its own grid when the plan states one, the edition's otherwise.
+ *
+ * `pageBox(edition)` answers for the edition. A plan sets a grid per page role - a one-column
+ * front, a two-column reading page - so every sheet asks for the page it is drawing, and no
+ * component has to know which page it is (TASK-DK0317).
+ */
+export function pageGrid(edition: Edition, page: string): PageBox {
+  return pageBox(edition, page) ?? FALLBACK_BOX;
 }
 
 /**
@@ -190,6 +245,9 @@ export function textColumnsFor(edition: Edition, span: number): number {
  */
 export type Role = "lead" | "story" | "brief" | "rail" | "panel";
 
+// `titlePx` is retired: every head draws the plan's `head_px` (`DK0338`). The table keeps the
+// leading and the plate's aspect, which the plan does not state yet, and a `titlePx` per role is
+// still read as a *last* resort so an edition composed before `head_px` can draw at all.
 export const ROLES: Record<
   Role,
   { titlePx: number; titleLeading: number; plateAspect: string }
@@ -267,8 +325,6 @@ export function blockStyle(
 
 /** Rows the composer reserves above a panel's first tile for its header. */
 export const PANEL_HEADER_ROWS = CONTRACT.panelHeaderRows;
-/** Rows reserved below a panel's last tile for its footer line. */
-export const PANEL_FOOTER_ROWS = CONTRACT.panelFooterRows;
 
 /** A media panel on a page: one block, drawn as one unit (ADR-0017). */
 export interface PanelGroup {
@@ -339,8 +395,11 @@ export function plateAndCuts(
   /** Only the story's own opening part owns the plate; later parts print cuts. */
   lift = true,
 ): { plate: (BodyBlock & { kind: "image" }) | null; rest: BodyBlock[] } {
-  if (columns < 2 || !lift) return { plate: null, rest: blocks };
-  const index = blocks.findIndex((block) => block.kind === "image");
+  if (!lift) return { plate: null, rest: blocks };
+  // The plan states which picture is the plate (`plate: true`), and a front's lead picture is one
+  // on a grid of a single column. A rule about columns is not a statement about the plan.
+  const stated = blocks.findIndex((block) => block.kind === "image" && block.plate === true);
+  const index = stated >= 0 ? stated : columns < 2 ? -1 : blocks.findIndex((block) => block.kind === "image");
   if (index < 0) return { plate: null, rest: blocks };
   return {
     plate: blocks[index] as BodyBlock & { kind: "image" },
@@ -358,10 +417,17 @@ export function placedPages(edition: Edition): DrawnPage[] {
     if (list) list.push({ item, placement });
     else byPage.set(placement.page, [{ item, placement }]);
   }
+  // A page the plan states is a drawn page, even with no placement on it: the close page carries
+  // counts, the held list and the doors, and none of them is a region. Without this the reader
+  // drew 12 sheets for a 13-page plan and the edition had no ending (TASK-DK0342).
+  for (const label of Object.keys(edition.geometry?.pages ?? {})) {
+    if (!byPage.has(label)) byPage.set(label, []);
+  }
   if (byPage.size === 0) return [];
 
   const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
   const contract = pageContract(edition);
+  const microPx = typePx(edition, 'micro');
   const titles = new Map(
     (edition.layout?.sections ?? []).map((section) => [section.key, section.title]),
   );
@@ -402,27 +468,58 @@ export function placedPages(edition: Edition): DrawnPage[] {
     const headRows = sectionStart
       ? Math.max(0, items[0]?.placement.row ?? 0)
       : 0;
+    // The plan states the rows its nameplate band takes (`masthead_rows`: 8 on a front, 0 on a
+    // reading page). A legacy edition states none and keeps the frozen contract's 6. Taking the
+    // minimum with that constant drew 6 rows of the 8 the composer charged and lost 45px of
+    // furniture the page had already paid for (2026-11-11 review, image-and-masthead-evidence §5).
+    // An opt-in per-page plan can state `0` to mean the first page carries no nameplate rows.
+    // `??` honors that explicit zero; `||` would treat it as absent and fall back to the contract.
+    // Absent still keeps the legacy fallback, and a positive value is unchanged (TASK-DK0360).
+    const statedMastheadRows =
+      edition.geometry?.pages?.[key]?.mastheadRows ?? contract.mastheadRows;
     const mastheadRows =
-      index === 0 ? Math.min(contract.mastheadRows, headRows) : 0;
+      index === 0 ? Math.min(statedMastheadRows, headRows) : 0;
     // The index line sits between the nameplate and the section band on A1. It
     // draws only when the paper has more than one section to name, and it takes
-    // a row the composer reserved — so the band gets what is left, not a row
-    // borrowed from the band.
-    const insideRows =
+    // the rows its own entries need — not the one row the composer charged for a
+    // two-section paper. A fixed row span cannot grow: the entries wrap and paint
+    // over the band and the lead's headline below (2026-11-11 review).
+    const box = pageGrid(edition, key);
+    // The **plan** states the rows its index line needs (`index.rows`), and this sheet draws inside
+    // that span: one author, so a fixed grid item cannot paint over the band by wanting more room
+    // than it was charged. `indexLineRows` is the fallback for a plan written before the count was
+    // stated — the arithmetic that was the only answer until then (TASK-DK0351).
+    const stated = edition.planIndexRows;
+    const insideWanted =
       index === 0 && inside.length > 0 && headRows >= mastheadRows + INSIDE_ROWS
-        ? INSIDE_ROWS
+        ? typeof stated === 'number'
+          ? stated
+          : indexLineRows(inside, box.content_width_px, microPx, box.row_px)
         : 0;
+    const insideRows = insideWanted > 0 ? Math.max(INSIDE_ROWS, insideWanted) : 0;
     // The nameplate already names the paper, so the composer charges no band on
     // it (page-contract §7). Any rows between the furniture and the first block
     // are the block's own header, and drawing a band over them printed two
     // labels on one row. Editions composed before the frozen contract did
     // charge a band there, and they keep the band they paid for.
     const banded = mastheadRows === 0 || !edition.geometry?.contract;
-    const sectionBandRows = sectionStart && banded ? headRows - mastheadRows - insideRows : 0;
+    const sectionBandRows = sectionStart && banded
+      ? Math.max(0, headRows - mastheadRows - insideRows)
+      : 0;
+    // A row the line needs and does not own is a row some other text is already in, so the
+    // blocks below move down by exactly the furniture the page did not charge for. Nothing is
+    // clipped and nothing shrinks: the sheet draws the rows it says it draws.
+    const shortfall = Math.max(0, mastheadRows + insideRows + sectionBandRows - headRows);
+    const placed = shortfall === 0
+      ? items
+      : items.map(({ item, placement }) => ({
+          item,
+          placement: { ...placement, row: placement.row + shortfall },
+        }));
     return {
       key,
       sectionKey,
-      items,
+      items: placed,
       mastheadRows,
       sectionBandRows,
       ...(insideRows > 0 ? { insideRows, inside } : {}),
@@ -436,9 +533,13 @@ export function placedPages(edition: Edition): DrawnPage[] {
  * Null when the edition has no placement, which is the caller's signal to use
  * the flow layout instead.
  */
-export function pageBox(edition: Edition): PageBox | null {
+export function pageBox(edition: Edition, page?: string): PageBox | null {
   if (!edition.items.some((item) => item.placement)) return null;
-  const geometry = edition.geometry;
+  // A page's own grid wins when the edition states one (TASK-DK0310): an intent plan sets a
+  // one-column front and a two-column reading page, so the edition's single number would draw
+  // every page as the same paper. The reader asks for the page it is drawing, not the edition.
+  const own = page ? edition.geometry?.pages?.[page] : undefined;
+  const geometry = own ? { ...edition.geometry, ...own } : edition.geometry;
   const spec = edition.typeSpec;
   const rowPx =
     spec?.leadingPx && spec.leadingPx > 0
@@ -457,8 +558,31 @@ export function pageBox(edition: Edition): PageBox | null {
   };
 }
 
-/** Rows the composer reserves above a section that starts below another one. */
-export const SHARED_LABEL_ROWS = CONTRACT.sharedLabelRows;
+/**
+ * The sheet's inline grid, from the page's own box when the edition states one (TASK-DK0310).
+ *
+ * An intent plan sets a one-column front and a two-column reading page, so the edition's single
+ * grid would draw every page as the same paper. `fallback` is what the caller already resolved
+ * from the edition's box; an edition whose pages agree — every stored one — answers with it.
+ */
+export function sheetGridStyle(
+  edition: Edition,
+  page: string,
+  fallback: { columns: number; gutter_px: number; rows: number; row_px: number },
+  size?: { width: number; height: number }
+): string {
+  const box = pageBox(edition, page) ?? fallback;
+  // The page's own margins: the sheet is inset by what its box leaves over, not by the edition's
+  // first page. A front reads at a 465px measure and a reading page at 657.64; inset by the front's
+  // margin, every inner sheet drew 465px wide, its two columns 220px, and its text overflowed
+  // (TASK-DK0317: p3 +70.3, p5 +28.6, p10 +95.8).
+  const own = edition.geometry?.pages?.[page];
+  const margin =
+    own && size
+      ? `; --page-margin-x: ${Math.max(24, (size.width - own.contentWidthPx) / 2)}px; --page-margin-y: ${Math.max(24, (size.height - own.contentHeightPx) / 2)}px`
+      : '';
+  return `grid-template-columns: repeat(${box.columns}, minmax(0, 1fr)); grid-template-rows: repeat(${box.rows}, ${box.row_px}px); column-gap: ${box.gutter_px}px${margin}`;
+}
 
 /** A department label on a sheet that holds the end of one section and the start of another. */
 export interface SectionLabel {
@@ -589,6 +713,18 @@ export function runBlocks(
 export function showsTitle(item: EditionItem): boolean {
   const part = item.placement?.part;
   return part === null || part === undefined || part <= 1;
+}
+
+/**
+ * The head this placement prints, or `''` when it prints none.
+ *
+ * `showsTitle` answers "may this part print a head" — a continuation may not — and this asks the
+ * second question, "does it have one". The fallback word `Untitled` said the paper had lost a story
+ * when all it had was a row that continues one. The row keeps its attribution, and the running head
+ * in the margin names the paper (2026-11-11 review).
+ */
+export function headOf(item: EditionItem): string {
+  return showsTitle(item) ? (headlineOf(item) ?? '').trim() : '';
 }
 
 /** The jump line, from the stored pointer, so it cannot disagree with the page. */

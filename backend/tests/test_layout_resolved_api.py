@@ -69,9 +69,7 @@ async def test_a_read_states_what_every_block_in_the_paper_prints_at(
 ) -> None:
     paper = await _paper(api, users)
     layout = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
-    blocks = [
-        block for section in layout["sections"] for block in section.get("blocks", [])
-    ]
+    blocks = [block for section in layout["sections"] for block in section.get("blocks", [])]
     assert blocks, "the preset writes blocks, so the read has some to answer for"
     for block in blocks:
         assert block["resolved"]["decided_by"] == {

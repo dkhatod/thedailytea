@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { chromium, webkit, expect, test } from "@playwright/test";
 import { createServer } from "node:http";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -176,7 +177,7 @@ test.describe("archive without JavaScript", () => {
 			{
 				name: "tdt_session",
 				value: "archive-test",
-				url: "http://localhost:4173",
+				url: PREVIEW_URL,
 			},
 		]);
 		const response = await page.goto("/archive");
@@ -187,7 +188,6 @@ test.describe("archive without JavaScript", () => {
 		});
 		await expect(primary.getByRole("link")).toHaveText([
 			"Home",
-			"My Sources",
 			"Archive",
 			"Profile",
 		]);

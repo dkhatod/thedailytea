@@ -23,6 +23,14 @@
 	const shown = $derived(reveal.shown);
 	const phase = $derived(reveal.phase);
 
+	// A route that signs you in shows the paper as its own scene: no masthead, no nav, no
+	// weather behind the card. One name for it, because the class and the chrome must agree —
+	// `/register` was in the class and not in the guard, so the sign-up card sat over the
+	// homepage's masthead and nav (a reader's screenshot, 2026-12-02).
+	const authRoute = $derived(
+		page.url.pathname === '/login' || page.url.pathname === '/register'
+	);
+
 	// Standalone workspaces and edition readers supply their own navigation.
 	const DESK_PATHS = ['/notes'];
 	const desk = $derived(
@@ -44,7 +52,7 @@
 </svelte:head>
 
 <AppearanceProvider>
-{#if !desk && !settingsWorkspace && !editionReader && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
+{#if !desk && !settingsWorkspace && !editionReader && !authRoute && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if weatherPage}
@@ -53,7 +61,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:weather-ground={weatherPage} data-weather={weatherPage ? weather.theme : undefined} class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
+<div class="app-content" class:weather-ground={weatherPage} data-weather={weatherPage ? weather.theme : undefined} class:auth-route={authRoute} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
 	{#if weatherPage}<WeatherBackdrop theme={weather.theme} />{/if}
 	{@render children()}
 </div>

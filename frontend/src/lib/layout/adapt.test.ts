@@ -47,6 +47,11 @@ const DETAIL: EditionDetailDto = {
 };
 
 describe('toEdition', () => {
+	it('carries the source destination to the common reader action', () => {
+		const detail = { ...DETAIL, items: [{ ...DETAIL.items[0], open_at: 'source' as const }] };
+		expect(toEdition(detail).items[0].openAt).toBe('source');
+	});
+
 	it('preserves the stored composer version for historical placement semantics', () => {
 		expect(toEdition({ ...DETAIL, composer_version: '3' }).composerVersion).toBe('3');
 		expect(toEdition(DETAIL).composerVersion).toBeUndefined();

@@ -1,8 +1,8 @@
 ---
 name: faster-chrome-devtools-skill
 description: >
-  Inspect, debug, and automate Chrome directly through the Chrome DevTools
-  Protocol (CDP). Use this skill whenever a task needs a real web browser: open
+  Inspect, debug, and automate a browser with agent-browser or direct Chrome
+  DevTools Protocol (CDP). Use this skill whenever a task needs a real web browser: open
   a URL, navigate pages, take a screenshot of a web page, read the DOM or
   accessibility tree, click buttons, fill and submit forms, type text, wait for
   elements, scrape page content, evaluate JavaScript on a page, or check console
@@ -10,23 +10,55 @@ description: >
   remote Cloudflare Browser Rendering endpoint over WebSocket. Relevant to
   browser automation, web scraping, page screenshots, end-to-end UI checks,
   DevTools inspection, and handing cloud browser control to a human for login,
-  MFA, CAPTCHA, sensitive input, or approval. No Chrome DevTools MCP, Puppeteer,
-  or Playwright required.
-compatibility: Requires Node.js 22+
+  MFA, CAPTCHA, sensitive input, or approval. Direct CDP remains available for
+  capabilities not covered by agent-browser.
+compatibility: Requires Node.js 22+; agent-browser is optional for direct CDP
 ---
 
-# Faster Chrome DevTools: direct CDP
+# Browser debugging: agent-browser and direct CDP
 
-Use the bundled CLI to control Chrome through the Chrome DevTools Protocol
-(CDP). It connects directly to Chrome's browser WebSocket with Node.js built-ins.
-There is no MCP server, Puppeteer install, Playwright install, or package install.
+## Default: agent-browser
+
+Use `agent-browser` for routine browser inspection, screenshots, interaction and
+JavaScript evaluation. Read the version-matched instructions before use:
+
+```sh
+agent-browser --version
+agent-browser skills get core --full
+```
+
+If the CLI or its managed browser is missing, ask before changing the machine's
+installation; the owner may already have a browser they want used. A clean,
+agent-owned session avoids exposing the user's logged-in state:
+
+```sh
+agent-browser --session my-task open http://127.0.0.1:3000
+agent-browser --session my-task snapshot -i
+agent-browser --session my-task click @e1  # use a ref from the latest snapshot
+agent-browser --session my-task screenshot /tmp/my-task.png
+agent-browser --session my-task close
+```
+
+Use a unique session per worker. Re-snapshot after navigation or DOM changes;
+refs are not durable selectors. Close only a browser session you created. A
+named agent-browser session is not a separate browser profile when attaching to
+an existing browser over CDP. Before connecting to a shared browser, obtain the
+user's approval, identify your own target, and avoid navigating or closing other
+tabs or the browser. Do not use `close` against a shared CDP connection unless
+its effect is verified to be safe. Never log credentials or private page content.
+
+## Direct CDP fallback
+
+For raw protocol methods, Cloudflare Browser Run, unsupported capabilities, or
+when agent-browser is unavailable, use the bundled Node CLI below. The following
+sections describe **this direct CDP CLI**, not agent-browser commands.
 
 ```sh
 node <skill-directory>/scripts/cdp.mjs --help
 ```
 
 Replace `<skill-directory>` with the directory containing this `SKILL.md`.
-Node.js 22 or later is required.
+The bundled CLI uses Node.js built-ins and requires Node.js 22 or later.
 
 ## Before connecting
 

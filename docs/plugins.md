@@ -80,6 +80,17 @@ converter, and `http_failure` for feed status codes; SDK 1.3 adds
 Plugins import the SDK, never each other, so code two plugins need lives here
 (docs/adr/0043, 0044).
 
+The SDK version history, newest first. Every step is additive, so an existing
+manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
+
+- **1.6.0** — `payload.source_name` (§3; ADR-0095 §2).
+- **1.5.0** — `ctx.scrape` and the typed recipe page (ADR-0069).
+- **1.4.0** — the `refused` failure kind: one more value in the closed set, not
+  a new member (ADR-0061).
+- **1.3.0** — `feedparse.with_body_html` (ADR-0044).
+- **1.2.0** — `app.plugins.feedparse` joined the SDK (ADR-0043).
+- **1.1.0** — the `ctx.render` member (ADR-0036).
+
 **First-party plugins.**
 
 - `rss` — any RSS / Atom feed.
@@ -97,7 +108,8 @@ Plugins import the SDK, never each other, so code two plugins need lives here
 - `anilist` — one public AniList user, through AniList's public GraphQL API
   (no key). New episodes of the shows on their Watching list, a daily
   "Coming up on your list" box, and trending anime and manga, all `article`
-  items; each part is a setting. Adult titles
+  items; each part is a setting. An aired episode states the reader's progress
+  as numbers beside its prose (§3.3). Adult titles
   are never printed; a private profile fails as `auth_required`
   (docs/adr/0045).
 - `youtube` — one YouTube channel or playlist (a video link follows its
@@ -107,12 +119,27 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   comments, tags, category, live status, captions and channel stats. A feed
   404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
   is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
+  **The category is the one fact only the key states.** The feed's 20 elements
+  (measured on a live channel feed, 2026-12-01) carry no category; the Data API
+  refuses a keyless read (`403 forbidden`); and the watch page does state
+  `playerMicroformatRenderer.category` — at about 1.5 MB a video, which is
+  some 304 MB for the 203 videos of one real night. A keyless source therefore
+  states no category, and the **channel** is the grouping key that costs
+  nothing: every video states its channel (203 of 203), and the paper's facts
+  carry it as the item's creator.
 - `google_news` — one Google News topic (World, U.S., Business, Technology,
   Entertainment, Sports, Science, Health) or search, in a chosen country
   `edition`, from Google News's public RSS. One `article` headline per story:
   the outlet line and the related coverage Google clusters with it are the
   body; everything else is under `payload.news`. Google's feed has no article
   text, and its links reach the publisher only in a browser (docs/adr/0078).
+- `spotify` — one connected Spotify account, through the Web API and the `[auth]`
+  block above (ADR-0118). New releases from the artists the account follows,
+  and new episodes of the podcasts it has saved; one `article@1` item per
+  release or episode, linking to its `open.spotify.com` page. Requests are
+  capped (artists, 50 saved shows, four at a time) so a fetch stays inside the
+  timeout and Spotify's rate limit. A refused token fails the run
+  `auth_required`; one artist or show that cannot be read is left out.
 - `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
   recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
   `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
@@ -144,6 +171,17 @@ populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
+
+**`payload.open_at`** may be `"source"` when the source URL is where the full story is read, even if the payload has a summary. The reader opens a valid HTTP(S) item URL in a new tab. A missing or unrecognised value uses the in-paper reader; video and audio retain their platform behavior. This is an item fact, not a plugin-ID or URL-host rule (ADR-0144).
+
+**`payload.source_name`** is the publisher's own words for itself: a feed's
+`channel`/`feed` `<title>`, or a YouTube channel's title (SDK 1.6.0, ADR-0095
+§2). A plugin that knows the name writes it on **every** item it returns; a
+plugin that does not states no name and writes no key. The key is additive, so
+every existing manifest's `>=1.0,<2.0` range still matches. The host lifts the
+first non-empty `source_name` of a successful run onto the source row
+(`sources.stated_name`), and every surface prints it as the source's name. A
+plugin never writes the row itself, and the host owns the lift.
 
 ### 3.2 A paywall claim
 
@@ -180,6 +218,55 @@ It is populated by the plugin when the source's metadata supports the estimate,
 and left absent otherwise. Sections may select on `types: ["longform"]`;
 absence is not an error.
 
+### 3.3 An AniList episode's numbers
+
+AniList is the only source that states the reader's own progress, and the engine
+ranks on it: the next episode of a show the reader is caught up on is the
+decision's strongest continuity signal (ADR-0088 §6b, ADR-0045 amendment 01).
+The prose stays as it was — "Episode 7 of 12 aired Sat 15 Nov · 18:00. You've
+watched 6." — and the same facts are written beside it:
+
+``` json
+{"media_id": 151807, "episode": 7, "of": 12, "watched": 6,
+ "aired_at": "2026-11-15T18:00:00+00:00"}
+```
+
+`of` is absent when AniList states no total. `watched` is always written on an
+episode item, `0` included, so "not started" and "unknown" cannot be confused;
+`aired_at` is the instant the prose rounds to a weekday. The "Coming up on your
+list" box adds `payload.next`, one `{media_id, episode, airs_at}` per episode it
+lists, in airing order — an alert ahead of an episode is a fact too.
+
+The keys are additive, so every manifest's `>=1.0,<2.0` range still matches. The
+facts builder reads them first and falls back to the address (`?episode=N`,
+`/anime/<media_id>`) and the sentence (`of <total>`, `You've watched <n>.`) for
+versions stored before them. `ItemFacts.watched` states the count, bounded by
+`of` where the total is known. Because the keys are inside the payload, an
+already-stored episode gains one version on its next fetch.
+
+### 3.4 The credits AniList states
+
+A one-sheet states its studio and its title in the work's own script, and it states
+nothing it does not know. AniList states both, and the episode item carries them:
+
+``` json
+{"titles": {"english": "Black Clover Season 2", "native": "ブラッククローバー 第2期"},
+ "studio": "Studio Pierrot"}
+```
+
+**`titles`** holds the variants the source gave, in english/romaji/native order; a
+variant it does not give is absent. **`studio`** is the studio AniList itself calls the
+main one — the query asks `studios(isMain: true)` and takes the first node flagged
+`isAnimationStudio` — so the name is the source's statement, not the first name in an
+undocumented list. A producer (`isAnimationStudio: false`) is not a maker and states no
+studio; a co-production states the first main studio the source lists. Both keys are
+absent when the source states nothing, and both reach `ItemFacts.native_title` and
+`ItemFacts.studio`.
+
+The same keys travel on a **coming-up row** (`payload.next[]`) and on a **trending
+title**, so a box's row and a card state the credits a page prints. A version stored
+before this change states neither and gains them on its next fetch.
+
 ### 3.1 Body extraction
 
 A feed body often carries the whole page: a promotion before the story, a
@@ -202,6 +289,29 @@ version.
   (under 200 visible characters), which are article fragments with nothing to
   strip. It is also rejected when the trim keeps less than 60% of the text the
   plain converter sees; the plain conversion is then used instead.
+- **A block keeps its anchor's evidence beside its text.** The text is exactly
+  what it printed before; a block whose HTML carried links also carries
+  `links: [{text, href, standalone, at}]`: the anchor's text, the target as the
+  source wrote it (no query string is stripped and no target is rewritten),
+  whether the block is nothing but that link, and the anchor's character offset
+  in the text. **A link is not a verdict.** An inline citation, a link to another
+  article and a sponsor's link line carry the same shape at this layer, and no
+  rule excludes, labels or scores a block because it holds a link — suitability
+  is a separate decision on this evidence (ADR-0010 amendment 01). The field is
+  inside `body`, so it is inside the content hash: an item's first re-fetch after
+  this lands appends one version, and a changed target appends another (§3.2's
+  reasoning about the paywall claim is the same rule).
+- **A paragraph that is only a link keeps its words.** The extractor is asked for
+  text, and it treats a paragraph whose whole text is a link as chrome: it removes
+  the anchor *and its text*, in every mode, so a promo link line never became a
+  block (ADR-0010, `TASK-DK0279`). It now reads a copy of the page whose anchors
+  are flattened to their text (`feedparse._links_as_text`). That copy is the
+  extractor's input only: the plain conversion still reads the real HTML, so the
+  block keeps its `links` evidence, and nothing is printed from the copy. A
+  paragraph with one word beside the link was never affected, and the logo/nav,
+  promo strip and footer are still dropped by the extractor's own model.
+  **Material stored before this change keeps the older blocks** — extraction runs
+  before an item is stored and cannot rewrite a version that exists.
 - **A paragraph set entirely in bold is a subhead**, not copy. Newsletters write
   section titles that way (`<p><strong>1 — Sacred margins</strong></p>`), and the
   block set has headings, so the page can set them apart instead of printing one

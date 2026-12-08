@@ -48,6 +48,7 @@ def block_defaults(
     style: str | None = None,
     item_types: Sequence[str] = (),
     media: str | None = None,
+    fields: frozenset[str] | None = None,
 ) -> BlockDefaults:
     """The triple for a block written with its style alone.
 
@@ -56,6 +57,11 @@ def block_defaults(
     first decides. `media` is a panel's media, which buys a tile whatever the
     kinds are. An empty `item_types` means "not known yet", which the catalogue
     answers with a brief.
+
+    `fields` is what the block's items can carry (`looks.look_fields`), when
+    the caller has seen them: a settings answer that promised a story for an
+    item with no body would be the same defect one layer up. `None` is "not
+    known", which is every settings read, and then no look is refused.
 
     The look is resolved at `widths.WIDEST`, the widest span a page has: that is
     the look the block takes when its span does not narrow it. Narrowing is the
@@ -69,7 +75,7 @@ def block_defaults(
     # same look wherever the look has room, which is why it is a default — and it
     # is not written back, because below that span silence is pinned by the role
     # while a written look narrows with the page.
-    resolved = resolve_look(WIDEST, item_types, style=style, media=media)
+    resolved = resolve_look(WIDEST, item_types, style=style, media=media, fields=fields)
     return BlockDefaults(look=resolved.look, width=AUTOMATIC, height=AUTOMATIC_HEIGHT)
 
 

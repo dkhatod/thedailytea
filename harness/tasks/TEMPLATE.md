@@ -41,14 +41,19 @@ final claim can be verified against it.>
 - **Rewritten ask:** <the request restated to ask for exactly the above>
 
 ## Budget
-- max_attempts: 3
-- max_duration: 4h
-- max_tool_calls: 50
+- The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.
 
 ## Exception policy
 - on_verification_failure: retry_once_then_block
 - on_seam_warning: recall_rules_then_continue
-- on_budget_exhausted: block_with_incomplete_list
+
+## Evidence plan
+<!-- For non-trivial work, use evidence-discipline before implementation.
+     Keep this proportional; for a mechanical task, say why it does not apply. -->
+
+- **Consumer and outcome:** What must receive or use the result?
+- **Plausible failure:** What could look correct here but fail at the boundary?
+- **Falsifier:** What independent check would catch it, and what valid case must pass?
 
 ## Plan
 1.

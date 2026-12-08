@@ -1,0 +1,716 @@
+"""The editor pass: who is featured, in what order, with what reason (plan step 4).
+
+Each test names one rule from design §7.2 and §6.2 on hand-made facts, so a red
+test says which rule broke rather than which real day did. The corpus and fixture
+properties live in `test_curated_editor_corpus.py`.
+
+Nothing here asserts a weight — the weights are `editor.constants` and are meant
+to move. The tests assert the *ordering* a reader would notice.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date, timedelta
+
+import pytest
+
+from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.editorial import Counts, Extent, Preset
+from app.curated.contracts.facts import ItemFacts
+from app.curated.editor import (
+    DEFAULT_PRESET,
+    PRESETS,
+    EditError,
+    History,
+    Printed,
+)
+from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
+from app.curated.editor.modes import mode_of, ways_in
+from app.curated.editor.order import rundown
+from app.curated.editor.score import score_verdicts
+from tests.curated_editor_fixtures import (
+    DAY,
+    WHEN,
+    edit,
+    edition,
+    facts,
+    featured,
+    with_a_stated_break,
+)
+
+# --- The selector (design §7.2) ------------------------------------------------
+
+
+def test_a_favourite_outranks_a_fresher_item() -> None:
+    """The owner reaches for a favourite first, so it beats a newer item from a stranger."""
+    plan = edit(
+        edition(
+            facts("fave", minutes=4, published=WHEN - timedelta(hours=6)),
+            facts("newer", minutes=4, source="src2", creator="Bea"),
+            favourites=(["src1:ana-ruiz"], []),
+        )
+    )
+    assert plan.lead == "fave"
+    assert plan.features[0].reasons[0].code == "favourite"
+    assert plan.features[0].reasons[0].params == {"who": "Ana Ruiz"}
+
+
+def test_a_feature_with_no_signal_still_says_why_it_fits() -> None:
+    """Every feature has a reason: the day it came out, the room it takes, and (D5) its craft."""
+    plan = edit(edition(facts("plain", minutes=3)))
+    reasons = plan.features[0].reasons
+    assert [r.code for r in reasons if not r.code.startswith("art.")] == ["freshness", "fit"]
+    assert reasons[0].params == {"when": "out today"}
+    assert reasons[1].params == {"minutes": 3}
+
+
+def test_the_budget_stops_at_the_sitting() -> None:
+    """The sitting is spent on the minutes the paper prints, not the source's length.
+
+    Owner, 30 November 2026: "A main costs the minutes of what is printed (its chosen cut),
+    not the full article; the rest is in the reader view and costs nothing." Two four-minute
+    articles whose cuts print 200 words each cost 0.75 min apiece, so a five-minute sitting
+    prints both — and the record says so (`extent.read`), which is the number the ledger and
+    the masthead state.
+    """
+    pool = (facts("a", minutes=4), facts("b", minutes=4, source="src2", creator="Bea"))
+    preset = Preset(time="short", lean="read", articles="full", medium="screen")
+    plan = edit(edition(*pool, preset=preset))
+    assert len(plan.features) == 2
+    assert plan.extent.read <= SITTING_MINUTES["short"], plan.extent.read
+    others = [i for pairing in plan.pairings for i in pairing.item_ids]
+    others += [i for group in plan.rundown for i in group.item_ids]
+    assert sorted(featured(plan) + others) == ["a", "b"]
+    assert not set(featured(plan)) & set(others)
+
+
+def test_watching_time_is_printed_apart_from_the_sitting() -> None:
+    """A ninety-minute video does not spend the sitting (design §12.5)."""
+    plan = edit(edition(facts("v", kind="video", minutes=90), preset=PRESETS["Morning tea"]))
+    assert featured(plan) == ["v"]
+    assert plan.extent.watch == 90
+    assert plan.extent.read == 0.0  # a12: 52 row words (0.22 min) floor to 0, not 90
+
+
+def test_a_source_gets_one_feature_before_its_second() -> None:
+    """Variety: after a pick, the same source and the same kind score lower."""
+    plan = edit(
+        edition(
+            *[facts(f"a{i}", minutes=2) for i in range(3)],
+            facts("other", minutes=2, source="src2", creator="Bea"),
+        )
+    )
+    assert "other" in featured(plan)
+
+
+def test_the_sitting_sets_the_feature_count() -> None:
+    """A short sitting is a rundown with a feature or two (design §5.1)."""
+    items = [facts(f"v{i}", kind="video", minutes=3, source=f"src{i}") for i in range(6)]
+    short = edit(edition(*items, preset=PRESETS["Morning tea"]))
+    long = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert len(short.features) < len(long.features)
+
+
+def test_catch_up_features_no_more_than_read_does() -> None:
+    """`lean` is what the reader wants more of, and it is a real constraint."""
+    items = [facts(f"v{i}", kind="video", minutes=3, source=f"src{i}") for i in range(8)]
+    catch_up = edit(
+        edition(
+            *items, preset=Preset(time="long", lean="catch up", articles="auto", medium="screen")
+        )
+    )
+    read = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert len(catch_up.features) < len(read.features)
+
+
+def test_a_series_favourite_gets_a_continuity_reason() -> None:
+    """Memory: the paper says which part it printed before, and when."""
+    plan = edit(
+        edition(
+            facts(
+                "e4",
+                kind="episode",
+                minutes=None,
+                series="Lantern",
+                series_id="s-lantern",
+                episode=4,
+            ),
+            favourites=([], ["s-lantern"]),
+            history=History(
+                series_printed={"s-lantern": Printed(episode=3, date=date(2026, 11, 8))}
+            ),
+        )
+    )
+    codes = [reason.code for reason in plan.features[0].reasons]
+    assert "continuity" in codes
+    reason = next(r for r in plan.features[0].reasons if r.code == "continuity")
+    assert reason.params == {"series": "Lantern", "prev": 3, "prev_date": "Sunday 8 November"}
+
+
+def test_a_series_favourite_with_no_part_printed_says_nothing_about_continuity() -> None:
+    """Negative control: no memory is not a remembered part."""
+    plan = edit(
+        edition(
+            facts(
+                "e4",
+                kind="episode",
+                minutes=None,
+                series="Lantern",
+                series_id="s-lantern",
+                episode=4,
+            ),
+            favourites=([], ["s-lantern"]),
+        )
+    )
+    assert "continuity" not in [r.code for r in plan.features[0].reasons]
+
+
+def test_rarity_is_stated_only_when_the_paper_knows_the_cadence() -> None:
+    """Negative control: a cadence nobody measured would be invented text (design §3)."""
+    without = edit(edition(facts("a", minutes=2)))
+    assert "rarity" not in [r.code for r in without.features[0].reasons]
+    with_cadence = edit(
+        edition(facts("a", minutes=2), history=History(source_cadence={"src1": 30}))
+    )
+    rarity = [r for r in with_cadence.features[0].reasons if r.code == "rarity"]
+    assert rarity and rarity[0].params == {"who": "Harbour Notes", "every": "once a month"}
+
+
+def test_carry_over_features_an_old_item_once() -> None:
+    """The owner's rule: within seven days, never featured, never opened, once."""
+    old = facts("old", minutes=4, published=WHEN - timedelta(days=3))
+    stale = facts("stale", minutes=4, published=WHEN - timedelta(days=10))
+    fresh = facts("fresh", minutes=4, source="src2", creator="Bea")
+    plan = edit(edition(old, stale, fresh, preset=PRESETS["Weekend"]))
+    assert "old" in featured(plan)
+    assert "stale" not in featured(plan)
+
+
+def test_carry_over_refuses_an_item_the_paper_already_showed() -> None:
+    """Negative control: an item featured or opened before is a repeat, not a carry-over."""
+    old = facts("old", minutes=2, published=WHEN - timedelta(days=3))
+    fresh = facts("fresh", minutes=2, source="src2", creator="Bea")
+    shown = History(featured={"old": date(2026, 11, 13)})
+    opened = History(opened=frozenset({"old"}))
+    assert "old" not in featured(
+        edit(edition(old, fresh, history=shown, preset=PRESETS["Weekend"]))
+    )
+    assert "old" not in featured(
+        edit(edition(old, fresh, history=opened, preset=PRESETS["Weekend"]))
+    )
+
+
+def test_a_day_with_nothing_the_paper_can_say_prints_no_feature() -> None:
+    """Negative control: a reason nobody can state is not invented, so the item stays a row."""
+    stale = facts("stale", minutes=None, published=WHEN - timedelta(days=10))
+    plan = edit(edition(stale))
+    assert plan.kind == "rundown"
+    assert [i for group in plan.rundown for i in group.item_ids] == ["stale"]
+
+
+# --- Modes (design §6.2) -------------------------------------------------------
+
+
+def test_an_excerpt_is_never_a_full_article_or_a_preview() -> None:
+    """The owner's rule: a summary prints as a notice, or the item is a rundown row."""
+    notice = facts("x", extent="excerpt", minutes=2, picture=True)
+    assert mode_of(notice, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    bare = facts("y", extent="excerpt", minutes=2, picture=False)
+    plan = edit(edition(bare, *[facts("w", kind="video", minutes=1, source="s9")]))
+    assert "y" not in featured(plan)
+    assert "y" in [i for group in plan.rundown for i in group.item_ids]
+
+
+def test_a_printable_article_has_no_preview_form() -> None:
+    """The form gate is the only mode decision; a wall still prints as a body."""
+    wall = facts("a", minutes=6, words=2000, ways=1)
+    assert mode_of(wall, PRESETS["Weekend"], remaining_minutes=60) == "full"
+
+
+def test_a_long_article_takes_an_editor_cut() -> None:
+    """Cut truth: a long article prints at a stated good ending, never a teaser."""
+    stated = with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    plan = edit(edition(stated))
+    cut = plan.features[0].cut
+    assert cut is not None and cut.kind == "at_break"
+    assert cut.reason.code == "cut.at_break"
+    assert all(reason.code != "preview" for reason in plan.features[0].reasons)
+
+    unstated = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    assert unstated.features == []
+    assert unstated.rundown_reasons["a"].code == "limit.cut.no_break"
+
+
+def test_the_reader_who_asks_for_full_gets_full() -> None:
+    preset = Preset(time="long", lean="read", articles="full", medium="screen")
+    assert (
+        mode_of(facts("a", minutes=40, words=2000, ways=1), preset, remaining_minutes=60) == "full"
+    )
+
+
+def test_an_article_with_no_body_is_a_notice() -> None:
+    """Page kit §5: an opener needs a body. A title alone is the native notice."""
+    item = facts("a", minutes=None, words=0, ways=0)
+    assert item.body == []
+    assert mode_of(item, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+
+
+def test_a_video_is_a_notice() -> None:
+    assert (
+        mode_of(facts("v", kind="video", minutes=4), PRESETS["Weekend"], remaining_minutes=60)
+        == "notice"
+    )
+
+
+def test_ways_in_counts_the_headings_and_pictures_the_source_wrote() -> None:
+    item = facts("a", words=300, ways=2, picture=True)
+    assert ways_in(item) == 2, "one subhead in the body, one lead picture"
+
+
+def test_a_notice_spends_none_of_the_sitting_and_has_its_own_cap() -> None:
+    """Owner (plan §8.0): notices have a quota of their own and cost no minutes."""
+    items = [facts(f"v{i}", kind="video", minutes=90, source=f"s{i}") for i in range(8)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert all(feature.mode == "notice" for feature in plan.features)
+    assert len(plan.features) == 4, "a long sitting gives room to four notices"
+    assert plan.extent.read == 0.0  # a12: four rows' own words floor to 0; watch stays apart
+
+
+def test_reading_features_and_notices_have_separate_quotas() -> None:
+    """One quota filling must not stop the other: a paper is not all notices or all text."""
+    articles = [facts(f"a{i}", minutes=3, source=f"r{i}") for i in range(6)]
+    videos = [facts(f"v{i}", kind="video", minutes=3, source=f"s{i}") for i in range(6)]
+    medium = Preset(time="medium", lean="read", articles="auto", medium="screen")
+    plan = edit(edition(*articles, *videos, preset=medium))
+    modes = Counter(feature.mode for feature in plan.features)
+    assert modes["notice"] == 2, "the notice quota of a medium sitting"
+    assert modes["full"] + modes["preview"] == 5, "the reading quota of a medium sitting"
+
+
+def test_a_short_item_can_take_the_cover_when_it_wins() -> None:
+    """Owner decision 4: the strongest piece from any section leads, however short."""
+    brief = facts("brief", minutes=3, ways=2, source="src-short", creator="Bea")
+    piece = facts("piece", minutes=9, words=600, ways=1, source="src-long", creator="Ana")
+    day = edition(
+        brief,
+        piece,
+        preset=PRESETS["Weekend"],
+        favourites=([brief.creator.creator_id], []),
+    )
+    plan = edit(day)
+    assert plan.lead == "brief"
+
+
+def test_the_cover_offers_the_top_weighted_piece_from_any_section() -> None:
+    """No length floor: the editor's weight, not a four-minute cut, orders the lead."""
+    items = [facts(f"a{i}", minutes=size, ways=2) for i, size in enumerate((1, 2, 5, 9))]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    features = {feature.item_id: feature for feature in plan.features}
+    assert features[plan.lead or ""].weight == max(feature.weight for feature in plan.features)
+
+
+def test_a_pictured_notice_opens_a_thin_day_before_a_short_read() -> None:
+    """Design §6.2: a cover needs something to look at more than a two-minute read."""
+    brief = facts("brief", minutes=3, ways=3, picture=True)
+    video = facts("video", kind="video", minutes=9, source="src2", creator="Bea", picture=True)
+    plan = edit(
+        edition(
+            brief,
+            video,
+            preset=PRESETS["Weekend"],
+            favourites=(["src2:bea"], []),
+        )
+    )
+    assert plan.lead == "video"
+
+
+def test_a_thin_day_with_no_reason_given_opens_on_its_longest_read() -> None:
+    """Negative control: a notice the reader did not mark never takes the cover."""
+    brief = facts("brief", minutes=3, ways=3, picture=True)
+    video = facts("video", kind="video", minutes=9, source="src2", creator="Bea", picture=True)
+    plan = edit(edition(brief, video, preset=PRESETS["Weekend"]))
+    assert plan.lead == "brief"
+
+
+def test_a_day_of_briefs_still_has_a_cover() -> None:
+    """Nothing clears the floor: the longest reading feature opens the paper anyway."""
+    items = [facts(f"a{i}", minutes=1, ways=2, source=f"s{i}") for i in range(3)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.lead in featured(plan)
+    assert plan.order[0] == plan.lead
+
+
+def test_a_crumb_is_a_rundown_line_beside_a_feature_that_can_carry_the_day() -> None:
+    """Under the floor, and holding back less than a preview promises, it is a row."""
+    crumb = facts("crumb", minutes=1, ways=3)
+    piece = facts("piece", minutes=6, words=400, ways=1, source="src2", creator="Bea")
+    assert crumb.length is not None and crumb.length.value < HOUSE_RULE.short_max_minutes
+    plan = edit(edition(crumb, piece, preset=PRESETS["Weekend"]))
+    others = [item for group in plan.rundown for item in group.item_ids]
+    others += [item for pairing in plan.pairings for item in pairing.item_ids]
+    assert "crumb" not in featured(plan)
+    assert "crumb" in others
+
+
+def test_an_item_below_the_feature_floor_is_a_rundown_line() -> None:
+    """The floor is the style's CutRule, not a preview promise."""
+    piece = facts("piece", minutes=3)
+    short = facts("short", minutes=2, source="src2", creator="Bo Lee")
+    plan = edit(edition(piece, short))
+    assert [feature.item_id for feature in plan.features] == ["piece"]
+
+
+def test_the_feature_floor_measures_reading_not_watching() -> None:
+    """A two-minute video is a notice, and a notice spends none of the sitting."""
+    notice = facts("v", kind="video", minutes=2)
+    assert mode_of(notice, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    plan = edit(edition(notice, preset=PRESETS["Weekend"]))
+    assert [feature.mode for feature in plan.features] == ["notice"]
+
+
+def test_a_day_of_excerpts_with_no_picture_is_a_rundown_edition() -> None:
+    """Owner (16 Nov, plan §8.0): nothing to feature is a cover and a rundown, not a refusal."""
+    items = [facts(f"a{i}", extent="excerpt", minutes=1, source=f"s{i}") for i in range(3)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert (plan.lead, plan.features, plan.order) == (None, [], [])
+    assert sorted(i for group in plan.rundown for i in group.item_ids) == ["a0", "a1", "a2"]
+    assert plan.counts == Counts(features=0, rundown=3)
+
+
+def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
+    """A cover that says what the paper holds counts its own rows, not zeros (page kit §5)."""
+    article = facts("a", extent="excerpt", minutes=3, source="s1")
+    video = facts("v", kind="video", extent="excerpt", minutes=9, source="s2", creator="Bea")
+    plan = edit(edition(article, video, preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert plan.extent == Extent(read=0, watch=9, listen=0)  # a12: 70 row words floor to 0
+
+
+def test_a_rundown_edition_with_no_stated_lengths_states_no_quarter() -> None:
+    """a12: an unstated length and sub-quarter row words state no minute."""
+    plan = edit(edition(facts("a", extent="excerpt", minutes=None), preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert plan.extent == Extent(read=0, watch=0, listen=0)
+
+
+def test_a_pool_with_nothing_printable_at_all_refuses_by_name() -> None:
+    """Negative control: a rundown edition of no rows is not an edition."""
+    item = facts("soon", kind="upcoming", minutes=None)
+    with pytest.raises(EditError, match="rundown is empty"):
+        edit(edition(item, preset=PRESETS["Weekend"]))
+
+
+def test_a_notice_leads_only_with_a_favourite_or_a_continuity_reason() -> None:
+    """A notice needs a reader-given reason to outrank a printable reading feature."""
+    video = facts("v", kind="video", minutes=9)
+    article = facts("a", minutes=3, words=200, ways=1, picture=True, source="src2")
+    plan = edit(edition(video, article))
+    assert plan.lead == "a", "a reading feature takes the cover without a mark"
+    marked = edit(edition(video, article, favourites=(["src1:ana-ruiz"], [])))
+    assert marked.lead == "v", "a favourite notice may lead"
+    notice = next(feature for feature in marked.features if feature.item_id == "v")
+    assert any(reason.code == "favourite" for reason in notice.reasons)
+
+
+def test_a_notice_with_the_most_points_still_does_not_lead_unless_marked() -> None:
+    """Points alone never elect an unmarked notice over a reading feature."""
+    video = facts("v", kind="video", minutes=9)
+    article = facts(
+        "a",
+        minutes=3,
+        words=200,
+        ways=1,
+        picture=True,
+        source="src2",
+        published=WHEN - timedelta(days=3),
+    )
+    history = History(source_cadence={"src1": 30})
+    plan = edit(edition(video, article, history=history))
+    weights = {feature.item_id: feature.weight for feature in plan.features}
+    assert weights["v"] > weights["a"], "the notice has the most points"
+    assert plan.lead == "a", "and still does not take the cover"
+
+
+def test_a_notice_that_marks_a_series_the_reader_follows_may_lead() -> None:
+    """Continuity is the other reason a notice may take the cover."""
+    episode = facts(
+        "e", kind="episode", minutes=None, series="Lantern", series_id="s-lantern", episode=4
+    )
+    article = facts("a", minutes=6, words=300, ways=2, picture=True, source="src2")
+    plan = edit(
+        edition(
+            episode,
+            article,
+            preset=PRESETS["Weekend"],
+            favourites=([], ["s-lantern"]),
+            history=History(
+                series_printed={"s-lantern": Printed(episode=3, date=date(2026, 11, 8))}
+            ),
+        )
+    )
+    assert plan.lead == "e"
+
+
+def test_the_lead_is_a_notice_when_there_is_nothing_to_read() -> None:
+    """Negative control: a watching day still needs a lead."""
+    items = [facts(f"v{i}", kind="video", minutes=5, source=f"s{i}") for i in range(2)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.lead in featured(plan)
+    assert all(feature.mode == "notice" for feature in plan.features)
+
+
+# --- Order and adjacency (design §2, §12.2, §12.7) -----------------------------
+
+
+def test_the_lead_leads_and_the_slowest_sits_in_the_middle() -> None:
+    """The lead opens; slow reading sits between the fast pieces, not at the back."""
+    quick = facts("quick", minutes=4, source="s1", creator="Ada")
+    slow = with_a_stated_break(
+        facts("slow", minutes=8, words=600, ways=2, source="s2", creator="Bo")
+    )
+    other = facts("other", minutes=3, source="s3", creator="Cy")
+    plan = edit(
+        edition(
+            quick,
+            slow,
+            other,
+            favourites=(["s3:cy"], []),
+            preset=PRESETS["Weekend"],
+        )
+    )
+    assert plan.lead == "other"
+    assert plan.order == ["other", "slow", "quick"]
+
+
+def test_the_reading_order_names_every_feature_once() -> None:
+    items = [facts(f"a{i}", minutes=2, source=f"s{i}") for i in range(4)]
+    plan = edit(edition(*items))
+    assert sorted(plan.order) == sorted(featured(plan))
+
+
+def test_two_items_from_one_creator_pair() -> None:
+    """Adjacency: the second thing from a maker the paper features travels with it."""
+    lead = facts("a1", minutes=2, ways=1)
+    same = facts("a2", minutes=2, extent="excerpt")
+    plan = edit(edition(lead, same, preset=PRESETS["Morning tea"]))
+    assert plan.pairings, "an item from the same creator should pair with its feature"
+    pairing = plan.pairings[0]
+    assert pairing.heading_kind == "creator"
+    assert pairing.feature_id == plan.lead
+    assert "a2" in pairing.item_ids
+
+
+def test_a_pairing_never_takes_a_feature() -> None:
+    """Negative control: the pairing is for items the edition did not feature."""
+    items = [facts(f"a{i}", minutes=1, ways=1) for i in range(4)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    paired = [i for pairing in plan.pairings for i in pairing.item_ids]
+    assert not set(paired) & set(featured(plan))
+
+
+def test_a_pairing_that_does_not_share_a_creator_shares_the_kind_and_the_day() -> None:
+    lead = facts("a1", kind="video", minutes=2, creator="Ana Ruiz")
+    other = facts("v2", kind="video", minutes=2, creator="Bea", source="src2")
+    third = facts("v3", kind="video", minutes=2, creator="Cal", source="src3")
+    plan = edit(edition(lead, other, third, preset=PRESETS["Morning tea"]))
+    assert plan.pairings[0].heading_kind == "kind_day"
+
+
+def test_an_item_from_another_day_does_not_pair_as_also_out_today() -> None:
+    """Negative control: `Also out today` is a claim about the day."""
+    lead = facts("a1", kind="video", minutes=2)
+    older = facts(
+        "v2",
+        kind="video",
+        minutes=2,
+        source="src2",
+        creator="Bea",
+        published=WHEN - timedelta(days=2),
+    )
+    third = facts("v3", kind="video", minutes=2, source="src3", creator="Cal")
+    plan = edit(edition(lead, older, third, preset=PRESETS["Morning tea"]))
+    paired = [i for pairing in plan.pairings for i in pairing.item_ids]
+    assert "v2" not in paired
+
+
+# --- The rundown's size (plan §8.0, 16 Nov) -----------------------------------
+
+
+def many(count: int, *, kind: str = "article", per_source: int = 3) -> list[ItemFacts]:
+    """`count` items across a few sources, so the remainder has something to group."""
+    return [
+        facts(
+            f"i{n}",
+            kind=kind,
+            minutes=2,
+            source=f"s{n // per_source}",
+            creator=f"Writer {n // per_source}",
+            outlet=f"Source {n // per_source}",
+        )
+        for n in range(count)
+    ]
+
+
+def test_the_rundown_keeps_at_most_the_row_cap() -> None:
+    """Two hundred items are not two hundred lines: the rest is one line per source."""
+    plan = edit(edition(*many(200), preset=PRESETS["Weekend"]))
+    rows = [item for group in plan.rundown for item in group.item_ids]
+    more = [item for entry in plan.rundown_more for item in entry.item_ids]
+    paired = [item for pairing in plan.pairings for item in pairing.item_ids]
+    assert len(rows) <= RUNDOWN_ROWS
+    assert len(rows) + len(more) + len(paired) == 200 - plan.counts.features
+    placed = rows + more + paired + [feature.item_id for feature in plan.features]
+    assert sorted(placed) == sorted(f"i{n}" for n in range(200)), "every item is reachable once"
+
+
+def test_every_left_out_item_is_counted_once_per_source() -> None:
+    plan = edit(edition(*many(60), preset=PRESETS["Weekend"]))
+    assert plan.rundown_more, "a day over the cap states a remainder"
+    for entry in plan.rundown_more:
+        assert entry.count == len(entry.item_ids)
+        assert entry.source_name
+    assert len({entry.source_id for entry in plan.rundown_more}) == len(plan.rundown_more)
+    counted = sum(entry.count for entry in plan.rundown_more)
+    rows = sum(len(group.item_ids) for group in plan.rundown)
+    paired = sum(len(pairing.item_ids) for pairing in plan.pairings)
+    assert rows + counted + paired + plan.counts.features == 60
+
+
+def test_a_short_rundown_states_no_remainder() -> None:
+    """Negative control: under the cap the paper lists every row and says nothing more."""
+    plan = edit(edition(*many(6, per_source=6), preset=PRESETS["Weekend"]))
+    assert plan.rundown_more == []
+    rows = sum(len(group.item_ids) for group in plan.rundown)
+    paired = sum(len(pairing.item_ids) for pairing in plan.pairings)
+    assert rows + paired + plan.counts.features == 6
+
+
+def test_the_kept_rows_are_the_better_ones() -> None:
+    """The cap keeps weight, not the tail of the pool: an item with no reason is the first out."""
+    plain = [
+        facts(f"p{n}", minutes=2, source=f"ps{n}", creator=f"P{n}", outlet="Plain")
+        for n in range(30)
+    ]
+    liked = facts("liked", minutes=2, source="src1", creator="Ana Ruiz")
+    plan = edit(edition(liked, *plain, favourites=(["src1:ana-ruiz"], [])))
+    rows = [item for group in plan.rundown for item in group.item_ids]
+    assert len(rows) == RUNDOWN_ROWS
+    assert "liked" in [feature.item_id for feature in plan.features] or "liked" in rows
+
+
+# --- The rundown (design §5.1) -------------------------------------------------
+
+
+def test_the_rundown_groups_by_how_the_time_is_spent() -> None:
+    items = [
+        facts("a", minutes=1),
+        facts("v", kind="video", minutes=1, source="s2"),
+        facts(
+            "e", kind="episode", minutes=None, series="X", series_id="sx", episode=2, source="s3"
+        ),
+        facts("m", kind="album", minutes=1, source="s4"),
+        facts("u", kind="upcoming", minutes=None, source="s5"),
+    ]
+    groups = {group.group_id: group.item_ids for group in rundown(items, [], [], [])}
+    assert groups == {"read": ["a"], "watch": ["v", "e"], "listen": ["m"]}
+
+
+def test_coming_up_is_announced_and_never_featured() -> None:
+    """Page kit §5: the upcoming items print in the end panel, not as features."""
+    items = [facts("u", kind="upcoming", minutes=None), facts("a", minutes=1)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.coming_up == ["u"]
+    assert "u" not in featured(plan)
+
+
+def test_every_item_is_printed_exactly_once() -> None:
+    items = [facts(f"a{i}", minutes=1, source=f"s{i}") for i in range(5)]
+    items.append(facts("u", kind="upcoming", minutes=None, source="s9"))
+    plan = edit(edition(*items))
+    placed = featured(plan) + plan.coming_up
+    placed += [i for pairing in plan.pairings for i in pairing.item_ids]
+    placed += [i for group in plan.rundown for i in group.item_ids]
+    assert sorted(placed) == sorted(item.item_id for item in items)
+    assert plan.counts.features + plan.counts.rundown + len(plan.coming_up) + sum(
+        len(pairing.item_ids) for pairing in plan.pairings
+    ) == len(items)
+
+
+def test_extent_states_the_features_minutes_by_unit() -> None:
+    plan = edit(
+        edition(
+            facts("a", minutes=4),
+            facts("v", kind="video", minutes=20, source="s2"),
+            preset=PRESETS["Weekend"],
+        )
+    )
+    # ADR-0088 a10 §1: a brief costs what prints (0.75 min), not its 4 source minutes.
+    assert (plan.extent.read, plan.extent.watch, plan.extent.listen) == (0.75, 20, 0)
+
+
+def test_the_edition_never_claims_more_reading_than_it_prints() -> None:
+    """Printed minutes come from the cut body; a refused long article claims none."""
+    stated = with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    plan = edit(edition(stated))
+    cut = plan.features[0].cut
+    assert cut is not None and cut.body_words < 2000
+    assert plan.extent.read < 40
+    assert plan.extent.read == plan.ledger.numbers["edition.read"].value
+
+    unstated = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    assert unstated.extent.read == 0
+    assert unstated.rundown_reasons["a"].code == "limit.cut.no_break"
+
+
+def test_a_plan_names_the_edition_and_the_choices_it_was_cut_for() -> None:
+    plan = edit(edition(facts("a", minutes=2)))
+    assert plan.edition_id == "ed-1"
+    assert plan.date == DAY
+    # D132: a preset is a reader setting, never the day's label. The plan states a movement
+    # word or states none; the editor never fills it with the preset's name.
+    assert plan.label == ""
+    assert plan.inputs.reader_name == "Dhruv"
+    assert plan.inputs.preset == PRESETS[DEFAULT_PRESET]
+
+
+def test_the_weights_order_the_features() -> None:
+    plan = edit(edition(facts("a", minutes=2), facts("b", minutes=2, source="s2", creator="Bea")))
+    weights = [feature.weight for feature in plan.features]
+    assert weights == sorted(weights, reverse=True)
+
+
+# --- The owner's verdicts (design §7.3, plan §8.0) ----------------------------
+
+
+def test_a_verdict_scores_the_cut_and_names_the_signal_the_owner_overruled() -> None:
+    """The measure that exists: what he would not print, and the reason we gave it."""
+    plan = edit(
+        edition(
+            facts("a", minutes=4),
+            facts("b", minutes=4, source="src2", creator="Bea"),
+        )
+    )
+    score = score_verdicts(plan, {"a": "right", "b": "would_not"})
+    assert (score.agreed, score.judged, score.share) == (1, 2, 0.5)
+    assert score.disagreements == ("b (freshness,fit)",)
+    assert "would not print: b (freshness,fit)" in score.line()
+
+
+def test_a_verdict_for_an_item_the_cut_did_not_feature_is_not_agreement() -> None:
+    """Negative control: a tap on an item this cut left out says nothing about it."""
+    plan = edit(edition(facts("a", minutes=4)))
+    score = score_verdicts(plan, {"a": "right", "gone": "would_not"})
+    assert (score.agreed, score.judged) == (1, 2)
+    assert score.disagreements == ("gone (no reason)",)
+
+
+# --- The seam for a later model (design §7.3) ---------------------------------
+# The selector's per-item weight and reasons are asserted in test_curated_fair_selection.py,
+# where every other selector test lives; this file sits at its size budget.
+
+
+def test_every_sitting_has_a_minute_budget() -> None:
+    assert set(SITTING_MINUTES) == {"short", "medium", "long"}
+    assert SITTING_MINUTES["short"] < SITTING_MINUTES["long"]

@@ -19,7 +19,7 @@
 		type ActionResultLike
 	} from './sources';
 	import type { Connection, PluginOut, ProviderStatus, Source, StarterSource } from './types';
-	import { CARD_COPY } from './pluginCopy';
+	import { copyFor } from './pluginCopy';
 
 	/**
 	 * The paper's sources: a container per platform with the creators followed
@@ -39,6 +39,7 @@
 		form,
 		actionPath = '',
 		showHeading = true,
+		showSourceList = true,
 		onsettings,
 		onsettingsdown,
 		onsettinghover,
@@ -59,6 +60,8 @@
 		actionPath?: string;
 		/** False when the page already titles the section; the heading stays for screen readers. */
 		showHeading?: boolean;
+		/** Hide the detailed list when a page supplies its own source selector. */
+		showSourceList?: boolean;
 		/** Omit to leave the Settings links as plain navigation. */
 		onsettings?: (event: MouseEvent) => void;
 		/** Opens on press. A later click from the same pointer is ignored. */
@@ -84,19 +87,6 @@
 	// A return from a sign-in opens on that platform, so the notice is next to its card.
 	// svelte-ignore state_referenced_locally
 	let platform = $state<string | null>(notice ? 'spotify' : null);
-
-	/**
-	 * The card copy for a plugin the catalog offers. A plugin with no entry
-	 * still gets a platform and a card, named from its manifest: the panel must
-	 * not need a frontend change to show a new plugin (docs/plugins.md §3).
-	 */
-	const copyFor = (plugin: PluginOut) =>
-		CARD_COPY[plugin.id] ?? {
-			label: plugin.name,
-			genre: 'Source',
-			host: plugin.id.replace(/_/g, '.'),
-			blurb: `Add this source and set its options.`
-		};
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
 	const WANTED = [{ key: 'spotify', label: 'Spotify' }];
@@ -186,7 +176,7 @@
 		catalog.filter((entry) => {
 			const q = browseQuery.trim().toLowerCase();
 			const text = `${entry.name} ${entry.genre} ${entry.description}`.toLowerCase();
-			return (!q || text.includes(q)) && (!onlyAdded || isAdded(entry, sources));
+			return (shown !== 'substack' || entry.plugin_id === 'substack') && (!q || text.includes(q)) && (!onlyAdded || isAdded(entry, sources));
 		})
 	);
 </script>
@@ -200,6 +190,11 @@
 		</p>
 	</div>
 
+	<div class="source-toolbar">
+		{#if showSourceList && sources.length && mounted}
+			<input type="search" class="search creators-search" placeholder="Search your sources"
+				aria-label="Search your sources" autocomplete="off" bind:value={creatorQuery} />
+		{/if}
 	<details class="add" bind:open={addOpen}>
 		<summary class="btn">Add a source</summary>
 		<div class="panel">
@@ -380,6 +375,7 @@
 			</div>
 		</div>
 	</details>
+	</div>
 
 	{#if added}
 		<p role="status" class="status">
@@ -392,17 +388,7 @@
 		</p>
 	{/if}
 
-	{#if sources.length}
-		{#if mounted}
-			<input
-				type="search"
-				class="search creators-search"
-				placeholder="Search your sources"
-				aria-label="Search your sources"
-				autocomplete="off"
-				bind:value={creatorQuery}
-			/>
-		{/if}
+	{#if showSourceList && sources.length}
 		{#each groups as group (group.key)}
 			<details class="container" open>
 				<summary>
@@ -456,7 +442,7 @@
 								<!-- The settings-only prefetch owns this link; do not preload the whole route. -->
 								<a
 									class="gear"
-									href={sourceSettingsPath(source.id)}
+									href={actionPath && actionPath !== '/sources' ? `${actionPath}?settings=${encodeURIComponent(source.id)}` : sourceSettingsPath(source.id)}
 									data-sveltekit-preload-data="off"
 									onclick={onsettings}
 									onpointerdown={onsettingsdown}
@@ -535,7 +521,7 @@
 				</ul>
 			</details>
 		{/each}
-	{:else}
+	{:else if showSourceList}
 		<p class="empty">No sources yet. Add a source above.</p>
 	{/if}
 </section>
@@ -624,12 +610,28 @@
 	}
 
 	/* ---- add panel ---- */
-	.add {
+	.source-toolbar {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) max-content;
 		margin-top: 16px;
 	}
-	.add > summary {
-		width: fit-content;
+	.source-toolbar .creators-search {
+		grid-column: 1;
+		grid-row: 1;
+		align-self: start;
+		z-index: 1;
+		width: calc(100% - 12px);
+		min-width: 0;
+		margin: 0;
 	}
+	.add {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		display: grid;
+		grid-template-columns: subgrid;
+	}
+	.add > summary { grid-column: 2; }
+	.add > .panel { grid-column: 1 / -1; }
 	.panel {
 		margin-top: 12px;
 		padding: 18px 20px 20px;

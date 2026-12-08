@@ -22,6 +22,9 @@ function firefoxProject() {
 	};
 }
 
+const previewPort = Number(process.env.PREVIEW_PORT ?? 4173);
+const fakeApiPort = Number(process.env.FAKE_API_PORT ?? 4180);
+
 function defaultWorkers(): number {
 	if (process.platform === 'darwin') {
 		try {
@@ -39,18 +42,21 @@ export default defineConfig({
 		{
 			// A stand-in for the edition endpoints (see tests/fake-api.mjs).
 			command: 'node tests/fake-api.mjs',
-			url: `http://localhost:${process.env.FAKE_API_PORT ?? 4180}/healthz`,
-			reuseExistingServer: true
+			url: `http://localhost:${fakeApiPort}/healthz`,
+			// A second local lane must not silently read the first lane's fake API.
+			// CI has one run per job, where reuse saves a second boot.
+			reuseExistingServer: !!process.env.CI
 		},
 		{
-			command: 'npm run build && npm run preview',
-			port: 4173,
+			command: `npm run build && npm run preview -- --port ${previewPort} --strictPort`,
+			port: previewPort,
+			reuseExistingServer: !!process.env.CI,
 			env: {
 				// Sample editions for the slugs demo, quiet and limited: the real
 				// API does not return media or bylines yet.
 				SAMPLE_EDITIONS: '1',
 				// Any other slug is read from the stand-in API above.
-				INTERNAL_API_URL: `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`
+				INTERNAL_API_URL: `http://localhost:${fakeApiPort}`
 			}
 		}
 	],
@@ -68,7 +74,7 @@ export default defineConfig({
 	workers: Number(process.env.TDT_WORKERS) || (process.env.CI ? 4 : defaultWorkers()),
 	// With more than one webServer Playwright no longer infers the base URL, so
 	// relative `page.goto('/...')` and cookies need it set here.
-	use: { baseURL: 'http://localhost:4173' },
+	use: { baseURL: `http://localhost:${previewPort}` },
 	// No projects means one default Chromium run, which is what the scripts expect.
 	// Firefox is opt-in so a regression hunt on Gecko never doubles everyone's run.
 	projects: process.env.TDT_FIREFOX ? [firefoxProject()] : undefined,

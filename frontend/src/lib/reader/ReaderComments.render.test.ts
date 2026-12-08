@@ -80,4 +80,18 @@ describe('the comments beside the article', () => {
 		expect(body).toContain('Save comment');
 		expect(body).toContain('Cancel');
 	});
+
+	// A card is drawn where it was measured, or not at all. A card that has no
+	// offset yet must not take the top of the column, which reads as a comment
+	// that moved away from its passage (the report this rule answers).
+	it('does not draw a gutter card at the top of the column before it is measured', () => {
+		const body = render(ReaderComments, { props: { ...props, tops: {} } }).body;
+		expect(body).toContain('data-inline-card="mark-1"');
+		expect(body).not.toContain('data-placed');
+	});
+
+	it('marks a measured card as placed, so the stylesheet draws it', () => {
+		const body = render(ReaderComments, { props }).body;
+		expect(body).toMatch(/data-inline-card="mark-1"[^>]*data-placed="true"/);
+	});
 });

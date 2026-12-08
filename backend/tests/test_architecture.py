@@ -7,8 +7,8 @@ exits 0 and proves nothing. These tests close that gap:
    docs/ARCHITECTURE.md §5.
 2. Every module named in a contract actually exists, so a rename cannot leave
    a contract guarding nothing.
-3. The declared architecture layers match the plan in
-   harness/tasks/active/TASK-0001-foundation.md, so adding a layer is deliberate.
+3. The declared architecture layers match TASK-0001-foundation.md, so a new layer is
+   deliberate.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ EXPECTED_LAYERS = {
     "api",
     "composition",
     "core",
+    "curated",
     "features",
     "fetch",
     "models",

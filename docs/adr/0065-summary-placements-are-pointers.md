@@ -1,6 +1,10 @@
 # ADR-0065: Summary placements are pointers, not printings
 
-- **Status:** proposed (needs owner approval; drafted from the editorial study of 2026-11-09)
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (needs owner approval; drafted from the editorial study of 2026-11-09)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** ADR-0062 (complete stories), `docs/page-contract.md` §4, TASK-DK0201,

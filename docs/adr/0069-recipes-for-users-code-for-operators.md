@@ -1,5 +1,5 @@
 # ADR-0069: Recipes for users, code for operators
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0212, `docs/plugins.md`, `docs/extension-seams.md`, ADR-0036, ADR-0061

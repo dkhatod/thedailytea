@@ -6,6 +6,7 @@ selectors are resolved. Network access still goes through the guarded HTTP
 client or the existing render capability, so SSRF, body-size and browser cost
 rules stay in one place.
 """
+
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -136,4 +137,3 @@ class ScrapeService:
         if failure is not None:
             raise ScrapeError(failure.kind, failure.detail)
         return FetchedPage(html=response.text, url=str(response.url), status=response.status_code)
-

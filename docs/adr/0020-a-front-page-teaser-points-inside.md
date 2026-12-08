@@ -1,6 +1,10 @@
 # ADR-0020: A front-page teaser points at the story inside
 
-- **Status:** proposed
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed
 - **Date:** 2026-10-23
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0038 (the page contract), TASK-DK0039, ADR-0019 (a

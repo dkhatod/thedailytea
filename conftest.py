@@ -8,9 +8,42 @@ even though each passed alone. A root module is named `conftest` and cannot
 collide with either.
 """
 
+import os
+import signal
+import threading
+
 import pytest
 
 IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
+#: Per-test guard: an xdist worker pays one ~60 s corpus read plus a heavy compose;
+#: faulthandler dumps its stack at 60 s. `slow` is the explicit allowance.
+#: `TDT_TEST_TIMEOUT_SECONDS` is an internal probe override, not a reader setting.
+DEFAULT_TIMEOUT_S = 300.0
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    """Fail a test after its timeout with its node id; restore the signal handler."""
+    seconds = float(os.environ.get("TDT_TEST_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_S))
+    if seconds <= 0 or item.get_closest_marker("slow"):
+        yield
+        return
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def expire(_signum: int, _frame: object) -> None:
+        raise TimeoutError(f"{item.nodeid} timed out after {seconds:g}s")
+
+    previous = signal.signal(signal.SIGALRM, expire)
+    old_timer = signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+        if old_timer[0]:
+            signal.setitimer(signal.ITIMER_REAL, *old_timer)
 
 
 @pytest.fixture(autouse=True, scope="session")

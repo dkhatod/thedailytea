@@ -19,8 +19,8 @@
 #
 #       docker compose --profile app up -d
 #
-#   The bundled Postgres is behind the `postgres` profile, so an operator can
-#   point at any remote database through DATABASE_URL instead (§13).
+#   The app profile starts bundled Postgres. Migrations depend on its health,
+#   even when DATABASE_URL points to another database.
 #
 # Docker-compatible runtimes (OrbStack, Colima, Podman) work unchanged. This
 # file uses no vendor-specific features.
@@ -97,6 +97,7 @@ services:
   # api and worker run the SAME image with different commands (§5).
   # ---------------------------------------------------------------------------
   api:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -113,11 +114,26 @@ services:
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
       SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in .env}
       SIGNUP_MODE: ${SIGNUP_MODE:-open}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       TIMEZONE: ${TIMEZONE:-UTC}
+      # Connected accounts (ADR-0118, ADR-0128, docs/connect-spotify.md).
+      # Nothing here is required: the credentials live encrypted in the
+      # database and are written from inside this container —
+      #   docker compose exec api python -m app.ops spotify-app set
+      # These three are the fallback for a deployment that injects secrets at
+      # boot. A stored row wins over them. PUBLIC_BASE_URL is the address the
+      # BROWSER reaches the web app on, not this container's name: here that is
+      # http://127.0.0.1:${WEB_PORT:-3000}, because Spotify refuses `localhost`.
+      # Derived from WEB_PORT for the same reason as the web service's ORIGIN: it is
+      # the port the browser uses. Set PUBLIC_BASE_URL explicitly for a real domain.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${WEB_PORT:-3000}}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
       AVATARS_DIR: /var/lib/dailytea/avatars
     volumes:
       - avatar-data:/var/lib/dailytea/avatars
+      - derived-picture-data:/var/lib/dailytea/derived-pictures
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -141,6 +157,7 @@ services:
     profiles: ["app"]
 
   worker:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -156,16 +173,22 @@ services:
       # without it the worker exits 2 and the deployment silently does no work.
       # See README.md, "Development".
       RUN_WORKER: "1"
+      # Local performance telemetry is isolated from the application database.
+      TDT_PERFORMANCE_DIR: /var/lib/dailytea/telemetry
       # Unset in hosted deployments (§6): an operator who does not set it gets
       # built-in plugins only.
       PLUGINS_DIR: ${PLUGINS_DIR:-}
       MODELS_DIR: ${MODELS_DIR:-}
+    volumes:
+      - performance-data:/var/lib/dailytea/telemetry
+      - derived-picture-data:/var/lib/dailytea/derived-pictures
     depends_on:
       migrate:
         condition: service_completed_successfully
-    # No ports. The worker has no HTTP surface (§10).
-    # No healthcheck endpoint either; it writes a worker_heartbeat row instead
-    # (§7), which the admin ops page reads.
+    # The shared backend image has an API HTTP health check. The worker has no
+    # HTTP listener; its heartbeat is checked from the admin ops page instead.
+    healthcheck:
+      disable: true
     profiles: ["app"]
 
   # ---------------------------------------------------------------------------
@@ -174,6 +197,7 @@ services:
   # cookie. FastAPI stays on the internal network.
   # ---------------------------------------------------------------------------
   web:
+    restart: unless-stopped
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -181,7 +205,13 @@ services:
       # Internal service name, not a public URL: this is the network the
       # SvelteKit server uses to reach FastAPI.
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
-      ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+      # The browser's own address for this service, so SvelteKit's origin checks and
+      # every redirect agree with what the browser typed. Derived from the published
+      # WEB_PORT, which is the port the browser actually uses. The loopback IP, not
+      # `localhost`: a provider will not send a sign-in back to `localhost`, and a
+      # cookie set on one name is not sent to the other (docs/connect-spotify.md §4).
+      # A deployment with a real domain sets PUBLIC_ORIGIN to its https origin.
+      ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:${WEB_PORT:-3000}}
       PORT: "3000"
       # Where the notebook writes notes as Markdown files. This is the path
       # *inside* the container and must match the mount below; native `npm run
@@ -193,14 +223,14 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     volumes:
       # A host directory, not a named volume: the notes outlive the container,
       # and you own the files. Read-write because the writer creates, updates
       # and removes the files it owns (it never touches files it did not write).
       #
       # On Linux the host directory must be writable by the container user, or
-      # writes fail with EACCES: `chown -R 1000:1000 <host path>`.
+      # writes fail with EACCES: `chown -R 10001:10001 <host path>`.
       #
       # TDT_VAULT_HOST_PATH only matters for Docker; leave it unset and the
       # vault lands in ./harness-local/vault, which is gitignored.
@@ -208,6 +238,8 @@ services:
     profiles: ["app"]
 
 volumes:
+  derived-picture-data:
   avatar-data:
+  performance-data:
   postgres-data:
     # Named volume managed by the runtime. Not committed (§13).

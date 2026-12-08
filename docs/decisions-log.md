@@ -1,5 +1,9 @@
 # Decisions log: what is decided, what is hypothesis, what is not proved
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: row 1, "stop incremental work on the
+> legacy composer". See `docs/curated-edition-design.md` §13.
+
 One line per decision. This file is the durable home the conversation cannot be. A handoff cites
 the entry it depends on; when an entry is superseded, it is marked, not deleted.
 

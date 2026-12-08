@@ -1,0 +1,85 @@
+{
+  "beat": {
+    "leaf_cap": 1,
+    "wash_mix": 0.08,
+    "dark_room_mix": 0.92,
+    "mosaic_min_stills": 3,
+    "lead_picture_share": 0.5,
+  "rest_plate_share": 0.75,
+  "rest_plate_bleed_share": 0.88,
+  "closing_plate_min_share": 0.25,
+  "closing_plate_share": 0.7,
+  "sheet_sections": ["breather", "watch_grid"],
+    "page_fill_min": 0.85,
+    "reserved_room_share": 0.4,
+    "dedupe": true,
+    "forms": [
+      {
+        "form_id": "lead",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "head"
+      },
+      {
+        "form_id": "leaf_room",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "flow"
+      },
+      {
+        "form_id": "dark_room",
+        "full_page": true,
+        "min_stills": 1,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "flow"
+      },
+      {
+        "form_id": "mosaic",
+        "full_page": true,
+        "min_stills": 3,
+        "may_mid_story": false,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "page"
+      },
+      {
+        "form_id": "room_wash",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "flow"
+      },
+      {
+        "form_id": "jut",
+        "full_page": false,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": true,
+        "slot": "flow",
+        "ink": 0.2,
+        "min_aspect": 0.85,
+        "max_aspect": 1.4
+      },
+      {
+        "form_id": "step",
+        "full_page": true,
+        "min_stills": 1,
+        "may_mid_story": true,
+        "w_scene": 1.0,
+        "enabled": false,
+        "slot": "page"
+      }
+    ]
+  }
+}

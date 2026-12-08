@@ -7,18 +7,15 @@
 	 * All of it is inert decoration over the paper. None of it holds state: the
 	 * reader decides what shows, so a chrome change can never move the camera.
 	 */
-	import type { EditionPageData } from '../layout/types';
-	import EditionPage from '../layout/EditionPage.svelte';
 
 	interface Props {
 		edgeHint: string | null;
 		edgeSide: 'left' | 'right';
 		flash: string | null;
 		help: string;
-		data: EditionPageData;
 	}
 
-	let { edgeHint, edgeSide, flash, help, data }: Props = $props();
+	let { edgeHint, edgeSide, flash, help }: Props = $props();
 </script>
 
 {#if edgeHint}
@@ -30,11 +27,6 @@
 {/if}
 
 <p class="help" aria-hidden="true">{help}</p>
-
-<!-- Print is a separate output: white stock, black ink, semantic order. -->
-<div class="print-edition" aria-hidden="true">
-	<EditionPage {...data} />
-</div>
 
 <style>
 	.edge-hint {
@@ -90,9 +82,6 @@
 		/* Decoration: a tap here belongs to the paper underneath it. */
 		pointer-events: none;
 	}
-	.print-edition {
-		display: none;
-	}
 	@media (max-width: 700px) {
 		.help {
 			display: none;
@@ -103,9 +92,6 @@
 		.edge-hint,
 		.help {
 			display: none !important;
-		}
-		.print-edition {
-			display: block;
 		}
 	}
 </style>

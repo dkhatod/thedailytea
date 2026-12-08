@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<title>The Daily Tea — bold moves</title>
+<!--
+  BOLD MOVES (ADR-0088 amendment 11, TASK for DirectionPlan lane). The four art-direction moves
+  of amendment 10 §6e, drawn once each, plus the colophon. Why: §6e asks for a paper that is
+  memorable on the days that earn it, and the owner has to see the paper be bold before any
+  engine code exists. So every page here is drawn for ONE move, and the rule above it states the
+  number that move must pass.
+
+  The colour is the Cover Look's (styles/magazine/looks.json, look_id "cover"): stock #2b2430,
+  ink #ffffff, accent #e0b8a0, accent_paper #9b5a33, second #6b4a63. The day accent is solved
+  from a fictional lead picture's own colour #d9a24e: #826738 on the cream (4.59:1) and #d9a24e
+  on the plum stock (6.6:1). Both ratios are printed under the page and both were computed, not
+  chosen.
+
+  Same house style as covers.html and watching.html: A4 frames at 794 x 1123 and the phone at
+  390 x 844, the page kit's tokens, the static cuts from fonts.css. Every name, title and number
+  is FICTIONAL; pictures are drawn placeholders. Static, no build step, no script.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{--second:#6b4a63;--day-accent:#d9a24e;--day-accent-paper:#826738;--chrome:#15121a;--stage:#c8c2b6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:16px 26px;display:flex;gap:24px;align-items:baseline;font:400 13px/1.45 var(--text)}
+  .bar b{font:600 20px/1 var(--display);color:#f2ede0;white-space:nowrap}
+
+  /* ---------- one move: its rule, then its pages ---------- */
+  .move{padding:30px 24px 10px;border-top:1px solid color-mix(in srgb,#000 30%,transparent)}
+  .move:first-of-type{border-top:0}
+  .mhead{max-width:1180px;margin:0 auto 20px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 18px;align-items:baseline}
+  .mnum{font:600 34px/1 var(--display);color:#2f2a34;opacity:.42;letter-spacing:-.02em}
+  .mname{font:600 26px/1.1 var(--display);margin:0;color:#17141b}
+  .mrule{grid-column:2;margin:6px 0 0;font:400 14.5px/1.5 var(--text);color:#25222a;max-width:70ch}
+  .mrule b{font:600 11.5px/1 var(--display);letter-spacing:.11em;text-transform:uppercase;color:#4a3f2c;background:#e6dcc4;padding:4px 7px 3px;margin-right:8px;vertical-align:1px}
+  .row{display:flex;flex-wrap:wrap;gap:32px 30px;justify-content:center;align-items:flex-start;padding-bottom:34px}
+  .item{display:flex;flex-direction:column;gap:9px;max-width:794px}
+  .cap{margin:0;font:400 13px/1.42 var(--text);color:#2f322c}
+  .cap b{font:600 12.5px/1 var(--display);letter-spacing:.08em;margin-right:8px;color:#1b221f}
+
+  /* ---------- the page ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page--phone{width:390px;height:844px}
+  .page[data-ground="stock"]{background:var(--stock);color:var(--chalk);--rule:color-mix(in srgb,var(--chalk) 26%,transparent);--rule-strong:color-mix(in srgb,var(--chalk) 52%,transparent)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .page--phone .body{left:26px;right:26px;top:26px;bottom:64px}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;gap:14px;font:600 10.5px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 55%,transparent)}
+  .page[data-ground="stock"] .folio{color:color-mix(in srgb,var(--chalk) 62%,transparent)}
+  .page--phone .folio{left:26px;right:26px;bottom:24px;font-size:9.5px}
+
+  /* ---------- type ---------- */
+  .name{font:600 88px/.92 var(--mast);letter-spacing:-.025em;margin:0}
+  .page--phone .name{font-size:40px}
+  .h1{font:600 46px/1.02 var(--display);letter-spacing:-.012em;margin:0}
+  .poster{font:600 72px/.96 var(--display);letter-spacing:-.025em;margin:0;text-wrap:balance}
+  .page--phone .poster{font-size:38px;line-height:1.02}
+  .h2{font:600 26px/1.1 var(--display);margin:0}
+  .label{font:600 11.5px/1.25 var(--display);letter-spacing:.11em;text-transform:uppercase;margin:0;color:var(--accent-paper)}
+  .page[data-ground="stock"] .label{color:var(--accent)}
+  .label--day{color:var(--day-accent-paper)}
+  .page[data-ground="stock"] .label--day{color:var(--day-accent)}
+  .label--ink{color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .page[data-ground="stock"] .label--ink{color:color-mix(in srgb,var(--chalk) 70%,transparent)}
+  .deck{font:italic 400 17px/1.42 var(--italic);margin:0}
+  .meta{font:400 13px/1.4 var(--text);margin:0;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+  .page[data-ground="stock"] .meta{color:color-mix(in srgb,var(--chalk) 80%,transparent)}
+  .bodytext{font:400 15px/1.6 var(--text);margin:0}
+  .quote-big{font:400 44px/1.1 var(--light);letter-spacing:-.015em;margin:0;text-wrap:balance}
+  .page--phone .quote-big{font-size:27px;line-height:1.16}
+  .quote-note{font:italic 400 15px/1.4 var(--italic);margin:0;color:color-mix(in srgb,var(--ink) 70%,transparent)}
+  .asterism{font:400 17px/1 var(--display);letter-spacing:.55em;text-indent:.55em;color:var(--accent-paper);text-align:center;margin:0}
+  .page[data-ground="stock"] .asterism{color:var(--accent)}
+  .asterism--day{color:var(--day-accent-paper)}
+
+  /* ---------- drawn picture placeholders ---------- */
+  .art{position:relative;margin:0;overflow:hidden;background:var(--c1);aspect-ratio:var(--a);flex:0 0 auto}
+  .art::before{content:"";position:absolute;inset:0}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.10) 0 1px,transparent 1px 3px)}
+  .art--dusk::before{background:radial-gradient(92% 74% at 68% 16%,var(--c3) 0%,var(--c2) 52%,var(--c1) 100%)}
+  .art--plate::before{background:linear-gradient(160deg,var(--c3) 0 18%,var(--c2) 42%,var(--c1) 100%)}
+  .cap-art{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:400 10px/1.2 var(--text);letter-spacing:.04em;color:color-mix(in srgb,#fff 78%,transparent);z-index:1}
+
+  /* ---------- A · poster cover: the plate is the page ---------- */
+  .poster-bleed{position:absolute;inset:0;z-index:0}
+  .poster-bleed::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,36,48,.86) 0%,rgba(43,36,48,.18) 22%,rgba(43,36,48,.12) 44%,rgba(43,36,48,.72) 68%,rgba(43,36,48,.96) 100%)}
+  .poster-body{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:52px 60px 78px;z-index:1;color:var(--chalk)}
+  .page--phone .poster-body{padding:24px 24px 20px}
+  .poster-top{display:flex;flex-direction:column;gap:10px}
+  .poster-top .dateline{display:flex;justify-content:space-between;gap:14px;padding-top:12px;border-top:1px solid rgba(239,233,219,.42)}
+  .poster-top .name{color:#fff}
+  .poster-head{display:flex;flex-direction:column;gap:14px}
+  .poster-head .poster{color:#fff;text-shadow:0 1px 24px rgba(20,16,26,.35)}
+  .poster-head .deck{color:color-mix(in srgb,#fff 86%,transparent);max-width:32ch}
+  .poster-foot{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-top:14px;border-top:1px solid rgba(239,233,219,.42);font:600 11px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb,#fff 74%,transparent)}
+
+  /* ---------- B · day accent: the same page, two accents ---------- */
+  .opener{display:flex;flex-direction:column;gap:0}
+  .sect{display:flex;align-items:baseline;gap:12px;padding-bottom:10px;border-bottom:2px solid var(--accent-paper)}
+  .sect--day{border-bottom-color:var(--day-accent-paper)}
+  .sect h3{font:600 20px/1 var(--display);margin:0;letter-spacing:.01em}
+  .sect .sp{flex:1}
+  .kicker{margin-top:26px;display:flex;gap:10px;align-items:baseline}
+  .opener .h1{margin:14px 0 0;font-size:50px}
+  .opener .deck{margin:14px 0 0;max-width:40ch}
+  .credit{margin:16px 0 0;padding-top:9px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:12px}
+  .cols{display:grid;grid-template-columns:306px 306px;gap:0 34px;margin-top:20px;align-content:start;align-items:start;grid-auto-rows:min-content;flex:1;min-height:0;overflow:hidden}
+  .cols p{margin:0 0 11px;font:400 15px/1.6 var(--text)}
+  .cols figure{margin:0 0 12px}
+  .pulls{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+  .ratios{margin:0;font:400 13px/1.5 var(--text);color:#2f322c}
+  .ratios code{font:600 12px/1 ui-monospace,monospace;background:#e4ddcd;padding:1px 5px}
+
+  /* ---------- C · breathing page: one thing, and air ---------- */
+  .breath{display:flex;flex-direction:column;gap:22px}
+  .breath--plate .art{flex:1;min-height:0;aspect-ratio:auto;width:100%}
+  .breath-head{position:relative;z-index:1}
+  .breath-foot{display:flex;flex-direction:column;gap:6px}
+  .breath-quote{display:flex;flex-direction:column;justify-content:center;flex:1;min-height:0;gap:26px;padding:0 40px}
+  .breath-quote .quote-big{font-size:40px;line-height:1.16;max-width:26ch;margin:0 auto;text-align:left}
+  .breath-quote .quote-note{margin:0 auto;max-width:26ch;width:100%}
+  .breath-rule{width:56px;height:3px;background:var(--accent-paper);margin:0 auto}
+
+  /* ---------- D · quote spread: the essay opens on its own words ---------- */
+  .spread{display:flex;flex-direction:column}
+  .spread .rehead{display:flex;justify-content:space-between;gap:14px;padding-bottom:9px;border-bottom:1px solid var(--rule-strong)}
+  .spread .quote-big{font-size:40px;line-height:1.12;margin:30px 0 0;max-width:30ch}
+  .spread .quote-note{margin:18px 0 0}
+  .spread .h1{margin:34px 0 0;font-size:38px;max-width:26ch}
+  .spread .deck{margin:12px 0 0;max-width:44ch}
+  .spread .cols{margin-top:20px}
+
+  /* ---------- E · colophon: the quiet page ---------- */
+  .colophon{display:flex;flex-direction:column}
+  .colophon .name{font-size:44px;margin:0 0 22px}
+  .page--phone .colophon .name{font-size:26px;margin-bottom:14px}
+  .colo-head{display:flex;align-items:baseline;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--rule-strong)}
+  .colo-head h3{font:600 26px/1 var(--display);margin:0}
+  .colo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 34px;margin:22px 0 0}
+  .colophon .names{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px 34px}
+  .page--phone .colophon .names{grid-template-columns:1fr}
+  .colophon .names li{font:400 14px/1.5 var(--text);padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--chalk) 18%,transparent)}
+  .colo-read{display:flex;gap:28px;margin:24px 0 0;align-items:baseline}
+  .colo-read .big{font:600 40px/1 var(--display);color:var(--day-accent)}
+  .colo-read .small{font:400 13px/1.4 var(--text)}
+  .tomorrow{margin:64px 0 0;padding:22px 0 0;border-top:1px solid var(--rule-strong)}
+  .tomorrow p{margin:8px 0 0;font:400 22px/1.3 var(--light);max-width:34ch}
+  .page--phone .tomorrow p{font-size:18px}
+  .colo-foot{margin-top:auto;display:flex;justify-content:space-between;gap:16px;padding-top:18px;font:400 12.5px/1.4 var(--text);color:color-mix(in srgb,var(--chalk) 74%,transparent)}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <b>The Daily Tea</b>
+  <span>Bold moves — amendment 11. One fictional day, Thursday 27 November 2026, sixty minutes for Dhruv, 12 sources. Each move is drawn once at A4 794 × 1123 and on the phone at 390 × 844, and the line above a page states the number that move must pass. Cover Look tokens; the day accent was solved from the lead picture's colour, and both ratios are printed. Content is fictional; pictures are drawn placeholders.</span>
+</div>
+
+<!-- ==================================================================== A · poster cover -->
+<section class="move">
+  <div class="mhead">
+    <span class="mnum">A</span>
+    <h2 class="mname">Poster cover — the day has one story, and one picture that can hold the page</h2>
+    <p class="mrule"><b>Earn</b>lead weight 30 ≥ 1.35 × the second (22) = 1.36; the picture states 1600 × 1067 px at 1.5, so it can dominate; it survives the 794 × 1123 plate at crop 0.47, over the 0.40 budget. The plate is the page, and the lead's title is set at 72 px, one step under the 88 px masthead. On every other day the day's cover shape prints.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <p class="cap"><b>A4</b>Poster cover. Full bleed, the headline set at 72 px, the paper's name still the biggest word on the page.</p>
+      <section id="a-a4" class="page" data-ground="stock" style="--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e">
+        <figure class="art art--dusk poster-bleed" style="--a:auto;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e"></figure>
+        <div class="poster-body">
+          <div class="poster-top">
+            <h1 class="name">The Daily Tea</h1>
+            <div class="dateline">
+              <span class="label">Thursday 27 November 2026</span>
+              <span class="label label--day">Sixty minutes for Dhruv</span>
+            </div>
+          </div>
+          <div class="poster-head">
+            <p class="label label--day">The lead · Long reads · page 3</p>
+            <h2 class="poster">The last ferry to the island</h2>
+            <p class="deck">For eleven years one boat has carried the mail, the medicine and every argument the island has had with the mainland. In April it stops.</p>
+          </div>
+          <div class="poster-foot">
+            <span>Marta Vane · 24 min read</span>
+            <span>Plate 1600 × 1067 · crop keeps 0.47</span>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Cover · poster</span><span>p. 1</span></div>
+      </section>
+    </div>
+    <div class="item" style="max-width:390px">
+      <p class="cap"><b>390</b>The phone keeps the same grammar: the plate is the page, and the title is the largest thing under the masthead.</p>
+      <section id="a-390" class="page page--phone" data-ground="stock" style="--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e">
+        <figure class="art art--dusk poster-bleed" style="--a:auto;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e"></figure>
+        <div class="poster-body">
+          <div class="poster-top">
+            <h1 class="name">The Daily Tea</h1>
+            <div class="dateline">
+              <span class="label">Thu 27 Nov</span>
+              <span class="label label--day">60 min</span>
+            </div>
+          </div>
+          <div class="poster-head">
+            <p class="label label--day">The lead · p. 3</p>
+            <h2 class="poster">The last ferry to the island</h2>
+            <p class="deck" style="font-size:14px">One boat has carried the mail, the medicine and every argument. In April it stops.</p>
+          </div>
+          <div class="poster-foot"><span>Marta Vane · 24 min</span></div>
+        </div>
+        <div class="folio"><span>Cover · poster</span><span>1 / 22</span></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== B · day accent -->
+<section class="move">
+  <div class="mhead">
+    <span class="mnum">B</span>
+    <h2 class="mname">Day accent — the lead picture lends the paper one colour for one day</h2>
+    <p class="mrule"><b>Earn</b>the lead states a colour, <code>#d9a24e</code>, solved by the same 2% walk the muted ink already uses until it clears 4.5:1 on each ground: <code>#826738</code> on the cream at 4.59:1 and <code>#d9a24e</code> on the plum stock at 6.6:1. The Look still sets the grounds, the ink and the type, so nothing else on the page moves. Left is today's Look accent; right is the day's.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <p class="cap"><b>1</b>Today — the Look's own accent: peach <code>#e0b8a0</code> on the stock, rust <code>#9b5a33</code> on the cream. Sound, and the same every day.</p>
+      <section id="b-look" class="page">
+        <div class="body opener">
+          <div class="sect"><h3>Long reads</h3><span class="sp"></span><span class="label">1 feature · 24 min</span></div>
+          <div class="kicker"><span class="label">The lead</span><span class="label label--ink">Long reads · page 3</span></div>
+          <h2 class="h1">The last ferry to the island</h2>
+          <p class="deck">For eleven years one boat has carried the mail, the medicine and every argument the island has had with the mainland. In April it stops.</p>
+          <div class="credit"><span class="meta">Marta Vane · Field Notes</span><span class="meta">24 min read · continues p. 12</span></div>
+          <figure class="art art--dusk" style="--a:2.75/1;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e;margin:0 0 4px"><span class="cap-art">Placeholder · the lead's own photograph, 1600 × 1067</span></figure>
+          <div class="cols">
+            <p>The timetable is a single line of type pinned inside the wheelhouse, and it has not changed since 2014. Eleven names. Seven stops. A crossing that takes fifty minutes in a flat sea and ninety in a wind.</p>
+            <p>Every island argument ends here, at the rail, because the rail is the only place the two sides have to stand still.</p>
+            <p>The service is not losing money in the way a service loses money. It is losing a crew. The master is sixty-four. The engineer is sixty-one. Nobody under forty has taken a watch since the summer the school closed.</p>
+            <p>What replaces it is a van, a slipway and a booking line. The van is cheaper on every page of the accounts and slower in a way that is hard to enter into a column.</p>
+            <p>The booking line is answered in a room in the county town, by people who have never seen the tide come over the west wall. They are polite. They are also, on the evidence of one Thursday, unable to say whether the boat is running.</p>
+            <p>So the island does what it has always done: it writes things down and sends them to somebody. There is a petition. There is a spreadsheet, because the other side has one too.</p>
+          </div>
+          <div class="pulls">
+            <p class="asterism">* * *</p>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Long reads</span><span>p. 3</span></div>
+      </section>
+      <p class="ratios"><b>Measured</b> — accent on stock <code>#e0b8a0</code> 8.25:1 · accent on paper <code>#9b5a33</code> 4.64:1 · both clear the 4.5 floor of §6c.</p>
+    </div>
+    <div class="item">
+      <p class="cap"><b>2</b>The day — the accent taken from the lead's own picture. The same page, the same type, the same ground; one colour differs, and the reader knows the paper looked at the photograph.</p>
+      <section id="b-day" class="page">
+        <div class="body opener">
+          <div class="sect sect--day"><h3>Long reads</h3><span class="sp"></span><span class="label label--day">1 feature · 24 min</span></div>
+          <div class="kicker"><span class="label label--day">The lead</span><span class="label label--ink">Long reads · page 3</span></div>
+          <h2 class="h1">The last ferry to the island</h2>
+          <p class="deck">For eleven years one boat has carried the mail, the medicine and every argument the island has had with the mainland. In April it stops.</p>
+          <div class="credit"><span class="meta">Marta Vane · Field Notes</span><span class="meta">24 min read · continues p. 12</span></div>
+          <figure class="art art--dusk" style="--a:2.75/1;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e;margin:0 0 4px"><span class="cap-art">Placeholder · the lead's own photograph, 1600 × 1067</span></figure>
+          <div class="cols">
+            <p>The timetable is a single line of type pinned inside the wheelhouse, and it has not changed since 2014. Eleven names. Seven stops. A crossing that takes fifty minutes in a flat sea and ninety in a wind.</p>
+            <p>Every island argument ends here, at the rail, because the rail is the only place the two sides have to stand still.</p>
+            <p>The service is not losing money in the way a service loses money. It is losing a crew. The master is sixty-four. The engineer is sixty-one. Nobody under forty has taken a watch since the summer the school closed.</p>
+            <p>What replaces it is a van, a slipway and a booking line. The van is cheaper on every page of the accounts and slower in a way that is hard to enter into a column.</p>
+            <p>The booking line is answered in a room in the county town, by people who have never seen the tide come over the west wall. They are polite. They are also, on the evidence of one Thursday, unable to say whether the boat is running.</p>
+            <p>So the island does what it has always done: it writes things down and sends them to somebody. There is a petition. There is a spreadsheet, because the other side has one too.</p>
+          </div>
+          <div class="pulls">
+            <p class="asterism asterism--day">* * *</p>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Long reads · the day's accent</span><span>p. 3</span></div>
+      </section>
+      <p class="ratios"><b>Measured</b> — the picture's <code>#d9a24e</code> solved to <code>#826738</code> on paper at 4.59:1 and kept at <code>#d9a24e</code> on the stock at 6.6:1. The critic refuses a day accent under the floor on either ground.</p>
+    </div>
+    <div class="item" style="max-width:390px">
+      <p class="cap"><b>390</b>The phone carries the same colour. The accent marks the section, the label and the asterism — never the body, and never a word at reading size.</p>
+      <section id="b-390" class="page page--phone">
+        <div class="body opener" style="gap:0">
+          <div class="sect sect--day"><h3 style="font-size:16px">Long reads</h3><span class="sp"></span><span class="label label--day" style="font-size:9.5px">24 min</span></div>
+          <div class="kicker" style="margin-top:16px"><span class="label label--day">The lead</span></div>
+          <h2 class="h1" style="font-size:32px;margin-top:10px">The last ferry to the island</h2>
+          <p class="deck" style="font-size:15px;margin-top:12px">One boat has carried the mail, the medicine and every argument the island has had with the mainland. In April it stops.</p>
+          <div class="credit"><span class="meta" style="font-size:11.5px">Marta Vane · Field Notes</span><span class="meta" style="font-size:11.5px">24 min</span></div>
+          <figure class="art art--dusk" style="--a:2.75/1;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e;margin:0 0 4px"><span class="cap-art">Placeholder · the lead's own photograph, 1600 × 1067</span></figure>
+          <div style="margin-top:18px;height:1px;background:var(--day-accent-paper)"></div>
+          <p class="bodytext" style="margin-top:16px;font-size:14px;line-height:1.62">The timetable is a single line of type pinned inside the wheelhouse, and it has not changed since 2014. Eleven names. Seven stops.</p>
+          <p class="bodytext" style="margin-top:12px;font-size:14px;line-height:1.62">Every island argument ends here, at the rail, because the rail is the only place the two sides have to stand still.</p>
+          <div class="pulls"><p class="asterism asterism--day" style="margin-top:20px">* * *</p></div>
+        </div>
+        <div class="folio"><span>Long reads</span><span>3 / 22</span></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== C · breathing page -->
+<section class="move">
+  <div class="mhead">
+    <span class="mnum">C</span>
+    <h2 class="mname">Breathing page — one page of air between two sections that each print a wall of rows</h2>
+    <p class="mrule"><b>Earn</b>two consecutive sections each print 8 items or more: News 14 items, Local 9. The paper gives the reader one page between them and never a second one in the edition. The page holds one picture <em>or</em> one pull-quote, never both and never any body text. It is never the cover's, the contents' or the last page.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <p class="cap"><b>A4 · one</b>The picture form. The biggest unprinted still in either section takes the measure and keeps its own aspect, and the air under it is the point.</p>
+      <section id="c-plate" class="page">
+        <div class="body breath breath--plate">
+          <div class="breath-head">
+            <div class="sect sect--day"><h3>Between News and Local</h3><span class="sp"></span><span class="label label--day">one page of air</span></div>
+          </div>
+          <figure class="art art--plate" style="--a:auto;--c1:#2b2430;--c2:#6b4a63;--c3:#d9a24e"></figure>
+          <div class="breath-foot">
+            <p class="label label--day">The harbour, Thursday morning</p>
+            <p class="deck" style="max-width:44ch">The tide came over the west wall at four. It went back at eight, and took the road with it.</p>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Photo · News</span><span>p. 6</span></div>
+      </section>
+      <p class="ratios"><b>Measured</b> — the still states 2400 × 1600 px, so it prints at the 646 px measure without upscaling (§15 rule 6). The page carries 0 words of body text.</p>
+    </div>
+    <div class="item">
+      <p class="cap"><b>A4 · two</b>The quote form, for the day whose biggest still is already on the cover. One sentence from the section that follows, and the rest of the page is paper.</p>
+      <section id="c-quote" class="page">
+        <div class="body breath breath--plate">
+          <div class="breath-head">
+            <div class="sect sect--day"><h3>Between News and Local</h3><span class="sp"></span><span class="label label--day">one page of air</span></div>
+          </div>
+          <div class="breath-quote">
+            <div class="breath-rule"></div>
+            <p class="quote-big">“We have had the wall measured three times. Each survey came back with a different wall.”</p>
+            <p class="quote-note">Elin Rask, harbour board, page 7</p>
+            <div class="breath-rule"></div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Quote · Local</span><span>p. 6</span></div>
+      </section>
+      <p class="ratios"><b>Measured</b> — one quote block of 22 words, inside the 12 to 36 word band, and no body text. A second breathing page in one edition is a defect.</p>
+    </div>
+    <div class="item" style="max-width:390px">
+      <p class="cap"><b>390</b>The phone keeps the page. Air is cheaper there and it is worth more: the reader is one thumb from a headline either side of it.</p>
+      <section id="c-390" class="page page--phone">
+        <div class="body breath breath--plate">
+          <div class="breath-head">
+            <div class="sect sect--day"><h3 style="font-size:15px">Between News and Local</h3></div>
+          </div>
+          <div class="breath-quote" style="padding:0">
+            <div class="breath-rule" style="margin:0 auto;width:44px;height:2px"></div>
+            <p class="quote-big" style="font-size:26px;max-width:100%">“We have had the wall measured three times. Each survey came back with a different wall.”</p>
+            <p class="quote-note" style="font-size:13px;max-width:100%">Elin Rask, harbour board, page 7</p>
+            <div class="breath-rule" style="margin:0 auto;width:44px;height:2px"></div>
+          </div>
+        </div>
+        <div class="folio"><span>Quote · Local</span><span>6 / 22</span></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== D · quote spread -->
+<section class="move">
+  <div class="mhead">
+    <span class="mnum">D</span>
+    <h2 class="mname">Quote spread — an essay that earns it opens on its own words</h2>
+    <p class="mrule"><b>Earn</b>a feature that is not the lead, whose text is whole, printed in full, holding one quote block of 12 to 36 words. This essay holds one of 29. The quote sets at 40 px across the measure — six lines at most, three at least — and the title follows it, so the reader meets the voice before the byline.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <p class="cap"><b>A4</b>The opener page. The quote is the head, the title is the second cut, and the body begins where the page lets it.</p>
+      <section id="d-a4" class="page">
+        <div class="body spread">
+          <div class="rehead"><span class="label label--day">Long reads</span><span class="label label--ink">Essay · 18 min · page 9</span></div>
+          <p class="quote-big">“A shop is a promise that somebody will be there tomorrow. You cannot put that in a spreadsheet, and you cannot borrow against it.”</p>
+          <p class="quote-note">Ines Oyelaran, who kept the lights on for nineteen years</p>
+          <h2 class="h1">The shop that stayed open</h2>
+          <p class="deck">Every high street in the country has one building that outlasted the reason it was built. This is ours, and the reason left in 2009.</p>
+          <div class="cols">
+            <p>The key is the same key. That is the first thing she says, and she says it the way another person might say the address.</p>
+            <p>Nineteen years is not a long time in the life of a town. It is a long time to open a door at half past six for a street that will not be awake for another hour.</p>
+            <p>There were four shops on this row when she took the lease. There is one now, and it is hers, and the other three are a flat, a flat and a hedge.</p>
+            <p>She sells what people come in for and she stocks what they ask for twice. That is the whole of the buying policy, and it is the reason the shop outlived the bank, the post office and the butcher.</p>
+            <p>The margins are not the story. A shop like this one is a set of small obligations: the paper for the man who cannot get out, the change for the school, the parcel that arrives on Wednesday and waits.</p>
+            <p>In 2009 the reason for the building went away, and she stayed. It is not a business decision. It is closer to a promise, and she has kept it for nineteen years.</p>
+            <p>The street outside is quiet in the way a street is quiet when the work moved indoors. Two doors up, the shutters are the kind that say a shop is between owners. They have said it for six years.</p>
+          </div>
+          <div class="pulls"><p class="asterism asterism--day">* * *</p></div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>Long reads · essay</span><span>p. 9</span></div>
+      </section>
+      <p class="ratios"><b>Measured</b> — 29 words, 4 lines at 40 px in the 646 px measure. A quote of 40 words would print as body text at display size, and the critic refuses it.</p>
+    </div>
+    <div class="item" style="max-width:390px">
+      <p class="cap"><b>390</b>The quote leads on the phone too, one size down, and the title follows it.</p>
+      <section id="d-390" class="page page--phone">
+        <div class="body spread" style="gap:0">
+          <div class="rehead"><span class="label label--day" style="font-size:9.5px">Long reads</span><span class="label label--ink" style="font-size:9.5px">18 min · p. 9</span></div>
+          <p class="quote-big" style="font-size:26px;margin-top:22px;max-width:100%">“A shop is a promise that somebody will be there tomorrow. You cannot put that in a spreadsheet.”</p>
+          <p class="quote-note" style="font-size:13px;margin-top:14px">Ines Oyelaran, nineteen years behind the counter</p>
+          <h2 class="h1" style="font-size:28px;margin-top:22px">The shop that stayed open</h2>
+          <p class="deck" style="font-size:14px;margin-top:10px">Every high street has one building that outlasted the reason it was built.</p>
+          <p class="bodytext" style="font-size:14px;line-height:1.62;margin-top:18px">The key is the same key. That is the first thing she says, and she says it the way another person might say the address.</p>
+          <div class="pulls"><p class="asterism asterism--day" style="margin-top:18px">* * *</p></div>
+        </div>
+        <div class="folio"><span>Long reads</span><span>9 / 22</span></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== E · colophon -->
+<section class="move">
+  <div class="mhead">
+    <span class="mnum">E</span>
+    <h2 class="mname">Colophon — the quiet page the edition closes on</h2>
+    <p class="mrule"><b>Rule</b>today's sources, the reading time, and one Tomorrow line from the paper's memory. Every number reads a ledger key, so the page cannot disagree with the cover. It prints nothing for Tomorrow when the memory has nothing to say: the paper never invents a sentence to fill a line. Drawn here as the last page; the other reading of §6e puts this same page at the end of the front matter.</p>
+  </div>
+  <div class="row">
+    <div class="item">
+      <p class="cap"><b>A4</b>The last page, on the stock the paper opened on, as a part of the end panel. No new sheet: the edition still prints 22 pages.</p>
+      <section id="e-a4" class="page" data-ground="stock">
+        <div class="body colophon">
+          <h1 class="name">The Daily Tea</h1>
+          <div class="colo-head"><h3>Colophon</h3><span class="sp" style="flex:1"></span><span class="label label--day">Thursday 27 November 2026</span></div>
+          <div class="colo-grid">
+            <div>
+              <p class="label label--day">Today's sources · 12</p>
+              <ul class="names" style="margin-top:10px">
+                <li>Rook Cinema</li><li>Field Notes</li>
+                <li>The Evening Ledger</li><li>Harbour Lights</li>
+                <li>Salt &amp; Signal</li><li>The Quiet Wire</li>
+                <li>Nine Lanterns</li><li>Tidal</li>
+                <li>The Long Way</li><li>Kiln</li>
+                <li>Astral Notes</li><li>The Margin</li>
+              </ul>
+            </div>
+            <div>
+              <p class="label label--day">The sitting</p>
+              <div class="colo-read" style="margin-top:12px"><span class="big">30</span><span class="small">minutes to read<br>9 features · 42 in the rundown</span></div>
+              <div class="colo-read" style="margin-top:18px"><span class="big" style="font-size:28px">3</span><span class="small">to watch · 40 min</span></div>
+              <p class="small" style="margin:22px 0 0;font:400 13px/1.5 var(--text);color:color-mix(in srgb,var(--chalk) 76%,transparent)">Bold moves today: poster cover, day accent, quote spread.<br>Not today: breathing page — no two sections print 8 items or more.<br>Set in Fraunces and Newsreader. Pictures belong to their sources.</p>
+            </div>
+          </div>
+          <div class="tomorrow">
+            <p class="label label--day">Tomorrow</p>
+            <p>The next part of <em>The valley</em> is due Saturday. You read part 8 on Tuesday.</p>
+          </div>
+          <div class="colo-foot"><span>The end of the edition · 9 features, 42 in the rundown.</span><span>p. 22</span></div>
+        </div>
+      </section>
+      <p class="ratios"><b>Ledger keys</b> — <code>edition.sources</code> 12 · <code>edition.read</code> 30 · <code>edition.features</code> 9 · <code>edition.rundown</code> 42. The moves line reads the edition's record, so a reader sees what the paper did.</p>
+    </div>
+    <div class="item" style="max-width:390px">
+      <p class="cap"><b>390</b>The phone closes on the same page: the sources, the sitting, one line about tomorrow.</p>
+      <section id="e-390" class="page page--phone" data-ground="stock">
+        <div class="body colophon">
+          <h1 class="name">The Daily Tea</h1>
+          <div class="colo-head"><h3 style="font-size:19px">Colophon</h3><span style="flex:1"></span><span class="label label--day" style="font-size:9px">Thu 27 Nov</span></div>
+          <p class="label label--day" style="margin:16px 0 0">Today's sources · 12</p>
+          <ul class="names" style="margin-top:8px;gap:2px">
+            <li style="font-size:13px">Rook Cinema · Field Notes</li>
+            <li style="font-size:13px">The Evening Ledger · Harbour Lights</li>
+            <li style="font-size:13px">Salt &amp; Signal · The Quiet Wire</li>
+            <li style="font-size:13px">Nine Lanterns · Tidal · The Long Way</li>
+            <li style="font-size:13px">Kiln · Astral Notes · The Margin</li>
+          </ul>
+          <div class="colo-read" style="margin-top:18px"><span class="big" style="font-size:30px">30</span><span class="small" style="font-size:12px">minutes to read<br>9 features · 42 in the rundown</span></div>
+          <div class="tomorrow" style="padding-top:16px;margin-top:16px">
+            <p class="label label--day" style="font-size:9px">Tomorrow</p>
+            <p style="font-size:17px">The next part of <em>The valley</em> is due Saturday. You read part 8 on Tuesday.</p>
+          </div>
+          <div class="colo-foot" style="font-size:11px;padding-top:12px"><span>The end of the edition</span><span>22 / 22</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

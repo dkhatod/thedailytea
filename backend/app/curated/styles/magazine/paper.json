@@ -1,0 +1,15 @@
+{
+  "schema_version": "13",
+  "name": "magazine",
+  "version": "3",
+  "frames": [
+    {
+      "frame_id": "a4",
+      "dpi": 96
+    },
+    {
+      "frame_id": "phone",
+      "dpi": 96
+    }
+  ]
+}

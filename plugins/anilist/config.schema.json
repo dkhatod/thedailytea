@@ -50,7 +50,7 @@
       "type": "string",
       "default": "UTC",
       "title": "Time zone",
-      "description": "Your IANA time zone (e.g. \"America/New_York\"), so air times print on your clock."
+      "description": "Deprecated for typed facts: air times are stored as UTC instants and converted at compose. This key still formats today's prose; new sources need not set it."
     }
   }
 }

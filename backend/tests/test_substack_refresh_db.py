@@ -257,8 +257,6 @@ async def test_refresh_of_an_empty_paper_does_nothing(
         )
 
 
-
-
 async def test_a_writers_profile_link_follows_the_publication_it_writes(
     api: httpx.AsyncClient,
     database: Database,

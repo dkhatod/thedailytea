@@ -1,6 +1,6 @@
 # ADR-0031: Notebook pin mutations reconcile by intent, not by overwrite
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-30
 - **Deciders:** DK
 - **Related:** TASK-DK0071, ADR-0030 (persisted set-aside marks)

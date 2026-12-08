@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — paged, feature well</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---------- tokens ---------- */
+  :root{
+    --paper:#f2eee4;
+    --tint:#e6dfd0;
+    --ink:#1b221f;
+    --stock:#31423a;
+    --chalk:#efe9db;
+    --brass:#a97f45;
+    --rule:rgba(27,34,31,.22);
+    --rule-strong:rgba(27,34,31,.45);
+    --serif:"Newsreader",Georgia,"Times New Roman",serif;
+    --display:"Instrument Serif","Newsreader",Georgia,serif;
+    --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+    --chrome:#1a1e1b;
+    --stage:#cbc6ba;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--chrome);}
+  body{font-family:var(--serif);-webkit-font-smoothing:antialiased;}
+
+  /* ---------- reader chrome ---------- */
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;}
+  .chrome{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;
+    height:46px;padding:0 14px;color:#d9d4c7;background:var(--chrome);
+    font:400 11px/1 var(--sans);letter-spacing:.02em;
+  }
+  .chrome .left,.chrome .right{display:flex;align-items:center;gap:14px;}
+  .wordmark{font-family:var(--display);font-size:17px;line-height:1;color:#f0ebde;letter-spacing:.01em;}
+  .presets{display:flex;gap:2px;background:#232823;border-radius:2px;padding:2px;}
+  .presets button{
+    font:500 10.5px/1 var(--sans);letter-spacing:.02em;color:#a9a496;background:none;border:0;
+    padding:6px 10px;border-radius:1px;cursor:pointer;transition:color 160ms var(--ease-out),background 160ms var(--ease-out);
+  }
+  .presets button:hover{color:#f0ebde}
+  .presets button[aria-pressed="true"]{background:#3b423b;color:#f4efe3}
+  .turn{display:flex;align-items:center;gap:8px}
+  .turn button{
+    width:26px;height:26px;display:grid;place-items:center;background:none;border:1px solid #3b423b;
+    color:#d9d4c7;border-radius:1px;cursor:pointer;font:400 13px/1 var(--sans);
+    transition:transform 140ms var(--ease-out),border-color 140ms var(--ease-out),color 140ms var(--ease-out);
+  }
+  .turn button:hover:not(:disabled){border-color:#8d8a7d;color:#f4efe3}
+  .turn button:active:not(:disabled){transform:scale(.96)}
+  .turn button:disabled{opacity:.32;cursor:default}
+  .counter{min-width:70px;text-align:right;font-variant-numeric:tabular-nums;color:#a9a496}
+  :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+  .stage{position:relative;flex:1 1 auto;overflow:hidden;background:var(--stage);}
+  .spread{
+    position:absolute;left:50%;top:50%;
+    display:flex;gap:24px;align-items:flex-start;transform-origin:center center;
+    transition:opacity 150ms var(--ease-out);
+  }
+  .spread.is-turning{opacity:0;}
+  .banner{
+    flex:0 0 auto;height:22px;display:flex;align-items:center;justify-content:center;
+    background:var(--chrome);color:#7f8279;font:400 10px/1 var(--sans);letter-spacing:.06em;
+  }
+  @media (prefers-reduced-motion:reduce){
+    .spread{transition:none}
+    .turn button{transition:none}
+  }
+
+  /* ---------- the page ---------- */
+  .page{
+    position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;
+    background:var(--paper);color:var(--ink);box-shadow:0 10px 26px rgba(0,0,0,.22);
+  }
+  .page[data-stock="green"]{background:var(--stock);color:var(--chalk);--rule:rgba(239,233,219,.26);--rule-strong:rgba(239,233,219,.5);}
+  .page-body{position:absolute;left:74px;right:74px;top:58px;bottom:52px;display:flex;flex-direction:column;}
+  .folio{
+    position:absolute;left:74px;right:74px;bottom:24px;display:flex;justify-content:space-between;
+    font:400 8.5px/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;color:rgba(27,34,31,.55);
+  }
+  .page[data-stock="green"] .folio{color:rgba(239,233,219,.6)}
+  .rh{
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    font:400 8.5px/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;color:rgba(27,34,31,.55);
+    padding-bottom:7px;border-bottom:1px solid var(--rule);margin-bottom:16px;
+  }
+  .page[data-stock="green"] .rh{color:rgba(239,233,219,.62)}
+
+  /* type */
+  .display{font-family:var(--display);font-weight:400;font-size:46px;line-height:.98;letter-spacing:-.005em;margin:0;}
+  .display--xl{font-size:62px}
+  .display--s{font-size:30px;line-height:1.04}
+  .deck{font-family:var(--serif);font-style:italic;font-size:14.5px;line-height:1.4;margin:10px 0 0;max-width:36em;color:rgba(27,34,31,.86)}
+  .page[data-stock="green"] .deck{color:rgba(239,233,219,.9)}
+  .kicker{font:500 9.5px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--brass);margin:0 0 10px}
+  .byline{font:400 10px/1.4 var(--sans);letter-spacing:.02em;color:rgba(27,34,31,.66);margin:8px 0 0}
+  .page[data-stock="green"] .byline{color:rgba(239,233,219,.72)}
+  .cols{columns:2;column-gap:30px;column-rule:0;font-size:11.6px;line-height:1.62;hyphens:auto;}
+  .cols.body{margin-top:14px}
+  .cols p{margin:0;text-indent:14px;orphans:2;widows:2}
+  .cols h2{font-family:var(--serif);font-weight:600;font-size:13.5px;line-height:1.25;margin:15px 0 5px;text-indent:0;break-after:avoid;}
+  .cols blockquote{
+    margin:12px 0;padding:10px 0 9px;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);
+    font-family:var(--display);font-size:21px;line-height:1.16;text-indent:0;break-inside:avoid;
+  }
+  .cols blockquote footer{font:400 9.5px/1 var(--sans);letter-spacing:.06em;margin-top:8px;color:rgba(27,34,31,.7)}
+  .page[data-stock="green"] .cols blockquote footer{color:rgba(239,233,219,.72)}
+  .cont{font:italic 400 11px/1.3 var(--serif);color:rgba(27,34,31,.7);margin-top:12px}
+  .page[data-stock="green"] .cont{color:rgba(239,233,219,.78)}
+  .cont.from{margin:0 0 12px}
+
+  /* picture placeholders */
+  .art{
+    position:relative;margin:0 auto;overflow:hidden;background:var(--c1);
+    aspect-ratio:var(--a);break-inside:avoid;outline:1px solid rgba(27,34,31,.25);outline-offset:-1px;
+  }
+  .art::before{content:"";position:absolute;inset:0;}
+  .art::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.13) 0 1px,transparent 1px 3px);
+  }
+  .art--photograph::before{background:
+    radial-gradient(78% 66% at 30% 24%,var(--c3) 0%,var(--c2) 46%,var(--c1) 100%);}
+  .art--videostill::before{background:
+    linear-gradient(90deg,var(--c1) 0 14%,var(--c2) 14% 58%,var(--c3) 58% 100%),
+    linear-gradient(0deg,var(--c1) 0 22%,transparent 22%);}
+  .art--keyart::before{background:
+    radial-gradient(58% 44% at 50% 32%,var(--c3) 0%,var(--c2) 48%,var(--c1) 100%);}
+  .art--sleeve::before{background:
+    radial-gradient(circle at 50% 50%,var(--c1) 0 12%,var(--c3) 12% 46%,var(--c2) 46% 100%);}
+  .art--screenshot::before{background:
+    repeating-linear-gradient(90deg,var(--c2) 0 1px,transparent 1px 18px),
+    repeating-linear-gradient(0deg,var(--c1) 0 1px,transparent 1px 13px),
+    linear-gradient(160deg,var(--c2),var(--c1));}
+  .art figcaption{
+    position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:8px;
+    padding:6px 8px;font:400 8px/1.2 var(--sans);letter-spacing:.05em;color:var(--c3);
+    background:linear-gradient(0deg,color-mix(in srgb,var(--c1) 86%,transparent),transparent 140%);
+  }
+  .art .accent{color:var(--c3);text-transform:none}
+
+  /* cover */
+  .cover{display:flex;flex-direction:column;height:100%}
+  .cover .mast{margin:0;font-family:var(--display);font-size:104px;line-height:.86;letter-spacing:-.018em}
+  .cover .dateline{
+    display:flex;justify-content:space-between;gap:16px;margin-top:16px;padding-bottom:12px;
+    border-bottom:1px solid var(--rule);font:400 10px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:rgba(239,233,219,.78);
+  }
+  .cover figure{margin:26px 0 0}
+  .cover .cover-lines{list-style:none;margin:auto 0 0;padding:0}
+  .cover .cover-lines li{
+    display:flex;align-items:baseline;gap:14px;padding:13px 0;border-top:1px solid var(--rule);
+  }
+  .cover .cl-title{font-family:var(--display);font-size:27px;line-height:1.06;flex:1}
+  .cover .cl-pg{font:500 11px/1 var(--sans);color:var(--brass);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+  .cover .size{margin-top:14px;font:400 10.5px/1.5 var(--serif);font-style:italic;color:rgba(239,233,219,.8)}
+
+  /* contents */
+  .contents{list-style:none;margin:18px 0 0;padding:0}
+  .contents li{display:grid;grid-template-columns:1fr auto;gap:0 18px;padding:15px 0 16px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .contents .ct{font-family:var(--display);font-size:22px;line-height:1.1}
+  .contents .cd{grid-column:1;font-size:11.5px;line-height:1.45;color:rgba(27,34,31,.76);margin-top:4px;max-width:34em}
+  .contents .cg{grid-column:2;grid-row:1 / span 2;font:500 11px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--brass);align-self:start}
+  .meta-row{display:flex;gap:26px;flex-wrap:wrap;margin-top:14px}
+  .meta-cell{display:flex;flex-direction:column;gap:5px}
+  .meta-cell b{font-family:var(--display);font-size:26px;line-height:.9;font-weight:400}
+  .meta-cell span{font:400 8.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:rgba(27,34,31,.6)}
+  .statement{font-family:var(--display);font-size:25px;line-height:1.14;margin:0;max-width:24em}
+
+  /* notice (native format) */
+  .notice{display:flex;flex-direction:column}
+  .notice .series{font:500 10px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 10px}
+  .notice .num{font-family:var(--display);font-size:30px;line-height:1;color:rgba(27,34,31,.5)}
+  .page[data-stock="green"] .notice .num{color:rgba(239,233,219,.58)}
+  .notice .len{font:400 11px/1 var(--sans);letter-spacing:.03em;color:rgba(27,34,31,.72)}
+  .tracks{list-style:none;margin:10px 0 0;padding:0;columns:2;column-gap:18px;font-size:11.4px;line-height:1.8}
+  .tracks li{break-inside:avoid}
+  .tracks--one{columns:1;font-size:12px;line-height:2}
+  .tracks .tn{font:400 8.5px/1 var(--sans);color:rgba(27,34,31,.45);margin-right:7px;font-variant-numeric:tabular-nums}
+  .sample{font:500 8px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--brass);border:1px solid currentColor;padding:2px 4px;border-radius:1px;vertical-align:1px}
+  .fav{color:var(--brass);font-size:.85em;padding-left:.18em}
+  .page[data-stock="green"] .fav{color:#d7b071}
+
+  /* reasons */
+  .why{margin-top:auto;padding-top:9px;border-top:1px solid var(--rule-strong);font-size:9.8px;line-height:1.45}
+  .why h3{font:400 8.5px/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;color:rgba(27,34,31,.55);margin:0 0 7px;font-weight:400}
+  .page[data-stock="green"] .why h3{color:rgba(239,233,219,.6)}
+  .why .r{display:grid;grid-template-columns:74px 1fr;gap:10px;margin-top:4px}
+  .why .r b{font-family:var(--serif);font-style:italic;font-weight:400;font-size:10.5px;color:var(--brass)}
+  .why .r span{color:rgba(27,34,31,.82)}
+
+  /* rundown */
+  .group{margin-top:16px}
+  .group>h2{
+    font-family:var(--display);font-weight:400;font-size:21px;line-height:1;margin:0 0 8px;
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .group>h2 span{font:400 8.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:rgba(27,34,31,.5)}
+  .lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .lines li{
+    display:grid;grid-template-columns:1fr 62px 58px;grid-template-rows:auto auto;
+    gap:0 12px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--rule);
+  }
+  .lines .lt{grid-column:1;grid-row:1;font-family:var(--serif);font-size:13px;line-height:1.25}
+  .lines .lc{grid-column:1;grid-row:2;font:400 9.5px/1.2 var(--sans);color:rgba(27,34,31,.62);margin-top:2px}
+  .lines .lp{grid-column:2;grid-row:1;font:500 9.5px/1 var(--sans);color:var(--brass);text-align:right;font-variant-numeric:tabular-nums}
+  .lines .lm{grid-column:3;grid-row:1;font:400 10px/1 var(--sans);color:rgba(27,34,31,.72);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .page--generous .lines li{padding:16px 0}
+  .page--generous .group{margin-top:26px}
+  .page--generous .group>h2{font-size:25px;margin-bottom:12px}
+  .page--generous .lines .lt{font-size:13.5px}
+  .page--generous .lines .lc{font-size:10px;margin-top:4px}
+  .page--longread .cols{font-size:14px;line-height:1.68}
+  .page--tall .cols{line-height:1.8}
+  .page--wide-read .cols{font-size:13.2px}
+  .ixblock{margin-top:auto}
+  .ixblock .lt{font-size:12px}
+  .end{margin-top:auto;padding-top:10px;border-top:1px solid var(--rule-strong);display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .end .e{font-family:var(--display);font-size:22px}
+  .end .s{font:400 9.5px/1.4 var(--sans);color:rgba(27,34,31,.6)}
+
+  .open{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-bottom:1px solid transparent;transition:border-color 140ms var(--ease-out)}
+  .open:hover{border-bottom-color:currentColor}
+  .page[data-stock="green"] .open:hover{border-bottom-color:var(--chalk)}
+
+  /* two-up blocks inside one page */
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  .pair--wide{grid-template-columns:1.4fr 1fr}
+  .pair--slim{grid-template-columns:.82fr 1fr}
+  .watch-top{display:grid;grid-template-columns:390px 1fr;gap:28px;align-items:start}
+  .watch-text{min-width:0}
+  .strip{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:end;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+  .strip-text{min-width:0;padding-bottom:4px}
+  .lead-strip{display:grid;grid-template-columns:250px 1fr;gap:26px;align-items:start}
+  .lead-strip+.lead-strip{margin-top:0}
+  .album-top{display:grid;grid-template-columns:400px 1fr;gap:26px;align-items:start}
+  .foot-strip{display:grid;grid-template-columns:168px 1fr;gap:20px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+  .stack{display:flex;flex-direction:column;min-width:0}
+  .rule-sep{margin:22px 0 0;padding-top:22px;border-top:1px solid var(--rule-strong)}
+
+  /* ---------- reader overlay ---------- */
+  #reader{position:fixed;inset:0;z-index:20;background:var(--paper);overflow-y:auto;overscroll-behavior:contain;}
+  #reader[hidden]{display:none}
+  #reader .bar{
+    position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:16px;
+    padding:12px 20px;background:var(--paper);border-bottom:1px solid var(--rule);
+    font:400 10.5px/1 var(--sans);letter-spacing:.02em;
+  }
+  #reader .bar button{
+    font:500 10.5px/1 var(--sans);letter-spacing:.02em;background:none;border:1px solid var(--rule-strong);
+    color:var(--ink);padding:7px 11px;border-radius:1px;cursor:pointer;transition:transform 140ms var(--ease-out);
+  }
+  #reader .bar button:active{transform:scale(.97)}
+  #reader .sheet{max-width:640px;margin:0 auto;padding:46px 26px 90px}
+  #reader .sheet .display{font-size:44px;line-height:1.02}
+  #reader .sheet .body{font-size:16px;line-height:1.68;margin-top:26px}
+  #reader .sheet .body p{margin:0 0 14px;text-indent:0}
+  #reader .sheet .body h2{font:600 15px/1.3 var(--serif);margin:26px 0 8px}
+  #reader .sheet .body blockquote{margin:22px 0;padding:14px 0;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);font-family:var(--display);font-size:24px;line-height:1.2}
+  #reader .sheet .body blockquote footer{font:400 11px/1 var(--sans);margin-top:10px;color:rgba(27,34,31,.7)}
+  #reader .sheet .art{margin:26px 0 30px}
+  @media (prefers-reduced-motion:reduce){#reader *{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="chrome">
+    <div class="left">
+      <span class="wordmark">The Daily Tea</span>
+      <div class="presets" role="group" aria-label="Preset">
+        <button type="button" data-preset="morning" aria-pressed="true">Morning tea</button>
+        <button type="button" data-preset="weekend" aria-pressed="false">Weekend</button>
+      </div>
+    </div>
+    <div class="right">
+      <div class="turn">
+        <button type="button" id="prev" aria-label="Previous page">&#8249;</button>
+        <span class="counter" id="counter">1 of 5</span>
+        <button type="button" id="next" aria-label="Next page">&#8250;</button>
+      </div>
+    </div>
+  </div>
+  <div class="stage" id="stage"><div class="spread" id="spread"></div></div>
+  <div class="banner">Mockup. Fictional material. Not the product.</div>
+</div>
+
+<div id="reader" hidden aria-label="Reader view" role="dialog" aria-modal="true">
+  <div class="bar"><button type="button" id="back">&larr; Back to the page</button><span id="rlabel"></span></div>
+  <div class="sheet" id="rsheet"></div>
+</div>
+
+<script src="material.js"></script>
+<script>
+/* ---------- fixture helpers ---------- */
+const M = window.MATERIAL;
+const ITEMS = M.items;
+const state = { preset: "morning", index: 0, twoUp: false };
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const KIND = { article: "article", episode: "episode", video: "video", album: "album", track: "track", podcast: "podcast", upcoming: "coming up" };
+const presetKey = () => M.presets[state.preset];
+const featOf = (id) => presetKey().features.find((f) => f.id === id);
+
+function fav(name) {
+  return M.favourites.includes(name) ? '<span class="fav" title="Favourite" aria-label="favourite">&#10022;</span>' : "";
+}
+
+function sample(it) {
+  return it.synthetic ? ' <span class="sample">sample</span>' : "";
+}
+
+function art(it, width) {
+  const a = it.art;
+  if (!a) return "";
+  const [w, h] = a.aspect.split(":");
+  const style = `--a:${w} / ${h};--c1:${a.palette[0]};--c2:${a.palette[1]};--c3:${a.palette[2]}` + (width ? `;width:${width}px` : "");
+  const kindCls = a.kind.replace(/\s+/g, "");
+  return `<figure class="art art--${kindCls}" style="${style}">
+      <figcaption><span>${esc(a.label)}</span><span class="accent">${esc(a.kind)}</span></figcaption>
+    </figure>`;
+}
+
+function titleOf(id) {
+  const it = ITEMS[id];
+  if (!it.body) return esc(it.title);
+  return `<button type="button" class="open" data-open="${id}">${esc(it.title)}</button>`;
+}
+
+function blockHTML(b) {
+  if (b.p) return `<p>${esc(b.p)}</p>`;
+  if (b.h) return `<h2>${esc(b.h)}</h2>`;
+  if (b.quote) return `<blockquote>${esc(b.quote)}<footer>${esc(b.by)}</footer></blockquote>`;
+  return "";
+}
+
+function bodyHTML(id, from, to) {
+  const body = ITEMS[id].body || [];
+  return body.slice(from, to + 1).map(blockHTML).join("");
+}
+
+function why(id) {
+  const f = featOf(id);
+  if (!f) return "";
+  const rows = f.reasons
+    .map(([code, params]) => {
+      const rt = M.reasonText[code];
+      let says = rt.says;
+      for (const k in params) says = says.split("{" + k + "}").join(String(params[k]));
+      return `<div class="r"><b>${esc(rt.control)}</b><span>${esc(says)}</span></div>`;
+    })
+    .join("");
+  return `<section class="why"><h3>Why it is here</h3>${rows}</section>`;
+}
+
+function whyMany(ids) {
+  return `<section class="why"><h3>Why it is here</h3>${ids
+    .map((id) => {
+      const f = featOf(id);
+      if (!f) return "";
+      return f.reasons
+        .map(([code, params]) => {
+          const rt = M.reasonText[code];
+          let says = rt.says;
+          for (const k in params) says = says.split("{" + k + "}").join(String(params[k]));
+          return `<div class="r"><b>${esc(rt.control)}</b><span>${esc(says)}</span></div>`;
+        })
+        .join("");
+    })
+    .join("")}</section>`;
+}
+
+function metaLine(it) {
+  const bits = [];
+  if (it.series) bits.push(`${it.series}, Episode ${it.episode} of ${it.of}`);
+  else bits.push(it.creator);
+  if (it.minutes) bits.push(`${it.minutes} min`);
+  if (it.when) bits.push(it.when);
+  return esc(bits.join(", "));
+}
+
+/* ---------- the edition's running order, page by page ---------- */
+const DESK = {
+  morning: [
+    { t: "cover", lines: [["a1", 2], ["e1", 3], ["a6", 4]] },
+    { t: "preview", id: "a1", blocks: [0, 11], cont: "in the reader view", features: ["a1"], stock: true },
+    { t: "watch", id: "e1", rest: ["e2", "v1", "v2", "v3", "v4", "v5"], features: ["e1"] },
+    { t: "back", groups: ["read", "listen", "ahead"], rows: "generous" },
+  ],
+  weekend: [
+    { t: "cover", lines: [["a1", 4], ["e1", 3], ["a3", 3], ["a2", 6], ["m1", 7]] },
+    { t: "contents" },
+    { t: "leadpair", a: "e1", b: "a3", features: ["e1", "a3"] },
+    { t: "full", id: "a1", blocks: [0, 5], cont: 5, features: ["a1"], stock: true },
+    { t: "fullcont", id: "a1", blocks: [6, 18], from: 4, strip: "v1" },
+    { t: "previewalbum", a: "a2", b: "m1", blocks: [0, 5], features: ["a2", "m1"] },
+    { t: "notices", ids: ["v2", "e2"], features: ["v2", "e2"] },
+    { t: "back", groups: ["read", "watch", "listen", "ahead"] },
+  ],
+};
+
+function featurePage(id) {
+  const desk = DESK[state.preset];
+  for (let i = 0; i < desk.length; i++) {
+    if ((desk[i].features || []).includes(id)) return i + 1;
+  }
+  return null;
+}
+
+/* ---------- page shell ---------- */
+function pageShell(n, inner, o = {}) {
+  const cls = "page" + (o.cls ? " " + o.cls : "");
+  const attrs = [`data-page="${n}"`, `class="${cls}"`, o.stock ? 'data-stock="green"' : "", o.air ? 'data-air="intentional"' : ""]
+    .filter(Boolean)
+    .join(" ");
+  return `<section ${attrs}>
+      <div class="page-body">${inner}</div>
+      <div class="folio"><span>${o.left || esc(M.paper.name)}</span><span>${n}</span><span>${o.right || esc(presetKey().label)}</span></div>
+    </section>`;
+}
+
+function rh(left, right) {
+  return `<header class="rh"><span>${left}</span><span>${right}</span></header>`;
+}
+
+function extentRow() {
+  const p = presetKey();
+  const cells = [
+    ["Read", p.extent.read, "min"],
+    ["Watch", p.extent.watch, "min"],
+    ["Listen", p.extent.listen, "min"],
+  ].filter(([, v]) => v > 0);
+  return `<div class="meta-row">${cells
+    .map(([label, v, unit]) => `<div class="meta-cell"><b>${v}</b><span>${label.toLowerCase()} ${unit}</span></div>`)
+    .join("")}<div class="meta-cell"><b>${DESK[state.preset].length}</b><span>pages</span></div></div>`;
+}
+
+/* ---------- pages ---------- */
+function coverPage(n, d) {
+  const p = presetKey();
+  const lead = d.lines[0][0];
+  return pageShell(
+    n,
+    `<div class="cover">
+      <h1 class="mast">The Daily Tea</h1>
+      <div class="dateline"><span>${esc(M.paper.date)}</span><span>${esc(p.label)}</span><span>for ${esc(M.paper.reader)}</span></div>
+      ${art(ITEMS[lead])}
+      <ul class="cover-lines">${d.lines
+        .map(([id, pg]) => `<li><span class="cl-title">${titleOf(id)}</span><span class="cl-pg">${pg}</span></li>`)
+        .join("")}</ul>
+      <p class="size">${esc(p.statement)}</p>
+      ${extentRow()}
+    </div>`,
+    { stock: true, air: true, left: esc(M.paper.date), right: esc(p.label) }
+  );
+}
+
+function contentsPage(n) {
+  const p = presetKey();
+  const rows = p.features
+    .map((f) => {
+      const it = ITEMS[f.id];
+      const sub = it.deck ? esc(it.deck) : metaLine(it);
+      return `<li><span class="ct">${titleOf(f.id)}</span><span class="cd">${sub}</span><span class="cg">${featurePage(f.id)}</span></li>`;
+    })
+    .join("");
+  const index = M.groups
+    .map(
+      (g) => `<li class="ix"><span class="lt">${esc(g.label)}</span><span class="lp"></span><span class="lm">${g.items.length} items</span></li>`
+    )
+    .join("");
+  return pageShell(
+    n,
+    `${rh("In this edition", esc(p.label))}
+     <p class="statement">${esc(p.statement)}</p>
+     ${extentRow()}
+     <ol class="contents">${rows}</ol>
+     <section class="group ixblock"><h2>The rundown<span>${DESK[state.preset].length}</span></h2><ul class="lines">${index}</ul></section>`
+  );
+}
+
+function previewPage(n, d) {
+  const it = ITEMS[d.id];
+  const body = `<div class="cols body">${bodyHTML(d.id, d.blocks[0], d.blocks[1])}</div>`;
+  return pageShell(
+    n,
+    `${rh("To read", it.minutes + " min read")}
+     <h1 class="display display--xl">${titleOf(d.id)}</h1>
+     ${it.deck ? `<p class="deck">${esc(it.deck)}</p>` : ""}
+     <p class="byline">${esc(it.creator)}${fav(it.creator)}, ${esc(it.outlet)}</p>
+     <div class="opener-art" style="margin:18px auto 0">${art(it, 400)}</div>
+     ${body}
+     <p class="cont">${it.minutes} min read</p>
+     ${why(d.id)}`,
+    { stock: !!d.stock, air: !!d.air }
+  );
+}
+
+function watchPage(n, d) {
+  const it = ITEMS[d.id];
+  const rows = [d.id, ...d.rest]
+    .map((id) => rundownRow(id))
+    .join("");
+  return pageShell(
+    n,
+    `${rh("To watch", esc(presetKey().label))}
+     <div class="watch-top">
+       <div class="watch-art">${art(it, 390)}</div>
+       <div class="watch-text notice">
+         <p class="series">${esc(it.series)}</p>
+         <p class="num">Episode ${it.episode} of ${it.of}</p>
+         <h1 class="display display--s">${titleOf(d.id)}</h1>
+         <p class="byline">${esc(it.creator)}${fav(it.creator)}, ${esc(it.when)}</p>
+         <p class="len" style="margin-top:10px">${it.minutes} min</p>
+       </div>
+     </div>
+     <section class="group"><h2>To watch<span>${d.rest.length + 1} items</span></h2><ul class="lines">${rows}</ul></section>
+     ${why(d.id)}`
+  );
+}
+
+function backPage(n, d) {
+  const blocks = d.groups
+    .map((gid) => {
+      const g = M.groups.find((x) => x.id === gid);
+      const rows = g.items.map((id) => rundownRow(id)).join("");
+      return `<section class="group"><h2>${esc(g.label)}<span>${g.items.length} items</span></h2><ul class="lines">${rows}</ul></section>`;
+    })
+    .join("");
+  return pageShell(
+    n,
+    `${rh("The rundown", esc(presetKey().label))}
+     ${blocks}
+     <div class="end"><span class="e">The end of the edition</span><span class="s">${esc(presetKey().statement)}</span></div>`,
+    { cls: d.rows === "generous" ? "page--generous" : "" }
+  );
+}
+
+function leadPairPage(n, d) {
+  const a = ITEMS[d.a];
+  const b = ITEMS[d.b];
+  return pageShell(
+    n,
+    `${rh("To watch, to read", esc(presetKey().label))}
+     <div class="lead-strip">
+       <div>${art(a, 250)}</div>
+       <div class="notice">
+         <p class="series">${esc(a.series)}</p>
+         <p class="num">Episode ${a.episode} of ${a.of}</p>
+         <h2 class="display display--s">${titleOf(d.a)}</h2>
+         <p class="byline">${esc(a.creator)}${fav(a.creator)}, ${esc(a.when)}</p>
+         <p class="len" style="margin-top:8px">${a.minutes} min</p>
+       </div>
+     </div>
+     <div class="rule-sep"></div>
+     <h1 class="display">${titleOf(d.b)}</h1>
+     <p class="deck" style="margin-top:8px">${esc(b.deck)}</p>
+     <p class="byline">${esc(b.creator)}${fav(b.creator)}, ${esc(b.outlet)}, ${b.minutes} min</p>
+     <div style="margin-top:12px;text-align:center">${art(b, 520)}</div>
+     <div class="cols body">${bodyHTML(d.b, 0, (b.body || []).length - 1)}</div>
+     <p class="cont">${b.minutes} min read</p>
+     ${whyMany(d.features)}`
+  );
+}
+
+function fullPage(n, d) {
+  const it = ITEMS[d.id];
+  return pageShell(
+    n,
+    `${rh("To read", it.minutes + " min read")}
+     <h1 class="display display--xl">${titleOf(d.id)}</h1>
+     ${it.deck ? `<p class="deck">${esc(it.deck)}</p>` : ""}
+     <p class="byline">${esc(it.creator)}${fav(it.creator)}, ${esc(it.outlet)}</p>
+     <div style="margin-top:14px">${art(it)}</div>
+     <div class="cols body">${bodyHTML(d.id, d.blocks[0], d.blocks[1])}</div>
+     <p class="cont">Continued on page ${d.cont}</p>`,
+    { stock: !!d.stock, cls: "page--longread" }
+  );
+}
+
+function fullContPage(n, d) {
+  const it = ITEMS[d.id];
+  return pageShell(
+    n,
+    `${rh("To read", it.minutes + " min read")}
+     <p class="cont from">Continued from page ${d.from}</p>
+     <div class="cols body" style="margin-top:0">${bodyHTML(d.id, d.blocks[0], d.blocks[1])}</div>
+     <p class="cont">The end. ${it.minutes} min read</p>
+     ${d.strip ? footStrip(d.strip) : ""}
+     ${why(d.id)}`,
+    { cls: "page--longread page--tall" }
+  );
+}
+
+function footStrip(id) {
+  const it = ITEMS[id];
+  return `<div class="foot-strip">
+      <div>${art(it, 168)}</div>
+      <div class="stack">
+        <p class="kicker">${esc(it.creator)}${fav(it.creator)}, ${esc(it.when)}, ${it.minutes} min</p>
+        <h2 class="display display--s">${titleOf(id)}</h2>
+      </div>
+    </div>`;
+}
+
+function previewAlbumPage(n, d) {
+  const a = ITEMS[d.a];
+  const album = ITEMS[d.b];
+  const tracks = album.tracks
+    .map((t, i) => `<li><span class="tn">${String(i + 1).padStart(2, "0")}</span>${esc(t)}</li>`)
+    .join("");
+  return pageShell(
+    n,
+    `${rh("To read, to listen", esc(presetKey().label))}
+     <h1 class="display">${titleOf(d.a)}</h1>
+     <p class="byline">${esc(a.creator)}${fav(a.creator)}, ${esc(a.outlet)}, ${a.minutes} min</p>
+     <div class="cols body">${bodyHTML(d.a, d.blocks[0], d.blocks[1])}</div>
+     <p class="cont">${a.minutes} min read</p>
+     <div class="rule-sep"></div>
+     <div class="album-top">
+       <div>${art(album, 400)}</div>
+       <div class="stack">
+         <h2 class="display display--s">${titleOf(d.b)}${sample(album)}</h2>
+         <p class="byline">${esc(album.creator)}${fav(album.creator)}, ${esc(album.when)}, ${album.minutes} min</p>
+         <ul class="tracks tracks--one">${tracks}</ul>
+       </div>
+     </div>
+     ${whyMany(d.features)}`,
+    { cls: "page--wide-read" }
+  );
+}
+
+function twoNoticesPage(n, d) {
+  const video = ITEMS[d.ids[0]];
+  const episode = ITEMS[d.ids[1]];
+  return pageShell(
+    n,
+    `${rh("To watch", esc(presetKey().label))}
+     <div class="lead-strip">
+       <div>${art(video, 250)}</div>
+       <div class="stack">
+         <p class="kicker">${esc(video.creator)}${fav(video.creator)}, ${esc(video.when)}, ${video.minutes} min</p>
+         <h2 class="display display--s">${titleOf(d.ids[0])}</h2>
+       </div>
+     </div>
+     <div class="rule-sep"></div>
+     <div class="notice">
+       <p class="series">${esc(episode.series)}</p>
+       <p class="num">Episode ${episode.episode} of ${episode.of}</p>
+       <h1 class="display">${titleOf(d.ids[1])}</h1>
+       <p class="byline">${esc(episode.creator)}${fav(episode.creator)}, ${esc(episode.when)}, ${episode.minutes} min</p>
+     </div>
+     <div style="margin-top:14px;text-align:center">${art(episode, 380)}</div>
+     ${whyMany(d.features)}`
+  );
+}
+
+/* ---------- rundown lines ---------- */
+function rundownRow(id) {
+  const it = ITEMS[id];
+  const page = featurePage(id);
+  const right = it.kind === "upcoming" ? esc(it.when) : it.minutes ? `${it.minutes} min` : "";
+  return `<li>
+      <span class="lt">${titleOf(id)}${sample(it)}</span>
+      <span class="lc">${esc(it.creator)}${fav(it.creator)}${it.series ? ", " + esc(it.series) : ""}</span>
+      <span class="lp">${page ? "page " + page : ""}</span>
+      <span class="lm">${right}</span>
+    </li>`;
+}
+
+/* ---------- page dispatch ---------- */
+function pageHTML(desc, n) {
+  switch (desc.t) {
+    case "cover":
+      return coverPage(n, desc);
+    case "contents":
+      return contentsPage(n);
+    case "preview":
+      return previewPage(n, desc);
+    case "watch":
+      return watchPage(n, desc);
+    case "back":
+      return backPage(n, desc);
+    case "leadpair":
+      return leadPairPage(n, desc);
+    case "full":
+      return fullPage(n, desc);
+    case "fullcont":
+      return fullContPage(n, desc);
+    case "previewalbum":
+      return previewAlbumPage(n, desc);
+    case "notices":
+      return twoNoticesPage(n, desc);
+    default:
+      return "";
+  }
+}
+
+/* ---------- reader ---------- */
+const stage = document.getElementById("stage");
+const spread = document.getElementById("spread");
+const counter = document.getElementById("counter");
+const prevBtn = document.getElementById("prev");
+const nextBtn = document.getElementById("next");
+const reader = document.getElementById("reader");
+const rsheet = document.getElementById("rsheet");
+const rlabel = document.getElementById("rlabel");
+let lastFocus = null;
+
+function render() {
+  const desk = DESK[state.preset];
+  const total = desk.length;
+  state.twoUp = window.innerWidth >= 1024;
+  const count = state.twoUp ? Math.min(2, total - state.index) : 1;
+  let html = "";
+  for (let i = 0; i < count; i++) html += pageHTML(desk[state.index + i], state.index + i + 1);
+  spread.innerHTML = html;
+  counter.textContent = count === 2 ? `${state.index + 1}\u2013${state.index + 2} of ${total}` : `${state.index + 1} of ${total}`;
+  prevBtn.disabled = state.index === 0;
+  nextBtn.disabled = state.index + count >= total;
+  fit();
+}
+
+function fit() {
+  const cols = state.twoUp ? 2 : 1;
+  const gap = 24;
+  const w = stage.clientWidth - 26;
+  const h = stage.clientHeight - 18;
+  const s = Math.min(w / (cols * 794 + (cols - 1) * gap), h / 1123);
+  spread.style.transform = `translate(-50%,-50%) scale(${s})`;
+  spread.dataset.scale = s.toFixed(4);
+}
+
+function turn(step) {
+  const desk = DESK[state.preset];
+  const total = desk.length;
+  const count = state.twoUp ? Math.min(2, total - state.index) : 1;
+  const next = Math.max(0, Math.min(state.index + step * count, total - 1));
+  if (next === state.index) return;
+  state.index = next;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    render();
+    return;
+  }
+  spread.classList.add("is-turning");
+  window.setTimeout(() => {
+    render();
+    spread.classList.remove("is-turning");
+  }, 130);
+}
+
+function setPreset(key) {
+  if (state.preset === key) return;
+  state.preset = key;
+  state.index = 0;
+  document.querySelectorAll(".presets button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === key)));
+  render();
+  stage.scrollTop = 0;
+}
+
+/* reader view */
+function openArticle(id) {
+  const it = ITEMS[id];
+  if (!it.body) return;
+  lastFocus = document.activeElement;
+  rsheet.innerHTML = `${rh(esc(M.paper.name), esc(M.paper.date))}
+    <h1 class="display display--xl">${esc(it.title)}</h1>
+    ${it.deck ? `<p class="deck">${esc(it.deck)}</p>` : ""}
+    <p class="byline">${esc(it.creator)}${fav(it.creator)}, ${esc(it.outlet)}, ${it.minutes} min</p>
+    ${art(it)}
+    <div class="body">${bodyHTML(id, 0, (it.body || []).length - 1)}</div>`;
+  rlabel.textContent = `page ${featurePage(id)} of ${DESK[state.preset].length}`;
+  reader.hidden = false;
+  reader.scrollTop = 0;
+  document.getElementById("back").focus();
+}
+
+function closeReader() {
+  reader.hidden = true;
+  if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+
+/* wiring */
+document.querySelectorAll(".presets button").forEach((b) => b.addEventListener("click", () => setPreset(b.dataset.preset)));
+prevBtn.addEventListener("click", () => turn(-1));
+nextBtn.addEventListener("click", () => turn(1));
+document.getElementById("back").addEventListener("click", closeReader);
+
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-open]");
+  if (opener) openArticle(opener.dataset.open);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!reader.hidden) {
+    if (e.key === "Escape") closeReader();
+    return;
+  }
+  if (e.key === "ArrowRight") turn(1);
+  else if (e.key === "ArrowLeft") turn(-1);
+});
+
+let touchX = null;
+stage.addEventListener("pointerdown", (e) => (touchX = e.clientX));
+stage.addEventListener("pointerup", (e) => {
+  if (touchX === null) return;
+  const dx = e.clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 46) turn(dx < 0 ? 1 : -1);
+});
+
+window.addEventListener("resize", () => render());
+
+/* expose for the checks */
+window.__mock = {
+  go: (preset, index) => {
+    state.preset = preset;
+    document.querySelectorAll(".presets button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === preset)));
+    state.index = index;
+    render();
+  },
+  state,
+  desk: DESK,
+};
+
+render();
+</script>
+</body>
+</html>

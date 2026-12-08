@@ -98,9 +98,7 @@ def test_a_brief_below_another_band_still_names_its_group() -> None:
 def test_a_brief_rail_over_budget_is_cut_for_space() -> None:
     """A one-page front keeps the lead and as many briefs as the page holds."""
     front = dataclasses.replace(_front(count=9), pages=1)
-    plan = place(
-        sections=[front], geometry=PageGeometry(), type_spec=TypeSpec(), spans=[[8, 4]]
-    )
+    plan = place(sections=[front], geometry=PageGeometry(), type_spec=TypeSpec(), spans=[[8, 4]])
 
     rail = [p for p in plan.placements if p.block_key == "rail"]
     assert rail, "the rail prints what the page holds"

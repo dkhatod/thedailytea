@@ -1,0 +1,679 @@
+{
+  "schema_version": "13",
+  "name": "magazine",
+  "version": "2",
+  "body_cut": {
+    "short_max_minutes": 3,
+    "medium_max_minutes": 15,
+    "min_printed_minutes": 1,
+    "max_printed_minutes": 2,
+    "lead_min_printed_minutes": 2,
+    "lead_max_printed_minutes": 3,
+    "full_print_max_minutes": 1,
+    "page_fit_words": 700,
+    "lead_page_fit_words": 900,
+    "min_printed_paragraphs": 3,
+    "min_printed_words": 250,
+    "max_continuations": 0,
+    "lead_max_continuations": 1,
+    "continuation_max_minutes": 4,
+    "candidate_cap": 64,
+    "topic_shift_min": 0.02,
+    "preview": {
+      "columns": 2,
+      "rows": 1,
+      "kicker_block": "preview-cell-kicker",
+      "title_block": "row-cell-title",
+      "brief_block": "row-cell-brief",
+      "meta_block": "row-cell-meta",
+      "brief_lines": 2,
+      "gutter_px": 16,
+      "frames": [
+        "a4"
+      ]
+    }
+  },
+  "sections": {
+    "lead": {
+      "section_id": "lead",
+      "head_block": "lead-head",
+      "stream": true,
+      "starts_page": true,
+      "head_blocks": {
+        "video": "watch"
+      }
+    },
+    "article": {
+      "section_id": "article",
+      "head_block": "article-head",
+      "card_block": "column-picture",
+      "stream": true,
+      "head_blocks": {
+        "video": "watch"
+      }
+    },
+    "notices": {
+      "section_id": "notices",
+      "head_blocks": {
+        "episode": "notice-episode",
+        "video": "watch"
+      },
+      "stream": false
+    },
+    "album": {
+      "section_id": "album",
+      "head_blocks": {
+        "album": "notice-album"
+      },
+      "stream": false
+    },
+    "mixed": {
+      "section_id": "mixed",
+      "card_block": "preview",
+      "stream": true
+    },
+    "rundown": {
+      "section_id": "rundown",
+      "head_block": "rundown-head",
+      "stream": true
+    },
+    "end": {
+      "section_id": "end",
+      "head_block": "end-panel",
+      "stream": false
+    }
+  },
+  "section_rules": [
+    {
+      "item_kind": "article",
+      "mode": "full",
+      "max_minutes": 5,
+      "section_id": "mixed"
+    },
+    {
+      "item_kind": "article",
+      "mode": "full",
+      "section_id": "article"
+    },
+    {
+      "item_kind": "article",
+      "mode": "full",
+      "cut_kind": "at_break",
+      "section_id": "article"
+    },
+    {
+      "item_kind": "episode",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "video",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "track",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "podcast",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "album",
+      "mode": "notice",
+      "section_id": "album"
+    }
+  ],
+  "column_items": [
+    {
+      "item": "text_line",
+      "height_px": 24,
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "heading",
+      "height_px": 24,
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "quote",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "picture",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "title_block",
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "note",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "pairing",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "group_name",
+      "height_px": 36,
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "rundown_row",
+      "height_px": 60,
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "gap",
+      "may_end_column": true,
+      "keep_with": 0
+    }
+  ],
+  "notices": {
+    "run_by": "picture_shape",
+    "odd_run_opens_with_feature": true,
+    "max_per_row": 2,
+    "lone_notice_becomes_feature": true,
+    "album_stands_alone": true
+  },
+  "picture_stretch": [
+    {
+      "picture_kind": "photograph",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "screenshot",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "illustration",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "key art",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 430,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "sleeve",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 646,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "video still",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 646,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "unspecified",
+      "aspect": "3:2",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "column_fixed": false
+    }
+  ],
+  "picture_floors": {
+    "kinds": [
+      {
+        "picture_kind": "photograph",
+        "min_sharpness": 0.8,
+        "note": "Five real photographs measure 0.87-0.92; day-30's teaser at 0.639 is refused."
+      },
+      {
+        "picture_kind": "video still",
+        "min_sharpness": 0.5,
+        "note": "1280x720 stills measure 0.52-0.67 (five of thirteen genuinely soft); sharpness is measured on a 256 px copy, so it does not rise with pixels."
+      },
+      {
+        "picture_kind": "key art",
+        "min_sharpness": 0.45,
+        "note": "AniList covers measure 0.50-0.68: poster art is ink on a flat ground, not a photograph."
+      },
+      {
+        "picture_kind": "title_card",
+        "min_sharpness": 0.35,
+        "note": "Lettering over a flat ground: sharpness is not its virtue, and it never sits beside its own head."
+      },
+      {
+        "picture_kind": "screenshot",
+        "min_sharpness": 0.5,
+        "note": "Text is sharp by nature; provisional until the corpus has a measured case."
+      },
+      {
+        "picture_kind": "illustration",
+        "min_sharpness": 0.6,
+        "note": "Between a photograph and key art: no measured corpus case yet."
+      },
+      {
+        "picture_kind": "sleeve",
+        "min_sharpness": 0.6,
+        "note": "Album art: provisional, same as illustration until a measured case lands."
+      },
+      {
+        "picture_kind": "avatar_or_logo",
+        "veto_as_lead": true,
+        "note": "122 identities named on the 13 real days; a lead is refused by kind, never by sharpness."
+      }
+    ],
+    "rungs": [
+      {"rung": "full_bleed", "long_edge_px": 1600, "short_edge_px": 1000},
+      {"rung": "half_page", "long_edge_px": 1000, "short_edge_px": 600},
+      {"rung": "column_figure", "long_edge_px": 600, "short_edge_px": 300},
+      {"rung": "small_mark", "long_edge_px": 300, "short_edge_px": 200}
+    ]
+  },
+  "picture_tolerances": {
+    "detail": {
+      "max_factor": 1.0,
+      "treatments": []
+    },
+    "ground": {
+      "max_factor": 1.6,
+      "treatments": [
+        "plane_art",
+        "scrim",
+        "numeral_fill"
+      ]
+    }
+  },
+  "fit": {
+    "moves": [
+      {
+        "step": 1,
+        "code": "fit.share_gaps",
+        "params": {
+          "gap_px": 6,
+          "rule_px": 24
+        }
+      },
+      {
+        "step": 2,
+        "code": "fit.grow_picture_in_head",
+        "limit_px": 430
+      },
+      {
+        "step": 3,
+        "code": "fit.edition_scale",
+        "params": {}
+      },
+      {
+        "step": 4,
+        "code": "fit.start_rundown_rows"
+      },
+      {
+        "step": 5,
+        "code": "fit.leave_slack_at_foot",
+        "limit_px": 152
+      }
+    ],
+    "slack_max_px": 152,
+    "scale_steps": [
+      0,
+      0.5,
+      -0.5,
+      1,
+      -1
+    ]
+  },
+  "pages": {
+    "order": [
+      "cover",
+      "contents",
+      "lead",
+      "article",
+      "notices",
+      "album",
+      "mixed",
+      "rundown",
+      "end"
+    ],
+    "default_shape": "usual",
+    "shapes": {
+      "usual": {
+        "name": "a weekday paper",
+        "frames": {
+          "a4": {"page_target": 25, "reads_min": 2, "reads_max": 6},
+          "phone": {"page_target": 45, "reads_min": 2, "reads_max": 6}
+        },
+        "reading_fill": 0.75,
+        "empty_floor": 0.25,
+        "section_end_lines": 3,
+        "end_mark": {"size_px": 11, "gap_px": 8, "shape": "square", "tone": "accent"},
+        "band_max": 12,
+        "band_pool": 12,
+        "band_max_per_edition": 2,
+        "band_spread_gap": 1,
+        "band_min_share": 0.18,
+        "band_max_share": 0.92,
+        "blurb_min_chars": 80,
+        "balance_share": 0.45,
+        "own_picture_min_px": 120,
+        "band_columns": {"a4": 3, "phone": 1},
+        "band_forms": [
+          {"name": "spotlight", "min_share": 0.42, "max_share": 0.92, "preference": 30, "columns": 1, "brief_lines": 4, "picture": true, "without_picture": true, "rows": 2, "rows_brief_lines": 2, "anchor": "after"},
+          {"name": "rows", "min_share": 0.28, "max_share": 0.92, "preference": 20, "columns": 2, "brief_lines": 2, "rows": 6},
+          {"name": "briefs", "min_share": 0.18, "max_share": 0.34, "preference": 10, "columns": 1, "rows": 3,
+      "brief_lines": 2}
+        ]
+      }
+    },
+    "contents": {
+      "min_features": 4
+    },
+    "end": {
+      "forms": [
+        "band",
+        "stack",
+        "back"
+      ],
+      "min_band_px": 200,
+      "min_stack_px": 320,
+      "min_back_px": 480,
+      "own_page_form": "back"
+    }
+  },
+  "judge_axes": [
+    {
+      "name": "score",
+      "source": "treatment",
+      "domain": "score",
+      "reader": "checks",
+      "slot": 10
+    }
+  ],
+  "score": {
+    "order_hint": [
+      "news",
+      "watching",
+      "more"
+    ],
+    "candidate_cap": 5,
+    "peak_budget": 2,
+    "peak_threshold": 0.7,
+    "minutes_per_peak": 30,
+    "alpha": 0.5,
+    "mass_words": 1000,
+    "desk_options": {
+      "news": [
+        "brief_band",
+        "brief_columns"
+      ],
+      "watching": [
+        "grid_rows",
+        "hero_rows"
+      ],
+      "more": [
+        "digest_band",
+        "digest_columns"
+      ]
+    },
+    "turns": [
+      {
+        "id": "news_to_watching",
+        "at_desk": "watching",
+        "kind": "quiet_bridge",
+        "hue_use": "rule",
+        "delta": 0.12,
+        "options": {
+          "news": "brief_columns",
+          "watching": "hero_rows"
+        }
+      },
+      {
+        "id": "watching_to_more",
+        "at_desk": "more",
+        "kind": "quiet_coda",
+        "hue_use": "none",
+        "delta": -0.15,
+        "options": {
+          "watching": "hero_rows",
+          "more": "digest_columns"
+        }
+      },
+      {
+        "id": "news_front",
+        "at_desk": "news",
+        "kind": "desk_front",
+        "hue_use": "kicker",
+        "delta": 0.08,
+        "options": {
+          "news": "brief_columns"
+        }
+      },
+      {
+        "id": "watching_plate",
+        "at_desk": "watching",
+        "kind": "plate_turn",
+        "hue_use": "rule",
+        "delta": 0.12,
+        "options": {
+          "watching": "hero_rows"
+        }
+      },
+      {
+        "id": "more_coda",
+        "at_desk": "more",
+        "kind": "quiet_coda",
+        "hue_use": "none",
+        "delta": -0.15,
+        "options": {
+          "more": "digest_columns"
+        }
+      }
+    ]
+  },
+  "release_batches": {
+    "min_count": 6,
+    "max_hours": 48
+  },
+  "cover": {
+    "lead_desks": [
+      "news",
+      "long_reads",
+      "watching",
+      "youtube"
+    ],
+    "cast_rows": 4,
+    "cast_picture": true,
+    "cast_picture_ratio": 0.42,
+    "cast_picture_min_px": 900,
+    "headline_scale_min": 8,
+    "credit_from": "source_name",
+    "cast_max_lines": 2,
+    "cast_max_lines_phone": 4,
+    "headline_max_lines": 3
+  },
+  "eligibility": {
+    "rules": [
+      {
+        "predicates": [
+          {
+            "path": "facts.source_name",
+            "op": "eq",
+            "value": "AniList"
+          },
+          {
+            "path": "facts.episode",
+            "op": "absent"
+          }
+        ],
+        "code": "eligibility.not_aired",
+        "eligible": false,
+        "picture_ok": false
+      }
+    ]
+  },
+  "main_openers": [
+    {
+      "opener_id": "picture-led",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.px_w",
+          "op": "gte",
+          "value": 1300
+        },
+        {
+          "path": "facts.picture.facts.capacity.sharpness",
+          "op": "gte",
+          "value": 0.8
+        },
+        {
+          "path": "facts.picture.facts.capacity.focus",
+          "op": "present"
+        }
+      ],
+      "head_block": "lead-head-picture-led",
+      "picture_columns": [
+        0,
+        1
+      ],
+      "picture_span_columns": [
+        0,
+        1
+      ],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2,
+      "head_share": 0.62
+    },
+    {
+      "opener_id": "wide",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "gte",
+          "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.sharpness",
+          "op": "gte",
+          "value": 0.75
+        }
+      ],
+      "head_block": "",
+      "picture_columns": [
+        0,
+        1
+      ],
+      "picture_span_columns": [
+        0,
+        1
+      ],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "columns",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2,
+      "head_share": 0.0
+    },
+    {
+      "opener_id": "tall",
+      "predicates": [
+        {
+          "path": "facts.picture.facts.affordance.usable_work_art",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "path": "facts.picture.facts.capacity.shape.aspect",
+          "op": "lte",
+          "value": 1.5
+        },
+        {
+          "path": "facts.picture.facts.capacity.focus",
+          "op": "present"
+        }
+      ],
+      "head_block": "lead-head-tall",
+      "picture_columns": [
+        0
+      ],
+      "picture_span_columns": [],
+      "body_columns": [
+        1
+      ],
+      "head_scale": "normal",
+      "deck_scale": "normal",
+      "measure": "column",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2,
+      "head_share": 0.0
+    },
+    {
+      "opener_id": "type",
+      "predicates": [],
+      "head_block": "",
+      "picture_columns": [],
+      "picture_span_columns": [],
+      "body_columns": [
+        0,
+        1
+      ],
+      "head_scale": "display",
+      "deck_scale": "large",
+      "measure": "generous",
+      "drop_cap": true,
+      "gutter_px": 16,
+      "target_fill": 0.9,
+      "max_pages": 2,
+      "head_share": 0.0
+    }
+  ]
+}

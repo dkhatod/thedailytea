@@ -8,6 +8,7 @@ form an import cycle.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import signal
 import time
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import db
 from app.config import load_settings
 from app.fetch.render import RenderService
-from app.services.connections import provider_apps as connection_apps
+from app.services.instance_app import load_provider_apps
 from app.worker import (
     HEARTBEAT_INTERVAL_S,
     RUN_WORKER_ENV,
@@ -63,8 +64,18 @@ def main() -> None:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     lead = timedelta(minutes=settings.ingest_lead_time_minutes)
     secrets_key = settings.secrets_key.get_secret_value()
-    provider_apps = connection_apps(settings)  # the instance's outside-account apps (ADR-0118)
     render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
+    telemetry = None
+    directory = settings.performance_dir
+    if directory:
+        try:
+            from app.telemetry import PerformanceRecorder
+
+            telemetry = PerformanceRecorder(Path(directory), worker_id=wid)
+            telemetry.start()
+        except Exception as exc:
+            logger.warning("performance recorder unavailable: %s", type(exc).__name__)
+            telemetry = None
     try:
         catalog_blocking(session_factory, loaded)
         last_beat = float("-inf")
@@ -82,14 +93,20 @@ def main() -> None:
                 lead=lead,
                 secrets_key=secrets_key,
                 render=render,
-                provider_apps=provider_apps,
+                # Read per tick: a rotation through the ops command (ADR-0128)
+                # applies to the next job, with no restart.
+                provider_apps=asyncio.run(load_provider_apps(session_factory, settings)),
+                telemetry=telemetry,
             )
             for _ in range(WORK_POLL_S):
                 if stop["flag"]:
                     break
                 time.sleep(1)
     finally:
-        import asyncio
-
+        if telemetry is not None:
+            try:
+                telemetry.close()
+            except Exception as exc:
+                logger.warning("performance recorder shutdown failed: %s", type(exc).__name__)
         asyncio.run(engine.dispose(), loop_factory=db.event_loop_factory())
     logger.info("worker stopping: id=%s", wid)

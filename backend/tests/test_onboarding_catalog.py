@@ -4,7 +4,7 @@ from app.onboarding.catalog import STARTER_SET_VERSION, STARTER_SOURCES
 
 
 def test_starter_set_contains_the_approved_genre_mix() -> None:
-    assert STARTER_SET_VERSION == 1
+    assert STARTER_SET_VERSION == 2
     assert {source.feed_url for source in STARTER_SOURCES} == {
         "https://platformer.news/feed",
         "https://theankler.substack.com/feed",

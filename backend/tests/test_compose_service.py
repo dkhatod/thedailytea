@@ -15,7 +15,6 @@ scheduler owns it (TASK-U0003).
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -26,20 +25,12 @@ from app.composition.errors import EditionPageLimitError
 from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.db import Database
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.support import make_user
+from tests.test_pictures_api import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 
 pytestmark = pytest.mark.slow
 
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 async def _paper(
@@ -468,7 +459,7 @@ async def test_a_contents_block_names_the_pages_its_stories_print_on(
             title=f"Story {index}",
             url=f"https://a.example/{index}",
             published_at=NOW - timedelta(minutes=index + 1),
-            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body text."}]},
+            payload={"tags": [tag], "body": [{"kind": "paragraph", "text": "Body text."}]},
         )
     edition = await _compose(session, profile)
 
@@ -516,7 +507,7 @@ async def test_a_contents_block_keeps_only_the_tags_it_names(session: AsyncSessi
             # The front page's cap takes the newest, so the newest is the lead
             # and the other two are what the news section prints.
             published_at=NOW - timedelta(minutes=index + 1),
-            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body."}]},
+            payload={"tags": [tag], "body": [{"kind": "paragraph", "text": "Body."}]},
         )
     edition = await _compose(session, profile)
 
@@ -686,7 +677,13 @@ async def test_the_edition_freezes_each_placements_look_and_facets(
         title="One",
         url="https://a.example/1",
         published_at=NOW - timedelta(hours=1),
-        payload={"summary": "Preview.", "author": "Ada"},
+        # A body, because a story sets one: a headline-only item prints as a line
+        # under the capability gate (TASK-DK0234).
+        payload={
+            "summary": "Preview.",
+            "author": "Ada",
+            "body": [{"kind": "paragraph", "text": "Text."}],
+        },
     )
     edition = await _compose(session, profile)
 

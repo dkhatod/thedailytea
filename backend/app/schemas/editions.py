@@ -7,26 +7,9 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, Field
-
-
-class JobStatusResponse(BaseModel):
-    status: str
-    error: str | None = None
-
-
-class FailedPaperJobResponse(BaseModel):
-    id: int
-    profile_id: UUID
-    status: str
-    error: str | None
-    updated_at: datetime
-
-
-class FailedPaperJobsResponse(BaseModel):
-    items: list[FailedPaperJobResponse]
 
 
 class EditionSummary(BaseModel):
@@ -77,6 +60,7 @@ class EditionItemEntry(BaseModel):
     type: str | None = None
     title: str | None = None
     url: str | None = None
+    open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
     summary: str | None = None
@@ -111,7 +95,8 @@ class EditionItemEntry(BaseModel):
     display: dict[str, object] | None = None
     # Derived on read from the stored version, so every edition has it. T3
     # freezes it on the placement; this field then reads the frozen copy.
-    facets: FacetView
+    # Absent on a curated edition's detail: the page plan draws the row.
+    facets: FacetView | None = None
 
 
 class SectionHeldBack(BaseModel):
@@ -206,6 +191,9 @@ class EditionDetailResponse(BaseModel):
     geometry: dict[str, object] | None = None
     type_spec: dict[str, object] | None = None
     composer_version: str | None = None
+    # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
+    # states none, and then the reader counts them itself (`TASK-DK0351`).
+    plan_index_rows: int | None = None
 
 
 class EditionPreviewResponse(EditionDetailResponse):

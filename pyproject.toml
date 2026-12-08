@@ -39,6 +39,18 @@ dependencies = [
   # --- source settings (docs/adr/0014) ---------------------------------------
   # Validates source config against each plugin's config.schema.json.
   "jsonschema>=4.26,<5",
+  "pillow>=13.0.0",
+  "onnxruntime>=1.32.0",
+  # --- fonts, at compose time (ADR-0088 am.33, art-direction §8) ---------------
+  # The edition's native face is cut to its own titles at compose time
+  # (`app/curated/typeset/native_face.py`), so the subsetter ships in the product image.
+  # fonttools 4.68.0: MIT, 3,067 KiB wheel. Pinned to a minor because a subset is a
+  # committed asset; a new family is a new look, not a routine upgrade.
+  "fonttools>=4.68,<4.69",
+  # fontTools writes woff2 through brotli. brotli 1.2.1: MIT, 841 KiB wheel.
+  "brotli>=1.2,<2",
+  "duckdb>=1.4,<3",
+  "psutil>=7,<8",
 ]
 
 [dependency-groups]
@@ -53,6 +65,10 @@ dev = [
   "pytest>=9.1,<10",
   "pytest-asyncio>=1.4,<2",
   "testcontainers>=4.13,<5",
+  # --- fonts, dev time only (ADR-0088 rule 1) ----------------------------------
+  # The cuts and their tables are made by `make faces`. fonttools and brotli also ship in
+  # the product image: the per-edition native face is cut at compose time.
+  "pytest-xdist>=3.6,<4",
 ]
 
 [build-system]
@@ -82,6 +98,8 @@ asyncio_default_fixture_loop_scope = "function"
 # importlib import mode: `backend/tests` and `harness/tests` are both `tests`
 # packages, so the default prepend mode collides on the package name.
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
+# A stuck test dumps every thread's stack after 60 s; the root conftest hook fails it.
+faulthandler_timeout = 60
 # Keep tool output out of the repository root. Everything lands under .cache/,
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
@@ -100,7 +118,6 @@ src = ["backend"]
 # Same reason as cache_dir above: one predictable cache location, not one per
 # tool at the root. CI can override with `--cache-dir`.
 cache-dir = ".cache/ruff"
-
 [tool.ruff.lint]
 select = [
   "E", "W",    # pycodestyle
@@ -124,6 +141,21 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Tests may print, may use assert, and may use literal passwords as fixtures.
 "backend/tests/**" = ["S101", "S105", "S106", "T20"]
+# `app/ops.py` is the operator CLI: printing is its output channel, and its
+# string constants are field names ("client_secret"), not credentials.
+"backend/app/ops.py" = ["T20", "S105"]
+"scripts/tests/**" = ["S101", "S105", "S106", "T20"]
+# The variety pins are machine-rewritten one literal a line
+# (harness-local/agent-workflow/tools/repin_variety.py); hand-wrapping is
+# destroyed at the next re-pin, so the long literal lines are exempt here,
+# the same way check_sizes exempts generated code.
+"backend/tests/test_curated_variety.py" = ["E501"]
+"scripts/picture_kit/*.py" = ["E402", "T20"]  # dev probes: the kit imports after a sys.path insert and prints its table
+# The mutation harness runs a small, fixed set of commands — `git`, `uv run pytest`, `node --test` —
+# with arguments it composes itself from its own manifest. No user input reaches them, there is no
+# shell, and the paths are deliberately partial so the run uses the tools the developer's shell does.
+# Silenced here, once, with the reason: seventeen per-call noqas would hide why they are safe.
+"scripts/mutation_check.py" = ["S603", "S607"]
 # Harness tests drive the real CLI through subprocess with a fixed argv list.
 "harness/tests/**" = ["S101", "S603", "S607", "T20"]
 # The harness CLI is a print-and-exit tool: stdout IS its interface, and every
@@ -135,8 +167,14 @@ ignore = [
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
 "scripts/**" = ["T20"]
-# The composition workbench's tests assert, like every other test suite.
-"scripts/composition_workbench/tests/**" = ["S101", "S105", "S106", "T20"]
+# The edition reel is a CLI with embedded HTML/CSS templates and fixed local argv
+# lists (`git`, `node`, `capture.py`). Long template lines and literal commands are
+# its shape, not product-defect hiding; its falsifiers use pytest assertions.
+"scripts/edition_reel/**" = ["E501", "S603", "S607"]
+"scripts/edition_reel/tests/**" = ["S101"]
+# The page lint is the harness CLI's shape in the backend: stdout is the gate's output,
+# the exit code is its verdict, and there is nothing else to log.
+"backend/app/curated/dev/pagelint.py" = ["T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
 
@@ -151,10 +189,10 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pyrefly]
-project-includes = ["backend", "harness/bin"]
-# The harness modules import their siblings by name (`from env import ROOT`), which is not a package,
-# so the directory has to be on the search path or every sibling import is unresolved.
-search-path = ["harness/bin"]
+project-includes = ["backend", "harness/bin", "scripts/edition_reel"]
+# The harness and reel modules import siblings by name, which is not a package,
+# so both directories have to be on the search path or sibling imports are unresolved.
+search-path = ["harness/bin", "scripts/edition_reel"]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
 # it from the config file (facebook/pyrefly#1389). The exclude lives on the
 # `verify-fast` invocation in the Makefile and in .github/workflows/verify.yml.
@@ -219,3 +257,147 @@ name = "The fetch layer does not depend on domain layers"
 type = "forbidden"
 source_modules = ["app.fetch"]
 forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api", "app.features"]
+
+# --- The curated engine (ADR-0088) -------------------------------------------
+# `app.curated` is a new engine built beside the two legacy composers so that no
+# legacy module shapes it (docs/curated-edition-implementation-plan.md §2.8).
+# The four contracts are the only shapes the other modules share.
+#
+# Planned modules, named in ADR-0088 and forbidden below *as they appear*:
+#   curated.editor, curated.typeset, curated.flow, curated.critic
+# import-linter rejects a source module that does not exist, so each one joins
+# the contracts in the step that creates it (steps 1 to 4).
+[[tool.importlinter.contracts]]
+name = "The curated contracts stand alone"
+type = "forbidden"
+source_modules = ["app.curated.contracts"]
+forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
+
+# The new engine never leans on the direction the owner expired (design §13).
+[[tool.importlinter.contracts]]
+name = "The curated engine does not import the legacy composers"
+type = "forbidden"
+source_modules = ["app.curated"]
+forbidden_modules = ["app.composition", "app.rankers"]
+
+# The editor reads facts and states the editorial plan, nothing else: it knows no
+# pixels and no style, so the composer and the reader stay the only consumers of
+# a style (design §7.1, plan §2.8).
+[[tool.importlinter.contracts]]
+name = "The curated editor imports only the contracts"
+type = "forbidden"
+source_modules = ["app.curated.editor"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
+
+# The facts builder reads a stored payload and states the contracts, nothing
+# else: the database read is a service's job, so the builder is pure and a
+# hand-made payload tests every rule (step 3).
+[[tool.importlinter.contracts]]
+name = "The curated critic reads only the contracts, never the flow"
+type = "forbidden"
+source_modules = ["app.curated.critic"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.styles",
+]
+
+# The facts builder reads a stored payload and states the contracts, nothing
+# else: the database read is a service's job, so the builder is pure and a
+# hand-made payload tests every rule (step 3).
+[[tool.importlinter.contracts]]
+name = "The curated facts import only the contracts"
+type = "forbidden"
+source_modules = ["app.curated.facts"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
+
+# A style is data and one loader: the loader reads the contract and validates it,
+# and reaches nothing else — not the database, not the network, not a sibling.
+[[tool.importlinter.contracts]]
+name = "The curated styles import only the contracts"
+type = "forbidden"
+source_modules = ["app.curated.styles"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.repositories",
+  "app.services",
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+]
+
+# §2.8: the typesetter measures text and breaks lines. It reads the contracts and
+# nothing else in the engine, so the pour can never grow inside the measure.
+[[tool.importlinter.contracts]]
+name = "The curated typeset stands alone"
+type = "forbidden"
+source_modules = ["app.curated.typeset"]
+forbidden_modules = [
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
+
+# §2.8: the flow pours with the typesetter. It reads the style as a validated contract,
+# never as data or code, and it never reaches facts or the editor.
+[[tool.importlinter.contracts]]
+name = "The curated flow pours with the typesetter only"
+type = "forbidden"
+source_modules = ["app.curated.flow"]
+forbidden_modules = [
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.critic",
+  "app.curated.styles",
+]

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
+import type { PagePlan, Palette } from '../curated/page-plan';
 import type { EditionPageData } from '../layout/types';
 
 const DATA: EditionPageData = {
@@ -19,6 +20,40 @@ const DATA: EditionPageData = {
  */
 function reader() {
 	const state = new ReaderState(DATA, null);
+	state.load({ matches: false }, 1440);
+	return state;
+}
+
+/** The plan the reader fetches after it mounts: two pages, and nothing drawn on them. */
+const PALETTE: Palette = {
+	stock: '#ffffff',
+	accent: '#111111',
+	paper: '#ffffff',
+	ink: '#111111',
+	chalk: '#f4f4f4',
+	soft: '#777777'
+};
+const PLAN: PagePlan = {
+	schema_version: '1',
+	edition_id: 'placed',
+	frame_id: 'a4',
+	palette: PALETTE,
+	pages: [
+		{ n: 1, role: 'cover', slack_px: 0, primitives: [] },
+		{ n: 2, role: 'body', section: 'read', slack_px: 0, primitives: [] }
+	]
+};
+const PLAN_URL = '/api/editions/placed/plan/a4';
+
+/** A reader for a curated edition: the payload names the plan's url and no plan. */
+function curated() {
+	const state = new ReaderState(
+		{
+			...DATA,
+			edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL }
+		} as EditionPageData,
+		null
+	);
 	state.load({ matches: false }, 1440);
 	return state;
 }
@@ -75,6 +110,47 @@ describe('the reader model', () => {
 		expect(r.rangeLabel).toBe('All pages');
 	});
 
+	it('draws the pages of the plan it reads after it was built', async () => {
+		// The plan left the page payload for a url (ADR-0089 §7): the read lands after the
+		// model exists, so the derived pages must see it. They did not, twice, and the paper
+		// drew its reading-order fallback forever.
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			return new Response(JSON.stringify(PLAN), { status: 200 });
+		});
+		const r = curated();
+		// Before the read lands, the reader draws what its payload names, as a legacy one does.
+		expect(r.pages.map((page) => page.key)).toEqual(['A1', 'A2', 'B1', 'C1', 'D1']);
+		await r.planRead;
+		expect(asked).toEqual([PLAN_URL]);
+		expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2']);
+		expect(r.pageSize).toEqual({ w: 794, h: 1123 });
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the pages it has when the plan read fails', async () => {
+		// A sheet drawn from the placements is a worse paper than the plan, and a better
+		// paper than an error: a failed read leaves the reader exactly where it was.
+		vi.stubGlobal('fetch', async () => new Response('nope', { status: 502 }));
+		const r = curated();
+		await r.planRead;
+		expect(r.pages.map((page) => page.key)).toEqual(['A1', 'A2', 'B1', 'C1', 'D1']);
+		vi.unstubAllGlobals();
+	});
+
+	it('asks for no plan when the payload names none', async () => {
+		// A legacy edition never pays for a request it cannot use.
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			return new Response(JSON.stringify(PLAN), { status: 200 });
+		});
+		await reader().planRead;
+		expect(asked).toEqual([]);
+		vi.unstubAllGlobals();
+	});
+
 	it('owns its timers, so teardown can stop the paper', () => {
 		const r = reader();
 		let fired = false;
@@ -87,4 +163,151 @@ describe('the reader model', () => {
 			}, 30)
 		);
 	});
+});
+
+describe('responsive plans', () => {
+ it('loads phone initially and requests A4 independently for print', async () => {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+   asked.push(url);
+   return new Response(JSON.stringify({ ...PLAN, frame_id: url.endsWith('/phone') ? 'phone' : 'a4' }));
+  });
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  r.load({ matches: false }, 390);
+  await r.planRead;
+  expect(r.plan?.frame_id).toBe('phone');
+  expect(asked).toContain(PLAN_URL.replace('/a4', '/phone'));
+  expect(asked).toContain(PLAN_URL);
+  vi.unstubAllGlobals();
+ });
+ it('does not replace an unanchored page on resize without consent', async () => {
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify({ ...PLAN, frame_id: url.endsWith('/phone') ? 'phone' : 'a4' })));
+  const r = curated();
+  await r.planRead;
+  await r.selectFrame(390);
+  expect(r.plan?.frame_id).toBe('a4');
+  expect(r.pendingFrame?.frame_id).toBe('phone');
+  r.switchFrameFromStart();
+  expect(r.plan?.frame_id).toBe('phone');
+  vi.unstubAllGlobals();
+ });
+});
+
+describe('frame request recovery', () => {
+ it('falls back only when the phone frame is missing', async () => {
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('/phone')
+   ? new Response('', { status: 404 }) : new Response(JSON.stringify(PLAN)));
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  r.load({ matches: false }, 390);
+  await r.planRead;
+  expect(r.plan?.frame_id).toBe('a4');
+  expect(r.frameNotice).toContain('not available');
+  vi.unstubAllGlobals();
+ });
+ it('reports transient failures rather than treating them as missing frames', async () => {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => { calls.push(url); return new Response('', { status: 503 }); });
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  r.load({ matches: false }, 390);
+  await r.planRead;
+  expect(calls).toEqual([PLAN_URL.replace('/a4', '/phone')]);
+  expect(r.frameNotice).toContain('Try again');
+  vi.unstubAllGlobals();
+ });
+ it('ignores a late response from the previous width', async () => {
+  let resolvePhone!: (response: Response) => void;
+  vi.stubGlobal('fetch', (url: string) => url.endsWith('/phone')
+   ? new Promise<Response>((resolve) => { resolvePhone = resolve; })
+   : Promise.resolve(new Response(JSON.stringify(PLAN))));
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
+  r.load({ matches: false }, 390);
+  const first = r.planRead;
+  await r.selectFrame(800);
+  resolvePhone(new Response(JSON.stringify({ ...PLAN, frame_id: 'phone' })));
+  await first;
+  expect(r.plan?.frame_id).toBe('a4');
+  vi.unstubAllGlobals();
+ });
+});
+
+describe('review regressions', () => {
+ it('keeps usable pages when the successful plan is empty', async () => {
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...PLAN, pages: [] })));
+  const r = curated();
+  await r.planRead;
+  expect(r.plan).toBeNull();
+  expect(r.pages.length).toBeGreaterThan(0);
+  expect(r.frameNotice).toContain('could not be loaded');
+  vi.unstubAllGlobals();
+ });
+ it('keeps the ambiguity notice when the independent print request fails', async () => {
+  let failPrint!: (r: Response) => void;
+  let count = 0;
+  vi.stubGlobal('fetch', (url: string) => {
+   if (url.endsWith('/phone')) return Promise.resolve(new Response(JSON.stringify({ ...PLAN, frame_id: 'phone' })));
+   if (++count === 1) return Promise.resolve(new Response(JSON.stringify(PLAN)));
+   return new Promise<Response>((resolve) => { failPrint = resolve; });
+  });
+  const r = curated();
+  await r.planRead;
+  r.printPlan = null;
+  await r.selectFrame(390);
+  expect(r.pendingFrame).not.toBeNull();
+  failPrint(new Response('', { status: 503 }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(r.frameNotice).toContain('could not be matched');
+  r.switchFrameFromStart();
+  expect(r.printNotice).toContain('A4 print edition could not be loaded');
+  vi.unstubAllGlobals();
+ });
+ it('rejects a plan from a different inline edition identity', async () => {
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...PLAN, edition_id: 'other' })));
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, pagePlan: PLAN, planUrl: PLAN_URL } } as EditionPageData, null);
+  r.load({ matches: false }, 1440);
+  await r.planRead;
+  expect(r.plan?.edition_id).toBe('placed');
+  expect(r.frameNotice).toContain('could not be loaded');
+  vi.unstubAllGlobals();
+ });
+});
+
+describe('remembered curated positions', () => {
+ it('restores the same frame only after the async plan lands', async () => {
+  const saved: Record<string, string> = { 'tdt-reader-pos-v1': JSON.stringify({ [`${PLACED.paperName}|${PLACED.localDate}`]: { index: 2, frame: 'a4' } }) };
+  vi.stubGlobal('localStorage', { getItem: (key: string) => saved[key] ?? null, setItem: (key: string, value: string) => { saved[key] = value; } });
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal('fetch', () => new Promise<Response>((done) => { resolve = done; }));
+  const r = curated();
+  r.remember();
+  resolve(new Response(JSON.stringify({ ...PLAN, pages: [...PLAN.pages, { ...PLAN.pages[1], n: 3 }] })));
+  await r.planRead;
+  expect(r.currentPageIndex()).toBe(2);
+  vi.unstubAllGlobals();
+ });
+});
+
+it('does not apply a saved phone index to the initial A4 plan', async () => {
+ const saved: Record<string, string> = { 'tdt-reader-pos-v1': JSON.stringify({ [`${PLACED.paperName}|${PLACED.localDate}`]: { index: 2, frame: 'phone' } }) };
+ vi.stubGlobal('localStorage', { getItem: (key: string) => saved[key] ?? null, setItem: (key: string, value: string) => { saved[key] = value; } });
+ vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...PLAN, pages: [...PLAN.pages, { ...PLAN.pages[1], n: 3 }] })));
+ const r = curated();
+ await r.planRead;
+ expect(r.currentPageIndex()).toBe(0);
+ vi.unstubAllGlobals();
+});
+
+it('asks before replacing the page if the reader interacts during the initial request', async () => {
+ let resolve!: (response: Response) => void;
+ vi.stubGlobal('fetch', () => new Promise<Response>((done) => { resolve = done; }));
+ const r = curated();
+ r.interacted = true;
+ r.gi = 1;
+ resolve(new Response(JSON.stringify(PLAN)));
+ await r.planRead;
+ expect(r.plan).toBeNull();
+ expect(r.pendingFrame).not.toBeNull();
+ expect(r.gi).toBe(1);
+ r.switchFrameFromStart();
+ expect(r.plan?.frame_id).toBe('a4');
+ vi.unstubAllGlobals();
 });

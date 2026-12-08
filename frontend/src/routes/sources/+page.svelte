@@ -200,6 +200,7 @@
 				<SourceSetupCard
 					plugin={data.openSetup}
 					link={data.setupLink ?? ''}
+					section={page.url.searchParams.get('section') ?? ''}
 					result={setupResult}
 					action="?/setupSource"
 					closeHref="/sources"

@@ -29,6 +29,7 @@ export interface EditionItemEntryDto {
 	position: number;
 	title: string | null;
 	url: string | null;
+	open_at?: 'reader' | 'source';
 	reasons: Record<string, unknown>[];
 	/** Added by ADR-0010; absent on an older API. */
 	type?: string | null;
@@ -104,6 +105,12 @@ export interface EditionDetailDto {
 	notes?: EditionNoteDto[];
 	/** The frozen page grid (ADR-0013). Absent on editions before schema 3. */
 	page_count?: number | null;
+	/**
+	 * The rows the plan reserved for the index line, from the stored plan's index sheet
+	 * (`plan.pages[].index.rows`, `TASK-DK0351`). `null` when the plan states none, and
+	 * absent on an older API: the sheet then counts the rows itself.
+	 */
+	plan_index_rows?: number | null;
 	geometry?: Record<string, unknown> | null;
 	type_spec?: Record<string, unknown> | null;
 	composer_version?: string | null;

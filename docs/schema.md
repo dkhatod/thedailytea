@@ -284,7 +284,9 @@ CREATE TABLE profiles (
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    composer TEXT DEFAULT 'legacy' NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text, 'curated'::text]))),
     UNIQUE (id, user_id),
     CHECK ((jsonb_typeof(layout) = 'object'::text)),
     CHECK ((jsonb_typeof(schedule) = 'object'::text))
@@ -304,10 +306,13 @@ CREATE TABLE profile_sources (
     muted BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
+    desk TEXT,
+    treatment TEXT,
     PRIMARY KEY (profile_id, source_id),
     CHECK ((alias ~ '^[a-z0-9][a-z0-9-]{0,31}$'::text)),
     CHECK (((priority >= 1) AND (priority <= 5))),
-    UNIQUE (profile_id, alias)
+    UNIQUE (profile_id, alias),
+    CHECK (((treatment IS NULL) OR (treatment = ANY (ARRAY['always_feature'::text, 'list_only'::text]))))
 );
 ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_profile_id_user_fkey
   FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
@@ -365,15 +370,20 @@ CREATE TABLE sources (
     catalog_ref TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    stated_name TEXT,
+    display_alias TEXT,
     PRIMARY KEY (id),
     CHECK ((jsonb_typeof(config) = 'object'::text)),
+    CHECK (((display_alias IS NULL) OR ((btrim(display_alias) <> ''::text) AND (length(display_alias) <= 60)))),
     UNIQUE (id, user_id),
-    CHECK ((name <> ''::text))
+    CHECK ((name <> ''::text)),
+    CHECK (((stated_name IS NULL) OR (btrim(stated_name) <> ''::text)))
 );
 ALTER TABLE sources ADD CONSTRAINT sources_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX sources_config_hash_uq ON sources USING btree (user_id, plugin_id, config_hash);
 CREATE INDEX sources_user_id_idx ON sources USING btree (user_id);
+CREATE INDEX sources_user_name_idx ON sources USING btree (user_id, lower(name), id);
 ```
 
 ``` sql
@@ -434,6 +444,7 @@ CREATE TABLE items (
 );
 ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
 CREATE INDEX items_user_id_idx ON items USING btree (user_id);
 ```
 
@@ -495,6 +506,8 @@ CREATE TABLE editions (
     type_spec JSONB,
     layout_schema INT GENERATED ALWAYS AS ... STORED,
     notes JSONB,
+    composer_plan JSONB,
+    composer_reasons JSONB,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
@@ -756,6 +769,15 @@ ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
 Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
 
 ``` sql
+CREATE TABLE appearance_prefs (
+    user_id UUID NOT NULL,
+    time_preference TEXT NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
+);
+```
+
+``` sql
 CREATE TABLE auth_throttle (
     scope TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -807,12 +829,44 @@ CREATE TABLE connections (
 ```
 
 ``` sql
+CREATE TABLE edition_page_plans (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    schema_version SMALLINT NOT NULL,
+    page_plan JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id),
+    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
+    CHECK ((schema_version >= 1))
+);
+```
+
+``` sql
+CREATE TABLE instance_secrets (
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_by UUID,
+    PRIMARY KEY (name),
+    CHECK ((length(payload) > 0))
+);
+```
+
+``` sql
 CREATE TABLE item_reads (
     user_id UUID NOT NULL,
     edition_id UUID NOT NULL,
     item_id UUID NOT NULL,
-    read_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (user_id, edition_id, item_id)
+    read_at TIMESTAMPTZ,
+    seen_at TIMESTAMPTZ,
+    passed_at TIMESTAMPTZ,
+    depth_bp SMALLINT DEFAULT 0 NOT NULL,
+    dismissed_at TIMESTAMPTZ,
+    PRIMARY KEY (user_id, edition_id, item_id),
+    CHECK (((read_at IS NOT NULL) OR (seen_at IS NOT NULL) OR (passed_at IS NOT NULL) OR (dismissed_at IS NOT NULL))),
+    CHECK (((depth_bp >= 0) AND (depth_bp <= 10000))),
+    CHECK (((depth_bp = 0) OR (read_at IS NOT NULL)))
 );
 ```
 
@@ -845,6 +899,21 @@ CREATE TABLE reader_prefs (
 ```
 
 ``` sql
+CREATE TABLE recipes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    recipe JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((name <> ''::text)),
+    CHECK ((jsonb_typeof(recipe) = 'object'::text)),
+    UNIQUE (user_id, name)
+);
+```
+
+``` sql
 CREATE TABLE weather_prefs (
     user_id UUID NOT NULL,
     location_version INT,
@@ -852,21 +921,12 @@ CREATE TABLE weather_prefs (
     latitude NUMERIC,
     longitude NUMERIC,
     unit TEXT NOT NULL,
-    mode TEXT NOT NULL DEFAULT 'manual',
+    mode TEXT DEFAULT 'manual' NOT NULL,
     PRIMARY KEY (user_id),
-    CHECK (mode IN ('manual', 'device')),
-    CHECK (location_version IS NOT NULL OR mode = 'manual'),
     CHECK ((((location_version IS NULL) AND (label IS NULL) AND (latitude IS NULL) AND (longitude IS NULL)) OR ((location_version IS NOT NULL) AND (location_version = 1) AND (label IS NOT NULL) AND ((length(label) >= 1) AND (length(label) <= 200)) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))))),
+    CHECK ((mode = ANY (ARRAY['manual'::text, 'device'::text]))),
+    CHECK (((location_version IS NOT NULL) OR (mode = 'manual'::text))),
     CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
-);
-```
-
-``` sql
-CREATE TABLE appearance_prefs (
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    time_preference TEXT NOT NULL,
-    PRIMARY KEY (user_id),
-    CONSTRAINT appearance_prefs_time_known CHECK (time_preference IN ('auto', 'day', 'night'))
 );
 ```
 

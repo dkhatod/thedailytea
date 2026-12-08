@@ -1,0 +1,100 @@
+/* The curated edition's static cuts, for the mockups.
+ *
+ * The mockups used the Google CDN's *variable* Fraunces and Newsreader, where the browser
+ * picks an optical size from the type size (`font-optical-sizing: auto`). The product ships
+ * static cuts instead (docs/curated-edition-implementation-plan.md §2.6), and the composer
+ * breaks every line on the server from the same files (§2.1). So the optical size is baked
+ * into each cut at build time and a type role names *its* cut:
+ *
+ *   fraunces-600-opsz96    the masthead, set at 96 px
+ *   fraunces-600-opsz44    every other display role (titles, band, section, group, label)
+ *   fraunces-400-opsz44    display roles set light (the statement, the quotes)
+ *   newsreader-400-opsz16  body text, meta, labels
+ *   newsreader-400i-opsz16 the deck and the other italic text
+ *   newsreader-600-opsz16  a text role set heavy (the settings desk)
+ *
+ * The four files here that draw the two approved faces (edition.html, magazine.html,
+ * days.html, specimens.html) link this sheet and map their two type tokens onto these
+ * families. Files from the rejected rounds draw other faces and do not link it.
+ *
+ * The properties below are the reader's own (DK0370 interface item 2): nothing varies, the
+ * browser kerns as the score says, and no ligature or figure substitution runs. `font-synthesis`
+ * is off so a missing style is drawn as the face is, not faked — a wrong family shows rather
+ * than passing.
+ *
+ * Regenerate the files with: uv run --with fonttools --with brotli python scripts/instance_curated_fonts.py
+ */
+@font-face {
+  font-family: "curated-fraunces-400-opsz44";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/fraunces-400-opsz44.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-fraunces-600-opsz44";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/fraunces-600-opsz44.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-fraunces-600-opsz96";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/fraunces-600-opsz96.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-newsreader-400-opsz16";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/newsreader-400-opsz16.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-newsreader-600-opsz16";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/newsreader-600-opsz16.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-newsreader-400i-opsz16";
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/newsreader-400i-opsz16.woff2") format("woff2");
+}
+/* The watching desk's own cuts (faces.json `scope: watching`), so a diptych role's cut
+ * resolves here as the house cuts do. They ship as static woff2 files in the frontend. */
+@font-face {
+  font-family: "curated-archivo-narrow-400";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/archivo-narrow-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-archivo-narrow-600";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/archivo-narrow-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "curated-shippori-mincho-kana-400";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../frontend/static/fonts/curated/shippori-mincho-kana-400.woff2") format("woff2");
+}
+
+html {
+  font-optical-sizing: none;
+  font-kerning: normal;
+  font-variant-ligatures: none;
+  font-variant-numeric: normal;
+  hyphens: none;
+  font-synthesis: none;
+}

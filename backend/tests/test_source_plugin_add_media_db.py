@@ -62,9 +62,7 @@ async def _post_with_worker(
     body: dict,
 ) -> httpx.Response:
     """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(
-        api.post("/v1/sources/plugin", json=body)
-    )
+    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
     async with web.client() as http:
         for _ in range(80):
             await work_tick(
@@ -107,7 +105,11 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
     web.bodies["www.youtube.com/feeds/videos.xml"] = (fixtures / "channel_feed.xml").read_bytes()
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {
             "plugin_id": "youtube",
             "config": {"url": f"https://www.youtube.com/channel/{channel}"},
@@ -176,14 +178,19 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
             )
     async with database.session_factory() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT v.type, v.payload FROM item_versions v JOIN items i ON i.id = v.item_id"
-                    " WHERE i.source_id = :s"
-                ),
-                {"s": source_id},
+            (
+                await session.execute(
+                    text(
+                        "SELECT v.type, v.payload FROM item_versions v"
+                        " JOIN items i ON i.id = v.item_id"
+                        " WHERE i.source_id = :s"
+                    ),
+                    {"s": source_id},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
     by_id = {row["payload"]["video"]["id"]: row for row in rows}
     assert {row["type"] for row in rows} == {"video"}
     assert "APIonly0001" in by_id, sorted(by_id)
@@ -209,7 +216,11 @@ async def test_a_youtube_channel_is_kept_while_youtubes_feed_is_down(
     # `unreachable`, the same as the feed's 404 outages.
     channel = "UCBJycsmduvYEL83R_U4JriQ"
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {
             "plugin_id": "youtube",
             "config": {"url": f"https://www.youtube.com/channel/{channel}"},
@@ -259,7 +270,11 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     await sign_up(api, users)
 
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api,
+        database,
+        web,
+        plugins,
+        fake_render(),
         {
             "plugin_id": "google_news",
             "config": {"feed": "search:climate change"},

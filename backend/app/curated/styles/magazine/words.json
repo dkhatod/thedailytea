@@ -1,0 +1,951 @@
+{
+ "schema_version": "13",
+ "name": "magazine",
+ "version": "3",
+ "labels": {
+  "topic.template": "technology",
+  "wall.head.untimed": "{screens} screens",
+  "sections.read": "To read",
+  "sections.watch": "To watch",
+  "plane.watch.look": "watch",
+  "sections.listen": "To listen",
+  "sections.ahead": "Coming up",
+  "rundown.head": "The rundown",
+  "rundown.more": "{n} more items",
+  "rundown.more.one": "{n} more item",
+  "rundown.count": "{n} items",
+  "contents.head": "In this edition",
+  "contents.continued": "In this edition, continued",
+  "lead.label": "The lead",
+  "length.read": "{n} min read",
+  "length.watch": "{n} min to watch",
+  "length.listen": "{n} min to listen",
+  "episode.of": "Episode {n} of {m}",
+  "episode.part": "Part {n} printed {date}",
+  "when.today": "Out today",
+  "when.yesterday": "Yesterday",
+  "when.weekday": "{weekday}",
+  "when.date": "{date}",
+  "continue.on": "Continued on page {n}",
+  "continue.from": "Continued from page {n}",
+  "rundown.continued": "The rundown, continued",
+  "labels.body_cut.tail": "Printed {printed} of {total} min · continues in More",
+  "labels.body_cut.coda": "{source} · {printed} of {total} min · continues in More",
+  "labels.reading.also": "From More · {count}",
+  "pairing.creator": "Also from {creator}",
+  "pairing.kind_day": "Also out today",
+  "setby.favourites": "Set by: your favourites",
+  "setby.lean": "Set by: catch up or read",
+  "setby.time": "Set by: your sitting",
+  "setby.articles": "Set by: how much you want to read",
+  "end.line": "The end of the edition",
+  "end.statement": "{features}, {rundown} in the rundown.",
+  "end.statement.norundown": "{features}.",
+  "end.statement.rundown": "A rundown edition.",
+  "end.features": "{n} features",
+  "end.features.one": "{n} feature",
+  "numbers.head": "The numbers",
+  "numbers.longest": "Longest",
+  "numbers.shortest": "Shortest",
+  "numbers.in_all": "In all",
+  "sample": "sample",
+  "favourite.mark": "✦",
+  "picture.label": "{label}",
+  "picture.kind": "{kind}",
+  "paper.name": "The Daily Tea",
+  "extent.read": "min to read now",
+  "extent.watch": "min to watch later",
+  "extent.listen": "min to listen later",
+  "rundown.one": "{n} item",
+  "edition.items": "{n} items",
+  "edition.items.one": "{n} item",
+  "rundown.group.read": "To read",
+  "rundown.group.watch": "To watch",
+  "rundown.group.listen": "To listen",
+  "rundown.group.ahead": "Coming up",
+  "contents.index": "The rundown, {count} more items, page {page}",
+  "desk.line": "Desk {n} · {format}",
+  "desk.format.briefing": "Briefing",
+  "desk.format.agenda": "Agenda",
+  "desk.format.watch_grid": "Watch grid",
+  "desk.format.feature": "Feature",
+  "desk.format.digest": "Digest",
+  "desk.detail.briefs": "{n} stories · {minutes} min{in_more}",
+  "desk.detail.briefs.one": "{n} story · {minutes} min{in_more}",
+  "desk.detail.events": "{n} events",
+  "desk.detail.watch": "{n} to watch",
+  "desk.detail.items": "{n} items",
+  "desk.detail.features": "{n} stories · {minutes} min{in_more}",
+  "desk.detail.features.one": "{n} story · {minutes} min{in_more}",
+  "desk.count": "{n}",
+  "desk.empty.no_new_items": "Nothing new today.",
+  "desk.empty.no_room": "No room in the sitting today.",
+  "agenda.day": "{weekday} {day} {month}",
+  "agenda.no_date": "No date",
+  "air.rows": "Between {before} and {after} · one page of air",
+  "air.run": "A rest in {section}",
+  "air.section": "the long reads",
+  "desk.in_more": " · {n} in More",
+  "length.short": "{n} min",
+  "more.no_length": "",
+  "more.colophon": "Kept when the desks ran out of room · How this paper was made",
+  "more.grouped": "{source} · {count} titles",
+  "colophon.title": "How this paper was made",
+  "colophon.continued": "How this paper was made, continued",
+  "colophon.lead": "This paper was cut for the sitting you chose from the sources you keep. The editor chose what you can hold in your hand; the rest of the day was left out quietly, and the ledger says why.",
+  "colophon.imposition": "The whole paper on one sheet, a tile for each page in the ink it printed.",
+  "colophon.paper": "The paper in your hands",
+  "colophon.settings": "Your settings in force",
+  "colophon.why": "Why these stories",
+  "colophon.sources": "The sources in this edition",
+  "colophon.inks": "The inks",
+  "colophon.numbers": "The numbers",
+  "colophon.stat.pages": "pages in this frame",
+  "colophon.stat.minutes": "minutes to read what is printed",
+  "colophon.stat.pictures": "pictures on the pages, every one measured",
+  "colophon.stat.pictures.unmeasured": "pictures, {measured} of them measured",
+  "colophon.stat.more": "stories kept for More",
+  "colophon.stat.none": "—",
+  "colophon.chart.desks": "Pages by desk",
+  "colophon.inks.headline": "{page} took the {colour} of its own photograph; the rest of the paper kept the house ink.",
+  "colophon.inks.headline.none": "Every page looked for a colour in its own pictures and kept the house ink.",
+  "colophon.desks.headline": "{desk} takes the most pages; the rest of the paper is spread across the desks.",
+  "colophon.ink.house": "the house ink, on every page: no picture cleared the colour floor",
+  "colophon.accent.silent": "{n} pages looked and kept the house ink: their own pictures measured under the {floor} colour floor, the loudest at {best}.",
+  "colophon.colours": "Every page's colour",
+  "colophon.page.room.monument": "the breadth is a numeral and {ticks} ticks, one per newsroom",
+  "colophon.page.room.tier": "a {tier} night: the lead story's breadth is {lead_weight}",
+  "colophon.page.room.ground": "the ground is the topic's word, {word}",
+  "colophon.page.room.ground.photo": "a photograph is the ground, {contrast} to 1 under the text",
+  "colophon.page.room.ground.covered": "no clear band for the topic's word, so the page prints none",
+  "colophon.page.room.ground.no_picture": "no photograph tonight: the topic's word is the ground",
+  "colophon.accent.from_pictures": "the article's own pictures",
+  "colophon.accent.named_by_text": "named in the text",
+  "colophon.owners": "Who decided what",
+  "colophon.reading_time": "Printed reading time",
+  "colophon.reading.under_minute": "under a minute",
+  "colophon.pages_items": "Pages · items printed",
+  "colophon.desks_sources": "Desks · sources heard",
+  "colophon.sitting": "Sitting",
+  "colophon.reading": "Reading · articles",
+  "colophon.you_follow": "You follow",
+  "colophon.follow.none": "none",
+  "colophon.follow.one": "one series",
+  "colophon.follow.many": "{n} series",
+  "colophon.minutes_note": "Minutes are the words this paper prints, not the source's own estimate.",
+  "colophon.memory_note": "Memory only takes away. No story is ranked by what you clicked.",
+  "colophon.quiet": "Items neither on a front nor in More were left out quietly. The paper prints no count of them; their reasons are recorded here as rules.",
+  "colophon.back": "← Back to More · p. {n}",
+  "colophon.owner.facts": "measured and quoted the sources; chose nothing",
+  "colophon.owner.editor": "one ordered set, one reason for each choice",
+  "colophon.owner.art direction": "one move for this day's shape",
+  "colophon.owner.forms": "the shape each item can honestly take",
+  "colophon.owner.typeset": "every line, at the measure of its column",
+  "colophon.owner.flow": "the pages; the colophon follows More",
+  "colophon.owner.critic": "the findings, printed here, not hidden",
+  "colophon.reason_name.favourite": "FAVOURITE",
+  "colophon.reason_name.continuity": "CONTINUITY",
+  "colophon.reason_name.rarity": "RARITY",
+  "colophon.reason_name.freshness": "FRESHNESS",
+  "colophon.reason_name.fit": "FIT",
+  "colophon.reason_name.duplicate": "DUPLICATE",
+  "colophon.reason_name.more.to_more": "KEPT FOR MORE",
+  "colophon.reason_name.more.length_unstated": "LENGTH UNSTATED",
+  "colophon.reason_name.more.length_unprintable": "LENGTH UNPRINTABLE",
+  "colophon.reason_name.more.grouped_source": "GROUPED SOURCE",
+  "colophon.reason.favourite": "{n} stories · the editor followed what you marked.",
+  "colophon.reason.favourite.one": "one story · the editor followed what you marked.",
+  "colophon.reason.continuity": "{n} stories · they continue a series you follow.",
+  "colophon.reason.continuity.one": "one story · it continues a series you follow.",
+  "colophon.reason.rarity": "{n} stories · their sources publish rarely.",
+  "colophon.reason.rarity.one": "one story · its source publishes rarely.",
+  "colophon.reason.freshness": "{n} stories · they were new when the paper was cut.",
+  "colophon.reason.freshness.one": "one story · it was new when the paper was cut.",
+  "colophon.reason.fit": "{n} stories · they fit the sitting.",
+  "colophon.reason.fit.one": "one story · it fits the sitting.",
+  "colophon.reason.duplicate": "{n} stories · each printed once.",
+  "colophon.reason.duplicate.one": "one story · it printed once.",
+  "colophon.reason.more.to_more": "{n} stories · the editor kept them for More.",
+  "colophon.reason.more.to_more.one": "one story · the editor kept it for More.",
+  "colophon.reason.more.length_unstated": "{n} stories · their sources stated no length.",
+  "colophon.reason.more.length_unstated.one": "one story · its source stated no length.",
+  "colophon.reason.more.length_unprintable": "{n} stories · their stated length was too short to print.",
+  "colophon.reason.more.length_unprintable.one": "one story · its stated length was too short to print.",
+  "colophon.reason.more.grouped_source": "{n} stories · one keyed line stands for their source.",
+  "colophon.reason.more.grouped_source.one": "one story · one keyed line stands for its source.",
+  "colophon.reason_name.desk.stated": "READER'S DESK",
+  "colophon.reason_name.desk.hidden": "LEFT OUT BY YOU",
+  "colophon.reason.desk.hidden": "{n} stories · you left their section out of your paper.",
+  "colophon.reason.desk.hidden.one": "one story · you left its section out of your paper.",
+  "colophon.reason.desk.stated": "{n} stories · their desk was set in your paper's settings.",
+  "colophon.reason.desk.stated.one": "one story · its desk was set in your paper's settings.",
+  "suite.kicker.creator": "{n} from {creator}",
+  "suite.kicker.series": "{n} from {series}",
+  "suite.arrangement": "over",
+  "suite.room_share": "0.95",
+  "suite.poster": "on",
+  "suite.poster.min_aspect": "1.3",
+  "suite.poster.share": "0.52",
+  "suite.poster.crop_keep": "1",
+  "suite.poster.block": "suite-story-poster",
+  "suite.poster.plate": "suite-story-poster-plate",
+  "suite.poster.sub.block": "suite-story-poster-sub",
+  "suite.poster.sub.brief_lines": "3",
+  "suite.lead.share": "0.6",
+  "suite.sub.share": "0.2",
+  "suite.lead.share.phone": "1",
+  "suite.sub.share.phone": "0.5",
+  "suite.lead.block": "suite-story-lead",
+  "suite.sub.block": "suite-story-sub",
+  "suite.sub.brief_lines": "10",
+  "suite.sub.brief_lines.over": "4",
+  "suite.sub.brief_lines.phone": "2",
+  "suite.lead.brief_lines.phone": "5",
+  "listing.reach.partial": "yes",
+  "suite.sub.block.phone": "suite-story-sub-phone",
+  "credit.submitter_prefix": "src-",
+  "form.kicker.reading_featured": "News",
+  "credit.handle_shape": "^[a-z0-9]{1,12}[_-]{1,3}[a-z0-9]{0,12}$",
+  "contents.minutes": "{minutes} min to read",
+  "contents.order": "In reading order.",
+  "cover.lone_label": "Only story today",
+  "cover.also_today": "Also today",
+  "contents.weights": "How the day is weighted",
+  "room.heavy_day": "A busy day for {name}.",
+  "room.lead": "{name} opens the paper.",
+  "room.pooled": "{name} runs long today: a busy day.",
+  "score.variant.poster": "Picture cover",
+  "score.variant.plain_plate": "Plain plate",
+  "score.variant.quiet": "Quiet cover",
+  "score.variant.video_lead": "Screening still",
+  "score.variant.sections": "Sections",
+  "score.variant.briefing": "Briefing",
+  "score.variant.picture_lead": "Picture lead",
+  "score.variant.type_only": "Type alone",
+  "score.variant.rest": "Rest",
+  "score.variant.no_rest": "No rest",
+  "score.variant.quote": "Pull quote",
+  "score.variant.no_quote": "No pull quote",
+  "score.variant.accent": "Day accent",
+  "score.character.watching_led.yes": "Watching leads",
+  "score.character.watching_led.no": "Reading leads",
+  "score.character.picture_poor.yes": "Few pictures",
+  "score.character.picture_poor.no": "Pictures to spare",
+  "score.character.one_source.yes": "One source carries it",
+  "score.character.one_source.no": "Many sources carry it",
+  "score.character.lead_tone.unmeasured": "Tone not yet measured",
+  "form.commerce": "Deals",
+  "inside.elsewhere": "Elsewhere in the paper",
+  "watch.episode.one": "Ep {episode:02d}",
+  "watch.episode.range": "Ep {first:02d}–{last:02d}",
+  "watch.when": "{weekday} {day:02d} {month} · {hour:02d}:{minute:02d}",
+  "watch.meta.join": " · ",
+  "watch.nested": "+ Shorts: Ep {episode:02d}",
+  "more.batch": "{series} · Ep {first}–{last}",
+  "more.duplicate": "{title} ×{count}",
+  "more.monument.unit": "min",
+  "more.figure.words": "{items} from {sources} and {desks}, kept for the last cup.",
+  "more.row_number": "{n:02d}",
+  "more.coming": "Coming up",
+  "more.colophon.reason": "Kept when the desks ran out of room",
+  "more.thin.max_rows": "8",
+  "more.thin.lead_px": "12",
+  "more.row.lead_px": "6",
+  "more.tier.mid": "10",
+  "more.tier.large": "30",
+  "more.coming.gap_px": "10",
+  "more.colophon.gap_px": "12",
+  "more.thin.note_gap_px": "80",
+  "more.monument.words": "minutes kept for later",
+  "more.note.spilled_by_desk": "Kept when a desk ran out of room.",
+  "more.note.cut": "A story this paper began · continues in Reader.",
+  "more.note.capped_by_front": "Kept when the front ran out of room.",
+  "more.note.held_by_fitter": "Kept when the page ran out of room.",
+  "more.continuation.lead_max_px": "150",
+  "more.head.lead_px": "6",
+  "more.head.above_px": "24",
+  "cover.kicker": "Lead · {desk} · {page}",
+  "cover.name.quiet": "Cover · quiet",
+  "cover.name.briefing": "Cover · briefing",
+  "cover.name.sections": "Cover · sections",
+  "cover.name.video-lead": "Cover · video lead",
+  "cover.name.picture-lead": "Cover · picture lead",
+  "cover.name.type-only": "Cover · type only",
+  "cover.name.rundown": "Cover · rundown",
+  "watch.desk": "Watching · Anime · {shows} {show_word} · {episodes} {episode_word}",
+  "watch.desk.continued": "Watching · Anime · continued",
+  "watch.desk.show.one": "show",
+  "watch.desk.show.many": "shows",
+  "watch.desk.episode.one": "episode",
+  "watch.desk.episode.many": "episodes",
+  "continuation.head": "Also airing · {count} to watch",
+  "continuation.number": "{number:02d}",
+  "continuation.minutes": "{minutes} min",
+  "continuation.episode": "Ep {episode:02d}",
+  "sheet.kicker": "The proof sheet · {count} more to watch",
+  "sheet.tape.hours": "{hours} h {minutes} min of tape",
+  "sheet.tape.minutes": "{minutes} min of tape",
+  "sheet.edge": "{number}  {channel}  {time}",
+  "sheet.select": "SELECT",
+  "watch.credit.art": "Art: AniList covers and banners",
+  "credit.aggregator_sources": "hnrss,reddit",
+  "watch.running_head": "The Daily Tea · Watching · continued",
+  "colophon.reason.fitted.ellipsis": "{n} stories · a title was stopped with an ellipsis instead of fitting.",
+  "colophon.reason.fitted.ellipsis.one": "one story · a title was stopped with an ellipsis instead of fitting.",
+  "colophon.reason.stills.subject_cut": "{n} stories · a still's crop left out part of its subject.",
+  "colophon.reason.stills.subject_cut.one": "one story · a still's crop left out part of its subject.",
+  "colophon.reason.hidden.over_subject": "{n} stories · type covered part of the measured subject.",
+  "colophon.reason.hidden.over_subject.one": "one story · type covered part of the measured subject.",
+  "colophon.reason.legible.below_floor": "{n} stories · their type fell below the readable floor on the art under it.",
+  "colophon.reason.legible.below_floor.one": "one story · its type fell below the readable floor on the art under it.",
+  "colophon.reason_name.fitted.ellipsis": "TITLES CUT",
+  "colophon.reason_name.stills.subject_cut": "CROPPED STILLS",
+  "colophon.reason_name.hidden.over_subject": "TYPE OVER THE FIGURE",
+  "colophon.reason_name.legible.below_floor": "TYPE TOO FAINT",
+  "suite.sub.min_px": "168",
+  "suite.lead.min_px": "300",
+  "more.row.min_title_px": "170",
+  "more.row.title_max_lines": "4",
+  "flow.min_text_px": "150",
+  "pour.fill_floor": "0.25",
+  "desk.detail.boards": "{n} to make · {minutes} min{in_more}",
+  "coverage.ledger": "From {first} · Also {rest}{more}",
+  "coverage.ledger_alone": "Filed by {first}",
+  "coverage.ledger_more": " +{more}",
+  "coverage.names": "3",
+  "room.head": "{stories} · {reports}",
+  "room.stories": "{n} stories",
+  "room.stories.one": "1 story",
+  "room.reports": "{n} reports",
+  "room.reports.one": "1 report",
+  "room.kicker": "Lead · published {day}",
+  "room.reported": "reported by {n}",
+  "room.more": "+ {n} more",
+  "room.axis": "When published",
+  "room.ledger.head": "{n} more stories",
+  "room.ledger.head.one": "1 more story",
+  "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
+ },
+ "reason_text": {
+  "cover.lead_refused": {
+   "says": "The style's cover row does not admit desk {desk}, so story {item} does not lead the front.",
+   "control": "The desk is named in cover.lead_desks."
+  },
+  "cover.picture_absent_on_lead": {
+   "says": "The editor's lead {item} has no picture of its own, so the front is set in type.",
+   "control": "The lead carries an honest picture."
+  },
+  "cut.full": {
+   "says": "{n} minutes of reading print in full.",
+   "control": "Articles"
+  },
+  "cut.at_break": {
+   "says": "The article ends at a scored break after {printed} body minutes; the rest stays in Reader.",
+   "control": "Articles"
+  },
+  "article.cut": {
+   "says": "The paper prints the first {printed_min} of this story's {total_min} minutes; the rest continues in More.",
+   "control": "Articles"
+  },
+  "cut.lead_reassigned": {
+   "says": "The lead changed after the first cut, from {from} to {to}; the editor recut the affected articles once.",
+   "control": "Articles"
+  },
+  "room.medium_no_sitting": {
+   "says": "A medium article cannot be seated, so it stays a row in this edition.",
+   "control": "Articles"
+  },
+  "limit.cut.no_break": {
+   "says": "No scored break lies in this role's cut window, so no cut prints.",
+   "control": "Articles"
+  },
+  "limit.cut.length_untrusted": {
+   "says": "The stated length is an extraction artefact, so no body is priced.",
+   "control": "Articles"
+  },
+  "limit.cut.no_full_text": {
+   "says": "The source sent an excerpt, so the article stays a row.",
+   "control": "Articles"
+  },
+  "layout.cut.shortened": {
+   "says": "Fit moved the cut from break {from_break} to the earlier break {to_break}, from {from_words} to {to_words} body words in frame {frame_id}.",
+   "control": "Articles"
+  },
+  "layout.page_cap": {
+   "says": "A desk prints its stories on {cap} pages at most, so this story ends at break {to_break} instead of {from_break} and continues in More.",
+   "control": "Articles"
+  },
+  "page_end.coda_refused": {
+   "says": "The page's foot leaves {room_px} px and the coda needs {need_px} px more, so {item} closes on its end mark alone.",
+   "control": "Design"
+  },
+  "layout.cut.no_fit": {
+   "says": "No earlier legal break fits in frame {frame_id}, so this article stays a row.",
+   "control": "Articles"
+  },
+  "cut.at_non_break": {
+   "says": "The printed body ends at a block the facts did not score as a break.",
+   "control": "Articles"
+  },
+  "cut.two_authors": {
+   "says": "The frame end disagrees with the editor cut, or a body block was lost, repeated or printed out of order.",
+   "control": "Articles"
+  },
+  "cut.label_mismatch": {
+   "says": "The label minutes disagree with the body atoms this frame printed.",
+   "control": "Articles"
+  },
+  "cut.teaser": {
+   "says": "This cut prints fewer words than the edited window allows, or ends after one paragraph.",
+   "control": "Articles"
+  },
+  "cut.no_record": {
+   "says": "The frame printed a cut body without a PrintedBody record.",
+   "control": "Articles"
+  },
+  "limit.preset.preview": {
+   "says": "A current edition cannot use the retired preview setting.",
+   "control": "Articles"
+  },
+  "duplicate": {
+   "says": "{count} of these stories suited another desk too. The paper prints each once.",
+   "control": "Desks"
+  },
+  "favourite": {
+   "says": "You marked {who} as a favourite.",
+   "control": "Favourites"
+  },
+  "continuity": {
+   "says": "The next part of {series}, which you follow. The paper printed part {prev} on {prev_date}.",
+   "control": "Favourites"
+  },
+  "rarity": {
+   "says": "{who} publishes about {every}. This is new.",
+   "control": "Lean"
+  },
+  "freshness": {
+   "says": "Published {when}.",
+   "control": "Lean"
+  },
+  "fit": {
+   "says": "It takes {minutes} minutes, and this sitting has room.",
+   "control": "Time"
+  },
+  "preview": {
+   "says": "{minutes} minutes of unbroken text. This sitting prints the opening.",
+   "control": "Articles"
+  },
+  "art.long_read": {
+   "says": "This feature sets {words} words. Its own {pictures} pictures and {pull_words} words of its own quotation pace the read.",
+   "control": "Design"
+  },
+  "art.long_read_refused": {
+   "says": "This feature sets {words} words; a long read needs {need_words}. It prints as the source set it.",
+   "control": "Design"
+  },
+  "art.commerce": {
+   "says": "Commerce never takes a bold move. The page keeps its own shape.",
+   "control": "Design"
+  },
+  "art.long_read_unprinted": {
+   "says": "This feature prints as a row: its desk gives it no page to pace from inside.",
+   "control": "Design"
+  },
+  "more.length_unstated": {
+   "says": "{source} stated no length, so this row prints no minutes.",
+   "control": "Sources"
+  },
+  "more.grouped_source": {
+   "says": "{source} printed as one keyed line for {count} titles; the paper does not list them all.",
+   "control": "More"
+  },
+  "more.curated_out": {
+   "says": "{source} did not reach a printed page; the editor kept the sitting to what fits.",
+   "control": "More"
+  },
+  "more.to_more": {
+   "says": "{source} reached More because {why}.",
+   "control": "More"
+  },
+  "more.length_unprintable": {
+   "says": "{source} stated a length below a printed minute, so this row shows no number.",
+   "control": "Time"
+  },
+  "score.demoted": {
+   "says": "A louder page follows the cover, so the page after the cover speaks more quietly.",
+   "control": "Design"
+  },
+  "score.variety": {
+   "says": "Yesterday's issue opened the other way, and today's facts support both.",
+   "control": "Design"
+  },
+  "score.character": {
+   "says": "Today's issue has a character of its own, drawn from what it holds.",
+   "control": "Design"
+  },
+  "score.character_unmeasured": {
+   "says": "The lead's tone is not measured yet, so this issue states only what it knows.",
+   "control": "Design"
+  },
+  "score.pinned": {
+   "says": "You asked for this form, and today's paper prints it.",
+   "control": "Design"
+  },
+  "score.pin_refused": {
+   "says": "You asked for this form, but today's facts do not support it, so the paper chose another.",
+   "control": "Design"
+  },
+  "score.fit_fallback": {
+   "says": "The chosen form did not fit the page, so the paper printed the form that does.",
+   "control": "Design"
+  },
+  "score.print_safe": {
+   "says": "This page keeps every word and picture inside its frame.",
+   "control": "Design"
+  },
+  "facts.entry_value_unreadable": {
+   "says": "The next entry {entry_id} states no readable {field}, so the row keeps the facts it can.",
+   "control": "The source states a readable value."
+  },
+  "route.selected": {
+   "says": "The style's order chose form {form} for this shape.",
+   "control": "Design"
+  },
+  "route.rung": {
+   "says": "This band holds {n} {count_from}, so form {form} was chosen.",
+   "control": "Design"
+  },
+  "route.desk": {
+   "says": "This desk's own seed is form {form} at rung {rung} for {entries} entries; the paper prints the desk that holds the most items.",
+   "control": "Design"
+  },
+  "route.band_full": {
+   "says": "This band holds {n} entries at its stated floor.",
+   "control": "Design"
+  },
+  "route.band_index": {
+   "says": "This band is number {index} in the source's order.",
+   "control": "Design"
+  },
+  "route.frame_body": {
+   "says": "This frame prints the body decided for {frame_id}.",
+   "control": "Design"
+  },
+  "route.fallback": {
+   "says": "No route stated by the style matched, so the paper used Story.",
+   "control": "Design"
+  },
+  "route.zone_default": {
+   "says": "The owner's timezone was unavailable, so the paper used {zone}.",
+   "control": "Reader"
+  },
+  "art.form_plane": {
+   "says": "This form sets its layers in {order}, crosses the {role} of {entry_id} at {element}, gives art {art_area_pct} of the frame and varies {bands} bands as {rhythm}.",
+   "control": "Design"
+  },
+  "art.form_fill": {
+   "says": "This form fills its art from {source}, and the source {has_art} art.",
+   "control": "Design"
+  },
+  "art.form_scale": {
+   "says": "This form gives {element} the one monumental {role} across {entries} entries; its title states {chars} characters.",
+   "control": "Design"
+  },
+  "art.form_palette": {
+   "says": "This form takes its colour from {key} at a {contrast_floor}:1 floor and {spread} spread.",
+   "control": "Design"
+  },
+  "art.form_kicker": {
+   "says": "This form prints the kicker {code} that its {predicate} rule chose at {value}, from episode {episode}.",
+   "control": "Design"
+  },
+  "art.no_art": {
+   "says": "The source stated no art, so this form draws no frame for it.",
+   "control": "Design"
+  },
+  "numeral.contrast_low": {
+   "says": "This numeral's art fill measures {ratio}:1 on the plane, under the {floor}:1 floor, so it prints {ink} from {ink_source} with its stated edge.",
+   "control": "Design"
+  },
+  "art.fill_fallback": {
+   "says": "The source stated no picture, so this form uses its {tone} fallback.",
+   "control": "Design"
+  },
+  "art.one_authority": {
+   "says": "The style token {id} tried to decide {field}; only the editor chooses an element or a kicker.",
+   "control": "Design"
+  },
+  "art.second_monumental": {
+   "says": "The plan marked {count} monumental elements; a form allows one.",
+   "control": "Design"
+  },
+  "shape.chosen": {
+   "says": "One show states {fact} = {value}: it takes the {composition} plate, and the other hangs smaller.",
+   "control": "Both shows hang as equals."
+  },
+  "shape.equal": {
+   "says": "{bands} shows, and {fact} separates none of them ({separating} of them state it): the pair prints as equals in {composition}.",
+   "control": "The fact that separates them chooses the shape."
+  },
+  "form.recipe_page": {
+   "says": "A {shape} story owns its page in form {form}.",
+   "control": "Design"
+  },
+  "batch.outside_window": {
+   "says": "Episode {item} aired outside the edition's seven-day window, so it stays out of the release band.",
+   "control": "Dates"
+  },
+  "batch.franchise_subline": {
+   "says": "Series {series_id}, episode {episode}, is a stated child of this franchise and prints as its sub-line.",
+   "control": "Design"
+  },
+  "crop.gave_back": {
+   "says": "The {shape} picture kept its whole frame in form {form}.",
+   "control": "Design"
+  },
+  "form.next_best_shape_after_photo": {
+   "says": "Form {form} kept the next-best shape because the picture's crop could not be trusted.",
+   "control": "Design"
+  },
+  "art.second_crossing": {
+   "says": "The plan marked {count} plane crossings; a form allows one.",
+   "control": "Design"
+  },
+  "form_monumental": {
+   "says": "Route {route} marked {count} monumental elements; a form prints one.",
+   "control": "One monumental element is marked."
+  },
+  "form_crossing": {
+   "says": "Route {route} marked {count} plane crossings; a form crosses once at most.",
+   "control": "One crossing or none is marked."
+  },
+  "form_fill": {
+   "says": "Route {route} states {count} fill sources or fallbacks; a form states one.",
+   "control": "A fill source or a stated fallback is marked."
+  },
+  "form_kicker": {
+   "says": "Route {route} prints {count} kickers; a form prints one.",
+   "control": "A kicker is marked."
+  },
+  "cover_chosen": {
+   "says": "The cover states layout {name} and lead {lead}; both must be stated.",
+   "control": "A layout and a lead, or a rundown with neither, are stated."
+  },
+  "cover_lead": {
+   "says": "Lead {lead} holds {share} of the next block's area, short of the cover's one entry.",
+   "control": "One lead block owns the cover."
+  },
+  "cover_unrepeat": {
+   "says": "Item {item} prints its cover still again on page {page}.",
+   "control": "The cover still is not printed inside."
+  },
+  "critic.sequence": {
+   "says": "Across {pages} spreads the judge counts {peaks} peaks, {repeats} repeats and flatness {flatness} in {loudness}.",
+   "control": "The series has at most two peaks and no flat repeat."
+  },
+  "critic.score_binding": {
+   "says": "The paper's ledger binds identity {binding} with {peaks} peaks and {repeats} repeats.",
+   "control": "The record names another paper."
+  },
+  "critic.score_binding_mismatch": {
+   "says": "The flatplan was refused: {defects} disagreed with the printed paper at {peaks} peaks.",
+   "control": "The record agreed with the paper."
+  },
+  "layout.score_inactive": {
+   "says": "This style declares no flatplan, so {desks} desks print with no score.",
+   "control": "The style declared a score."
+  },
+  "layout.score_order": {
+   "says": "The reader's {order} stand in that order; the score prints them once each.",
+   "control": "A section was moved or printed twice."
+  },
+  "layout.score_turn": {
+   "says": "Turn {turn} opens {desk} as a {kind} gesture.",
+   "control": "The desk printed with no turn."
+  },
+  "layout.score_loudness": {
+   "says": "The predicted contour reads {desks} desk blocks, {peaks} peaks against a {budget}-peak budget from the day's minutes, and cost {cost}.",
+   "control": "No predicted contour was stated."
+  },
+  "layout.score_loudness_unmeasured": {
+   "says": "Some pictures in {desks} blocks state no visual weight, so type alone supplies their loudness.",
+   "control": "Every picture was measured."
+  },
+  "art.score_hue": {
+   "says": "The art director's day hue is {hue}; the score only says where it may print.",
+   "control": "No hue was solved."
+  },
+  "art.score_hue_refused": {
+   "says": "The day's hue was refused because {why}; the house accent stands.",
+   "control": "A hue was solved."
+  },
+  "editor.lead_refused": {
+   "says": "The editor kept this {form} item as a row instead of giving it the lead.",
+   "control": "The reader asks to feature this source."
+  },
+  "eligibility.not_aired": {
+   "says": "This card is not an aired episode, so the paper keeps it out of features and hero slots.",
+   "control": "The card states an aired episode."
+  },
+  "editor.hero_picture_refused": {
+   "says": "The story runs, but its art is {refusal}, so the paper keeps that picture off the cover and the hero slots.",
+   "control": "The editor accepts the picture."
+  },
+  "editor.lead_eligible": {
+   "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes; art affordance {art_capacity} makes its alcove score {score}.",
+   "control": "The item fails the rule."
+  },
+  "editor.lead_shortlist": {
+   "says": "The eligible leads were cut at median weight {median}; {omitted} fell below it.",
+   "control": "Every eligible lead was judged."
+  },
+  "layout.cover_admissible": {
+   "says": "Layout {name} from the {family} family matched the day's {match} rule.",
+   "control": "The layout cannot draw this day."
+  },
+  "layout.judge_comparison": {
+   "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
+   "control": "The runner-up won or the key tied."
+  },
+  "layout.candidate_budget": {
+   "says": "Axis {axis} tried {tried} of its admissible choices up to a bound of {bound}; {omitted} were left uncomposed.",
+   "control": "Every admissible choice was composed."
+  },
+  "layout.no_alternative": {
+   "says": "This day declared {axes} judge axes and no admissible alternative.",
+   "control": "An alternative was available."
+  },
+  "critic.check_failed": {
+   "says": "Axis {axis} failed check {check}; the plan stated {observed}.",
+   "control": "The check passed on the composed plan."
+  },
+  "active_space": {
+   "says": "The measured active space on {page} is {share}.",
+   "control": "Candidate check: no style row gates it."
+  },
+  "balance": {
+   "says": "The measured balance on {page} is {share}.",
+   "control": "Candidate check: reported, not gated."
+  },
+  "type_on_art": {
+   "says": "The measured type-on-art share on {page} is {share}.",
+   "control": "Candidate check: no style row gates it."
+  },
+  "fit.picture_upscale": {
+   "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
+   "control": "Design"
+  },
+  "fit.picture_upscale_unstated": {
+   "says": "This sharp picture scales to {factor}× and states no bounded-upscale reason.",
+   "control": "Design"
+  },
+  "picture.upscaled_bounded": {
+   "says": "This sharp picture is drawn at {factor}×, inside the 1.25× upscale bound.",
+   "control": "Design"
+  },
+  "picture.atmosphere": {
+   "says": "This atmosphere layer shares its source at {sigma_px} px of blur, so it is not a sharp appearance.",
+   "control": "Design"
+  },
+  "composition.unaffordable": {
+   "says": "The box is {w_px}×{h_px}, under this form's {floor_w}×{floor_h} px picture floor.",
+   "control": "Design"
+  },
+  "night.no_usable_hue": {
+   "says": "No quantised colour clears the hue floor, so this form uses house navy.",
+   "control": "Design"
+  },
+  "fit.picture_ground_untreated": {
+   "says": "This ground picture claims {factor}× its {native_px} pixels without a named treatment; the limit is {limit}×.",
+   "control": "Design"
+  },
+  "route.candidate": {
+   "says": "The style offers {route_id} for {shape} on {desk_id} at preference {preference}; the judge reads every candidate.",
+   "control": "A different candidate wins."
+  },
+  "route.preference": {
+   "says": "Style prefers {route_id} at {preference}",
+   "control": "style"
+  },
+  "main.no_legal_cut": {
+   "says": "No article this desk may open with holds {min_words} words of clean prose, so the desk prints its stories as briefs.",
+   "control": "Briefing"
+  },
+  "route.closing": {
+   "says": "Closing page owned by {route_id}",
+   "control": "style"
+  },
+  "ghost.moved": {
+   "says": "The page's furniture stands {observed} where the paper's own hand puts it at {expected}.",
+   "control": "The running head and the folio stand in one place on every page (art-direction §1)."
+  },
+  "ghost.face_changed": {
+   "says": "{piece} is set in {observed} here and in {expected} on the paper's other pages.",
+   "control": "faces.roles.house.furniture sets the paper's own marks (art-direction §1)."
+  },
+  "ghost.absent": {
+   "says": "{count} page(s) print no running head, so the reader has to remember which movement they are in.",
+   "control": "Each movement opens on its flag and prints a thin running head after (art-direction §4)."
+  },
+  "ghost.hand_changed": {
+   "says": "The paper's own marks print in {observed}; the house hand's furniture face is {expected}.",
+   "control": "faces.roles.house.furniture is the paper's own hand (art-direction §1, §8)."
+  },
+  "lineage.untraceable": {
+   "says": "The page prints {colour} in {field}, a colour that traces to no picture on the page and no house token.",
+   "control": "Every colour traces to a picture's palette or a section or house token (art-direction §2)."
+  },
+  "lineage.unmeasured": {
+   "says": "{pages} page(s) state a palette this judge cannot trace, because their pictures carry no measured palette.",
+   "control": "A picture states its palette at ingest (contracts/picture_facts.py)."
+  },
+  "legible.below_floor": {
+   "says": "{role} reaches {ratio}:1 on the ground under it; the floor is {floor}:1 at {size_px} px.",
+   "control": "Body type clears 4.5:1 and display type 3:1 on the measured ground (art-direction §2, §8)."
+  },
+  "legible.unmeasured": {
+   "says": "{runs} run(s) on art sit on a picture with no measured cells, so this judge could not read them.",
+   "control": "The picture states its quiet cells at ingest (contracts/picture_facts.py)."
+  },
+  "ma.unplanned": {
+   "says": "One empty region takes {share} of the page and no shape declared it as air.",
+   "control": "Air is designed or it is waste (art-direction §6, design §13)."
+  },
+  "numeral.over_ration": {
+   "says": "{count} numerals print on one spread, where the paper sets at most {allowed}.",
+   "control": "The numeral is the paper's signature, one a spread (art-direction §3)."
+  },
+  "numeral.unstated": {
+   "says": "A numeral prints with no fact it counts.",
+   "control": "Each numeral states the number it counts (art-direction §3)."
+  },
+  "native.over_ration": {
+   "says": "{count} native titles print on one page, where the paper sets at most {allowed}.",
+   "control": "One native title per page is a signature, like the numeral (art-direction §8)."
+  },
+  "dominant.split": {
+   "says": "The page's two largest pieces stand at {largest} and {next_largest} px², so no piece is the entry point.",
+   "control": "One dominant per spread, at {wanted} times the next piece (art-direction §6)."
+  },
+  "fitted.ellipsis": {
+   "says": "A title is stopped with an ellipsis instead of fitting its cell.",
+   "control": "A title fits by size, by wrapping or by the cell's weight, and never ends in an ellipsis (art-direction §8)."
+  },
+  "hidden.over_subject": {
+   "says": "{role} covers {share} of the measured subject, which the page does not draw in front.",
+   "control": "Nothing hides the subject (art-direction §5, §8)."
+  },
+  "stills.subject_cut": {
+   "says": "The crop leaves out {cut} of the measured subject.",
+   "control": "A still shows its subject whole, unless the box is wider than the art (art-direction §5)."
+  },
+  "movements.stock_breaks": {
+   "says": "A page of the {flag} movement prints on {observed}, where the movement's ground is {expected}.",
+   "control": "A dark-stock run is one movement and does not interleave with paper pages (art-direction §4)."
+  },
+  "movements.interrupted": {
+   "says": "Another movement's page stands inside the {flag} movement.",
+   "control": "A dark-stock run is one movement (art-direction §4)."
+  },
+  "desk.listing": {
+   "says": "The next {days} days hold {printed} of the {claimed} dates this desk states, each under its own day.",
+   "control": "The format lists the days its listing_days reaches."
+  },
+  "anime.native_absent": {
+   "says": "The source states no title in the show's own script for {cell}, so the poster's spine is not set.",
+   "control": "A stored version that predates the field is re-fetched, and the spine prints the show's own words (scripts/refetch_predating.py)."
+  },
+  "fact.absent": {
+   "says": "{versions} stored version(s) of {source} predate the field {field} (before {version_predates}), so the paper states no {field} for them.",
+   "control": "The rows in facts/predates.json decide which fields a night re-fetches, and the export states what is still absent in export-status.json."
+  },
+  "art": {
+   "says": "Its picture is cut from its ground at {px} px, so the page can print the figure.",
+   "control": "Art"
+  },
+  "picture.on_paper": {
+   "says": "The picture prints as {treatment}: its measured matte holds the figure.",
+   "control": "Art"
+  },
+  "editor.repeat_history": {
+   "says": "A story the paper featured before prints again, because today's fresh material ran out.",
+   "control": "Editor"
+  },
+  "more.figure_narrow": {
+   "says": "The row keeps its words: a figure beside it would leave {title_px} px, under the {floor_px} px a title needs.",
+   "control": "Design"
+  },
+  "flow.child_at_floor": {
+   "says": "A row's fitted label gave back {given_px} px so its words keep {floor_px} px to read in.",
+   "control": "Design"
+  },
+  "layout.page_filled": {
+   "says": "The page closed on {slack_px} px of air, so it prints {rows} of the rundown's own rows.",
+   "control": "Design"
+  },
+  "layout.page_shared": {
+   "says": "The page stood {slack_px} px empty, so {section} continues on it instead of opening a fresh sheet.",
+   "control": "Design"
+  },
+  "layout.fill_needs_a_page": {
+   "says": "A {group} that would open a page does not print: it fills a page, it never makes one.",
+   "control": "Design"
+  },
+  "board.band": {
+   "says": "Band {band}: {cells} pictures at {h_px} px, against a {target_px} px rhythm.",
+   "control": "Layout"
+  },
+  "board.cell": {
+   "says": "{item} prints at {w_px} × {h_px} px in band {band}, its words {block_px} px under it.",
+   "control": "Layout"
+  },
+  "board.lead": {
+   "says": "{item} opens the board at {w_px} × {h_px} px: the page's first band.",
+   "control": "Layout"
+  },
+  "board.air": {
+   "says": "The board ends {px} px above its foot ({share} of the page): no band fills the measure.",
+   "control": "Layout"
+  },
+  "board.unplaced": {
+   "says": "{item} does not print on the board: {why}.",
+   "control": "Layout"
+  },
+  "board.page_full": {
+   "says": "The board's page is full at {bottom_px} px: {item} and its shelf continue.",
+   "control": "Layout"
+  },
+  "board.no_box": {
+   "says": "The board stands in no measured box ({w_px} × {h_px} px), so it cannot price its air.",
+   "control": "Layout"
+  },
+  "signal.breadth": {
+   "says": "{outlets} newsrooms filed this: {term} of {cap} on the breadth row.",
+   "control": "Editor"
+  },
+  "topic.look": {
+   "says": "This page prints in the {look} room: the topic you follow chose it.",
+   "control": "Layout"
+  },
+  "topic.look_house": {
+   "says": "No room is stated for {topic}: this page prints in the house Look.",
+   "control": "Layout"
+  }
+ },
+ "options": [
+  {
+   "option_id": "look",
+   "values": [
+    "paper",
+    "daylight",
+    "quiet",
+    "vivid",
+    "cover",
+    "grid",
+    "showroom"
+   ],
+   "default": "paper",
+   "sentence": "The look the paper is printed in; it changes the whole palette and the cover it opens on."
+  }
+ ]
+}

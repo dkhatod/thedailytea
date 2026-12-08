@@ -18,14 +18,64 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database, event_loop_factory
 from app.main import create_app
 from app.plugins.host import LoadedPlugin, PluginHost
 from tests.connect_support import stack as stack
+from tests.db_server import (
+    drop_database,
+    provision_worker_database,
+    worker_url,
+)
 from tests.feeds import REPO_ROOT, FakeWeb, purge
 from tests.support import app_settings, sweep_users
+
+# --- Each xdist worker owns its database --------------------------------------
+
+#: The database this worker created for itself: `(server, name)`, or None.
+_worker_database: tuple[URL, str] | None = None
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Under xdist, point every worker at a database of its own.
+
+    They all start on `TEST_DATABASE_URL`, so without this one worker's writes
+    land in another's rows: a wildcard `DELETE FROM users`, two whole-table
+    `UPDATE profiles` deadlocking, and `work_tick` claiming another worker's
+    queued job. `db_server.provision_worker_database` names each failure and why
+    a private database is the fix. Serial semantics are what it restores: a
+    file's tests still run in order and see each other's leftovers, and nothing
+    crosses a process.
+    """
+    global _worker_database
+
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if not worker or _worker_database is not None:
+        return
+    _worker_database = provision_worker_database(
+        worker,
+        lambda reason: config.issue_config_time_warning(
+            UserWarning(
+                f"{worker} shares the test database instead of owning one: {reason}."
+                " Parallel database tests can bleed."
+            ),
+            stacklevel=2,
+        ),
+    )
+    if _worker_database is not None:
+        os.environ["TEST_DATABASE_URL"] = worker_url(*_worker_database)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Drop the database `pytest_configure` created for this worker."""
+    global _worker_database
+    if _worker_database is not None:
+        drop_database(*_worker_database)
+        _worker_database = None
+
 
 if sys.platform == "win32":
 

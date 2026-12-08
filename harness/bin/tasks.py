@@ -53,14 +53,19 @@ updated: ""
 - **Rewritten ask:** (the request restated to ask for exactly the above)
 
 ## Budget
-- max_attempts: 3
-- max_duration: 4h
-- max_tool_calls: 50
+- The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.
 
 ## Exception policy
 - on_verification_failure: retry_once_then_block
 - on_seam_warning: recall_rules_then_continue
-- on_budget_exhausted: block_with_incomplete_list
+
+## Evidence plan
+<!-- For non-trivial work, use evidence-discipline before implementation.
+     Keep this proportional; for a mechanical task, say why it does not apply. -->
+
+- **Consumer and outcome:** What must receive or use the result?
+- **Plausible failure:** What could look correct here but fail at the boundary?
+- **Falsifier:** What independent check would catch it, and what valid case must pass?
 
 ## Plan
 1.
@@ -189,8 +194,16 @@ def task_files() -> list[Path]:
 # and rewriting them would invalidate every memory capture that references them.
 TASK_ID_RE = re.compile(r"TASK-(?:[A-Z]{1,3})?\d{4}")
 
+# Matches an id at the start of a task file name, before its optional slug.
+NAMED_TASK_ID_RE = re.compile(r"(TASK-(?:[A-Z]{1,3})?\d{4})(?:-|$)")
+
 
 AUTHOR_RE = re.compile(r"TASK-([A-Z]{1,3})\d{4}")
+
+
+def _id_in_name(name: str) -> str | None:
+    m = NAMED_TASK_ID_RE.match(name)
+    return m.group(1) if m else None
 
 
 def author_prefix() -> str:
@@ -209,34 +222,69 @@ def author_prefix() -> str:
     return (tokens[0][0] + (tokens[-1][0] if len(tokens) > 1 else "")).upper()
 
 
+def used_task_ids() -> set[str]:
+    """Every task id visible from here: this checkout, all worktrees, all branches.
+
+    Untracked files in other worktrees count, and task files committed to a local
+    branch count even when no worktree has that branch checked out. Git failures
+    and missing worktrees contribute nothing rather than breaking `task new`.
+
+    ponytail: this is a snapshot at the moment `task new` runs. Two worktrees
+    minting an id in the same second can still race; closing that window needs a
+    lock server, which the workflow deliberately does not have.
+    """
+
+    def git_lines(*args: str) -> list[str]:
+        try:
+            out = subprocess.check_output(
+                ["git", *args], cwd=env.ROOT, text=True, stderr=subprocess.DEVNULL
+            )
+            return out.splitlines()
+        except (OSError, subprocess.CalledProcessError):
+            return []
+
+    paths = list(task_files())
+    for line in git_lines("worktree", "list", "--porcelain"):
+        if line.startswith("worktree "):
+            root = Path(line.removeprefix("worktree "))
+            for d in ("active", "done"):
+                paths.extend((root / "harness" / "tasks" / d).glob("TASK-*.md"))
+    found: set[str] = set()
+    for f in paths:
+        if tid := _id_in_name(f.stem):
+            found.add(tid)
+    # `git ls-tree` reads ONE tree-ish; further refs would be taken as paths.
+    for ref in git_lines("for-each-ref", "--format=%(refname)", "refs/heads"):
+        for line in git_lines("ls-tree", "-r", "--name-only", ref, "--", "harness/tasks"):
+            if tid := _id_in_name(Path(line).name):
+                found.add(tid)
+    return found
+
+
 def legacy_ids() -> set[str]:
-    """TASK-NNNN ids already present (no author prefix).
+    """TASK-NNNN ids already in use (no author prefix).
 
     `task new` reuses this space when the author has no prefix to give, and
     `next_task_id` keeps counting above it so a retired number is not reused.
     """
-    found = set()
-    for f in task_files():
-        m = re.match(r"(TASK-\d{4})(?:-|$)", f.stem)
-        if m:
-            found.add(m.group(1))
-    return found
+    return {tid for tid in used_task_ids() if resolve_prefix(tid) is None}
 
 
 def next_task_id(prefix: str | None = None) -> str:
     """Next free id for this author, e.g. TASK-DK0007.
 
-    The counter is per-prefix, so two authors branching from the same HEAD
-    cannot collide -- the original bug. Legacy TASK-NNNN ids are counted
-    separately and never shadowed.
+    The counter is per-prefix, and the candidates come from every id in use in
+    this checkout, any worktree, or any local branch. Legacy TASK-NNNN ids stay
+    in their own space and are never shadowed.
     """
     if prefix is None:
         prefix = author_prefix()
     if prefix:
+        used = used_task_ids()
         # Count only ids that carry this exact prefix. 'TASK-DK0007-x' and
         # 'TASK-DK0007' both match; 'TASK-DKX0007' does not.
         pat = re.compile(rf"TASK-{re.escape(prefix)}(\d+)(?:-.*)?$")
-        nums = [int(m.group(1)) for f in task_files() if (m := pat.match(f.stem))]
+        nums = [int(m.group(1)) for tid in used if (m := pat.match(tid))]
         return f"TASK-{prefix}{max(nums or [0]) + 1:04d}"
     # No usable identity. The caller (cmd_task new) refuses this path; it is
     # kept behaviourally identical to the old global counter for callers that
@@ -321,6 +369,19 @@ def record_recall(f: Path, domain: str, ids: list[str]) -> bool:
     return True
 
 
+def _resolve_base(value: str | None) -> str:
+    """A full commit sha for an explicit base, or the checkout HEAD when none was given."""
+    if not value:
+        return head_sha()
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{value}^{{commit}}"],
+        cwd=env.ROOT,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def cmd_task(a) -> int:
     if a.task_cmd == "new":
         tpl_path = env.paths("tasks") / "TEMPLATE.md"
@@ -344,7 +405,7 @@ def cmd_task(a) -> int:
                 f"[error] task id must match TASK-NNNN or TASK-XXNNNN, got {tid}", file=sys.stderr
             )
             return 2
-        if find_task(tid):
+        if find_task(tid) or tid in used_task_ids():
             print(f"[error] {tid} already exists", file=sys.stderr)
             return 1
         slug = words.slug(a.title or "task", 4, "")
@@ -358,7 +419,10 @@ def cmd_task(a) -> int:
             .replace('created: ""', f'created: "{today}"')
             .replace('updated: ""', f'updated: "{today}"')
         )
-        sha = head_sha()
+        sha = _resolve_base(getattr(a, "base", None))
+        if getattr(a, "base", None) and not sha:
+            print(f"[error] --base {a.base!r} is not a commit in this repository", file=sys.stderr)
+            return 2
         if sha:
             if 'base: ""' in text:
                 text = text.replace('base: ""', f'base: "{sha}"')

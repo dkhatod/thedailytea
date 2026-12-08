@@ -1,6 +1,6 @@
 # ADR-0061: A refused request is not an unreachable host
 
-- **Status:** proposed; "a lost filter prints what it could not prove" is
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed; "a lost filter prints what it could not prove" is
   superseded by ADR-0070 (a lost proof refuses the post and is counted)
 - **Date:** 2026-11-08
 - **Deciders:** Dhruv Khatod

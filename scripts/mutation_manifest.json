@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "note": "Mutants drawn from defects that actually happened (2026-11-11/12). Each entry is a real bug the suite must still catch. `held_by` means another writer holds the file tonight: the mutant is listed and skipped, and the report says so.",
+  "mutants": [
+    {
+      "id": "M11-audit-bodyrows-drops-item",
+      "defect": "the audit's bodyRows dropped the region item, the fourth reader to key a per-body index as if it were per-page",
+      "file": "frontend/scripts/reader-gap-plan.mjs",
+      "find": "rows.push({ ...row, region, item: regionItem(page, region, lead) });",
+      "replace": "rows.push({ ...row, region, item: itemOf(page, lead) });",
+      "tests": [
+        "scripts/reader-gap-harness.test.mjs"
+      ],
+      "held_by": "frontend/scripts/** (7428d718)"
+    }
+  ]
+}

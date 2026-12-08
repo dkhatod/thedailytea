@@ -21,7 +21,7 @@ from app.core.auth.service import AuthenticatedUser
 from app.core.papers import LAYOUT_PRESETS
 from app.schemas.layouts import LayoutIn, LayoutOut
 from app.services.layout_resolved import resolved_presets
-from app.services.layouts import get_layout, set_layout
+from app.services.layout_store import get_layout, set_layout
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
 

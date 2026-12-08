@@ -62,23 +62,62 @@ runs this instance." Opening Connect to everyone needs Spotify's **extended
 quota** approval, which you apply for in the dashboard. Approval is Spotify's
 decision and can take time or be refused.
 
-## 3. Put the settings in `.env`
+## 3. Store the app's credentials (once)
 
-`.env` is gitignored. **Never commit real credentials.**
+The app's credentials are a **secret**, so they live encrypted in the database
+(ADR-0128), written from inside the app — no `.env`, no file on the host.
+
+1. Make the account that will manage the instance an **admin**, once, from inside
+   the deployment:
+
+   ```bash
+   uv run python -m app.ops admin grant <username>
+   # docker compose exec api python -m app.ops admin grant <username>
+   ```
+
+   That account signs in again. (The role is not self-grantable over HTTP, and
+   the last enabled admin cannot be demoted.)
+
+2. That admin opens **My Sources → Add a source → Spotify** and sees
+   **"Set up Spotify for this instance"** on the card: client id, client secret,
+   and the address readers reach the site on. Save. The card then reads
+   "Connect Spotify" for everyone on the instance.
+
+   The form shows the exact redirect URI to register on the Spotify app, and
+   refuses an address that is not an origin. The secret is posted once, stored
+   with `SECRETS_KEY`, and never returned — the card afterwards shows a masked
+   client id and where the row came from.
+
+**Headless alternative**, for a deployment with no browser or no admin yet:
 
 ```bash
-# Optional. With all three set, Connect Spotify is offered; unset, it is not.
+uv run python -m app.ops spotify-app set     # asks for the secret, never echoes it
+uv run python -m app.ops spotify-app show    # what is in force; never the secret
+uv run python -m app.ops spotify-app clear   # forget the stored row
+# docker compose exec api python -m app.ops spotify-app set
+```
+
+**What each answer changes.** The stored row wins; the environment is the
+fallback for a deployment that injects secrets at boot. `show` names which home
+answered. No restart is needed: the API reads the row on every request that
+needs it and the worker reads it before each job.
+
+The environment form still works and is what a platform secret store sets:
+
+```bash
+# All three set: Connect is offered. Unset and no stored row: it is not.
 SPOTIFY_CLIENT_ID=<the client ID from the dashboard>
 SPOTIFY_CLIENT_SECRET=<the client secret from the dashboard>
-# The address users reach the app on. The redirect URI is this plus
-# /connect/spotify/callback. Locally this MUST be the 127.0.0.1 form.
 PUBLIC_BASE_URL=http://127.0.0.1:5173
 ```
 
-Restart the API after changing `.env`. The `SECRETS_KEY` that already protects
-source secrets also encrypts the stored Spotify tokens, so **do not lose or
-change it**: connections encrypted with the old key become unreadable and every
-user would have to reconnect.
+The address users reach the app on. The redirect URI is this plus
+`/connect/<provider>/callback`; locally it MUST be the `127.0.0.1` form (§4).
+
+`SECRETS_KEY` stays in the environment — it is the key, not a value the key
+protects. It encrypts source secrets, the stored tokens **and now the app
+credential**, so **do not lose or change it**: rows encrypted with the old key
+become unreadable and every user would have to reconnect.
 
 ## 4. Local development: use `127.0.0.1`, not `localhost`
 
@@ -126,6 +165,33 @@ Notes:
 The connected-accounts migration ends at revision `000000000022`. Use a fresh
 database or one at head `0022`; a database at a later revision must be reset or
 migrated deliberately before you test the sign-in flow.
+
+### Docker (`docker compose --profile app`)
+
+The browser never reaches the API container: it talks to the SvelteKit `web`
+service on `${WEB_PORT:-3000}`, which proxies `/api` to FastAPI. So the three
+settings are the *browser's* address for the web app, not the container's name:
+
+`compose.yaml` derives both from the published web port, so they always name the
+address the browser actually typed:
+
+| Variable | In compose | With the repository's `.env` (`WEB_PORT=5173`) |
+|---|---|---|
+| `PUBLIC_ORIGIN` (web service `ORIGIN`) | `http://127.0.0.1:${WEB_PORT:-3000}` | `http://127.0.0.1:5173` |
+| `PUBLIC_BASE_URL` (api service) | `http://127.0.0.1:${WEB_PORT:-3000}` | `http://127.0.0.1:5173` |
+
+Set either explicitly for a deployment with a real domain. Step 1.3's Redirect
+URI is that address plus `/connect/spotify/callback`, so
+`http://127.0.0.1:5173/connect/spotify/callback` with the repository's `.env`.
+Keep the loopback IP literal (§4): Spotify refuses `localhost`, and a cookie set
+on one of the two names does not travel to the other.
+
+Nothing needs to be in `compose.yaml`: run §3 inside the container
+(`docker compose exec api python -m app.ops spotify-app set`) and the row is what
+the `api` and `worker` services read. The three environment variables remain the
+fallback and `compose.yaml` still passes them when set — `${PUBLIC_BASE_URL:-}`
+and friends — so a deployment that injects secrets at boot is unaffected. A
+container restart is not needed after `set`.
 
 ## 5. Try it
 

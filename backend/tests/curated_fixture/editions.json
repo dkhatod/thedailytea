@@ -1,0 +1,1506 @@
+{
+  "schema_version": "1",
+  "editions": [
+    {
+      "schema_version": "1",
+      "edition_id": "material-morning",
+      "date": "2026-11-13",
+      "label": "Morning tea",
+      "inputs": {
+        "preset": {
+          "time": "short",
+          "lean": "catch up",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "mara-okonkwo",
+            "studio-kiln",
+            "slow-workshop"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "m-a1",
+      "features": [
+        {
+          "item_id": "m-a1",
+          "mode": "full",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Mara Okonkwo"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Mara Okonkwo",
+                "every": "once a month"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-e1",
+          "mode": "notice",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Lantern Season",
+                "prev": 7,
+                "prev_date": "Friday 6 November"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "m-a1",
+        "m-e1"
+      ],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "m-a2",
+            "m-a3",
+            "m-a4",
+            "m-a5",
+            "m-a6",
+            "m-a7"
+          ],
+          "features": [
+            "m-a1"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "m-e2",
+            "m-v1",
+            "m-v2",
+            "m-v3",
+            "m-v4",
+            "m-v5"
+          ],
+          "features": [
+            "m-e1"
+          ]
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [
+            "m-m1",
+            "m-m2",
+            "m-m3"
+          ],
+          "features": []
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [
+        "m-u1",
+        "m-u2"
+      ],
+      "extent": {
+        "read": 5,
+        "watch": 24,
+        "listen": 0
+      },
+      "counts": {
+        "features": 2,
+        "rundown": 15
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "material-weekend",
+      "date": "2026-11-13",
+      "label": "Weekend",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "mara-okonkwo",
+            "studio-kiln",
+            "slow-workshop"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "m-a1",
+      "features": [
+        {
+          "item_id": "m-e1",
+          "mode": "notice",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Lantern Season",
+                "prev": 7,
+                "prev_date": "Friday 6 November"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-a3",
+          "mode": "full",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "this morning"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 3
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-a1",
+          "mode": "full",
+          "weight": 80,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Mara Okonkwo"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 14
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-v1",
+          "mode": "notice",
+          "weight": 70,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Slow Workshop"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-a2",
+          "mode": "full",
+          "weight": 60,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Field & Ledger",
+                "every": "every six weeks"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "preview",
+              "params": {
+                "minutes": 22
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-m1",
+          "mode": "notice",
+          "weight": 50,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Ines Varga",
+                "every": "once a year"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-v2",
+          "mode": "notice",
+          "weight": 40,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "m-e2",
+          "mode": "notice",
+          "weight": 30,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Harbour Detectives",
+                "prev": 2,
+                "prev_date": "Sunday 8 November"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "m-e1",
+        "m-a3",
+        "m-a1",
+        "m-v1",
+        "m-a2",
+        "m-m1",
+        "m-v2",
+        "m-e2"
+      ],
+      "pairings": [
+        {
+          "feature_id": "m-a3",
+          "heading_kind": "creator",
+          "item_ids": [
+            "m-a6"
+          ]
+        },
+        {
+          "feature_id": "m-v2",
+          "heading_kind": "creator",
+          "item_ids": [
+            "m-v5"
+          ]
+        }
+      ],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "m-a4",
+            "m-a5",
+            "m-a7"
+          ],
+          "features": [
+            "m-a1",
+            "m-a2",
+            "m-a3"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "m-v3",
+            "m-v4"
+          ],
+          "features": [
+            "m-e1",
+            "m-e2",
+            "m-v1",
+            "m-v2"
+          ]
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [
+            "m-m2",
+            "m-m3"
+          ],
+          "features": [
+            "m-m1"
+          ]
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [
+        "m-u1",
+        "m-u2"
+      ],
+      "extent": {
+        "read": 31,
+        "watch": 71,
+        "listen": 38
+      },
+      "counts": {
+        "features": 8,
+        "rundown": 7
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-reading",
+      "date": "2026-11-13",
+      "label": "Reading day",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "d-reading-r1",
+      "features": [
+        {
+          "item_id": "d-reading-r1",
+          "mode": "full",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Iris Okafor"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "The Long Shore",
+                "every": "every three weeks"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-reading-r2",
+          "mode": "full",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 12
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "this morning"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-reading-r3",
+          "mode": "full",
+          "weight": 80,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-reading-r4",
+          "mode": "full",
+          "weight": 70,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 3
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-reading-r5",
+          "mode": "full",
+          "weight": 60,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "this morning"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "d-reading-r1",
+        "d-reading-r2",
+        "d-reading-r3",
+        "d-reading-r4",
+        "d-reading-r5"
+      ],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "d-reading-r6"
+          ],
+          "features": [
+            "d-reading-r1",
+            "d-reading-r2",
+            "d-reading-r3",
+            "d-reading-r4",
+            "d-reading-r5"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "d-reading-r7"
+          ],
+          "features": []
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [],
+          "features": []
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 42,
+        "watch": 21,
+        "listen": 0
+      },
+      "counts": {
+        "features": 5,
+        "rundown": 2
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-watching",
+      "date": "2026-11-13",
+      "label": "Watching day",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "d-watching-e1",
+      "features": [
+        {
+          "item_id": "d-watching-e1",
+          "mode": "notice",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Tamarind Studio"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Tidewater",
+                "prev": 4,
+                "prev_date": "Friday 6 November"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-e3",
+          "mode": "notice",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Kettle & Rye Studio",
+                "every": "twice a year"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-v1",
+          "mode": "notice",
+          "weight": 80,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Second Window"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-v2",
+          "mode": "notice",
+          "weight": 70,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Second Window"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-e2",
+          "mode": "notice",
+          "weight": 60,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Tidewater",
+                "prev": 5,
+                "prev_date": "Friday 13 November"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-e4",
+          "mode": "notice",
+          "weight": 50,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "out today"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-v4",
+          "mode": "notice",
+          "weight": 40,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "out today"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-v5",
+          "mode": "notice",
+          "weight": 30,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "out today"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-v6",
+          "mode": "notice",
+          "weight": 20,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "out today"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-watching-a1",
+          "mode": "full",
+          "weight": 10,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Iris Okafor"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "preview",
+              "params": {
+                "minutes": 8
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "d-watching-e1",
+        "d-watching-e3",
+        "d-watching-v1",
+        "d-watching-v2",
+        "d-watching-e2",
+        "d-watching-e4",
+        "d-watching-v4",
+        "d-watching-v5",
+        "d-watching-v6",
+        "d-watching-a1"
+      ],
+      "pairings": [
+        {
+          "feature_id": "d-watching-v1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-watching-v8"
+          ]
+        }
+      ],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [],
+          "features": [
+            "d-watching-a1"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "d-watching-v3",
+            "d-watching-v7"
+          ],
+          "features": [
+            "d-watching-e1",
+            "d-watching-e2",
+            "d-watching-e3",
+            "d-watching-e4",
+            "d-watching-v1",
+            "d-watching-v2",
+            "d-watching-v4",
+            "d-watching-v5",
+            "d-watching-v6"
+          ]
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [],
+          "features": []
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 8,
+        "watch": 180,
+        "listen": 0
+      },
+      "counts": {
+        "features": 10,
+        "rundown": 2
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-quiet",
+      "date": "2026-11-13",
+      "label": "Quiet day",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "d-quiet-q1",
+      "features": [
+        {
+          "item_id": "d-quiet-q1",
+          "mode": "full",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Iris Okafor"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "preview",
+              "params": {
+                "minutes": 11
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-quiet-q2",
+          "mode": "notice",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Tamarind Studio",
+                "every": "once a year"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "d-quiet-q1",
+        "d-quiet-q2"
+      ],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [],
+          "features": [
+            "d-quiet-q1"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [],
+          "features": []
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [],
+          "features": [
+            "d-quiet-q2"
+          ]
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 11,
+        "watch": 0,
+        "listen": 34
+      },
+      "counts": {
+        "features": 2,
+        "rundown": 0
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-heavy",
+      "date": "2026-11-13",
+      "label": "Heavy day",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "d-heavy-h1",
+      "features": [
+        {
+          "item_id": "d-heavy-h1",
+          "mode": "full",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Iris Okafor"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "The Long Shore",
+                "every": "every three weeks"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 15
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-h2",
+          "mode": "full",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 12
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "preview",
+              "params": {
+                "minutes": 12
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-he1",
+          "mode": "notice",
+          "weight": 80,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Tamarind Studio"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-he2",
+          "mode": "notice",
+          "weight": 70,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "The Long Kitchen",
+                "prev": 3,
+                "prev_date": "Friday 6 November"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-hv1",
+          "mode": "notice",
+          "weight": 60,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Second Window"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-hv2",
+          "mode": "notice",
+          "weight": 50,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-hm1",
+          "mode": "notice",
+          "weight": 40,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Tamarind Studio"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Tamarind Studio",
+                "every": "once a year"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-h3",
+          "mode": "full",
+          "weight": 30,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "this morning"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-h4",
+          "mode": "full",
+          "weight": 20,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 6
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-heavy-h5",
+          "mode": "full",
+          "weight": 10,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "d-heavy-h1",
+        "d-heavy-h2",
+        "d-heavy-he1",
+        "d-heavy-he2",
+        "d-heavy-hv1",
+        "d-heavy-hv2",
+        "d-heavy-hm1",
+        "d-heavy-h3",
+        "d-heavy-h4",
+        "d-heavy-h5"
+      ],
+      "pairings": [
+        {
+          "feature_id": "d-heavy-h1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h6"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-he1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-he3"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-hv1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-hv3",
+            "d-heavy-hv10"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h3",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h10"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h4",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h9"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h5",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h12"
+          ]
+        }
+      ],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "d-heavy-h7",
+            "d-heavy-h8",
+            "d-heavy-h11"
+          ],
+          "features": [
+            "d-heavy-h1",
+            "d-heavy-h2",
+            "d-heavy-h3",
+            "d-heavy-h4",
+            "d-heavy-h5"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "d-heavy-he4",
+            "d-heavy-he5",
+            "d-heavy-he6",
+            "d-heavy-he7",
+            "d-heavy-he8",
+            "d-heavy-hv4",
+            "d-heavy-hv5",
+            "d-heavy-hv6",
+            "d-heavy-hv7",
+            "d-heavy-hv8",
+            "d-heavy-hv9"
+          ],
+          "features": [
+            "d-heavy-he1",
+            "d-heavy-he2",
+            "d-heavy-hv1",
+            "d-heavy-hv2"
+          ]
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [
+            "d-heavy-hm2",
+            "d-heavy-hm3",
+            "d-heavy-hm4",
+            "d-heavy-hm5",
+            "d-heavy-hm6",
+            "d-heavy-hm7",
+            "d-heavy-hm8",
+            "d-heavy-hm9",
+            "d-heavy-hm10"
+          ],
+          "features": [
+            "d-heavy-hm1"
+          ]
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [
+        "d-heavy-hu1",
+        "d-heavy-hu2",
+        "d-heavy-hu3",
+        "d-heavy-hu4",
+        "d-heavy-hu5"
+      ],
+      "extent": {
+        "read": 106,
+        "watch": 268,
+        "listen": 214
+      },
+      "counts": {
+        "features": 10,
+        "rundown": 23
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-nopix",
+      "date": "2026-11-13",
+      "label": "No pictures",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "lead": "d-nopix-n1",
+      "features": [
+        {
+          "item_id": "d-nopix-n1",
+          "mode": "full",
+          "weight": 100,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Iris Okafor"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 14
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "preview",
+              "params": {
+                "minutes": 14
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n2",
+          "mode": "full",
+          "weight": 90,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "this morning"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 9
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n3",
+          "mode": "full",
+          "weight": 80,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "fit",
+              "params": {
+                "minutes": 4
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n4",
+          "mode": "notice",
+          "weight": 70,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "continuity",
+              "params": {
+                "series": "Harbour Watch",
+                "prev": 2,
+                "prev_date": "Friday 6 November"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n5",
+          "mode": "notice",
+          "weight": 60,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "out today"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n8",
+          "mode": "notice",
+          "weight": 50,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "favourite",
+              "params": {
+                "who": "Tamarind Studio"
+              }
+            },
+            {
+              "kind": "signal",
+              "code": "rarity",
+              "params": {
+                "who": "Tamarind Studio",
+                "every": "once a year"
+              }
+            }
+          ]
+        },
+        {
+          "item_id": "d-nopix-n9",
+          "mode": "notice",
+          "weight": 40,
+          "reasons": [
+            {
+              "kind": "signal",
+              "code": "freshness",
+              "params": {
+                "when": "yesterday"
+              }
+            }
+          ]
+        }
+      ],
+      "order": [
+        "d-nopix-n1",
+        "d-nopix-n2",
+        "d-nopix-n3",
+        "d-nopix-n4",
+        "d-nopix-n5",
+        "d-nopix-n8",
+        "d-nopix-n9"
+      ],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [],
+          "features": [
+            "d-nopix-n1",
+            "d-nopix-n2",
+            "d-nopix-n3"
+          ]
+        },
+        {
+          "group_id": "watch",
+          "item_ids": [
+            "d-nopix-n6",
+            "d-nopix-n7"
+          ],
+          "features": [
+            "d-nopix-n4",
+            "d-nopix-n5"
+          ]
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [],
+          "features": [
+            "d-nopix-n8",
+            "d-nopix-n9"
+          ]
+        },
+        {
+          "group_id": "ahead",
+          "item_ids": [],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 27,
+        "watch": 92,
+        "listen": 41
+      },
+      "counts": {
+        "features": 7,
+        "rundown": 2
+      }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-quiet-rundown",
+      "date": "2026-11-13",
+      "label": "A quiet day, as a rundown",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "kind": "rundown",
+      "lead": null,
+      "features": [],
+      "order": [],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "d-quiet-q1"
+          ],
+          "features": []
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [
+            "d-quiet-q2"
+          ],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 11,
+        "watch": 0,
+        "listen": 34
+      },
+      "counts": {
+        "features": 0,
+        "rundown": 2
+      }
+    }
+  ]
+}

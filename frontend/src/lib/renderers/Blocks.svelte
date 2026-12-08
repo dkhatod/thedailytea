@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { BodyBlock } from '../layout/types';
 	import Media from './Media.svelte';
+	import Paragraph from './Paragraph.svelte';
 
 	interface Props {
 		blocks: BodyBlock[];
@@ -61,33 +62,30 @@
 	Svelte; an image only becomes an <img> when its URL is http(s) (see Media).
 -->
 {#each shown as { block, index } (index)}
-	{#if block.kind === 'paragraph'}
-		<p class={preview ? 'mb-[10px]' : ''}>{block.text}</p>
+	{#if block.kind === 'paragraph'}<Paragraph {block} {preview} />
 	{:else if block.kind === 'heading'}
 		<h4 class="font-headline mt-1 mb-1.5 text-[17px] leading-snug font-bold [column-span:none]">
 			{block.text}
 		</h4>
 	{:else if block.kind === 'image'}
 		{@const rows = inlineRows?.get(offset + index)}
-		{#if rows}
-			<!-- The composer measured this picture: a divider prints as a thin
-			     line, a small picture at its own size. Never inflated. -->
+		<!-- A picture prints in the box the composer charged it: the rows an inline run takes, or
+		     the height and width the plan states for the block (`fromPlan`). A plan that states
+		     neither falls to the legacy float below; nothing is invented for it. -->
+		{@const height = rows ? rows * rowPx : preview ? block.box?.height : null}
+		{@const width = rows || !preview ? null : (block.box?.width ?? null)}
+		{#if height}
 			<figure
 				class="mx-auto break-inside-avoid"
-				style="height: {rows * rowPx}px;"
+				class:span-all={preview && !rows}
+				style:height="{height}px"
+				style:width={width ? `${width}px` : null}
 			>
-				<Media
-					image={{ url: block.url, alt: block.alt ?? '' }}
-					ratio=""
-					fill
-					natural
-					fit="contain"
-				/>
+				<Media image={{ url: block.url, alt: block.alt ?? '' }} ratio="" fill fit="contain" />
 			</figure>
 		{:else}
-			<!-- On a printed page a picture prints at the column measure, where
-			     the composer charged its box; a pre-contract edition keeps the old
-			     floated cut. In the article view it is the full image. -->
+			<!-- A plan that states no box: a floated cut on a printed page, where the old
+			     edition charged a 4:5 third of the column. In the article view, the full image. -->
 			<figure
 				class="mb-2 break-inside-avoid"
 				class:w-full={preview && !!imageAspect}

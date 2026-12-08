@@ -27,7 +27,11 @@ def _video(channel: str) -> BlockItem:
         text="",
         title="Video",
         item_type="video",
-        facets=facets_of("video", "Video", {"channel": channel}),
+        # A tile is a picture: a video with no thumbnail is refused one by the
+        # capability gate, and this probe is about the grid, not the material.
+        facets=facets_of(
+            "video", "Video", {"channel": channel, "image": {"url": "https://i.example/v.jpg"}}
+        ),
     )
 
 
@@ -78,8 +82,10 @@ def _trace_tile_page_opens(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
 
 def test_current_page_shortage_is_not_fresh_page_no_fit(monkeypatch: pytest.MonkeyPatch) -> None:
     events = _trace_tile_page_opens(monkeypatch)
+    # The story fills the page and leaves less than one tile row on it: that is
+    # the shortage this probe distinguishes from "no page could hold it".
     story = BlockItem(
-        item_version_id=uuid.uuid4(), text="text " * 250, title="Story", item_type="article"
+        item_version_id=uuid.uuid4(), text="text " * 400, title="Story", item_type="article"
     )
     video = _video("text " * 105)
     section = Section(

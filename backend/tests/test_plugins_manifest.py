@@ -91,7 +91,7 @@ def test_bad_data_class_is_rejected(p: Path) -> None:
 
 
 def test_sdk_range_must_include_current_sdk(p: Path) -> None:
-    assert SDK_VERSION == "1.5.0"
+    assert SDK_VERSION == "1.6.0"  # payload.source_name (ADR-0095 §2), additive
     for spec, ok in [
         (">=1.0,<2.0", True),
         (">=1.0.0,<2.0.0", True),

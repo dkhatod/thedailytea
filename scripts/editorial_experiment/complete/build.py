@@ -1,4 +1,5 @@
 """Build the image-aware fictional edition into a caller-selected directory."""
+
 from __future__ import annotations
 
 import argparse
@@ -7,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXPERIMENT = HERE.parent
-SCENARIO = EXPERIMENT.parent / "composition_workbench/scenarios/harbour-issue.json"
+SCENARIO = EXPERIMENT / "scenarios/harbour-issue.json"
 
 
 def build(out: Path) -> None:

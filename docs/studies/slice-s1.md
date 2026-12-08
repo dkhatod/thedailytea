@@ -358,8 +358,9 @@ Viewed:       n/a.
 It contains nine copies of one paragraph and 10.5px body text; matching it would reward
 repetition and a density the reading floor rejects. **I have not visually judged the slice**
 against it. Causes I would expect for a difference, in order: **material** (a newsletter column
-with promo blocks), **grammar** (the tracked surface sets its own type; F1's ten-step scale and
-baseline grid are still unused by any plan), **renderer** (fluid CSS columns, no fixed page
+with promo blocks), **grammar** (at the time of writing the tracked surface set its own type and F1's ten-step scale
+was unused by any plan; `scripts/slice/stance_tokens.py` now emits each stance's steps and the surface
+reads them, so this cause is historical), **renderer** (fluid CSS columns, no fixed page
 box), **selection** (one lead and a held list), **fonts** (system serif stacks, no webfont, so a
 checkout reproduces it), **the reference itself**.
 

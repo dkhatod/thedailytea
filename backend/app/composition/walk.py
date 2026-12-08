@@ -10,15 +10,19 @@ candidate arrangement. Nothing here draws a page.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.composition.arrange import (
     CUT_MOVED_FOR_SPACE,
     Section,
+    resolve_block,
 )
+from app.composition.capability import fields_of
 from app.composition.looks import Resolution, resolve_look
 from app.composition.measure import (
+    ROLES,
     role_of,
 )
 from app.composition.page_contract import (
@@ -31,7 +35,7 @@ from app.composition.walk_state import (
     REASON_OPENING,
     Walk,
 )
-from app.composition.walk_story import drain_parts, place_story
+from app.composition.walk_story import drain_block_tail, drain_parts, place_story
 from app.composition.walk_tiles import place_tile
 from app.composition.widths import AUTOMATIC, WidthResolution, resolve_width
 
@@ -92,6 +96,7 @@ def walk_section(
     )
     started_at = len(walk.placed)
     presented: dict[str, Mapping[str, object]] = {}
+    print_facts: dict[uuid.UUID, Mapping[str, object]] = {}
     deferred: list[Part] = []
     for block_index, (block, authored_span) in enumerate(zip(section.blocks, pattern, strict=True)):
         if not block.items:
@@ -105,33 +110,61 @@ def walk_section(
         style = block.style or (
             "lead" if opens_paper and block_index == 0 and block.media is None else None
         )
-        resolved = resolve_look(
-            span,
-            [item.item_type for item in block.items],
-            look=block.look,
-            style=style,
-            media=block.media,
-        )
+        # What the block's items can carry: a look the material cannot fill is
+        # refused here, whatever span the page gave the block. A grid look needs
+        # every item; a stacked look lets an item that cannot carry it narrow by
+        # its own fields, so a page of stories is not turned into headlines by
+        # one bodyless item.
+        resolved, runs = resolve_block(block, span, style=style)
         look = resolved.look
         # What the reader asked for and what the rules allowed, resolved once.
-        # A role beat a width, or a look was too narrow, and `because` says
-        # which, so "Why here?" can print it without re-deciding.
+        # A role beat a width, a look was too narrow, or the material refused it,
+        # and `because` says which, so "Why here?" can print it without
+        # re-deciding.
         width = resolve_width(block.width, look=look, style=style)
         presented[block.key] = presented_display(resolved, width, span)
-        if look in ("line", "row", "agenda", "contents"):
-            place_entries(walk, block, section=section, span=span, look=look)
-        elif look == "tile":
-            place_tile(walk, block, section=section, span=span, look=look)
-        else:
-            role = role_of(style, span)
-            deferred = place_story(
-                walk,
-                block,
-                section=section,
-                span=span,
-                role=role,
-                deferred=deferred,
-            )
+        for index, run in enumerate(runs):
+            if index:
+                # The run before this one may have deferred a continuation. It
+                # finishes first, and this run then takes the room it left: the
+                # same block reads in source order, whatever looks its items
+                # print in (`walk_story.drain_block_tail`). No page is opened
+                # here — the placement path opens one only when something does
+                # not fit, which is the rule Q104 decided.
+                deferred, _drained = drain_block_tail(
+                    walk, deferred, block_key=block.key, section=section
+                )
+            part = block if len(runs) == 1 else replace(block, items=run.items, look=run.look)
+            if run.look in ("line", "row", "agenda", "contents"):
+                place_entries(walk, part, section=section, span=span, look=run.look)
+            elif run.look == "tile":
+                place_tile(walk, part, section=section, span=span, look=run.look)
+            else:
+                role = role_of(style, span) if run.look == look else ROLES[run.look]
+                if index > 0 and role.name == ROLES["lead"].name:
+                    # The lead is one item: the one that opens the paper.
+                    role = ROLES["story"]
+                deferred = place_story(
+                    walk,
+                    part,
+                    section=section,
+                    span=span,
+                    role=role,
+                    deferred=deferred,
+                )
+            if len(runs) > 1:
+                for item in run.items:
+                    own = resolve_look(
+                        span,
+                        [item.item_type],
+                        look=look,
+                        style=style,
+                        media=block.media,
+                        fields=fields_of(item),
+                    )
+                    print_facts[item.item_version_id] = presented_display(
+                        replace(own, chosen_by=resolved.chosen_by), width, span
+                    )
         walk.paper = walk.paper.move_col(span)
 
     if deferred:
@@ -143,7 +176,7 @@ def walk_section(
         # says why.
         walk.paper = before_section
         return walk
-    walk.presented(started_at, presented)
+    walk.presented(started_at, presented, by_item=print_facts)
     return walk
 
 
@@ -163,6 +196,11 @@ def presented_display(resolved: Resolution, width: WidthResolution, span: int) -
         facts["look_adjusted_from"] = resolved.adjusted_from
     if resolved.because is not None:
         facts["look_because"] = resolved.because
+    refused = resolved.refusal
+    if refused is not None:
+        # The refusal itself, so the reader's "why" can print *wanted a story;
+        # lacking a body; had a title and a picture* without re-deciding it.
+        facts["look_refused"] = refused
     if width.because is not None:
         facts["width_because"] = width.because
     return facts

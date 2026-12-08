@@ -222,7 +222,9 @@ def chosen_of(spec: BlockSpec) -> Chosen:
 # --- One block -------------------------------------------------------------
 
 
-def resolved_for(spec: BlockSpec, pinned: str | None) -> Resolved:
+def resolved_for(
+    spec: BlockSpec, pinned: str | None, *, fields: frozenset[str] | None = None
+) -> Resolved:
     """What one block prints at, or the rule that leaves it to the day's items.
 
     `spec` is the block as the composer reads it (`arrange.blocks_of`, so an
@@ -236,6 +238,13 @@ def resolved_for(spec: BlockSpec, pinned: str | None) -> Resolved:
     because the payload must always have somewhere to put the reason: a block with
     no role of its own and no single kind its selection pins (`DEPENDS_ON_ITEMS`),
     or one capped at no items at all (`NOTHING_TO_PRINT`).
+
+    `fields` is what the block's items can carry (`looks.look_fields`), when the
+    caller has seen them. The settings read has not (Q74: it is asked before the
+    day's material exists), so it passes nothing and no look is refused — but the
+    same rule answers both, so a promise made without the material cannot become
+    a second opinion about it: given the fields, the answer is `unmet` and the
+    look is the one that prints.
     """
     if spec.max_items == 0:
         # Nothing can print, whatever the day brings: not a prediction, a bound.
@@ -244,7 +253,7 @@ def resolved_for(spec: BlockSpec, pinned: str | None) -> Resolved:
         # stored layout is the only thing that can ask this.
         return Resolved.declined(NOTHING_TO_PRINT)
     kinds = () if pinned is None else (pinned,)
-    derived = block_defaults(style=spec.style, item_types=kinds, media=spec.media)
+    derived = block_defaults(style=spec.style, item_types=kinds, media=spec.media, fields=fields)
     width = spec.width or derived.width
     height = spec.height or derived.height
     chosen = chosen_of(spec).look
@@ -252,7 +261,14 @@ def resolved_for(spec: BlockSpec, pinned: str | None) -> Resolved:
         # A choice, not a default: ask the composer's own rule with the reader's
         # look in it, because a role comes first and may move it (Q70). Who
         # decided, and how it was adjusted, are its own answers (Q74).
-        printed = resolve_look(WIDEST, kinds, look=chosen, style=spec.style, media=spec.media)
+        printed = resolve_look(
+            WIDEST,
+            kinds,
+            look=chosen,
+            style=spec.style,
+            media=spec.media,
+            fields=fields,
+        )
         return Resolved(
             look=printed.look,
             width=width,

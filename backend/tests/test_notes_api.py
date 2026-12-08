@@ -318,9 +318,7 @@ async def test_a_comment_is_set_aside_and_brought_back(
 
     # Setting aside twice is one judgment.
     for _ in range(2):
-        assert (
-            await client.put(f"/v1/notes/{note['id']}/aside/{mark_id}")
-        ).status_code == 204
+        assert (await client.put(f"/v1/notes/{note['id']}/aside/{mark_id}")).status_code == 204
 
     body = (await client.get(f"/v1/notes/{note['id']}/kept")).json()
     assert body["aside"] == [str(mark_id)]

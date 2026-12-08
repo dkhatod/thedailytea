@@ -156,15 +156,21 @@ export const actions: Actions = {
 	...sourceActions,
 
 	createPaper: async (event) => {
+		const form = await event.request.formData();
+		const selectedSources = form.getAll('selected_source').map(String);
+		const selection = form.has('selection_present')
+			? { shown: form.getAll('shown_source').map(String), selected: selectedSources }
+			: undefined;
 		const result = await apiFetch<OnboardingCreated>(event, '/v1/onboarding', {
 			method: 'POST',
-			body: { skip_setup: true }
+			body: { skip_setup: true, ...(selection ? { selection } : {}) }
 		});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {
 				action: 'createPaper' as const,
-				message: messageFor(result.code)
+				message: messageFor(result.code),
+				selectedSources: selection ? selectedSources : undefined
 			});
 		}
 		redirect(

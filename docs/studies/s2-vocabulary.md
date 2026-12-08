@@ -145,11 +145,13 @@ Twelve codes. Every page carries one; there is no page without a reason.
 | `page.folded` | `[test]` `test_a_one_line_page_folds_into_the_previous_page` | kept (test only) | |
 | `page.unbalanced` | `[unproved]`: 0 occurrences, no test; its `why` reads "nothing is designed for the rest" while the plan separately writes `remainder_use` | amended — from a claim computed from the page box alone to a claim bound to the page's own `remainder_use`, because two authors now describe one remainder and nothing compares them | Findings 4 |
 | `page.orphan-opener` | `[test]` 2 tests | kept (test only) | |
+| `page.index` | `[test]` `test_an_edition_with_nothing_held_still_has_an_index_sheet` | kept | one code, two consumers: the page's own reason, and the index's `showcase_reason` (`TASK-DK0340`, ADR-0087) |
 | `page.over-box` | `[test]` `test_a_page_rendered_taller_than_its_box_is_a_finding` | kept (test only) | 0 occurrences: every page fits |
 | `page.furniture-mismatch` | `[test]` `test_a_short_furniture_reserve_is_a_finding` | kept (test only) | the only code that fails the build |
 | `page.furniture-reserve-long` | `[test]` `test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal` · `[measured]` 13 notices across 8 records | kept | reported, never refused (answers Q6) |
 | `page.jump-missing` | `[test]` `test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so` | kept (test only) | |
 | `page.jump-mismatch` | `[unproved]` | proposal | emitted in `report.py`, never asserted, never fired |
+| `pin.version-newer` | `[test]` `test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift` | kept | the pin named the story and the story was updated: the current version prints and the drift is a record, not a refusal (`TASK-DK0334`) |
 | `page.close` | `[measured]` 6 (every multi-page episode) | kept (measured only) | |
 | `page.opening` | `[unproved]`: still shown in the study's sample contract; no emitter | dropped | a front page's reason is now its break reason |
 
@@ -549,3 +551,36 @@ PYTHONPATH=backend uv run --project backend python scripts/slice/manifest.py
 Until then the honest statement is the one in § "Still proposals": the vocabulary a page can
 exercise is proved; the vocabulary a page has never exercised is a proposal with a name, and this
 document lists all seventeen.
+
+---
+
+## Corrections (review Q82 §7, recorded 2026-11)
+
+Two sentences in this study are wrong about the tree it ships with. Both are corrected here, in
+the study's own voice, with the revision each is demonstrable at. The rows above keep their
+decision; the register (`backend/app/composition/intent/vocabulary.py`) carries the class.
+
+1. **`paragraph.continued` is not a proposal with no emitter.** § "Still proposals" says "It
+   exists in no emitter." That was true at `fb5cc60`, this study's own commit, and false from
+   `7493e8c` — the same day, and before this repository's base `f24ad24` — which emits it from
+   `contract.py`, `folding.py`, `pagination.py` and `plan.py`, with six tests naming it. The
+   register classes it `exercised`, in triage family `N`.
+2. **`page.regions` is not a drawer-only field.** § L says "the surface reads it for the drawer
+   only". At `fb5cc60` the surface's `story(region, page)` draws each region's blocks
+   (`scripts/slice/surface/slice.js`), so the field is rendered content, not debug data. The
+   field's *vocabulary* remains a proposal — no test reads it — but its use does not.
+
+### Six names the code has left behind
+
+These keep their study rows and their register rows; the register class is `historical`, and the
+mapping is the policy. ADR-0075 distinguishes the two repeat codes and never lets one stand for
+the other.
+
+| name | what the code says now |
+|---|---|
+| `pagination.image-shrunk` | `pagination.picture-shrunk` |
+| `pagination.page-overflows` | `page.over-box` |
+| `page.opening` | a front page's reason is its break reason |
+| `boundary.duplicate-figure` | `picture.identity-uncertain` (ADR-0075 amendment 2) |
+| `excluded.divider` | `separator.divider`, never `picture.repeat` |
+| `excluded.duplicate-figure` | `picture.repeat`, never `separator.divider` |

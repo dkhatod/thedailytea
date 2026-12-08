@@ -31,12 +31,15 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.connections import router as connections_router
 from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
+from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
 from app.api.v1.layouts import router as layouts_router
 from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
+from app.api.v1.paper_desks import router as paper_desks_router
+from app.api.v1.paper_library import router as paper_library_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
@@ -136,7 +139,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(appearance_prefs_router)
     app.include_router(weather_prefs_router)
     app.include_router(sources_router)
+    app.include_router(paper_library_router)
     app.include_router(connections_router)
+    app.include_router(instance_router)
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)
@@ -149,6 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notes_router)
     app.include_router(reads_router)
     app.include_router(schedules_router)
+    app.include_router(paper_desks_router)
     app.include_router(layouts_router)
 
     @app.middleware("http")

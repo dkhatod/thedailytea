@@ -5,6 +5,7 @@ The host resolves the selectors through `ctx.scrape`; this module only turns the
 source config into the typed contract and refuses a recipe the adapter cannot
 honour.
 """
+
 from __future__ import annotations
 
 from typing import Literal
@@ -13,7 +14,7 @@ from app.plugins.sdk import ScrapeField, ScrapeRecipe, TypedFailure
 
 RECIPE_FIELDS = frozenset(
     {"title", "url", "external_id", "body", "summary", "published_at", "author", "image"}
-)
+) | frozenset({"steps", "ingredients", "tools", "yield", "total_time", "source_name"})
 _REQUIRED_FIELDS = frozenset({"title", "url"})
 _MODES = frozenset({"http", "render"})
 _DEFAULT_LIMIT = 50

@@ -5,7 +5,7 @@
 	import type { Edition, PageBox } from '../layout/types';
 	import { type DrawnPage } from '../layout/page';
 	import { type SheetBox } from './desk';
-	import PlacedSheet from './PlacedSheet.svelte';
+	import Sheet from './Sheet.svelte';
 
 	interface Props {
 		sheets: SheetBox[];
@@ -45,7 +45,7 @@
 		targetKey,
 		sectionTitles,
 		glide = false,
-		onFollow
+		onFollow,
 	}: Props = $props();
 
 	// A default, not a required prop: the reader resolves these once and passes
@@ -63,15 +63,11 @@
 			style="position: absolute; left: 0; top: 0; transform: translate3d({sheet.x}px, {sheet.y}px, 0);"
 			style:view-transition-name="sheet-{sheet.key}"
 		>
-			<PlacedSheet
+			<Sheet
 				{page}
 				{edition}
 				width={sheet.w}
 				height={sheet.h}
-				columns={grid.columns}
-				gutter={grid.gutter_px}
-				rows={grid.rows}
-				rowPx={grid.row_px}
 				x={0}
 				y={0}
 				off={focus && !activeKeys.includes(sheet.key)}
@@ -82,6 +78,7 @@
 				onFollow={onFollow}
 				highlight={targetKey === sheet.key}
 				galleryCurrent={gallery && activeKeys.includes(sheet.key)}
+				interactive={!gallery && activeKeys.includes(sheet.key)}
 			/>
 		</div>
 	{/if}

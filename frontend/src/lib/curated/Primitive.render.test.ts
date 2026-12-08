@@ -1,0 +1,289 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { render } from "svelte/server";
+import type { Palette, Primitive } from "./page-plan";
+import PrimitiveView from "./Primitive.svelte";
+
+const palette: Palette = {
+  stock: "#31423a",
+  accent: "#e0b26a",
+  accent_paper: "#876223",
+  paper: "#f2eee4",
+  ink: "#1b1a17",
+  chalk: "#efe9db",
+  soft: "#807968",
+};
+
+const marks = {
+  route_id: "anime.grid",
+  form: "anime.poster",
+  night: "#1b211c",
+  accent: "#c9b27a",
+  feather_px: 0,
+  scrim_px: 120,
+  scrim_side: "left" as const,
+};
+
+const line = {
+  type: "text" as const,
+  x_px: 100,
+  y_px: 330,
+  w_px: 280,
+  h_px: 275,
+  role: "numeral" as const,
+  cut: "fraunces-600-opsz96",
+  size_px: 250,
+  line_px: 275,
+  lines: [{ text: "09", width_px: 252 }],
+  src: "asset://banner.jpg",
+};
+
+describe("house effects", () => {
+  // The scrim is a picture's own ink, and it moved with the picture into its own component
+  // (ADR-0122 item 8): the source this rule reads is the one that draws it.
+  const source = readFileSync(new URL("./primitives/Picture.svelte", import.meta.url), "utf8");
+
+  it("never invents a gradient field when the picture is missing", () => {
+    const ground = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, type: "picture", role: "ground", src: null, form: marks },
+        palette,
+      },
+    }).body;
+    expect(ground).not.toContain("radial-gradient");
+  });
+
+  it("keeps a crisp scrim behind a title, not a radial smear", () => {
+    const title = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, role: "title", src: null, form: marks },
+        palette,
+      },
+    }).body;
+    expect(title).not.toContain("radial-gradient");
+    expect(source).toContain("linear-gradient");
+  });
+
+  it("states a picture that did not arrive, never a lit empty frame (G23b)", () => {
+    const gone = render(PrimitiveView, {
+      props: {
+        primitive: { ...line, type: "picture", role: "picture", src: null, alt: "Apothecary cover" },
+        palette,
+      },
+    }).body;
+    expect(gone).toContain('data-missing="true"');
+    expect(gone).toContain("Apothecary cover");
+  });
+
+  it("prints a picture credit in the plan's light paper ink, not a black slab", () => {
+    const credit = render(PrimitiveView, {
+      props: {
+        primitive: {
+          ...line,
+          type: "picture",
+          role: "picture",
+          form: marks,
+          credit: "Studio Pierrot",
+        },
+        palette,
+      },
+    }).body;
+    expect(credit).toContain("curated-credit");
+    expect(credit).toContain(palette.paper);
+  });
+
+  it("removes the blurred dark-ground effects from paper type and credits", () => {
+    expect(source).not.toMatch(/text-shadow: 0 1px 3px/);
+    expect(source).not.toContain("background: #000");
+    expect(source).not.toContain("curated-chalk-plate");
+  });
+});
+
+describe("a printed title is the door to its article", () => {
+	const title = {
+		...line,
+		role: "title" as const,
+		src: null,
+		lines: [{ text: "The harbour note", width_px: 200 }]
+	};
+
+	it("makes a title with an item a native button naming that item", () => {
+		const html = render(PrimitiveView, {
+			props: { primitive: { ...title, item_id: "item-1" }, palette, interactive: true }
+		}).body;
+		expect(html).toContain('type="button"');
+		expect(html).toContain('data-article-control="item-1"');
+		// The page decides, the item id alone does not: a sheet that is not the reader's
+		// own stays print (control: the same title, the switch off).
+		const print = render(PrimitiveView, {
+			props: { primitive: { ...title, item_id: "item-1" }, palette, interactive: false }
+		}).body;
+		expect(print).not.toContain("data-article-control");
+	});
+
+	it("leaves a title with no item as plain text, never a dead link", () => {
+		const html = render(PrimitiveView, {
+			props: { primitive: title, palette, interactive: true }
+		}).body;
+		expect(html).not.toContain("data-article-control");
+		expect(html).not.toContain("<button");
+	});
+
+	it("does not make body text a control its item would open", () => {
+		const body = { ...title, role: "body" as const, item_id: "item-1" };
+		const html = render(PrimitiveView, { props: { primitive: body, palette, interactive: true } }).body;
+		expect(html).not.toContain("data-article-control");
+	});
+});
+
+describe("the cut numeral", () => {
+  it("clips its art fill to the plan box, and leaves other words alone", () => {
+    const numeral = render(PrimitiveView, { props: { primitive: line, palette } }).body;
+    expect(numeral).toContain("curated-numeral-line");
+    const title = render(PrimitiveView, {
+      props: { primitive: { ...line, role: "title", src: null }, palette },
+    }).body;
+    expect(title).not.toContain("curated-numeral-line");
+  });
+});
+
+describe("the numeral's stated edge (L2.2)", () => {
+  it("draws the stroke the plan measured, not a reader constant", () => {
+    const cut = {
+      ...line,
+      form: {
+        ...marks,
+        cross: true,
+        fill_src: "entry.banner" as const,
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("0.55px");
+  });
+
+  it("drops the hairline on a solid ink fill (RULING A2: no sticker outline)", () => {
+    const cut = {
+      ...line,
+      src: null,
+      form: {
+        ...marks,
+        cross: true,
+        fill_ink: "#cb6427",
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).not.toContain("text-stroke");
+  });
+
+  it("keeps the hairline on an art fill, where it separates image from ground", () => {
+    const cut = {
+      ...line,
+      form: {
+        ...marks,
+        cross: true,
+        fill_src: "entry.banner" as const,
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("0.55px");
+  });
+
+  it("prints the fallback ink the composer measured, not a cream slab", () => {
+    const cut = {
+      ...line,
+      src: null,
+      form: {
+        ...marks,
+        cross: true,
+        fill_ink: "#778cc6",
+        fill_fallback: { tone: "chalk" as const, edge_px: 0.55 }
+      }
+    };
+    const numeral = render(PrimitiveView, { props: { primitive: cut, palette } }).body;
+    expect(numeral).toContain("#778cc6");
+    expect(numeral).not.toContain("#efe9db");
+  });
+
+  it("draws no stroke where the row states no edge", () => {
+    const plain = render(PrimitiveView, { props: { primitive: line, palette } }).body;
+    expect(plain).not.toContain("text-stroke");
+  });
+});
+
+describe("the picture's hard edges (L2.2)", () => {
+  const picture = {
+    type: "picture" as const,
+    x_px: 0,
+    y_px: 0,
+    w_px: 397,
+    h_px: 562,
+    role: "picture" as const,
+    src: "asset://cover.jpg"
+  };
+
+  it("draws the one-pixel line on the edges the plan names", () => {
+    const left = render(PrimitiveView, {
+      props: { primitive: { ...picture, edges: ["top", "left", "bottom"] as const }, palette }
+    }).body;
+    expect(left).toContain("border-width: 1px 0px 1px 1px");
+  });
+
+  it("keeps every edge hard when the row states none", () => {
+    const plate = render(PrimitiveView, { props: { primitive: picture, palette } }).body;
+    expect(plate).toContain("border-width: 1px 1px 1px 1px");
+  });
+});
+
+describe("the room's one moment is keyed by the plan's own group id", () => {
+  const css = readFileSync(new URL("./primitives/primitive.css", import.meta.url), "utf8");
+
+  it("a text and a shape carry the plan's group id as data-group", () => {
+    const word = render(PrimitiveView, {
+      props: { primitive: { ...line, role: "label", group_id: "room:ground" }, palette },
+    }).body;
+    expect(word).toContain('data-group="room:ground"');
+    const gauge = render(PrimitiveView, {
+      props: {
+        primitive: {
+          type: "shape" as const,
+          role: "marks",
+          x_px: 0,
+          y_px: 0,
+          w_px: 40,
+          h_px: 20,
+          group_id: "room:gauge",
+          shape: [{ kind: "circle", cx: 5, cy: 5, r: 3, fill: "accent" }],
+        } as unknown as Primitive,
+        palette,
+      },
+    }).body;
+    expect(gauge).toContain('data-group="room:gauge"');
+  });
+
+  it("a primitive without a group states no data-group", () => {
+    const plain = render(PrimitiveView, { props: { primitive: line, palette } }).body;
+    expect(plain).not.toContain("data-group");
+  });
+
+  it("every animation of a room group lives under prefers-reduced-motion: no-preference", () => {
+    const at = css.indexOf("@media (prefers-reduced-motion: no-preference)");
+    expect(at).toBeGreaterThan(-1);
+    const open = css.indexOf("{", at);
+    let depth = 1;
+    let end = open + 1;
+    while (depth > 0 && end < css.length) {
+      if (css[end] === "{") depth += 1;
+      if (css[end] === "}") depth -= 1;
+      end += 1;
+    }
+    const guarded = css.slice(open, end);
+    for (const group of ["room:ground", "room:gauge", "room:strip", "room:axis"]) {
+      expect(guarded, group).toContain(`data-group='${group}'`);
+    }
+    const unguarded = css.slice(0, at) + css.slice(end);
+    expect(unguarded).not.toMatch(/animation\s*:/);
+  });
+});

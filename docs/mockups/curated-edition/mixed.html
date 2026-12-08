@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<title>The Daily Tea — mixed spreads</title>
+<!--
+  MIXED SPREADS (DK0403, step 4 of the art-direction loop). Four A4 pairs and three phone pages,
+  built from the live day (harness-local/corpus/refetched/live-2026-11-16-refetched.json).
+  Sections are light departments: a name, a count and minutes on a line, never a divider page.
+  Every spread has one dominant piece and a supporting cast at two or more sizes; the dominant is
+  labelled in the dev caption under the spread, never on the page.
+  Real titles, sources, lengths and picture URLs come from the corpus. Body copy is the source's
+  own standfirst, one to three sentences: no invented words, and no site chrome.
+  House style of magazine.html / covers.html: the page kit's tokens, the static cuts, A4 794×1123.
+  Dev-only: "as built now" shows a current-build spread for contrast; the caption says which
+  sizes are on the page. Arrow keys page. Every name below is the source's own.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--chrome)}
+  body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .bar{height:44px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .bar b{font:600 18px/1 var(--display);color:#f2ede0}
+  .bar .sp{flex:1 1 auto}
+  .bar button{font:600 12px/1 var(--display);color:#dbd6c9;background:none;border:1px solid #3d443c;border-radius:2px;padding:7px 10px}
+  .bar button:hover{color:#fff;border-color:#8d8a7d}
+  .bar button[aria-pressed=true]{background:#3b423b;color:#f6f1e5}
+  .bar .n{font-variant-numeric:tabular-nums;color:#aaa596;min-width:86px;text-align:right}
+  .stage{position:relative;height:calc(100% - 44px);background:var(--stage);overflow:hidden}
+  .spread{position:absolute;left:50%;top:50%;display:flex;gap:0;transform-origin:center center;box-shadow:0 30px 70px -40px #000b}
+  .spread[hidden]{display:none}
+  .spread.phones{gap:26px;box-shadow:none;background:transparent}
+
+  /* ---------- the page: 794 × 1123, the page kit's frame ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page + .page{box-shadow:-1px 0 0 #0003}
+  .page[data-stock=green]{background:var(--stock);color:var(--chalk);--type:var(--chalk);--ground:var(--stock)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .page[data-stock=green] .folio{color:color-mix(in srgb,var(--chalk) 66%,transparent)}
+
+  /* ---------- type ---------- */
+  .name{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .h1{font:600 52px/.99 var(--display);letter-spacing:-.014em;margin:0}
+  .h1--s{font-size:44px}
+  .h2{font:600 30px/1.06 var(--display);margin:0}
+  .h3{font:600 20px/1.16 var(--display);margin:0}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .page[data-stock=green] .label{color:var(--soft)}
+  .label--ink{color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .page[data-stock=green] .label--ink{color:color-mix(in srgb,var(--chalk) 70%,transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:color-mix(in srgb,var(--ink) 78%,transparent)}
+  .page[data-stock=green] .byline{color:color-mix(in srgb,var(--chalk) 82%,transparent)}
+  .statement{font:400 26px/1.16 var(--light);margin:0;max-width:24em}
+  .muted{color:color-mix(in srgb,var(--ink) 66%,transparent)}
+  .page[data-stock=green] .muted{color:color-mix(in srgb,var(--chalk) 72%,transparent)}
+  .num{font-variant-numeric:lining-nums}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:6px;border-bottom:1px solid var(--rule);margin-bottom:16px;flex:none}
+  .lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .lines li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--rule)}
+  .lines .a{font:600 12.5px/1 var(--display);color:var(--accent)}
+  .lines .b{font:600 19px/1.14 var(--display)}
+  .lines .c{font-size:12.5px;color:color-mix(in srgb,var(--ink) 70%,transparent);white-space:nowrap}
+
+  /* a light department opener: name, count, minutes — one line, no divider page */
+  .dept{display:flex;align-items:baseline;gap:12px;margin:0 0 14px;flex:none}
+  .dept .dn{font:600 22px/1 var(--display);color:var(--accent)}
+  .dept .dm{font:400 13px/1 var(--text);color:color-mix(in srgb,var(--ink) 66%,transparent)}
+  .page[data-stock=green] .dept .dm{color:color-mix(in srgb,var(--chalk) 82%,transparent)}
+
+  /* ---------- pictures: the corpus's own, at native width, never upscaled ---------- */
+  .art{position:relative;margin:0;overflow:hidden;background:#d9d4c8;outline:1px solid color-mix(in srgb,var(--ink) 25%,transparent);outline-offset:-1px;flex:none}
+  .art img{display:block;width:100%;height:100%;object-fit:cover}
+  .play{position:absolute;left:10px;bottom:10px;z-index:1;display:flex;align-items:center;gap:8px;background:rgba(14,18,16,.82);color:#f2ede0;padding:5px 9px 5px 7px;font:600 12px/1 var(--display);letter-spacing:.03em}
+  .play i{width:0;height:0;border-left:9px solid #f2ede0;border-top:6px solid transparent;border-bottom:6px solid transparent;display:block}
+
+  /* ---------- cover ---------- */
+  .cover{display:flex;flex-direction:column;height:100%;justify-content:space-between;min-height:0}
+  .dateline{display:flex;justify-content:space-between;gap:16px;margin-top:14px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+  .lead-head{display:flex;flex-direction:column;gap:10px}
+  .cover .art{width:100%;aspect-ratio:3/2}
+
+  /* ---------- contents ---------- */
+  .cont{display:flex;flex-direction:column;gap:0;margin-top:6px}
+  .cont .row{display:grid;grid-template-columns:34px minmax(0,1fr) 150px 40px;gap:2px 14px;padding:15px 0 16px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .cont .cn{grid-row:1 / span 2;font:600 13px/1 var(--display);color:var(--accent)}
+  .cont .ct{font:600 26px/1.1 var(--display)}
+  .cont .cm{grid-column:2;font:400 13px/1.4 var(--text);color:color-mix(in srgb,var(--ink) 68%,transparent)}
+  .cont .cp{grid-row:1 / span 2;grid-column:4;font:600 15px/1 var(--display);color:var(--accent);text-align:right;font-variant-numeric:lining-nums}
+
+  .also{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .also li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:start;min-height:52px;padding:7px 0 8px;border-bottom:1px solid var(--rule);overflow:hidden}
+  .also .at{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 17px/1.2 var(--display)}
+  .also .am{font-size:12px;color:color-mix(in srgb,var(--ink) 64%,transparent);white-space:nowrap}
+  .weights{list-style:none;margin:0;padding:0}
+  .weights li{display:grid;grid-template-columns:120px minmax(0,1fr) 96px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule)}
+  .weights .wn{font:600 14px/1.2 var(--display)}
+  .weights .wbar{display:block;height:9px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .weights .wbar i{display:block;height:100%;background:var(--accent)}
+  .weights .wv{font:600 12.5px/1.2 var(--display);text-align:right;color:color-mix(in srgb,var(--ink) 70%,transparent)}
+
+  /* ---------- news: lead + second + briefs ---------- */
+  .band{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+  .band--2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+  .briefs{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr;gap:0 16px;align-items:stretch;align-content:stretch}
+  .briefs .label{grid-column:1 / -1}
+  .brief{display:flex;flex-direction:column;gap:4px;padding:7px 0 8px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);min-height:0;overflow:hidden}
+  .brief h3{font:600 15.5px/1.15 var(--display);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;height:calc(4 * 1.15em);margin:0;text-wrap:balance}
+  .brief .bs{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;height:calc(5 * 1.32em);margin:0}
+  .brief .bs{font:400 12px/1.32 var(--text);color:color-mix(in srgb,var(--ink) 76%,transparent)}
+  .brief .bm{font:400 10.5px/1.3 var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent);margin:auto 0 0;white-space:nowrap}
+  /* (d) an odd last cell spans the row and takes its picture: no empty quarter */
+  .brief--span{grid-column:1 / -1;display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:4px 14px;align-content:start}
+  .brief--span .art{grid-row:1 / span 3;width:112px;aspect-ratio:3/2;margin:0}
+  .brief--span h3{height:auto;-webkit-line-clamp:2;grid-column:2}
+  .brief--span .bs{grid-column:2}
+  .brief--span .bm{grid-column:2}
+
+  /* ---------- watching: one large still, a list ---------- */
+  .vlist{display:flex;flex-direction:column;margin-top:16px}
+  .vrow{display:grid;grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto 1fr;gap:2px 12px;align-items:start;padding:9px 0 10px;border-bottom:1px solid var(--rule)}
+  .vrow .vt{display:flex;flex-direction:column;min-height:100%}
+  .vrow h3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .vrow .vm{margin-top:auto}
+  .vrow .art{width:104px;aspect-ratio:16/9}
+  .vrow h3{font:600 18px/1.16 var(--display)}
+  .vrow .vm{font:400 12px/1.3 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent);margin-top:3px}
+  .page[data-stock=green] .vrow .vm{color:color-mix(in srgb,var(--chalk) 70%,transparent)}
+  .page[data-stock=green] .oneline{color:color-mix(in srgb,var(--chalk) 88%,transparent)}
+  .oneline{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:13.5px;white-space:nowrap;overflow:hidden}
+
+  /* ---------- listening ---------- */
+  .episode{display:flex;flex-direction:column;gap:9px}
+  .episode .art{width:100%;aspect-ratio:3/2}
+  .eplist{display:flex;flex-direction:column;margin-top:18px;border-top:1px solid var(--rule-strong)}
+
+  /* ---------- long reads ---------- */
+  .cols2{columns:2;column-gap:30px;font:400 15px/1.54 var(--text)}
+  .cols2 p{margin:0 0 10px}
+  .cast{display:flex;gap:20px;align-items:flex-start;padding-top:16px;border-top:1px solid var(--rule-strong);margin-top:18px}
+  .cast .art{width:150px;aspect-ratio:4/5}
+  .castrows{display:flex;flex-direction:column;margin-top:12px}
+  .castrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;padding:7px 0 8px;border-bottom:1px solid var(--rule)}
+  .castrow .cm2{grid-column:1;font-size:12px;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .castrow .cl{grid-row:1 / span 2;grid-column:2;font:600 13px/1.2 var(--display);color:var(--accent)}
+
+  /* ---------- rundown + end ---------- */
+  .rundown{display:grid;grid-template-columns:1fr 1fr;column-gap:34px;flex:1 1 auto;list-style:none;margin:0;padding:0;min-height:0;align-content:start}
+  .rundown li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:start;height:34px;padding:7px 0 0;border-bottom:1px solid var(--rule);break-inside:avoid;overflow:hidden}
+  .rundown .rt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;line-height:1.25}
+  .rundown .rm{font-size:11px;color:color-mix(in srgb,var(--ink) 62%,transparent);white-space:nowrap;text-align:right}
+  .endbar{display:flex;justify-content:space-between;gap:16px;margin-top:auto;padding-top:14px;border-top:1px solid var(--rule-strong)}
+  .endbar .e{font:600 26px/1 var(--display)}
+
+  /* ---------- phone pages ---------- */
+  .phone{position:relative;width:390px;height:844px;flex:none;background:var(--paper);border:11px solid #0c0e0d;border-radius:30px;overflow:hidden;color:var(--ink)}
+  .phone .pb{position:absolute;inset:0;padding:44px 20px 30px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+  .phone .mast{font:600 30px/1 var(--display);margin:0}
+  .phone .pl{font:600 10px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  .phone h1{font:600 25px/1.08 var(--display);margin:0}
+  .phone h2{font:600 19px/1.14 var(--display);margin:0}
+  .phone p{font:400 16px/1.5 var(--text);margin:0}
+  .phone .meta{font:400 12px/1.35 var(--text);color:color-mix(in srgb,var(--ink) 64%,transparent)}
+  .phone .art{width:100%;aspect-ratio:16/9}
+  .phone .rule{border-top:1px solid var(--rule);padding-top:8px}
+  .phone .row{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--rule)}
+  .phone .row .art{width:88px;aspect-ratio:16/9}
+  .phone .foot{margin-top:auto;display:flex;justify-content:space-between;font:600 9.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 55%,transparent)}
+
+  /* ---------- the dev caption: off the page, for the owner ---------- */
+  .devcap{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#14181399;color:#efe9db;padding:9px 16px;font:400 12px/1.4 var(--text);display:flex;gap:14px;align-items:baseline;backdrop-filter:blur(2px)}
+  .devcap b{font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
+  .devcap .sizes{color:#cfc9b8}
+  .built{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:var(--stage)}
+  .built img{max-height:100%;max-width:100%;box-shadow:0 30px 70px -40px #000b}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>The Daily Tea</b><span>mixed spreads · live day, 16 November 2026</span>
+  <span class="sp"></span>
+  <button id="built" aria-pressed="false" title="Show the current build for contrast">as built now</button>
+  <button id="prev" aria-label="Previous spread">←</button>
+  <span class="n" id="count">1 / 5</span>
+  <button id="next" aria-label="Next spread">→</button>
+</div>
+
+<div class="stage" id="stage">
+
+  <!-- ==================== SPREAD 1 · cover + contents ==================== -->
+  <section class="spread" data-nat="1588x1123">
+    <div class="page" data-min="1">
+      <div class="body"><div class="cover">
+        <div>
+          <h1 class="name">The Daily Tea</h1>
+          <div class="dateline"><span class="label">Monday 16 November 2026</span><span class="label">The live day</span></div>
+        </div>
+        <div class="lead-head">
+          <p class="label">Lead · News · page 3</p>
+          <h2 class="h1 h1--s">America’s air traffic control system couldn’t handle a single bad router</h2>
+          <figure class="art"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304497345.jpg?quality=90&amp;strip=all&amp;crop=16.65%2C0%2C66.7%2C100&amp;w=2400" alt=""></figure>
+          <p class="byline">Darryl Campbell · The Verge · 8 min</p>
+        </div>
+        <div>
+          <p class="label label--ink" style="margin-bottom:6px">Also today</p>
+          <ul class="lines">
+            <li><span class="a num">2</span><span class="b">Jensen Huang might be plotting a return and more of the latest Nvidia drama</span><span class="c">News · 1 min</span></li>
+            <li><span class="a num">3</span><span class="b">Mercedes&#x27; clever new driving assist handles complex traffic like a champ</span><span class="c">News · 7 min</span></li>
+            <li><span class="a num">4</span><span class="b">What brought all US air traffic to a standstill?</span><span class="c">Watching · 10 min</span></li>
+          </ul>
+        </div>
+      </div></div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">1</span><span>Cover</span></div>
+    </div>
+
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Contents</span></div>
+        <h1 class="h1" style="font-size:40px">In this edition</h1>
+        <p class="statement" style="font-size:22px;margin-top:8px">News, Watching, Listening, Long reads.</p>
+        <div class="cont">
+          <div class="row"><span class="cn num">1</span><span class="ct">News</span><span class="cm num">6 items · 25 min</span><span class="cp num">3</span></div>
+          <div class="row"><span class="cn num">2</span><span class="ct">Watching</span><span class="cm num">5 to watch · 23 min later</span><span class="cp num">4</span></div>
+          <div class="row"><span class="cn num">3</span><span class="ct">Listening</span><span class="cm num">3 episodes · 19 min</span><span class="cp num">5</span></div>
+          <div class="row"><span class="cn num">4</span><span class="ct">Long reads</span><span class="cm num">5 pieces · 59 min</span><span class="cp num">6</span></div>
+          <div class="row"><span class="cn num">5</span><span class="ct">More</span><span class="cm num">14 items</span><span class="cp num">7</span></div>
+        </div>
+        <p class="label label--ink" style="margin:18px 0 4px">Also today</p>
+        <ul class="also" data-grid="also" data-cols="1">
+          <li data-cell><span class="at">FAA has lifted its third-ever nationwide ground stop</span><span class="am num">News · 3 min</span></li>
+          <li data-cell><span class="at">Senator slams Commerce Secretary for flow of Nvidia AI chips to China</span><span class="am num">News · 2 min</span></li>
+          <li data-cell><span class="at">Jensen Huang considering Nvidia comeback as CEO, reports say</span><span class="am num">Watching · 7 min</span></li>
+          <li data-cell><span class="at">What is worth doing in life</span><span class="am num">Long reads · 10 min</span></li>
+        </ul>
+        <div style="margin-top:auto">
+          <p class="label label--ink" style="margin-bottom:8px">How the day is weighted</p>
+          <ul class="weights">
+            <li><span class="wn">News</span><span class="wbar"><i style="width:42%"></i></span><span class="wv num">25 min</span></li>
+            <li><span class="wn">Long reads</span><span class="wbar"><i style="width:100%"></i></span><span class="wv num">59 min</span></li>
+            <li><span class="wn">Listening</span><span class="wbar"><i style="width:32%"></i></span><span class="wv num">19 min</span></li>
+            <li><span class="wn">Watching</span><span class="wbar"><i style="width:39%"></i></span><span class="wv num">23 min later</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">2</span><span>Contents</span></div>
+    </div>
+
+    <div class="devcap"><b>S1</b><span>cover: one dominant — the 8-min lead at 3:2 with the corpus's own photo — and three lines of cast at 19 px, with deliberate air under the list; contents: five departments, one line each, four also-today lines and the day's weights. The cover keeps its air: it is designed, not paced. <span class="sizes">sizes 46 / 22 / 19 px</span></span></div>
+  </section>
+
+  <!-- ==================== SPREAD 2 · News | Watching ==================== -->
+  <section class="spread" data-nat="1588x1123" hidden>
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">News</span></div>
+        <p class="dept"><span class="dn">News</span><span class="dm num">6 items today · 25 min · from 4 sources</span></p>
+        <p class="label">Lead · continued from page 1 · 8 min</p>
+        <h2 class="h1 h1--s" style="margin-top:6px;font-size:42px;max-width:17ch">America’s air traffic control system couldn’t handle a single bad router</h2>
+        <p class="byline" style="margin-top:8px">Darryl Campbell · The Verge · 8 min</p>
+        <p style="font:400 18px/1.5 var(--text);margin:12px 0 0;color:color-mix(in srgb,var(--ink) 92%,transparent)">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+        <p style="font:400 18px/1.5 var(--text);margin:10px 0 0;color:color-mix(in srgb,var(--ink) 92%,transparent)">Thirty minutes outside Atlanta, the pilot got on the intercom to announce that something was wrong. A communications issue with the Federal Aviation Administration was cascading across the country. The pilot didn’t offer much detail except to say that the issue might affect gate access and connecting flights.</p>
+
+        <div class="band" style="margin-top:auto;padding-top:11px;border-top:1px solid var(--rule-strong)">
+          <div>
+            <p class="label">Second · 4 min</p>
+            <h3 class="h3" style="font-size:20px;margin-top:6px">FAA expands AI advice to manage air traffic congestion across entire US airspace</h3>
+            <p class="byline" style="margin-top:4px;font-size:13.5px;line-height:1.42">Airlines praised the AI tool, but the air traffic controllers’ union wasn’t involved.</p>
+            <p class="byline" style="margin-top:6px;font-size:13.5px;line-height:1.42">The US government has expanded the use of an AI tool for advising air traffic controllers to assist in managing air traffic across the entire national airspace system. Airline executives have voiced support for the rollout, but the US labor union representing air traffic controllers has said it was not involved in designing or testing the AI-driven system.</p>
+            <figure class="art" style="width:140px;aspect-ratio:3/2;margin-top:8px"><img src="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Pilots-during-DFW-departure-640x427.jpg" alt=""></figure>
+            <p class="byline" style="margin-top:6px">Jeremy Hsu · Ars Technica · 4 min</p>
+          </div>
+          <div class="briefs" data-grid="news-briefs" data-cols="2">
+            <p class="label label--ink" data-head style="margin-bottom:6px">Also in News · 4</p>
+            <div class="brief" data-cell><h3>Apple’s first smart glasses are coming together</h3><p class="bs">The company’s Siri AI-powered eyewear is set to be announced at WWDC next year.</p><p class="bm num">The Verge · 1 min</p></div>
+<div class="brief" data-cell><h3>An overview of Jensen Huang’s messy days</h3><p class="bs">Things moved fast for the now former CEO of Nvidia.</p><p class="bm num">The Verge · 8 min</p></div>
+<div class="brief" data-cell><h3>Robert Pattinson is Amazon’s first James Bond</h3><p class="bs">Bond director Denis Villeneuve and Pattinson already worked together in the upcoming Dune: Part Three.</p><p class="bm num">The Verge · 1 min</p></div>
+<div class="brief" data-cell><h3>Slurp Mode</h3><p class="bs">Mach 3+ city intel for traveling the entire planet is here.</p><p class="bm num">Blackbird Spyplane · 4 min</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">3</span><span>News</span></div>
+    </div>
+
+    <div class="page" data-stock="green">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Watching</span></div>
+        <p class="dept"><span class="dn">Watching</span><span class="dm num">5 to watch · 23 min later</span></p>
+        <h2 class="h1 h1--s" style="margin-top:2px;font-size:30px">What brought all US air traffic to a standstill?</h2>
+        <figure class="art" style="width:100%;aspect-ratio:16/9;margin-top:10px"><img src="https://i3.ytimg.com/vi/2tng58e3b2E/hqdefault.jpg" alt=""><span class="play"><i></i>10:00</span></figure>
+        <p class="byline" style="margin-top:8px">YouTube · BBC News</p>
+        <p style="font:400 14.5px/1.45 var(--text);margin:7px 0 0;color:color-mix(in srgb,var(--chalk) 88%,transparent);max-width:58ch">The US Transportation Secretary now says Friday&#x27;s hours-long nationwide ground stop across the US was caused by an issue following a copper wire upgrade.</p>
+
+        <div class="vlist" data-grid="watch" data-cols="1" style="margin-top:auto">
+          <div class="vrow" data-cell><figure class="art"><img src="https://i3.ytimg.com/vi/jMDCWU9Dr-U/hqdefault.jpg" alt=""></figure>
+            <div><h3>Jensen Huang considering Nvidia comeback as CEO, reports say</h3><p class="vm num">YouTube · BBC News · 7 min</p></div></div>
+          <div class="vrow" data-cell><figure class="art"><img src="https://i2.ytimg.com/vi/9sjQGb9fi7E/hqdefault.jpg" alt=""></figure>
+            <div><h3>Why Nvidia’s former CEO was the perfect target for China</h3><p class="vm num">YouTube · Vox · 3 min</p></div></div>
+          <div class="vrow" data-cell><figure class="art"><img src="https://i1.ytimg.com/vi/ttPtOAxSMms/hqdefault.jpg" alt=""></figure>
+            <div><h3>Why the Nvidia spy scandal is so important</h3><p class="vm num">YouTube · Vox · 2 min</p></div></div>
+        </div>
+        <div class="oneline" style="margin-top:2px"><span>How do computer servers work?</span><span class="muted num">0:50</span></div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">4</span><span>Watching</span></div>
+    </div>
+
+    <div class="devcap"><b>S2</b><span>News: one 8-min lead at 3:2 photo (dominant) + a 4-min second with a 3:2 photo + four briefs at 17 px. Watching: one 10-min still at 16:9 (dominant) + three 120-px thumbs and one line. <span class="sizes">sizes 44 / 24 / 19 / 17 px</span></span></div>
+  </section>
+
+  <!-- ==================== SPREAD 3 · Listening | Long reads ==================== -->
+  <section class="spread" data-nat="1588x1123" hidden>
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Listening</span></div>
+        <p class="dept"><span class="dn">Listening</span><span class="dm num">3 episodes · 19 min</span></p>
+        <div class="episode">
+          <p class="label">Episode · 12 min</p>
+          <h2 class="h1 h1--s" style="margin-top:6px;font-size:38px">Audrey Hobert: The Art of Observation</h2>
+          <figure class="art" style="aspect-ratio:3/2;position:relative"><img src="https://substackcdn.com/image/fetch/$s_!6JQ_!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F8e207abd-9f57-4c73-bb82-f4a4515edf3c_2560x1440.jpeg" alt=""><span class="play"><i></i>12 min</span></figure>
+          <p class="byline">Charlie Harding · Switched On Pop · 12 min</p>
+          <p style="font:400 15px/1.5 var(--text);margin:2px 0 0;color:color-mix(in srgb,var(--ink) 88%,transparent)">Audrey Hobert went from writing for Nickelodeon to co-writing hits on Gracie Abrams’s The Secret of Us to releasing her debut album, Who’s The Clown, in under two years.</p>
+          <p style="font:400 15px/1.5 var(--text);margin:6px 0 0;color:color-mix(in srgb,var(--ink) 88%,transparent)">Audrey Hobert went from writing for Nickelodeon to co-writing hits on Gracie Abrams’s The Secret of Us to releasing her debut album, Who’s The Clown, in under two years. I sat down with her at Chelsea studios in front of a live audience of NYU Steindardt songwriting students to talk about loneliness, humor, and the strange feeling of being watched.</p>
+        </div>
+        <div class="eplist" style="margin-top:12px">
+          <div class="castrow"><h3 class="h3" style="font-size:20px">The Birth of an Anthem: Pete Townshend on &quot;My Generation&quot;</h3><span class="cl num">5 min</span>
+            <span class="cm2">Few songs speak to an entire generation and sit at the intersection of multiple music histories quite like The Who&#x27;s &quot;My Generation.&quot; This groundbreaking track wasn&#x27;t just a hit—it became an anthem that defined youth culture in the 1960s and continues to resonate today.</span></div>
+          <div class="castrow"><h3 class="h3" style="font-size:20px">The 2026 Grammys: &quot;ICE OUT&quot;</h3><span class="cl num">2 min</span>
+            <span class="cm2">Sixty-seven ceremonies. That’s how long the Grammys went without a Spanish-language album winning Album of the Year. João Gilberto’s bossa nova collaboration with Stan Getz won in 1965, but that was in Portuguese and English.</span></div>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">5</span><span>Listening</span></div>
+    </div>
+
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Long reads</span></div>
+        <p class="dept"><span class="dn">Long reads</span><span class="dm num">5 pieces · 59 min</span></p>
+        <p class="label">Lead · 18 min</p>
+        <h1 class="h1" style="margin-top:8px;font-size:52px;max-width:19ch">Against Against Handover</h1>
+        <p class="byline" style="margin-top:10px">Scott Alexander · Astral Codex Ten · 18 min</p>
+        <p style="font:400 18px/1.5 var(--text);margin-top:14px;max-width:34em">The latest bugbear is “AI successionism”, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas.</p>
+        <p style="font:400 18px/1.5 var(--text);margin-top:10px;max-width:34em">True successionism says that AIs should take over, killing humans or steamrolling over their interests. This is very bad: a compact description of the thing that AI safety is against. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control.</p>
+        <p style="font:400 18px/1.5 var(--text);margin-top:10px;max-width:34em">Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control.</p>
+
+        <div class="cast">
+          <figure class="art"><img src="https://substackcdn.com/image/fetch/$s_!gvFB!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fe5978a7e-e945-460a-8ad0-7ba9efaed065_1721x2153.png" alt=""></figure>
+          <div style="min-width:0;flex:1">
+            <h3 class="h3" style="font-size:24px">What is worth doing in life</h3>
+            <p class="byline" style="margin-top:4px">Blackbird Spyplane · 10 min</p>
+            <p class="byline" style="margin-top:6px;font-size:14px;line-height:1.45">Our interviews with Emma Cline, Adam Sandler, Petra Collins, Nathan Fielder, Sarah Squirm, Mac DeMarco, Ryota Iwai from Auralee, Christophe Lemaire, Brendan from Turnstile, MJ Lenderman, André 3000, Matty Matheson, Father John Misty, Steven Yeun, Pusha T, Conner O’Malley, Cameron Winter &amp; more are here.</p>
+          </div>
+        </div>
+        <div class="castrows">
+          <div class="castrow"><h3 class="h3">how to enter side doors</h3><span class="cl num">14 min</span><span class="cm2">Recently, I’ve been teaching a class of final-year university students, many of whom are increasingly, and understandably, anxious about the shrinking graduate job market.</span></div>
+          <div class="castrow"><h3 class="h3">the more you write, the more you begin to see</h3><span class="cl num">10 min</span><span class="cm2">When I started writing personal essays in May last year, I expected it to be a fun, low-stakes creative experiment. I had always been drawn to writing, first through stories and later through essays in university, so I expected it to feel familiar.</span></div>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">6</span><span>Long reads</span></div>
+    </div>
+
+    <div class="devcap"><b>S3</b><span>Listening (quiet half): one 12-min episode at 3:2 art (dominant) + two lines at 20 px. Long reads (heavy half): a type-led 18-min lead at 46 px (dominant, no landscape photo exists) + a 24-px preview with a 4:5 portrait + two 20-px rows. <span class="sizes">sizes 46 / 38 / 24 / 20 px</span></span></div>
+  </section>
+
+  <!-- ==================== SPREAD 4 · rundown + the end ==================== -->
+  <section class="spread" data-nat="1588x1123" hidden>
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">More</span></div>
+        <p class="dept"><span class="dn">More</span><span class="dm num">14 items · the rest of the day</span></p>
+        <ul class="rundown" data-grid="rundown" data-cols="2">
+          <li data-cell><span class="rt">Apple’s first smart glasses are coming together</span><span class="rm num">theverge · 1 min</span></li>
+<li data-cell><span class="rt">How will Dems embrace the left in 2028?</span><span class="rm num">Vox · 2 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#7: Pop-Up Conveyor Belts</span><span class="rm num">ethoslab · 64 min</span></li>
+<li data-cell><span class="rt">Thank you and Goodbye.</span><span class="rm num">pewdiepie · 37 min</span></li>
+<li data-cell><span class="rt">I Google Myself..</span><span class="rm num">pewdiepie · 12 min</span></li>
+<li data-cell><span class="rt">Your Book Review: Storm Of Steel</span><span class="rm num">astralcodexten · 33 min</span></li>
+<li data-cell><span class="rt">Nothing Sweeter Than This Moment</span><span class="rm num">pewdiepie · 28 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#9: Fog Moss Beach</span><span class="rm num">ethoslab · 58 min</span></li>
+<li data-cell><span class="rt">Is the AI party over after a week from hell?</span><span class="rm num">BBCNews · 16 min</span></li>
+<li data-cell><span class="rt">An overview of Jensen Huang’s messy days</span><span class="rm num">theverge · 8 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#14: Details Overload</span><span class="rm num">ethoslab · 60 min</span></li>
+<li data-cell><span class="rt">Your Book Review: Orality and Literacy</span><span class="rm num">astralcodexten · 29 min</span></li>
+<li data-cell><span class="rt">Ending the vlogs.</span><span class="rm num">pewdiepie · 34 min</span></li>
+<li data-cell><span class="rt">Why do deserts get cold at night?</span><span class="rm num">veritasium · 1 min</span></li>
+<li data-cell><span class="rt">Blue Box Season 2</span><span class="rm num">AniList dhawk · 1 min</span></li>
+<li data-cell><span class="rt">Robert Pattinson is Amazon’s first James Bond</span><span class="rm num">theverge · 1 min</span></li>
+<li data-cell><span class="rt">Qwen4-Max</span><span class="rm num">hnrss · 1 min</span></li>
+<li data-cell><span class="rt">Aoashi Season 2</span><span class="rm num">AniList itsac3d · 1 min</span></li>
+<li data-cell><span class="rt">Coming up on your list</span><span class="rm num">AniList itsac3d · 1 min</span></li>
+<li data-cell><span class="rt">When you lose weight where does it go?</span><span class="rm num">veritasium · 1 min</span></li>
+<li data-cell><span class="rt">Slurp Mode</span><span class="rm num">blackbirdspyplane · 4 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#10: Scrappers Street</span><span class="rm num">ethoslab · 51 min</span></li>
+<li data-cell><span class="rt">I Failed</span><span class="rm num">pewdiepie · 10 min</span></li>
+<li data-cell><span class="rt">PSYREN</span><span class="rm num">AniList xinil · 1 min</span></li>
+<li data-cell><span class="rt">Black Clover</span><span class="rm num">AniList dhawk · 1 min</span></li>
+<li data-cell><span class="rt">Enough with all these fashion weeks</span><span class="rm num">blackbirdspyplane · 6 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#13: Server Side Quests</span><span class="rm num">ethoslab · 52 min</span></li>
+<li data-cell><span class="rt">The AI backlash needs a plan</span><span class="rm num">platformer · 14 min</span></li>
+<li data-cell><span class="rt">How the world’s fires changed while humanity hit pause</span><span class="rm num">feeds · 7 min</span></li>
+<li data-cell><span class="rt">Escaping The “Outside Criticism” Trap</span><span class="rm num">astralcodexten · 7 min</span></li>
+<li data-cell><span class="rt">Overgeared</span><span class="rm num">AniList dhawk · 1 min</span></li>
+<li data-cell><span class="rt">The Nvidia scandal isn’t slowing down</span><span class="rm num">theverge · 5 min</span></li>
+<li data-cell><span class="rt">Coming up on your list</span><span class="rm num">AniList itsac3d · 1 min</span></li>
+<li data-cell><span class="rt">Apply to Become A NASA Astronaut</span><span class="rm num">NASA · 1 min</span></li>
+<li data-cell><span class="rt">So What&#x27;s Wrong with Getting Reborn as a Goblin?</span><span class="rm num">AniList xinil · 1 min</span></li>
+<li data-cell><span class="rt">Blue Box Season 2</span><span class="rm num">AniList itsac3d · 1 min</span></li>
+<li data-cell><span class="rt">Making Gunpowder From Scratch</span><span class="rm num">veritasium · 1 min</span></li>
+<li data-cell><span class="rt">The long road to change in Mississippi</span><span class="rm num">Vox · 2 min</span></li>
+<li data-cell><span class="rt">Big-money broke behavior</span><span class="rm num">blackbirdspyplane · 8 min</span></li>
+<li data-cell><span class="rt">Etho Plays Minecraft - Episode 597: The Mob Museum</span><span class="rm num">ethoslab · 46 min</span></li>
+<li data-cell><span class="rt">Aoashi Season 2</span><span class="rm num">AniList xinil · 1 min</span></li>
+<li data-cell><span class="rt">We&#x27;re trying something new...</span><span class="rm num">veritasium · 5 min</span></li>
+<li data-cell><span class="rt">Why are fewer Black Americans getting GLP-1s?</span><span class="rm num">Vox · 10 min</span></li>
+<li data-cell><span class="rt">misery is contagious, but so is joy</span><span class="rm num">velvetnoise · 11 min</span></li>
+<li data-cell><span class="rt">Frank Sinatra Continues to Shape Pop Music</span><span class="rm num">switchedonpop · 6 min</span></li>
+<li data-cell><span class="rt">What happens if I lower this weight into the water?</span><span class="rm num">veritasium · 1 min</span></li>
+<li data-cell><span class="rt">It&#x27;s always DNS, so why are we running our own?</span><span class="rm num">hnrss · 7 min</span></li>
+<li data-cell><span class="rt">A tiny piano changed everything</span><span class="rm num">switchedonpop · 2 min</span></li>
+<li data-cell><span class="rt">My California Ballot, 2026</span><span class="rm num">astralcodexten · 23 min</span></li>
+<li data-cell><span class="rt">Hermitcraft S11#6: Going Warp Speed</span><span class="rm num">ethoslab · 40 min</span></li>
+        </ul>
+        <p class="byline" style="margin-top:auto;padding-top:14px;border-top:1px solid var(--rule-strong)">Every item the four departments did not print, one line each.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">7</span><span>More</span></div>
+    </div>
+
+    <div class="page">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Long reads</span></div>
+        <p class="label">Last · 7 min</p>
+        <h2 class="h1 h1--s" style="margin-top:8px;font-size:36px">what i learned on a creative sabbatical</h2>
+        <figure class="art" style="width:100%;aspect-ratio:3/2;margin-top:12px"><img src="https://substackcdn.com/image/fetch/$s_!Y_U6!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fe019d5df-59a7-432d-a7b4-6d4e32b7b241_1114x708.png" alt=""></figure>
+        <p class="byline" style="margin-top:8px">maja · Velvet Noise · 7 min</p>
+        <p style="font:400 16px/1.55 var(--text);margin-top:12px;max-width:30em">A few months ago, I started a sabbatical with the earnest and deliberately experimental intention of writing more and exploring what a fully self-directed creative life might look like.</p>
+        <p style="font:400 16px/1.55 var(--text);margin-top:10px;max-width:30em"></p>
+        <p style="font:400 16px/1.55 var(--text);margin-top:10px;max-width:30em">The writing machine that had once turned in the background of my life now sat squarely in front of me, and the more directly I looked at it, the more it stalled.</p>
+        <div class="endbar"><span class="e">End of the edition</span><span class="muted">Back tomorrow at 07:00.</span></div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">8</span><span>End</span></div>
+    </div>
+
+    <div class="devcap"><b>S4</b><span>quick back: a two-column rundown at 15 px that fills both columns to the foot, no dominant (the weight is the volume of lines) + the end: the 7-min closer with a 3:2 photo at 36 px runs on to three paragraphs; the band under it is the page's named air. <span class="sizes">sizes 36 / 15 px</span></span></div>
+  </section>
+
+  <!-- ==================== SPREAD 5 · phone pages ==================== -->
+  <section class="spread phones" data-nat="1230x866" hidden>
+    <div class="phone">
+      <div class="pb">
+        <p class="pl">News · 6 items · page 3</p>
+        <h1>America’s air traffic control system couldn’t handle a single bad router</h1>
+        <p class="meta">Darryl Campbell · The Verge · 8 min</p>
+        <figure class="art" style="aspect-ratio:3/2"><img src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/11/gettyimages-2304497345.jpg?quality=90&amp;strip=all&amp;crop=16.65%2C0%2C66.7%2C100&amp;w=2400" alt=""></figure>
+        <p style="font-size:15px;line-height:1.5">Inside the Friday the 13th telecommunications breakdown that stranded 1.5 million flyers, and the chaotic briefings that fueled conspiracy theories instead of public trust.</p>
+        <div class="rule"></div>
+        <h2>FAA has lifted its third-ever nationwide ground stop</h2>
+        <p class="meta">Eric Bangeman · Ars Technica · 3 min</p>
+        <div class="rule"></div>
+        <h2>Jensen Huang might be plotting a return and more of the latest Nvidia drama</h2>
+        <p class="meta">Terrence O’Brien · The Verge · 1 min</p>
+
+        <div class="foot"><span>The Daily Tea</span><span>2</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="pb">
+        <p class="pl">Watching · 5 to watch</p>
+        <h1 style="font-size:23px">What brought all US air traffic to a standstill?</h1>
+        <figure class="art"><img src="https://i3.ytimg.com/vi/2tng58e3b2E/hqdefault.jpg" alt=""><span class="play" style="left:auto;right:10px;top:10px;bottom:auto"><i></i>10:00</span></figure>
+        <p class="meta">YouTube · BBC News</p>
+        <p style="font-size:15px;line-height:1.5">The US Transportation Secretary now says Friday&#x27;s hours-long nationwide ground stop across the US was caused by an issue following a copper wire upgrade.</p>
+        <div class="row" style="margin-top:auto"><figure class="art"><img src="https://i3.ytimg.com/vi/jMDCWU9Dr-U/hqdefault.jpg" alt=""></figure><div><h2 style="font-size:16px">Jensen Huang considering Nvidia comeback as CEO, reports say</h2><p class="meta">7 min</p></div></div>
+        <div class="row"><figure class="art"><img src="https://i2.ytimg.com/vi/9sjQGb9fi7E/hqdefault.jpg" alt=""></figure><div><h2 style="font-size:16px">Why Nvidia’s former CEO was the perfect target for China</h2><p class="meta">3 min</p></div></div>
+        <div class="row"><figure class="art"><img src="https://i1.ytimg.com/vi/ttPtOAxSMms/hqdefault.jpg" alt=""></figure><div><h2 style="font-size:16px">Why the Nvidia spy scandal is so important</h2><p class="meta">2 min</p></div></div>
+        <div class="foot"><span>The Daily Tea</span><span>3</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="pb">
+        <p class="pl">Long reads · page 6</p>
+        <h1 style="font-size:27px">Against Against Handover</h1>
+        <p class="meta">Scott Alexander · 18 min</p>
+        <p style="font-size:17px;margin-top:6px">The latest bugbear is “AI successionism”, the belief that AIs should succeed humans as rulers of Earth. But some critiques fail to distinguish between two different ideas.</p>
+        <p style="font-size:17px;margin-top:10px">True successionism says that AIs should take over, killing humans or steamrolling over their interests. This is very bad: a compact description of the thing that AI safety is against. Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control.</p>
+        <p style="font-size:17px;margin-top:10px">Handoverism says that humans should prioritize their own interests, but that those interests may be well-served by having aligned AIs in positions of control.</p>
+        <div class="rule" style="margin-top:auto"></div>
+        <h2 style="font-size:17px">What is worth doing in life</h2>
+        <p class="meta">10 min · Blackbird Spyplane</p>
+        <div class="foot"><span>The Daily Tea</span><span>6</span></div>
+      </div>
+    </div>
+
+    <div class="devcap"><b>S5</b><span>phone: the same grammar in one column — the 8-min lead at 25 px with its photo, two briefs under a rule; the video page keeps its length on the still; the long read is type-first, as on paper. <span class="sizes">sizes 25 / 19 / 17 / 15 px</span></span></div>
+  </section>
+
+  <!-- ==================== SPREAD 6 · as built now ==================== -->
+  <section class="spread" data-nat="1588x1123" hidden>
+    <div class="built"><img src="../../../harness-local/review/shots/desks-built/r4-6.png" alt="the current build, one spread for contrast"></div>
+    <div class="devcap"><b>A/B</b><span>as built now: the section build's own spread for contrast — one format repeated per page. Nothing on this page is part of the proposal.</span></div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================== paging */
+const spreads=[...document.querySelectorAll('.spread')], stage=$('#stage'), count=$('#count');
+let at=0, built=false;
+function $(s,r=document){return r.querySelector(s)}
+function fit(){
+  const sp=spreads[at]; if(!sp)return;
+  const [w,h]=(sp.dataset.nat||'1588x1123').split('x').map(Number);
+  const s=Math.min((stage.clientWidth-90)/w,(stage.clientHeight-96)/h);
+  sp.style.transform=`translate(-50%,-50%) scale(${s.toFixed(4)})`;
+}
+function show(n){
+  at=(n+spreads.length)%spreads.length;
+  spreads.forEach((sp,i)=>sp.hidden=i!==at);
+  count.textContent=`${at+1} / ${spreads.length}`;
+  fit();
+}
+function toggleBuilt(on){
+  built=on===undefined?!built:on;
+  $('#built').setAttribute('aria-pressed',String(built));
+  show(built?spreads.length-1:0);
+}
+$('#prev').onclick=()=>show(at-1);
+$('#next').onclick=()=>show(at+1);
+$('#built').onclick=()=>toggleBuilt();
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){e.preventDefault();show(at+1)}
+  if(e.key==='ArrowLeft'){e.preventDefault();show(at-1)}
+});
+window.addEventListener('resize',fit);
+/* images settle the layout: refit once they load */
+document.querySelectorAll('img').forEach(img=>img.addEventListener('load',fit,{once:true}));
+show(0);
+</script>
+</body>
+</html>

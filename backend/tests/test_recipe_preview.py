@@ -1,4 +1,5 @@
 """A recipe preview reads one page and stores nothing (ADR-0069)."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

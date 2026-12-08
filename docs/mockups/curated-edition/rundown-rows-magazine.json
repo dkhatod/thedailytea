@@ -1,0 +1,37 @@
+{
+ "file": "magazine.html",
+ "note": "The mockup's own rundown rows (.lines li) at its 520 px .groups block, measured in Chromium by the render script in docs/mockups/curated-edition/README.md; the non-tight rundown only.",
+ "width": 520,
+ "rows": [
+  {
+   "title": "Building a writing desk from one board",
+   "creator": "Slow Workshop",
+   "length": "31 min to watch",
+   "h": 56.75
+  },
+  {
+   "title": "Every bridge on the river, walked in a day",
+   "creator": "Long Way Round",
+   "length": "16 min to watch",
+   "h": 56.75
+  },
+  {
+   "title": "Sharpening stream (live replay)",
+   "creator": "Edge Case",
+   "length": "122 min to watch",
+   "h": 56.75
+  },
+  {
+   "title": "Devlog 41: layers, at last",
+   "creator": "Cartograph Dev Log",
+   "length": "9 min to watch",
+   "h": 56.75
+  },
+  {
+   "title": "Three knots worth knowing",
+   "creator": "Long Way Round",
+   "length": "6 min to watch",
+   "h": 56.75
+  }
+ ]
+}

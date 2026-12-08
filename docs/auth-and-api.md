@@ -3,6 +3,23 @@
 > Source of truth for: auth flow, roles, API conventions, endpoints, instance
 > configuration.
 
+## 0. Instance configuration
+
+Two homes, one rule: a credential the instance needs may be stored encrypted in
+`instance_secrets` (ADR-0128) or injected as an environment variable. The stored
+row wins; the environment is the fallback for deployments whose platform injects
+secrets at boot. A row that will not decrypt is an error, never a silent
+fallback. `SECRETS_KEY` is the exception — it is the key, so it lives only in the
+environment.
+
+Instance-wide credentials are written at `PUT /v1/instance/connected-app` and
+forgotten at `DELETE`, both **admin-only** (`role_required`, 403 for anyone
+else). Any signed-in reader may `GET` the same route: it says whether Connect is
+offered and where the sign-in returns to, with the client id masked and the
+secret never present. The first admin comes from
+`python -m app.ops admin grant <username>`, so a deployment cannot be locked out
+of its own settings.
+
 ## 1. Auth
 
 - **Passwords:** Argon2id via a maintained library; minimum length 12, no
@@ -135,14 +152,15 @@ URLs.
 |---|---|
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save; `GET /profiles/{id}/status` (why the paper is late or missing: one status reason plus notes; ADR-0044, docs/composition.md §5) |
-| Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
-| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
+| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
-| Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
+| Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads` (an open), `PUT /editions/{id}/reads/{item_id}` (every other act on one printed piece: seen unopened, a quick leave, a depth in basis points, a dismissal; one monotonic merge into one row, ADR-0096 amendment 1 §4.1), `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`, `DELETE /reads` (forget what I opened: clears reads, depth and passes; dismissals survive); `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
 | Sources | CRUD on `/sources`; `POST /sources/substack` (handle or URL → `rss` source in a paper, ADR-0009); `POST /sources/feed` (any RSS or Atom link); `POST /sources/plugin` (a plugin source with its config document, schema-validated, secrets refused, defaults applied; verify-on-add like the feed); `GET`/`POST /recipes`, `PATCH /recipes/{id}` and `DELETE /recipes/{id}` (the caller's saved web recipes); `POST /recipes/preview` (one dry run of an unsaved recipe; stores nothing, rate-limited); `POST /recipes/inspect` (read a page once and hold the document in an in-process page tab under an opaque, per-reader token; answers the repeated blocks on it and spends the same hourly budget as preview); `POST /recipes/probe` (resolve a recipe against a held tab: no network, no rate, no write, and `410 page_expired` when the tab is gone, which the reader clears by reading the page again); `POST /sources/recipe` (install a saved recipe as a `web_recipe` source); `GET /plugins` (every loaded plugin from the worker-recorded catalog: id, name, version, config schema, fetch budget — the setup card builds its form from it); `DELETE /sources/{id}` (soft delete); `GET`/`PUT /sources/{id}/settings` (schema-driven config, write-only secrets, ADR-0014); `PUT /sources/{id}/tags` (the reader's tags on one source) and `PUT /sources/tags` (one tag across many sources; no surface uses it yet); a tag is a `sources.tags` entry and a section routes by it, case-folded (TASK-DK0102); `GET /profiles/{id}/sources`; link to papers with alias, priority, mute; `POST /sources/{id}/fetch`; `GET /sources/{id}/runs` |
 | Catalog and presets | `GET /catalog` (static starter suggestions), `GET /presets` (paper presets) |
 | Sharing | `GET .../export`; `POST /profiles/import` with a `dry_run` flag |
+| Pictures and plates | `GET /v1/items/{item_id}/picture?url=&width=` (ADR-0090 §2/§4) and `GET /v1/items/{item_id}/cutout?url=/cutouts/<digest>.webp` (ADR-0125): both are item-scoped, both 404 for another reader's item, a url the item does not hold, or a shape that is not a reference; both are proxied by SvelteKit (`/api/pictures/…`, `/api/cutouts/…`) and cache `private, immutable`. The cut-out route additionally requires the plate's sidecar to recompute to the digest it names and to name a source that is exactly one of the item's stored pictures. |
 | Onboarding | `GET /onboarding/paper` (prepare the paper with its starter sources; idempotent), `POST /onboarding` (build the first edition), `GET /onboarding/catalog` (the static starter suggestions) |
 | Connected accounts | `GET /connections/providers` (which providers this instance can connect), `GET /connections` (never tokens), `POST /connections/{provider}/start` (begin a sign-in; answers the provider page), `POST /connections/{provider}/callback` (finish it; called by SvelteKit with the session), `POST /connections/{id}/disconnect` (ADR-0118, `docs/connect-spotify.md`) |
 | Ops | `/healthz`, `/readyz` (unauthenticated); `/v1/admin/*` |

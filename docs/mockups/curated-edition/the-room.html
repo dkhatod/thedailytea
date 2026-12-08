@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<link rel="stylesheet" href="fonts.css">
+<title>The Daily Tea — the room is lit by the day (proof pages)</title>
+<!--
+  PROOF PAGES, TASK-DK0554. The followed topic's wire prints as a room the reader walks
+  into: the whole sheet is dark stock from the style row, the ground is the day's own
+  picture in duotone or — on days no source photographed the topic — the topic's word set
+  huge and faint. The lead cluster's breadth is counted: one gold tick per outlet under a
+  display numeral. The coverage ledger follows on the next sheet, in daylight.
+
+  MATERIAL IS REAL: the Google News WORLD feed of 3 December 2026, the same feed the
+  ADR-0134 proof pages use (six clusters, the lead the widest at five newsrooms).
+
+  COLOUR IS THE STYLE ROW, not a palette: stock #161c19, ink #f2ecdc, accent #d9b451,
+  second #8ea294 — colour.look.showroom in tokens.json. The one exception to "ink is
+  monochrome" is the ground picture's own light.
+
+  SHEET 2's ground is a stand-in night skyline (Wikimedia, Cgbriggs19); the engine picks
+  the section's own picture. It is named in the colophon, as the engine will be.
+-->
+  <style>
+  :root{--chrome:#14130f;--stage:#0e0d0a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--stage);-webkit-font-smoothing:antialiased}
+  .sheet{display:flex;gap:34px;padding:34px;align-items:flex-start;overflow-x:auto}
+  .frame{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;width:794px}
+  .dev{font:400 11.5px/1.45 var(--text);color:#d8d3c5;background:#26231b;padding:9px 11px;border-radius:2px}
+  .dev b{font:600 11.5px/1.45 var(--display);letter-spacing:.06em;text-transform:uppercase;color:#e0b26a}
+  /* ---------- the room: the whole sheet is dark stock, from the row ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;
+        background:#161c19;color:#f2ecdc;
+        font-family:var(--text);box-shadow:0 26px 60px -34px #000c}
+  .page.daylight{background:#f7f4ec;color:#1b221f}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;
+         font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
+         color:color-mix(in srgb,#f2ecdc 55%,transparent)}
+  .page.daylight .folio{color:color-mix(in srgb,#1b221f 60%,transparent)}
+  /* ---------- the ground: the day's picture, or the topic's word ---------- */
+  .ground-word{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+        font:600 330px/.8 var(--display);letter-spacing:-6px;color:color-mix(in srgb,#f2ecdc 7%,transparent);
+        user-select:none;pointer-events:none;transform:translateY(-4%)}
+  .ground-pic{position:absolute;inset:0;pointer-events:none;user-select:none}
+  .ground-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;
+        filter:grayscale(1) brightness(.62) contrast(1.05);opacity:.30}
+  .ground-pic::after{content:"";position:absolute;inset:0;
+        background:radial-gradient(120% 90% at 50% 30%,transparent 30%,#161c19 118%),
+                   linear-gradient(#161c19 0%,transparent 22%,transparent 78%,#161c19 100%)}
+  /* ---------- the head: the topic the reader follows ---------- */
+  .kicker{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
+  .kicker .k{font:600 12px/14px var(--text);letter-spacing:1.2px;text-transform:uppercase;color:#d9b451}
+  .topics{list-style:none;margin:0;padding:0;display:flex;gap:18px}
+  .topics li{font:600 12px/16px var(--text);letter-spacing:.06em;text-transform:uppercase;
+             color:color-mix(in srgb,#f2ecdc 46%,transparent)}
+  .topics li.on{color:#f2ecdc}
+  .topics li.on::before{content:"●  ";color:#d9b451}
+  .head-rule{height:1px;background:color-mix(in srgb,#d9b451 40%,transparent);margin:14px 0 26px}
+  /* ---------- the monument: how many newsrooms said it ---------- */
+  .mon{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:end;margin-bottom:24px}
+  .mon .n{font:600 132px/.78 var(--display);letter-spacing:-3px;color:#f2ecdc;line-height:.8}
+  .mon .w{display:flex;flex-direction:column;gap:5px;padding-bottom:10px}
+  .mon .w b{font:600 15px/20px var(--text);letter-spacing:.01em;color:#f2ecdc}
+  .mon .w span{font:400 13px/18px var(--text);color:color-mix(in srgb,#f2ecdc 58%,transparent)}
+  .ticks{grid-column:1/-1;display:flex;gap:5px;margin-top:2px}
+  .ticks i{width:3px;height:14px;background:#d9b451;display:block}
+  /* ---------- the lead ---------- */
+  .lead{margin-bottom:30px}
+  .lead h1{font:600 40px/47px var(--display);letter-spacing:-.5px;margin:0;text-wrap:balance;
+           color:color-mix(in srgb,#f2ecdc 96%,transparent)}
+  .lead .o{margin-top:14px;font:600 11.5px/16px var(--text);letter-spacing:.09em;text-transform:uppercase;
+           color:color-mix(in srgb,#f2ecdc 46%,transparent)}
+  /* ---------- the wire: the rest of the clusters, hairline ledger rows ---------- */
+  .w-h{font:600 12px/14px var(--text);letter-spacing:1.1px;text-transform:uppercase;
+       color:color-mix(in srgb,#f2ecdc 50%,transparent);margin:0 0 6px}
+  .wire{list-style:none;margin:0;padding:0;border-top:1px solid color-mix(in srgb,#f2ecdc 13%,transparent);flex:1;display:flex;flex-direction:column}
+  .wire li{display:grid;grid-template-columns:26px 1fr;gap:12px;padding:11px 0;
+           border-bottom:1px solid color-mix(in srgb,#f2ecdc 9%,transparent);align-items:baseline;flex:1}
+  .wire .c{font:600 15px/20px var(--display);color:color-mix(in srgb,#f2ecdc 66%,transparent);text-align:right}
+  .wire .t{font:400 15.5px/21px var(--text);color:color-mix(in srgb,#f2ecdc 88%,transparent);text-wrap:pretty}
+  .wire .m{font:400 11.5px/16px var(--text);letter-spacing:.03em;color:color-mix(in srgb,#f2ecdc 42%,transparent);margin-top:3px}
+  /* ---------- colophon ---------- */
+  .colophon{margin-top:auto;font:400 11px/16px var(--text);color:color-mix(in srgb,#f2ecdc 46%,transparent)}
+  .page.daylight .colophon{color:color-mix(in srgb,#1b221f 62%,transparent)}
+  /* ---------- the daylight ledger ---------- */
+  .led h2{font:600 34px/40px var(--display);letter-spacing:-.4px;margin:0 0 4px;color:#1b221f}
+  .led .sub{font:400 14px/20px var(--text);color:color-mix(in srgb,#1b221f 66%,transparent);margin:0 0 20px}
+  .rows{border-top:1px solid color-mix(in srgb,#1b221f 30%,transparent);flex:1;display:flex;flex-direction:column}
+  .rows .r{display:grid;grid-template-columns:88px 1fr 44px;gap:14px;padding:12px 0;
+           border-bottom:1px solid color-mix(in srgb,#1b221f 12%,transparent);align-items:baseline;flex:1}
+  .rows .o{font:600 11px/15px var(--text);letter-spacing:.09em;text-transform:uppercase;color:#876223}
+  .rows .t{font:400 14.5px/20px var(--text);color:color-mix(in srgb,#1b221f 90%,transparent);text-wrap:pretty}
+  .rows .h{font:400 11.5px/15px var(--text);color:color-mix(in srgb,#1b221f 50%,transparent);text-align:right}
+  .breadth{margin-top:26px}
+  .breadth table{width:100%;border-collapse:collapse}
+  .breadth th{font:600 10.5px/14px var(--text);letter-spacing:.09em;text-transform:uppercase;text-align:left;
+              color:color-mix(in srgb,#1b221f 52%,transparent);padding:0 0 6px;border-bottom:1px solid color-mix(in srgb,#1b221f 30%,transparent)}
+  .breadth td{font:400 13px/19px var(--text);padding:8px 0;border-bottom:1px solid color-mix(in srgb,#1b221f 10%,transparent);color:color-mix(in srgb,#1b221f 86%,transparent)}
+  .breadth td:first-child{font:600 13px/19px var(--display)}
+  </style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ============ SHEET 1 · the room, typographic ground ============ -->
+  <div class="frame">
+    <div class="page">
+      <div class="ground-word">World</div>
+      <div class="body">
+        <div class="kicker">
+          <span class="k">The wire · Google News · World</span>
+          <ul class="topics">
+            <li class="on">World</li><li>Business</li><li>Science</li><li>Health</li><li>Sport</li>
+          </ul>
+        </div>
+        <div class="head-rule"></div>
+
+        <div class="mon">
+          <div class="n">5</div>
+          <div class="w">
+            <b>independent newsrooms said it</b>
+            <span>first reported 13:40 · the widest cluster on the wire today</span>
+          </div>
+          <div class="ticks"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="lead">
+          <h1>Russia threatens Poland over proposal to shoot down missiles over Ukraine</h1>
+          <div class="o">Politico.eu &nbsp;·&nbsp; BBC &nbsp;·&nbsp; WSJ &nbsp;·&nbsp; PBS &nbsp;·&nbsp; DW</div>
+        </div>
+
+        <p class="w-h">Also on the wire</p>
+        <ul class="wire">
+          <li><span class="c">5</span><span><span class="t">India's electoral overhaul: will Muslims, marginalised groups lose out?</span><div class="m">Al Jazeera · CNBC · WSJ · Reuters · DW &nbsp;·&nbsp; 13:22</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Eisenkot overcomes political snag in Israel in effort to oust Netanyahu</span><div class="m">The New York Times · Al Jazeera · The Times of Israel · AP News &nbsp;·&nbsp; 12:00</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Vatican finds 'exploding' caseload of nuns and friars abused by their superiors</span><div class="m">AP News · CNN · PBS · Vatican News &nbsp;·&nbsp; 14:53</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Houthi strike kills Syrian officers deployed in Saudi mission, officials say</span><div class="m">Reuters · AP News · Al Jazeera · WSJ &nbsp;·&nbsp; 17:19</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Prince Harry and Meghan denied taxpayer-funded security after return to Britain</span><div class="m">NBC · The Times · BBC · CNN &nbsp;·&nbsp; 12:40</div></span></li>
+        </ul>
+
+        <p class="colophon">The room is dark stock and holds no picture: no source filed one for the topic today, so the topic stands in for the room's ground. A count is newsrooms, never filings.</p>
+      </div>
+      <div class="folio"><span>World · 1</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Sheet 1 · the room</b> — whole sheet is the dark stock from the row (<i>#161c19</i>), no light paper around it. The ground is the topic's own word at 7 %, because the day filed no picture for it — the colophon says so. The monument is counted: one gold tick per newsroom under the numeral, and the only gold on the sheet is the row's accent. One load moment in the reader: the ground brightens ~5 % and the ticks draw in sequence.</div>
+  </div>
+
+  <!-- ============ SHEET 2 · the room, lit by the day's picture ============ -->
+  <div class="frame">
+    <div class="page">
+      <div class="ground-pic">
+        <img src="https://commons.wikimedia.org/wiki/Special:FilePath/San_Francisco_Skyline_at_night.jpg?width=1920" alt="">
+      </div>
+      <div class="body">
+        <div class="kicker">
+          <span class="k">The wire · Google News · World</span>
+          <ul class="topics">
+            <li class="on">World</li><li>Business</li><li>Science</li><li>Health</li><li>Sport</li>
+          </ul>
+        </div>
+        <div class="head-rule"></div>
+
+        <div class="mon">
+          <div class="n">5</div>
+          <div class="w">
+            <b>independent newsrooms said it</b>
+            <span>first reported 13:40 · the widest cluster on the wire today</span>
+          </div>
+          <div class="ticks"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="lead">
+          <h1>Russia threatens Poland over proposal to shoot down missiles over Ukraine</h1>
+          <div class="o">Politico.eu &nbsp;·&nbsp; BBC &nbsp;·&nbsp; WSJ &nbsp;·&nbsp; PBS &nbsp;·&nbsp; DW</div>
+        </div>
+
+        <p class="w-h">Also on the wire</p>
+        <ul class="wire">
+          <li><span class="c">5</span><span><span class="t">India's electoral overhaul: will Muslims, marginalised groups lose out?</span><div class="m">Al Jazeera · CNBC · WSJ · Reuters · DW &nbsp;·&nbsp; 13:22</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Eisenkot overcomes political snag in Israel in effort to oust Netanyahu</span><div class="m">The New York Times · Al Jazeera · The Times of Israel · AP News &nbsp;·&nbsp; 12:00</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Vatican finds 'exploding' caseload of nuns and friars abused by their superiors</span><div class="m">AP News · CNN · PBS · Vatican News &nbsp;·&nbsp; 14:53</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Houthi strike kills Syrian officers deployed in Saudi mission, officials say</span><div class="m">Reuters · AP News · Al Jazeera · WSJ &nbsp;·&nbsp; 17:19</div></span></li>
+          <li><span class="c">4</span><span><span class="t">Prince Harry and Meghan denied taxpayer-funded security after return to Britain</span><div class="m">NBC · The Times · BBC · CNN &nbsp;·&nbsp; 12:40</div></span></li>
+        </ul>
+
+        <p class="colophon">The room is lit by the day's own picture, laid faint beneath the type. Tonight that picture is a stand-in: the engine picks the section's own photograph, and names it here.</p>
+      </div>
+      <div class="folio"><span>World · 1</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Sheet 2 · the room, lit</b> — the same room, grounded by the day's picture in duotone at ~30 % with a falloff to the edges, so it reads as a photograph, not a wash. The individualization is the ground, not the accent: follow another topic or another day, and the light changes. (Ground here is a Wikimedia night skyline, a stand-in for the section's own picture — the engine picks it, and the colophon names it.)</div>
+  </div>
+
+  <!-- ============ SHEET 3 · the ledger, in daylight ============ -->
+  <div class="frame">
+    <div class="page daylight">
+      <div class="body">
+        <div class="kicker">
+          <span class="k" style="color:#876223">The ledger · World</span>
+          <ul class="topics" style="opacity:.9">
+            <li style="color:color-mix(in srgb,#1b221f 50%,transparent)">World</li><li style="color:color-mix(in srgb,#1b221f 46%,transparent)">Business</li><li style="color:color-mix(in srgb,#1b221f 46%,transparent)">Science</li><li style="color:color-mix(in srgb,#1b221f 46%,transparent)">Health</li><li style="color:color-mix(in srgb,#1b221f 46%,transparent)">Sport</li>
+          </ul>
+        </div>
+        <div class="head-rule" style="background:color-mix(in srgb,#876223 40%,transparent)"></div>
+
+        <div class="led">
+          <h2>How the wires told it</h2>
+          <p class="sub">Five newsrooms, one story, in each one's own words — the room's count, itemized.</p>
+        </div>
+
+        <div class="rows">
+          <div class="r"><span class="o">Politico.eu</span><span class="t">Russia threatens Poland over proposal to shoot down missiles over Ukraine</span><span class="h">13:40</span></div>
+          <div class="r"><span class="o">BBC</span><span class="t">Rubio warns Ukraine war risks spreading into other countries</span><span class="h">13:52</span></div>
+          <div class="r"><span class="o">WSJ</span><span class="t">Exclusive | Rubio Told NATO Officials Russia Isn't Serious About Peace in Ukraine</span><span class="h">14:05</span></div>
+          <div class="r"><span class="o">PBS</span><span class="t">Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO</span><span class="h">14:31</span></div>
+          <div class="r"><span class="o">DW</span><span class="t">NATO: 'No consensus' on shooting down Russian missiles over Ukraine</span><span class="h">14:47</span></div>
+        </div>
+
+        <div class="breadth">
+          <p class="w-h" style="color:color-mix(in srgb,#1b221f 52%,transparent)">The breadth of the day's wire</p>
+          <table>
+            <tr><th>Cluster</th><th>Newsrooms</th><th>First reported</th></tr>
+            <tr><td>Missile shootdown over Ukraine</td><td>5</td><td>13:40</td></tr>
+            <tr><td>India's electoral overhaul</td><td>5</td><td>13:22</td></tr>
+            <tr><td>Eisenkot's effort to oust Netanyahu</td><td>4</td><td>12:00</td></tr>
+            <tr><td>Vatican abuse caseload</td><td>4</td><td>14:53</td></tr>
+            <tr><td>Houthi strike in Saudi mission</td><td>4</td><td>17:19</td></tr>
+            <tr><td>Harry and Meghan's security</td><td>4</td><td>12:40</td></tr>
+          </table>
+        </div>
+
+        <p class="colophon">The ledger follows the room: the room says how many, the ledger says who. Every number here is countable on the source's own feed.</p>
+      </div>
+      <div class="folio"><span>World · 2</span><span>The Daily Tea · 3 December 2026</span></div>
+    </div>
+    <div class="dev"><b>Sheet 3 · the ledger, in daylight</b> — turning out of the room lands on the house paper. The room's count is itemized (each newsroom's own headline and its time), and the breadth of the whole wire is a table. The room and the ledger are one section: dark says how many, light says who.</div>
+  </div>
+
+</div>
+</body>
+</html>

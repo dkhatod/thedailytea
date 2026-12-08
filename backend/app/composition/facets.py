@@ -262,9 +262,7 @@ def frozen_facets(facets: Facets) -> dict[str, object]:
     return {
         "title": facets.title,
         "subtitle": facets.subtitle,
-        "art": (
-            {"url": facets.art.url, "aspect": list(facets.art.aspect)} if facets.art else None
-        ),
+        "art": ({"url": facets.art.url, "aspect": list(facets.art.aspect)} if facets.art else None),
         "when": facets.when.isoformat() if facets.when is not None else None,
         "when_kind": facets.when_kind,
         "duration_s": facets.duration_s,

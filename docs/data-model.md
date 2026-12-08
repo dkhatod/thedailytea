@@ -1,5 +1,9 @@
 # Data model
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §5 Editions, the `layout` and
+> `edition_items` block columns. See `docs/curated-edition-design.md` §13.
+
 > Source of truth for: invariants, relationships in prose, retention rules.
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
 > End-to-end interaction sequences live in `docs/user-flows.md`.
@@ -37,6 +41,13 @@ users ─┬─ sessions
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply
   first-start defaults.
+- `instance_secrets`: the instance's own credentials, encrypted with
+  `SECRETS_KEY` (ADR-0128). One row per named object (`connected_accounts`: the
+  Spotify app's client id and secret and the public address its sign-in returns
+  to). No `user_id`: it belongs to the instance, like `instance_settings`. The
+  stored row wins over the environment; the environment is the fallback.
+  `updated_by` is the operator account that last wrote it and becomes `NULL` when
+  that account is deleted.
 - `audit_log`: append-only record of admin actions (actor, action, target,
   time; no content). **Admin content reads through admin routes also write a
   row here.** The row outlives its actor: `actor_id` is nullable and becomes
@@ -68,7 +79,10 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
-`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`.
+`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
+`composer` — which engine composes this paper: `legacy` (the layout engine) or
+`curated` (the magazine engine, ADR-0088/ADR-0089). The default stays `legacy` until
+the cut-over.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag.
   Layouts reference *aliases*, never source IDs, which makes shared JSON
   portable.
@@ -93,7 +107,12 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
   version and never updates a row. A paywalled item type's payload carries its
-  classification under `paywall` (docs/plugins.md §3.2).
+  classification under `paywall` (docs/plugins.md §3.2). A version's payload also
+  carries each picture's measured facts (`picture_facts`, ADR-0094): a picture
+  that states a subject, and a cut-out offer whose `url` is a reference to a stored
+  plate (`/cutouts/<digest>.webp`) and whose `holds_px` is the print width that
+  plate's edge holds. The bytes live in the disposable derived cache, never in the
+  row (docs/picture-facts.md §8).
 
 ## 5. Editions
 
@@ -108,6 +127,16 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   composer version, the cut counters, and — since schema 3 — the page the
   edition was composed onto: `page_count`, `geometry` (page size and margins),
   `type_spec`, and `layout_schema` (2 or 3).
+
+  A curated edition fills them differently, and says so rather than pretending: its
+  `frozen_layout` is the **style** it was cut on (name, version, frames) with no
+  `schema` key, so `layout_schema` is NULL — it has no layout. `composer_version` is
+  `curated/<schema>` (today `curated/1`), `composer_plan` holds the edition's editorial
+  plan and the critic's per-frame summary, and the pages themselves are in
+  `edition_page_plans`. `geometry` and `type_spec` stay empty objects.
+  `edition_items` still gets one row per printed item, with **no placement columns**:
+  `item_reads` and the article reader join it, and a row without a page is not a
+  placement (ADR-0089 §5).
 - `edition_items`: placements in this edition, **one row per placement**. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
@@ -137,6 +166,13 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 
   The item-version FK is **`ON DELETE RESTRICT`**, so retention cannot purge
   anything an edition shows. `user_id` is carried for scoped deletion.
+- `edition_page_plans`: a curated edition's frozen page plan, **one row per frame**
+  (`a4`, `phone`). `page_plan` is the plan contract's own JSON, `schema_version` the
+  number beside it, and `(edition_id, frame_id)` the primary key — so a plan is written
+  once with the edition and never replaced. It lives in its own table because a plan is
+  16 to 139 kB measured on the seven mockup editions, and a second frame is then a row,
+  not a migration. The row dies with its edition and every read is scoped by `user_id`
+  (ADR-0089 §3).
 - `edition_cuts`: *cut* decisions: edition, section, item version, source,
   **title and URL snapshots**, structured reasons. The item-version FK is
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning
@@ -265,6 +301,8 @@ so a future ranker needs no schema change.
     | `audit_log` | keep (append-only, small); archive by date only if it grows |
     | `invites` | delete expired **unused** rows; used rows are kept as the "who joined via which invite" record |
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
+    | `item_reads` | keep while its edition exists; no prune. One row per piece of one edition the reader touched (open, depth, pass, dismiss): a dozen interactions a day is ~4k rows a year, and depth adds 2 bytes to each. It pins `item_versions` nowhere, so the registry does not carry it, and account deletion removes it with the edition (ADR-0096 §1, amendment 1 §3.4) |
+    | `edition_page_plans` | keep while its edition exists; no prune. It is the edition's own drawing, and its `refs` is the memory's page index (ADR-0096 §1) |
     | `sessions` | delete expired or revoked rows |
     | `connection_states` | delete used or expired rows; a user's own are also swept when they start another sign-in |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen

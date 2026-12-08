@@ -154,15 +154,15 @@ def _card(eid: int, date: str, title: str = "T") -> str:
     )
 
 
-def test_select_leaves_over_events_to_the_composer(all_events) -> None:
-    # One owner for "over": the composition layer's time axis (ADR-0037), not a
-    # second copy in the plugin. The plugin reports what the listing holds.
+def test_select_drops_events_past_the_grace(all_events) -> None:
+    # One 12 h rule for "over": the composer owns it, the plugin mirrors it
+    # (ADR-0037), and the fetch never emits an event the composer would age out.
     from app.composition.itemtime import is_current
 
     html = _card(1, "Fri, 23 Oct, 2026 - 07:00 PM") + _card(2, "Fri, 31 Oct, 2026 - 07:00 PM")
     items = all_events.module.extract_events(html, NOW)
     kept = all_events.module.select(items, "all", 50, NOW)
-    assert [i["external_id"] for i in kept] == ["1", "2"]
+    assert [i["external_id"] for i in kept] == ["2"]
     over = dt.datetime.fromisoformat(str(items[0]["payload"]["starts_at"]))
     live = dt.datetime.fromisoformat(str(items[1]["payload"]["starts_at"]))
     assert is_current("event", over, NOW) is False
@@ -267,9 +267,6 @@ def test_today_is_the_citys_day_not_utcs(all_events) -> None:
         for i in all_events.module.select(zoned, "today", 50, now, "America/New_York")
     ] == ["1"]
 
-    # Read as UTC (no zone configured), the same listing picks the other event:
-    # that is the bug the zone setting removes.
+    # Read as UTC (no zone), the same listing picks the other event: the bug the setting removes.
     unzoned = all_events.module.extract_events(html, now)
-    assert [i["external_id"] for i in all_events.module.select(unzoned, "today", 50, now)] == [
-        "2"
-    ]
+    assert [i["external_id"] for i in all_events.module.select(unzoned, "today", 50, now)] == ["2"]

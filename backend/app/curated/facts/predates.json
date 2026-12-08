@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "note": "A field a plugin began asking for after a version was stored is absent from every older version, and a version is append-only: the only repair is a new version. Each row names one such field. `asked_since` is the instant the plugin's own fetch began to ask for it. AniList: 9496f7b2 (2026-11-28 23:50Z) added `titles` to the query, and both real nights' two diptych episodes were stored at 19:56:44Z the same day, five hours before it — measured on the dev store, 2 Dec 2026, 734 AniList versions from 2026-11-11 of which 2 state `titles` (stored 30 Nov 01:14Z), 630 YouTube versions of which 354 state `video.duration_s`. `triggers_refetch` decides whether a night spends its cap on the versions that lack the field; a field that only improves a page is stated and never re-fetched.",
+  "per_night_cap": 200,
+  "fields": [
+    {
+      "plugin": "anilist",
+      "field": "native",
+      "path": "titles.native",
+      "asked_since": "2026-11-28T23:50:00Z",
+      "triggers_refetch": true,
+      "why": "The show's own script, printed as the vertical spine over its poster (block `watch.diptych`). 732 of 734 stored versions state none, so no page prints it."
+    },
+    {
+      "plugin": "anilist",
+      "field": "image_extra_large",
+      "path": "image_extra_large",
+      "asked_since": "2026-11-28T23:50:00Z",
+      "triggers_refetch": false,
+      "why": "The cover at print size. A version that states only the small card still prints a cover, so this one is stated and never spends the cap."
+    },
+    {
+      "plugin": "youtube",
+      "field": "duration_s",
+      "path": "video.duration_s",
+      "asked_since": "2026-11-11T15:46:02Z",
+      "triggers_refetch": true,
+      "why": "The source's own length to the second, printed as a film's edge print reads (`36:46`). 70 versions were stored before the watch-page pass and state no length at all; a version stored after it without the field lost it to the pass's per-fetch limit (`duration_limit`), which is a cap, not a field."
+    }
+  ]
+}

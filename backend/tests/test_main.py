@@ -119,8 +119,8 @@ def test_redact_masks_credential_assignments() -> None:
 
 def test_redact_hides_private_urls() -> None:
     result = redact('HTTP Request: GET https://example.org/private?key=secret123 "HTTP/1.1 200 OK"')
-    assert 'example.org' not in result
-    assert 'secret123' not in result
+    assert "example.org" not in result
+    assert "secret123" not in result
     assert REDACTED in result
 
 

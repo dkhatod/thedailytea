@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<title>The Daily Tea — desks</title>
+<!--
+  DESKS (TASK-DK0382, DK0387). One edition drawn as A4 pages with a desk front for each desk:
+  News (briefing), Local this week (agenda), Watching (watch grid), Long read (feature),
+  a contents page that names the desks (one empty desk prints one line), a back page, and
+  one phone view of a desk front. Same house style as magazine.html (the page kit's
+  tokens and the static cuts). Static, no build step, no script.
+  Every name, title and number here is FICTIONAL. Pictures are drawn placeholders.
+  The design is docs/curated-edition-design.md §14; the decision is ADR-0092 (Proposed).
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:24px;align-items:baseline;font-size:13px}
+  .bar b{font-family:var(--display);font-weight:600;font-size:19px;color:#f2ede0}
+  .row{display:flex;flex-wrap:wrap;gap:28px;padding:28px 24px;align-items:flex-start;justify-content:center}
+  .cap{font:400 12px/1.3 var(--text);color:#4a4d45;margin:0 0 8px}
+
+  /* ---------- the page ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page[data-stock="green"]{background:var(--stock);color:var(--chalk);--rule:color-mix(in srgb, var(--chalk) 28%, transparent);--rule-strong:color-mix(in srgb, var(--chalk) 55%, transparent)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .page[data-stock="green"] .folio{color:color-mix(in srgb, var(--chalk) 66%, transparent)}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:6px;border-bottom:1px solid var(--rule);margin-bottom:12px;flex:0 0 auto}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .page[data-stock="green"] .label{color:var(--soft)}
+  .label--ink{color:color-mix(in srgb, var(--ink) 62%, transparent)}
+  .page[data-stock="green"] .label--ink{color:color-mix(in srgb, var(--chalk) 70%, transparent)}
+  .name{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .h1{font:600 52px/.99 var(--display);letter-spacing:-.012em;margin:0}
+  .h2{font:600 30px/1.06 var(--display);margin:0}
+  .h3{font:600 20px/1.16 var(--display);margin:0}
+  .deck{font:italic 400 17px/1.36 var(--italic);margin:0;max-width:32em}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:color-mix(in srgb, var(--ink) 78%, transparent)}
+  .page[data-stock="green"] .byline{color:color-mix(in srgb, var(--chalk) 82%, transparent)}
+  .statement{font:400 26px/1.16 var(--light);margin:0;max-width:26em}
+  .muted{color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .page[data-stock="green"] .muted{color:color-mix(in srgb, var(--chalk) 72%, transparent)}
+  .num{font-variant-numeric:lining-nums}
+
+  /* ---------- pictures: drawn placeholders ---------- */
+  .art{position:relative;margin:0;overflow:hidden;background:var(--c1);aspect-ratio:var(--a);outline:1px solid color-mix(in srgb, var(--ink) 25%, transparent);outline-offset:-1px;flex:0 0 auto}
+  .art::before{content:"";position:absolute;inset:0}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.12) 0 1px,transparent 1px 3px)}
+  .art--photograph::before{background:radial-gradient(78% 66% at 30% 24%,var(--c3) 0%,var(--c2) 46%,var(--c1) 100%)}
+  .art--videostill::before{background:linear-gradient(90deg,var(--c1) 0 14%,var(--c2) 14% 58%,var(--c3) 58% 100%),linear-gradient(0deg,var(--c1) 0 22%,transparent 22%)}
+  .art--keyart::before{background:radial-gradient(58% 44% at 50% 32%,var(--c3) 0%,var(--c2) 48%,var(--c1) 100%)}
+  .play{position:absolute;left:8px;bottom:8px;z-index:1;display:flex;align-items:center;gap:7px;background:rgba(14,18,16,.78);color:#f2ede0;padding:4px 8px 4px 6px;font:600 11.5px/1 var(--display);letter-spacing:.03em}
+  .play i{width:0;height:0;border-left:8px solid #f2ede0;border-top:5px solid transparent;border-bottom:5px solid transparent;display:block}
+  .cap-art{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font:400 10px/1.2 var(--text);letter-spacing:.04em;color:var(--c3);z-index:1}
+
+  /* ---------- the desk front: the head every desk starts with ---------- */
+  .deskhead{border-top:3px solid currentColor;padding-top:10px;margin-bottom:16px;flex:0 0 auto}
+  .deskhead .top{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+  .deskhead .nm{display:flex;align-items:baseline;gap:16px;margin-top:6px}
+  .deskhead .dn{font:600 22px/1 var(--display);color:var(--accent)}
+  .page[data-stock="green"] .deskhead .dn{color:var(--soft)}
+  .deskhead .ext{font:400 14px/1.3 var(--text);margin:8px 0 0;color:color-mix(in srgb, var(--ink) 74%, transparent)}
+  .page[data-stock="green"] .deskhead .ext{color:color-mix(in srgb, var(--chalk) 80%, transparent)}
+  .why{margin-top:auto;padding-top:10px;border-top:1px solid var(--rule-strong);display:grid;grid-template-columns:20px 1fr;gap:8px;font-size:12.5px;line-height:1.34;color:color-mix(in srgb, var(--ink) 84%, transparent)}
+  .page[data-stock="green"] .why{color:color-mix(in srgb, var(--chalk) 88%, transparent)}
+  .why .n{font:600 12.5px/1.2 var(--display);color:var(--accent)}
+  .page[data-stock="green"] .why .n{color:var(--soft)}
+  .why .ctl{font:600 11.5px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:2px;color:color-mix(in srgb, var(--ink) 55%, transparent)}
+  .page[data-stock="green"] .why .ctl{color:color-mix(in srgb, var(--chalk) 60%, transparent)}
+
+  /* ---------- cover ---------- */
+  .cover{display:flex;flex-direction:column;height:100%;justify-content:space-between}
+  .dateline{display:flex;justify-content:space-between;gap:16px;margin-top:14px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+  .cover .art{width:100%}
+  .lead-head{display:flex;flex-direction:column;gap:9px}
+  .lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .lines li{display:grid;grid-template-columns:26px 1fr auto;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--rule)}
+  .lines .a{font:600 12.5px/1 var(--display);color:var(--soft)}
+  .lines .b{font:600 19px/1.14 var(--display)}
+  .lines .c{font-size:12.5px;color:color-mix(in srgb, var(--chalk) 78%, transparent);white-space:nowrap}
+
+  /* ---------- contents: the desks ---------- */
+  .desks{list-style:none;margin:6px 0 0;padding:0}
+  .desks li{display:grid;grid-template-columns:30px minmax(0,1fr) 120px 40px;gap:2px 16px;padding:13px 0 14px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .desks .dn{grid-row:1 / span 2;font:600 14px/1 var(--display);color:var(--accent)}
+  .desks .dt{font:600 24px/1.1 var(--display)}
+  .desks .fm{font:600 11.5px/1.2 var(--display);letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 58%, transparent);text-align:right}
+  .desks .pg{font:600 15px/1 var(--display);color:var(--accent);text-align:right}
+  .desks .dd{grid-column:2 / span 2;font-size:13.5px;line-height:1.4;color:color-mix(in srgb, var(--ink) 74%, transparent)}
+  .desks li.empty{padding:11px 0 12px}
+  .desks li.empty .dt{font-size:19px;color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .desks li.empty .dd{grid-column:2 / span 3;grid-row:auto}
+  .desks li.empty{grid-template-columns:30px minmax(0,1fr)}
+  .desks li.empty .one{grid-column:2;font:400 15px/1.3 var(--text);color:color-mix(in srgb, var(--ink) 70%, transparent)}
+  .desks li.empty .one b{font:600 19px/1.2 var(--display);margin-right:8px;color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .share{margin-top:30px}
+  .share h2{margin:0 0 4px}
+  .bars{display:flex;height:16px;margin:12px 0 8px;gap:2px}
+  .bars span{display:block;height:100%}
+  .minutes{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .minutes li{display:grid;grid-template-columns:150px 62px 1fr;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+  .minutes .mn{font:600 15px/1.2 var(--display)}
+  .minutes .mv{font:600 14px/1.2 var(--display);font-variant-numeric:lining-nums}
+  .minutes .mw{color:color-mix(in srgb, var(--ink) 72%, transparent);font-size:12.5px}
+  .sw{display:inline-block;width:9px;height:9px;margin-right:7px}
+
+  /* ---------- BRIEFING (News) ---------- */
+  .top-story{display:grid;grid-template-columns:1fr 230px;gap:28px;padding-bottom:14px;border-bottom:1px solid var(--rule-strong);align-items:start}
+  .top-story .t{display:flex;flex-direction:column;gap:10px}
+  .briefs{columns:2;column-gap:36px;margin-top:6px}
+  .brief{break-inside:avoid;padding:10px 0 11px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:5px}
+  .brief .bt{font:600 19px/1.16 var(--display);margin:0}
+  .brief .bs{font:400 14px/1.42 var(--text);margin:0;color:color-mix(in srgb, var(--ink) 84%, transparent)}
+  .brief .bm{font:400 12px/1.3 var(--text);margin:0;color:color-mix(in srgb, var(--ink) 62%, transparent);font-variant-numeric:lining-nums}
+  .fav{color:var(--accent);margin-left:2px}
+  .more-line{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+
+  /* ---------- AGENDA (Local) ---------- */
+  .day{margin-top:11px}
+  .day>h2{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--rule-strong);padding-bottom:5px;margin:0}
+  .day>h2 .dname{font:600 20px/1.1 var(--display)}
+  .day>h2 .today{font:600 11.5px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;padding:2px 5px}
+  .ev{display:grid;grid-template-columns:70px minmax(0,1fr) 176px 50px;gap:1px 14px;padding:7px 0 8px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .ev .tm{grid-row:1 / span 2;font:600 17px/1.2 var(--display);font-variant-numeric:lining-nums}
+  .ev .tm small{display:block;font:400 11.5px/1.2 var(--text);color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .ev .et{font:600 16px/1.2 var(--display);margin:0}
+  .ev .ek{grid-column:2;font:400 12.5px/1.3 var(--text);color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .ev .pl{grid-column:3;grid-row:1 / span 2;font-size:13.5px;line-height:1.3}
+  .ev .ds{grid-column:4;grid-row:1 / span 2;text-align:right;font:600 13px/1.2 var(--display);font-variant-numeric:lining-nums;color:var(--accent)}
+  .ev.far .ds{color:color-mix(in srgb, var(--ink) 56%, transparent)}
+
+  /* ---------- WATCH GRID (Watching) ---------- */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 22px}
+  .cell{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .cell .art{width:100%}
+  .cell .ct{font:600 17px/1.18 var(--display);margin:0}
+  .cell .cm{font:400 12.5px/1.3 var(--text);margin:0;color:color-mix(in srgb, var(--chalk) 76%, transparent)}
+  .cell .ser{font:600 11.5px/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--soft);margin:0}
+  .episodes{margin-top:28px;border-top:1px solid var(--rule-strong)}
+  .episodes .e{display:grid;grid-template-columns:1fr 150px 70px;gap:14px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+  .episodes .e b{font:600 17px/1.2 var(--display)}
+  .episodes .e span{font-size:13px;color:color-mix(in srgb, var(--chalk) 78%, transparent)}
+  .episodes .e span:last-child{text-align:right;font-variant-numeric:lining-nums}
+
+  /* ---------- FEATURE (Long read) ---------- */
+  .cols{columns:2;column-gap:32px;font-size:15px;line-height:1.54}
+  .cols p{margin:0 0 11px;text-indent:16px;orphans:2;widows:2}
+  .cols p:first-child{text-indent:0}
+  .cols blockquote{margin:14px 0;padding:12px 0 10px;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);break-inside:avoid}
+  .cols blockquote p{font:400 22px/1.16 var(--light);text-indent:0;margin:0}
+  .opener{display:grid;grid-template-columns:1fr 300px;gap:30px;align-items:start}
+  .opener .art{width:100%}
+  .short{margin-top:22px;padding-top:14px;border-top:1px solid var(--rule-strong)}
+  .tail{font:italic 400 13px/1.3 var(--italic);margin:10px 0 0;color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .prev .count{display:flex;gap:10px;align-items:center;margin:8px 0 0;font-size:13px}
+  .marks{display:inline-flex;gap:3px}.mark{width:6px;height:6px;border:1px solid var(--accent);display:inline-block}.mark--on{background:var(--accent)}
+
+  /* ---------- DIGEST (the rundown) ---------- */
+  .group{padding-top:14px;max-width:560px}
+  .group>h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}
+  .drow{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .drow li{display:grid;grid-template-columns:1fr 150px;gap:1px 12px;padding:6px 2px 7px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+  .drow .lt{font-size:15px;line-height:1.3}
+  .drow .lm{font-size:12.5px;text-align:right;color:color-mix(in srgb, var(--ink) 70%, transparent);white-space:nowrap}
+  .drow .lc{grid-column:1;font-size:12.5px;color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .endbar{margin-top:auto;padding-top:12px;border-top:1px solid var(--rule-strong);display:flex;justify-content:space-between;align-items:baseline}
+  .endbar .e{font:600 22px/1 var(--display)}
+
+  /* ---------- the phone: one column, the type scale of plan §8.0 (93% text, 75% display) ---------- */
+  .phone{width:390px;height:844px;flex:0 0 auto;background:var(--paper);color:var(--ink);overflow:hidden;position:relative;border:1px solid #8d8a7d}
+  .phone .pb{position:absolute;inset:22px 20px 34px 20px;display:flex;flex-direction:column;min-height:0}
+  .phone .rh{margin-bottom:10px}
+  .phone .deskhead{margin-bottom:12px}
+  .phone .deskhead .h1{font-size:39px}
+  .phone .deskhead .ext{font-size:13px}
+  .phone .day{margin-top:10px}
+  .phone .day>h2 .dname{font-size:15px}
+  .phone .ev{grid-template-columns:58px minmax(0,1fr) auto;gap:1px 10px;padding:8px 0 9px}
+  .phone .ev .tm{font-size:13px;grid-row:1 / span 3}
+  .phone .ev .tm small{font-size:10.5px}
+  .phone .ev .et{font-size:15px;grid-column:2}
+  .phone .ev .ek{font-size:11.5px}
+  .phone .ev .pl{grid-column:2;grid-row:3;font-size:12.5px;color:color-mix(in srgb, var(--ink) 80%, transparent)}
+  .phone .ev .ds{grid-column:3;grid-row:1;font-size:12px}
+  .phone .why{font-size:11.5px}
+  .phone .folio{left:20px;right:20px;bottom:14px}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>Desks: one edition, five desks. Fictional content. Design: docs/curated-edition-design.md §14, ADR-0092 (Proposed).</span></div>
+
+<div class="row">
+
+<!-- ================= 1. cover ================= -->
+<div>
+<p class="cap">1 · Cover. The lead came from the Long reads desk and is printed once.</p>
+<section class="page" data-stock="green" id="p-cover">
+  <div class="body"><div class="cover">
+    <div>
+      <h1 class="name">The Daily Tea</h1>
+      <div class="dateline"><span class="label">Friday 13 November 2026</span><span class="label">A twenty-minute edition for Dhruv</span></div>
+    </div>
+    <div class="lead-head">
+      <figure class="art art--photograph" style="--a:3/2;--c1:#243029;--c2:#5b6e57;--c3:#c9b27a"><span class="cap-art">Placeholder · photograph</span></figure>
+      <p class="label">Lead · from Long reads</p>
+      <h2 class="h1" style="font-size:46px">The last hand-set newspaper in the valley</h2>
+      <p class="deck">Four people, two presses and a weekly deadline that has not moved since 1931.</p>
+      <p class="byline">Ines Varga · 12 min · page 6</p>
+    </div>
+    <div>
+      <p class="label" style="margin-bottom:8px">In this edition</p>
+      <ul class="lines">
+        <li><span class="a">1</span><span class="b">News</span><span class="c">8 briefs · page 3</span></li>
+        <li><span class="a">2</span><span class="b">Local this week</span><span class="c">8 events · page 4</span></li>
+        <li><span class="a">3</span><span class="b">Watching</span><span class="c">6 to watch · page 5</span></li>
+        <li><span class="a">4</span><span class="b">Long reads</span><span class="c">2 features · page 6</span></li>
+      </ul>
+    </div>
+  </div></div>
+</section>
+</div>
+
+<!-- ================= 2. contents ================= -->
+<div>
+<p class="cap">2 · Contents. Desks in the reader's order. Listening is empty: one line, no page.</p>
+<section class="page" id="p-contents">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">Contents</span><span class="label label--ink">Friday 13 November</span></div>
+    <h2 class="h1" style="font-size:40px;margin-bottom:8px">In this edition</h2>
+    <p class="statement" style="font-size:22px">Twenty minutes. Five desks.</p>
+    <ul class="desks">
+      <li><span class="dn">1</span><span class="dt">News</span><span class="fm">Briefing</span><span class="pg num">3</span>
+          <span class="dd">8 briefs · 6 min</span></li>
+      <li><span class="dn">2</span><span class="dt">Local this week</span><span class="fm">Agenda</span><span class="pg num">4</span>
+          <span class="dd">8 events · Fri to Thu</span></li>
+      <li><span class="dn">3</span><span class="dt">Watching</span><span class="fm">Watch grid</span><span class="pg num">5</span>
+          <span class="dd">6 to watch · 2 h 14 min</span></li>
+      <li><span class="dn">4</span><span class="dt">Long reads</span><span class="fm">Feature</span><span class="pg num">6</span>
+          <span class="dd">2 features · 14 min</span></li>
+      <li class="empty"><span class="dn">5</span><span class="one"><b>Listening</b>nothing new since Tue 10 Nov.</span></li>
+      <li><span class="dn">6</span><span class="dt">More</span><span class="fm">Digest</span><span class="pg num">7</span>
+          <span class="dd">16 items</span></li>
+    </ul>
+
+    <div class="share">
+      <h2 class="label label--ink">How the twenty minutes were shared</h2>
+      <div class="bars" aria-hidden="true">
+        <span style="flex:6;background:#31423a"></span><span style="flex:14;background:#9c7538"></span>
+      </div>
+      <ul class="minutes">
+        <li><span class="mn"><i class="sw" style="background:#31423a"></i>News</span><span class="mv num">6 min</span><span class="mw">Heavy day: usual room 4 min, a bigger day by 2.</span></li>
+        <li><span class="mn"><i class="sw" style="background:#9c7538"></i>Long reads</span><span class="mv num">14 min</span><span class="mw">Holds the lead (12 min) and a 2-minute preview.</span></li>
+        <li><span class="mn"><i class="sw" style="background:#cbc6ba"></i>Listening</span><span class="mv num">0 min</span><span class="mw">Nothing new. Its usual 4 min went to Long reads.</span></li>
+        <li><span class="mn"><i class="sw" style="background:transparent;border:1px solid #888"></i>Local, Watching</span><span class="mv num">apart</span><span class="mw">Events and video cost room on the page, not minutes of your sitting.</span></li>
+      </ul>
+    </div>
+    <div class="why"><span class="n">i</span><span><span class="ctl">Why this order</span>Desks print in the order you set, every day. A busy day gives a desk more room; it never moves the desk. A desk with nothing new takes one line here and no page.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>2</span><span>Contents</span></div>
+</section>
+</div>
+
+<!-- ================= 3. News: briefing ================= -->
+<div>
+<p class="cap">3 · News, a briefing. A top story, then briefs: title, two lines, source and time.</p>
+<section class="page" id="p-news">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">News</span><span class="label label--ink">Briefing</span></div>
+    <header class="deskhead">
+      <div class="top"><span class="label">Desk 1 · Briefing</span><span class="label label--ink">8 briefs · 6 min</span></div>
+      <div class="nm"><span class="dn num">1</span><h1 class="h1">News</h1></div>
+    </header>
+
+    <article class="top-story">
+      <div class="t">
+        <p class="label">Top story</p>
+        <h2 class="h2">The ferry adds a 6:10 sailing from Monday</h2>
+        <p class="deck">The harbour board voted four to one after commuters filled the 6:40 for a third winter.</p>
+        <p class="byline">Harbour Notes · 2 hours ago · 2 min</p>
+      </div>
+      <figure class="art art--photograph" style="--a:4/3;--c1:#1d2c33;--c2:#4a6b74;--c3:#b9c8c4"><span class="cap-art">Placeholder · photograph</span></figure>
+    </article>
+
+    <div class="briefs">
+      <div class="brief"><h3 class="bt">Why the town clock runs four minutes fast</h3><p class="bs">The council says the fix costs more than the clock is worth, and that residents have adjusted.</p><p class="bm">Pier Nine · yesterday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">Library hours cut to five days from January</h3><p class="bs">Sunday and Monday close. A volunteer reading room will open on Saturday mornings.</p><p class="bm">Harbour Notes · yesterday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">Bridge repairs finish a week early</h3><p class="bs">The north span reopens to cars on Monday. Cyclists were allowed back on Thursday.</p><p class="bm">Pier Nine · Thursday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">Small Presses names its autumn list</h3><p class="bs">Six titles, three of them first books, and a reissue of a 1974 field guide.<span class="fav" title="Favourite">★</span></p><p class="bm">Small Presses · Thursday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">Changelog: the map editor gets layers</h3><p class="bs">Layers can be hidden, locked and reordered. Files from before the change open as one layer.</p><p class="bm">Cartograph Dev Log · Wednesday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">Open thread: what are you reading this week?</h3><p class="bs">More than ninety replies so far, with a surprising number of almanacs.</p><p class="bm">Field &amp; Ledger · Wednesday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">A rare frost warning for the lower fields</h3><p class="bs">Growers are advised to cover seedlings on Saturday night.</p><p class="bm">Harbour Notes · Tuesday · 1 min</p></div>
+      <div class="brief"><h3 class="bt">The night market moves indoors for winter</h3><p class="bs">The old net loft will host it every second Friday until March.</p><p class="bm">Pier Nine · Tuesday · 1 min</p></div>
+    </div>
+    <div class="more-line"><span>Three more from Harbour Notes and Pier Nine</span><span class="muted">in the digest · page 7</span></div>
+
+    <div class="why"><span class="n">i</span><span><span class="ctl">Why these · News</span>Your three News sources. The top story weighs most today. Room: 6 minutes, 2 over the usual 4.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>3</span><span>News</span></div>
+</section>
+</div>
+
+<!-- ================= 4. Local: agenda ================= -->
+<div>
+<p class="cap">4 · Local this week, an agenda. Events by day, then by time: when, what, where, how far.</p>
+<section class="page" id="p-local">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">Local this week</span><span class="label label--ink">Agenda</span></div>
+    <header class="deskhead">
+      <div class="top"><span class="label">Desk 2 · Agenda</span><span class="label label--ink">8 events · Fri 13 to Thu 19 Nov</span></div>
+      <div class="nm"><span class="dn num">2</span><h1 class="h1">Local this week</h1></div>
+      <p class="ext">Within 15 km of Quay Street.</p>
+    </header>
+
+    <section class="day"><h2><span class="dname">Friday 13 November</span><span class="today">Today</span></h2>
+      <div class="ev"><div class="tm">19:30<small>doors 19:00</small></div><h3 class="et">Night market opens indoors</h3><div class="ek">Market</div><div class="pl">The Net Loft, Chandlers Row</div><div class="ds num">0.6 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Saturday 14 November</span></h2>
+      <div class="ev"><div class="tm">09:00<small>to 12:00</small></div><h3 class="et">Repair café: clocks and radios</h3><div class="ek">Workshop</div><div class="pl">Library reading room, Quay St</div><div class="ds num">0.3 km</div></div>
+      <div class="ev"><div class="tm">14:00</div><h3 class="et">Harbour walk with the pilot's daughter</h3><div class="ek">Walk · free</div><div class="pl">Lower slip, Harbour Road</div><div class="ds num">1.2 km</div></div>
+      <div class="ev"><div class="tm">20:00</div><h3 class="et">Low Tide, live in the chapel</h3><div class="ek">Concert</div><div class="pl">St Aldhelm's, Church Hill</div><div class="ds num">2.1 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Sunday 15 November</span></h2>
+      <div class="ev"><div class="tm">10:30</div><h3 class="et">Small Presses book fair</h3><div class="ek">Fair</div><div class="pl">Corn Exchange, Market Square</div><div class="ds num">0.9 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Wednesday 18 November</span></h2>
+      <div class="ev"><div class="tm">18:30</div><h3 class="et">Talk: counting birds badly</h3><div class="ek">Talk</div><div class="pl">Natural History Room, Museum Ln</div><div class="ds num">1.4 km</div></div>
+      <div class="ev"><div class="tm">19:00</div><h3 class="et">Open-mic night</h3><div class="ek">Music</div><div class="pl">The Anchor, Fish Quay</div><div class="ds num">0.8 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Thursday 19 November</span></h2>
+      <div class="ev far"><div class="tm">19:00</div><h3 class="et">Lantern Season, the finale</h3><div class="ek">Screening</div><div class="pl">Riverside Cinema, Millbrook</div><div class="ds num">12 km</div></div>
+    </section>
+    <div class="more-line" style="margin-top:12px"><span>Four more events: three beyond 15 km, one with no date</span><span class="muted">in the digest · page 7</span></div>
+
+    <div class="why"><span class="n">i</span><span><span class="ctl">Why these · Local</span>Events that start within seven days and lie within 15 km of your place. Past events are dropped. An event with no time prints its date text as the source states it.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>4</span><span>Local this week</span></div>
+</section>
+</div>
+
+<!-- ================= 5. Watching: watch grid ================= -->
+<div>
+<p class="cap">5 · Watching, a watch grid. Stills in a grid, length on the still; episodes in a table below.</p>
+<section class="page" data-stock="green" id="p-watching">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">Watching</span><span class="label label--ink">Watch grid</span></div>
+    <header class="deskhead">
+      <div class="top"><span class="label">Desk 3 · Watch grid</span><span class="label label--ink">6 to watch · 2 h 14 min</span></div>
+      <div class="nm"><span class="dn num">3</span><h1 class="h1">Watching</h1></div>
+    </header>
+
+    <div class="grid">
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#1c2a2a;--c2:#37605b;--c3:#d8b276"><span class="play"><i></i>38:12</span></figure><p class="ser">Workbench</p><h3 class="ct">Building a writing desk from one board</h3><p class="cm">Slow Workshop<span style="color:var(--soft)"> ★</span> · yesterday</p></article>
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#2b2430;--c2:#6b4a63;--c3:#e0b8a0"><span class="play"><i></i>24:50</span></figure><p class="ser">Walks</p><h3 class="ct">Every bridge on the river, walked in a day</h3><p class="cm">Long Way Round · Thursday</p></article>
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#262a1c;--c2:#5b6a3c;--c3:#d6d09a"><span class="play"><i></i>11:05</span></figure><p class="ser">Dev log</p><h3 class="ct">Devlog 41: layers, at last</h3><p class="cm">Cartograph Dev Log · Wednesday</p></article>
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#2a2218;--c2:#6c5530;--c3:#e6cf9a"><span class="play"><i></i>27:41</span></figure><p class="ser">Workbench</p><h3 class="ct">Sharpening stream, live replay</h3><p class="cm">Slow Workshop<span style="color:var(--soft)"> ★</span> · Wednesday</p></article>
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#1a2230;--c2:#3c5680;--c3:#b9c8e0"><span class="play"><i></i>8:20</span></figure><p class="ser">Skills</p><h3 class="ct">Three knots worth knowing</h3><p class="cm">Pier Nine · Tuesday</p></article>
+      <article class="cell"><figure class="art art--videostill" style="--a:16/9;--c1:#2b1f1f;--c2:#7a4a40;--c3:#e8c4a8"><span class="play"><i></i>24:10</span></figure><p class="ser">Interviews</p><h3 class="ct">The woman who keeps the lighthouse lamp</h3><p class="cm">Edge Case · Tuesday</p></article>
+    </div>
+
+    <p class="label" style="margin-top:30px">Episodes you follow</p>
+    <div class="episodes">
+      <div class="e"><b>Lantern Season, episode 9</b><span>Part 9 of 10</span><span>44 min</span></div>
+      <div class="e"><b>Harbour Detectives, episode 4</b><span>Part 4 of 8</span><span>31 min</span></div>
+    </div>
+    <div class="more-line" style="margin-top:14px;border-color:var(--rule)"><span>Five more from Pier Nine and Edge Case</span><span class="muted">in the digest · page 7</span></div>
+
+    <div class="why"><span class="n">i</span><span><span class="ctl">Why these · Watching</span>Your Video and Series sources, newest first. Two of the grid are from creators you marked as favourites. Room: six stills, a shape that does not change with the day.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>5</span><span>Watching</span></div>
+</section>
+</div>
+
+<!-- ================= 6. Long reads: feature ================= -->
+<div>
+<p class="cap">6 · Long reads, features. The title first, the picture to its right.</p>
+<section class="page" id="p-long">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">Long reads</span><span class="label label--ink">Feature</span></div>
+    <header class="deskhead" style="margin-bottom:16px">
+      <div class="top"><span class="label">Desk 4 · Feature</span><span class="label label--ink">2 features · 14 min</span></div>
+      <div class="nm"><span class="dn num">4</span><h1 class="h1" style="font-size:40px">Long reads</h1></div>
+    </header>
+
+    <div class="opener">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <p class="label">Lead · on the cover</p>
+        <h2 class="h2">The last hand-set newspaper in the valley</h2>
+        <p class="deck">Four people, two presses and a weekly deadline that has not moved since 1931.</p>
+        <p class="byline">Ines Varga · Long Way Round · 12 min</p>
+      </div>
+      <figure class="art art--photograph" style="--a:5/4;--c1:#2a2a1f;--c2:#6d6a45;--c3:#d4c690"><span class="cap-art">Placeholder · photograph</span></figure>
+    </div>
+    <div class="cols" style="margin-top:20px">
+      <p>The press room smells of lead and linseed oil, and on Thursday night it smells like coffee as well. Maren sets the front page by hand, a letter at a time, from a case that was her grandfather's.</p>
+      <p>Nobody here pretends it is efficient. The weekly paper has four staff and a mailing list of nine hundred, and its machine will print about as many sheets in an hour as a laser printer does in a minute.</p>
+      <blockquote><p>We are the only people in the valley who have to agree on the spelling of every word.</p></blockquote>
+      <p>What the paper has instead is a habit of attention. A correction runs the following week, in the same place, in the same size of type, whoever was wrong.</p>
+      <p>On the day we visit, the front page holds a notice about the ferry, an obituary and a recipe for quince.</p>
+    </div>
+    
+
+    <div class="short prev" style="margin-top:14px">
+      <p class="label">Preview · from Long reads</p>
+      <h2 class="h2" style="font-size:24px;margin-top:6px">Notes on a year of counting birds badly</h2>
+      <p class="byline" style="margin-top:4px">Mara Okonkwo<span class="fav" title="Favourite"> ★</span> · Field &amp; Ledger · 11 min</p>
+      <div class="cols" style="margin-top:10px">
+        <p>I began with a notebook and a promise to count every bird on the lane. By March the notebook held four hundred sparrows and one word, underlined twice, that I could not decipher.</p>
+        <p>The honest summary of the year is that I am no better at counting and much better at looking.</p>
+      </div>
+      <p class="count"><span class="marks"><span class="mark mark--on"></span><span class="mark mark--on"></span><span class="mark"></span><span class="mark"></span><span class="mark"></span></span><span class="muted">2 of 5 paragraphs printed · continues in the reader view</span></p>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>6</span><span>Long reads</span></div>
+</section>
+</div>
+
+<!-- ================= 7. More: digest ================= -->
+<div>
+<p class="cap">7 · More, a digest. The rundown is the last desk: every item no desk printed, one line each.</p>
+<section class="page" id="p-more">
+  <div class="body">
+    <div class="rh"><span class="label label--ink">More</span><span class="label label--ink">Digest</span></div>
+    <header class="deskhead">
+      <div class="top"><span class="label">Desk 6 · Digest</span><span class="label label--ink">16 items</span></div>
+      <div class="nm"><span class="dn num">6</span><h1 class="h1">More</h1></div>
+    </header>
+
+    <section class="group"><h2><span class="label">News</span><span class="label label--ink num">3</span></h2>
+      <ul class="drow">
+        <li><span class="lt">Harbour Notes · Tide tables corrected for December</span><span class="lm num">Tue · 1 min</span></li>
+        <li><span class="lt">Pier Nine · Dredger arrives on Monday</span><span class="lm num">Tue · 1 min</span></li>
+        <li><span class="lt">Small Presses · A note on printing schedules</span><span class="lm num">Mon · 1 min</span></li>
+      </ul></section>
+    <section class="group"><h2><span class="label">Local</span><span class="label label--ink num">4</span></h2>
+      <ul class="drow">
+        <li><span class="lt">Craft weekend at the old mill</span><span class="lm num">no date</span></li>
+        <li><span class="lt">Winter lights, Upper Vale</span><span class="lm num">Sat 21 Nov · 31 km</span></li>
+        <li><span class="lt">Cheese festival, Hollin Cross</span><span class="lm num">Sun 22 Nov · 27 km</span></li>
+        <li><span class="lt">Ceilidh at the grange</span><span class="lm num">Fri 20 Nov · 19 km</span></li>
+      </ul></section>
+    <section class="group"><h2><span class="label">Watching</span><span class="label label--ink num">5</span></h2>
+      <ul class="drow">
+        <li><span class="lt">Pier Nine · Fish Quay at dawn</span><span class="lm num">9 min</span></li>
+        <li><span class="lt">Edge Case · Why the lamp matters</span><span class="lm num">17 min</span></li>
+        <li class="more"><span class="lt muted">Pier Nine, 2 more · Edge Case, 1 more</span><span class="lm">opens the reader</span></li>
+      </ul></section>
+    <section class="group"><h2><span class="label">Long reads</span><span class="label label--ink num">4</span></h2>
+      <ul class="drow">
+        <li><span class="lt">Small Presses · The case for the semicolon</span><span class="lm num">7 min</span></li>
+        <li><span class="lt">Field &amp; Ledger · Four almanacs compared</span><span class="lm num">9 min</span></li>
+        <li class="more"><span class="lt muted">Long Way Round, 2 more</span><span class="lm">opens the reader</span></li>
+      </ul></section>
+    
+    <div class="endbar"><span class="e">End of the edition</span><span class="muted">Back tomorrow, Saturday, at 8.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>7</span><span>More</span></div>
+</section>
+</div>
+
+<!-- ================= phone: Local this week ================= -->
+<div>
+<p class="cap">Phone · the Local this week desk front: the agenda in one column; the place moves under the title.</p>
+<section class="phone" id="phone-local">
+  <div class="pb">
+    <div class="rh"><span class="label label--ink">Local this week</span><span class="label label--ink num">4</span></div>
+    <header class="deskhead">
+      <div class="top"><span class="label">Desk 2 · Agenda</span><span class="label label--ink">8 events</span></div>
+      <div class="nm"><span class="dn num">2</span><h1 class="h1">Local this week</h1></div>
+      <p class="ext">Within 15 km of Quay Street.</p>
+    </header>
+    <section class="day"><h2><span class="dname">Friday 13 November</span><span class="today">Today</span></h2>
+      <div class="ev"><div class="tm">19:30<small>doors 19:00</small></div><h3 class="et">Night market opens indoors</h3><div class="ek">Market</div><div class="pl">The Net Loft, Chandlers Row</div><div class="ds num">0.6 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Saturday 14 November</span></h2>
+      <div class="ev"><div class="tm">09:00<small>to 12:00</small></div><h3 class="et">Repair café: clocks and radios</h3><div class="ek">Workshop</div><div class="pl">Library reading room, Quay St</div><div class="ds num">0.3 km</div></div>
+      <div class="ev"><div class="tm">14:00</div><h3 class="et">Harbour walk with the pilot's daughter</h3><div class="ek">Walk · free</div><div class="pl">Lower slip, Harbour Road</div><div class="ds num">1.2 km</div></div>
+      <div class="ev"><div class="tm">20:00</div><h3 class="et">Low Tide, live in the chapel</h3><div class="ek">Concert</div><div class="pl">St Aldhelm's, Church Hill</div><div class="ds num">2.1 km</div></div>
+    </section>
+    <section class="day"><h2><span class="dname">Sunday 15 November</span></h2>
+      <div class="ev"><div class="tm">10:30</div><h3 class="et">Small Presses book fair</h3><div class="ek">Fair</div><div class="pl">Corn Exchange, Market Square</div><div class="ds num">0.9 km</div></div>
+    </section>
+        <div class="why"><span class="n">i</span><span><span class="ctl">Why these · Local</span>Events within seven days and 15 km of your place.</span></div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span>4</span><span>Local</span></div>
+</section>
+</div>
+
+</div>
+</body>
+</html>

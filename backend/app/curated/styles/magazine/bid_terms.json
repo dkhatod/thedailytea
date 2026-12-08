@@ -1,0 +1,43 @@
+{
+ "schema_version": "13",
+ "bid_terms": {
+  "terms": [
+   {
+    "term_id": "favourite",
+    "measure": "favourite",
+    "weight": 40
+   },
+   {
+    "term_id": "continuity",
+    "measure": "continuity",
+    "weight": 35
+   },
+   {
+    "term_id": "rarity",
+    "measure": "rarity",
+    "weight": 12
+   },
+   {
+    "term_id": "freshness",
+    "measure": "freshness",
+    "weight": 20
+   },
+   {
+    "term_id": "fit",
+    "measure": "fit",
+    "weight": 10
+   },
+   {
+    "term_id": "art",
+    "measure": "art",
+    "weight": 30
+   },
+   {
+    "term_id": "signal.breadth",
+    "measure": "breadth",
+    "weight": 24,
+    "cap": 3
+   }
+  ]
+ }
+}

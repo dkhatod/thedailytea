@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { popoverOwnsEscape, sectionTitleFor, sentenceFor, whyFor, windowPhrase } from './why';
+import { popoverOwnsEscape, sentenceFor, whyFor, windowPhrase } from './why';
 import type { EditionItem, FrozenLayout, Reason } from './types';
 
 const COMPOSITION = fileURLToPath(
@@ -143,18 +143,6 @@ describe('whyFor', () => {
 		const facts = whyFor(item({ source: '' }));
 		expect(facts.source).toBeNull();
 		expect(facts.supporting).toContain('Its source is one this section asks for.');
-	});
-});
-
-describe('sectionTitleFor', () => {
-	it('names the section by its authored title', () => {
-		const layout: FrozenLayout = {
-			schema: 3,
-			name: 'Front page',
-			sections: [{ key: 'front', title: 'Front Page', span: 12, style: 'lead' }]
-		};
-		expect(sectionTitleFor(item(), layout)).toBe('Front Page');
-		expect(sectionTitleFor(item({ sectionKey: 'gone' }), layout)).toBe('gone');
 	});
 });
 

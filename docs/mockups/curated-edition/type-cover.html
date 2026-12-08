@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
+<title>The Daily Tea — the type cover, three options</title>
+<!--
+  THE TYPE COVER (TASK-DK0457, ADR-0088 amendment 10 §6). Three covers for ONE fictional day
+  with no strong picture — Wednesday 19 November 2026, a sixty-minute edition for Dhruv.
+  The day: 12 sources, 4 desks, 9 features, 14 briefs, 42 more in the rundown, 65 items in all.
+  Front pp. 1–12, More pp. 10–11, end p. 12, full texts pp. 13–30 (9 articles, 84 min).
+
+  Each option is a real A4 cover for the same lead, so the owner compares a grammar, not a day.
+    A · Statement — one headline at display size, the source's own deck, deliberate space,
+                    an Inside plate, and at most three other stories.
+    B · Index     — the headline smaller, the day's shape stated from counts as type, the plate.
+    C · Opening   — my own: the cover prints the lead's own first paragraphs, so the cover is
+                    the first page of the story. No invented words; never a list of equals.
+
+  House style, unchanged: magazine.html / mixed.html / covers.html — the page kit's tokens, the
+  static cuts in fonts.css, A4 at 794 × 1123, drawn placeholders for pictures. No build step.
+  A type cover has no picture of its own, so the page stays paper and ink, never a green stock.
+  Every name, title and number is FICTIONAL.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .row{display:flex;flex-wrap:wrap;gap:40px 30px;padding:26px 22px 64px;align-items:flex-start;justify-content:center}
+  .item{display:flex;flex-direction:column;gap:10px;max-width:794px}
+  .cap{margin:0;font:400 13.5px/1.42 var(--text);color:#2f322c}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px;color:#1b221f}
+
+  /* ---------- the page ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 60%, transparent)}
+
+  /* ---------- type ---------- */
+  .name{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .h1{font:600 50px/.99 var(--display);letter-spacing:-.012em;margin:0}
+  .h1--s{font-size:44px;line-height:1.02;text-wrap:balance}
+  .h1--l{font-size:58px;line-height:.96}
+  .h2{font:600 26px/1.1 var(--display);margin:0}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label--ink{color:color-mix(in srgb, var(--ink) 62%, transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:color-mix(in srgb, var(--ink) 78%, transparent)}
+  .standfirst{font:400 21px/1.34 var(--italic);margin:0;max-width:26em;color:color-mix(in srgb, var(--ink) 92%, transparent)}
+  .standfirst--s{font-size:18.5px}
+  .opening{font:400 18px/1.5 var(--text);margin:0}
+  .opening + .opening{margin-top:12px}
+  .muted{color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .num{font-variant-numeric:lining-nums}
+
+  /* ---------- pictures: drawn placeholders (same language as magazine / covers) ---------- */
+  .art{position:relative;margin:0;overflow:hidden;background:var(--c1);aspect-ratio:var(--a);outline:1px solid color-mix(in srgb, var(--ink) 25%, transparent);outline-offset:-1px;flex:0 0 auto}
+  .art::before{content:"";position:absolute;inset:0}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.12) 0 1px,transparent 1px 3px)}
+  .art--videostill::before{background:linear-gradient(90deg,var(--c1) 0 14%,var(--c2) 14% 58%,var(--c3) 58% 100%),linear-gradient(0deg,var(--c1) 0 22%,transparent 22%)}
+  .play{position:absolute;left:8px;bottom:8px;z-index:1;display:flex;align-items:center;gap:7px;background:rgba(14,18,16,.8);color:#f2ede0;padding:4px 8px 4px 6px;font:600 11.5px/1 var(--display);letter-spacing:.04em}
+  .play i{width:0;height:0;border-left:8px solid #f2ede0;border-top:5px solid transparent;border-bottom:5px solid transparent;display:block}
+
+  /* ---------- cover shell ---------- */
+  /* each option states its own air, so the page is composed, not distributed */
+  .cover{display:flex;flex-direction:column;height:100%;min-height:0}
+  .cover>*{flex:0 0 auto}
+  /* the one designed field of an option: the air sits here, and nowhere else */
+  .field{flex:1 1 auto;min-height:0}
+  .dateline{display:flex;justify-content:space-between;gap:16px;margin-top:14px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+  .lead-head{display:flex;flex-direction:column;gap:11px}
+
+  /* the Inside plate: the best picture elsewhere in the edition, with its desk and page */
+  .inside{display:flex;gap:16px;align-items:center;padding-top:12px;border-top:1px solid var(--rule)}
+  .inside .art{width:250px}
+  .inside--narrow .art{width:200px}
+  .inside-tx{display:flex;flex-direction:column;min-width:0;align-self:center}
+  .inside-tx .label{margin:0 0 9px}
+  .inside-tx .it{font:600 19px/1.2 var(--display);margin:0}
+  .inside-tx .im{font:400 13px/1.3 var(--text);margin:8px 0 0;color:color-mix(in srgb, var(--ink) 64%, transparent)}
+
+  /* three small stories: title, desk, page */
+  .lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .lines li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:11px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .lines .a{font:600 12.5px/1 var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right}
+  .lines .b{font:600 17.5px/1.16 var(--display)}
+  .lines .c{font-size:12.5px;color:color-mix(in srgb, var(--ink) 70%, transparent);white-space:nowrap}
+
+  /* B · the day's shape, stated from counts: set as a statement, not a table */
+  .shape{margin:0;padding:9px 0 10px;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);
+    font:400 31px/1.26 var(--light);letter-spacing:-.005em;font-variant-numeric:lining-nums;max-width:20em}
+  .foot-line{display:flex;justify-content:space-between;gap:16px;padding-top:10px;border-top:1px solid var(--rule-strong)}
+
+  /* C · the opening: the cover carries the lead's own first paragraphs */
+  .open-head{display:flex;flex-direction:column;gap:9px}
+  .open-text{padding-top:12px;border-top:1px solid var(--rule)}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>Three type covers for one fictional day — Wednesday 19 November 2026, sixty minutes for Dhruv, no strong picture anywhere in the day. The same lead, the same numbers, three grammars. A4 at 794 × 1123. Content is fictional; the picture is a drawn placeholder.</span></div>
+
+<div class="row">
+
+<!-- ============================================================ A · STATEMENT -->
+<div class="item">
+<section class="page" id="cover-a">
+  <div class="body"><div class="cover">
+    <div>
+      <h1 class="name">The Daily Tea</h1>
+      <div class="dateline"><span class="label">Wednesday 19 November 2026</span><span class="label">Sixty minutes for Dhruv</span></div>
+    </div>
+
+    <div class="field"></div>
+
+    <div class="lead-head">
+      <p class="label">Lead · Long reads · page 8</p>
+      <h2 class="h1 h1--l">The town that bought its own grid back</h2>
+      <p class="standfirst">Eleven years after the sale, four thousand people voted to buy back the substation, the poles and the debt. Then they had to learn to run it.</p>
+      <p class="byline">Field Notes · 15 min more, page 18</p>
+    </div>
+
+    <div class="inside inside--narrow" style="margin-top:36px">
+      <figure class="art art--videostill" style="--a:3/2;--c1:#2b322c;--c2:#5a6a55;--c3:#c9b27a"><span class="play"><i></i>9:40</span></figure>
+      <div class="inside-tx">
+        <p class="label">Inside</p>
+        <p class="it">What the tide left behind</p>
+        <p class="im">Watching · page 6</p>
+      </div>
+    </div>
+
+    <div style="margin-top:32px">
+      <p class="label label--ink" style="margin-bottom:8px">Also in this edition</p>
+      <ul class="lines">
+        <li><span class="a num">2</span><span class="b">The reservoir that was a village first</span><span class="c">Long reads · p. 9</span></li>
+        <li><span class="a num">3</span><span class="b">The county drops its appeal over the depot price</span><span class="c">News · p. 3</span></li>
+        <li><span class="a num">4</span><span class="b">Two hours with a bus scheduler</span><span class="c">Listening · p. 7</span></li>
+      </ul>
+    </div>
+  </div></div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">1</span><span>Cover</span></div>
+</section>
+<p class="cap"><b>A</b>Statement — says the day is one story and the paper spends the cover on it. Fails: a reader who does not want that story has three lines and nothing else.</p>
+</div>
+
+<!-- ============================================================ B · INDEX -->
+<div class="item">
+<section class="page" id="cover-b">
+  <div class="body"><div class="cover">
+    <div>
+      <h1 class="name">The Daily Tea</h1>
+      <div class="dateline"><span class="label">Wednesday 19 November 2026</span><span class="label">Sixty minutes for Dhruv</span></div>
+    </div>
+
+    <div style="margin-top:40px">
+      <p class="label label--ink" style="margin-bottom:9px">The shape of today</p>
+      <p class="shape">A <span class="num">60</span>-minute edition. <span class="num">9</span> features and <span class="num">14</span>&nbsp;briefs. <span class="num">42</span> more in the rundown.</p>
+    </div>
+
+    <div class="lead-head" style="margin-top:30px">
+      <p class="label">Lead · Long reads · page 8</p>
+      <h2 class="h1" style="font-size:40px;line-height:1.02;text-wrap:balance">The town that bought its own grid back</h2>
+      <p class="standfirst">Eleven years after the sale, four thousand people voted to buy back the substation, the poles and the debt. Then they had to learn to run it.</p>
+      <p class="byline">Field Notes · 15 min more, page 18</p>
+    </div>
+
+    <div class="inside inside--narrow" style="margin-top:38px">
+      <figure class="art art--videostill" style="--a:3/2;--c1:#2b322c;--c2:#5a6a55;--c3:#c9b27a"><span class="play"><i></i>9:40</span></figure>
+      <div class="inside-tx">
+        <p class="label">Inside</p>
+        <p class="it">What the tide left behind</p>
+        <p class="im">Watching · page 6</p>
+      </div>
+    </div>
+
+    <div style="margin-top:32px">
+      <p class="label label--ink" style="margin-bottom:8px">Also in this edition</p>
+      <ul class="lines">
+        <li><span class="a num">2</span><span class="b">The reservoir that was a village first</span><span class="c">Long reads · p. 9</span></li>
+        <li><span class="a num">3</span><span class="b">The county drops its appeal over the depot price</span><span class="c">News · p. 3</span></li>
+        <li><span class="a num">4</span><span class="b">Two hours with a bus scheduler</span><span class="c">Listening · p. 7</span></li>
+      </ul>
+    </div>
+
+    <div class="foot-line" style="margin-top:24px">
+      <span class="label label--ink">Contents, page 2</span>
+      <span class="label label--ink">Full texts · 9 articles · 84 min · pp. 13–30</span>
+    </div>
+  </div></div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">1</span><span>Cover</span></div>
+</section>
+<p class="cap"><b>B</b>Index — says today's shape is the promise: this much, in this order, and no more. Fails: the shape is the loudest thing on the page, and a count has never made anyone want to read.</p>
+</div>
+
+<!-- ============================================================ C · THE OPENING -->
+<div class="item">
+<section class="page" id="cover-c">
+  <div class="body"><div class="cover">
+    <div>
+      <h1 class="name">The Daily Tea</h1>
+      <div class="dateline"><span class="label">Wednesday 19 November 2026</span><span class="label">Sixty minutes for Dhruv</span></div>
+    </div>
+
+    <div class="lead-head" style="margin-top:44px">
+      <p class="label">Lead · Long reads · page 8</p>
+      <h2 class="h1 h1--s">The town that bought its own grid back</h2>
+      <p class="byline" style="margin-top:2px">Field Notes · 15 min more · continues on page 18</p>
+    </div>
+
+    <div class="open-text" style="margin-top:24px">
+      <p class="opening">The substation is a low brick building with a slate roof and a door that has been repainted four times. Until 2015 it belonged to a company three hundred miles away, and for eleven years nobody in the valley knew whom to telephone when the lights went out.</p>
+      <p class="opening">In April, after a vote that took two years to arrange, four thousand of us bought it back. The price was less than the car park at the leisure centre. What nobody had costed was the part that came next: a rota, a fault log, and a telephone that rings at two in the morning.</p>
+      <p class="opening">The first winter went well, which is to say the lights stayed on and the fault log filled with other people's trees. The books, as it turned out, were the least of it. There is a filing cabinet in the back room with every fuse that has ever blown, catalogued by hand, going back to 1962.</p>
+    </div>
+
+    <div class="inside" style="margin-top:34px">
+      <figure class="art art--videostill" style="--a:3/2;--c1:#2b322c;--c2:#5a6a55;--c3:#c9b27a"><span class="play"><i></i>9:40</span></figure>
+      <div class="inside-tx">
+        <p class="label">Inside</p>
+        <p class="it">What the tide left behind</p>
+        <p class="im">Watching · page 6</p>
+      </div>
+    </div>
+
+    <div class="foot-line" style="margin-top:24px">
+      <span class="label label--ink">8 more features</span>
+      <span class="label label--ink">Contents, page 2 · 42 more, pages 10–11</span>
+    </div>
+  </div></div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">1</span><span>Cover</span></div>
+</section>
+<p class="cap"><b>C</b>Opening — says the cover is the first page of the story, so the paper can be read without turning it. Fails: one story only, and a page of body type can look like a page that lost its picture.</p>
+</div>
+
+</div>
+</body>
+</html>

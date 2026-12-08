@@ -147,7 +147,7 @@ async def test_refresh_failure_marks_job_failed_without_leaking_details(
     monkeypatch.setattr("app.worker._refresh", fail)
     monkeypatch.setattr("app.services.jobs.finish_job", finish)
     session = AsyncMock()
-    job = _Job(7, "compose", uuid.uuid4(), "manual", None)
+    job = _Job(7, "compose", uuid.uuid4(), "manual", None, first_edition=True)
     with caplog.at_level(logging.ERROR, logger="app.worker"):
         await _run_compose(
             AsyncMock(),

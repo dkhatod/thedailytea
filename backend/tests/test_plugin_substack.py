@@ -307,8 +307,6 @@ async def test_a_summary_only_source_still_classifies(substack) -> None:
     assert facts(result[0]).body is BodyState.FULL
 
 
-
-
 async def test_the_archive_reads_the_envelope_the_host_sends_now(substack) -> None:
     """`{"posts": [...]}` is what the endpoint answers since 2026-11-07.
 

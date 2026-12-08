@@ -9,7 +9,10 @@
  */
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
+	import { planFrame, planPages } from '../curated/reader';
+	import type { PagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
+import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
 import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
 import * as readerModel from './readerModel';
@@ -50,6 +53,10 @@ import {
 	loadMarks,
 	noteMark as noteMarkRequest
 } from '../api/highlights';
+import { loadSource } from '../api/itemVersions';
+import { markRead, recordRead, type ReadAct } from '../api/reads';
+import { nextDepthStep, quickLeave, seenItemIds } from './memory';
+import { landingOf, openLanding } from './landing';
 import { MOVE_END_MS, motionCss, prefersStill } from './motion';
 import type { CoverFlight, Slide } from './overlays';
 
@@ -66,10 +73,15 @@ function cancelFrame(id: number) {
 
 export class ReaderState {
 	/**
-	 * The server payload. Assigned in the constructor, before any derived value
-	 * is read, so the getter below is what the rest of the class talks to.
+	 * The server payload. Assigned in the constructor, before any derived value is
+	 * read, so the getter below is what the rest of the class talks to.
+	 *
+	 * Proxy state, not a plain field: the reader writes one field into it after the page
+	 * loads (the plan, `loadPlan`), and every sheet and the print output read that field
+	 * from the payload they are given. A plain field would freeze them on the payload the
+	 * server sent.
 	 */
-	declare source: EditionPageData;
+	source = $state<EditionPageData>()!;
 	prefs: ReaderPrefsPayload | null = null;
 
 	// ---- the edition -------------------------------------------------------
@@ -78,12 +90,37 @@ export class ReaderState {
 		return this.source.edition;
 	}
 
-	readonly pages = $derived(placedPages(this.edition));
+	/**
+	 * The curated plan, when this edition has one: the one field that decides which page
+	 * source the reader draws (ADR-0089 §7). `null` on a legacy edition, which draws its
+	 * placements exactly as before.
+	 *
+	 * It is a field *of the payload*, and the payload is proxy state, so the plan that
+	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
+	 * and the print output at once.
+	 */
+	get plan(): PagePlan | null {
+		return this.edition.pagePlan ?? null;
+	}
+	/** The plan read `load()` started, so a caller can wait for the page source to settle. */
+	planRead: Promise<void> = Promise.resolve();
+ printPlan = $state<PagePlan | null>(null);
+ pendingFrame = $state<PagePlan | null>(null);
+ private awaitingInitialPlan = false;
+ frameNotice = $state<string | null>(null);
+ printNotice = $state<string | null>(null);
+ private frameIntent = 0;
+ private requestedFrame: 'a4' | 'phone' | null = null;
+	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
-	readonly pageSize = $derived({
-		w: this.edition.geometry?.widthPx ?? 794,
-		h: this.edition.geometry?.heightPx ?? 1123
-	});
+	readonly pageSize = $derived(
+		this.plan
+			? { w: planFrame(this.plan).width_px, h: planFrame(this.plan).height_px }
+			: {
+					w: this.edition.geometry?.widthPx ?? 794,
+					h: this.edition.geometry?.heightPx ?? 1123
+				}
+	);
 	readonly gridBox = $derived<PageBox>(
 		this.grid ?? {
 			columns: 12,
@@ -312,7 +349,30 @@ export class ReaderState {
 
 	openItem = $state<EditionItem | null>(null);
 	marks = $state<Mark[]>([]);
+	/**
+	 * A click states intent at once. A curated edition sends no body, so its saved
+	 * version arrives after the overlay opens. The overlay reads this one field to
+	 * decide between the article, a waiting note and an unavailable note.
+	 */
+	articleLoad = $state<'ready' | 'loading' | 'unavailable'>('ready');
+	/** Plain: no view reads it. Each open or close invalidates earlier reads. */
+	private openRequest = 0;
+	/**
+	 * The items this visit already recorded as opened (ADR-0096 §3c). Plain field, not state:
+	 * nothing renders it. The API is idempotent, so this only stops a re-open from posting a
+	 * second time in one visit.
+	 */
+	recordedReads = new Set<string>();
+	/**
+	 * The reading in progress, and how much of it has been written (amendment 1 §2). Plain
+	 * fields, not state: nothing renders them. The visit holds the last depth sent so the
+	 * decile rule costs one write per decile rather than one per scroll event.
+	 */
+	readVisit: { itemId: string; openedAt: number; deepest: number; sent: number } | null = null;
+	/** The items this visit already recorded as seen unopened: one write each, at most. */
+	recordedSeen = new Set<string>();
 	lastFocused: HTMLElement | null = null;
+	lastArticleControl: { item: string; sheet: string } | null = null;
 
 	// ---- timers -----------------------------------------------------------
 
@@ -557,17 +617,171 @@ export class ReaderState {
 
 	// ---- the article overlay -----------------------------------------------
 
-	async openArticle(item: EditionItem) {
-		this.lastFocused = document.activeElement as HTMLElement | null;
+	/**
+	 * Open an item. The one funnel every surface routes through, so the landing
+	 * rule has one owner: an item whose story lives on a platform (a video on
+	 * YouTube, a show on Spotify) goes to the platform's own page, and the paper
+	 * stays open behind it. Everything else is read in the overlay.
+	 */
+	async openArticle(item: EditionItem, origin?: Element) {
+		const landing = landingOf(item);
+		if (landing.kind === 'external') {
+			openLanding(landing);
+			return;
+		}
+		const request = ++this.openRequest;
+		const focused = document.activeElement as HTMLElement | null;
+		const source = origin ?? focused;
+		const control = source?.closest('[data-article-control]');
+		const itemKey = control?.getAttribute('data-article-control') ?? source?.getAttribute('data-item');
+		const matches = itemKey === item.itemId || itemKey === `${item.sectionKey}:${item.position}`;
+		const sheet = source?.closest('[data-sheet]')?.getAttribute('data-sheet');
+		this.lastArticleControl = matches && itemKey && sheet ? { item: itemKey, sheet } : null;
+		// A pointer can open a different, non-focusable sheet. Never restore the
+		// unrelated control that happened to have focus before that activation.
+		this.lastFocused = origin
+			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
+			: control && !matches ? null : focused;
 		this.openItem = item;
+		// Marks belong to the article they were read for. Clear them before the
+		// overlay mounts so the previous article's highlights never flash here.
+		this.marks = [];
+		const markBatch = this.marks;
+		// Only a curated edition omits the body on purpose. A legacy edition can
+		// omit it too, and its server expects that text to stay absent; do not
+		// hydrate it from a version id that happens to exist. Never ask for latest.
+		const needsSavedBody = !!this.edition.composerVersion?.startsWith('curated/')
+			&& !item.body?.length && !!item.itemVersionId;
+		this.articleLoad = needsSavedBody ? 'loading' : 'ready';
+		this.finishRead();
+		this.openRead(item);
+		this.recordOpen(item);
 		if (!item.itemVersionId) return;
-		this.marks = await loadMarks(item.itemVersionId);
+		// Start both reads together, but publish each when it arrives. Marks are
+		// optional; holding them must not hold the article's required body.
+		const saved = needsSavedBody
+			? loadSource({ kind: 'version', id: item.itemVersionId, title: item.title ?? 'Saved article' })
+			: null;
+		const marks = loadMarks(item.itemVersionId);
+		if (saved) {
+			const loaded = await saved;
+			// One owner: a read that finishes after a newer open or a close owns nothing.
+			if (request !== this.openRequest) return;
+			if (!loaded?.item.body?.length) {
+				this.articleLoad = 'unavailable';
+				return;
+			}
+			this.openItem = { ...item, body: loaded.item.body };
+			this.articleLoad = 'ready';
+		}
+		const found = await marks;
+		// A reader can mark the published body before the optional read returns.
+		// Their edit owns the marks; a late batch must not drop it.
+		if (request !== this.openRequest || this.marks !== markBatch) return;
+		this.marks = found;
+	}
+
+	/**
+	 * Record that the article was opened from this paper (ADR-0096 §3c). Only an edition that
+	 * names its id counts: a sample edition and the Library's reader have none, so an item opened
+	 * from search is never recorded as an outcome. A failed call is dropped on purpose.
+	 */
+	private recordOpen(item: EditionItem) {
+		const editionId = this.source.editionId;
+		if (!editionId || !item.itemId || this.recordedReads.has(item.itemId)) return;
+		this.recordedReads.add(item.itemId);
+		void markRead(editionId, item.itemId);
+	}
+
+	/** A new reading of the piece: how far it has been read is measured from here. */
+	private openRead(item: EditionItem) {
+		if (!this.source.editionId || !item.itemId) return;
+		this.readVisit = { itemId: item.itemId, openedAt: Date.now(), deepest: 0, sent: 0 };
+	}
+
+	/**
+	 * The deepest point the article overlay has reached, in basis points (amendment 1 §2). Sent
+	 * on a rising decile only, and every depth write restates the open: the record accepts a
+	 * depth only on a row whose open the same statement states (`repositories/reads.py`).
+	 */
+	noteDepth(depth: number) {
+		const visit = this.readVisit;
+		const editionId = this.source.editionId;
+		if (!visit || !editionId) return;
+		visit.deepest = Math.max(visit.deepest, depth);
+		const step = nextDepthStep(visit.deepest, visit.sent);
+		if (step === null) return;
+		visit.sent = step;
+		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step });
+	}
+
+	/**
+	 * The visit's last two facts, written together: the depth the reader stopped at (the decile
+	 * would have rounded it down) and, inside ten seconds, the pass that overrides that depth.
+	 */
+	private finishRead() {
+		const visit = this.readVisit;
+		const editionId = this.source.editionId;
+		this.readVisit = null;
+		if (!visit || !editionId) return;
+		const act: ReadAct = {};
+		if (visit.deepest > visit.sent) act.depth_bp = visit.deepest;
+		if (quickLeave(visit.openedAt, Date.now())) act.passed = true;
+		if (Object.keys(act).length === 0) return;
+		void recordRead(editionId, visit.itemId, { opened: true, ...act });
+	}
+
+	/**
+	 * The items of the page or spread on screen now, from the plan's own refs. Empty on a legacy
+	 * edition, which has no page plan and so records no page pass (amendment 1 §14).
+	 */
+	itemsOnScreen(): string[] {
+		if (this.cover || this.stop !== 'group') return [];
+		return seenItemIds(this.geom, this.gi, this.plan);
+	}
+
+	/**
+	 * Record that a page stayed on screen for its dwell without the item being opened
+	 * (amendment 1 §2). One write per item per visit; a piece the reader opened is not a pass.
+	 */
+	recordSeen(itemIds: string[]) {
+		const editionId = this.source.editionId;
+		if (!editionId) return;
+		for (const itemId of itemIds) {
+			if (!itemId || this.recordedReads.has(itemId) || this.recordedSeen.has(itemId)) continue;
+			this.recordedSeen.add(itemId);
+			void recordRead(editionId, itemId, { seen: true });
+		}
+	}
+
+	/**
+	 * "Not this one": the reader's own word that the paper should not offer the piece again
+	 * (amendment 1 "Answers" Q1). A quiet control, one write, monotonic on the row.
+	 */
+	dismiss(itemId: string) {
+		const editionId = this.source.editionId;
+		if (!editionId || !itemId) return;
+		void recordRead(editionId, itemId, { dismissed: true });
 	}
 
 	async closeArticle() {
+		this.openRequest++;
+		this.finishRead();
 		this.openItem = null;
+		this.articleLoad = 'ready';
 		await tick();
-		this.lastFocused?.focus?.();
+		const address = this.lastArticleControl;
+		if (address) {
+			const control = Array.from(this.host?.querySelectorAll<HTMLElement>('[data-article-control]') ?? [])
+				.find((candidate) => candidate.getAttribute('data-article-control') === address.item &&
+					candidate.closest('[data-sheet]')?.getAttribute('data-sheet') === address.sheet);
+			(control ?? this.host)?.focus({ preventScroll: true });
+		} else if (this.lastFocused?.isConnected) {
+			this.lastFocused.focus({ preventScroll: true });
+		} else {
+			this.host?.focus({ preventScroll: true });
+		}
+		this.lastArticleControl = null;
 	}
 
 	async createMark(mark: Omit<Mark, 'id'>): Promise<Mark | null> {
@@ -614,15 +828,88 @@ export class ReaderState {
 		this.stop = 'group';
 		this.cover = false;
 		this.gi = 0;
-		const remembered = readPosition(this.editionKey, this.pages.length);
+		this.awaitingInitialPlan = !!this.edition.planUrl && !this.plan;
+		const remembered = this.awaitingInitialPlan ? null : readPosition(this.editionKey, this.pages.length, this.plan?.frame_id ?? null);
 		if (remembered !== null) this.gi = this.groupFor(remembered);
 		this.mounted = true;
+		// The plan is a url, not a payload: the read starts with the reader (ADR-0089 §7).
+		this.planRead = this.selectFrame(viewportWidth);
 	}
+
+ /** Select the frame without replacing the paper until its successor is ready. */
+ async selectFrame(width: number, retry = false): Promise<void> {
+  const base = this.edition.planUrl;
+  if (!base || width <= 0) return;
+  const frame = width < 700 ? 'phone' : 'a4';
+  if (!retry && this.requestedFrame === frame) return;
+  this.requestedFrame = frame;
+  const intent = ++this.frameIntent;
+  this.pendingFrame = null;
+  this.frameNotice = null;
+  const url = (name: string) => base.replace(/[^/]+$/, name);
+  const read = async (name: string) => {
+   const response = await fetch(url(name));
+   if (!response.ok) return { status: response.status, plan: null };
+   const plan = await response.json() as PagePlan;
+   const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
+   const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
+   if (plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) throw new Error('Invalid plan');
+   return { status: response.status, plan };
+  };
+  try {
+   let result = await read(frame);
+   if (intent !== this.frameIntent) return;
+   if (frame === 'phone' && result.status === 404) {
+    result = await read('a4');
+    if (intent !== this.frameIntent) return;
+    this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
+   }
+   if (!result.plan) {
+    this.frameNotice = 'The edition could not be loaded. Try again.';
+    return;
+   }
+   if (result.plan.frame_id === 'a4') { this.printPlan = result.plan; this.printNotice = null; }
+   if (frame === 'phone' && !this.printPlan) {
+    void read('a4').then((print) => {
+     if (intent !== this.frameIntent) return;
+     if (print.plan) { this.printPlan = print.plan; this.printNotice = null; }
+     else this.printNotice = 'The A4 print edition could not be loaded. Try again.';
+    }).catch(() => {
+     if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
+    });
+   }
+   const old = this.plan;
+   const remembered = this.awaitingInitialPlan && !this.interacted
+    ? readPosition(this.editionKey, result.plan.pages.length, result.plan.frame_id) : null;
+   const index = old ? mapFramePage(old, this.currentPageIndex(), result.plan) : remembered ?? 0;
+   if ((old && old.frame_id !== result.plan.frame_id && index === null) || (!old && this.interacted)) {
+    this.pendingFrame = result.plan;
+    this.frameNotice = 'Your place could not be matched in the other layout.';
+    return;
+   }
+   this.source.edition.pagePlan = result.plan;
+   this.awaitingInitialPlan = false;
+   if (index !== null) this.gi = this.groupFor(index);
+  } catch {
+   if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
+  }
+ }
+
+ switchFrameFromStart(): void {
+  if (!this.pendingFrame) return;
+  this.source.edition.pagePlan = this.pendingFrame;
+  this.awaitingInitialPlan = false;
+  this.pendingFrame = null;
+  this.frameNotice = null;
+  this.gi = this.groupFor(0);
+ }
+
+ cancelFrameRequests(): void { this.frameIntent++; }
 
 	/** Remember the page as the reader moves, so the next visit resumes here. */
 	remember() {
-		if (this.mounted && this.pages.length > 0) {
-			savePosition(this.editionKey, this.cover ? 0 : this.currentPageIndex());
+		if (this.mounted && !this.awaitingInitialPlan && this.pages.length > 0) {
+			savePosition(this.editionKey, this.cover ? 0 : this.currentPageIndex(), this.plan?.frame_id ?? null);
 		}
 	}
 }

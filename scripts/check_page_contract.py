@@ -180,7 +180,9 @@ def snapshot_of(data: Mapping[str, Any]) -> tuple[PageSnapshot, TypeSpec, PageGe
                 role=(
                     "tile"
                     if item.get("role") == "tile"
-                    else str(unit) if isinstance(unit, str) else _role_name(style, span)
+                    else str(unit)
+                    if isinstance(unit, str)
+                    else _role_name(style, span)
                 ),
             )
         )
@@ -286,9 +288,7 @@ def recompose(
             part=placement.part,
             parts=placement.parts,
             role=(
-                "tile"
-                if placement.role == "tile"
-                else str(placement.display.get("unit", "story"))
+                "tile" if placement.role == "tile" else str(placement.display.get("unit", "story"))
             ),
         )
         for placement in plan.placements

@@ -1,0 +1,556 @@
+{
+	"_source": {
+		"composer_version": "intent/1",
+		"normalised": "every uuid is named by the marker it prints (version-/item-/source-<alias>); the edition id, profile id and composed_at are fixed strings; items are sorted by (page, row) and not by section uuid; the plan digest drops `material_sha256` and `params.order`, which name the run",
+		"plan_sha256": "337e876ce2249c79",
+		"test": "backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body"
+	},
+	"composed_at": "2026-11-11T12:00:00+00:00",
+	"composer_version": "intent/1",
+	"cut_seen_count": 0,
+	"cut_window_count": 0,
+	"frozen_layout": {
+		"name": "Test paper",
+		"schema": 3,
+		"sections": [
+			{
+				"key": "version-alpha",
+				"span": 12,
+				"style": "list",
+				"title": "alpha story 0"
+			},
+			{
+				"key": "version-beta",
+				"span": 12,
+				"style": "list",
+				"title": "beta story 1"
+			}
+		]
+	},
+	"frozen_sources": {
+		"alpha": {
+			"fresh": true,
+			"name": "alpha",
+			"priority": 3,
+			"source_id": "source-alpha"
+		},
+		"beta": {
+			"fresh": true,
+			"name": "beta",
+			"priority": 3,
+			"source_id": "source-beta"
+		}
+	},
+	"geometry": {
+		"columns": 12,
+		"content_height_px": 1017,
+		"content_width_px": 674,
+		"contract": {
+			"brief": {
+				"body_lines": 4,
+				"headline_lines": 2,
+				"source_rows": 1
+			},
+			"entry_max": 24,
+			"figure": {
+				"figure_max_rows": 14,
+				"rule_min_aspect": 6.0,
+				"rule_width_fraction": 0.25,
+				"small_max_px": 300,
+				"small_max_rows": 12
+			},
+			"masthead_rows": 6,
+			"panel_footer_rows": 1,
+			"panel_header_rows": 2,
+			"plate_aspect": [
+				3,
+				2
+			],
+			"section_band_rows": 2,
+			"shared_label_rows": 2,
+			"text_columns_min_span": 7,
+			"type_ladder": [
+				38,
+				22,
+				17,
+				13,
+				10
+			],
+			"type_px": {
+				"agenda": 13,
+				"brief": 13,
+				"contents": 13,
+				"lead": 38,
+				"line": 13,
+				"panel": 17,
+				"rail": 13,
+				"row": 13,
+				"story": 22,
+				"tile": 10
+			}
+		},
+		"gutter_px": 12,
+		"height_px": 1123,
+		"margin_mm": {
+			"bottom": 10,
+			"left": 16,
+			"right": 16,
+			"top": 18
+		},
+		"page": "a4",
+		"width_px": 794
+	},
+	"id": "edition-1",
+	"items": [
+		{
+			"author": null,
+			"block_end": 5,
+			"block_key": "version-alpha",
+			"block_start": 0,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "alpha 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 03 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 04 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 05 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": null,
+			"continues_on_page": null,
+			"display": {
+				"rows": {
+					"source": "stated"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "alpha deck",
+				"title": "alpha story 0",
+				"when": "2026-11-11T12:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-alpha",
+			"item_version_id": "version-alpha",
+			"lines": 10,
+			"page": "A1",
+			"part": 1,
+			"parts": 1,
+			"position": 0,
+			"published_at": "2026-11-11T12:00:00Z",
+			"reasons": [
+				{
+					"code": "placed-by-plan",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A1"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "alpha"
+					}
+				}
+			],
+			"role": "main",
+			"row": 0,
+			"row_span": 10,
+			"section_key": "version-alpha",
+			"sketch": false,
+			"source": "alpha",
+			"summary": "alpha deck",
+			"title": "alpha story 0",
+			"type": "article",
+			"url": "https://example.invalid/story-a"
+		},
+		{
+			"author": null,
+			"block_end": 2,
+			"block_key": "version-beta",
+			"block_start": 0,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "beta 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 03 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": null,
+			"continues_on_page": "A2",
+			"display": {
+				"rows": {
+					"source": "stated"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "beta deck",
+				"title": "beta story 1",
+				"when": "2026-11-11T11:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-beta",
+			"item_version_id": "version-beta",
+			"lines": 9,
+			"page": "A1",
+			"part": 1,
+			"parts": 2,
+			"position": 0,
+			"published_at": "2026-11-11T11:00:00Z",
+			"reasons": [
+				{
+					"code": "placed-by-plan",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A1"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "beta"
+					}
+				}
+			],
+			"role": "main",
+			"row": 10,
+			"row_span": 9,
+			"section_key": "version-beta",
+			"sketch": false,
+			"source": "beta",
+			"summary": "beta deck",
+			"title": "beta story 1",
+			"type": "article",
+			"url": "https://example.invalid/story-b"
+		},
+		{
+			"author": null,
+			"block_end": 3,
+			"block_key": "version-beta",
+			"block_start": 3,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "beta 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "beta 03 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": "A1",
+			"continues_on_page": null,
+			"display": {
+				"rows": {
+					"source": "fallback"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "beta deck",
+				"title": "beta story 1",
+				"when": "2026-11-11T11:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-beta",
+			"item_version_id": "version-beta",
+			"lines": 2,
+			"page": "A2",
+			"part": 2,
+			"parts": 2,
+			"position": 1,
+			"published_at": "2026-11-11T11:00:00Z",
+			"reasons": [
+				{
+					"code": "placed-by-plan",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A2"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "beta"
+					}
+				}
+			],
+			"role": "main",
+			"row": 0,
+			"row_span": 2,
+			"section_key": "version-beta",
+			"sketch": false,
+			"source": "beta",
+			"summary": "beta deck",
+			"title": "beta story 1",
+			"type": "article",
+			"url": "https://example.invalid/story-b"
+		},
+		{
+			"author": null,
+			"block_end": 6,
+			"block_key": "version-alpha#index",
+			"block_start": 6,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "alpha 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 03 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 04 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 05 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": null,
+			"continues_on_page": null,
+			"display": {
+				"index": {
+					"headline": "Inside this edition",
+					"text": "1  alpha story 0 · 1  beta story 1"
+				},
+				"rows": {
+					"source": "fallback"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "alpha deck",
+				"title": "alpha story 0",
+				"when": "2026-11-11T12:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-alpha",
+			"item_version_id": "version-alpha",
+			"lines": 2,
+			"page": "A3",
+			"part": 1,
+			"parts": 1,
+			"position": 1,
+			"published_at": "2026-11-11T12:00:00Z",
+			"reasons": [
+				{
+					"code": "placed-by-plan",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A3"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "alpha"
+					}
+				}
+			],
+			"role": "main",
+			"row": 0,
+			"row_span": 2,
+			"section_key": "version-alpha",
+			"sketch": false,
+			"source": "alpha",
+			"summary": "alpha deck",
+			"title": "alpha story 0",
+			"type": "article",
+			"url": "https://example.invalid/story-a"
+		},
+		{
+			"author": null,
+			"block_end": 6,
+			"block_key": "version-alpha#close",
+			"block_start": 6,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "alpha 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 03 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 04 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 05 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": null,
+			"continues_on_page": null,
+			"display": {
+				"brief": {
+					"body_lines": 1,
+					"headline": "This edition",
+					"headline_lines": 1,
+					"text": "3 pages · 7 source blocks · 0 held",
+					"truncated": false
+				},
+				"rows": {
+					"source": "fallback"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "alpha deck",
+				"title": "alpha story 0",
+				"when": "2026-11-11T12:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-alpha",
+			"item_version_id": "version-alpha",
+			"lines": 2,
+			"page": "A4",
+			"part": 1,
+			"parts": 1,
+			"position": 2,
+			"published_at": "2026-11-11T12:00:00Z",
+			"reasons": [
+				{
+					"code": "edition-ends",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A4"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "alpha"
+					}
+				}
+			],
+			"role": "main",
+			"row": 0,
+			"row_span": 2,
+			"section_key": "version-alpha",
+			"sketch": false,
+			"source": "alpha",
+			"summary": "alpha deck",
+			"title": "alpha story 0",
+			"type": "article",
+			"url": "https://example.invalid/story-a"
+		}
+	],
+	"notes": [],
+	"number": 1,
+	"page_count": 4,
+	"plan_index_rows": 1,
+	"profile_id": "profile-1",
+	"quiet_sections": [],
+	"status": "ready",
+	"type_spec": {
+		"column_px": 320,
+		"family": "source-serif-4",
+		"leading_px": 22.5,
+		"size_px": 15.0,
+		"source": "plan",
+		"weight": 400
+	}
+}

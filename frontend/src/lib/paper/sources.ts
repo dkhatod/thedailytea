@@ -38,7 +38,8 @@ export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
 	anilist: { key: 'anime', label: 'Anime & manga' },
 	youtube: { key: 'video', label: 'Video' },
 	google_news: { key: 'news', label: 'News' },
-	spotify: { key: 'music', label: 'Spotify' }
+	spotify: { key: 'music', label: 'Spotify' },
+	web_recipe: { key: 'recipes', label: 'Recipes' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -81,7 +82,7 @@ export function groupSources(sources: Source[]): SourceGroup[] {
 export function isAdded(entry: StarterSource, sources: Source[]): boolean {
 	const name = entry.name.toLowerCase();
 	return sources.some(
-		(source) => source.feed_url === entry.feed_url || source.name.toLowerCase() === name
+		(source) => (entry.plugin_id === 'substack' && source.feed_url === entry.feed_url) || source.name.toLowerCase() === name
 	);
 }
 

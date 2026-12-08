@@ -33,9 +33,9 @@ from app.services.connections import (
     complete_sign_in,
     disconnect,
     list_connections,
-    provider_apps,
     start_sign_in,
 )
+from app.services.instance_app import from_settings, load_stored, masked_client_id
 
 router = APIRouter(prefix="/v1", tags=["connections"], dependencies=[Depends(require_same_origin)])
 
@@ -44,6 +44,16 @@ class ProviderOut(BaseModel):
     provider: str
     # False when the instance has not set the provider's credentials: Connect is not offered.
     configured: bool
+    # Where the provider's sign-in returns to; null until an address is known.
+    redirect_uri: str | None = None
+    # The instance app's client id, masked. Never the whole value, never the secret.
+    client_id: str | None = None
+    # The address readers reach this site on, so a setup form can prefill it.
+    public_base_url: str | None = None
+    # database (an admin stored it) | environment (the deployment set it).
+    source: str | None = None
+    # Whether this caller may set the app. False hides the form instead of failing it.
+    can_manage: bool = False
 
 
 class ConnectionOut(BaseModel):
@@ -92,10 +102,15 @@ def _out(connection: Connection) -> ConnectionOut:
     )
 
 
-def _app(provider: str, settings: Settings) -> ProviderApp:
-    """The instance's app at `provider`, or an error that says Connect is not offered."""
+async def _app(provider: str, session: AsyncSession, settings: Settings) -> ProviderApp:
+    """The instance's app at `provider`, or an error that says Connect is not offered.
+
+    Read from the database first and the environment second (ADR-0128), so a
+    rotation through the ops command takes effect without a restart.
+    """
     ensure_provider(provider)
-    app = provider_apps(settings).get(provider)
+    stored = await load_stored(session, settings)
+    app = (stored if stored is not None else from_settings(settings)).apps().get(provider)
     if app is None:
         raise ProviderNotConfiguredError(f"{provider} is not set up on this instance")
     return app
@@ -104,10 +119,27 @@ def _app(provider: str, settings: Settings) -> ProviderApp:
 @router.get("/connections/providers", response_model=list[ProviderOut])
 async def get_providers(
     user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> list[ProviderOut]:
+    """Which providers this instance offers, and what a reader needs to set one up.
+
+    One read for the whole card (ADR-0128): a client id is an identifier, so it is
+    shown masked, and the secret is never part of this answer.
+    """
+    stored = await load_stored(session, settings)
+    app = stored if stored is not None else from_settings(settings)
+    source = "database" if stored is not None else "environment"
     return [
-        ProviderOut(provider=name, configured=name == SPOTIFY and settings.spotify_configured)
+        ProviderOut(
+            provider=name,
+            configured=name == SPOTIFY and app.configured,
+            redirect_uri=app.redirect_uri(name) if app.public_base_url else None,
+            client_id=masked_client_id(app.client_id) if name == SPOTIFY else None,
+            public_base_url=app.public_base_url or None if name == SPOTIFY else None,
+            source=source if name == SPOTIFY else None,
+            can_manage=name == SPOTIFY and user.role == "admin",
+        )
         for name in PROVIDERS
     ]
 
@@ -132,7 +164,7 @@ async def post_start(
         session,
         user_id=user.id,
         provider=provider,
-        app=_app(provider, settings),
+        app=await _app(provider, session, settings),
         secrets_key=settings.secrets_key.get_secret_value(),
         return_to=body.return_to,
     )
@@ -154,7 +186,7 @@ async def post_callback(
             session,
             user_id=user.id,
             provider=provider,
-            app=_app(provider, settings),
+            app=await _app(provider, session, settings),
             secrets_key=settings.secrets_key.get_secret_value(),
             http=http,
             code=body.code,

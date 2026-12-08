@@ -1,0 +1,2351 @@
+{
+ "provenance": {
+  "endpoint": "https://itunes.apple.com/search and https://itunes.apple.com/lookup",
+  "fetched_at": "2026-12-02T05:55:00Z",
+  "requests": {
+   "search": 22,
+   "lookup": 21,
+   "artwork": 21
+  },
+  "rate_limit_ceiling_per_source": {
+   "search": 30,
+   "lookup": 30,
+   "artwork": 30,
+   "note": "stated before the run and asserted in fetch.py / fetch_episodes.py"
+  },
+  "note": "Public API, no key, no account and no token was read. The Spotify plugin's own fetch gives title, date, summary, artwork and total_tracks but no tracklist, duration or label, so the owner's D191 decision sends those to an enrichment. The material here is the enrichment's output shape, not the plugin's.",
+  "pictures": "not committed: art is stated by URL and measured on the CDN copy at 3000 px"
+ },
+ "ceilings": {
+  "per_run_requests": 81,
+  "artwork_max_offered_px": 3000,
+  "release_count": 24,
+  "episode_count": 10
+ },
+ "releases": [
+  {
+   "external_id": "itunes:1852566184",
+   "kind": "album",
+   "artist": "Charli xcx",
+   "title": "Wuthering Heights",
+   "title_raw": "Wuthering Heights",
+   "label": "Charli XCX, Inc.",
+   "label_raw": "2026 Charli XCX, Inc., under exclusive license to Atlantic Recording Corporation",
+   "released": "2026-02-13",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/wuthering-heights/1852566184?uo=4",
+   "tracks_offered": 12,
+   "tracks_fetched": 12,
+   "total_ms": 2080057,
+   "total_mmss": "34:40",
+   "sides": {
+    "index": 6,
+    "a_ms": 1015434,
+    "b_ms": 1064623
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "House featuring John Cale",
+     "ms": 195279,
+     "mmss": "3:15"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Wall of Sound",
+     "ms": 144426,
+     "mmss": "2:24"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Dying for You",
+     "ms": 182038,
+     "mmss": "3:02"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Always Everywhere",
+     "ms": 183975,
+     "mmss": "3:04"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Chains of Love",
+     "ms": 170212,
+     "mmss": "2:50"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Out of Myself",
+     "ms": 139504,
+     "mmss": "2:20"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Open up",
+     "ms": 86944,
+     "mmss": "1:27"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Seeing Things",
+     "ms": 150043,
+     "mmss": "2:30"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Altars",
+     "ms": 176618,
+     "mmss": "2:57"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Eyes of the World featuring Sky Ferreira",
+     "ms": 223994,
+     "mmss": "3:44"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "My Reminder",
+     "ms": 213213,
+     "mmss": "3:33"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "Funny Mouth",
+     "ms": 213811,
+     "mmss": "3:34"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a8/e6/66/a8e6669b-9028-900c-adb9-05d4ddee4625/075679591906.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/charli-xcx-wuthering-heights-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#1b1715",
+     "#341f17",
+     "#4e3226",
+     "#67483c",
+     "#9e7e69"
+    ],
+    "night": "#221916",
+    "accent": "#ca8872",
+    "ink": "#f4f2f1",
+    "deep": "#2b140d",
+    "vivid": "#d17d61",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1781316864",
+   "kind": "album",
+   "artist": "Kendrick Lamar",
+   "title": "GNX",
+   "title_raw": "GNX",
+   "label": "pgLang",
+   "label_raw": "2024 pgLang, under exclusive license to Interscope Records",
+   "released": "2024-11-21",
+   "genre": "Hip-Hop/Rap",
+   "url": "https://music.apple.com/us/album/gnx/1781316864?uo=4",
+   "tracks_offered": 12,
+   "tracks_fetched": 12,
+   "total_ms": 2660447,
+   "total_mmss": "44:20",
+   "sides": {
+    "index": 5,
+    "a_ms": 1103336,
+    "b_ms": 1557111
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "wacced out murals",
+     "ms": 317093,
+     "mmss": "5:17"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "squabble up",
+     "ms": 157992,
+     "mmss": "2:38"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "luther",
+     "ms": 177599,
+     "mmss": "2:58"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "man at the garden",
+     "ms": 233173,
+     "mmss": "3:53"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "hey now (feat. Dody6)",
+     "ms": 217479,
+     "mmss": "3:37"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "reincarnated",
+     "ms": 275740,
+     "mmss": "4:36"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "tv off (feat. Lefty Gunplay)",
+     "ms": 220690,
+     "mmss": "3:41"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "dodger blue (feat. Wallie the Sensei, Siete7x & Roddy Ricch)",
+     "ms": 131241,
+     "mmss": "2:11"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "peekaboo (feat. AZ Chike)",
+     "ms": 155917,
+     "mmss": "2:36"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "heart pt. 6",
+     "ms": 292461,
+     "mmss": "4:52"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "gnx (feat. Hitta J3, YoungThreat & Peysoh)",
+     "ms": 193539,
+     "mmss": "3:14"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "gloria",
+     "ms": 287523,
+     "mmss": "4:48"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/54/28/14/54281424-eece-0935-299d-fdd2ab403f92/24UM1IM28978.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/kendrick-lamar-gnx-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#1b1d21",
+     "#cfcece",
+     "#e1e1df",
+     "#828486",
+     "#e9e9e7"
+    ],
+    "night": "#191d23",
+    "accent": "#e9e9d6",
+    "ink": "#f3f3f2",
+    "deep": "#0e1b2e",
+    "vivid": "#618ed1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1828766736",
+   "kind": "album",
+   "artist": "Tyler, The Creator",
+   "title": "DON'T TAP THE GLASS",
+   "title_raw": "DON'T TAP THE GLASS",
+   "label": "Columbia Records, a Division of Sony Music Entertainment, as exclusive licensee",
+   "label_raw": "2025 Columbia Records, a Division of Sony Music Entertainment, as exclusive licensee",
+   "released": "2025-07-21",
+   "genre": "Rap",
+   "url": "https://music.apple.com/us/album/dont-tap-the-glass/1828766736?uo=4",
+   "tracks_offered": 10,
+   "tracks_fetched": 10,
+   "total_ms": 1710603,
+   "total_mmss": "28:31",
+   "sides": {
+    "index": 5,
+    "a_ms": 705479,
+    "b_ms": 1005124
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Big Poe (feat. Sk8brd)",
+     "ms": 182401,
+     "mmss": "3:02"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Sugar On My Tongue",
+     "ms": 153333,
+     "mmss": "2:33"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Sucka Free",
+     "ms": 161052,
+     "mmss": "2:41"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Mommanem",
+     "ms": 75386,
+     "mmss": "1:15"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Stop Playing With Me",
+     "ms": 133307,
+     "mmss": "2:13"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Ring Ring Ring",
+     "ms": 201869,
+     "mmss": "3:22"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Don't Tap That Glass / Tweakin'",
+     "ms": 222125,
+     "mmss": "3:42"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Don't You Worry Baby (feat. Madison McFerrin)",
+     "ms": 178135,
+     "mmss": "2:58"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "I'll Take Care of You (feat. Yebba)",
+     "ms": 200861,
+     "mmss": "3:21"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Tell Me What It Is",
+     "ms": 202134,
+     "mmss": "3:22"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/2b/93/9e2b93b7-43a9-e814-e0ae-c55a1b7e17d6/196873463513.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/tyler-the-creator-don-t-tap-the-glass-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#fbfaf4",
+     "#f9f6f1",
+     "#95514a",
+     "#fdfcf5",
+     "#fcfbf5"
+    ],
+    "night": "#280f0f",
+    "accent": "#d56a68",
+    "ink": "#f4f1f1",
+    "deep": "#2b0c0c",
+    "vivid": "#d16161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1877213779",
+   "kind": "single",
+   "artist": "SZA",
+   "title": "Save The Day (From \"Hoppers\")",
+   "title_raw": "Save The Day (From \"Hoppers\") - Single",
+   "label": "Walt Disney Records/Pixar",
+   "label_raw": "2026 Walt Disney Records/Pixar",
+   "released": "2026-02-20",
+   "genre": "Soundtrack",
+   "url": "https://music.apple.com/us/album/save-the-day-from-hoppers-single/1877213779?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 172333,
+   "total_mmss": "2:52",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 172333
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Save The Day (From \"Hoppers\")",
+     "ms": 172333,
+     "mmss": "2:52"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0a/af/81/0aaf81f3-84f1-700f-3d5e-06ac5e7e6305/26UMGIM13561.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/sza-save-the-day-from-hoppers-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#f9b901",
+     "#f9be03",
+     "#a16d1e",
+     "#f9c80d",
+     "#fbba00"
+    ],
+    "night": "#2a160a",
+    "accent": "#f9bd00",
+    "ink": "#f4f3f0",
+    "deep": "#2a160a",
+    "vivid": "#d8895a",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6815391781",
+   "kind": "single",
+   "artist": "Fontaines D.C. & ROSALÍA",
+   "title": "Where Is Gone?",
+   "title_raw": "Where Is Gone? - Single",
+   "label": "32 County Love Train Ltd",
+   "label_raw": "2026 32 County Love Train Ltd under exclusive license to XL Recordings Ltd",
+   "released": "2026-10-12",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/where-is-gone-single/6815391781?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 316004,
+   "total_mmss": "5:16",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 316004
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Where Is Gone?",
+     "ms": 316004,
+     "mmss": "5:16"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e4/48/48/e44848c3-dd72-8ec0-b0ce-cb0298624edf/191404170939.png/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/fontaines-d-c-rosal-a-where-is-gone-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#2b1a1b",
+     "#8c6b61",
+     "#889d76",
+     "#261a1a",
+     "#5d2b36"
+    ],
+    "night": "#211818",
+    "accent": "#c56873",
+    "ink": "#f3f1f2",
+    "deep": "#2c0d0d",
+    "vivid": "#d16161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1842451427",
+   "kind": "single",
+   "artist": "Magdalena Bay",
+   "title": "Human Happens / Paint Me A Picture",
+   "title_raw": "Human Happens / Paint Me A Picture - Single",
+   "label": "Mom+Pop",
+   "label_raw": "2025 Mom+Pop",
+   "released": "2025-10-17",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/human-happens-paint-me-a-picture-single/1842451427?uo=4",
+   "tracks_offered": 2,
+   "tracks_fetched": 2,
+   "total_ms": 474773,
+   "total_mmss": "7:55",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 474773
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Human Happens",
+     "ms": 243053,
+     "mmss": "4:03"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Paint Me A Picture",
+     "ms": 231720,
+     "mmss": "3:52"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/15/17/f8/1517f8e5-5f65-bb03-8b5d-9f916598a009/810090097909_Cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     1400,
+     1400
+    ],
+    "local_copy": "assets/magdalena-bay-human-happens-paint-me-a-picture-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#485cc0",
+     "#0c2143",
+     "#88a6a1",
+     "#19366d",
+     "#40499e"
+    ],
+    "night": "#09202d",
+    "accent": "#6980d7",
+    "ink": "#f0f1f4",
+    "deep": "#09202d",
+    "vivid": "#55acdd",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1865854717",
+   "kind": "album",
+   "artist": "Sabrina Carpenter",
+   "title": "Man’s Best Friend (Bonus Track Version)",
+   "title_raw": "Man’s Best Friend (Bonus Track Version)",
+   "label": "Island Records, a division of UMG Recordings, Inc.",
+   "label_raw": "2025 Island Records, a division of UMG Recordings, Inc.",
+   "released": "2025-12-24",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/mans-best-friend-bonus-track-version/1865854717?uo=4",
+   "tracks_offered": 13,
+   "tracks_fetched": 13,
+   "total_ms": 2537299,
+   "total_mmss": "42:17",
+   "sides": {
+    "index": 6,
+    "a_ms": 1141374,
+    "b_ms": 1395925
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Manchild",
+     "ms": 213646,
+     "mmss": "3:34"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Tears",
+     "ms": 160184,
+     "mmss": "2:40"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "My Man on Willpower",
+     "ms": 197817,
+     "mmss": "3:18"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Sugar Talking",
+     "ms": 183771,
+     "mmss": "3:04"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "We Almost Broke Up Again Last Night",
+     "ms": 203379,
+     "mmss": "3:23"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Nobody’s Son",
+     "ms": 182577,
+     "mmss": "3:03"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Never Getting Laid",
+     "ms": 208211,
+     "mmss": "3:28"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "When Did You Get Hot?",
+     "ms": 145399,
+     "mmss": "2:25"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Go Go Juice",
+     "ms": 193316,
+     "mmss": "3:13"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Don’t Worry I’ll Make You Worry",
+     "ms": 222320,
+     "mmss": "3:42"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "House Tour",
+     "ms": 169215,
+     "mmss": "2:49"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "Goodbye",
+     "ms": 225085,
+     "mmss": "3:45"
+    },
+    {
+     "n": 13,
+     "disc": 1,
+     "title": "Such A Funny Way",
+     "ms": 232379,
+     "mmss": "3:52"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4d/1e/5f/4d1e5f7c-c5df-1c9b-bc44-4e27339cc848/25UM1IM51069.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/sabrina-carpenter-man-s-best-friend-bonus-track-version-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#0a0a09",
+     "#c09775",
+     "#613c2d",
+     "#e2d3bf",
+     "#f7f2e8"
+    ],
+    "night": "#28100f",
+    "accent": "#db9667",
+    "ink": "#f4f2f1",
+    "deep": "#2b0e0c",
+    "vivid": "#d16561",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1895089347",
+   "kind": "single",
+   "artist": "Billie Eilish",
+   "title": "INTRO (HIT ME HARD AND SOFT TOUR)",
+   "title_raw": "INTRO (HIT ME HARD AND SOFT TOUR) - Single",
+   "label": "Darkroom/Interscope Records",
+   "label_raw": "2026 Darkroom/Interscope Records",
+   "released": "2026-04-24",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/intro-hit-me-hard-and-soft-tour-single/1895089347?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 116878,
+   "total_mmss": "1:57",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 116878
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "INTRO (HIT ME HARD AND SOFT TOUR)",
+     "ms": 116878,
+     "mmss": "1:57"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7c/ed/1a/7ced1a15-61bb-9df1-658a-f543bf8b4b15/26UMGIM41197.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/billie-eilish-intro-hit-me-hard-and-soft-tour-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#e5dae1",
+     "#0f121e",
+     "#04050b",
+     "#0a0e1a",
+     "#494c5b"
+    ],
+    "night": "#141425",
+    "accent": "#ead8e4",
+    "ink": "#f3f1f3",
+    "deep": "#0d0d2c",
+    "vivid": "#6161d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1742301413",
+   "kind": "album",
+   "artist": "Clairo",
+   "title": "Charm",
+   "title_raw": "Charm",
+   "label": "Clairo Records LLC",
+   "label_raw": "2024 Clairo Records LLC",
+   "released": "2024-07-12",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/charm/1742301413?uo=4",
+   "tracks_offered": 11,
+   "tracks_fetched": 11,
+   "total_ms": 2287125,
+   "total_mmss": "38:07",
+   "sides": {
+    "index": 5,
+    "a_ms": 1100702,
+    "b_ms": 1186423
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Nomad",
+     "ms": 225572,
+     "mmss": "3:46"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Sexy to Someone",
+     "ms": 207796,
+     "mmss": "3:28"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Second Nature",
+     "ms": 227410,
+     "mmss": "3:47"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Slow Dance",
+     "ms": 234854,
+     "mmss": "3:55"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Thank You",
+     "ms": 205070,
+     "mmss": "3:25"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Terrapin",
+     "ms": 180290,
+     "mmss": "3:00"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Juna",
+     "ms": 195110,
+     "mmss": "3:15"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Add Up My Love",
+     "ms": 205264,
+     "mmss": "3:25"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Echo",
+     "ms": 229853,
+     "mmss": "3:50"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Glory of the Snow",
+     "ms": 170833,
+     "mmss": "2:51"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "Pier 4",
+     "ms": 205073,
+     "mmss": "3:25"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f7/8c/19/f78c1951-ced5-fea6-251b-50914d96fd62/00196922948305_Cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     1400,
+     1400
+    ],
+    "local_copy": "assets/clairo-charm-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#281504",
+     "#9b7958",
+     "#5b3e1e",
+     "#44290e",
+     "#352009"
+    ],
+    "night": "#2e1807",
+    "accent": "#d0a76c",
+    "ink": "#f4f3f0",
+    "deep": "#2e1807",
+    "vivid": "#e48f4e",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6808232333",
+   "kind": "single",
+   "artist": "MJ Lenderman",
+   "title": "Separate Ways",
+   "title_raw": "Separate Ways - Single",
+   "label": "Cinema Music Group",
+   "label_raw": "2026 Cinema Music Group under exclusive license to Killphonic Records. All rights reserved.",
+   "released": "2026-11-06",
+   "genre": "Indie Rock",
+   "url": "https://music.apple.com/us/album/separate-ways-single/6808232333?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 245259,
+   "total_mmss": "4:05",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 245259
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Separate Ways",
+     "ms": 245259,
+     "mmss": "4:05"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4e/b2/e0/4eb2e0b6-5419-d78d-03e3-335efeb36cf5/881453853043_cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/mj-lenderman-separate-ways-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#000000",
+     "#b6b4ac",
+     "#010000",
+     "#0e0e0c",
+     "#000001"
+    ],
+    "night": "#231919",
+    "accent": "#bbb081",
+    "ink": "#f3f2f2",
+    "deep": "#2e0e0e",
+    "vivid": "#d16161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6774039193",
+   "kind": "single",
+   "artist": "Kenshi Yonezu",
+   "title": "烏 - Raven",
+   "title_raw": "烏 - Raven - Single",
+   "label": "Sony Music Labels Inc.",
+   "label_raw": "2026 Sony Music Labels Inc.",
+   "released": "2026-06-15",
+   "genre": "J-Pop",
+   "url": "https://music.apple.com/us/album/%E7%83%8F-raven-single/6774039193?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 248495,
+   "total_mmss": "4:08",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 248495
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Karasu - Raven",
+     "ms": 248495,
+     "mmss": "4:08"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/66/89/10/668910f4-2f09-12c7-200a-104eee77cb48/4547366827767.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/kenshi-yonezu-raven-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#2073aa",
+     "#52424b",
+     "#e6bfa6",
+     "#88a5ae",
+     "#104b7d"
+    ],
+    "night": "#141820",
+    "accent": "#41a8fb",
+    "ink": "#f0f2f4",
+    "deep": "#0c1528",
+    "vivid": "#6186d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6809710581",
+   "kind": "ep",
+   "artist": "Fujii Kaze",
+   "title": "You (feat. UMI)",
+   "title_raw": "You (feat. UMI) - EP",
+   "label": "Republic Records / UNIVERSAL SIGMA",
+   "label_raw": "A Republic Records / UNIVERSAL SIGMA / HEHN RECORDS release; ℗ 2026 UNIVERSAL MUSIC LLC",
+   "released": "2026-09-25",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/you-feat-umi-ep/6809710581?uo=4",
+   "tracks_offered": 4,
+   "tracks_fetched": 4,
+   "total_ms": 1099378,
+   "total_mmss": "18:19",
+   "sides": {
+    "index": 2,
+    "a_ms": 535844,
+    "b_ms": 563534
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "You (feat. UMI)",
+     "ms": 281767,
+     "mmss": "4:42"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "You (feat. UMI) [Acapella]",
+     "ms": 254077,
+     "mmss": "4:14"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "You (Instrumental)",
+     "ms": 281767,
+     "mmss": "4:42"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "You",
+     "ms": 281767,
+     "mmss": "4:42"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/1a/b8/6d/1ab86dc9-e8da-c2c0-095d-c0fd828ce63c/26UM1IM06483.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/fujii-kaze-you-feat-umi-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#5c3e2c",
+     "#292824",
+     "#b39369",
+     "#402d20",
+     "#302b25"
+    ],
+    "night": "#211c18",
+    "accent": "#ca9f72",
+    "ink": "#f3f2f1",
+    "deep": "#2c1b0d",
+    "vivid": "#d19361",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1890301251",
+   "kind": "album",
+   "artist": "Laufey",
+   "title": "A Matter of Time: The Final Hour",
+   "title_raw": "A Matter of Time: The Final Hour",
+   "label": "Vingolf Recordings",
+   "label_raw": "2025 Vingolf Recordings under exclusive license to AWAL Recordings America, Inc",
+   "released": "2026-04-09",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/a-matter-of-time-the-final-hour/1890301251?uo=4",
+   "tracks_offered": 19,
+   "tracks_fetched": 19,
+   "total_ms": 3833533,
+   "total_mmss": "63:54",
+   "sides": {
+    "index": 9,
+    "a_ms": 1758933,
+    "b_ms": 2074600
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Clockwork",
+     "ms": 150867,
+     "mmss": "2:31"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Lover Girl",
+     "ms": 164400,
+     "mmss": "2:44"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Snow White",
+     "ms": 193533,
+     "mmss": "3:14"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Castle in Hollywood",
+     "ms": 153667,
+     "mmss": "2:34"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Carousel",
+     "ms": 199800,
+     "mmss": "3:20"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Silver Lining",
+     "ms": 197533,
+     "mmss": "3:18"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Too Little, Too Late",
+     "ms": 233600,
+     "mmss": "3:54"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Cuckoo Ballet (Interlude)",
+     "ms": 219533,
+     "mmss": "3:40"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Forget-Me-Not",
+     "ms": 246000,
+     "mmss": "4:06"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Tough Luck",
+     "ms": 192867,
+     "mmss": "3:13"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "A Cautionary Tale",
+     "ms": 256467,
+     "mmss": "4:16"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "Mr. Eclectic",
+     "ms": 155000,
+     "mmss": "2:35"
+    },
+    {
+     "n": 13,
+     "disc": 1,
+     "title": "Clean Air",
+     "ms": 155200,
+     "mmss": "2:35"
+    },
+    {
+     "n": 14,
+     "disc": 1,
+     "title": "Sabotage",
+     "ms": 214600,
+     "mmss": "3:35"
+    },
+    {
+     "n": 15,
+     "disc": 1,
+     "title": "Seems Like Old Times",
+     "ms": 179133,
+     "mmss": "2:59"
+    },
+    {
+     "n": 16,
+     "disc": 1,
+     "title": "Madwoman",
+     "ms": 239333,
+     "mmss": "3:59"
+    },
+    {
+     "n": 17,
+     "disc": 1,
+     "title": "How I Get",
+     "ms": 219867,
+     "mmss": "3:40"
+    },
+    {
+     "n": 18,
+     "disc": 1,
+     "title": "I Wait, I Wait, I Wait",
+     "ms": 209733,
+     "mmss": "3:30"
+    },
+    {
+     "n": 19,
+     "disc": 1,
+     "title": "I'll Forget About You (In Time)",
+     "ms": 252400,
+     "mmss": "4:12"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ef/14/a0/ef14a03b-47a9-4bf0-f7c8-907b33ca430d/820200874818.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/laufey-a-matter-of-time-the-final-hour-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#302315",
+     "#1e130a",
+     "#513e2b",
+     "#7a6446",
+     "#a4906a"
+    ],
+    "night": "#29190f",
+    "accent": "#c39a79",
+    "ink": "#f4f2f1",
+    "deep": "#2b180d",
+    "vivid": "#d18c61",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1832468839",
+   "kind": "single",
+   "artist": "Little Simz",
+   "title": "Don't Leave Too Soon",
+   "title_raw": "Don't Leave Too Soon - Single",
+   "label": "Netflix Music, LLC",
+   "label_raw": "2025 Netflix Music, LLC",
+   "released": "2025-09-05",
+   "genre": "Alternative Rap",
+   "url": "https://music.apple.com/us/album/dont-leave-too-soon-single/1832468839?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 218011,
+   "total_mmss": "3:38",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 218011
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Don't Leave Too Soon",
+     "ms": 218011,
+     "mmss": "3:38"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/19/5e/e5/195ee58f-0c61-f3b8-6dd1-d5030b5b1d7d/810123167203.png/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/little-simz-don-t-leave-too-soon-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#e1d8c8",
+     "#102c37",
+     "#808e85",
+     "#26444d",
+     "#6f5045"
+    ],
+    "night": "#111e25",
+    "accent": "#f9efdb",
+    "ink": "#f4f3f1",
+    "deep": "#0c1f2a",
+    "vivid": "#61aad1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6771726136",
+   "kind": "album",
+   "artist": "Floating Points & San Francisco Ballet Orchestra",
+   "title": "Mere Mortals",
+   "title_raw": "Mere Mortals",
+   "label": "Pluto",
+   "label_raw": "2026 Pluto, under exclusive license to Deutsche Grammophon GmbH, Berlin",
+   "released": "2026-08-28",
+   "genre": "Classical Crossover",
+   "url": "https://music.apple.com/us/album/mere-mortals/6771726136?uo=4",
+   "tracks_offered": 14,
+   "tracks_fetched": 14,
+   "total_ms": 3683358,
+   "total_mmss": "61:23",
+   "sides": {
+    "index": 7,
+    "a_ms": 1595684,
+    "b_ms": 2087674
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Movement 1 - Fire",
+     "ms": 325522,
+     "mmss": "5:26"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Movement 2 - Hope",
+     "ms": 45009,
+     "mmss": "0:45"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Movement 3 - Rage of the Gods",
+     "ms": 191526,
+     "mmss": "3:12"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Movement 4 - Zeus’ Command",
+     "ms": 212085,
+     "mmss": "3:32"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Movement 5 - Pandora’s Creation",
+     "ms": 402441,
+     "mmss": "6:42"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Movement 6 - Pandora’s Theme",
+     "ms": 268067,
+     "mmss": "4:28"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Movement 7 - Gift from the Gods",
+     "ms": 151034,
+     "mmss": "2:31"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Movement 8 - Falling to Earth",
+     "ms": 559590,
+     "mmss": "9:20"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Movement 9 - Prometheus’ Warning",
+     "ms": 211137,
+     "mmss": "3:31"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Movement 10 - Her Gift",
+     "ms": 336950,
+     "mmss": "5:37"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "Movement 11 - Opening of the Jar",
+     "ms": 368098,
+     "mmss": "6:08"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "Movement 12 - A Plea",
+     "ms": 276709,
+     "mmss": "4:37"
+    },
+    {
+     "n": 13,
+     "disc": 1,
+     "title": "Movement 13 - Hope Taking Flight",
+     "ms": 99712,
+     "mmss": "1:40"
+    },
+    {
+     "n": 14,
+     "disc": 1,
+     "title": "Movement 14 - Nowhere to Land",
+     "ms": 235478,
+     "mmss": "3:55"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/78/dc/ff/78dcff34-3cac-ff72-59ca-880e2d7dfa14/26UMGIM26358.rgb.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/floating-points-san-francisco-ballet-orchestra-mere-mortals-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#390101",
+     "#540101",
+     "#6f0101",
+     "#800001",
+     "#570a08"
+    ],
+    "night": "#300303",
+    "accent": "#ff3d3f",
+    "ink": "#f4f0f0",
+    "deep": "#300303",
+    "vivid": "#f33f3f",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1805809493",
+   "kind": "single",
+   "artist": "BADBADNOTGOOD & V.C.R",
+   "title": "Found A Light (Beale Street)",
+   "title_raw": "Found A Light (Beale Street) - Single",
+   "label": "XL Recordings Ltd / Innovative Leisure",
+   "label_raw": "2025 XL Recordings Ltd / Innovative Leisure",
+   "released": "2025-04-29",
+   "genre": "Jazz",
+   "url": "https://music.apple.com/us/album/found-a-light-beale-street-single/1805809493?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 436130,
+   "total_mmss": "7:16",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 436130
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Found A Light (Beale Street)",
+     "ms": 436130,
+     "mmss": "7:16"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/27/34/42/27344285-788d-ac5a-487d-a4cbf612dd7e/191404155370.png/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/badbadnotgood-v-c-r-found-a-light-beale-street-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#181818",
+     "#8e8d8e",
+     "#525353",
+     "#b3b4b4",
+     "#d6d7d7"
+    ],
+    "night": "#1a2323",
+    "accent": "#81bbbb",
+    "ink": "#f2f2f2",
+    "deep": "#0e2f2f",
+    "vivid": "#61d1d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1819082099",
+   "kind": "single",
+   "artist": "Caroline Polachek",
+   "title": "On The Beach (from DEATH STRANDING 2: ON THE BEACH)",
+   "title_raw": "On The Beach (from DEATH STRANDING 2: ON THE BEACH) - Single",
+   "label": "Perpetual Novice",
+   "label_raw": "2025 Perpetual Novice",
+   "released": "2025-06-23",
+   "genre": "Video Game",
+   "url": "https://music.apple.com/us/album/on-the-beach-from-death-stranding-2-on-the-beach-single/1819082099?uo=4",
+   "tracks_offered": 2,
+   "tracks_fetched": 2,
+   "total_ms": 514583,
+   "total_mmss": "8:35",
+   "sides": {
+    "index": 1,
+    "a_ms": 256860,
+    "b_ms": 257723
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "On The Beach (from DEATH STRANDING 2: ON THE BEACH)",
+     "ms": 256860,
+     "mmss": "4:17"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "On The Beach (Timefall Mix)",
+     "ms": 257723,
+     "mmss": "4:18"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/0d/ed/6d/0ded6dbf-05fe-928c-bc4f-3b5efbc7935e/199350898051.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/caroline-polachek-on-the-beach-from-death-stranding-2-on-the-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#535653",
+     "#626661",
+     "#404341",
+     "#8d9584",
+     "#7b7e73"
+    ],
+    "night": "#192319",
+    "accent": "#81bb81",
+    "ink": "#f2f2f2",
+    "deep": "#0e2e0e",
+    "vivid": "#61d161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1828810599",
+   "kind": "single",
+   "artist": "Geese",
+   "title": "Trinidad",
+   "title_raw": "Trinidad - Single",
+   "label": "Partisan Records / Play It Again Sam",
+   "label_raw": "2025 Partisan Records / Play It Again Sam",
+   "released": "2025-07-29",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/trinidad-single/1828810599?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 224824,
+   "total_mmss": "3:45",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 224824
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Trinidad",
+     "ms": 224824,
+     "mmss": "3:45"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/09/90/f6/0990f6ba-f958-a17a-8ca6-78dae9a8a247/5400863195625_Cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     1400,
+     1400
+    ],
+    "local_copy": "assets/geese-trinidad-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#4d6a4b",
+     "#35452e",
+     "#a89d5e",
+     "#658862",
+     "#b5c7da"
+    ],
+    "night": "#121c27",
+    "accent": "#b5c379",
+    "ink": "#f3f3f1",
+    "deep": "#0d1c2c",
+    "vivid": "#6196d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1886874126",
+   "kind": "ep",
+   "artist": "Doechii Sexy",
+   "title": "Satirin",
+   "title_raw": "Satirin - EP",
+   "label": "Santo Musi",
+   "label_raw": "2026 Santo Musi",
+   "released": "2026-04-20",
+   "genre": "Afro House",
+   "url": "https://music.apple.com/us/album/satirin-ep/1886874126?uo=4",
+   "tracks_offered": 6,
+   "tracks_fetched": 6,
+   "total_ms": 991452,
+   "total_mmss": "16:31",
+   "sides": {
+    "index": 3,
+    "a_ms": 484822,
+    "b_ms": 506630
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Send Me Love",
+     "ms": 208264,
+     "mmss": "3:28"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Talk to Me",
+     "ms": 197206,
+     "mmss": "3:17"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "Sweet Baby",
+     "ms": 79352,
+     "mmss": "1:19"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Doechii Sexy",
+     "ms": 143405,
+     "mmss": "2:23"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Satirin",
+     "ms": 188647,
+     "mmss": "3:09"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Victory Anthem",
+     "ms": 174578,
+     "mmss": "2:55"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9b/6d/90/9b6d909d-0d7f-d745-bf11-26d6477e8438/859734617738_cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     1400,
+     1400
+    ],
+    "local_copy": "assets/doechii-sexy-satirin-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#030303",
+     "#292325",
+     "#888e91",
+     "#0f0a0b",
+     "#010202"
+    ],
+    "night": "#181b21",
+    "accent": "#b5d5e3",
+    "ink": "#f1f3f3",
+    "deep": "#0d172c",
+    "vivid": "#6186d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1877903559",
+   "kind": "single",
+   "artist": "PinkPantheress",
+   "title": "Illegal (Four Tet Remix)",
+   "title_raw": "Illegal (Four Tet Remix) - Single",
+   "label": "Warner Records UK Release.,  2026 PinkPantheress",
+   "label_raw": "A Warner Records UK Release., ℗ 2026 PinkPantheress",
+   "released": "2026-02-27",
+   "genre": "Pop",
+   "url": "https://music.apple.com/us/album/illegal-four-tet-remix-single/1877903559?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 336000,
+   "total_mmss": "5:36",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 336000
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Illegal (Four Tet Remix)",
+     "ms": 336000,
+     "mmss": "5:36"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c2/68/94/c268947a-ecae-3758-9fe2-18c57aa807b5/5026854714660.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/pinkpantheress-illegal-four-tet-remix-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#fefefe",
+     "#a9a4b5",
+     "#6c536f",
+     "#fefefd",
+     "#faf8f9"
+    ],
+    "night": "#181a22",
+    "accent": "#c57897",
+    "ink": "#f3f1f2",
+    "deep": "#0d132d",
+    "vivid": "#6177d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6818238391",
+   "kind": "single",
+   "artist": "Big Thief",
+   "title": "Incomprehensible (Live at 3Arena, Dublin, Ireland April 29 2026)",
+   "title_raw": "Incomprehensible (Live at 3Arena, Dublin, Ireland April 29 2026) - Single",
+   "label": "Big Thief",
+   "label_raw": "2026 Big Thief under exclusive license to 4AD Ltd",
+   "released": "2026-10-14",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/incomprehensible-live-at-3arena-dublin-ireland-april/6818238391?uo=4",
+   "tracks_offered": 1,
+   "tracks_fetched": 1,
+   "total_ms": 532065,
+   "total_mmss": "8:52",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 532065
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Incomprehensible (Live at 3Arena, Dublin, Ireland April 29 2026)",
+     "ms": 532065,
+     "mmss": "8:52"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/32/a4/4b/32a44b65-a139-fa45-9e88-d8131e7734a0/191400099463.png/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/big-thief-incomprehensible-live-at-3arena-dublin-ireland-apr-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#ffffff",
+     "#fefefe",
+     "#999999",
+     "#cccccc",
+     "#efefef"
+    ],
+    "night": "#241a1a",
+    "accent": "#f1e4e4",
+    "ink": "#f2f2f2",
+    "deep": "#300e0e",
+    "vivid": "#d16161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:6803965087",
+   "kind": "single",
+   "artist": "Beach House & Robert Lester Folsom",
+   "title": "April Suzanne",
+   "title_raw": "April Suzanne - Single",
+   "label": "Anthology Recordings, LLC.",
+   "label_raw": "2026 Anthology Recordings, LLC.",
+   "released": "2026-09-16",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/april-suzanne-single/6803965087?uo=4",
+   "tracks_offered": 2,
+   "tracks_fetched": 2,
+   "total_ms": 469028,
+   "total_mmss": "7:49",
+   "sides": {
+    "index": 1,
+    "a_ms": 225478,
+    "b_ms": 243550
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "April Suzanne (Cover Version)",
+     "ms": 225478,
+     "mmss": "3:45"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "April Suzanne (Remastered Version)",
+     "ms": 243550,
+     "mmss": "4:04"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f7/66/92/f7669217-e972-cced-043d-427a03fbc491/184923615166_cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/beach-house-robert-lester-folsom-april-suzanne-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#198388",
+     "#5ba3bb",
+     "#1d393b",
+     "#5da6be",
+     "#3892a0"
+    ],
+    "night": "#122124",
+    "accent": "#54e2e8",
+    "ink": "#f0f4f4",
+    "deep": "#0c252a",
+    "vivid": "#61bed1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1659896900",
+   "kind": "single",
+   "artist": "Wet Leg",
+   "title": "Chaise Longue (Unknown Mortal Orchestra remix)",
+   "title_raw": "Chaise Longue (Unknown Mortal Orchestra remix) - Single",
+   "label": "Domino Recording Co Ltd",
+   "label_raw": "2023 Domino Recording Co Ltd",
+   "released": "2023-01-06",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/chaise-longue-unknown-mortal-orchestra-remix-single/1659896900?uo=4",
+   "tracks_offered": 2,
+   "tracks_fetched": 2,
+   "total_ms": 408745,
+   "total_mmss": "6:49",
+   "sides": {
+    "index": 1,
+    "a_ms": 0,
+    "b_ms": 408745
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Chaise Longue (Unknown Mortal Orchestra remix)",
+     "ms": 211840,
+     "mmss": "3:32"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Chaise Longue",
+     "ms": 196905,
+     "mmss": "3:17"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/37/fd/02/37fd0252-6261-e2e3-cc39-770a50978bdf/887835123285.png/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     3000,
+     3000
+    ],
+    "local_copy": "assets/wet-leg-chaise-longue-unknown-mortal-orchestra-remix-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#a1a961",
+     "#72c270",
+     "#83ad66",
+     "#63e281",
+     "#46f386"
+    ],
+    "night": "#182114",
+    "accent": "#6bca6b",
+    "ink": "#f0f4f0",
+    "deep": "#15290c",
+    "vivid": "#83d161",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:1880811313",
+   "kind": "album",
+   "artist": "James Blake",
+   "title": "Trying Times",
+   "title_raw": "Trying Times",
+   "label": "GOOD BOY RECORDS",
+   "label_raw": "2026 GOOD BOY RECORDS",
+   "released": "2026-03-13",
+   "genre": "Alternative",
+   "url": "https://music.apple.com/us/album/trying-times/1880811313?uo=4",
+   "tracks_offered": 13,
+   "tracks_fetched": 13,
+   "total_ms": 2863472,
+   "total_mmss": "47:43",
+   "sides": {
+    "index": 6,
+    "a_ms": 1428792,
+    "b_ms": 1434680
+   },
+   "tracks": [
+    {
+     "n": 1,
+     "disc": 1,
+     "title": "Walk Out Music",
+     "ms": 200300,
+     "mmss": "3:20"
+    },
+    {
+     "n": 2,
+     "disc": 1,
+     "title": "Death of Love",
+     "ms": 206028,
+     "mmss": "3:26"
+    },
+    {
+     "n": 3,
+     "disc": 1,
+     "title": "I Had a Dream She Took My Hand",
+     "ms": 220291,
+     "mmss": "3:40"
+    },
+    {
+     "n": 4,
+     "disc": 1,
+     "title": "Trying Times",
+     "ms": 273805,
+     "mmss": "4:34"
+    },
+    {
+     "n": 5,
+     "disc": 1,
+     "title": "Make Something Up",
+     "ms": 246235,
+     "mmss": "4:06"
+    },
+    {
+     "n": 6,
+     "disc": 1,
+     "title": "Didn’t Come To Argue",
+     "ms": 282133,
+     "mmss": "4:42"
+    },
+    {
+     "n": 7,
+     "disc": 1,
+     "title": "Days Go By",
+     "ms": 242718,
+     "mmss": "4:03"
+    },
+    {
+     "n": 8,
+     "disc": 1,
+     "title": "Doesn't Just Happen",
+     "ms": 197311,
+     "mmss": "3:17"
+    },
+    {
+     "n": 9,
+     "disc": 1,
+     "title": "Obsession",
+     "ms": 100270,
+     "mmss": "1:40"
+    },
+    {
+     "n": 10,
+     "disc": 1,
+     "title": "Rest Of Your Life",
+     "ms": 282087,
+     "mmss": "4:42"
+    },
+    {
+     "n": 11,
+     "disc": 1,
+     "title": "Through The High Wire",
+     "ms": 222261,
+     "mmss": "3:42"
+    },
+    {
+     "n": 12,
+     "disc": 1,
+     "title": "Feel It Again",
+     "ms": 130758,
+     "mmss": "2:11"
+    },
+    {
+     "n": 13,
+     "disc": 1,
+     "title": "Just A Little Higher",
+     "ms": 259275,
+     "mmss": "4:19"
+    }
+   ],
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c5/00/19/c500197f-a99c-c3aa-65f2-2a3a78b90630/00198704897481_Cover.jpg/3000x3000bb.jpg",
+    "offered_px": 3000,
+    "measured_px": [
+     1400,
+     1400
+    ],
+    "local_copy": "assets/james-blake-trying-times-art.jpg"
+   },
+   "palette": {
+    "tones": [
+     "#1e1e1c",
+     "#8f826d",
+     "#0e0f12",
+     "#454438",
+     "#1a1c1a"
+    ],
+    "night": "#191b23",
+    "accent": "#bbad81",
+    "ink": "#f3f2f2",
+    "deep": "#0e142e",
+    "vivid": "#6177d1",
+    "measured_by": "app.core.picture_quality._palette on the 3000 px artwork"
+   }
+  }
+ ],
+ "episodes": [
+  {
+   "external_id": "itunes:Switched on Pop:2026-12-01",
+   "kind": "episode",
+   "show": "Switched on Pop",
+   "title": "Who gets away with copying in pop?",
+   "released": "2026-12-01",
+   "ms": 2896000,
+   "mmss": "48:16",
+   "minutes": 48,
+   "summary": "For most of 2026, Stella Lefty’s “Boston” has been climbing up the Billboard Hot 100. But while “Boston” has taken Lefty to the stratospheres of pop, it’s not without scrutiny: serious accusations of plagiarism have been thrown around in the wake of her rise. Thus, Lefty has been thrown into a modern industry quagmire. But zooming out from the claims themselves – of which there are many – what does the magnifying glass held to her career say about the state of pop music? On this episode of Switched on Pop, Nate walks us through the world of forensic musicology alongside resident Gen-Z emissary, producer Reanna Cruz, to listen closer to Lefty's music and think about what it portends. Check out our color coded analysis of Boston and Stick Season CREDITS Reanna Cruz: Producer Iris Gottlieb: Illustrator Charlie Harding: Host, Executive Producer Dion Lee: Art Director Brandon McFarland: Audio",
+   "url": "https://podcasts.apple.com/us/podcast/who-gets-away-with-copying-in-pop/id934552872?i=1000805010643&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/da/9a/25/da9a25bc-1283-a612-e0ca-d9788e288532/mza_10998737802257572658.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-switched-on-pop.jpg"
+   },
+   "palette": {
+    "night": "#111b22",
+    "accent": "#ff38fa",
+    "ink": "#f4f0f4",
+    "deep": "#0b1c28",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Song Exploder:2026-11-25",
+   "kind": "episode",
+   "show": "Song Exploder",
+   "title": "Erykah Badu and The Alchemist - I Just Play a Part",
+   "released": "2026-11-25",
+   "ms": 1598000,
+   "mmss": "26:38",
+   "minutes": 27,
+   "summary": "Erykah Badu is a singer, songwriter, and producer. She released her first album in 1997, and went on to become a platinum-selling artist who’s won 5 Grammys and been nominated for 15 more. In 2025, she received the Icon Award from Billboard. In August 2026, she released her sixth album: Before the World Blows, a collaborative album with The Alchemist. The Alchemist is an acclaimed hip-hop producer who’s worked with Mobb Deep, Earl Sweatshirt, Freddie Gibbs, and more. And for this episode, I spoke with Erykah Badu about the song “I Just Play a Part,” which also features contributions from Westwide Gunn and DJ Creole Princess. For more info, visit songexploder.net/erykah-badu-and-the-alchemist.",
+   "url": "https://podcasts.apple.com/us/podcast/erykah-badu-and-the-alchemist-i-just-play-a-part/id788236947?i=1000803887141&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/11/25/b3/1125b390-b005-ca36-829a-e0a2572d7a0e/mza_10715433166637696601.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-song-exploder.jpg"
+   },
+   "palette": {
+    "night": "#221a14",
+    "accent": "#f1edcb",
+    "ink": "#f4f4f0",
+    "deep": "#2a190c",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:The Daily:2026-12-01",
+   "kind": "episode",
+   "show": "The Daily",
+   "title": "Abdul El-Sayed on Shaking Up Washington, and His Own Party",
+   "released": "2026-12-01",
+   "ms": 2153000,
+   "mmss": "35:53",
+   "minutes": 36,
+   "summary": "Abdul El-Sayed, Michigan’s newly elected senator, is already challenging the Democratic establishment — backing Chuck Schumer’s rival for Senate leader and arguing that the party’s problems go back decades, not just to President Trump. He’s also pitching universal health care as “TrumpCare,” betting that an unexpected alliance could turn a longstanding Democratic goal into policy. Michael Barbaro speaks to him about what kind of Democrat he wants to be in Washington and whether or not his provocative approach can deliver change. Guest: Abdul El-Sayed, a senator-elect from Michigan. Background reading: Abdul El-Sayed won the Democratic Senate primary in Michigan in a victory for the left.Photo: Tierney L. Cross for The New York Times For more information on today’s episode, visit nytimes.com/thedaily. Transcripts of each episode will be made available by the next workday. Subscribe today ",
+   "url": "https://podcasts.apple.com/us/podcast/abdul-el-sayed-on-shaking-up-washington-and-his-own-party/id1200361736?i=1000805035086&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/3a/9c/2e/3a9c2e8b-eacf-3273-1b92-d81d20d92986/mza_6285101553519694621.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-the-daily.jpg"
+   },
+   "palette": {
+    "night": "#0a1e2c",
+    "accent": "#bdcedc",
+    "ink": "#f0f2f4",
+    "deep": "#0a1e2c",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:99% Invisible:2026-12-01",
+   "kind": "episode",
+   "show": "99% Invisible",
+   "title": "Lawyer Up",
+   "released": "2026-12-01",
+   "ms": 3030000,
+   "mmss": "50:30",
+   "minutes": 50,
+   "summary": "This week, we're featuring the latest installment of What Trump Can Teach Us About Con Law, which has been helping make sense of the Constitution through the Trump presidency for nearly a decade. Congress has broad power to investigate the executive branch. When Democrats take over the House and the Senate in January, expect them to use it. Professor Elizabeth Joh breaks down what that could look like, and what might stand in the way. Subscribe to SiriusXM Podcasts+ to listen to new episodes of 99% Invisible ad-free and a whole week early. Start a free trial now on Apple Podcasts or by visiting siriusxm.com/podcastsplus. Hosted by Simplecast, an AdsWizz company. See pcm.adswizz.com for information about our collection and use of personal data for advertising.",
+   "url": "https://podcasts.apple.com/us/podcast/lawyer-up/id394775318?i=1000803664923&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/79/d0/35/79d035ea-9043-b43e-7380-33cd47bd968b/mza_2606971010425550919.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-99-invisible.jpg"
+   },
+   "palette": {
+    "night": "#252315",
+    "accent": "#b9ae6b",
+    "ink": "#f3f3f2",
+    "deep": "#2d290d",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Popcast:2026-11-20",
+   "kind": "episode",
+   "show": "Popcast",
+   "title": "Jennifer Lopez Is In Her ‘Coming of Age’ Era",
+   "released": "2026-11-20",
+   "ms": 4838000,
+   "mmss": "80:38",
+   "minutes": 81,
+   "summary": "The musician and actor Jennifer Lopez, whose two-hour concert special “The J. Lo Show” airs Thanksgiving night on CBS and Parmount+, sat down with Joe and Jon to reflect on her 30+ years in entertainment, from music and dance to film and theater. She also spoke about being a rigorous performer well into her 50s, her long-running tussles with media coverage of her life and why certain stripes of public vulnerability are no longer for her. Subscribe today at nytimes.com/podcasts or on Apple Podcasts, Spotify and Amazon Music. You can also subscribe via your favorite podcast app here https://www.nytimes.com/activate-access/audio?source=podcatcher. For more podcasts and narrated articles, download The New York Times app at nytimes.com/app. Hosted by Simplecast, an AdsWizz company. See pcm.adswizz.com for information about our collection and use of personal data for advertising.",
+   "url": "https://podcasts.apple.com/us/podcast/jennifer-lopez-is-in-her-coming-of-age-era/id120315823?i=1000803141622&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ed/61/f3/ed61f32a-d457-8cda-3444-d4c6bece6e33/mza_11706990639249263276.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-popcast.jpg"
+   },
+   "palette": {
+    "night": "#29190f",
+    "accent": "#bc8669",
+    "ink": "#f4f2f1",
+    "deep": "#2b180d",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Dissect:2026-12-01",
+   "kind": "episode",
+   "show": "Dissect",
+   "title": "Our 10 Favorite Songs of 2026, Dissected",
+   "released": "2026-12-01",
+   "ms": 4194000,
+   "mmss": "69:54",
+   "minutes": 70,
+   "summary": "Cole breaks down his 10 favorite songs of 2026! Playlist of his picks, honorable mentions, and Dissect listener favorites. Collaborative playlist made by Dissect listeners. Host: Cole Cuchna Editor: Kevin Pooler Additional Production: Justin Sayles Learn more about your ad choices. Visit podcastchoices.com/adchoices",
+   "url": "https://podcasts.apple.com/us/podcast/our-10-favorite-songs-of-2026-dissected/id1143845868?i=1000805034676&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ea/5e/6d/ea5e6d28-0346-ccfe-d710-4ebee5681078/mza_17610185238584151608.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-dissect.jpg"
+   },
+   "palette": {
+    "night": "#241a1a",
+    "accent": "#bb8181",
+    "ink": "#f2f2f2",
+    "deep": "#300e0e",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Strong Songs:2026-09-18",
+   "kind": "episode",
+   "show": "Strong Songs",
+   "title": "\"Once in a Lifetime\" by Talking Heads",
+   "released": "2026-09-18",
+   "ms": 3522000,
+   "mmss": "58:42",
+   "minutes": 59,
+   "summary": "It's time to return to Talking Heads, and their inimitable 1980 song \"Once In A Lifetime.\" The subject of this episode was selected by the annual Strong Songs Patreon bracket vote. Thanks to everyone who voted! Written by: Talking Heads and Brian Eno Produced by: Brian Eno Album: Remain In Light, 1980 Listen/Buy via Album.Link ALSO REFERENCED/DISCUSSED: “Life During Wartime” and “I Zimbra” by Talking Heads from Fear of Music, 1979Stop Making Sense dir. Jonathan Demme, 1984The 2021 Strong Songs episode about Stop Making Sense“Take Me To The River” by Al Green and Mabon Hodges recorded by Talking Heads on More Songs about Buildings and Food, 1978“The Great Curve” by Talking Heads from Remain in Light, 1980“Jeun Ko Ku” by Fela Kuti from Afrodisiac, 1973“Zombie” by Fela Kuti from Zombie, 1977“Addicted to Love” by Robert Palmer from Riptide, 1985“Kids” and “Time to Pretend” by MGMT from Oracu",
+   "url": "https://podcasts.apple.com/us/podcast/once-in-a-lifetime-by-talking-heads/id1443417194?i=1000790453544&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/70/26/dc/7026dcf9-b61a-d602-b656-a43b987b6249/mza_3157220401391874983.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-strong-songs.jpg"
+   },
+   "palette": {
+    "night": "#101e24",
+    "accent": "#fc6855",
+    "ink": "#f4f1f0",
+    "deep": "#0c2028",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Broken Record with Rick Rubin, Malcolm Gladwell, Bruce Headlam and Justin Richmond:2026-12-01",
+   "kind": "episode",
+   "show": "Broken Record with Rick Rubin, Malcolm Gladwell, Bruce Headlam and Justin Richmond",
+   "title": "Rufus Wainwright and Chris Walden",
+   "released": "2026-12-01",
+   "ms": 2736000,
+   "mmss": "45:36",
+   "minutes": 46,
+   "summary": "Rufus Wainwright has written pop songs, operas, and a requiem. So it makes sense that he’d be drawn to Kurt Weill, a composer whose songs can feel at home in an opera house, a jazz club, or on Broadway. Even a song as familiar as “Mack the Knife” can surprise you. On Wainwright’s version, the first lines are in German, and you can hear some of the menace in the song that Bobby Darin made swing. On his new album, I’m a Stranger Here Myself, Wainwright revisits songs he first performed with just a piano at New York’s Carlyle Hotel. This time, he works with Chris Walden, the leader of the Pacific Jazz Orchestra, who expands some of Weill’s small theater arrangements for 40 musicians and gives “September Song” the sweep of an old Hollywood score. On today’s episode, Bruce Headlam talks with Rufus and Chris about how they decided where to stay close to Weill’s arrangements and where to take l",
+   "url": "https://podcasts.apple.com/us/podcast/rufus-wainwright-and-chris-walden/id1311004083?i=1000804937003&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f8/f9/e4/f8f9e4cd-dbf2-ecab-fb42-706a2a0f7321/mza_17489826146231042952.jpg/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-broken-record-with-rick-rubin-malcolm-gl.jpg"
+   },
+   "palette": {
+    "night": "#191c22",
+    "accent": "#be9c85",
+    "ink": "#f3f2f2",
+    "deep": "#0d182e",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:The Rest Is History:2026-11-30",
+   "kind": "episode",
+   "show": "The Rest Is History",
+   "title": "Age of Extinction: The Last Beast of the Ice Age (Part 1)",
+   "released": "2026-11-30",
+   "ms": 4670000,
+   "mmss": "77:50",
+   "minutes": 78,
+   "summary": "Did humans drive mammoths and other Ice Age giants to extinction? What did medieval people think they were? And, who was Eugene Pfizenmayer, the man determined to find them? Join Tom and Dominic as they travel all the way back to the Ice Age to explore the history of mammoths, the hazardous mission to discover them, the origins of humans, and the Great Dying perpetrated by the most invasive species on earth. ⁠Give The Rest Is History Club this Christmas + free T-shirt! Treat yourself or a fellow fan to a membership: bonus episodes, ad-free listening, early access to series, newsletters, and more⁠. To read our new newsletter, sign up at: ⁠⁠therestishistory.com/newsletters⁠⁠_______ Advertise with us: ⁠partnerships@example.com⁠ _______ Sign up to Revolut at revolut.com/trih and get £20 when you spend. 18+, end date 30/06/2027 and promotion T&C's apply. Revpoints T&C's apply. _______ Chec",
+   "url": "https://podcasts.apple.com/us/podcast/age-of-extinction-the-last-beast-of-the-ice-age-part-1/id1537788786?i=1000804382320&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/b9/44/d6/b944d695-edf2-6a81-d789-f176e940b82f/mza_1668112806088131115.png/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-the-rest-is-history.jpg"
+   },
+   "palette": {
+    "night": "#2a0a0a",
+    "accent": "#8cbb81",
+    "ink": "#f1f4f0",
+    "deep": "#2a0a0a",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  },
+  {
+   "external_id": "itunes:Hip Hop Saved My Life with Romesh Ranganathan:2020-05-14",
+   "kind": "episode",
+   "show": "Hip Hop Saved My Life with Romesh Ranganathan",
+   "title": "S2 - Episode 30: Stephen Merchant",
+   "released": "2020-05-14",
+   "ms": 3170000,
+   "mmss": "52:50",
+   "minutes": 53,
+   "summary": "Our very special guest this week is comedy legend Stephen Merchant. He talks us through some of his favourite rappers, current album listens and the classic hip hop bangers he grew up with. Enjoy! Hosted on Acast. See acast.com/privacy for more information.",
+   "url": "https://podcasts.apple.com/us/podcast/s2-episode-30-stephen-merchant/id982388481?i=1000474542615&uo=4",
+   "art": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/6a/1e/87/6a1e875a-c0ed-8a7a-5a9a-a5c14c3f1e30/mza_2295647493341088354.png/600x600bb.jpg",
+    "measured_px": [
+     600,
+     600
+    ],
+    "local_copy": "assets/ep-hip-hop-saved-my-life-with-romesh-rangan.jpg"
+   },
+   "palette": {
+    "night": "#16181f",
+    "accent": "#cdf3fb",
+    "ink": "#f0f3f4",
+    "deep": "#0c1229",
+    "measured_by": "app.core.picture_quality._palette on the 600 px artwork"
+   }
+  }
+ ]
+}

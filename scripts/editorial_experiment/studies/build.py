@@ -1,4 +1,5 @@
 """Build the fictional, manually art-directed page studies locally."""
+
 from __future__ import annotations
 
 import argparse
@@ -7,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXPERIMENT = HERE.parent
-SCENARIO = EXPERIMENT.parent / "composition_workbench/scenarios/harbour-issue.json"
+SCENARIO = EXPERIMENT / "scenarios/harbour-issue.json"
 
 
 def main() -> None:

@@ -516,8 +516,22 @@ def test_a_stored_layout_that_carries_chosen_is_refused_on_save() -> None:
     layout["sections"][0]["blocks"][0]["chosen"] = {"look": "tile", "width": None, "height": None}
     with pytest.raises(InvalidLayoutError) as raised:
         validate_layout(layout)
-    assert raised.value.errors == [
-        {"field": "sections[0].blocks[0].chosen", "code": "unknown_key"}
-    ]
+    assert raised.value.errors == [{"field": "sections[0].blocks[0].chosen", "code": "unknown_key"}]
 
 
+# --- The material, when the caller has seen it (TASK-DK0234) ----------------
+
+
+def test_the_answer_states_unmet_when_it_is_given_the_material() -> None:
+    """A surface must not promise a story for an item with no body.
+
+    The settings read has not seen the day's items, so it passes no fields and
+    states the choice it was given (Q74). Given the fields, the same rule answers
+    with the look that prints, and `because` names what refused the choice.
+    """
+    spec = BlockSpec(key="watch", look="story", selection={"tags": ["video"]})
+    answer = resolved_for(spec, "video", fields=frozenset({"title", "art"}))
+    assert (answer.look, answer.because, answer.adjusted_from) == ("line", "unmet", "story")
+
+    silent = resolved_for(spec, "video")
+    assert (silent.look, silent.because, silent.adjusted_from) == ("story", None, None)

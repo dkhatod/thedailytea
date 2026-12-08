@@ -9,7 +9,7 @@
 	import type { DrawnPage } from '../layout/page';
 	import type { Edition, PageBox } from '../layout/types';
 	import { formatLongDate } from '../layout/format';
-	import PlacedSheet from './PlacedSheet.svelte';
+	import Sheet from './Sheet.svelte';
 	import { coverLayout } from './coverLayout';
 
 	interface Props {
@@ -78,15 +78,11 @@
 							inert
 							style="width: {pageSize.w}px; height: {pageSize.h}px; transform: scale({thumbScale});"
 						>
-							<PlacedSheet
+							<Sheet
 								{page}
 								{edition}
 								width={pageSize.w}
 								height={pageSize.h}
-								columns={columns}
-								gutter={gutter}
-								rows={rowCount}
-								rowPx={rowPx}
 								x={0}
 								y={0}
 								sectionTitle={sectionName(page.sectionKey)}

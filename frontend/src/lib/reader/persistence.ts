@@ -54,29 +54,41 @@ export function persistView(view: ReaderView): void {
 	}
 }
 
+type StoredPosition = number | { index: number; frame: string } | { frames: Record<string, number> };
+
 /**
  * Paper is a habit: reopening the same edition should put the reader back on
  * the page they were reading, not on the cover.
  */
-export function readPosition(editionKey: string, pageCount: number): number | null {
+export function readPosition(editionKey: string, pageCount: number, frame: string | null = null): number | null {
 	try {
 		const raw = store()?.getItem(POSITION_KEY);
 		if (!raw) return null;
-		const all = JSON.parse(raw) as Record<string, number>;
-		const found = all[editionKey];
+		const all = JSON.parse(raw) as Record<string, StoredPosition>;
+		const value = all[editionKey];
+		const found = typeof value === 'number' ? (frame === null ? value : null)
+			: value && 'frames' in value ? (frame === null ? null : value.frames[frame])
+			: value && value.frame === frame ? value.index : null;
 		return typeof found === 'number' && found >= 0 && found < pageCount ? found : null;
 	} catch {
 		return null;
 	}
 }
 
-export function savePosition(editionKey: string, pageIndex: number): void {
+export function savePosition(editionKey: string, pageIndex: number, frame: string | null = null): void {
 	try {
 		const storage = store();
 		if (!storage) return;
 		const raw = storage.getItem(POSITION_KEY);
-		const all = raw ? (JSON.parse(raw) as Record<string, number>) : {};
-		all[editionKey] = pageIndex;
+		const all = raw ? (JSON.parse(raw) as Record<string, StoredPosition>) : {};
+		if (frame === null) {
+			all[editionKey] = pageIndex;
+		} else {
+			const previous = all[editionKey];
+			const frames = previous && typeof previous !== 'number'
+				? ('frames' in previous ? previous.frames : { [previous.frame]: previous.index }) : {};
+			all[editionKey] = { frames: { ...frames, [frame]: pageIndex } };
+		}
 		storage.setItem(POSITION_KEY, JSON.stringify(all));
 	} catch {
 		// Storage refused; the reader still works for this visit.

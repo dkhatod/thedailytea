@@ -22,7 +22,6 @@ Contract:
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -30,22 +29,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
-from tests.support import app_settings, make_user
+from tests.support import make_user
+from tests.test_pictures_api import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 
 pytestmark = pytest.mark.slow
 
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
 WORKER_A = "worker-a"
 WORKER_B = "worker-b"
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
 
 
 async def _enqueue(

@@ -2,17 +2,15 @@
 	import { afterNavigate } from '$app/navigation';
 	import { markEditionViewed } from '#lib/paper/editionViews.js';
 	import Reader from '#lib/reader/Reader.svelte';
+	import ComposeFailureNote from '#lib/reader/ComposeFailureNote.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	afterNavigate(() => {
-		markEditionViewed(data.slug, data.edition.number);
-	});
+	afterNavigate(() => markEditionViewed(data.slug, data.edition.number));
 </script>
 
-<svelte:head>
-	<title>{data.edition.paperName} · No. {data.edition.number}</title>
-</svelte:head>
-
-<Reader {data} prefs={data.prefs ?? null} />
+<ComposeFailureNote failure={data.composeFailure ?? null} />
+{#key `${data.slug}:${data.edition.number}`}
+ <Reader {data} prefs={data.prefs ?? null} />
+{/key}

@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Image-aware complete edition study
 
 **Status:** Owner-approved experimental brief for TASK-DK0198. Not a production

@@ -7,7 +7,9 @@
 //   npm run dev                          # ports from .env (8000 / 5173)
 //   npm run dev -- --backend-port 1235   # API on :1235 (web stays on WEB_PORT)
 //
-// The web server reaches the API via INTERNAL_API_URL=http://localhost:<API_PORT>.
+// The web server reaches the API via INTERNAL_API_URL=http://127.0.0.1:<API_PORT>.
+// The loopback IP, not `localhost`: uvicorn binds 127.0.0.1, while Node may resolve
+// `localhost` to ::1 first and every proxied call then fails with 503.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -40,10 +42,14 @@ const strip = (flag) => {
 };
 
 const backendPort = strip('--backend-port') ?? pick('API_PORT', '8000');
-if (!process.env.INTERNAL_API_URL) process.env.INTERNAL_API_URL = `http://localhost:${backendPort}`;
+if (!process.env.INTERNAL_API_URL) process.env.INTERNAL_API_URL = `http://127.0.0.1:${backendPort}`;
 // `strip` removes the flag, so re-add the resolved port: dropping the value made
 // `npm run dev -- --port 5188` silent and vite fell back to its own default.
 args.push('--port', strip('--port') ?? pick('WEB_PORT', '5173'));
+// Explicit CLI hosts still win, including `--host` without a value.
+if (!args.some((arg) => arg === '--host' || arg.startsWith('--host='))) {
+	args.push('--host', pick('WEB_HOST', '127.0.0.1'));
+}
 
 const child = spawn(process.execPath, [vite, ...args], { stdio: 'inherit', env: process.env });
 child.on('exit', (code, signal) => {

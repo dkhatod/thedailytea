@@ -39,6 +39,8 @@
 	const provider = $derived(plugin.auth_provider);
 	const name = $derived(providerName(provider));
 	const card = $derived(cardState(provider, providers, connections));
+	/** The instance's app for this provider, and whether this reader may set it (ADR-0128). */
+	const instance = $derived(providers?.find((one) => one.provider === provider) ?? null);
 	/** The account whose Connect, Add or Disconnect is waiting on the server. */
 	let acting = $state<string | null>(null);
 </script>
@@ -68,9 +70,92 @@
 		</p>
 	{:else if card.kind === 'not_set_up'}
 		<p class="acct-note">
-			{name} is not set up on this instance. Ask whoever runs it.
+			{#if instance?.can_manage}
+				This instance has no {name} app yet. Set it up below.
+			{:else}
+				{name} is not set up on this instance. Ask whoever runs it.
+			{/if}
 		</p>
+		{#if instance?.can_manage}
+			<details class="setup" data-setup={provider}>
+				<summary>Set up {name} for this instance</summary>
+				<form
+					method="POST"
+					action={`${actionPath}?/setInstanceApp`}
+					use:enhance={() => {
+						acting = 'setup';
+						return async ({ update }) => {
+							await update({ reset: false });
+							acting = null;
+						};
+					}}
+				>
+					<label class="field">
+						<span>Client id</span>
+						<input name="client_id" autocomplete="off" required maxlength="200" />
+					</label>
+					<label class="field">
+						<span>Client secret</span>
+						<input
+							name="client_secret"
+							type="password"
+							autocomplete="off"
+							required
+							maxlength="200"
+						/>
+					</label>
+					<label class="field">
+						<span>Address readers reach this site on</span>
+						<input
+							name="public_base_url"
+							autocomplete="off"
+							required
+							maxlength="300"
+							placeholder="http://127.0.0.1:5173"
+							value={instance?.public_base_url ?? ''}
+						/>
+					</label>
+					<button class="card-add" disabled={acting === 'setup'}>
+						{acting === 'setup' ? 'Storing…' : 'Store credentials'}
+					</button>
+					<p class="acct-note">
+						Stored encrypted on this instance, not in a file. Register
+						<code>{(instance?.public_base_url ?? 'http://127.0.0.1:5173') +
+							'/connect/spotify/callback'}</code>
+						on the app. Use the 127.0.0.1 address, never <code>localhost</code>.
+					</p>
+				</form>
+			</details>
+		{/if}
 	{:else if card.kind === 'connect'}
+		{#if instance?.can_manage}
+			<details class="setup" data-setup={provider}>
+				<summary>Instance credentials</summary>
+				<p class="acct-note">
+					Client id <code>{instance.client_id ?? '(unset)'}</code>, stored
+					{instance.source === 'database' ? 'on this instance' : 'in the environment'}.
+					{#if instance.redirect_uri}
+						The app&rsquo;s redirect URI is
+						<code>{instance.redirect_uri}</code>.
+					{/if}
+				</p>
+				<form
+					method="POST"
+					action={`${actionPath}?/clearInstanceApp`}
+					use:enhance={() => {
+						acting = 'clear';
+						return async ({ update }) => {
+							await update({ reset: false });
+							acting = null;
+						};
+					}}
+				>
+					<button class="act" disabled={acting === 'clear'}>
+						{acting === 'clear' ? 'Clearing…' : 'Forget these credentials'}
+					</button>
+				</form>
+			</details>
+		{/if}
 		<form
 			method="POST"
 			action={`${actionPath}?/connectProvider`}
@@ -169,6 +254,46 @@
 <style>
 	/* The source manager's card look, repeated here because Svelte scopes styles per
 	   component. Colours come from the manager's --sm-* properties, which inherit. */
+	/* Setup (ADR-0128): quiet by default — a details element, so the card keeps its
+	   one-line promise for readers who cannot act on it. */
+	.setup { margin-top: 12px; }
+	.setup > summary {
+		cursor: pointer;
+		padding: 2px 0;
+		font: 600 9.5px/1.5 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--sm-tea);
+	}
+	.setup form { display: grid; gap: 12px; margin-top: 12px; }
+	/* A label sits on its own line with room to breathe: at 11px the caption reads
+	   as part of the field, not as a second thing touching the border. */
+	.field { display: grid; gap: 6px; }
+	.field > span {
+		font: 500 11px/1.3 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.02em;
+		color: var(--sm-muted, #6b6153);
+	}
+	.field > input {
+		font: inherit;
+		font-size: 13px;
+		padding: 9px 11px;
+		border: 1px solid var(--sm-rule, #d8cfc0);
+		border-radius: 8px;
+		background: var(--sm-paper, #fffdf8);
+		color: inherit;
+		transition: border-color 120ms ease, box-shadow 120ms ease;
+	}
+	.field > input:focus-visible {
+		outline: none;
+		border-color: var(--sm-tea);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--sm-tea) 22%, transparent);
+	}
+	.setup code {
+		font-size: 11px;
+		overflow-wrap: anywhere;
+		word-break: break-all;
+	}
 	.card-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 	.card-name { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 	.genre {

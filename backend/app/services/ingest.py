@@ -12,6 +12,7 @@ health change on that one source.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import logging
@@ -24,26 +25,22 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.versions import content_hash, should_insert_version
 from app.core.connections import ProviderApp
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
-from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.repositories.pool import PoolRepository
+from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.ingest_store import store_batch, version_row
+from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
-
-# `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-# 3: `paywall` joined the allowlist; an old item gets one extra version on its
-# next fetch, the only way an append-only store picks the claim up (ADR-0070).
-CONTENT_HASH_VERSION = 3
 _DETAIL_MAX = 200
 
 _LOG_LEVELS = {
@@ -153,6 +150,17 @@ def _declared(raw: dict[str, Any], produces: set[str]) -> bool:
     return f"{raw.get('type')}@{raw.get('schema_version')}" in produces
 
 
+def _stated_name(raw: dict[str, Any]) -> str | None:
+    """The publisher's own name on an item, or `None` (ADR-0095 §2).
+
+    A plugin states its name as `payload.source_name`; a non-string or blank
+    value is not a name, and a plugin that states nothing writes no key.
+    """
+    payload = raw.get("payload")
+    name = payload.get("source_name") if isinstance(payload, dict) else None
+    return name.strip() if isinstance(name, str) and name.strip() else None
+
+
 async def _save_plugin_state(
     sources: SourceRepository, source_id: uuid.UUID, state: dict[str, object]
 ) -> None:
@@ -178,6 +186,7 @@ async def run_ingest(
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    on_stage: Callable[[str, int, str], None] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
@@ -188,8 +197,21 @@ async def run_ingest(
     A plugin whose manifest declares an `[auth] provider` gets a fresh
     `access_token` for the source's `connection_id`, using the instance's app
     from `provider_apps` (docs/adr/0118). A refused token gets one retry.
+
+    The ingest records a picture's size from its header and writes the version; it no longer
+    decodes. The decode — the whole file, the subject, the cut-out — is the worker's background
+    and first-edition pass, off the reader's path (ADR-0136).
     """
+
+    def report(stage: str, started: float, outcome: str) -> None:
+        if on_stage is not None:
+            try:
+                on_stage(stage, round((time.monotonic() - started) * 1000), outcome)
+            except Exception as exc:
+                logger.warning("ingest telemetry failed: %s", type(exc).__name__)
+
     sources = SourceRepository(session, user_id=user_id)
+    names = SourceNameRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
     plugin_state = await sources.get_plugin_state(source_id)
@@ -229,18 +251,28 @@ async def run_ingest(
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
-        outcome = await fetch_with_auth_retry(
-            session,
-            user_id=user_id,
-            provider=provider,
-            plugin=plugin,
-            ctx=context,
-            config=config,
-            http=http,
-            secrets_key=secrets_key,
-            provider_apps=provider_apps,
-            now=now(),
-        )
+        fetch_started = time.monotonic()
+        try:
+            outcome = await fetch_with_auth_retry(
+                session,
+                user_id=user_id,
+                provider=provider,
+                plugin=plugin,
+                ctx=context,
+                config=config,
+                http=http,
+                secrets_key=secrets_key,
+                provider_apps=provider_apps,
+                now=now(),
+            )
+        except BaseException as exc:
+            report(
+                "fetch",
+                fetch_started,
+                "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
+            )
+            raise
+        report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = 0
@@ -251,10 +283,14 @@ async def run_ingest(
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
     else:
         fetched_at = now()
-        # Valid, run-deduped items for the pool: three round trips for the
-        # whole run, not one chain per item (`_store_batch`).
+        # Valid, run-deduped items ready for the pool: three round trips for the whole run
+        # (see `store_batch`), plus one header read per unsized picture. The ingest records the
+        # size and nothing more (ADR-0136); the decode is the worker's pass, off the reader's path.
+        # The per-item semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
+        stated_name: str | None = None
+        pictures = budget_for(http)
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
@@ -265,8 +301,23 @@ async def run_ingest(
             if external_id in external_ids:
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
-            rows.append(_version_row(raw))
-        new = await _store_batch(pool, source_id, rows, fetched_at)
+            rows.append(version_row(raw))
+            if stated_name is None:
+                stated_name = _stated_name(raw)
+        store_started = time.monotonic()
+        try:
+            new = await store_batch(pool, source_id, rows, fetched_at, pictures)
+        except BaseException as exc:
+            report(
+                "store",
+                store_started,
+                "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed",
+            )
+            raise
+        report("store", store_started, "ok")
+        # The host owns the row: the run's first stated name refreshes the source's.
+        if stated_name is not None:
+            await names.set_stated_name(source_id=source_id, stated_name=stated_name)
         status = "partial" if invalid else "ok"
 
     await pool.finish_run(
@@ -291,62 +342,3 @@ async def run_ingest(
         invalid,
     )
     return IngestResult(source_id, status, error_code, seen, new, invalid)
-
-
-def _version_row(raw: dict[str, Any]) -> dict[str, Any]:
-    """One version row from a fetched item. The pool owns the SQL."""
-    title = raw.get("title") or None
-    url = raw.get("url") or None
-    published_at = raw.get("published_at")
-    hashed = {
-        **raw["payload"],
-        "type": raw["type"],
-        "schema_version": raw["schema_version"],
-        "title": title,
-        "url": url,
-        "payload_published_at": raw["payload"].get("published_at"),
-        "published_at": published_at.isoformat() if published_at else None,
-    }
-    canonical = canonical_url(url)
-    return {
-        "external_id": raw["external_id"].strip(),
-        "type": raw["type"],
-        "schema_version": raw["schema_version"],
-        "title": title,
-        "url": url,
-        "canonical_url": canonical,
-        "canonical_url_version": CANONICAL_URL_VERSION if canonical else None,
-        "published_at": published_at,
-        "payload": raw["payload"],
-        "content_hash": content_hash(hashed),
-        "content_hash_version": CONTENT_HASH_VERSION,
-    }
-
-
-async def _store_batch(
-    pool: PoolRepository,
-    source_id: uuid.UUID,
-    rows: list[dict[str, Any]],
-    fetched_at: dt.datetime,
-) -> int:
-    """Write the run's changed versions; returns how many were appended.
-
-    Three round trips for the whole run: resolve every identity, read every
-    latest hash, insert the changed versions in one executemany. The version
-    diff is `should_insert_version` from `app.composition.versions`, the same
-    rule the per-item path used.
-    """
-    if not rows:
-        return 0
-    item_ids = await pool.resolve_item_ids(source_id, [row["external_id"] for row in rows])
-    latest = await pool.latest_hashes([item_ids[row["external_id"]] for row in rows])
-    changed = [
-        {**row, "item_id": item_ids[row["external_id"]], "fetched_at": fetched_at}
-        for row in rows
-        if should_insert_version(
-            new_hash=row["content_hash"],
-            latest_hash=latest.get(item_ids[row["external_id"]]),
-        )
-    ]
-    await pool.insert_versions(changed)
-    return len(changed)

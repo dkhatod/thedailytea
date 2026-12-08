@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.ingest import _version_row
+from app.services.ingest_store import version_row as _version_row
 
 
 @pytest.mark.parametrize(

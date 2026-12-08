@@ -26,7 +26,7 @@ const SPLIT: Edition = {
 	pageCount: 2,
 	geometry: {
 		page: 'a4',
-		columns: 12,
+		columns: 1,
 		gutterPx: 12,
 		widthPx: 794,
 		heightPx: 1123,
@@ -96,10 +96,6 @@ function sheet(key: string, edition: Edition = SPLIT) {
 			edition,
 			width: 794,
 			height: 1123,
-			columns: grid.columns,
-			gutter: grid.gutter_px,
-			rows: grid.rows,
-			rowPx: grid.row_px,
 			x: 0,
 			y: 0
 		}
@@ -311,10 +307,11 @@ describe('the In Brief rail', () => {
 
 	it("prints each brief's source on the row the composer charged beneath its body", () => {
 		const html = sheet('A1', CONTRACT_EDITION);
-		// Two briefs on A1, each with its charged source line (the lead's
-		// byline may carry the same name; count the source lines, not names).
+		// Two briefs on A1, each with its charged source line. The lead's own attribution is a
+		// line of the same shape now (`DK0343`: the item's source attributes every placement), and
+		// it is marked `data-attribution` so this counts the briefs' rows and not the lead's.
 		const sourceLines = html.match(
-			/<p class="font-label mt-1[^"]*"[^>]*>Blackbird Spyplane<\/p>/g
+			/<p class="font-label mt-1[^"]*"(?![^>]*data-attribution)[^>]*>Blackbird Spyplane<\/p>/g
 		);
 		expect(sourceLines?.length).toBe(2);
 	});
@@ -348,19 +345,9 @@ describe('the placed sheets', () => {
 
 describe('reader chrome', () => {
 	it('does not float quiet-section notices over a populated paper', () => {
-		const edition = {
-			...DEMO,
-			quietSections: [{ key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }]
-		};
-		const markup = render(ReaderChrome, {
-			props: {
-				edgeHint: null, edgeSide: 'left', flash: null, help: '',
-				data: { slug: 'demo', edition, previous: null, next: null, editions: [], hasMore: false }
-			}
+		const screenChrome = render(ReaderChrome, {
+			props: { edgeHint: null, edgeSide: 'left', flash: null, help: '' }
 		}).body;
-		const printStart = markup.indexOf('class="print-edition');
-		expect(printStart).toBeGreaterThan(0);
-		const screenChrome = markup.slice(0, printStart);
 		expect(screenChrome).not.toContain('Quiet today');
 		expect(screenChrome).not.toContain('Nothing else in this window.');
 	});

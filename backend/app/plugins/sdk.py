@@ -25,13 +25,9 @@ from typing import Literal, Protocol, TypedDict, get_args
 
 import httpx
 
-# The SDK contract version; manifests check it at load time (step 6). 1.1.0:
-# `render` added (ADR-0036); `>=1.0,<2.0` still matches. 1.2.0: `app.plugins.feedparse`
-# (shared feed parsing) joined the SDK, additively (docs/adr/0043). 1.3.0:
-# `feedparse.with_body_html` (rebuild an item from a fuller copy, docs/adr/0044).
-# 1.4.0: `refused` (host answered and refused, docs/adr/0061), a value not a kind.
-# 1.5.0: `scrape` joined `FetchContext`; host owns it; no plugin imports Scrapling (ADR-0069).
-SDK_VERSION = "1.5.0"
+# The SDK contract version this package implements. A manifest's `sdk` range
+# is checked against it at load time. Version history: docs/plugins.md §2.
+SDK_VERSION = "1.6.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[

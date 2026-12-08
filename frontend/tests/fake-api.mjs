@@ -14,7 +14,9 @@
  *   node tests/fake-api.mjs        # listens on FAKE_API_PORT (default 4180)
  */
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 4180);
@@ -51,6 +53,8 @@ export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 /** A paper of its own for the page-settings spec (TASK-DK0121). */
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** The v5 settings spec's paper: the only one the v5 fixture writes (ADR-0126). */
+export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
 /** Papers of their own for the two other specs that WRITE a layout: parallel
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
@@ -161,6 +165,12 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[OUTLINE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[V5_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -415,6 +425,66 @@ const paperLayouts = {
 	[PREVIEW_PROFILE]: paperLayout(),
 	[LEGACY_PROFILE]: legacyLayout()
 };
+/**
+ * The v5 settings fixture (ADR-0126). One paper, in memory: a treatment or
+ * desk write changes this paper's row only, and Forget changes this reader's
+ * opens on this paper only. Only this id resolves; every other paper is a 404,
+ * as it is in the API. `__layout-reset` restores the whole fixture.
+ */
+const v5Paper = () => ({
+	memory: { placed: 41, opened: 6, editions: 14 },
+	sources: [
+		{
+			id: '30000000-0000-4000-8000-000000000001',
+			name: 'The Long Margin', alias: 'long-margin', in_paper: true,
+			desk: 'news', treatment: null, muted: false,
+			kinds: ['article'], tags: ['local'], health: 'ok',
+			failing: false, quiet: false, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000002',
+			name: 'New River Dispatch', alias: 'new-river', in_paper: true,
+			desk: null, treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'ok',
+			failing: false, quiet: true, changed: false
+		},
+		{
+			id: '30000000-0000-4000-8000-000000000003',
+			name: 'Harbour Watch', alias: 'harbour-watch', in_paper: false,
+			desk: null, treatment: null, muted: false,
+			kinds: ['article'], tags: [], health: 'ok',
+			failing: false, quiet: false, changed: false
+		}
+	]
+});
+const v5Papers = { [V5_PROFILE]: v5Paper() };
+
+function v5LibraryPage(paper, url) {
+	const all = url.searchParams.get('all_sources') === 'true';
+	const q = (url.searchParams.get('q') ?? '').toLowerCase();
+	const inScope = paper.sources.filter((source) => all || source.in_paper);
+	const matched = inScope.filter((source) => !q || [source.name, source.alias, ...source.kinds, ...source.tags]
+		.some((value) => (value ?? '').toLowerCase().includes(q)));
+	const count = (key) => matched.filter((source) => key(source)).length;
+	return {
+		items: matched.slice(0, 100).map((source) => ({ ...source, kinds: [...source.kinds], tags: [...source.tags] })),
+		total: matched.length,
+		next_name: null,
+		next_id: null,
+		summary: {
+			total: matched.length,
+			in_paper: count((source) => source.in_paper),
+			changed: count((source) => source.changed),
+			failing: count((source) => source.failing),
+			quiet: count((source) => source.quiet),
+			by_desk: [...new Set(matched.map((source) => source.desk).filter(Boolean))]
+				.map((key) => ({ key, count: count((source) => source.desk === key) })),
+			by_kind: [...new Set(matched.flatMap((source) => source.kinds))]
+				.map((key) => ({ key, count: count((source) => source.kinds.includes(key)) }))
+		}
+	};
+}
+
 const paperSources = {
 	[SETTINGS_PROFILE]: [
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
@@ -654,10 +724,194 @@ const summary = (d) => ({
 	cut_count: 0
 });
 
+/**
+ * The curated edition (`edition.curated.e2e.ts`, ADR-0089 §6, §7).
+ *
+ * `src/lib/curated/fixtures/lead.json` is the curated engine's own page plan for the
+ * mockup's `reading` day (written by `flow.book.compose`, not by hand). This stand-in
+ * serves it unchanged, and derives the edition's items from the plan's own title
+ * primitives, so a title on the drawn page names an item the reader can open. Nothing
+ * here edits the plan.
+ */
+const CURATED_ID = '10000000-0000-4000-8000-000000000003';
+const CURATED_PLAN = JSON.parse(
+	readFileSync(new URL('../src/lib/curated/fixtures/lead.json', import.meta.url), 'utf8')
+);
+
+/**
+ * One picture of one of the reader's own items (ADR-0090 §4).
+ *
+ * A white 1x1 PNG at any width: the suite pins the request the reader makes and the box the page
+ * drew, not the resized bytes, and a picture that fails to load would be replaced by its alt box
+ * before the eager/lazy assertion could look at it.
+ */
+const PIXEL = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4//8/AAX+Av4zEpUUAAAAAElFTkSuQmCC',
+	'base64'
+);
+
+/** One item per item the plan prints, in document order, named by the plan's item id. */
+function curatedItems(plan) {
+	const named = plan.pages.flatMap((page) =>
+		page.primitives.filter((primitive) => primitive.item_id && primitive.lines?.length)
+	);
+	const seen = new Set();
+	return named
+		.filter((primitive) => {
+			if (seen.has(primitive.item_id)) return false;
+			seen.add(primitive.item_id);
+			return true;
+		})
+		.map((title, index) => ({
+			section_key: '',
+			position: index,
+			type: 'article',
+			item_id: title.item_id,
+			item_version_id: `curated-${index}`,
+			title: (title.lines ?? []).map((line) => line.text).join(' '),
+			url: `https://example.com/curated/${index}`,
+			published_at: '2026-11-13T07:00:00+00:00',
+			source: 'New River Dispatch',
+			author: 'Ana Ruiz',
+			body: [{ kind: 'paragraph', text: 'The harbour board met on Tuesday and voted.' }],
+			reasons: [{ kind: 'limit', code: 'printed', params: { section: 'read' } }]
+		}));
+}
+
+DETAILS[CURATED_ID] = {
+	...DETAILS['10000000-0000-4000-8000-000000000002'],
+	id: CURATED_ID,
+	number: 3,
+	// The claim the loader reads: `curated/<schema>` is written only with a stored plan.
+	composer_version: 'curated/1',
+	items: curatedItems(CURATED_PLAN),
+	page_count: CURATED_PLAN.pages.length,
+	plan_index_rows: null
+};
+
+/**
+ * A session-scoped fixture for the pinned-article browser proof (DK0477).
+ *
+ * The ordinary curated detail carries a body, so a reader can show the harbour text without ever
+ * asking for a saved version. This session serves the same edition with that body removed and the
+ * item bound to the notebook's older town version. Nothing is mutated: the default `e2e` and
+ * legacy sessions keep the rows they have always had. The spec supplies the 404 case itself.
+ */
+const PINNED_SESSION = 'e2e-pinned';
+const PINNED_ITEM = DETAILS[CURATED_ID].items[0];
+
+function pinnedCuratedDetail() {
+	const detail = DETAILS[CURATED_ID];
+	return {
+		...detail,
+		items: detail.items.map((item) => item.item_id === PINNED_ITEM.item_id
+			? { ...item, body: undefined, item_version_id: OLD_VERSION, title: PINNED_ITEM.title }
+			: item)
+	};
+}
+
 const PAGES = {
-	'': { items: [summary(DETAILS['10000000-0000-4000-8000-000000000002'])], next_cursor: 'page2' },
+	'': {
+		items: [summary(DETAILS[CURATED_ID]), summary(DETAILS['10000000-0000-4000-8000-000000000002'])],
+		next_cursor: 'page2'
+	},
 	page2: { items: [summary(DETAILS['10000000-0000-4000-8000-000000000001'])], next_cursor: null }
 };
+
+/**
+ * The composed-edition slice (`tests/reader-slice.e2e.ts`).
+ *
+ * The document served here is **the production adapter's own output**, not a plan and not a
+ * hand-written edition: `src/lib/layout/fixtures/edition-shared-page.json` is the `EditionDetailDto`
+ * body of a real `ComposeService.compose` (`composer_version: "intent/1"`), normalised and bound to
+ * the endpoint by `backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body`,
+ * and its own `_source` key records that. This file only serves those bytes and derives one
+ * deliberate fault from them; it never edits the document.
+ *
+ * What it is **not**: a mixed day, and not a live reopen. A reader drawing this page is drawing a
+ * stored document over a mocked API, which is why `GET /__slice` reports the sha256 of the bytes it
+ * actually served and the spec prints it.
+ */
+const SLICE_FIXTURE = fileURLToPath(
+	new URL('../src/lib/layout/fixtures/edition-shared-page.json', import.meta.url)
+);
+// A missing fixture must fail this slice, not the whole suite: every other spec talks to this
+// server, so a module-level throw here would take the reader, archive and home specs with it.
+let SLICE_BYTES = null;
+let SLICE_PROBLEM = null;
+try {
+	SLICE_BYTES = readFileSync(SLICE_FIXTURE);
+} catch (error) {
+	SLICE_PROBLEM = `the slice document could not be read: ${error.code ?? 'unknown'}`;
+}
+const SLICE_SHA256 = SLICE_BYTES ? createHash('sha256').update(SLICE_BYTES).digest('hex') : null;
+const SLICE_PROFILE = '00000000-0000-4000-8000-0000000000a1';
+const SLICE_CONTROL = '20000000-0000-4000-8000-0000000000c1';
+const SLICE_FAULT = '20000000-0000-4000-8000-0000000000f1';
+const SLICE_MIXED_PROFILE = '00000000-0000-4000-8000-0000000000a2';
+const SLICE_MIXED_ID = '20000000-0000-4000-8000-0000000000d1';
+
+/**
+ * One slice document. `fault` cuts the row the composer charged for A1's lead down to a single
+ * row: six body blocks cannot print in 26 px, so the cell walk that passes on the control has to
+ * report it. The mutation lives here, in code, and is never committed as a document.
+ */
+function sliceDetail(id, number, fault) {
+	const document = JSON.parse(SLICE_BYTES.toString('utf8'));
+	document.id = id;
+	document.profile_id = SLICE_PROFILE;
+	document.number = number;
+	if (fault) {
+		const lead = document.items.find((item) => item.page === 'A1');
+		lead.row_span = 1;
+	}
+	return document;
+}
+
+DETAILS[SLICE_CONTROL] = SLICE_BYTES ? sliceDetail(SLICE_CONTROL, 1, false) : null;
+DETAILS[SLICE_FAULT] = SLICE_BYTES ? sliceDetail(SLICE_FAULT, 2, true) : null;
+
+/**
+ * An **independently generated** mixed-day document, when a run supplies one.
+ *
+ * `READER_SLICE_MIXED_DAY_DTO` names a directory holding `mixed-day.edition.json` and its
+ * `provenance.json`, as written by
+ * `harness-local/agent-workflow/evidence/reader-slice/generate_mixed_day_dto.py`. Nothing is
+ * generated here and nothing is committed: the slice is off unless a caller supplies the path, so
+ * the collected suite never depends on it. The document is served **unmodified** — its sha256 is
+ * computed from the bytes on disk and reported by `GET /__slice` so a run can say which document
+ * it drew and which production modules produced it.
+ */
+const SLICE_MIXED_DIR = process.env.READER_SLICE_MIXED_DAY_DTO ?? null;
+const SLICE_MIXED = (() => {
+	if (!SLICE_MIXED_DIR) return null;
+	try {
+		const dtoPath = path.join(SLICE_MIXED_DIR, 'mixed-day.edition.json');
+		const bytes = readFileSync(dtoPath);
+		const provenancePath = path.join(SLICE_MIXED_DIR, 'provenance.json');
+		let provenance = null;
+		try {
+			provenance = JSON.parse(readFileSync(provenancePath, 'utf8'));
+		} catch {
+			provenance = null;
+		}
+		const document = JSON.parse(bytes.toString('utf8'));
+		document.id = SLICE_MIXED_ID;
+		document.profile_id = SLICE_MIXED_PROFILE;
+		document.number = 1;
+		return {
+			bytes,
+			sha256: createHash('sha256').update(bytes).digest('hex'),
+			// The provenance records the document's own sha256 over the *file it wrote*; the row above
+			// is the same bytes only if the file was not edited by hand, which is the point of it.
+			provenance,
+			document
+		};
+	} catch (error) {
+		return { problem: `the supplied mixed-day document could not be read: ${error.code ?? 'unknown'}` };
+	}
+})();
+DETAILS[SLICE_MIXED_ID] = SLICE_MIXED?.document ?? null;
 
 function send(res, status, body) {
 	res.writeHead(status, { 'content-type': 'application/json' });
@@ -666,6 +920,9 @@ function send(res, status, body) {
 
 // Per-session state keeps profile browser cases independent of archive/home.
 const accounts = new Map();
+// What the reader posted as opened (ADR-0096 §3c). One flat list: the spec reads it back as
+// ids and clears it with `__reset`.
+const reads = [];
 let inspections = 0;
 let probes = 0;
 const RECIPES = [
@@ -709,6 +966,37 @@ const ACCOUNT = { external: 'spotify_ada', display_name: 'Ada' };
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
+	// What the reader recorded as opened (ADR-0096 §3c). Ids only, so a spec can prove the
+	// writer ran once per open: the counter is the assertion, not the payload.
+	if (url.pathname === '/__reads') {
+		return send(res, 200, { reads: reads.map((read) => ({ ...read })) });
+	}
+	// Which document a slice run actually drew: bytes, not intent. Read before the session guard
+	// because it names no user data.
+	if (url.pathname === '/__slice') {
+		// The mixed day is reported even when it is absent, so a run can say *why* a slice test could
+		// not measure rather than mistaking a missing document for a clean page.
+		const mixed = SLICE_MIXED?.document
+			? {
+					available: true,
+					profile: SLICE_MIXED_PROFILE,
+					edition: { number: 1, id: SLICE_MIXED_ID, variant: 'mixed-day' },
+					sha256: SLICE_MIXED.sha256,
+					provenance: SLICE_MIXED.provenance
+				}
+			: { available: false, reason: SLICE_MIXED?.problem ?? 'READER_SLICE_MIXED_DAY_DTO is not set' };
+		if (!SLICE_BYTES) return send(res, 503, { code: 'slice-unavailable', message: SLICE_PROBLEM });
+		return send(res, 200, {
+			profile: SLICE_PROFILE,
+			source: 'frontend/src/lib/layout/fixtures/edition-shared-page.json',
+			sha256: SLICE_SHA256,
+			editions: [
+				{ number: 1, id: SLICE_CONTROL, variant: 'control' },
+				{ number: 2, id: SLICE_FAULT, variant: 'fault' }
+			],
+			mixed_day: mixed
+		});
+	}
 	if (!(req.headers.cookie ?? '').includes('tdt_session=')) {
 		return send(res, 401, { code: 'authentication_required' });
 	}
@@ -717,6 +1005,7 @@ const server = http.createServer(async (req, res) => {
 	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
+		reads.length = 0;
 		// The onboarding job counter is per session, and only the caller's counts
 		// are cleared: a spec that resets its own fixtures mid-run must not stall
 		// another spec's reveal, which is still polling the same job id.
@@ -745,13 +1034,15 @@ const server = http.createServer(async (req, res) => {
 					PAGE_PROFILE,
 					WORKSPACE_PROFILE,
 					PREVIEW_PROFILE,
-					LEGACY_PROFILE
+					LEGACY_PROFILE,
+					V5_PROFILE
 				];
 		for (const id of ids) {
 			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
 			// The schedule is settings too, and a spec that saves one must not
 			// change what another file reads next (TASK-DK0108).
 			if (schedules[id]) schedules[id] = defaultSchedule();
+			if (v5Papers[id]) v5Papers[id] = v5Paper();
 		}
 		return send(res, 200, { reset: ids });
 	}
@@ -835,7 +1126,15 @@ const server = http.createServer(async (req, res) => {
 	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
 	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);
 	if (req.method === 'GET' && (exactVersion || latestVersion)) {
-		const row = exactVersion ? savedVersions.get(exactVersion[1]) : savedVersions.get(latestVersions.get(latestVersion[1]));
+		const pinnedSession = sessionOf(req) === PINNED_SESSION;
+		const pinnedLatest = pinnedSession && latestVersion?.[1] === PINNED_ITEM.item_id;
+		const version = exactVersion?.[1] ?? (pinnedLatest ? NEW_VERSION : latestVersions.get(latestVersion[1]));
+		let row = savedVersions.get(version);
+		// Both versions belong to the curated item in this session, so an incorrect
+		// latest-version fallback would return the newer body rather than a 404.
+		if (row && pinnedSession && (version === OLD_VERSION || version === NEW_VERSION)) {
+			row = { ...row, item_id: PINNED_ITEM.item_id, title: PINNED_ITEM.title };
+		}
 		return send(res, row ? 200 : 404, row ?? { code: 'not_found' });
 	}
 	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
@@ -1045,6 +1344,12 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, shown);
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
+	const paper = url.pathname.match(/^\/v1\/profiles\/([^/]+)$/);
+	if (paper && req.method === 'GET') {
+		const id = paper[1];
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE, V5_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { id, name: 'Popup test paper' });
+	}
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
@@ -1369,6 +1674,24 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 201, { job_id: ++generatedJobId });
 	}
 	if (list && req.method === 'GET') {
+		if (list[1] === SLICE_PROFILE) {
+			if (!SLICE_BYTES) return send(res, 503, { code: 'slice-unavailable' });
+			// Newest first, like the real endpoint. One page: the loader's paging is exercised by
+			// `PROFILE` above and is not what this slice is about.
+			return send(res, 200, {
+				items: [summary(DETAILS[SLICE_FAULT]), summary(DETAILS[SLICE_CONTROL])],
+				next_cursor: null
+			});
+		}
+		if (list[1] === SLICE_MIXED_PROFILE) {
+			if (!SLICE_MIXED?.document) return send(res, 503, { code: 'slice-mixed-unavailable' });
+			return send(res, 200, {
+				items: [summary(SLICE_MIXED.document)],
+				next_cursor: null
+			});
+		}
+		// The v5 loader asks for one edition's number, not a cursor page.
+		if (v5Papers[list[1]]) return send(res, 200, [{ number: v5Papers[list[1]].memory.editions }]);
 		if (list[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
 		const page = PAGES[url.searchParams.get('cursor') ?? ''];
 		return page ? send(res, 200, page) : send(res, 400, { code: 'invalid_cursor' });
@@ -1389,6 +1712,64 @@ const server = http.createServer(async (req, res) => {
 			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 2, composed_at: '2026-11-06T09:12:00+00:00' } }]
 			: [];
 		return send(res, 200, { status, notes });
+	}
+	const v5Desks = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	if (v5Desks && req.method === 'GET') {
+		if (!v5Papers[v5Desks[1]]) return send(res, 404, { code: 'not_found' });
+		return send(res, 200, { desks: [
+			{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+			{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+		] });
+	}
+	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
+	if (v5Library) {
+		const paper = v5Papers[v5Library[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, v5LibraryPage(paper, url));
+		return send(res, 405, { code: 'method_not_allowed' });
+	}
+	const v5Source = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources\/([^/]+)$/);
+	if (v5Source) {
+		const paper = v5Papers[v5Source[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		const source = paper.sources.find((one) => one.id === v5Source[2]);
+		if (!source) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || typeof body !== 'object' ||
+				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
+				('treatment' in body && !['always_feature', 'list_only', null].includes(body.treatment)) ||
+				('muted' in body && typeof body.muted !== 'boolean')) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
+			source.in_paper = true;
+			source.changed = true;
+			return send(res, 200, {
+				source_id: source.id, profile_id: v5Source[1], alias: source.alias,
+				desk: source.desk, treatment: source.treatment, muted: source.muted
+			});
+		}
+		if (req.method === 'DELETE') {
+			// The account keeps the source; only this paper's link goes away.
+			source.in_paper = false;
+			source.changed = true;
+			res.writeHead(204, { 'cache-control': 'private, no-store' });
+			return res.end();
+		}
+		return send(res, 405, { code: 'method_not_allowed' });
+	}
+	const v5Memory = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/memory$/);
+	if (v5Memory) {
+		const paper = v5Papers[v5Memory[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'GET') return send(res, 200, { ...paper.memory });
+		if (req.method === 'DELETE') {
+			paper.memory.opened = 0;
+			res.writeHead(204, { 'cache-control': 'private, no-store' });
+			return res.end();
+		}
+		return send(res, 405, { code: 'method_not_allowed' });
 	}
 	const schedule = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/schedule$/);
 	if (schedule && schedules[schedule[1]]) {
@@ -1453,10 +1834,76 @@ const server = http.createServer(async (req, res) => {
 		}
 		return send(res, 200, previewEdition(draft, mode));
 	}
+	const picture = url.pathname.match(/^\/v1\/items\/[^/]+\/picture$/);
+	if (picture && req.method === 'GET') {
+		// The reader's picture route asks for one picture of one of its items (ADR-0090 §4); this
+		// stand-in answers every request with one pixel.
+		res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private' });
+		return res.end(PIXEL);
+	}
+	const plan = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan$/);
+	if (plan && req.method === 'GET') {
+		// Only the curated edition has a plan, and only one frame was composed: the API
+		// answers 404 for the other reader and for a frame that never existed.
+		const found = DETAILS[plan[1]];
+		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
+			return send(res, 404, { code: 'not_found' });
+		}
+		if ((url.searchParams.get('frame') ?? 'a4') !== 'a4') {
+			return send(res, 404, { code: 'not_found' });
+		}
+		return send(res, 200, {
+			edition_id: plan[1],
+			frame_id: 'a4',
+			schema_version: CURATED_PLAN.schema_version,
+			page_plan: { ...CURATED_PLAN, edition_id: plan[1] }
+		});
+	}
+	const readsRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads$/);
+	if (readsRoute && req.method === 'POST') {
+		// `POST /v1/editions/{id}/reads` (ADR-0096 §3c): idempotent by (edition, item), and an
+		// edition it does not know is a 404, as the real API answers for another reader's paper.
+		if (!DETAILS[readsRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const body = await readJson(req);
+		if (typeof body?.item_id !== 'string') return send(res, 404, { code: 'not_found' });
+		if (!reads.some((read) => read.edition_id === readsRoute[1] && read.item_id === body.item_id)) {
+			reads.push({ edition_id: readsRoute[1], item_id: body.item_id });
+		}
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
+	}
+	const actRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads\/([^/]+)$/);
+	if (actRoute && req.method === 'PUT') {
+		// `PUT …/reads/{itemId}` (amendment 1 §4.1): one monotonic merge into one row, so the fake
+		// merges rather than appends. `__reads` reads the row back, which is what the browser case
+		// asserts: depth is the maximum the reader reached, never the last scroll event.
+		if (!DETAILS[actRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const act = { opened: false, seen: false, passed: false, dismissed: false, depth_bp: 0, ...(await readJson(req)) };
+		const found = reads.find((read) => read.edition_id === actRoute[1] && read.item_id === actRoute[2]);
+		const row = found ?? { edition_id: actRoute[1], item_id: actRoute[2] };
+		if (!found) reads.push(row);
+		for (const name of ['opened', 'seen', 'passed', 'dismissed']) if (act[name]) row[name] = true;
+		if (typeof act.depth_bp === 'number') row.depth_bp = Math.max(row.depth_bp ?? 0, act.depth_bp);
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
+	}
+	const forgetRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads\/([^/]+)$/);
+	if (forgetRoute && req.method === 'DELETE') {
+		if (!DETAILS[forgetRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const kept = reads.filter(
+			(read) => !(read.edition_id === forgetRoute[1] && read.item_id === forgetRoute[2])
+		);
+		reads.length = 0;
+		reads.push(...kept);
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
+	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
-		return found ? send(res, 200, found) : send(res, 404, { code: 'not_found' });
+		if (!found) return send(res, 404, { code: 'not_found' });
+		const served = detail[1] === CURATED_ID && sessionOf(req) === PINNED_SESSION ? pinnedCuratedDetail() : found;
+		return send(res, 200, served);
 	}
 	if (url.pathname === '/v1/onboarding/catalog' && req.method === 'GET') {
 		return send(res, 200, ONBOARDING_CATALOG);

@@ -53,7 +53,7 @@ async def enqueue(
     profile_id: uuid.UUID,
     slot: str,
     run_at: datetime,
-    payload: dict[str, str] | None = None,
+    payload: dict[str, object] | None = None,
 ) -> int:
     """Enqueue a `kind` job for a paper's slot, or return the active one for its key."""
     row = await session.execute(
@@ -93,8 +93,14 @@ async def enqueue_compose(
         profile_id=profile_id,
         slot=slot,
         run_at=now,
-        payload={"trigger": "manual"},
+        payload={"trigger": "manual", **({"first_edition": True} if slot == "onboarding" else {})},
     )
+
+
+#: The job errors a reader may see, by code; anything else stays internal.
+_READER_ERRORS = frozenset(
+    {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
+)
 
 
 class FailedPaperJob(TypedDict):
@@ -146,10 +152,7 @@ async def recent_failed_paper_jobs(
             id=row["id"],
             profile_id=row["profile_id"],
             status=row["status"],
-            error=row["error"]
-            if row["error"]
-            in {"compose_failed", "bad_payload", "stale_running", "edition_page_limit"}
-            else None,
+            error=row["error"] if row["error"] in _READER_ERRORS else None,
             updated_at=row["updated_at"],
         )
         for row in rows.mappings()

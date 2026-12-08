@@ -51,7 +51,11 @@ def drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None:
                     section=part.section_key,
                     block=part.block_key,
                     partial=True,
-                    **({} if why == "ceiling" else {"reason": why}),
+                    # The reason travels whether or not the page ceiling caused
+                    # it: a tail stopped by the paper's last page is not the same
+                    # fact as one that ran out of space, and the Left out page
+                    # must be able to say which (Q105 §2).
+                    reason=why,
                 )
                 break
             walk.paper = opened
@@ -91,6 +95,25 @@ def drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None:
             at += taken
 
 
+def drain_block_tail(
+    walk: Walk, deferred: Sequence[Part], *, block_key: str, section: Section
+) -> tuple[list[Part], bool]:
+    """Finish the parts one block deferred, before the next of its items starts.
+
+    Reading order inside a block is the block's own rule: a story that ran onto
+    another page finishes before its neighbour in the same block begins, or the
+    neighbour's headline interrupts it. A block *beside* it still shares the band
+    while that tail runs — which block owns a row is the sheet's business, not
+    the block's. One author for the rule, whether the next item prints as a story
+    or as a narrower entry (`walk.fit_section`'s runs).
+    """
+    waiting = [part for part in deferred if part.block_key == block_key]
+    if not waiting:
+        return list(deferred), False
+    drain_parts(walk, waiting, section=section)
+    return [part for part in deferred if part.block_key != block_key], True
+
+
 def place_story(
     walk: Walk,
     block: Block,
@@ -116,13 +139,8 @@ def place_story(
         # The lead is one item: the one that opens the paper. Its siblings in
         # the same block print as ordinary stories.
         item_role = role if not (role.name == ROLES["lead"].name and index > 0) else ROLES["story"]
-        waiting = [part for part in deferred if part.block_key == block.key]
-        if waiting:
-            # The previous item in this block ran onto another page. A block
-            # beside it still shares the band: that tail waits for the section
-            # drain.
-            deferred = [part for part in deferred if part.block_key != block.key]
-            drain_parts(walk, waiting, section=section)
+        deferred, drained = drain_block_tail(walk, deferred, block_key=block.key, section=section)
+        if drained:
             opened, why = open_page(walk)
             if opened is None:
                 # The previous item's tail took the paper's ceiling (or the page

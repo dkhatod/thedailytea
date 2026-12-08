@@ -7,7 +7,7 @@
 	import type { PageRef } from './readerModel';	import type { Edition, PageBox } from '../layout/types';
 	import { type DrawnPage } from '../layout/page';
 	import CoverPage from './CoverPage.svelte';
-	import PlacedSheet from './PlacedSheet.svelte';
+	import Sheet from './Sheet.svelte';
 
 	interface Props {
 		flip: Flip | null;
@@ -34,21 +34,18 @@
 		<div class="blank-sheet" aria-hidden="true"></div>
 	{:else if typeof ref === 'number' && pages[ref]}
 		{@const page = pages[ref] as DrawnPage}
-		<PlacedSheet
+		<Sheet
 			{page}
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
-			columns={grid.columns}
-			gutter={grid.gutter_px}
-			rows={grid.rows}
-			rowPx={grid.row_px}
 			x={0}
 			y={0}
 			sectionTitle={edition.layout.sections.find((candidate) => candidate.key === page.sectionKey)?.title ??
 				page.sectionKey}
 			onFollow={onFollow}
 			highlight={targetKey === page.key}
+			interactive={!flip && !cover}
 		/>
 	{/if}
 {/snippet}

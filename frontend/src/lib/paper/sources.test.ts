@@ -259,7 +259,8 @@ describe('finding a catalog entry', () => {
 			name: 'Platformer',
 			genre: 'technology',
 			description: 'Technology.',
-			feed_url: 'https://platformer.news/feed'
+			feed_url: 'https://platformer.news/feed',
+			plugin_id: 'substack'
 		}
 	];
 
@@ -356,7 +357,8 @@ describe('which catalog entries are already followed', () => {
 		name: 'Platformer',
 		genre: 'technology',
 		description: 'x.',
-		feed_url: 'https://platformer.news/feed'
+		feed_url: 'https://platformer.news/feed',
+			plugin_id: 'substack'
 	};
 
 	it('matches by feed address or by name', () => {

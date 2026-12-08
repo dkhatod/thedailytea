@@ -1,9 +1,10 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
-import { CITY, EDITION, LOCATION_KEY, UNIT_KEY, PARIS, mockWeatherPrefs, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, openWeather, selectCity, skipEntrance } from './homepage-support';
+import { CITY, EDITION, LATEST, LOCATION_KEY, UNIT_KEY, PARIS, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, mockWeatherPrefs, openWeather, selectCity, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
-    { name: "tdt_session", value: "e2e", url: "http://localhost:4173" },
+    { name: "tdt_session", value: "e2e", url: PREVIEW_URL },
   ]);
 });
 async function discardCachedForecast(page: Page) {
@@ -286,10 +287,10 @@ test("weather provider failure resets both homepage themes without blocking the 
   await expectTheme(page, "neutral");
   await expect(
     page.getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     }),
-  ).toHaveAttribute("href", EDITION);
+  ).toHaveAttribute("href", LATEST);
   requests.fail = false;
   await panel
     .getByRole("button", { name: "Retry weather", exact: true })
@@ -1170,10 +1171,10 @@ for (const weather of backdropCases) {
     // Native links must stay usable above every motif, including after scrolling.
     await page
       .getByRole("link", {
-        name: "Read Popup test paper, edition 2",
+        name: "Read Popup test paper, edition 3",
         exact: true,
       })
       .click();
-    await expect(page).toHaveURL(EDITION);
+    await expect(page).toHaveURL(LATEST);
   });
 }

@@ -39,7 +39,8 @@
 	</div>
 	{#if facets.title}
 		<figcaption class="mt-[4px]">
-			<p class="font-body m-0 text-[10px] leading-[14px] font-bold clamp-2">{facets.title}</p>
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (a title is the keyboard handle for its item) -->
+			<p class="font-body m-0 text-[10px] leading-[14px] font-bold clamp-2" data-title="" tabindex="0">{facets.title}</p>
 			{#if facets.subtitle}
 				<p class="font-body m-0 text-[10px] leading-[13px] text-(--muted) clamp-1">
 					{facets.subtitle}

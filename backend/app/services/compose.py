@@ -48,7 +48,7 @@ import logging
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from datetime import date, datetime, tzinfo
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,16 +56,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
-    LayoutPlan,
     geometry_from_layout,
     pages_of,
     solve,
     type_spec_from_layout,
 )
-from app.composition.paywall import HeldBack
 from app.composition.pipeline import (
     CutReason,
-    ItemRef,
 )
 from app.composition.recovery import Revised, recover
 from app.composition.release import release_duplicates
@@ -76,10 +73,15 @@ from app.repositories.editions import (
     EditionWriteRepo,
     PoolCandidate,
     Profile,
-    Source,
 )
-from app.services.edition_writer import cut_row, item_row, write_edition
-from app.services.editions import DEFAULT_QUIET
+from app.repositories.errors import NotFoundError
+from app.repositories.page_plans import EditionPagePlanRepo
+from app.repositories.profiles import ProfileRepository
+from app.services import curated_compose
+from app.services.compose_sections import quiet_notes, section_fill
+from app.services.edition_header import edition_header
+from app.services.edition_rows import cut_row, item_row
+from app.services.edition_writer import write_edition
 from app.services.selection import Selected, select_sections
 
 logger = logging.getLogger("app.services.compose")
@@ -89,9 +91,6 @@ COMPOSER_VERSION = "8"
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
 MAX_ITEMS_PER_EDITION = 200
-
-# "Fresh" for the source snapshot: the source produced something within a day.
-_FRESH_WINDOW = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -133,6 +132,21 @@ class Composed:
     # stored edition prints them, so a reader of a past paper also learns that
     # Books had nothing, instead of wondering where it went.
     notes: tuple[Mapping[str, object], ...] = ()
+    # The engine's plan, stored beside the layout the reader draws (ADR-0082,
+    # ADR-0089 §4). The legacy engine keeps none, and that absence is what makes
+    # `composer_version` a checkable claim instead of a label.
+    composer_plan: Mapping[str, object] | None = None
+    # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
+    # with the edition and never updated; the legacy engine keeps none, because its
+    # page is `frozen_layout`.
+    page_plans: Mapping[str, Mapping[str, object]] | None = None
+    #: The pin this edition honoured, with the `at` the composer bound to the attempt. Non-null
+    #: means the write must spend it in the same transaction (`TASK-DK0334`).
+    pin: Mapping[str, object] | None = None
+    # Why this edition's engine composed it, as `{kind, code, params}`. A
+    # fallback records `composer` / `fell-back` here; a new engine that composed
+    # the paper records nothing, because the plan is its record.
+    composer_reasons: tuple[Mapping[str, object], ...] = ()
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -142,102 +156,6 @@ class Composed:
             for version in (row.get("item_version_id") for row in self.item_rows)
             if isinstance(version, uuid.UUID)
         )
-
-
-def _fill(
-    layout: Mapping[str, object],
-    plan: LayoutPlan,
-    available: Mapping[str, int],
-    held_back: Mapping[str, tuple[HeldBack, ...]],
-    *,
-    schema: int,
-) -> tuple[Mapping[str, object], ...]:
-    """What each section may spend, spent and had to choose from.
-
-    The preview turns this into the sentence under the sheet ("2 of 4 pages —
-    your sources hold 9 items since 12 October"), which is what separates a quiet
-    section from a broken source (TASK-DK0123). `pages_used` counts the pages a
-    section *starts* a unit on, the same rule its allowance is measured by
-    (`_over_budget`), so the two numbers are comparable: a page it merely shares
-    with the section above, or a page a story continues onto, is not its spend.
-
-    `starts_on` is the letter the section begins at, which is the only thing a
-    reader can navigate by. It is derived after the page is solved, never
-    authored, and it is `None` for a quiet section: the paper charges it no page
-    (ADR-0047), so claiming one would be a map to nowhere.
-    """
-    started: dict[str, set[str]] = {}
-    placed: dict[str, set[uuid.UUID]] = {}
-    first_page: dict[str, str] = {}
-    for placement in plan.placements:
-        if placement.block_start in (0, None):
-            started.setdefault(placement.section_key, set()).add(placement.page)
-        placed.setdefault(placement.section_key, set()).add(placement.item_version_id)
-        # The solve emits placements in reading order, so a section's first
-        # placement names the page it starts on.
-        first_page.setdefault(placement.section_key, placement.page)
-
-    sections = layout.get("sections")
-    out: list[Mapping[str, object]] = []
-    for section in sections if isinstance(sections, list) else []:
-        if not isinstance(section, Mapping):
-            continue
-        key = section.get("key")
-        if not isinstance(key, str):
-            continue
-        title = section.get("title")
-        used = started.get(key, set())
-        out.append(
-            {
-                "section_key": key,
-                "title": title if isinstance(title, str) else key,
-                "pages_allowance": pages_of(section, schema),
-                "pages_used": len(used),
-                "starts_on": first_page.get(key),
-                "items_placed": len(placed.get(key, set())),
-                "items_available": available.get(key, 0),
-                "held_back": [
-                    {
-                        "source": one.source,
-                        "name": one.name,
-                        "paid": one.paid,
-                        "unverified": one.unverified,
-                    }
-                    for one in held_back.get(key, ())
-                ],
-                "quiet": not placed.get(key),
-            }
-        )
-    return tuple(out)
-
-
-def _notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping[str, object], ...]:
-    """The quiet sections' lines, with the copy the layout already owns.
-
-    The composer knows *where* a note goes; the layout knows *what it says*. A
-    note repeats neither: its title and its sentence are read from the section,
-    so the paper and the settings surface never disagree.
-    """
-    by_key: dict[str, Mapping[str, object]] = {}
-    sections = layout.get("sections")
-    for section in sections if isinstance(sections, list) else []:
-        if isinstance(section, Mapping) and isinstance(section.get("key"), str):
-            by_key[section["key"]] = section
-    out: list[Mapping[str, object]] = []
-    for note in plan.notes:
-        section = by_key.get(note.section_key, {})
-        title = section.get("title")
-        empty = section.get("empty")
-        out.append(
-            {
-                "section_key": note.section_key,
-                "title": title if isinstance(title, str) else note.section_key,
-                "text": empty if isinstance(empty, str) else DEFAULT_QUIET,
-                "page": note.page,
-                "row": note.row,
-            }
-        )
-    return tuple(out)
 
 
 PROBE_PAGES = 1
@@ -280,31 +198,18 @@ def _probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mappin
     return {**layout, "sections": probed}
 
 
-def _owner_timezone(profile: object) -> tzinfo | None:
+async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
     """The owner's timezone, so the agenda groups by their day (design §5.6).
 
-    It is frozen with the edition: a past edition never re-groups.
-    """
-    schedule = getattr(profile, "schedule", None)
-    if not isinstance(schedule, dict):
-        return None
-    try:
-        return parse_timezone(schedule["timezone"])
-    except (KeyError, ValueError):
-        return None
-
-
-def _local_date(now: datetime, schedule: dict) -> date:
-    """The edition's `local_date`: the owner's calendar day, UTC on failure.
-
-    The schedule contract (parsing, DST rules, slot math) is
-    `app.core.schedule` (rule L); here only the calendar day is needed.
+    `users.timezone` is the authority, read through the already-scoped
+    repository. A profile's schedule copy may be stale; it is no longer read.
+    The answer is frozen with the edition: a past edition never re-groups.
     """
     try:
-        tz = parse_timezone(schedule["timezone"])
-    except (KeyError, ValueError):
-        return now.astimezone(UTC).date()
-    return now.astimezone(tz).date()
+        name = await ProfileRepository(session, user_id=profile.user_id).owner_timezone()
+        return parse_timezone(name)
+    except (NotFoundError, ValueError):
+        return None
 
 
 class ComposeService:
@@ -312,8 +217,14 @@ class ComposeService:
     caller's; `compose()` writes everything and returns the edition id."""
 
     def __init__(self, session: AsyncSession) -> None:
+        self._session = session
         self._reads = EditionReadRepo(session)
         self._writes = EditionWriteRepo(session)
+
+    @property
+    def reads(self) -> EditionReadRepo:
+        """The compose reads."""
+        return self._reads
 
     async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
         """Compose one edition and write it."""
@@ -362,6 +273,12 @@ class ComposeService:
             else await self._reads.read_profile(profile_id)
         )
         user_id = profile.user_id
+        # The paper selects the engine (ADR-0089 §1). A curated paper's draft layout is
+        # a legacy document the engine does not read, so a preview that carries one
+        # keeps composing the layout it is editing until step 6 replaces that surface;
+        # a compose, and a preview of the paper as it stands, go to the curated engine.
+        if profile.composer == curated_compose.CURATED and layout is None:
+            return await self._curated(profile, now=now, trigger=trigger)
         layout = profile.layout if layout is None else layout
         if fullest or sketch:
             # Both questions are about one section, and a section with no length
@@ -401,13 +318,14 @@ class ComposeService:
         # by: read once here, so a section, a pointer and a recovered item all
         # see the same answer.
         source_name = {s.source_id: s.name for s in sources}
-        timezone = _owner_timezone(profile)
+        timezone = await _owner_timezone(self._session, profile)
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
         cand_by_version = {cand.ref.item_version_id: cand for cand in (*pool, *copies)}
 
         edition_id = uuid.uuid4()
-        number, local_date, frozen_sources = await self._header(
+        number, local_date, frozen_sources = await edition_header(
+            self._reads,
             profile=profile,
             sources=sources,
             pool=pool,
@@ -662,8 +580,8 @@ class ComposeService:
             for item_id in claimed
         ]
         return Composed(
-            fill=_fill(layout, plan, available, chosen.held_back, schema=schema),
-            notes=_notes(layout, plan),
+            fill=section_fill(layout, plan, available, chosen.held_back, schema=schema),
+            notes=quiet_notes(layout, plan),
             edition_id=edition_id,
             profile_id=profile_id,
             user_id=user_id,
@@ -693,40 +611,70 @@ class ComposeService:
             type_spec=type_spec.to_json(),
         )
 
-    async def persist(self, composed: Composed) -> uuid.UUID:
-        """Write a decided edition. One transaction, as before."""
-        return await write_edition(self._writes, composed)
+    async def _curated(self, profile: Profile, *, now: datetime, trigger: str) -> Composed:
+        """Decide a curated edition, and hand it to the same writer a legacy one uses.
 
-    async def _header(
-        self,
-        *,
-        profile: Profile,
-        sources: list[Source],
-        pool: list[PoolCandidate],
-        refused: Mapping[str, dict[str, int]],
-        now: datetime,
-    ) -> tuple[int, date, dict[str, dict[str, object]]]:
-        """The edition's number, date and source snapshot. Reads only.
-
-        `refused` is what the pool's paywall gate turned away, per source alias
-        (`app.composition.paywall`): the count is frozen here because the items
-        behind it are, by design, not in the edition. A source with no claim at
-        all is absent from it, so an ordinary feed's snapshot is unchanged.
+        The engine's refusal is not caught: a curated paper that cannot be printed fails
+        the job with its reason (ADR-0089 §2). A legacy edition under a `curated` flag
+        would claim an engine that did not draw it, which is worse than no edition.
         """
-        number = await self._reads.next_edition_number(profile.id)
-        pool_by_source: dict[str, list[ItemRef]] = {}
-        for cand in pool:
-            pool_by_source.setdefault(cand.ref.source_alias, []).append(cand.ref)
-        frozen_sources: dict[str, dict[str, object]] = {
-            s.alias: {
-                "source_id": str(s.source_id),
-                "name": s.name,
-                "priority": s.priority,
-                "fresh": any(
-                    r.clock >= now - _FRESH_WINDOW for r in pool_by_source.get(s.alias, [])
-                ),
-                **({"paywall": refused[s.alias]} if s.alias in refused else {}),
-            }
-            for s in sources
-        }
-        return number, _local_date(now, profile.schedule), frozen_sources
+        run = await curated_compose.CuratedComposeService(
+            self._session, user_id=profile.user_id
+        ).run(profile, now=now)
+        plans = run.plans
+        return Composed(
+            edition_id=run.edition_id,
+            profile_id=profile.id,
+            user_id=profile.user_id,
+            number=run.number,
+            local_date=run.local_date,
+            composed_at=now,
+            trigger=trigger,
+            # A curated edition has no legacy layout to freeze, so it freezes the style
+            # it was cut on; `layout_schema` stays NULL because no `schema` key is there.
+            frozen_layout=run.frozen_layout,
+            frozen_sources=run.frozen_sources,
+            composer_version=run.version,
+            item_rows=curated_compose.item_rows(
+                edition_id=run.edition_id, user_id=profile.user_id, plans=plans
+            ),
+            # A curated edition cuts nothing and claims no seen item: the editor's own
+            # history is its memory (last week's paper and reads), not a watermark.
+            cut_rows=[],
+            seen_rows=[],
+            window_cuts=0,
+            seen_cuts=0,
+            page_count=run.page_count,
+            ceiling_cuts=0,
+            geometry={},
+            type_spec={},
+            composer_plan=curated_compose.composer_plan(plans, run.left_out),
+            page_plans=curated_compose.stored_plans(plans),
+        )
+
+    async def persist(self, composed: Composed) -> uuid.UUID:
+        """Write a decided edition and spend its pin. One transaction, as before.
+
+        The consume is the **last** statement of the same transaction that inserts the edition, so
+        a crash before the commit loses both: a paper written twice under one pin cannot happen.
+        A pin that is already gone means another attempt won the race, and that attempt refuses by
+        name instead of printing the reader's exception a second time (TASK-DK0334).
+        """
+        if composed.pin is not None:
+            # Spend first, write second, one transaction: the loser of a two-attempt race refuses
+            # with `PinSpent` **before** it reaches the insert (the edition number is not a lock
+            # either — two decides read the same `MAX(number)`), and a write that fails afterwards
+            # rolls the spend back with it, so the pin survives a failed attempt.
+            from app.repositories.pins import PinStore
+            from app.services.pin_refusals import PinSpent
+
+            spent = await PinStore(self._writes._session, user_id=composed.user_id).spend(
+                composed.profile_id
+            )
+            if not spent:
+                raise PinSpent(attempt=str(composed.pin.get("at") or ""))
+        return await write_edition(
+            self._writes,
+            composed,
+            page_plans=EditionPagePlanRepo(self._session, user_id=composed.user_id),
+        )

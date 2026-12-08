@@ -235,6 +235,7 @@ export function toEdition(
       type: text(entry.type) ?? "article",
       title: entry.title,
       url: entry.url,
+      openAt: entry.open_at === 'source' ? 'source' : 'reader',
       publishedAt: text(entry.published_at),
       // The API names the source; fall back to resolving it from the snapshot.
       source:
@@ -267,6 +268,11 @@ export function toEdition(
     quietSections: quietFrom(detail),
     notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
+    // The plan's own count, when the API sends one. Absent (or null) on an edition composed
+    // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
+    planIndexRows: numberOf(detail.plan_index_rows),
+    // The plan's own count, when the API sends one. Absent (or null) on an edition composed
+    // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
     geometry: geometryFrom(detail.geometry),
@@ -464,6 +470,18 @@ function displayFrom(
   // A pointer, not the story's printing (ADR-0065, proposed). Kept, not
   // recomputed: the composer resolved the target page after the solve.
   if (raw.summary === true) display.summary = true;
+  // The index sheet's own head and listing (`TASK-DK0340`). The stored edition writes them a row
+  // whose `display.index` is the plan's record in words, and the drawer prints what it states.
+  const index =
+    raw.index && typeof raw.index === "object"
+      ? (raw.index as Record<string, unknown>)
+      : null;
+  if (index) {
+    display.index = {
+      headline: text(index.headline) ?? "",
+      text: text(index.text) ?? "",
+    };
+  }
   const runs = runsFrom(raw.runs);
   if (runs) display.runs = runs;
   return Object.keys(display).length > 0 ? display : undefined;

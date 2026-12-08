@@ -12,6 +12,7 @@ setup-check:
 # Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
+TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
@@ -21,7 +22,19 @@ dev-web:
 	cd frontend && npm run dev
 
 dev-worker:
-	RUN_WORKER=1 uv run python -m app.worker
+	RUN_WORKER=1 TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run python -m app.worker
+
+# --- The faces (§8: every face is a style row) ---
+# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# `faces-check` proves the committed files are the ones the style's rows state, offline.
+.PHONY: faces faces-check
+faces:
+	uv run python scripts/instance_curated_fonts.py
+	uv run python scripts/export_faces.py
+
+faces-check:
+	uv run python scripts/instance_curated_fonts.py --check
+	uv run python scripts/export_faces.py --check
 
 # --- Verification (§13 CI gates) ---
 .PHONY: verify-fast verify-full verify-docs setup-browsers
@@ -39,41 +52,71 @@ verify-docs:
 	uv run harness/bin/harness.py scrub
 	uv run pytest harness/tests -q
 
-verify-fast:
+# The edition reel owns its falsifiers; they run with the other fast tests so a
+# future lane cannot change the diff or verdict boundary unnoticed.
+export REEL_TESTS := scripts/edition_reel/tests
+# The scripts' own tests: the nightly export, the morning line, the tally's instrument. They were
+# in no gate until gate NX1 (`make verify-fast` never named this directory), so a change to a
+# script's boundary could land unmeasured. 52 tests in 6 s on 1 Dec 2026.
+export SCRIPTS_TESTS := scripts/tests
+
+# The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
+# shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
+warm-compose:
+	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
+
+verify-fast: warm-compose faces-check
 	uv run ruff check .
+	uv run ruff format --check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
 # subsetting) that imports build-time-only deps not in the project env.
-	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' --project-excludes 'scripts/composition_workbench/**'
+	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
-	uv run pytest backend/tests harness/tests -x -q -m "not slow"
-# The composition workbench: a plan that agrees with itself is not evidence, so its
-# round-trip check (every block of every printed item appears in the drawn page)
-# runs on every gate, not on request.
-	uv run pytest scripts/composition_workbench/tests -q
+	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
+.PHONY: reel reel-warm reel-serve reel-tests
+reel:
+	uv run python scripts/edition_reel/reel.py run $(ARGS)
+
+reel-warm:
+	uv run python scripts/edition_reel/reel.py warm $(ARGS)
+
+reel-serve:
+	uv run python scripts/edition_reel/reel.py serve $(ARGS)
+
+reel-tests:
+	uv run pytest -q scripts/edition_reel/tests
+
+# The same pytest as verify-fast, without -x, one process per test file: a red tree still
+# reports every failure, and a slow file costs only its own line. A nonzero exit when
+# anything failed.
+JOBS ?= 6
+# One file may run this many seconds; past it the line says KILLED and its process group dies,
+# so a cold compose can never park the total (measured 1 Dec 2026).
+TIMEOUT ?= 600
+.PHONY: verify-tally
+verify-tally: warm-compose
+	uv run python scripts/verify_tally.py --jobs $(JOBS) --timeout $(TIMEOUT)
+
 verify-full: verify-fast
-	uv run pytest backend/tests harness/tests -q -m slow
+	uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -q -m slow
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
 
-# --- Composition workbench (scripts/composition_workbench/README.md) ---
-# Composes a scenario with every registered experiment and writes a local gallery.
-# PYTHONPATH=backend, because one experiment calls the production layout solver.
-.PHONY: workbench workbench-test workbench-serve
-workbench:
-	PYTHONPATH=backend uv run python scripts/composition_workbench/run.py $(ARGS)
-
-workbench-test:
-	PYTHONPATH=backend uv run pytest scripts/composition_workbench/tests -q
-
-# The dashboard is a dev route in the app: `make dev-web`, then /workbench.
-# This target only exists for the standalone HTML fallback gallery.
-workbench-serve:
-	python3 -m http.server 8830 --bind 127.0.0.1 --directory scripts/composition_workbench/.out
+# Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
+# reporter flags to the native command and records pytest/JUnit evidence under the ignored
+# .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with
+# an untrustworthy observation becomes observer rc 2.
+.PHONY: test-visible
+test-visible:
+	TDT_VISIBILITY_HOME=$(CURDIR)/.cache/tdt-visibility/runs \
+		uv run python harness/bin/observe run test-visible -- \
+		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
+		--dist loadfile -p no:randomly
 
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote

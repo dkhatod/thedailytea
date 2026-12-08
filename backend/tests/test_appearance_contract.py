@@ -81,9 +81,10 @@ async def test_write_token_rejects_switched_session_before_service(
     ) as client:
         client.cookies.set("tdt_session", "session-a")
         token = (await client.get("/v1/me/appearance")).json()["write_token"]
-        assert token == hmac.new(
-            b"k" * 32, b"appearance-write-v1\0session-a", hashlib.sha256
-        ).hexdigest()
+        assert (
+            token
+            == hmac.new(b"k" * 32, b"appearance-write-v1\0session-a", hashlib.sha256).hexdigest()
+        )
         client.cookies.set("tdt_session", "session-b")
         for headers in ({}, {"X-Appearance-Token": "invalid"}, {"X-Appearance-Token": token}):
             response = await client.put(

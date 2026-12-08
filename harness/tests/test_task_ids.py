@@ -71,6 +71,24 @@ def _repo(tmp_path: Path, name: str = "Dhruv Khatod", email: str = "d@t") -> Pat
     return tmp_path
 
 
+@pytest.mark.parametrize("fallback", [False, True], ids=["tracked", "fallback"])
+def test_new_task_prompts_proportional_evidence_before_plan(tmp_path: Path, fallback: bool) -> None:
+    repo = _repo(tmp_path)
+    if fallback:
+        (repo / "harness/tasks/TEMPLATE.md").unlink()
+    result = _run(repo, "task", "new", "--title", "evidence")
+    assert result.returncode == 0, result.stderr
+    task = next((repo / "harness/tasks/active").glob("TASK-*.md")).read_text()
+    assert task.index("## Evidence plan\n") < task.index("## Plan\n")
+    evidence = task.split("## Evidence plan\n", 1)[1].split("\n## Plan", 1)[0]
+    assert "evidence-discipline" in evidence
+    assert "proportional" in evidence
+    assert "mechanical" in evidence
+    assert "Consumer and outcome" in evidence
+    assert "Plausible failure" in evidence
+    assert "Falsifier" in evidence
+
+
 # ---------- initial derivation ----------
 
 
@@ -171,3 +189,61 @@ def test_duplicate_id_is_refused(tmp_path: Path) -> None:
     r = _run(repo, "task", "new", "--id", "TASK-0001", "--title", "b")
     assert r.returncode != 0
     assert "already exists" in r.stderr
+
+
+# ---------- ids from other worktrees and branches ----------
+
+
+def test_new_id_skips_untracked_ids_in_another_worktree(tmp_path: Path) -> None:
+    """A sibling worktree's untracked task files must reserve their numbers."""
+    repo = _repo(tmp_path)
+    other = tmp_path.parent / f"{tmp_path.name}-worktree"
+    _git(repo, "worktree", "add", "-q", str(other), "-b", "squatter")
+    (other / "harness/tasks/active").mkdir(parents=True, exist_ok=True)
+    (other / "harness/tasks/done").mkdir(parents=True, exist_ok=True)
+    (other / "harness/tasks/active/TASK-DK0001-elsewhere.md").write_text("active\n")
+    (other / "harness/tasks/done/TASK-DK0005-retired.md").write_text("done\n")
+
+    r = _run(repo, "task", "new", "--title", "fresh")
+    assert r.returncode == 0, r.stderr
+    names = sorted(p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md"))
+    assert names == ["TASK-DK0006-fresh.md"], names
+
+
+def test_new_id_skips_ids_committed_on_a_branch_without_a_worktree(tmp_path: Path) -> None:
+    """A committed id on a local branch reserves it even with no worktree checked out."""
+    repo = _repo(tmp_path)
+    other = tmp_path.parent / f"{tmp_path.name}-branch"
+    _git(repo, "worktree", "add", "-q", str(other), "-b", "elsewhere")
+    (other / "harness/tasks/active").mkdir(parents=True, exist_ok=True)
+    squatter = other / "harness/tasks/active/TASK-DK0007-elsewhere.md"
+    squatter.write_text("id: TASK-DK0007\n")
+    _git(other, "add", "harness/tasks/active/TASK-DK0007-elsewhere.md")
+    _git(other, "commit", "-q", "-m", "reserve the id")
+    _git(repo, "worktree", "remove", "--force", str(other))
+
+    r = _run(repo, "task", "new", "--title", "fresh")
+    assert r.returncode == 0, r.stderr
+    names = sorted(p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md"))
+    assert names == ["TASK-DK0008-fresh.md"], names
+
+    clash = _run(repo, "task", "new", "--id", "TASK-DK0007", "--title", "clash")
+    assert clash.returncode != 0
+    assert "already exists" in clash.stderr
+
+
+def test_branch_ids_are_read_from_every_branch_not_only_the_first(tmp_path: Path) -> None:
+    """`git ls-tree` takes one tree-ish; a branch sorting after the first must still count."""
+    repo = _repo(tmp_path)
+    other = tmp_path.parent / f"{tmp_path.name}-late"
+    _git(repo, "worktree", "add", "-q", str(other), "-b", "zzz-late-branch")
+    (other / "harness/tasks/active").mkdir(parents=True, exist_ok=True)
+    (other / "harness/tasks/active/TASK-DK0009-late.md").write_text("id: TASK-DK0009\n")
+    _git(other, "add", "harness/tasks/active/TASK-DK0009-late.md")
+    _git(other, "commit", "-q", "-m", "reserve on a late branch")
+    _git(repo, "worktree", "remove", "--force", str(other))
+
+    r = _run(repo, "task", "new", "--title", "fresh")
+    assert r.returncode == 0, r.stderr
+    names = sorted(p.name for p in (repo / "harness/tasks/active").glob("TASK-*.md"))
+    assert names == ["TASK-DK0010-fresh.md"], names

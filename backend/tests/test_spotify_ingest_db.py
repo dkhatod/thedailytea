@@ -24,8 +24,8 @@ from app.core.connections import ProviderApp
 from app.db import Database
 from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
-from app.services.connections import provider_apps
 from app.services.ingest import IngestResult, run_ingest
+from app.services.instance_app import from_settings
 from app.services.plugins import record_loaded_plugins
 from app.services.sources import fetch_source_now
 from app.worker import work_tick
@@ -33,6 +33,7 @@ from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import PUBLIC
 from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, FakeSpotify
 from tests.support import app_settings
+from tests.test_image_size import jpeg
 from tests.test_plugin_spotify import NOW, FakeApi
 
 pytestmark = pytest.mark.slow
@@ -55,6 +56,13 @@ def world(fake: FakeSpotify, api: FakeApi) -> httpx.AsyncClient:
     """One client for both of Spotify's hosts, behind the real guard."""
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "i.scdn.co":
+            # The ingest run measures the pictures a source states, so the album art is fetched
+            # too. A CDN is not the Web API: its answer is a picture, never a provider refusal.
+            return httpx.Response(
+                200, content=jpeg(640, 640), headers={"content-type": "image/jpeg"}
+            )
+
         on_account = request.url.host == "accounts.spotify.com" or request.url.path == "/v1/me"
         if on_account:
             return await fake._handle(request)
@@ -239,7 +247,9 @@ async def test_a_worker_fetch_signs_the_plugin_in_with_the_instances_app(
     would fail every real Spotify source while those tests stayed green.
     """
     _, user_id, connection_id, source_id = await connected_source(stack, users)
-    apps = provider_apps(app_settings(connections=True))  # as worker_main builds them
+    apps = from_settings(
+        app_settings(connections=True)
+    ).apps()  # the env form, as worker_main loads it
     assert "spotify" in apps
     await fetch_source_now(session, user_id=user_id, source_id=source_id, wait_s=0)
 

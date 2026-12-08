@@ -121,6 +121,8 @@ ROLE_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("published_at", ("published", "dateline", "timestamp", "date")),
     ("title", ("headline", "title", "heading", "hed")),
 )
+
+
 @dataclass(frozen=True, slots=True)
 class ItemCandidate:
     """One guess at the repeated block that holds a story."""
@@ -498,9 +500,7 @@ def field_picks(
             if identity in samples:
                 continue
             shown = squeeze(node.get_all_text())[:SAMPLE_CHARS]
-            value = shown or _extract(
-                node, selector, attr, html
-            )[:SAMPLE_CHARS]
+            value = shown or _extract(node, selector, attr, html)[:SAMPLE_CHARS]
             # A reader has to recognise the value; an empty one teaches nothing.
             if not value:
                 continue

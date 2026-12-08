@@ -231,6 +231,30 @@ async def test_a_feed_video_keeps_everything_the_feed_says(youtube) -> None:
         "width": 480,
         "height": 360,
         "alt": "Thumbnail of OLED iPad Mini is The Most Apple Product They've Ever Appled",
+        "renditions": [
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/mqdefault.jpg",
+                "w_px": 320,
+                "h_px": 180,
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/hqdefault.jpg",
+                "w_px": 480,
+                "h_px": 360,
+                "content_box": [0.0, 0.125, 1.0, 0.875],
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/sddefault.jpg",
+                "w_px": 640,
+                "h_px": 480,
+                "content_box": [0.0, 0.125, 1.0, 0.875],
+            },
+            {
+                "url": "https://i4.ytimg.com/vi/g6Die8gVFn0/maxresdefault.jpg",
+                "w_px": 1280,
+                "h_px": 720,
+            },
+        ],
     }
     video = payload["video"]
     assert video["source"] == "feed"
@@ -245,8 +269,10 @@ async def test_a_feed_video_keeps_everything_the_feed_says(youtube) -> None:
         "as_of": NOW.isoformat(),
     }
     assert video["is_short"] is False
-    # What only the API knows is there, and says "unknown".
-    assert video["duration_s"] is None and video["captions"] is None and video["tags"] == []
+    # What only the API knows says "unknown" — except a length nobody read, which is **absent**
+    # (TASK-DK0307): the row prints without it and no shape may gate on a `null`.
+    assert "duration_s" not in video, "a length nobody read is absent, not null"
+    assert video["captions"] is None and video["tags"] == []
 
 
 async def test_shorts_are_marked(youtube) -> None:
@@ -360,6 +386,21 @@ async def test_the_api_fills_in_everything(youtube) -> None:
         {"kind": "paragraph", "text": "Second paragraph wraps."},
     ]
     assert payload["image"]["url"].endswith("maxresdefault.jpg")  # the largest size wins
+    # The API states each size's own pixels in a response already paid for: the flow reads the
+    # ladder, and a 4:3 form says where the 16:9 picture sits inside it (D148).
+    assert payload["image"]["renditions"] == [
+        {
+            "url": "https://i.ytimg.com/vi/vid00000000/hqdefault.jpg",
+            "w_px": 480,
+            "h_px": 360,
+            "content_box": [0.0, 0.125, 1.0, 0.875],
+        },
+        {
+            "url": "https://i.ytimg.com/vi/vid00000000/maxresdefault.jpg",
+            "w_px": 1280,
+            "h_px": 720,
+        },
+    ]
     video = payload["video"]
     assert video["source"] == "api"
     assert video["duration_s"] == 847
@@ -552,3 +593,88 @@ def test_manifest_and_schema(youtube) -> None:
         "https://youtu.be/g6Die8gVFn0",
     ]:
         assert bool(pattern.match(url)) == (youtube.parse_link(url) is not None), url
+
+
+# --- Duration without a key (TASK-DK0307) ---------------------------------------------
+
+#: The recorded watch page with the one field the pass reads spliced in, as YouTube serves it.
+LENGTH_PAGE = WATCH_PAGE.replace(
+    b'"videoDetails":{"videoId"', b'"videoDetails":{"lengthSeconds":"465","videoId"'
+)
+
+
+def duration_ctx(youtube, *, watch: bytes | None = None, status: int = 200):
+    """A context whose watch page answers `watch`, logging what the plugin says about it."""
+    fake = FakeYouTube()
+    logged: list[tuple] = []
+    inner = fake.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/watch":
+            fake.requests.append(request)
+            return httpx.Response(status, content=watch if watch is not None else LENGTH_PAGE)
+        return inner(request)
+
+    transport = httpx.MockTransport(handler)
+    client = httpx.AsyncClient(transport=transport, follow_redirects=True)
+    ctx = HostContext(
+        http=client,
+        now=lambda: NOW,
+        log=lambda *args, **kwargs: logged.append(args),
+    )
+    return fake, ctx, logged
+
+
+def watch_requests(fake: FakeYouTube) -> list[str]:
+    return [p for p in fake.paths() if p.endswith("/watch")]
+
+
+async def test_the_duration_pass_reads_only_the_newest_n(youtube) -> None:
+    """Falsifier 1 and 3: the newest item states its length and where it came from; one request."""
+    fake, ctx, _logged = duration_ctx(youtube)
+    items = by_id(
+        await youtube.fetch(
+            ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}", "duration_limit": 1}
+        )
+    )
+    first = items["yt:video:" + FEED_IDS[0]]["payload"]["video"]
+    assert first["duration_s"] == 465, "the length the page states, in seconds"
+    assert first["duration_source"] == "watch-page", "and where it came from"
+    for other in FEED_IDS[1:]:
+        assert "duration_s" not in items["yt:video:" + other]["payload"]["video"], other
+    assert watch_requests(fake) == ["GET www.youtube.com/watch"], "one page for one video"
+
+
+async def test_duration_off_asks_no_watch_page(youtube) -> None:
+    """Falsifier 2: off is the default, and off means no request and no key at all."""
+    fake, ctx, _logged = duration_ctx(youtube)
+    items = await youtube.fetch(ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}"})
+    assert watch_requests(fake) == [], "the pass is opt-in"
+    for item in items:
+        video = item["payload"]["video"]
+        assert "duration_s" not in video, "absent, not null and not zero"
+        assert "duration_source" not in video
+
+
+async def test_a_page_that_states_no_length_leaves_the_key_out(youtube) -> None:
+    """The recorded page carries no `lengthSeconds`: the ingest succeeds, the row says nothing."""
+    fake, ctx, logged = duration_ctx(youtube, watch=WATCH_PAGE)
+    items = await youtube.fetch(
+        ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}", "duration_limit": 2}
+    )
+    assert isinstance(items, list) and len(items) == len(FEED_IDS), "the entries still print"
+    for item in items:
+        assert "duration_s" not in item["payload"]["video"]
+    assert watch_requests(fake) == ["GET www.youtube.com/watch"] * 2, "the bound, not the feed"
+    assert any("no-length-on-page" in str(row) for row in logged), logged
+
+
+async def test_a_refused_watch_page_leaves_the_length_out(youtube) -> None:
+    """A refusal is typed and non-fatal: the row prints, the reason is logged, nothing is raised."""
+    _fake, ctx, logged = duration_ctx(youtube, status=429)
+    items = await youtube.fetch(
+        ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}", "duration_limit": 1}
+    )
+    assert isinstance(items, list) and items
+    assert "duration_s" not in items[0]["payload"]["video"]
+    assert any("http_429" in str(row) for row in logged), logged

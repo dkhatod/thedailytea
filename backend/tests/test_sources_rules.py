@@ -122,8 +122,6 @@ def test_canonical_url_is_none_for_no_url_or_non_web() -> None:
     assert canonical_url("https://example.com:badport/") is None
 
 
-
-
 def test_a_feed_link_keeps_its_path_and_names_the_site() -> None:
     from app.core.sources.feed import normalize_feed
 

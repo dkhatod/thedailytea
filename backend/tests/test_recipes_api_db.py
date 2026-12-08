@@ -47,9 +47,7 @@ async def test_a_recipe_is_saved_listed_and_deleted(
     assert created["recipe"] == RECIPE
     listed = await api.get("/v1/recipes")
     assert listed.status_code == 200
-    assert [(row["id"], row["name"]) for row in listed.json()] == [
-        (created["id"], "Example")
-    ]
+    assert [(row["id"], row["name"]) for row in listed.json()] == [(created["id"], "Example")]
     assert (await api.delete(f"/v1/recipes/{created['id']}")).status_code == 204
     assert (await api.get("/v1/recipes")).json() == []
 
@@ -116,9 +114,7 @@ async def test_a_second_user_cannot_edit_the_recipe(
     assert r.status_code == 404
 
 
-async def test_a_duplicate_name_is_refused(
-    api: httpx.AsyncClient, users: list[str]
-) -> None:
+async def test_a_duplicate_name_is_refused(api: httpx.AsyncClient, users: list[str]) -> None:
     await sign_up(api, users)
     await _create(api)
     r = await api.post("/v1/recipes", json={"name": "Example", "recipe": RECIPE})

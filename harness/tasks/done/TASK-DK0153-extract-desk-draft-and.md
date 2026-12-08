@@ -1,0 +1,89 @@
+---
+id: TASK-DK0153
+title: "Extract desk draft and edit logic"
+owner: "Dhruv Khatod"
+branch: ""
+base: "566c4dff8c68b4677625ee604516b15aaf35108b"        # HEAD sha at task creation; the gate diffs base..HEAD
+status: ABANDONED
+subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
+depends_on: []        # e.g. ["TASK-041"]
+created: "2026-11-06"
+updated: "2026-11-06"
+---
+
+## Goal
+
+<One or two sentences. What does "done" mean? Be precise enough that the
+final claim can be verified against it.>
+
+## Non-goals
+
+<What this task deliberately does NOT touch.>
+
+## Definition
+<!-- The agent fills this at creation, before Plan, and does not start work
+     until all five are answered. A task without a Definition is a request,
+     not a task. -->
+- **Beyond the ask:** <what a top professional in this field would do here that
+  the requester is not asking for>
+- **Raw material:** <the rawest sources to work from — spec sections, invariants,
+  a failing repro, real data — not a digest or summary of them>
+- **Method and tools:** <the specific methods and tools to use>
+- **Independent proof:** <what, other than the agent or the requester, would
+  show the result is right>
+- **Rewritten ask:** <the request restated to ask for exactly the above>
+
+## Budget
+- max_attempts: 3
+- max_duration: 4h
+- max_tool_calls: 50
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+- on_budget_exhausted: block_with_incomplete_list
+
+## Plan
+1.
+2.
+3.
+
+## Progress
+- <date>: <what happened, what was decided>
+
+## Recall
+<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
+     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+
+## Artifacts
+- <PR URL, migration files, ADR links>
+
+## Claims
+<!-- Structured, verifiable assertions. Fill in at terminal status.
+     Kinds: command_ran | file_exists | gate_passed | criterion_met -->
+- kind: command_ran
+  command: make verify-fast
+  result: pass
+- kind: file_exists
+  path: backend/app/plugins/rss.py
+- kind: criterion_met
+  criterion: <text from Goal>
+  evidence: <link or command output>
+
+## Blockers
+- none
+
+## Terminal Status
+- **Current state:**
+- **Next action:**
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+make verify-fast
+```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

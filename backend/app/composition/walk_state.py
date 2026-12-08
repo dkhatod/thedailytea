@@ -269,7 +269,13 @@ class Walk:
         ]
         self.stopped.discard((item.item_version_id, block_key))
 
-    def presented(self, start: int, facts: Mapping[str, Mapping[str, object]]) -> None:
+    def presented(
+        self,
+        start: int,
+        facts: Mapping[str, Mapping[str, object]],
+        *,
+        by_item: Mapping[uuid.UUID, Mapping[str, object]] | None = None,
+    ) -> None:
         """Freeze how each block was presented on the units it printed (T5).
 
         `start` is `len(self.placed)` before the section was placed, and the
@@ -277,10 +283,17 @@ class Walk:
         block, covers a story whose tail printed on later pages: the drain path
         adds units to the same block key. The facts are resolved here once, so a
         past edition still says what the composer decided then.
+
+        `by_item` is the same fact for the items of a block that printed in more
+        than one look (`arrange.resolve_block`): a bodyless item in a block of
+        stories narrows and says so, and the block's own answer would attribute
+        the block's look to a unit that does not print it (class 6, the fact
+        attributed to the neighbour).
         """
         for index in range(start, len(self.placed)):
             placement = self.placed[index]
-            block_facts = facts.get(placement.block_key)
+            own = (by_item or {}).get(placement.item_version_id)
+            block_facts = own if own is not None else facts.get(placement.block_key)
             if block_facts is None:
                 continue
             self.placed[index] = replace(

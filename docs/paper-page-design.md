@@ -1,14 +1,18 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The printed page: columns, hierarchy and media panels
 
 > Source of truth for: the page shape (columns, hierarchy, media panels). The
 > enforced, machine-checkable statement is `docs/page-contract.md`; this
 > document is the design record behind it. For the owner-aligned visual
-> direction for future editions, see [Editorial direction](editorial-direction.md).
+> direction for future editions, see [Editorial direction](archive/editorial-direction.md).
 > That direction does not change this document's implemented contract.
 
 **Status:** implemented by TASK-DK0038 and the tasks after it.
 **Scope:** newly composed editions. Old editions keep their frozen contract.
-**Supersedes:** `docs/uncropped-paper-design.md` (small uncropped previews) and
+**Supersedes:** `docs/archive/uncropped-paper-design.md` (small uncropped previews) and
 the preview policy in ADR-0016. The block-index and measurement fixes in that
 design and ADR still stand.
 **Revised since:** the floated cut is gone (ADR-0021 — a picture spans the

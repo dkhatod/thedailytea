@@ -10,8 +10,6 @@ keeps the design doc and the public face).
 
 """
 
-
-
 from __future__ import annotations
 
 import re

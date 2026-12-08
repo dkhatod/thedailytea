@@ -1,9 +1,10 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
-import { EDITION, PARIS, mockWeatherPrefs, backdropCases, delivery, expectTheme, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
+import { EDITION, LATEST, PARIS, backdropCases, delivery, expectTheme, mockWeatherPrefs, openWeather, queueDelivery, returnFromReader, skipButton, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
-    { name: "tdt_session", value: "e2e", url: "http://localhost:4173" },
+    { name: "tdt_session", value: "e2e", url: PREVIEW_URL },
   ]);
 });
 
@@ -47,10 +48,10 @@ for (const weather of backdropCases.filter(({ theme }) =>
     await skipEntrance(page);
     await expect(
       page.getByRole("link", {
-        name: "Read Popup test paper, edition 2",
+        name: "Read Popup test paper, edition 3",
         exact: true,
       }),
-    ).toHaveAttribute("href", EDITION);
+    ).toHaveAttribute("href", LATEST);
   });
 }
 
@@ -302,7 +303,7 @@ test('signed-in first entry plays once per tab, including entry through another 
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
   await expect(delivery(page)).toBeVisible();
   await skipEntrance(page);
-  await page.getByRole('link', { name: 'Read Popup test paper, edition 2', exact: true }).click();
+  await page.getByRole('link', { name: 'Read Popup test paper, edition 3', exact: true }).click();
   await returnFromReader(page);
   await expect(page.locator('.greeting')).toContainText('Good ');
   await expect(page.locator('.delivery-scene')).toHaveCount(0);
@@ -399,17 +400,17 @@ test.describe("homepage without JavaScript", () => {
       "",
     );
     const cover = page.getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     });
     await expect(cover).toBeVisible();
-    await expect(cover).toHaveAttribute("href", EDITION);
+    await expect(cover).toHaveAttribute("href", LATEST);
     await expect(page.locator("details.weather-settings")).not.toHaveAttribute(
       "open",
       "",
     );
     await cover.click();
-    await expect(page).toHaveURL(EDITION);
+    await expect(page).toHaveURL(LATEST);
     await page.goto("/home");
     await page
       .getByRole("navigation", { name: "Primary" })

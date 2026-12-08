@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — forms catalogue: seven shapes, one grammar</title>
+<!--
+  FORMS CATALOGUE (Showcase lane, r11; draft ADR-0097). A VISUAL PROPOSAL, not the product.
+
+  The owner's ruling: plugins declare typed facts; the ENGINE owns a small form vocabulary
+  (listing / ranking / programme / offer / procedure / data) and chooses. One row grammar
+  parameterisations, at the paper's two real frames: A4 794 × 1123 and phone 390 × 844.
+
+  Every name, title, venue, score, date and time below is FICTIONAL. No corpus text, no
+  source title and no URL is used. Stills and covers are drawn placeholders.
+
+  Read it in this order:
+    1. the anatomy panel — one row grammar and its seven shape fillings;
+    2. the five A4 pages — a date rail, a chart, an airing grid, an offer strip, a method;
+    3. the watch front — the programme tile form, so the screening room survives;
+    4. the five phone pages — the same forms linearised;
+    5. the desk and room panel — where a shape may sit, what it costs, when it may lead.
+
+  House style: fonts.css static cuts, page kit §2 frame, paper #f2eee4, ink #1b221f.
+  Gold #8a6524 sets rules and marks only; all reading text clears 4.5:1 on the paper.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f2eee4; --stock:#31423a; --ink:#1b221f; --ink2:#3b463f; --ink3:#4d564f;
+    --gold:#8a6524; --brick:#9b4a32; --indigo:#384f78; --teal:#2f6560; --chalk:#efe9db;
+    --rule:color-mix(in srgb, var(--ink) 26%, transparent);
+    --hair:color-mix(in srgb, var(--ink) 14%, transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --stage:#cbc6ba; --chrome:#1a1e1b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);color:var(--ink);font:400 14px/1.45 var(--text);-webkit-font-smoothing:antialiased}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline}
+  .bar b{font:600 20px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar span{max-width:1100px;font-size:13px}
+  .grp{padding:38px 22px 8px}
+  .grp>h2{margin:0 auto 8px;max-width:1660px;font:600 27px/1.1 var(--display)}
+  .grp>.note{margin:0 auto 26px;max-width:1120px;color:var(--ink2);font:400 14px/1.5 var(--text)}
+  .shelf{display:flex;flex-wrap:wrap;gap:42px 28px;justify-content:center;align-items:flex-start;max-width:1700px;margin:0 auto 54px}
+  figure{margin:0;display:flex;flex-direction:column;gap:11px}
+  figcaption{max-width:646px;font:400 13px/1.45 var(--text);color:var(--ink2)}
+  figcaption b{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin-right:9px}
+
+  /* ------------------------------ the paper's two frames ------------------------------ */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;
+    font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+  .phone{position:relative;width:390px;height:844px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .pbody{position:absolute;left:24px;right:24px;top:32px;bottom:76px;display:flex;flex-direction:column;min-height:0}
+  .pfolio{position:absolute;left:24px;right:24px;bottom:22px;display:flex;justify-content:space-between;
+    font:600 10px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+
+  /* -------------------------------- shared type -------------------------------- */
+  .kicker{font:600 11px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);margin:0 0 7px}
+  .desk{font:600 39px/1 var(--display);letter-spacing:-.01em;margin:0}
+  .sub{font:400 17px/1.35 var(--italic);margin:8px 0 0;color:var(--ink2);max-width:42em}
+  .head{border-bottom:2px solid var(--gold);padding-bottom:14px;flex:none}
+  .head--brick{border-bottom-color:var(--brick)}
+  .head--indigo{border-bottom-color:var(--indigo)}
+  .extent{font:400 12.5px/1.3 var(--text);color:var(--ink2);margin:10px 0 0}
+  .label{font:600 10.5px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin:0}
+  .meta{font:400 12.5px/1.4 var(--text);color:var(--ink2);margin:0}
+  .note-page{font:400 12px/1.4 var(--text);color:var(--ink3);margin:0}
+  .mark{font:600 14px/1 var(--display);font-variant-numeric:lining-nums}
+
+  /* --------------------------- one row grammar --------------------------- */
+  .rows{display:flex;flex-direction:column;min-height:0}
+  .row{display:grid;grid-template-columns:var(--pos) minmax(0,1fr) var(--mark);
+    column-gap:16px;align-items:start;border-bottom:1px solid var(--rule);padding:var(--py,13px) 0}
+  .row:first-child{border-top:1px solid var(--rule)}
+  .pos{font:600 15px/1 var(--display);color:var(--ink2);font-variant-numeric:lining-nums;text-align:right;padding-top:3px}
+  .facts{font:400 12.5px/1.35 var(--text);color:var(--ink2);margin:3px 0 0}
+  .mark{text-align:right;padding-top:2px}
+  
+  /* A · the date rail */
+  .listing{--pos:92px;--mark:78px;--py:8px}
+  .rail{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+  .rail .dow{font:600 9.5px/1 var(--display);letter-spacing:.13em;text-transform:uppercase;color:var(--brick)}
+  .rail .day{font:600 38px/.9 var(--display);font-variant-numeric:lining-nums;color:var(--ink)}
+  .rail .clock{font:600 12px/1 var(--display);font-variant-numeric:lining-nums;color:var(--ink2);margin-top:5px}
+  .rail .allday{font:600 11px/1 var(--display);color:var(--ink2);margin-top:4px;white-space:nowrap}
+  .t{font:600 19px/1.14 var(--display);margin:0}
+  .venue{font:400 12.5px/1.35 var(--text);color:var(--ink2);margin:4px 0 0}
+  .free{font:600 10px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--teal)}
+  .listing .mark{font:400 12.5px/1 var(--text);color:var(--ink2)}
+  .dayband{display:flex;align-items:baseline;gap:11px;margin:16px 0 2px}
+  .dayband b{font:600 12px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--brick)}
+  .dayband i{flex:1;height:1px;background:var(--rule);display:block}
+
+  /* B · the chart */
+  .chart{--pos:64px;--mark:82px;--py:7px}
+  .chart .pos{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:600 30px/.9 var(--display);color:var(--ink);padding-top:5px}
+  .chart .lead .pos{font-size:38px;color:var(--brick)}
+  .chart .movement{font:600 10.5px/1 var(--display);color:var(--ink3);white-space:nowrap;font-variant-numeric:lining-nums}
+  .chart .lead .t{font:600 23px/1.08 var(--display);margin-top:2px}
+  .chart .lead{grid-template-columns:var(--pos) minmax(0,1fr) 88px;--mark:88px;padding:9px 0 11px}
+  .cover{position:relative;width:40px;height:52px;overflow:hidden;outline:1px solid color-mix(in srgb,var(--ink) 30%,transparent);
+    background-image:radial-gradient(90% 80% at 20% 10%,var(--c3) 0,transparent 70%),linear-gradient(160deg,var(--c1),var(--c2) 60%,var(--c3))}
+  .cover::after{content:attr(data-glyph);position:absolute;inset:0;display:grid;place-items:center;font:600 13px/1 var(--light);color:rgba(255,255,255,.88)}
+  .chart .lead .cover{width:40px;height:52px}
+  .chart .lead .cover::after{font-size:13px}
+  .score{font:600 15px/1 var(--display);font-variant-numeric:lining-nums;color:var(--ink);text-align:right}
+  .score small{display:block;font:600 9px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-top:3px}
+  .chart .mark{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .chart .mark .no{font:400 12px/1 var(--text);color:var(--ink3)}
+
+  /* C · the airing grid */
+  .grid{--pos:72px;--mark:94px;--py:12px}
+  .grid .pos{font:600 16px/1 var(--display);color:var(--indigo);padding-top:4px;font-variant-numeric:lining-nums}
+  .grid .t{font:600 18px/1.12 var(--display)}
+  .grid .ep{font:600 11.5px/1 var(--display);letter-spacing:.04em;color:var(--ink2);margin-top:4px;font-variant-numeric:lining-nums}
+  .grid .mark{font:400 12px/1.3 var(--text);color:var(--ink2)}
+  .dayband--indigo b{color:var(--indigo)}
+  .thumb{width:76px;height:48px;position:relative;overflow:hidden;margin-left:auto;
+    background-image:linear-gradient(120deg,var(--c1),var(--c2) 58%,var(--c3));outline:1px solid var(--hair)}
+  .thumb::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    border-left:8px solid rgba(255,255,255,.88);border-top:5px solid transparent;border-bottom:5px solid transparent}
+
+  /* E · the offer strip */
+  .offer{--pos:120px;--mark:104px;--py:15px}
+  .offer .pos{font:600 11.5px/1.3 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--brick)}
+  .offer .t{font:600 18px/1.15 var(--display)}
+  .price{font:600 21px/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums;text-align:right}
+  .price .was{display:block;font:600 10px/1 var(--display);color:var(--ink3);margin-top:5px;white-space:nowrap}
+
+  /* F · the method */
+  .procedure{--pos:46px;--mark:92px;--py:10px}
+  .procedure .pos{font:600 27px/1 var(--display);color:var(--teal);font-variant-numeric:lining-nums}
+  .procedure .t{font:400 16px/1.32 var(--text);color:var(--ink)}
+  .procedure .mark{font:600 12px/1.2 var(--display);color:var(--ink2);font-variant-numeric:lining-nums}
+  .procedure .mark small{display:block;font:600 9px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin-top:4px}
+  /* The recipe card: stated yield, time and ingredients BEFORE the numbered method. */
+  .prep{display:grid;grid-template-columns:1fr 1fr;gap:7px 20px;border-top:2px solid var(--gold);
+    border-bottom:1px solid var(--rule);padding:9px 0;margin:0 0 6px}
+  .prep .label{margin:0 0 2px}
+  .prep-v{font:600 18px/1.05 var(--display);margin:0;font-variant-numeric:lining-nums}
+  .prep-ing{grid-column:1 / -1;display:flex;gap:22px;flex-wrap:wrap}
+  .prep-txt{font:400 12px/1.3 var(--text);color:var(--ink2);margin:0}
+  .prep-txt .label{margin:0 6px 0 0}
+  .method-head{margin:14px 0 0;padding-top:9px;border-top:2px solid var(--rule)}
+  .method-head h3{font:600 26px/1 var(--display);margin:0}
+  .method-head .meta{margin-top:4px}
+
+  /* the watch front: still the screening room */
+  .watchfront{--stock:#31423a;background:var(--stock)}
+  .watchfront .body{color:var(--chalk)}
+  .watchfront .kicker,.watchfront .extent,.watchfront .meta,.watchfront .note-page{color:#c9c3b3}
+  .watchfront .head{border-bottom-color:var(--gold)}
+  .still{position:relative;flex:none;height:340px;margin-top:20px;overflow:hidden;
+    background-image:radial-gradient(80% 130% at 20% 20%,#8c7664 0,transparent 55%),linear-gradient(105deg,#39483f,#6b5a4a 52%,#28352f)}
+  .still::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 2px,transparent 2px 4px)}
+  .play{position:absolute;left:50%;top:50%;width:62px;height:62px;transform:translate(-50%,-50%);border:2px solid rgba(239,233,219,.9);border-radius:50%;display:grid;place-items:center}
+  .play i{width:0;height:0;border-left:17px solid var(--chalk);border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px}
+  .badge{position:absolute;right:12px;bottom:10px;background:rgba(14,18,16,.86);color:var(--chalk);padding:6px 9px;font:600 12px/1 var(--display)}
+  .watchtitle{font:600 38px/1.02 var(--display);margin:16px 0 0;color:var(--chalk)}
+  .tilegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;margin-top:20px}
+  .tile{min-width:0}
+  .tile .thumb{width:100%;height:92px;margin:0}
+  .tile h4{font:600 15px/1.14 var(--display);margin:7px 0 0;color:var(--chalk)}
+  .tile .meta{font-size:11.5px;margin-top:3px}
+  .watchfoot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(239,233,219,.3)}
+  .watchfoot .row{border-bottom:1px solid rgba(239,233,219,.2);--pos:34px;--mark:94px;--py:9px}
+  .watchfoot .pos,.watchfoot .t{color:var(--chalk)}
+  .watchfoot .t{font-size:15px}
+  .watchfront .folio{color:#c9c3b3}
+
+  /* ------------------------------ the phone ------------------------------ */
+  .phead{border-bottom:2px solid var(--gold);padding-bottom:10px;flex:none}
+  .pdesk{font:600 28px/1 var(--display);margin:0}
+  .prow{display:grid;grid-template-columns:var(--pos) minmax(0,1fr) var(--mark);
+    column-gap:9px;align-items:start;border-bottom:1px solid var(--rule);padding:var(--py,10px) 0}
+  .prow:first-child{border-top:1px solid var(--rule)}
+  .phone .pos{font:600 12px/1.1 var(--display);color:var(--ink2);text-align:right;font-variant-numeric:lining-nums}
+  .phone .t{font:600 15px/1.14 var(--display);margin:0}
+  .phone .facts{font-size:11.5px;margin-top:3px}
+  .phone .mark{font:600 11px/1.2 var(--display);text-align:right;color:var(--ink2)}
+  .phone .rail .day{font-size:26px}
+  .phone .rail .clock{font-size:11px}
+  .pband{display:flex;align-items:baseline;gap:8px;margin:13px 0 0}
+  .pband b{font:600 10px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--brick)}
+  .pband i{flex:1;height:1px;background:var(--rule)}
+  .phone .pband--indigo b{color:var(--indigo)}
+  .phone .cover{width:40px;height:54px}
+  .phone .cover::after{font-size:13px}
+  .pchart .cover{display:none}
+  .pchart .prow:first-child .cover{display:block;width:34px;height:44px}
+  .phone .pchart .pos{font-size:22px}
+  .phone .pchart .score{font-size:13px}
+  .phone .pchart .score small{font-size:8px}
+  .phone .pgrid .pos{font-size:12px;color:var(--indigo)}
+  .phone .pgrid .ep{font-size:10px}
+  .pnote{font:400 11.5px/1.35 var(--text);color:var(--ink3);margin:12px 0 0}
+  .phone .offer{--pos:88px;--mark:52px}
+  .phone .offer .prow{padding:10px 0}
+  .phone .offer .pos{font-size:9px;letter-spacing:.02em;white-space:nowrap}
+  .phone .offer .t{font-size:14px}
+  .phone .price{font-size:16px}
+  .phone .procedure{--pos:28px;--mark:56px}
+  .phone .procedure .pos{font-size:19px}
+  .phone .procedure .t{font-size:12.5px;line-height:1.25}
+  .phone .procedure .mark{font-size:10px}
+  .phone .prep{gap:5px 10px;padding:7px 0;margin-bottom:4px}
+  .phone .prep-v{font-size:15px}
+  .phone .prep-txt{font-size:10.5px}
+  .phone .prep-ing{gap:10px}
+  .phone .method-head{margin-top:11px;padding-top:7px}
+  .phone .method-head h3{font-size:20px}
+  .phone .procedure .prow{padding:4px 0}
+
+  /* ------------------------------ anatomy + rules panels ------------------------------ */
+  .panel{background:#e7e1d2;border:1px solid var(--rule);padding:24px 28px;max-width:1660px;margin:0 auto 36px}
+  .panel h3{margin:0 0 14px;font:600 23px/1.1 var(--display)}
+  .panel p{margin:0 0 14px;max-width:1050px}
+  .anatomy{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:18px}
+  .slot{border-top:2px solid var(--gold);padding-top:10px}
+  .slot b{font:600 12px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--brick)}
+  .slot h4{margin:6px 0 4px;font:600 18px/1.1 var(--display)}
+  .slot p{margin:0;font-size:12.5px;line-height:1.4}
+  table{border-collapse:collapse;width:100%;max-width:1250px;font:400 13px/1.4 var(--text)}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+  th{font:600 11px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+  td b{font:600 13px/1.2 var(--display)}
+  .codes{font:400 12.5px/1.5 var(--text);color:var(--ink2);max-width:1250px}
+  .codes code{font:400 12px/1.4 var(--text);color:var(--brick)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <b>The Daily Tea</b>
+  <span>Forms catalogue · seven shapes, one grammar · draft ADR-0097 · all copy fictional · A4 794 × 1123, phone 390 × 844</span>
+</header>
+
+<section class="grp">
+  <h2>One grammar, seven shapes</h2>
+  <p class="note">A plugin states values; the editor picks a form from the fact shape. Every printed row has the same four slots. The bracketed words are slot names, not printed copy.</p>
+  <div class="panel">
+    <h3>The row</h3>
+    <p><b>[position]</b> says when, in what order or which step. <b>[title + facts]</b> says what it is and what the source stated. <b>[mark]</b> says how it moved, what it costs, what it yields or shows its still. Every shape fills those slots from its own closed facts; the row is the same.</p>
+    <div class="anatomy">
+      <div class="slot"><b>story</b><h4>Reading column</h4><p>Position is a page slot, not a source value. Byline and stated length sit with the title; the picture is the mark. Print precedent: the newspaper feature.</p></div>
+      <div class="slot"><b>programme</b><h4>Time cell</h4><p>Air hour on the left. Show and episode in the facts column. Total, still or stated length in the mark. Print precedent: the TV listings grid.</p></div>
+      <div class="slot"><b>listing</b><h4>Date rail</h4><p>A stated hour, <i>all day</i> or a blank rail under a day band. Venue in the facts column; a stated price, count or free claim in the mark. Print precedent: a city weekly's What's-on page.</p></div>
+      <div class="slot"><b>ranking</b><h4>Rank column</h4><p>Ordinal and our movement on the left. Source and stated score in the facts column. Cover art in the mark. Print precedent: a music weekly's chart.</p></div>
+      <div class="slot"><b>offer</b><h4>End-date strip</h4><p>The stated end on the left, or the fetch day when no end was stated. What is on the reader's list, and who sells it, in the facts column. The amount in the mark, with its currency sign.</p></div>
+      <div class="slot"><b>procedure</b><h4>Numbered method</h4><p>Head, then a stated ingredients panel, then numbered steps. A step mark holds a quantity only where the source paired it with that step. Each method has its own head. Print precedent: a recipe card.</p></div>
+      <div class="slot"><b>data</b><h4>Data line</h4><p>The metric name on the left. The stated value and its unit in the facts column. A stated comparison in the mark. Print precedent: a reference almanac.</p></div>
+      <div class="slot"><b>shared rule</b><h4>No invented facts</h4><p>A missing start prints no hour; a missing ordinal prints no arrow; a price with no end prints no price. The row can still print; the editor records why.</p></div>
+      <div class="slot"><b>one editor</b><h4>Curated, not scored</h4><p>Shape and space are editorial decisions with reasons. A source's own numbers stay where the source stated them; no shape is earned by a score.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="grp">
+  <h2>A4 · five shapes, one measure</h2>
+  <p class="note">Same paper, same measure, same rules. Each page states the desk that owns it and the extent the desk prints.</p>
+  <div class="shelf">
+    
+    <figure>
+      <div class="page" id="a4-listing">
+        <div class="body">
+          <div class="head head--brick">
+            <p class="kicker">Local · what's on</p>
+            <h2 class="desk">Thursday to Saturday</h2>
+            <p class="sub">Eleven events, with hours and places.</p>
+            <p class="extent">Local · 11 events · 19–21 November</p>
+          </div>
+          <div class="rows listing">
+            <div class="dayband"><b>Thursday 19 November</b><i></i></div>
+            <div class="row">
+              <div class="pos"><span class="clock">19:30</span></div>
+              <div><p class="t">Lanterns on the old bridge</p><p class="venue">Riverside Hall · Northgate</p></div>
+              <div class="mark"><span class="free">free</span></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">21:00</span></div>
+              <div><p class="t">The night market, last week of season</p><p class="venue">Market Yard · Northgate</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">22:15</span></div>
+              <div><p class="t">Late showing: The Glass Orchard</p><p class="venue">Kino Orchard · Screen 2</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="dayband"><b>Friday 20 November</b><i></i></div>
+            <div class="row">
+              <div class="pos"><span class="clock">12:30</span></div>
+              <div><p class="t">Soup at the old library</p><p class="venue">St Anne's Hall · Old Quay</p></div>
+              <div class="mark"><span class="free">free</span></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">18:00</span></div>
+              <div><p class="t">Winter choir, open rehearsal</p><p class="venue">St Anne's Hall · Old Quay</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">20:00</span></div>
+              <div><p class="t">Six short plays about the rain</p><p class="venue">The Annexe · Northgate</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">21:30</span></div>
+              <div><p class="t">Trio at the closed cinema</p><p class="venue">Kino Orchard · Foyer</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="dayband"><b>Saturday 21 November</b><i></i></div>
+            <div class="row">
+              <div class="pos"><span class="allday">all day</span></div>
+              <div><p class="t">Riverside repair café</p><p class="venue">Library annexe · Old Quay</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">11:00</span></div>
+              <div><p class="t">Open studio at the print room</p><p class="venue">Old Quay Annexe · Northgate</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">16:00</span></div>
+              <div><p class="t">The long table, community supper</p><p class="venue">Market Yard · Northgate</p></div>
+              <div class="mark"></div>
+            </div>
+            <div class="row">
+              <div class="pos"><span class="clock">19:30</span></div>
+              <div><p class="t">Winter songs at the long table</p><p class="venue">Market Yard · Northgate</p></div>
+              <div class="mark"></div>
+            </div>
+          </div>
+          <p class="note-page" style="margin-top:auto;padding-top:14px">All times Europe/Berlin.</p>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>6</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Listing · Local</b>The head names the three days the rows cover. The rail prints a stated hour, or <i>all day</i> only where the source said so; the page ends on its eleven stated rows, not on filler.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="page" id="a4-chart">
+        <div class="body">
+          <div class="head head--brick">
+            <p class="kicker">Watching · chart</p>
+            <h2 class="desk">The moving eight</h2>
+            <p class="sub">Titles in the order the source returned them, against yesterday's paper.</p>
+            <p class="extent">Watching · 8 of 25 titles · source order</p>
+          </div>
+          <div class="rows chart">
+            <div class="row lead">
+              <div class="pos">01<div class="movement">new</div></div>
+              <div><p class="t">Small Hours</p><p class="facts">Ash Grove</p></div>
+              <div class="mark"><div class="cover" data-glyph="SH" style="--c1:#6a4a3c;--c2:#c08a57;--c3:#e2c08b"></div><div class="score">86 <small>score</small></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">02<div class="movement">▲ 2</div></div>
+              <div><p class="t">The Glass Orchard</p><p class="facts">Paper Kite</p></div>
+              <div class="mark"><div class="cover" data-glyph="GO" style="--c1:#2f4b47;--c2:#76a393;--c3:#c8d9b4"></div><div class="score">81 <small>score</small></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">03<div class="movement">▼ 1</div></div>
+              <div><p class="t">Signal Fires</p><p class="facts">Northlight</p></div>
+              <div class="mark"><div class="cover" data-glyph="SF" style="--c1:#5d3030;--c2:#af6346;--c3:#e4ac72"></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">04<div class="movement">—</div></div>
+              <div><p class="t">A Boat Made of Paper</p><p class="facts">Harbour Editions</p></div>
+              <div class="mark"><div class="cover" data-glyph="BP" style="--c1:#30475d;--c2:#6e91a8;--c3:#cfdde0"></div><div class="score">74 <small>score</small></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">05<div class="movement">▲ 4</div></div>
+              <div><p class="t">The Hours Between</p><p class="facts">Field Recordings</p></div>
+              <div class="mark"><div class="cover" data-glyph="HB" style="--c1:#453b59;--c2:#8c7aa4;--c3:#d4c6d9"></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">06<div class="movement">new</div></div>
+              <div><p class="t">Nine Rooms, One Window</p><p class="facts">Ash Grove</p></div>
+              <div class="mark"><div class="cover" data-glyph="NW" style="--c1:#3d4a37;--c2:#8c9a6b;--c3:#d8d7ae"></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">07<div class="movement">▼ 2</div></div>
+              <div><p class="t">After the Storm Chorus</p><p class="facts">Paper Kite</p></div>
+              <div class="mark"><div class="cover" data-glyph="AS" style="--c1:#583f3a;--c2:#a97a6b;--c3:#e0c1aa"></div></div>
+            </div>
+            <div class="row">
+              <div class="pos">08<div class="movement">—</div></div>
+              <div><p class="t">Winter, In Three Parts</p><p class="facts">Northlight</p></div>
+              <div class="mark"><div class="cover" data-glyph="WP" style="--c1:#35434f;--c2:#78909d;--c3:#c9d6d8"></div></div>
+            </div>
+          </div>
+          <p class="note-page" style="margin-top:auto;padding-top:12px">Movement is against yesterday's edition.</p>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>7</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Ranking · Watching</b>Rank is a stated order, not a score sorted by the engine. A first appearance reads “new”, never an arrow from zero. Five rows have no score and look complete: an absent fact is not an empty box.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="page" id="a4-grid">
+        <div class="body">
+          <div class="head head--indigo">
+            <p class="kicker">Watching · listing</p>
+            <h2 class="desk">On this week</h2>
+            <p class="sub">Episodes of the shows on the reader's list, in the order they air.</p>
+            <p class="extent">Watching · 9 episodes · times in Europe/Berlin</p>
+          </div>
+          <div class="rows grid">
+            <div class="dayband dayband--indigo"><b>Thursday 19 November</b><i></i></div>
+            <div class="row">
+              <div class="pos">20:00</div>
+              <div><p class="t">Field Notes</p><p class="ep">Episode 7 of 12 · Northlight</p></div>
+              <div class="mark"><div class="thumb" style="--c1:#3a4a43;--c2:#7c8f72;--c3:#b6b393"></div><div class="meta" style="text-align:right;margin-top:4px">24 min</div></div>
+            </div>
+            <div class="row">
+              <div class="pos">21:30</div>
+              <div><p class="t">The Glass Orchard</p><p class="ep">Episode 3 · Paper Kite</p></div>
+              <div class="mark" style="text-align:right">total unstated</div>
+            </div>
+            <div class="dayband dayband--indigo"><b>Friday 20 November</b><i></i></div>
+            <div class="row">
+              <div class="pos">18:00</div>
+              <div><p class="t">Small Hours</p><p class="ep">Episode 9 of 24 · Ash Grove</p></div>
+              <div class="mark" style="text-align:right">you seen to ep 8</div>
+            </div>
+            <div class="row">
+              <div class="pos">19:15</div>
+              <div><p class="t">Signal Fires</p><p class="ep">Episode 2 of 10 · Northlight</p></div>
+              <div class="mark"><div class="thumb" style="--c1:#5d3030;--c2:#af6346;--c3:#e4ac72"></div><div class="meta" style="text-align:right;margin-top:4px">22 min</div></div>
+            </div>
+            <div class="row">
+              <div class="pos">22:00</div>
+              <div><p class="t">Nine Rooms, One Window</p><p class="ep">Episode 4 of 8 · Field Recordings</p></div>
+              <div class="mark" style="text-align:right">19 min</div>
+            </div>
+            <div class="dayband dayband--indigo"><b>Saturday 21 November</b><i></i></div>
+            <div class="row">
+              <div class="pos">10:00</div>
+              <div><p class="t">A Boat Made of Paper</p><p class="ep">Episode 11 of 16 · Harbour Editions</p></div>
+              <div class="mark" style="text-align:right">12 min</div>
+            </div>
+            <div class="row">
+              <div class="pos">17:45</div>
+              <div><p class="t">Winter, In Three Parts</p><p class="ep">Episode 1 of 6 · Northlight</p></div>
+              <div class="mark" style="text-align:right">28 min</div>
+            </div>
+            <div class="dayband dayband--indigo"><b>Sunday 22 November</b><i></i></div>
+            <div class="row">
+              <div class="pos">12:00</div>
+              <div><p class="t">Morning tape: the old quay</p><p class="ep">Episode 5 of 9 · Harbour Editions</p></div>
+              <div class="mark" style="text-align:right">14 min</div>
+            </div>
+            <div class="row">
+              <div class="pos">18:30</div>
+              <div><p class="t">After the Storm Chorus</p><p class="ep">Episode 6 of 12 · Paper Kite</p></div>
+              <div class="mark" style="text-align:right">26 min</div>
+            </div>
+          </div>
+          <p class="note-page" style="margin-top:auto;padding-top:14px">All times Europe/Berlin.</p>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>8</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Programme · Watching</b>Air time is the spine. The row keeps the reader's progress and the stated total, but the eye sees the week at a glance. This is a listing, not an article queue.</figcaption>
+    </figure>
+
+    
+    <figure>
+      <div class="page" id="a4-offer">
+        <div class="body">
+          <div class="head head--brick">
+            <p class="kicker">Offers · on your list</p>
+            <h2 class="desk">Before they end</h2>
+            <p class="sub">Prices on things already on the reader's list, checked Saturday 21 November.</p>
+            <p class="extent">Offers · 11 prices · checked 21 November</p>
+          </div>
+          <div class="rows offer">
+            <div class="row"><div class="pos">ends Sat 21</div><div><p class="t">Linen tea towels, set of two</p><p class="venue">Harbour Home · free collection</p></div><div class="mark"><div class="price">€24</div></div></div>
+            <div class="row"><div class="pos">ends Sun 22</div><div><p class="t">Field notebook, A5</p><p class="venue">Northlight Shop</p></div><div class="mark"><div class="price">€9</div></div></div>
+            <div class="row"><div class="pos">ends Sun 22</div><div><p class="t">Cotton tea cosy</p><p class="venue">Harbour Home</p></div><div class="mark"><div class="price">€11</div></div></div>
+            <div class="row"><div class="pos">ends Mon 23</div><div><p class="t">Spice grinder, brass</p><p class="venue">Old Quay Exchange</p></div><div class="mark"><div class="price">€18</div></div></div>
+            <div class="row"><div class="pos">ends Tue 24</div><div><p class="t">Linen apron, indigo</p><p class="venue">Northlight Shop</p></div><div class="mark"><div class="price">€21</div></div></div>
+            <div class="row"><div class="pos">ends Wed 25</div><div><p class="t">Wool blanket, single</p><p class="venue">Harbour Home</p></div><div class="mark"><div class="price">€55<span class="was">was €70</span></div></div></div>
+            <div class="row"><div class="pos">ends Thu 26</div><div><p class="t">Cotton apron</p><p class="venue">Harbour Home</p></div><div class="mark"><div class="price">€16</div></div></div>
+            <div class="row"><div class="pos">ends Thu 26</div><div><p class="t">Enamel mug, cream</p><p class="venue">Old Quay Exchange</p></div><div class="mark"><div class="price">€6</div></div></div>
+            <div class="row"><div class="pos">ends Fri 27</div><div><p class="t">Weekend rail card</p><p class="venue">Northgate Station</p></div><div class="mark"><div class="price">€12</div></div></div>
+            <div class="row"><div class="pos">ends Sat 28</div><div><p class="t">Tea strainer, fine mesh</p><p class="venue">Harbour Home</p></div><div class="mark"><div class="price">€7</div></div></div>
+            <div class="row"><div class="pos">price on Sat 21</div><div><p class="t">Rain lamp, second-hand</p><p class="venue">Old Quay Exchange</p></div><div class="mark"><div class="price">€38</div></div></div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>10</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Offer · Offers</b>Every row carries a stated price; the currency sign labels it. Ten rows name an end. The eleventh prints <i>price on Sat 21</i>, the day we fetched it, and invents no end; the saving appears only where a base price was stated.</figcaption>
+    </figure>
+
+    
+    <figure>
+      <div class="page" id="a4-procedure">
+        <div class="body">
+          <div class="head head--brick">
+            <p class="kicker">Home · recipe</p>
+            <h2 class="desk">Sunday bread</h2>
+            <p class="sub">A slow, forgiving loaf for a quiet Sunday.</p>
+            <p class="extent">Home · makes 1 loaf · 1 h 20 min total</p>
+          </div>
+          <div class="prep">
+            <div><p class="label">Makes</p><p class="prep-v">1 loaf</p></div>
+            <div><p class="label">Total time</p><p class="prep-v">1 h 20 min</p></div>
+            <div class="prep-ing">
+              <p class="prep-txt"><span class="label">Ingredients</span>500 g flour · 300 ml water · 25 g butter · 7 g yeast</p>
+              <p class="prep-txt"><span class="label">Tools</span>Mixing bowl · baking tin</p>
+            </div>
+          </div>
+          <div class="rows procedure">
+            <div class="row"><div class="pos">1</div><div><p class="t">Warm the water and stir in the yeast; leave it until it foams.</p></div><div class="mark">300 ml<small>water</small></div></div>
+            <div class="row"><div class="pos">2</div><div><p class="t">Rub the butter into the flour, then add the yeast water.</p></div><div class="mark">500 g<small>flour</small></div></div>
+            <div class="row"><div class="pos">3</div><div><p class="t">Knead on the floured table until the dough springs back.</p></div><div class="mark">10 min</div></div>
+            <div class="row"><div class="pos">4</div><div><p class="t">Cover and leave in the warm corner until doubled.</p></div><div class="mark">45 min</div></div>
+            <div class="row"><div class="pos">5</div><div><p class="t">Shape into a round and score the top with a sharp knife.</p></div><div class="mark"></div></div>
+            <div class="row"><div class="pos">6</div><div><p class="t">Bake in the hot oven until the crust sounds hollow.</p></div><div class="mark">220 °C</div></div>
+          </div>
+          <div class="method-head">
+            <p class="kicker">Home · how-to</p>
+            <h3>A dripping tap</h3>
+            <p class="meta">Five steps with a spanner and a spare washer.</p>
+          </div>
+          <div class="prep">
+            <div class="prep-ing">
+              <p class="prep-txt"><span class="label">Tools</span>Adjustable spanner · one replacement washer</p>
+            </div>
+          </div>
+          <div class="rows procedure">
+            <div class="row"><div class="pos">1</div><div><p class="t">Turn off the water under the sink and open the tap.</p></div><div class="mark"></div></div>
+            <div class="row"><div class="pos">2</div><div><p class="t">Lift the handle and slacken the nut with a spanner.</p></div><div class="mark">10 mm</div></div>
+            <div class="row"><div class="pos">3</div><div><p class="t">Take out the washer and press in the new one.</p></div><div class="mark">1 washer</div></div>
+            <div class="row"><div class="pos">4</div><div><p class="t">Refit the nut and handle, then turn the water back on.</p></div><div class="mark"></div></div>
+            <div class="row"><div class="pos">5</div><div><p class="t">Check the joint with a dry cloth for a quarter of an hour.</p></div><div class="mark">15 min</div></div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>11</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Procedure · Home</b>A recipe card for the bread, a short how-to for the tap: each has its own head and its own stated panel before the steps. A quantity sits in the step margin only where the source paired it with that step.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="grp">
+  <h2>The watch front stays a screening room</h2>
+  <p class="note">The grid's tile parameterisation is the one the owner already chose: one hero still, a 2 × 3 grid, then a compact chronology. Only the row's facts column changes.</p>
+  <div class="shelf" style="justify-content:center">
+    <figure>
+      <div class="page watchfront" id="a4-watchfront">
+        <div class="body">
+          <div class="head">
+            <p class="kicker">Watching · front</p>
+            <h2 class="desk" style="color:var(--chalk)">The screening room</h2>
+            <p class="extent">Watching · 9 to watch · lengths as stated by the sources</p>
+          </div>
+          <div class="still"><div class="play"><i></i></div><div class="badge">9 min</div></div>
+          <h3 class="watchtitle">Why the old bridge lights up at night</h3>
+          <div class="mark meta" style="color:#c9c3b3;font:400 12.5px/1.4 var(--text);margin-top:5px">Riverside Channel · 9 min to watch</div>
+          <div class="tilegrid">
+            <div class="tile"><div class="thumb" style="--c1:#31423a;--c2:#71806a;--c3:#b2a88d"></div><h4>Ep 7 · Field Notes</h4><p class="meta">24 min</p></div>
+            <div class="tile"><div class="thumb" style="--c1:#5d3030;--c2:#af6346;--c3:#e4ac72"></div><h4>Ep 2 · Signal Fires</h4><p class="meta">22 min</p></div>
+            <div class="tile"><div class="thumb" style="--c1:#2f4b47;--c2:#76a393;--c3:#c8d9b4"></div><h4>Ep 3 · The Glass Orchard</h4><p class="meta">21 min</p></div>
+            <div class="tile"><div class="thumb" style="--c1:#30475d;--c2:#6e91a8;--c3:#cfdde0"></div><h4>The long table</h4><p class="meta">8 min</p></div>
+            <div class="tile"><div class="thumb" style="--c1:#453b59;--c2:#8c7aa4;--c3:#d4c6d9"></div><h4>Ep 9 · Small Hours</h4><p class="meta">24 min</p></div>
+            <div class="tile"><div class="thumb" style="--c1:#583f3a;--c2:#a97a6b;--c3:#e0c1aa"></div><h4>Winter choir, rehearsal</h4><p class="meta">5 min</p></div>
+          </div>
+          <div class="watchfoot">
+            <p class="kicker" style="color:#c9c3b3">Coming up on the list</p>
+            <div class="rows">
+              <div class="row"><div class="pos">20:00</div><div><p class="t">Field Notes · Ep 8 of 12</p></div><div class="mark">Thu · 24 min</div></div>
+              <div class="row"><div class="pos">18:00</div><div><p class="t">Small Hours · Ep 10 of 24</p></div><div class="mark">Fri · 24 min</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="folio"><span>The Daily Tea</span><span>9</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Programme · the existing grammar kept</b>The hero still and the tile grid are a form of the same row: position = time or episode, facts = show, mark = still or length. Flattening this page into a text list would lose the reason the paper has a Watching desk.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="grp">
+  <h2>Phone · the same shapes, one column</h2>
+  <p class="note">390 × 844. The date rail narrows to 52 px, the rank stays a rank, and the grid becomes a chronology under day heads. No cards, no horizontal scroll.</p>
+  <div class="shelf">
+    
+    <figure>
+      <div class="phone" id="phone-listing">
+        <div class="pbody">
+          <div class="phead"><p class="kicker">Local · what's on</p><h2 class="pdesk">What's on</h2><p class="meta" style="margin-top:6px">11 events · 19–21 November · Europe/Berlin</p></div>
+          <div class="rows" style="--pos:52px;--mark:36px;--py:6px">
+            <div class="pband"><b>Thursday 19</b><i></i></div>
+            <div class="prow"><div class="pos"><span class="clock">19:30</span></div><div><p class="t">Lanterns on the old bridge</p><p class="facts">Riverside Hall</p></div><div class="mark"><span class="free">free</span></div></div>
+            <div class="prow"><div class="pos"><span class="clock">21:00</span></div><div><p class="t">The night market, last week</p><p class="facts">Market Yard</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">22:15</span></div><div><p class="t">Late showing: The Glass Orchard</p><p class="facts">Kino Orchard</p></div><div class="mark"></div></div>
+            <div class="pband"><b>Friday 20</b><i></i></div>
+            <div class="prow"><div class="pos"><span class="clock">12:30</span></div><div><p class="t">Soup at the old library</p><p class="facts">St Anne's Hall</p></div><div class="mark"><span class="free">free</span></div></div>
+            <div class="prow"><div class="pos"><span class="clock">18:00</span></div><div><p class="t">Winter choir, open rehearsal</p><p class="facts">St Anne's Hall</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">20:00</span></div><div><p class="t">Six short plays about the rain</p><p class="facts">The Annexe</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">21:30</span></div><div><p class="t">Trio at the closed cinema</p><p class="facts">Kino Orchard</p></div><div class="mark"></div></div>
+            <div class="pband"><b>Saturday 21</b><i></i></div>
+            <div class="prow"><div class="pos"><span class="allday">all day</span></div><div><p class="t">Riverside repair café</p><p class="facts">Library annexe</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">11:00</span></div><div><p class="t">Open studio, print room</p><p class="facts">Old Quay Annexe</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">16:00</span></div><div><p class="t">The long table, supper</p><p class="facts">Market Yard</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos"><span class="clock">19:30</span></div><div><p class="t">Winter songs at the long table</p><p class="facts">Market Yard</p></div><div class="mark"></div></div>
+          </div>
+          <p class="pnote" style="margin-top:auto">All times Europe/Berlin.</p>
+        </div>
+        <div class="pfolio"><span>The Daily Tea</span><span>6 of 18</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Listing · phone</b>Three day bands, a narrow hour rail and eleven stated events. <i>All day</i> is a source value; a row with no stated hour would not be a Listing row.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone" id="phone-chart">
+        <div class="pbody">
+          <div class="phead"><p class="kicker">Watching · chart</p><h2 class="pdesk">The moving eight</h2><p class="meta" style="margin-top:6px">8 titles · source order</p></div>
+          <div class="rows pchart" style="--pos:34px;--mark:52px">
+            <div class="prow" style="padding:14px 0"><div class="pos" style="font-size:28px;color:var(--brick)">01</div><div><p class="t">Small Hours</p><p class="facts">Ash Grove · new</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="SH" style="--c1:#6a4a3c;--c2:#c08a57;--c3:#e2c08b"></div><div class="score">86 <small>score</small></div></div></div>
+            <div class="prow"><div class="pos">02</div><div><p class="t">The Glass Orchard</p><p class="facts">Paper Kite · ▲ 2</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="GO" style="--c1:#2f4b47;--c2:#76a393;--c3:#c8d9b4"></div><div class="score">81 <small>score</small></div></div></div>
+            <div class="prow"><div class="pos">03</div><div><p class="t">Signal Fires</p><p class="facts">Northlight · ▼ 1</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="SF" style="--c1:#5d3030;--c2:#af6346;--c3:#e4ac72"></div></div></div>
+            <div class="prow"><div class="pos">04</div><div><p class="t">A Boat Made of Paper</p><p class="facts">Harbour Editions · —</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="BP" style="--c1:#30475d;--c2:#6e91a8;--c3:#cfdde0"></div><div class="score">74 <small>score</small></div></div></div>
+            <div class="prow"><div class="pos">05</div><div><p class="t">The Hours Between</p><p class="facts">Field Recordings · ▲ 4</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="HB" style="--c1:#453b59;--c2:#8c7aa4;--c3:#d4c6d9"></div></div></div>
+            <div class="prow"><div class="pos">06</div><div><p class="t">Nine Rooms, One Window</p><p class="facts">Ash Grove · new</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="NW" style="--c1:#3d4a37;--c2:#8c9a6b;--c3:#d8d7ae"></div></div></div>
+            <div class="prow"><div class="pos">07</div><div><p class="t">After the Storm Chorus</p><p class="facts">Paper Kite · ▼ 2</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="AS" style="--c1:#583f3a;--c2:#a97a6b;--c3:#e0c1aa"></div></div></div>
+            <div class="prow"><div class="pos">08</div><div><p class="t">Winter, In Three Parts</p><p class="facts">Northlight · —</p></div><div class="mark" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><div class="cover" data-glyph="WP" style="--c1:#35434f;--c2:#78909d;--c3:#c9d6d8"></div></div></div>
+          </div>
+          <p class="pnote" style="margin-top:auto">Movement is against yesterday's edition.</p>
+        </div>
+        <div class="pfolio"><span>The Daily Tea</span><span>7 of 18</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Ranking · phone</b>Rank and movement stay beside the title; cover art survives on the lead row and yields its room to the rank below. A chart still reads as a chart at 390 px.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone" id="phone-grid">
+        <div class="pbody">
+          <div class="phead"><p class="kicker">Watching · listing</p><h2 class="pdesk">On this week</h2><p class="meta" style="margin-top:6px">9 episodes · Europe/Berlin</p></div>
+          <div class="rows pgrid" style="--pos:52px;--mark:44px">
+            <div class="pband pband--indigo"><b>Thursday 19</b><i></i></div>
+            <div class="prow"><div class="pos">20:00</div><div><p class="t">Field Notes</p><p class="facts">Episode 7 of 12 · Northlight</p></div><div class="mark">24 min</div></div>
+            <div class="prow"><div class="pos">21:30</div><div><p class="t">The Glass Orchard</p><p class="facts">Episode 3 · Paper Kite</p></div><div class="mark"></div></div>
+            <div class="pband pband--indigo"><b>Friday 20</b><i></i></div>
+            <div class="prow"><div class="pos">18:00</div><div><p class="t">Small Hours</p><p class="facts">Episode 9 of 24 · Ash Grove</p></div><div class="mark">seen to ep 8</div></div>
+            <div class="prow"><div class="pos">19:15</div><div><p class="t">Signal Fires</p><p class="facts">Episode 2 of 10 · Northlight</p></div><div class="mark">22 min</div></div>
+            <div class="prow"><div class="pos">22:00</div><div><p class="t">Nine Rooms, One Window</p><p class="facts">Episode 4 of 8 · Field Recordings</p></div><div class="mark">19 min</div></div>
+            <div class="pband pband--indigo"><b>Saturday 21</b><i></i></div>
+            <div class="prow"><div class="pos">10:00</div><div><p class="t">A Boat Made of Paper</p><p class="facts">Episode 11 of 16 · Harbour</p></div><div class="mark">12 min</div></div>
+            <div class="prow"><div class="pos">17:45</div><div><p class="t">Winter, In Three Parts</p><p class="facts">Episode 1 of 6 · Northlight</p></div><div class="mark">28 min</div></div>
+            <div class="pband pband--indigo"><b>Sunday 22</b><i></i></div>
+            <div class="prow"><div class="pos">12:00</div><div><p class="t">Morning tape: the old quay</p><p class="facts">Episode 5 of 9 · Harbour</p></div><div class="mark">14 min</div></div>
+            <div class="prow"><div class="pos">18:30</div><div><p class="t">After the Storm Chorus</p><p class="facts">Episode 6 of 12 · Paper Kite</p></div><div class="mark">26 min</div></div>
+          </div>
+          <p class="pnote" style="margin-top:auto">All times Europe/Berlin.</p>
+        </div>
+        <div class="pfolio"><span>The Daily Tea</span><span>8 of 18</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Programme · phone</b>Day bands and air hours survive the narrow frame. The total appears only where the source stated one.</figcaption>
+    </figure>
+
+    
+    <figure>
+      <div class="phone" id="phone-offer">
+        <div class="pbody">
+          <div class="phead"><p class="kicker">Offers · on your list</p><h2 class="pdesk">Before they end</h2><p class="meta" style="margin-top:6px">11 prices · checked 21 November</p></div>
+          <div class="rows offer">
+            <div class="prow"><div class="pos">ends Sat 21</div><div><p class="t">Linen tea towels</p><p class="facts">Harbour Home</p></div><div class="mark"><div class="price">€24</div></div></div>
+            <div class="prow"><div class="pos">ends Sun 22</div><div><p class="t">Field notebook, A5</p><p class="facts">Northlight Shop</p></div><div class="mark"><div class="price">€9</div></div></div>
+            <div class="prow"><div class="pos">ends Sun 22</div><div><p class="t">Cotton tea cosy</p><p class="facts">Harbour Home</p></div><div class="mark"><div class="price">€11</div></div></div>
+            <div class="prow"><div class="pos">ends Mon 23</div><div><p class="t">Spice grinder, brass</p><p class="facts">Old Quay Exchange</p></div><div class="mark"><div class="price">€18</div></div></div>
+            <div class="prow"><div class="pos">ends Tue 24</div><div><p class="t">Linen apron, indigo</p><p class="facts">Northlight Shop</p></div><div class="mark"><div class="price">€21</div></div></div>
+            <div class="prow"><div class="pos">ends Wed 25</div><div><p class="t">Wool blanket, single</p><p class="facts">Harbour Home</p></div><div class="mark"><div class="price">€55<span class="was">was €70</span></div></div></div>
+            <div class="prow"><div class="pos">ends Thu 26</div><div><p class="t">Cotton apron</p><p class="facts">Harbour Home</p></div><div class="mark"><div class="price">€16</div></div></div>
+            <div class="prow"><div class="pos">ends Thu 26</div><div><p class="t">Enamel mug, cream</p><p class="facts">Old Quay Exchange</p></div><div class="mark"><div class="price">€6</div></div></div>
+            <div class="prow"><div class="pos">ends Fri 27</div><div><p class="t">Weekend rail card</p><p class="facts">Northgate Station</p></div><div class="mark"><div class="price">€12</div></div></div>
+            <div class="prow"><div class="pos">ends Sat 28</div><div><p class="t">Tea strainer, fine mesh</p><p class="facts">Harbour Home</p></div><div class="mark"><div class="price">€7</div></div></div>
+            <div class="prow"><div class="pos">price on Sat 21</div><div><p class="t">Rain lamp, second-hand</p><p class="facts">Old Quay Exchange</p></div><div class="mark"><div class="price">€38</div></div></div>
+          </div>
+        </div>
+        <div class="pfolio"><span>The Daily Tea</span><span>10 of 18</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Offer · phone</b>Eleven priced rows, one fetch-day qualifier and no price labels. A price with no stated end says so by its date, not by an apology.</figcaption>
+    </figure>
+
+    
+    <figure>
+      <div class="phone" id="phone-procedure">
+        <div class="pbody">
+          <div class="phead"><p class="kicker">Home · recipe</p><h2 class="pdesk">Sunday bread</h2><p class="meta" style="margin-top:6px">Makes 1 loaf · 1 h 20 min total</p></div>
+          <div class="prep">
+            <div><p class="label">Makes</p><p class="prep-v">1 loaf</p></div>
+            <div><p class="label">Total time</p><p class="prep-v">1 h 20 min</p></div>
+            <div class="prep-ing">
+              <p class="prep-txt"><span class="label">Ingredients</span>500 g flour · 300 ml water · 25 g butter · 7 g yeast</p>
+              <p class="prep-txt"><span class="label">Tools</span>Mixing bowl · baking tin</p>
+            </div>
+          </div>
+          <div class="rows procedure">
+            <div class="prow"><div class="pos">1</div><div><p class="t">Warm the water and stir in the yeast; leave it until it foams.</p></div><div class="mark">300 ml</div></div>
+            <div class="prow"><div class="pos">2</div><div><p class="t">Rub the butter into the flour, then add the yeast water.</p></div><div class="mark">500 g</div></div>
+            <div class="prow"><div class="pos">3</div><div><p class="t">Knead until the dough springs back.</p></div><div class="mark">10 min</div></div>
+            <div class="prow"><div class="pos">4</div><div><p class="t">Cover and leave in the warm corner until doubled.</p></div><div class="mark">45 min</div></div>
+            <div class="prow"><div class="pos">5</div><div><p class="t">Shape into a round and score the top.</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos">6</div><div><p class="t">Bake until the crust sounds hollow.</p></div><div class="mark">220 °C</div></div>
+          </div>
+          <div class="method-head">
+            <p class="kicker">Home · how-to</p>
+            <h3>A dripping tap</h3>
+            <p class="meta">Five steps with a spanner and a spare washer.</p>
+          </div>
+          <div class="prep">
+            <div class="prep-ing"><p class="prep-txt"><span class="label">Tools</span>Adjustable spanner · one replacement washer</p></div>
+          </div>
+          <div class="rows procedure">
+            <div class="prow"><div class="pos">1</div><div><p class="t">Turn off the water under the sink and open the tap.</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos">2</div><div><p class="t">Lift the handle and slacken the nut with a spanner.</p></div><div class="mark">10 mm</div></div>
+            <div class="prow"><div class="pos">3</div><div><p class="t">Take out the washer and press in the new one.</p></div><div class="mark">1 washer</div></div>
+            <div class="prow"><div class="pos">4</div><div><p class="t">Refit the nut and handle, then turn the water back on.</p></div><div class="mark"></div></div>
+            <div class="prow"><div class="pos">5</div><div><p class="t">Check the joint with a dry cloth for a quarter of an hour.</p></div><div class="mark">15 min</div></div>
+          </div>
+        </div>
+        <div class="pfolio"><span>The Daily Tea</span><span>11 of 18</span><span>Weekend</span></div>
+      </div>
+      <figcaption><b>Procedure · phone</b>Two pieces, each with its own head and panel. Step numbers restart; quantities stay beside the step they belong to and an absent one leaves no stub.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="grp">
+  <h2>Where the forms sit, what they cost</h2>
+  <div class="panel">
+    <h3>Shape, desk and room</h3>
+    <table>
+      <thead><tr><th>form</th><th>desk</th><th>facts needed to use it</th><th>A4 / phone row</th><th>front or cover</th></tr></thead>
+      <tbody>
+        <tr><td><b>story</b></td><td>News,Features</td><td>title, maker, body or summary; stated length optional</td><td>article column</td><td>may lead by winning the lead contest</td></tr>
+        <tr><td><b>programme</b></td><td>Watching</td><td>series id + episode; air instant and zone optional</td><td>tile grid; 58 px / 70 px per chronology row</td><td>watch front is its own grammar; cover only by winning the same contest</td></tr>
+        <tr><td><b>listing</b></td><td>Local (agenda)</td><td>title, venue; start instant + zone for the hour; a row with no start still prints</td><td>76 px / 92 px</td><td>may open a Local front with ≥6 same-form rows; cover only by winning the lead contest</td></tr>
+        <tr><td><b>ranking</b></td><td>Watching or a sourced desk</td><td>ordinal 1..N from fetch order; score only if stated</td><td>54 px / 68 px (lead row 78 px)</td><td>cover only if rank 1 and the lead contest picks it</td></tr>
+        <tr><td><b>offer</b></td><td>Offers</td><td>stated price with currency; vendor; fetch day; end + zone when stated</td><td>72 px / 82 px</td><td>never leads; no front by being an offer</td></tr>
+        <tr><td><b>procedure</b></td><td>Home</td><td>one head per method; ordered steps; stated panel first</td><td>62 px / 74 px per step</td><td>front only by winning the same contest with a stated duration</td></tr>
+        <tr><td><b>data</b></td><td>Data</td><td>metric name, typed value, unit, as_of instant</td><td>40 px / 50 px</td><td>never leads</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:18px">Non-story shapes spend <b>room, not sitting minutes</b> (ADR-0088 a10 §6d). Offer and Data never lead. A desk prints the rows its room allows and sends the rest to More as a keyed count. A form never gets a front because it is a form: it must earn the lead with its facts.</p>
+    <h3 style="margin-top:22px">Reasons and refusals</h3>
+    <p class="codes"><code>shape.story</code> · <code>shape.programme</code> · <code>shape.listing</code> ·
+      <code>shape.ranking</code> · <code>shape.offer</code> · <code>shape.procedure</code> ·
+      <code>shape.data</code> name the editor's choice. <code>shape.fallback</code> explains an unknown declaration; <code>shape.listing.missing_when</code> and
+      <code>shape.offer.no_price</code> explain a demotion;
+      <code>shape.offer.missing_end</code>, <code>shape.listing.missing_start</code> and
+      <code>shape.ranking.no_yesterday</code> explain an absence. The critic refuses a time with no zone, a price with no
+      end, an arrow with no yesterday, a total the source did not state, an empty slot, or any unkeyed printed number.
+      The full closed fact tables and reason names are in draft ADR-0097.</p>
+  </div>
+</section>
+
+</body>
+</html>

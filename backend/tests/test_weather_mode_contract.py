@@ -75,9 +75,10 @@ async def test_session_binding_and_activity(monkeypatch: pytest.MonkeyPatch) -> 
         client.cookies.set("tdt_session", "first-session")
         first = await client.get("/v1/me/weather")
         token = first.json()["write_token"]
-        assert token == hmac.new(
-            b"k" * 32, b"weather-write-v1\0first-session", hashlib.sha256
-        ).hexdigest()
+        assert (
+            token
+            == hmac.new(b"k" * 32, b"weather-write-v1\0first-session", hashlib.sha256).hexdigest()
+        )
         assert first.json()["user_id"] == str(user.id)
         client.cookies.set("tdt_session", "second-session")
         mismatch = await client.put(

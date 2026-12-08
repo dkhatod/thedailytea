@@ -20,16 +20,14 @@ Automatic for a layout that was hand-edited.
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
-
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.arrange import HEIGHTS
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.composition.pin import PinShapeError, read_pin
 from app.composition.pipeline import window_delta
 from app.composition.sheet import (
     MARGIN_MAX_MM,
@@ -42,12 +40,10 @@ from app.composition.typography import FACE_FILES, TypeSpec
 from app.composition.widths import WIDTHS
 from app.core.errors import AppError
 from app.rankers import RANKERS
-from app.repositories.profiles import ProfileRepository
-from app.services.layout_resolved import with_resolved
 
 # --- The vocabulary the composer reads -------------------------------------
 
-LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections", "overflow"})
+LAYOUT_KEYS = frozenset({"schema", "name", "type", "sections", "overflow", "pin"})
 # What a section does when it runs past its page allowance (ADR-0047). Absent
 # means "strict", so a paper saved before the key existed keeps its shape:
 # `continue` prints the extra items at the back of the paper instead of cutting
@@ -138,47 +134,6 @@ class InvalidLayoutError(AppError):
         self.errors = errors
 
 
-# --- The read and the write path -------------------------------------------
-
-
-async def get_layout(
-    session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID
-) -> dict[str, Any]:
-    """The paper's layout, with what each block prints at.
-
-    Another user's paper is `NotFoundError`. The answer is added to a copy on the
-    way out (`services.layout_resolved`), so the stored layout is what the caller
-    holds and the next save writes it back unchanged.
-    """
-    stored = await ProfileRepository(session, user_id=user_id).get(profile_id)
-    return with_resolved(stored.layout)
-
-
-async def set_layout(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    profile_id: uuid.UUID,
-    layout: Mapping[str, Any],
-) -> dict[str, Any]:
-    """Store a validated layout, and answer with the paper just written.
-
-    The 404 comes before validation: whether a paper exists is not a fact a
-    validation message may leak. A layout saved before schema 3 is normalised
-    first, so a paper the reader already owns can be saved again.
-
-    The answer carries the same `resolved` a read does, so a surface that updates
-    itself from a save stays truthful without reloading; the store holds only what
-    the caller sent, because `validate_layout` refuses a block that carries it.
-    """
-    profiles = ProfileRepository(session, user_id=user_id)
-    await profiles.get(profile_id)
-    clean = without_legacy_feed_keys(layout)
-    validate_layout(clean)
-    stored = await profiles.update_layout(profile_id, layout=clean)
-    return with_resolved(stored.layout)
-
-
 def without_legacy_feed_keys(layout: Mapping[str, Any]) -> dict[str, Any]:
     """`layout` without the `feed` keys schema 3 no longer reads.
 
@@ -222,6 +177,7 @@ def validate_layout(layout: object) -> None:
     _type_spec(layout.get("type"), errors)
     if "overflow" in layout and layout.get("overflow") not in OVERFLOW_VALUES:
         errors.append({"field": "overflow", "code": "bad_value"})
+    _pin(layout.get("pin"), errors)
 
     sections = layout.get("sections")
     if not isinstance(sections, Sequence) or isinstance(sections, (str, bytes)):
@@ -408,6 +364,24 @@ def _cap(value: object, field: str, errors: list[dict[str, str]]) -> None:
 def _flag(value: object, field: str, errors: list[dict[str, str]]) -> None:
     if value is not None and not isinstance(value, bool):
         errors.append({"field": field, "code": "type"})
+
+
+def _pin(value: object, errors: list[dict[str, str]]) -> None:
+    """One edition's exception (`TASK-DK0326`), checked by the reader that consumes it.
+
+    The shape is `composition.pin.read_pin`'s, not a second copy of it: a setting this validator
+    accepts is a pin the composer can honour, and one it refuses is a pin the composer would
+    have refused later, after the paper had already been planned.
+    """
+    if value is None:
+        return
+    try:
+        read_pin({"pin": value})
+    except PinShapeError as reason:
+        field = f"pin.{reason.key}" if reason.key else "pin"
+        errors.append({"field": field, "code": "bad_value", "detail": str(reason)})
+    except ValueError as reason:
+        errors.append({"field": "pin", "code": "bad_value", "detail": str(reason)})
 
 
 def _later_keys(sections: Sequence[object], index: int) -> frozenset[str]:

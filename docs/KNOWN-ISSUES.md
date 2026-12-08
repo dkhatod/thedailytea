@@ -75,7 +75,7 @@ to the same layout without the setting.
 `selection.blocks_for_section` built every ordinary `Block` without its `height`:
 
 ```python
-Block(key=..., items=..., media=..., style=..., look=..., width=...)   # no height
+Block(key=..., items=..., media=..., style=..., look=..., width=...)  # no height
 ```
 
 The contents branch passed it; every other look did not. The walk reads

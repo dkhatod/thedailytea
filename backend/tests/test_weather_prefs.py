@@ -79,9 +79,9 @@ async def test_roundtrip_clear_and_isolation(
     assert "Blacksburg" not in rejected.text
     assert (await client.get(URL)).json()["preferences"] == DEFAULTS
     other_headers = {"X-Weather-Token": other_read["write_token"]}
-    assert (
-        await client.put(URL, json=DEFAULTS, headers=other_headers)
-    ).json()["preferences"] == DEFAULTS
+    assert (await client.put(URL, json=DEFAULTS, headers=other_headers)).json()[
+        "preferences"
+    ] == DEFAULTS
     client.cookies.clear()
     client.cookies.set("tdt_session", first_cookie)
     assert (await client.get(URL)).json()["preferences"] == {

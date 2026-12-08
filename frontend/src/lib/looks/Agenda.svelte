@@ -37,7 +37,8 @@
 			{clock ?? ''}
 		</span>
 		<div class="min-w-0">
-			<p class="font-body m-0 text-[13px] leading-[18px] font-semibold clamp-2">{facets.title}</p>
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (a title is the keyboard handle for its item) -->
+			<p class="font-body m-0 text-[13px] leading-[18px] font-semibold clamp-2" data-title="" tabindex="0">{facets.title}</p>
 			{#if meta}
 				<p class="font-body m-0 text-[13px] leading-[15px] text-(--muted) clamp-1">{meta}</p>
 			{/if}

@@ -43,6 +43,11 @@ async def get_or_create_default(session: AsyncSession, *, user_id: uuid.UUID) ->
     )
 
 
+async def get_paper(session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID) -> Profile:
+    """Return an owned paper; another user's paper is not found."""
+    return await ProfileRepository(session, user_id=user_id).get(profile_id)
+
+
 async def list_paper_sources(
     session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID
 ) -> list[LinkedSource]:

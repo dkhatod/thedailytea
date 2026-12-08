@@ -11,7 +11,8 @@ const CATALOG: StarterSource[] = [
 		name: 'Platformer',
 		genre: 'technology',
 		description: 'Technology and the platforms that shape it.',
-		feed_url: 'https://platformer.news/feed'
+		feed_url: 'https://platformer.news/feed',
+			plugin_id: 'substack'
 	}
 ];
 

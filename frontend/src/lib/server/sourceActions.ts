@@ -21,6 +21,28 @@ import { apiFetch, messageFor } from './api';
 
 type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 
+/** Keep onboarding's default while addressing a paper explicitly on its own route. */
+function paperContext(event: RequestEvent) {
+	const id = event.params?.slug;
+	return id ? { profile_id: id } : {};
+}
+
+function sourcesPath(event: RequestEvent) {
+	if (event.url.pathname.endsWith('/settings')) return `${event.url.pathname}?view=library`;
+	return event.params?.slug ? `/papers/${encodeURIComponent(event.params.slug)}/sources` : '/sources';
+}
+
+/** File a newly followed source when the reader started from a section row. */
+async function fileInSection(event: RequestEvent, form: FormData, source: AddSourceResponse, pluginId?: string) {
+	const section = String(form.get('section') ?? '').trim();
+	// News is the topic group: a Google News source needs its own child desk,
+	// rather than a parent assignment that overrides the editor's topic claim.
+	if (!section || !event.params?.slug || (section === 'news' && pluginId === 'google_news')) return null;
+	const path = `/v1/profiles/${encodeURIComponent(event.params.slug)}/sources/${encodeURIComponent(source.source_id)}`;
+	const result = await apiFetch(event, path, { method: 'PUT', body: { desk: section } });
+	return result.ok ? null : 'The source was added, but could not be filed in that section. Choose its section in Library.';
+}
+
 export const sourceActions = {
 	/**
 	 * Creates the plugin source the setup card filled in.
@@ -74,6 +96,7 @@ export const sourceActions = {
 			method: 'POST',
 			body: {
 				plugin_id: plugin.id,
+				...paperContext(event),
 				config: { ...config, [input.field]: identity.value },
 				name: input.name(identity.value),
 				...(tags.length ? { tags } : {})
@@ -87,9 +110,11 @@ export const sourceActions = {
 				errors: result.errors
 			});
 		}
+		const filingError = await fileInSection(event, form, result.data, plugin.id);
+		if (filingError) return fail(502, { action: 'setupSource' as const, message: filingError });
 		// Created: back to the list, which is the visible confirmation and
 		// closes the card (the popup opens from `?setup=`).
-		redirect(303, '/sources');
+		redirect(303, sourcesPath(event));
 	},
 
 	addSource: async (event: RequestEvent) => {
@@ -102,6 +127,29 @@ export const sourceActions = {
 		// a handle or a link, and the platform is read from it.
 		const catalog = await apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog');
 		const starter = catalog.ok ? findStarter(catalog.data, typed) : undefined;
+		if (starter?.config) {
+			const result = await apiFetch<AddSourceResponse>(event, '/v1/sources/plugin', {
+				method: 'POST',
+				body: {
+					plugin_id: starter.plugin_id,
+					...paperContext(event),
+					config: starter.config,
+					name: starter.name,
+					...(tags.length ? { tags } : {})
+				}
+			});
+			if (!result.ok) {
+				if (result.status === 401) redirect(303, '/login');
+				return fail(result.status >= 500 ? 502 : result.status, {
+					action: 'addSource' as const,
+					message: messageFor(result.code),
+					source: typed
+				});
+			}
+			const filingError = await fileInSection(event, form, result.data, starter.plugin_id);
+			if (filingError) return fail(502, { action: 'addSource' as const, message: filingError, source: typed });
+			return { action: 'addSource' as const, added: result.data.name, already: result.data.already_following };
+		}
 		const detected: Detected = starter ? { kind: 'substack' } : detectSource(typed);
 		if ('error' in detected) {
 			return fail(422, { action: 'addSource' as const, message: detected.error, source: typed });
@@ -109,33 +157,34 @@ export const sourceActions = {
 		// A pasted allevents link opens the setup card prefilled, like the card's
 		// Add button does: one surface for the city and the options.
 		if (detected.kind === 'allevents') {
-			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
+			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=all_events&link=${encodeURIComponent(typed)}`);
 		}
 		if (detected.kind === 'anilist') {
-			redirect(303, `/sources?setup=anilist&link=${encodeURIComponent(typed)}`);
+			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=anilist&link=${encodeURIComponent(typed)}`);
 		}
 		if (detected.kind === 'youtube') {
-			redirect(303, `/sources?setup=youtube&link=${encodeURIComponent(typed)}`);
+			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=youtube&link=${encodeURIComponent(typed)}`);
 		}
 		if (detected.kind === 'google_news') {
-			redirect(303, `/sources?setup=google_news&link=${encodeURIComponent(typed)}`);
+			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=google_news&link=${encodeURIComponent(typed)}`);
 		}
 		const result =
 			detected.kind === 'feed'
 				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {
 						method: 'POST',
-						body: { url: typed, ...(tags.length ? { tags } : {}) }
+						body: { url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
 					})
 				: await apiFetch<AddSourceResponse>(event, '/v1/sources/substack', {
 							method: 'POST',
 							body: starter
 								? {
 										handle_or_url: starter.feed_url,
+										...paperContext(event),
 										name: starter.name,
 										verify: false,
 										...(tags.length ? { tags } : {})
 									}
-								: { handle_or_url: typed, ...(tags.length ? { tags } : {}) }
+								: { handle_or_url: typed, ...paperContext(event), ...(tags.length ? { tags } : {}) }
 						});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
@@ -145,6 +194,8 @@ export const sourceActions = {
 				source: typed
 			});
 		}
+		const filingError = await fileInSection(event, form, result.data);
+		if (filingError) return fail(502, { action: 'addSource' as const, message: filingError, source: typed });
 		return {
 			action: 'addSource' as const,
 			added: result.data.name,
@@ -177,9 +228,11 @@ export const sourceActions = {
 		const form = await event.request.formData();
 		const id = String(form.get('id') ?? '');
 		const name = String(form.get('name') ?? '');
-		const result = await apiFetch<null>(event, `/v1/sources/${encodeURIComponent(id)}`, {
-			method: 'DELETE'
-		});
+		const paperId = event.params?.slug;
+		const path = paperId
+			? `/v1/profiles/${encodeURIComponent(paperId)}/sources/${encodeURIComponent(id)}`
+			: `/v1/sources/${encodeURIComponent(id)}`;
+		const result = await apiFetch<null>(event, path, { method: 'DELETE' });
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {

@@ -3,17 +3,17 @@
 `verify-fast` excludes `slow` tests (§13); the rest need a real Postgres and
 skip without `TEST_DATABASE_URL`, so contributors see skips, not failures.
 
-Async fixtures live in `conftest.py` so every test module can use them.
+This module holds plain functions: settings for a test app, and the row helpers
+a test seeds and sweeps with. The async fixtures (`database`, `session`,
+`cleanup`) live in `conftest.py` so every test module can use them without an
+import, and the disposable database itself belongs to `db_server.py`.
 """
 
 from __future__ import annotations
 
-import os
 import uuid
-from pathlib import Path
 from typing import Literal
 
-import pytest
 from pydantic import PostgresDsn, SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,32 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.core.auth.passwords import hash_password
 from tests.connection_settings import connection_settings
+from tests.db_server import db_url
 
 # A valid, well-above-the-minimum passphrase for fixtures. Not a credential.
 TEST_PASSWORD = "correct horse battery staple"
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = REPO_ROOT / ".env"
-
-
-def db_url() -> str:
-    """The disposable test database (`.env`: `TEST_DATABASE_URL`).
-
-    Read through `Settings` rather than `os.environ` so that `.env` is honoured
-    and the value is validated as a Postgres URL. Skips when unset: a
-    contributor without a database should see skips, not failures (§1).
-    """
-    # conftest chdir's into a temp directory and strips DATABASE_* to isolate
-    # tests from the developer's shell. Point at the real .env.
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url and ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            if line.startswith("TEST_DATABASE_URL="):
-                url = line.split("=", 1)[1].strip()
-                break
-    if not url:
-        pytest.skip("no TEST_DATABASE_URL (set it to a disposable Postgres)")
-    return str(PostgresDsn(url))
 
 
 def app_settings(

@@ -1,0 +1,168 @@
+{
+  "schema_version": "13",
+  "fonts": {
+    "fraunces-400-opsz44": {
+      "file": "fraunces-400-opsz44.woff2",
+      "metrics_id": "fraunces-400-opsz44",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 26824,
+      "weight": 400,
+      "opsz": 44,
+      "roles": [
+        "display",
+        "billing"
+      ],
+      "scope": "house",
+      "sha256": "525af875c614491b9341516385fba5720e2734efea44755ef6f178af971b9a8c"
+    },
+    "fraunces-600-opsz44": {
+      "file": "fraunces-600-opsz44.woff2",
+      "metrics_id": "fraunces-600-opsz44",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 26936,
+      "weight": 600,
+      "opsz": 44,
+      "roles": [
+        "display",
+        "billing",
+        "furniture",
+        "numeral"
+      ],
+      "scope": "house",
+      "sha256": "7f3f8cc5ce935b0ceede8569392e13fb5e60653676177274c41194baffc2b6de"
+    },
+    "fraunces-600-opsz96": {
+      "file": "fraunces-600-opsz96.woff2",
+      "metrics_id": "fraunces-600-opsz96",
+      "family": "display",
+      "typeface": "Fraunces",
+      "licence": "OFL-1.1",
+      "bytes": 25832,
+      "weight": 600,
+      "opsz": 96,
+      "roles": [
+        "numeral",
+        "display"
+      ],
+      "scope": "house",
+      "sha256": "74395d1d92b2ffd4c7dfb8bfdbc072e034a6c2c75b5013441a52e6d0d012f92a"
+    },
+    "newsreader-400-opsz16": {
+      "file": "newsreader-400-opsz16.woff2",
+      "metrics_id": "newsreader-400-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 35260,
+      "weight": 400,
+      "opsz": 16,
+      "roles": [
+        "body",
+        "furniture"
+      ],
+      "scope": "house",
+      "sha256": "76ecea5e5dbf870495b553d00d568bd376b5ad27032bf3130e129bdda818103e"
+    },
+    "newsreader-600-opsz16": {
+      "file": "newsreader-600-opsz16.woff2",
+      "metrics_id": "newsreader-600-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 38188,
+      "weight": 600,
+      "opsz": 16,
+      "roles": [
+        "body",
+        "furniture"
+      ],
+      "scope": "house",
+      "sha256": "d0f7073e87ef892ef870ef146977fc267e05a4bb8ad6c0a5a4cd89d69928d47a"
+    },
+    "newsreader-400i-opsz16": {
+      "file": "newsreader-400i-opsz16.woff2",
+      "metrics_id": "newsreader-400i-opsz16",
+      "family": "text",
+      "typeface": "Newsreader",
+      "licence": "OFL-1.1",
+      "bytes": 38448,
+      "weight": 400,
+      "opsz": 16,
+      "roles": [
+        "body"
+      ],
+      "scope": "house",
+      "sha256": "d9bb545ebba9a35ed19ce7ece4f4d762ed6310443eb6dc8190087f05575b8e8b"
+    },
+    "archivo-narrow-400": {
+      "file": "archivo-narrow-400.woff2",
+      "metrics_id": "archivo-narrow-400",
+      "family": "display",
+      "typeface": "Archivo Narrow",
+      "licence": "OFL-1.1",
+      "bytes": 17432,
+      "weight": 400,
+      "opsz": null,
+      "roles": [
+        "billing"
+      ],
+      "scope": "watching",
+      "sha256": "85d79ec43dc44205c3d4381fade7fd729e96837ecdd8abae3cad609bf1a99993"
+    },
+    "archivo-narrow-600": {
+      "file": "archivo-narrow-600.woff2",
+      "metrics_id": "archivo-narrow-600",
+      "family": "display",
+      "typeface": "Archivo Narrow",
+      "licence": "OFL-1.1",
+      "bytes": 17816,
+      "weight": 600,
+      "opsz": null,
+      "roles": [
+        "display",
+        "numeral"
+      ],
+      "scope": "watching",
+      "sha256": "7588206bd116b54444fa0834c034d401bdb7bd5d6b3ac83cc1514279933c4dbc"
+    },
+    "shippori-mincho-kana-400": {
+      "file": "shippori-mincho-kana-400.woff2",
+      "metrics_id": "shippori-mincho-kana-400",
+      "family": "display",
+      "typeface": "Shippori Mincho",
+      "licence": "OFL-1.1",
+      "bytes": 62176,
+      "weight": 400,
+      "opsz": null,
+      "roles": [
+        "native"
+      ],
+      "scope": "watching",
+      "source": "shippori-mincho-regular-400.woff2",
+      "sha256": "be6b5c7de828dd2848d24705e96282b8aff5c8b4617bd8bdef865bdaecc81956"
+    }
+  },
+  "faces": {
+    "fallback": "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP', 'Songti SC', 'SimSun', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', 'Microsoft YaHei', serif",
+    "roles": {
+      "house": {
+        "display": "fraunces-600-opsz44",
+        "numeral": "fraunces-600-opsz96",
+        "billing": "fraunces-600-opsz44",
+        "body": "newsreader-400-opsz16",
+        "furniture": "fraunces-600-opsz44",
+        "native": ""
+      },
+      "watching": {
+        "display": "archivo-narrow-600",
+        "numeral": "archivo-narrow-600",
+        "billing": "archivo-narrow-400",
+        "native": "shippori-mincho-kana-400"
+      }
+    }
+  }
+}

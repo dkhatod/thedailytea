@@ -1,18 +1,13 @@
 """Edition repositories (docs/data-model.md invariants; TASK-DK0003 review).
 
 Persistence for the edition engine and its API, split by direction:
+`EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
+read best as raw SQL) and the API list query; `EditionWriteRepo` is the compose's
+writes, all Core `insert()`/`update()` with executemany. JSONB columns accept
+Python dicts directly; no manual `json.dumps`.
 
-- `EditionReadRepo` — the compose loads (profile lock, sources, pool, seen)
-  and the API list query. The compose loads keep `text()` SQL: `FOR UPDATE`
-  and `DISTINCT ON` read best as raw SQL. The list query is Core
-  `select()`: conditional cursor `where()`, scalar-subquery counts.
-- `EditionWriteRepo` — the compose's writes, all Core `insert()`/`update()`
-  with executemany and `on_conflict_do_nothing`. JSONB columns accept
-  Python dicts directly; no manual `json.dumps`.
-
-Nothing here commits: the caller owns the transaction. Every read is
-scoped by `user_id`; another user's row is simply not found (404, never
-403).
+Nothing here commits: the caller owns the transaction. Every read is scoped by
+`user_id`; another user's row is simply not found (404, never 403).
 """
 
 from __future__ import annotations
@@ -30,6 +25,7 @@ from app.composition.itemtime import is_current, parse_event_time
 from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
+from app.repositories.edition_sources import Source
 
 
 @dataclass(frozen=True)
@@ -58,16 +54,8 @@ class PoolRead:
     refused_counts: dict[str, dict[str, int]]
 
 
-@dataclass(frozen=True)
-class Source:
-    source_id: uuid.UUID
-    name: str
-    alias: str
-    priority: int
-    # The source's own tags, which a section's `feed.tags` matches. They are
-    # configuration, not the name: a section routes a source by what it is,
-    # never by the letters of what it is called.
-    tags: tuple[str, ...]
+_PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
+_PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
 @dataclass(frozen=True)
@@ -79,6 +67,7 @@ class Profile:
     name: str
     layout: dict[str, object]
     schedule: dict[str, object]
+    composer: str = "legacy"  # which engine composes this paper (ADR-0082)
 
 
 @dataclass(frozen=True)
@@ -112,12 +101,7 @@ class EditionReadRepo:
         return await self._profile(profile_id, for_update=False)
 
     async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
-        # Two statements, not one built by concatenation: the SQL is fixed text.
-        statement = (
-            "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
-            if for_update
-            else "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p"
-        )
+        statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
         row = await self._session.execute(text(statement), {"p": profile_id})
         record = row.mappings().first()
         if record is None:
@@ -128,6 +112,7 @@ class EditionReadRepo:
             name=record["name"],
             layout=record["layout"],
             schedule=record["schedule"],
+            composer=record["composer"],
         )
 
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:
@@ -141,9 +126,10 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags"
+                "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
+                " ps.desk, ps.treatment"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-                " WHERE ps.profile_id = :p AND s.user_id = :u"
+                " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
             ),
@@ -153,9 +139,12 @@ class EditionReadRepo:
             Source(
                 source_id=r["source_id"],
                 name=r["name"],
+                stated_name=r["stated_name"],
                 alias=r["alias"],
                 priority=r["priority"],
                 tags=tuple(r["tags"] or ()),
+                desk=r["desk"],
+                treatment=r["treatment"],
             )
             for r in rows.mappings()
         ]
@@ -314,6 +303,8 @@ class EditionWriteRepo:
         composer_version: str,
         user_id: uuid.UUID,
         notes: Sequence[Mapping[str, object]] | None = None,
+        composer_plan: Mapping[str, object] | None = None,
+        composer_reasons: Sequence[Mapping[str, object]] | None = None,
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.
 
@@ -335,6 +326,8 @@ class EditionWriteRepo:
                 composer_version=composer_version,
                 user_id=user_id,
                 notes=list(notes) if notes else None,
+                composer_plan=composer_plan,
+                composer_reasons=list(composer_reasons) if composer_reasons else None,
             )
             .returning(editions.c.id)
         )

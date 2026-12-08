@@ -1,9 +1,13 @@
 # ADR-0016: Measure the blocks that a placed page actually renders
 
-- **Status:** proposed; its small-preview size is superseded by ADR-0017
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed; its small-preview size is superseded by ADR-0017
 - **Date:** 2026-10-20
 - **Deciders:** paper owner (preview policy, new editions only); implementation pending design approval
-- **Related:** `docs/uncropped-paper-design.md`, ADR-0010, ADR-0013, `docs/composer-design.md` §§8, 11–12
+- **Related:** `docs/archive/uncropped-paper-design.md`, ADR-0010, ADR-0013, `docs/composer-design.md` §§8, 11–12
 
 ## Context
 

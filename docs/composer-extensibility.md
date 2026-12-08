@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Composer extensibility: what the reader can change, and in what order
 
 > **Accepted 2026-11-01.** Source of truth for: the composer's capability

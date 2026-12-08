@@ -1,0 +1,2198 @@
+{
+  "monotone_threshold": 3,
+  "note": "Two stances, explicit and never chosen, on the same frozen material, both shapes. Every height is an estimate: no page here was drawn or measured.",
+  "pairs": {
+    "long-read/a4": {
+      "differs_by_stance": {
+        "index page": "2 x 42.2 -> 3 x 27.1",
+        "monotone": "runs [14] -> [13]: the shape moved with the grid, and the length with the number of pages the run covers",
+        "openings refused (step 2)": {
+          "broadside": [
+            13
+          ],
+          "signal": [
+            14
+          ]
+        },
+        "reading page": "2 x 42.2 -> 3 x 27.1"
+      },
+      "not_the_stance": {
+        "monotone length": "15 vs 14 content pages: the run length follows the page count, not the measure",
+        "sheet count": "17 -> 16: the paginator breaks where this column count lets it, so the count follows the grid; it is not a second decision",
+        "which sheet refuses it": "an opening costs 135px in broadside and 135px in signal \u2014 its price is the body's line, not the column count. What moves is the sheet, because the room on each page moved"
+      },
+      "same": [
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "as estimated, neither edition overflows its box (max 0.0px)"
+      ],
+      "same_material": true
+    },
+    "long-read/phone": {
+      "differs_by_stance": {},
+      "not_the_stance": {},
+      "same": [
+        "the estimated sheet count and content pages: 15 sheets, 13 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening (none on either)",
+        "as estimated, neither edition overflows its box (max 0.0px)",
+        "the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states \u2014 whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it"
+      ],
+      "same_material": true
+    },
+    "mixed-day/a4": {
+      "differs_by_stance": {
+        "index page": "2 x 42.2 -> 3 x 27.1",
+        "reading page": "2 x 42.2 -> 3 x 27.1"
+      },
+      "not_the_stance": {},
+      "same": [
+        "the estimated sheet count and content pages: 14 sheets, 12 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening ([7, 10, 12])",
+        "as estimated, neither edition overflows its box (max 0.0px)"
+      ],
+      "same_material": true
+    },
+    "mixed-day/phone": {
+      "differs_by_stance": {},
+      "not_the_stance": {},
+      "same": [
+        "the estimated sheet count and content pages: 15 sheets, 13 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening ([10, 13])",
+        "as estimated, neither edition overflows its box (max 0.0px)",
+        "the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states \u2014 whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it"
+      ],
+      "same_material": true
+    }
+  },
+  "pass": "estimate",
+  "rows": [
+    {
+      "content_pages": 12,
+      "gestures": {
+        "budget": 3,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          30,
+          45
+        ],
+        "characters": 42.2,
+        "column_w": 316.82,
+        "columns": 2,
+        "gutter": 24.0,
+        "tried": [
+          {
+            "characters": 42.2,
+            "column_w": 316.82,
+            "columns": 2,
+            "legal": true,
+            "rule": [
+              30,
+              45
+            ]
+          }
+        ]
+      },
+      "label": "Broadside",
+      "material": "mixed-day",
+      "monotone": {
+        "runs": [
+          {
+            "length": 11,
+            "pages": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "shape": [
+              2,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": [
+          30,
+          45
+        ],
+        "characters": 42.2,
+        "columns": 2,
+        "in_band": true,
+        "page_numbers": [
+          13
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "provenance": {
+        "format": "a4",
+        "material": "scripts/slice/fixtures/mixed-day.json",
+        "material_sha256": "19bf0f20214c30cf",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "149912e4baf529e15a24d993c56eb7d481f813697d5e712a3e52c7d5398653c8",
+        "stance_file": "backend/app/composition/stance/data/broadside.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": [
+            30,
+            45
+          ],
+          "characters": 42.2,
+          "columns": 2,
+          "in_band": true,
+          "page_numbers": [
+            13
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": [
+            30,
+            45
+          ],
+          "characters": 42.2,
+          "columns": 2,
+          "in_band": true,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "pages": 11
+        }
+      },
+      "shape": "a4",
+      "sheets": 14,
+      "short_pages": [
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 631.9,
+          "free_share": 0.421,
+          "next_item": "item-01",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 869.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 1170.1,
+          "free_share": 0.779,
+          "next_item": "item-02",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 4,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 331.2,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 1249.3,
+          "free_share": 0.832,
+          "next_item": "item-03",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 5,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 252.0,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 1387.9,
+          "free_share": 0.924,
+          "next_item": "item-04",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 113.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 2,
+          "free_px": 1193.9,
+          "free_share": 0.795,
+          "next_item": "item-05",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 7,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 307.4,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 1263.7,
+          "free_share": 0.842,
+          "next_item": "item-06",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 8,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 237.6,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 1034.2,
+          "free_share": 0.689,
+          "next_item": "item-07",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 9,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 467.1,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 2,
+          "free_px": 1373.5,
+          "free_share": 0.915,
+          "next_item": "item-08",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 10,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 127.8,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 2,
+          "free_px": 1094.5,
+          "free_share": 0.729,
+          "next_item": "item-00",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 12,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 406.8,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "broadside",
+      "thesis": "type is the picture"
+    },
+    {
+      "content_pages": 12,
+      "gestures": {
+        "budget": 3,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          26,
+          45
+        ],
+        "characters": 27.1,
+        "column_w": 203.21,
+        "columns": 3,
+        "gutter": 24.0,
+        "tried": [
+          {
+            "characters": 27.1,
+            "column_w": 203.21,
+            "columns": 3,
+            "legal": true,
+            "rule": [
+              26,
+              45
+            ]
+          }
+        ]
+      },
+      "label": "Signal",
+      "material": "mixed-day",
+      "monotone": {
+        "runs": [
+          {
+            "length": 11,
+            "pages": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "shape": [
+              3,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": [
+          26,
+          45
+        ],
+        "characters": 27.1,
+        "columns": 3,
+        "in_band": true,
+        "page_numbers": [
+          13
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "provenance": {
+        "format": "a4",
+        "material": "scripts/slice/fixtures/mixed-day.json",
+        "material_sha256": "19bf0f20214c30cf",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "149912e4baf529e15a24d993c56eb7d481f813697d5e712a3e52c7d5398653c8",
+        "stance_file": "backend/app/composition/stance/data/signal.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": [
+            26,
+            45
+          ],
+          "characters": 27.1,
+          "columns": 3,
+          "in_band": true,
+          "page_numbers": [
+            13
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": [
+            26,
+            45
+          ],
+          "characters": 27.1,
+          "columns": 3,
+          "in_band": true,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "pages": 11
+        }
+      },
+      "shape": "a4",
+      "sheets": 14,
+      "short_pages": [
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 1203.5,
+          "free_share": 0.534,
+          "next_item": "item-01",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 1048.5,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 1932.5,
+          "free_share": 0.858,
+          "next_item": "item-02",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 4,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 319.5,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 1830.8,
+          "free_share": 0.813,
+          "next_item": "item-03",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 5,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 421.2,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 2093.6,
+          "free_share": 0.93,
+          "next_item": "item-04",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 158.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 3,
+          "free_px": 1944.6,
+          "free_share": 0.863,
+          "next_item": "item-05",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 7,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 307.4,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 1946.9,
+          "free_share": 0.865,
+          "next_item": "item-06",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 8,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 305.1,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 1672.4,
+          "free_share": 0.743,
+          "next_item": "item-07",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 9,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 579.6,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 3,
+          "free_px": 2101.7,
+          "free_share": 0.933,
+          "next_item": "item-08",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 10,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 150.3,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 3,
+          "free_px": 2037.8,
+          "free_share": 0.905,
+          "next_item": "item-00",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 12,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 214.2,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "signal",
+      "thesis": "one idea, one page"
+    },
+    {
+      "content_pages": 13,
+      "gestures": {
+        "budget": 3,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          52,
+          62
+        ],
+        "characters": 47.7,
+        "column_w": 358,
+        "columns": 1,
+        "gutter": 0.0,
+        "tried": [
+          {
+            "characters": 47.7,
+            "column_w": 358,
+            "columns": 1,
+            "legal": true,
+            "rule": [
+              52,
+              62
+            ]
+          }
+        ]
+      },
+      "label": "Broadside",
+      "material": "mixed-day",
+      "monotone": {
+        "runs": [
+          {
+            "length": 13,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "shape": [
+              1,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": null,
+        "characters": 47.7,
+        "columns": 1,
+        "in_band": null,
+        "page_numbers": [
+          15
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "provenance": {
+        "format": "phone",
+        "material": "scripts/slice/fixtures/mixed-day.json",
+        "material_sha256": "19bf0f20214c30cf",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "149912e4baf529e15a24d993c56eb7d481f813697d5e712a3e52c7d5398653c8",
+        "stance_file": "backend/app/composition/stance/data/broadside.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            15
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "pages": 12
+        }
+      },
+      "shape": "phone",
+      "sheets": 15,
+      "short_pages": [
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 125.1,
+          "free_share": 0.271,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 1,
+          "role": "front",
+          "room_px": 461.7,
+          "used_px": 336.6,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 95.2,
+          "free_share": 0.161,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 497.7,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 118.6,
+          "free_share": 0.2,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 5,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 474.3,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 344.5,
+          "free_share": 0.581,
+          "next_item": "item-01",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 248.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 216.7,
+          "free_share": 0.365,
+          "next_item": "item-02",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 7,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 376.2,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 340.9,
+          "free_share": 0.575,
+          "next_item": "item-03",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 8,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 252.0,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 479.5,
+          "free_share": 0.809,
+          "next_item": "item-04",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 9,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 113.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 1,
+          "free_px": 364.7,
+          "free_share": 0.615,
+          "next_item": "item-05",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 10,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 228.2,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 355.3,
+          "free_share": 0.599,
+          "next_item": "item-06",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 11,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 237.6,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 125.8,
+          "free_share": 0.212,
+          "next_item": "item-07",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 12,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 467.1,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 1,
+          "free_px": 420.1,
+          "free_share": 0.709,
+          "next_item": "item-00",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 13,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 172.8,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "broadside",
+      "thesis": "type is the picture"
+    },
+    {
+      "content_pages": 13,
+      "gestures": {
+        "budget": 3,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          52,
+          62
+        ],
+        "characters": 47.7,
+        "column_w": 358,
+        "columns": 1,
+        "gutter": 0.0,
+        "tried": [
+          {
+            "characters": 47.7,
+            "column_w": 358,
+            "columns": 1,
+            "legal": true,
+            "rule": [
+              52,
+              62
+            ]
+          }
+        ]
+      },
+      "label": "Signal",
+      "material": "mixed-day",
+      "monotone": {
+        "runs": [
+          {
+            "length": 13,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "shape": [
+              1,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": null,
+        "characters": 47.7,
+        "columns": 1,
+        "in_band": null,
+        "page_numbers": [
+          15
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "provenance": {
+        "format": "phone",
+        "material": "scripts/slice/fixtures/mixed-day.json",
+        "material_sha256": "19bf0f20214c30cf",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "149912e4baf529e15a24d993c56eb7d481f813697d5e712a3e52c7d5398653c8",
+        "stance_file": "backend/app/composition/stance/data/signal.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            15
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "pages": 12
+        }
+      },
+      "shape": "phone",
+      "sheets": 15,
+      "short_pages": [
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 125.1,
+          "free_share": 0.271,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 1,
+          "role": "front",
+          "room_px": 461.7,
+          "used_px": 336.6,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 95.2,
+          "free_share": 0.161,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 497.7,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 118.6,
+          "free_share": 0.2,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 5,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 474.3,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 344.5,
+          "free_share": 0.581,
+          "next_item": "item-01",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 248.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 216.7,
+          "free_share": 0.365,
+          "next_item": "item-02",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 7,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 376.2,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 340.9,
+          "free_share": 0.575,
+          "next_item": "item-03",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 8,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 252.0,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 479.5,
+          "free_share": 0.809,
+          "next_item": "item-04",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 9,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 113.4,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 1,
+          "free_px": 364.7,
+          "free_share": 0.615,
+          "next_item": "item-05",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 10,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 228.2,
+          "what": "the next story's opening would not fit"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 355.3,
+          "free_share": 0.599,
+          "next_item": "item-06",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 11,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 237.6,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.opening-carried",
+          "columns": 1,
+          "free_px": 125.8,
+          "free_share": 0.212,
+          "next_item": "item-07",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 12,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 467.1,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 1,
+          "free_px": 420.1,
+          "free_share": 0.709,
+          "next_item": "item-00",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 13,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 172.8,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "signal",
+      "thesis": "one idea, one page"
+    },
+    {
+      "content_pages": 15,
+      "gestures": {
+        "budget": 2,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          30,
+          45
+        ],
+        "characters": 42.2,
+        "column_w": 316.82,
+        "columns": 2,
+        "gutter": 24.0,
+        "tried": [
+          {
+            "characters": 42.2,
+            "column_w": 316.82,
+            "columns": 2,
+            "legal": true,
+            "rule": [
+              30,
+              45
+            ]
+          }
+        ]
+      },
+      "label": "Broadside",
+      "material": "long-read",
+      "monotone": {
+        "runs": [
+          {
+            "length": 14,
+            "pages": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "shape": [
+              2,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": [
+          30,
+          45
+        ],
+        "characters": 42.2,
+        "columns": 2,
+        "in_band": true,
+        "page_numbers": [
+          16
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "provenance": {
+        "format": "a4",
+        "material": "harness-local/freeze/long-read/material.json",
+        "material_sha256": "dced8c0de50bb356",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "44c5063f95b942163c87f4b034210698ef3eeb203c26aebe1a9b0594cb760b9c",
+        "stance_file": "backend/app/composition/stance/data/broadside.toml"
+      },
+      "representative": {
+        "continuation": 9,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            17
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": [
+            30,
+            45
+          ],
+          "characters": 42.2,
+          "columns": 2,
+          "in_band": true,
+          "page_numbers": [
+            16
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": [
+            30,
+            45
+          ],
+          "characters": 42.2,
+          "columns": 2,
+          "in_band": true,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "pages": 14
+        }
+      },
+      "shape": "a4",
+      "sheets": 17,
+      "short_pages": [
+        {
+          "code": "page.opening-carried",
+          "columns": 2,
+          "free_px": 301.1,
+          "free_share": 0.201,
+          "next_item": "item-09",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 1200.2,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 2,
+          "free_px": 296.6,
+          "free_share": 0.198,
+          "next_item": "item-26",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 13,
+          "role": "reading",
+          "room_px": 1501.3,
+          "used_px": 1204.7,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "broadside",
+      "thesis": "type is the picture"
+    },
+    {
+      "content_pages": 14,
+      "gestures": {
+        "budget": 2,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          26,
+          45
+        ],
+        "characters": 27.1,
+        "column_w": 203.21,
+        "columns": 3,
+        "gutter": 24.0,
+        "tried": [
+          {
+            "characters": 27.1,
+            "column_w": 203.21,
+            "columns": 3,
+            "legal": true,
+            "rule": [
+              26,
+              45
+            ]
+          }
+        ]
+      },
+      "label": "Signal",
+      "material": "long-read",
+      "monotone": {
+        "runs": [
+          {
+            "length": 13,
+            "pages": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "shape": [
+              3,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": [
+          26,
+          45
+        ],
+        "characters": 27.1,
+        "columns": 3,
+        "in_band": true,
+        "page_numbers": [
+          15
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "provenance": {
+        "format": "a4",
+        "material": "harness-local/freeze/long-read/material.json",
+        "material_sha256": "dced8c0de50bb356",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "44c5063f95b942163c87f4b034210698ef3eeb203c26aebe1a9b0594cb760b9c",
+        "stance_file": "backend/app/composition/stance/data/signal.toml"
+      },
+      "representative": {
+        "continuation": 8,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            16
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": [
+            52,
+            62
+          ],
+          "characters": 62.0,
+          "columns": 1,
+          "in_band": true,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": [
+            26,
+            45
+          ],
+          "characters": 27.1,
+          "columns": 3,
+          "in_band": true,
+          "page_numbers": [
+            15
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": [
+            26,
+            45
+          ],
+          "characters": 27.1,
+          "columns": 3,
+          "in_band": true,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14
+          ],
+          "pages": 13
+        }
+      },
+      "shape": "a4",
+      "sheets": 16,
+      "short_pages": [
+        {
+          "code": "page.opening-carried",
+          "columns": 3,
+          "free_px": 928.5,
+          "free_share": 0.412,
+          "next_item": "item-09",
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 6,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 1323.5,
+          "what": "the opening it did carry"
+        },
+        {
+          "code": "page.next-story-refused",
+          "columns": 3,
+          "free_px": 510.4,
+          "free_share": 0.227,
+          "next_item": "item-00",
+          "opening_lines": 4,
+          "opening_needed_px": 135.0,
+          "page": 14,
+          "role": "reading",
+          "room_px": 2252.0,
+          "used_px": 1741.6,
+          "what": "the next story's opening would not fit"
+        }
+      ],
+      "stance": "signal",
+      "thesis": "one idea, one page"
+    },
+    {
+      "content_pages": 13,
+      "gestures": {
+        "budget": 2,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          52,
+          62
+        ],
+        "characters": 47.7,
+        "column_w": 358,
+        "columns": 1,
+        "gutter": 0.0,
+        "tried": [
+          {
+            "characters": 47.7,
+            "column_w": 358,
+            "columns": 1,
+            "legal": true,
+            "rule": [
+              52,
+              62
+            ]
+          }
+        ]
+      },
+      "label": "Broadside",
+      "material": "long-read",
+      "monotone": {
+        "runs": [
+          {
+            "length": 13,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "shape": [
+              1,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": null,
+        "characters": 47.7,
+        "columns": 1,
+        "in_band": null,
+        "page_numbers": [
+          15
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "provenance": {
+        "format": "phone",
+        "material": "harness-local/freeze/long-read/material.json",
+        "material_sha256": "dced8c0de50bb356",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "44c5063f95b942163c87f4b034210698ef3eeb203c26aebe1a9b0594cb760b9c",
+        "stance_file": "backend/app/composition/stance/data/broadside.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            15
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "pages": 12
+        }
+      },
+      "shape": "phone",
+      "sheets": 15,
+      "short_pages": [
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 319.7,
+          "free_share": 0.539,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 2,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 273.2,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 96.1,
+          "free_share": 0.162,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 496.8,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.paced-short",
+          "columns": 1,
+          "free_px": 366.1,
+          "free_share": 0.617,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 13,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 226.8,
+          "what": "the material is spent"
+        }
+      ],
+      "stance": "broadside",
+      "thesis": "type is the picture"
+    },
+    {
+      "content_pages": 13,
+      "gestures": {
+        "budget": 2,
+        "spent": 0
+      },
+      "grid": {
+        "band": [
+          52,
+          62
+        ],
+        "characters": 47.7,
+        "column_w": 358,
+        "columns": 1,
+        "gutter": 0.0,
+        "tried": [
+          {
+            "characters": 47.7,
+            "column_w": 358,
+            "columns": 1,
+            "legal": true,
+            "rule": [
+              52,
+              62
+            ]
+          }
+        ]
+      },
+      "label": "Signal",
+      "material": "long-read",
+      "monotone": {
+        "runs": [
+          {
+            "length": 13,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "shape": [
+              1,
+              12
+            ]
+          }
+        ],
+        "threshold": 3
+      },
+      "narrowest_column": {
+        "band": null,
+        "characters": 47.7,
+        "columns": 1,
+        "in_band": null,
+        "page_numbers": [
+          15
+        ],
+        "pages": 1
+      },
+      "overflow_px": 0.0,
+      "pass": "estimate",
+      "printed_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "provenance": {
+        "format": "phone",
+        "material": "harness-local/freeze/long-read/material.json",
+        "material_sha256": "dced8c0de50bb356",
+        "note": "no rendered page, no DOM measurement, no device height: heights are estimates",
+        "plan_material_sha256": "44c5063f95b942163c87f4b034210698ef3eeb203c26aebe1a9b0594cb760b9c",
+        "stance_file": "backend/app/composition/stance/data/signal.toml"
+      },
+      "representative": {
+        "continuation": 7,
+        "opening": 1
+      },
+      "roles": {
+        "close": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            15
+          ],
+          "pages": 1
+        },
+        "front": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            1
+          ],
+          "pages": 1
+        },
+        "index": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            14
+          ],
+          "pages": 1
+        },
+        "reading": {
+          "band": null,
+          "characters": 47.7,
+          "columns": 1,
+          "in_band": null,
+          "page_numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "pages": 12
+        }
+      },
+      "shape": "phone",
+      "sheets": 15,
+      "short_pages": [
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 319.7,
+          "free_share": 0.539,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 2,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 273.2,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.deeper",
+          "columns": 1,
+          "free_px": 96.1,
+          "free_share": 0.162,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 3,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 496.8,
+          "what": "a page deeper in the paper: it continues, nothing opens here"
+        },
+        {
+          "code": "page.paced-short",
+          "columns": 1,
+          "free_px": 366.1,
+          "free_share": 0.617,
+          "next_item": null,
+          "opening_lines": null,
+          "opening_needed_px": null,
+          "page": 13,
+          "role": "reading",
+          "room_px": 592.9,
+          "used_px": 226.8,
+          "what": "the material is spent"
+        }
+      ],
+      "stance": "signal",
+      "thesis": "one idea, one page"
+    }
+  ],
+  "schema": "stance-comparison/1",
+  "stress": [
+    {
+      "band": [
+        30,
+        45
+      ],
+      "below_broadside_band": 12.2,
+      "broadside_band_floor": 30,
+      "columns": 2,
+      "in_band": true,
+      "margin_to_floor": 12.2,
+      "material": "mixed-day",
+      "narrowest_characters": 42.2,
+      "shape": "a4",
+      "stance": "broadside",
+      "verdict": "design risk until a human reads it"
+    },
+    {
+      "band": [
+        26,
+        45
+      ],
+      "below_broadside_band": -2.9,
+      "broadside_band_floor": 30,
+      "columns": 3,
+      "in_band": true,
+      "margin_to_floor": 1.1,
+      "material": "mixed-day",
+      "narrowest_characters": 27.1,
+      "shape": "a4",
+      "stance": "signal",
+      "verdict": "design risk until a human reads it"
+    },
+    {
+      "band": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
+      "columns": 1,
+      "in_band": null,
+      "margin_to_floor": null,
+      "material": "mixed-day",
+      "narrowest_characters": 47.7,
+      "shape": "phone",
+      "stance": "broadside",
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
+    },
+    {
+      "band": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
+      "columns": 1,
+      "in_band": null,
+      "margin_to_floor": null,
+      "material": "mixed-day",
+      "narrowest_characters": 47.7,
+      "shape": "phone",
+      "stance": "signal",
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
+    },
+    {
+      "band": [
+        30,
+        45
+      ],
+      "below_broadside_band": 12.2,
+      "broadside_band_floor": 30,
+      "columns": 2,
+      "in_band": true,
+      "margin_to_floor": 12.2,
+      "material": "long-read",
+      "narrowest_characters": 42.2,
+      "shape": "a4",
+      "stance": "broadside",
+      "verdict": "design risk until a human reads it"
+    },
+    {
+      "band": [
+        26,
+        45
+      ],
+      "below_broadside_band": -2.9,
+      "broadside_band_floor": 30,
+      "columns": 3,
+      "in_band": true,
+      "margin_to_floor": 1.1,
+      "material": "long-read",
+      "narrowest_characters": 27.1,
+      "shape": "a4",
+      "stance": "signal",
+      "verdict": "design risk until a human reads it"
+    },
+    {
+      "band": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
+      "columns": 1,
+      "in_band": null,
+      "margin_to_floor": null,
+      "material": "long-read",
+      "narrowest_characters": 47.7,
+      "shape": "phone",
+      "stance": "broadside",
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
+    },
+    {
+      "band": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
+      "columns": 1,
+      "in_band": null,
+      "margin_to_floor": null,
+      "material": "long-read",
+      "narrowest_characters": 47.7,
+      "shape": "phone",
+      "stance": "signal",
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
+    }
+  ]
+}

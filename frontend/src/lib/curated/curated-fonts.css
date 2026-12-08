@@ -1,0 +1,120 @@
+/*
+ * The curated edition's faces, generated from the style's own rows
+ * (`backend/app/curated/styles/magazine/faces.json`). Do not edit: run
+ * `uv run python scripts/export_faces.py`, and `backend/tests/test_curated_faces.py`
+ * fails when the two disagree.
+ *
+ * Adding a face is data: one row in `fonts` (the file, its licence, its bytes, the roles
+ * it fills and its scope) and one line in `faces.roles`. The house-hand roles — `body`
+ * and `furniture` — are pinned to the house scope; a movement states only the roles it
+ * brings (art-direction §1, §8).
+ *
+ * Each cut is a static instance, so every family is declared weight 400 normal: the file
+ * itself carries the weight and the slant. The reader names the cut and nothing else; a
+ * cut with no file is a missing font, which the parity rig reports rather than hides.
+ *
+ * The composing rules that belong beside these faces — `font-optical-sizing: none`,
+ * `font-kerning: normal`, `font-variant-ligatures: none`, `font-variant-numeric: normal`,
+ * `hyphens: none` — are set on the drawn primitives (`Primitive.svelte`, `Page.svelte`),
+ * where the element is.
+ */
+
+/* Archivo Narrow, OFL-1.1, 17,432 bytes */
+@font-face {
+	font-family: 'curated-archivo-narrow-400';
+	src: url('/fonts/curated/archivo-narrow-400.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Archivo Narrow, OFL-1.1, 17,816 bytes */
+@font-face {
+	font-family: 'curated-archivo-narrow-600';
+	src: url('/fonts/curated/archivo-narrow-600.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Fraunces, OFL-1.1, 26,824 bytes */
+@font-face {
+	font-family: 'curated-fraunces-400-opsz44';
+	src: url('/fonts/curated/fraunces-400-opsz44.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Fraunces, OFL-1.1, 26,936 bytes */
+@font-face {
+	font-family: 'curated-fraunces-600-opsz44';
+	src: url('/fonts/curated/fraunces-600-opsz44.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Fraunces, OFL-1.1, 25,832 bytes */
+@font-face {
+	font-family: 'curated-fraunces-600-opsz96';
+	src: url('/fonts/curated/fraunces-600-opsz96.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Newsreader, OFL-1.1, 35,260 bytes */
+@font-face {
+	font-family: 'curated-newsreader-400-opsz16';
+	src: url('/fonts/curated/newsreader-400-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Newsreader, OFL-1.1, 38,448 bytes */
+@font-face {
+	font-family: 'curated-newsreader-400i-opsz16';
+	src: url('/fonts/curated/newsreader-400i-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Newsreader, OFL-1.1, 38,188 bytes */
+@font-face {
+	font-family: 'curated-newsreader-600-opsz16';
+	src: url('/fonts/curated/newsreader-600-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+/* Shippori Mincho, OFL-1.1, 62,176 bytes */
+@font-face {
+	font-family: 'curated-shippori-mincho-kana-400';
+	src: url('/fonts/curated/shippori-mincho-kana-400.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+:root {
+	/* the tail of every stack: the reader's own faces for what no cut has */
+	--curated-fallback: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP', 'Songti SC', 'SimSun', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', 'Microsoft YaHei', serif;
+
+	/* the house hand: the roles a movement may never change */
+	--curated-face-display: 'curated-fraunces-600-opsz44', var(--curated-fallback);
+	--curated-face-numeral: 'curated-fraunces-600-opsz96', var(--curated-fallback);
+	--curated-face-billing: 'curated-fraunces-600-opsz44', var(--curated-fallback);
+	--curated-face-native: var(--curated-fallback);
+	--curated-face-body: 'curated-newsreader-400-opsz16', var(--curated-fallback);
+	--curated-face-furniture: 'curated-fraunces-600-opsz44', var(--curated-fallback);
+
+	/* a movement's own faces: the roles it states, the house hand for the rest */
+	--curated-face-watching-display: 'curated-archivo-narrow-600', var(--curated-fallback);
+	--curated-face-watching-numeral: 'curated-archivo-narrow-600', var(--curated-fallback);
+	--curated-face-watching-billing: 'curated-archivo-narrow-400', var(--curated-fallback);
+	--curated-face-watching-native: 'curated-shippori-mincho-kana-400', var(--curated-fallback);
+}

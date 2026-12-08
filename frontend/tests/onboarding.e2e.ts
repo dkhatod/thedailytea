@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FAKE_API } from './ports';
 
 /**
  * The first-paper reveal (TASK-DK0081): after onboarding, the preparing
@@ -8,14 +9,14 @@ import { expect, test } from '@playwright/test';
  * `succeeded`), job 2 (`succeeded` at once) and job 3 (`failed`).
  */
 const PROFILE = '00000000-0000-4000-8000-000000000001';
-const READER = new RegExp(`/papers/${PROFILE}/editions/2`);
+const READER = new RegExp(`/papers/${PROFILE}/editions/3`);
 
 test.describe('first paper reveal', () => {
-	test.beforeEach(async ({ context, request }, testInfo) => {
+	test.beforeEach(async ({ context, request, baseURL }, testInfo) => {
 		// The fake API keys job clocks by session; isolate each test and reset that session.
 		const session = `onboarding-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-		await context.addCookies([{ name: 'tdt_session', value: session, url: 'http://localhost:4173' }]);
-		const reset = await request.post('http://localhost:4180/__reset', {
+		await context.addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+		const reset = await request.post(`${FAKE_API}/__reset`, {
 			headers: { cookie: `tdt_session=${session}` }
 		});
 		expect(reset.ok()).toBe(true);
@@ -78,7 +79,7 @@ test.describe('first paper reveal', () => {
 		// branch's).
 		await page.goto('/onboarding');
 		await expect(page.locator('.mastbar')).toHaveCount(0);
-		await expect(page.getByText('a starter mix of Substacks already added')).toBeVisible();
+		await expect(page.getByText('a starter mix of sources')).toBeVisible();
 		await page.getByRole('button', { name: 'Create my paper' }).click();
 
 		// The build redirects mid-flow, so the scene comes up while the job runs.

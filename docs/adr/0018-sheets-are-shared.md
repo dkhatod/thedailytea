@@ -1,6 +1,10 @@
 # ADR-0018: A sheet is a sheet — sections share the page above them
 
-- **Status:** proposed
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed
 - **Date:** 2026-10-20
 - **Deciders:** paper owner (approved sheet sharing as the fix for foot-of-page gaps)
 - **Related:** `docs/composer-design.md` §5, §5.1; ADR-0017;

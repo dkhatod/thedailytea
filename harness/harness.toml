@@ -101,6 +101,11 @@ tier  = "gated"
 note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
 
 [[doc_triggers.rule]]
+paths = ["backend/app/curated/"]
+tier  = "gated"
+note  = "The curated engine's contracts (ADR-0088). A shape change → raise the schema version and amend the ADR."
+
+[[doc_triggers.rule]]
 paths = ["backend/app/features/", "backend/app/decision/"]
 tier  = "spec"
 note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."

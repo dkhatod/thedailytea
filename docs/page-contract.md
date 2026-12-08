@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The page contract
 
 > Source of truth for: what a composed page is allowed to be. The composer
@@ -120,7 +124,7 @@ the rows it reserves are the rows that print.
 | **Lead** | one page per part, ≤ 2 pages | body at the last whole block that fits; the tail prints the foot line | the item that opens the paper, or a block authored `style: lead` |
 | **Story** | one page per part, within the section's budget | body at the last whole block that fits; the last part prints the foot line | any other wide story |
 | **Brief** | 2 headline lines, 4 body lines, 1 source line; at most 8 grid rows including pointer and clearance | headline to 2 lines and body to 4 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
-| **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline; the page letter prints at the end of the same line | `style: pointer` / a `contents` block entry (ADR-0045) |
+| **Pointer** | 2 headline lines | the headline to 2 lines, at a word boundary, with `…`; everything but the headline: no body, no deck, no byline; the page letter prints at the end of the same line | `style: pointer` / a `contents` block entry (ADR-0045) |
 | **Line** | 2 lines of `title · subtitle · badge` | the joined line to 2 lines, with `…`; no body | the `line` look: listings, charts, release notes (design §5.3) |
 | **Row** | 2 title lines, 1 meta line, 1 summary line at span 8+ | the title to 2 lines and the meta to 1; the summary prints only at span 8+ | the `row` look: podcasts, music, video lists (design §5.4) |
 | **Tile** | 2 caption lines, 1 subtitle line | the caption title to 2 lines and the subtitle to 1; the picture is cropped to the block's one aspect, never clipped | the `tile` look, which replaces the media panel (design §5.5) |

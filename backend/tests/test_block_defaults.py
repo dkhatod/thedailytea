@@ -26,6 +26,7 @@ from typing import Any, cast
 import pytest
 
 from app.composition.block_defaults import block_defaults
+from app.composition.capability import look_fields
 from app.composition.heights import AUTOMATIC_HEIGHT, HEIGHTS, height_rows
 from app.composition.layout import (
     Block,
@@ -350,8 +351,13 @@ def test_the_look_the_paper_prints_is_the_derived_look_or_a_narrowing_of_it() ->
         if block.get("look") is not None:
             continue
         for kind in FIXTURE_KINDS:
-            derived = block_defaults(style=style, item_types=[kind])
-            plan = _solve(Block(key="one", items=(_item(kind),), style=style))
+            items = (_item(kind),)
+            # The surface is given the block's own fields, so the default it
+            # names is one the material can carry: the same one the page prints.
+            derived = block_defaults(
+                style=style, item_types=[kind], fields=look_fields(items, one_unit=True)
+            )
+            plan = _solve(Block(key="one", items=items, style=style))
             (placement,) = [one for one in plan.placements if one.block_key == "one"]
             display = cast(dict[str, Any], placement.display)
             printed = cast(dict[str, str], display["presented_as"])["look"]

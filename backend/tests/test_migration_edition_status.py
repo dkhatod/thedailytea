@@ -3,63 +3,32 @@
 from __future__ import annotations
 
 import os
-import subprocess
-import sys
 import uuid
-from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL
+from sqlalchemy.pool import NullPool
 
-from app.db import to_sync_url
-from tests.support import db_url
+from tests.db_server import (
+    database_exists,
+    migrate,
+    migration_database,
+    migration_schema_templates,
+    migration_templates,
+    schema_version,
+    scratch_database,
+    sync_test_url,
+)
+
+__all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
-ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture()
-def migration_database() -> Iterator[URL]:
-    url = make_url(to_sync_url(db_url()))
-    if url.host not in {"localhost", "127.0.0.1", "::1"}:
-        pytest.skip("migration database creation is restricted to local PostgreSQL")
-    name = f"tdt_migration_{uuid.uuid4().hex}"
-    admin = create_engine(url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text(f'CREATE DATABASE "{name}"'))  # UUID-only identifier
-    try:
-        yield url.set(database=name)
-    finally:
-        with admin.connect() as connection:
-            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
-        admin.dispose()
-
-
-def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
-    direct_url = url.render_as_string(hide_password=False)
-    # conftest strips SECRETS_KEY and CI has no `.env` to fall back on, so it is stated here.
-    env = {
-        **os.environ,
-        "DATABASE_URL": direct_url,
-        "DATABASE_DIRECT_URL": direct_url,
-        "SECRETS_KEY": "migration-test-only-key-32-bytes",
-    }
-    return subprocess.run(  # noqa: S603 - fixed executable and test-controlled arguments
-        [sys.executable, "-m", "alembic", *arguments],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-
-
+@pytest.mark.parametrize("migration_database", ["000000000015"], indirect=True)
 def test_repairs_ambiguous_0015_and_status_upgrade_downgrade(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "000000000015").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         connection.execute(text("ALTER TABLE editions DROP COLUMN notes"))
@@ -98,9 +67,9 @@ def test_repairs_ambiguous_0015_and_status_upgrade_downgrade(migration_database:
     engine.dispose()
 
 
+@pytest.mark.parametrize("migration_database", ["000000000015"], indirect=True)
 def test_history_repair_does_not_convert_sources(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "000000000015").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user = connection.execute(
@@ -122,9 +91,9 @@ def test_history_repair_does_not_convert_sources(migration_database: URL) -> Non
     engine.dispose()
 
 
+@pytest.mark.parametrize("migration_database", ["000000000016"], indirect=True)
 def test_status_migration_fails_closed_on_lock_contention(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "000000000016").returncode == 0
     engine = create_engine(url)
     with engine.connect() as locker:
         locker.execute(text("LOCK TABLE editions IN ACCESS SHARE MODE"))
@@ -147,9 +116,9 @@ def test_status_migration_fails_closed_on_lock_contention(migration_database: UR
     engine.dispose()
 
 
+@pytest.mark.parametrize("migration_database", ["000000000016"], indirect=True)
 def test_upgrade_refuses_partial_editions_without_modifying_them(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "000000000016").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user = connection.execute(
@@ -183,3 +152,34 @@ def test_upgrade_refuses_partial_editions_without_modifying_them(migration_datab
             == "000000000016"
         )
     engine.dispose()
+
+
+def test_prepared_schema_is_copied_not_shared_and_is_dropped() -> None:
+    """Falsifier: a clone owns its rows, and each database made here is dropped."""
+    server = sync_test_url()
+    a_name, b_name = f"tdt_iso_a_{os.getpid()}", f"tdt_iso_b_{os.getpid()}"
+    with migration_templates("falsifier") as templates:
+        template = templates.get("head")
+        with (
+            scratch_database(a_name, template=template) as a_url,
+            scratch_database(b_name, template=template) as b_url,
+        ):
+            assert schema_version(a_url) == schema_version(b_url) == templates.versions["head"]
+            marker = uuid.uuid4().hex
+            with create_engine(a_url, poolclass=NullPool).begin() as connection:
+                connection.execute(
+                    text(
+                        "INSERT INTO users (username, password_hash, role) VALUES (:u, 'x', 'user')"
+                    ),
+                    {"u": marker},
+                )
+            for url in (b_url, server.set(database=template)):
+                with create_engine(url, poolclass=NullPool).connect() as connection:
+                    assert (
+                        connection.execute(
+                            text("SELECT count(*) FROM users WHERE username = :u"),
+                            {"u": marker},
+                        ).scalar_one()
+                        == 0
+                    )
+    assert not any(database_exists(server, name) for name in (a_name, b_name, template))

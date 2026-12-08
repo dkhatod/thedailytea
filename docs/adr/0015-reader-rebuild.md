@@ -1,6 +1,6 @@
 # ADR-0015: Replace reader presentation and preference contract
 
-- **Status:** proposed — requires owner approval before product or schema changes
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed — requires owner approval before product or schema changes)
 - **Date:** 2026-10-18
 - **Deciders:** owner (product), agent (draft)
 - **Related:** `docs/reader-rebuild-design.md`; ADR-0014 (reader state);

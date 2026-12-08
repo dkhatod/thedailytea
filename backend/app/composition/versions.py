@@ -57,6 +57,12 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         "subtitle",
         "place",
         "badge",
+        # What the source states about the story (ADR-0134 §1.2, §1.4): they decide its desk
+        # and its price, so a payload that gains them is a new version.
+        "topics",
+        "coverage",
+        # Opening on the source rather than in the paper is reader-visible.
+        "open_at",
         # The paywall claim decides whether the item may print at all
         # (docs/adr/0070), so a change in it is a change of content: proof lost,
         # proof recovered, or a preview replaced by the whole post.

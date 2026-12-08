@@ -1,4 +1,5 @@
 """Build the fictional experimental reader into an isolated local directory."""
+
 from __future__ import annotations
 
 import argparse
@@ -7,7 +8,7 @@ import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCENARIO = HERE.parent / "composition_workbench/scenarios/harbour-issue.json"
+SCENARIO = HERE / "scenarios/harbour-issue.json"
 
 
 def main() -> None:

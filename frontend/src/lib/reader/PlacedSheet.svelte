@@ -25,11 +25,13 @@
 	import {
 		briefOf,
 		gridStyle,
-		headlineOf,
+		headOf,
 		isCut,
 		pageContract,
 		partBlocks,
 		printedBlocks,
+		pageGrid,
+		sheetGridStyle,
 		showsTitle,
 		jumpLine,
 		textColumnsFor,
@@ -43,14 +45,20 @@
 		quietNotes,
 		sectionLabels,
 		blockLabels,
+		headSizeOf,
 		type DrawnPage
 	} from '../layout/page';
+	import { attributionOf } from '../layout/attribution';
 	import Agenda from '../looks/Agenda.svelte';
 	import Contents from '../looks/Contents.svelte';
 	import Line from '../looks/Line.svelte';
 	import Row from '../looks/Row.svelte';
 	import Tile from '../looks/Tile.svelte';
 	import { isEntryLook, lookFor } from '../looks';
+	import Door from './Door.svelte';
+	import HeadRows from './HeadRows.svelte';
+	import StoryPlate from './StoryPlate.svelte';
+	import IndexList from './IndexList.svelte';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
@@ -63,10 +71,6 @@
 		/** The frozen page box, already resolved by the reader. */
 		width: number;
 		height: number;
-		columns: number;
-		gutter: number;
-		rows: number;
-		rowPx: number;
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
@@ -103,10 +107,6 @@
 		edition,
 		width,
 		height,
-		columns,
-		gutter,
-		rows,
-		rowPx,
 		x,
 		y,
 		off = false,
@@ -120,6 +120,17 @@
 		galleryCurrent = false
 	}: Props = $props();
 
+	const sheetGrid = $derived(pageGrid(edition, page.key));
+	/**
+	 * The body's type is the sheet's own numbers: its size, and its row unit as the line box. The
+	 * plan states one pair per sheet and the grid draws `rows x row_px` from the same box, so a
+	 * placement charged `n` rows is drawn `n` rows tall and `ceil(h_px / row_px)` stays true. Read
+	 * from a global setting instead, the row grid and its type had two authors.
+	 */
+	/**
+	 * The head runs at the size the plan reserved for it (`head_px`, DK0338), and at nothing when
+	 * the plan states none: an invented 38px was the reader deciding what the plan had not.
+	 */
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
 	const headRows = $derived(page.sectionBandRows ?? 0);
@@ -193,7 +204,7 @@
 	class:is-ready={ready}
 	class:is-target={highlight}
 	class:is-gallery-current={galleryCurrent}
-	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
+	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px; --sheet-body-px: {sheetGrid.size_px}px; --sheet-row-px: {sheetGrid.row_px}px;"
 	data-page={page.key}
 	id="page-{page.key}"
 >
@@ -215,15 +226,14 @@
 			class="running-head font-label justify-between border-b border-(--rule-strong) text-[10px] tracking-[0.22em] uppercase"
 		>
 			<span>{page.key}</span>
-			<span>The Daily Tea · {formatLongDate(edition.localDate)}</span>
+			<span>The Daily Tea{edition.localDate ? ` · ${formatLongDate(edition.localDate)}` : ''}</span>
 			<span>No. {edition.number}</span>
 		</p>
 	{/if}
-	<!-- The composer's rows are the paper's rows, so the nameplate is a grid item
-	     spanning the rows it reserved. No arithmetic, no duplicated constants. -->
+	<!-- The page's rows are the paper's rows, and its grid is the page's own (TASK-DK0310). -->
 	<div
 		class="grid h-full w-full px-(--page-margin-x) py-(--page-margin-y)"
-		style="grid-template-columns: repeat({columns}, minmax(0, 1fr)); grid-template-rows: repeat({rows}, {rowPx}px); column-gap: {gutter}px;"
+		style={sheetGridStyle(edition, page.key, sheetGrid, { width, height })}
 	>
 		{#if page.mastheadRows > 0}
 			<div style="grid-row: 1 / span {page.mastheadRows}; grid-column: 1 / -1;">
@@ -371,6 +381,10 @@
 			>
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
+				{:else if item.display?.index || placement.role === 'index' || placement.role === 'close'}
+					<IndexList {item} headPx={placement.headPx} rowPx={sheetGrid.row_px} role={placement.role ?? ''} />
+				{:else if placement.role === 'door'}
+					<Door {item} />
 				{:else if item.sketch}
 					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
 					     composer's, measured on real text of the same length; only the
@@ -378,12 +392,12 @@
 					     were never stored or printed. Placeholder rules stand in for
 					     the body, so the shape stays honest without invented prose. -->
 					<div class="sketch-item">
-						{#if showsTitle(item)}
+						{#if headOf(item)}
 							<h3
 								class="story-headline font-headline font-bold"
-								style="font-size: {ROLES[role]?.titlePx ?? 17}px; line-height: 1.14;"
+								style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: 1.14;"
 							>
-								{headlineOf(item) ?? 'Sample story'}
+								{headOf(item)}
 							</h3>
 						{/if}
 						<div
@@ -422,39 +436,27 @@
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
 					{@const type = ROLES[role]}
-					{#if role === 'lead' && sectionTitle && showsTitle(item)}
-						<!-- The kicker names the department above the paper's opening
-						     story, once: the composer charges it to the first part only,
-						     so a continuation that printed it would draw an unmeasured row. -->
-						<p
-							class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase"
-							style="font-size: {microPx}px;"
-						>
-							{sectionTitle}
-						</p>
-					{/if}
-					{#if showsTitle(item)}
-						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
-						<h3
-							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {type.titlePx}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
-							tabindex="0"
-						>
-							{headlineOf(item) ?? 'Untitled'}
-						</h3>
-					{/if}
-					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.summary}
-						<p class="story-deck font-body mt-2 text-[17px] leading-[1.34] text-(--ink-soft) italic">
-							{item.summary}
-						</p>
-					{/if}
-					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.byline}
-						<p
-							class="story-byline font-label mt-2 border-t border-(--rule-faint) pt-1.5 tracking-[0.14em] text-(--muted) uppercase"
-							style="font-size: {microPx}px;"
-						>
-							{item.byline}
-						</p>
+					{@const plain = showsTitle(item)}
+					{@const titled = plain && role !== 'brief' && role !== 'rail'}
+					{@const head = {
+						attribution: plain ? attributionOf(item, sectionTitle) || null : null,
+						title: headOf(item),
+						deck: titled ? item.summary : null,
+						byline: titled ? item.byline : null
+					}}
+					<!-- The head's rows, where the placement prints one. A region states a head it does
+					     not print (a continuation's running head), and a wrapper for it would charge the
+					     body for rows it never draws (`HeadRows`). -->
+					{#if head.attribution || head.title || head.deck || head.byline}
+						<HeadRows
+							{...head}
+							headPx={headSizeOf(placement, sheetGrid.row_px)}
+							linePx={placement.headLinePx}
+							measurePx={placement.headMeasurePx}
+							leading={type.titleLeading}
+							compact={item.display?.brief?.compact === true}
+							{microPx}
+						/>
 					{/if}
 					{@const columns = textColumnsFor(edition, placement.colSpan)}
 					{@const brief = briefOf(item)}
@@ -495,16 +497,15 @@
 					     An older edition has none and prints one column flow. -->
 					{@const runs = brief ? null : (item.display?.runs ?? null)}
 					{#if plate}
-						<!-- The plate spans the story in its reserved box; the
-						     composer charged the same rows (docs/page-contract.md §6). -->
-						<figure class="mt-2 mb-2">
-							<Media
-								image={{ url: plate.url, alt: plate.alt ?? '' }}
-								ratio={type.plateAspect}
-								aspectRatio={plateAspect}
-								fit={plateAspect ? 'cover' : 'contain'}
-							/>
-						</figure>
+						<!-- The picture that opens the story, in the box the plan charged: the box suits the
+						     image, and `contain` never crops it (`StoryPlate`). -->
+						<StoryPlate
+							url={plate.url}
+							alt={plate.alt ?? ''}
+							box={'box' in plate ? plate.box : undefined}
+							ratio={type.plateAspect}
+							aspectRatio={plateAspect}
+						/>
 					{/if}
 					{#if runs}
 						{@const inline = new Map(
@@ -515,15 +516,15 @@
 						{#each runs as run, runIndex (runIndex)}
 							{#if run.kind === 'text'}
 								<div
-									class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+									class="story-body font-body text-[length:var(--sheet-body-px)] leading-(--sheet-row-px)"
 									class:drop={role === 'lead' && part === 1 && run.from === 0}
-									style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+									style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
 								>
 									<Blocks
 										blocks={runBlocks(item, run.from, run.to)}
 										offset={run.from}
 										inlineRows={inline}
-										{rowPx}
+										rowPx={sheetGrid.row_px}
 										preview
 										imageAspect={plateAspect}
 										skipImageUrl={skipCover}
@@ -536,11 +537,10 @@
 								     the composer charged exactly these rows. A wide picture
 								     (a screenshot, a banner) shrinks to fit the box, so its
 								     content is never cut at the edges of the box. -->
-								<!-- The box is the rows the composer charged, in page pixels:
-								     `--reader-leading` is a line-height multiplier, not a length. -->
+								<!-- The box is the rows the composer charged, in page pixels. -->
 								<figure
 									class="break-inside-avoid"
-									style="height: {run.rows * rowPx}px;"
+									style="height: {run.rows * sheetGrid.row_px}px;"
 								>
 									<Media
 										image={{ url: picture.url, alt: picture.alt ?? '' }}
@@ -554,10 +554,10 @@
 						{/each}
 						{:else}
 						<div
-							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+							class="story-body font-body text-[length:var(--sheet-body-px)] leading-(--sheet-row-px)"
 							class:brief-body={brief !== null}
 							class:drop={role === 'lead' && part === 1}
-							style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+							style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
 						>
 							<Blocks
 								blocks={rest}
@@ -590,7 +590,13 @@
 						>
 							Full story, page
 							{#if pointerHref(item.display.pointer)}
-								<a href={pointerHref(item.display.pointer)}>{item.display.pointer}</a>
+								<!-- A link leaves the paper in its own tab (`landing.ts` states the same rule for
+								     a press on an item): the edition a reader is holding stays behind it. -->
+								<a
+									href={pointerHref(item.display.pointer)}
+									target="_blank"
+									rel="noreferrer noopener">{item.display.pointer}</a
+								>
 							{:else}
 								<span>{item.display.pointer}</span>
 							{/if}
@@ -807,9 +813,6 @@
 	/* Only newly composed compact briefs use this pixel contract. These values
 	   match layout.py's BRIEF_*_PX constants; legacy entries keep their spacing.
 	   A source owns one row and the pointer is reserved even when absent. */
-	.compact-brief .story-headline {
-		margin-top: 0;
-	}
 	.compact-brief .story-body.brief-body {
 		margin-top: 4px;
 		line-height: 19px;

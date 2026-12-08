@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -13,7 +14,7 @@ const SOURCE = '30000000-0000-4000-8000-000000000001';
 const PROFILE = '00000000-0000-4000-8000-000000000001';
 
 async function open(page: Page) {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto(`/sources?settings=${encodeURIComponent(SOURCE)}`);
 	const dialog = page.getByRole('dialog', { name: 'Source settings' });
 	await expect.poll(() => dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
@@ -22,7 +23,7 @@ async function open(page: Page) {
 
 test.beforeEach(async ({ request }) => {
 	// The double remembers a saved layout, so each case starts from the preset.
-	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 });
@@ -45,7 +46,7 @@ test('says where a source prints and changes that block’s look', async ({ page
 	// The card stays open, and shows the saved value rather than the draft.
 	await expect(dialog.getByLabel('How Latest prints Settings test source')).toHaveValue('line');
 
-	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+	const stored = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/layout`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	const block = (await stored.json()).layout.sections[1].blocks[0];
@@ -53,7 +54,7 @@ test('says where a source prints and changes that block’s look', async ({ page
 });
 
 test('works without JavaScript', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto(`/sources?settings=${encodeURIComponent(SOURCE)}`);
 	const dialog = page.getByRole('dialog', { name: 'Source settings' });
 	const menu = dialog.getByLabel('How Latest prints Settings test source');

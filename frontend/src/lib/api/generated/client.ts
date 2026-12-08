@@ -346,6 +346,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Owned Paper */
+        get: operations["get_owned_paper_v1_profiles__profile_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/settings/sources/lookup": {
         parameters: {
             query?: never;
@@ -455,6 +472,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/library/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Library Sources
+         * @description One keyset page of this paper's Library, with counts for the scope.
+         *
+         *     The page is sorted on `lower(name), id`, so the cursor is the lowercased
+         *     name of the last row. `all_sources` reaches the whole account; the link
+         *     fields still describe this paper.
+         */
+        get: operations["get_library_sources_v1_profiles__profile_id__library_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Paper Source
+         * @description Change one source on one paper. A key left out keeps its stored value.
+         *
+         *     Only the keys the reader sent reach the service, so `None` clears a field
+         *     while an omission does not. The service rejects an unknown treatment; the
+         *     paper and source are scoped by the caller's user id.
+         */
+        put: operations["put_paper_source_v1_profiles__profile_id__sources__source_id__put"];
+        post?: never;
+        /**
+         * Delete Paper Source
+         * @description Remove this paper's link. The account keeps the source.
+         */
+        delete: operations["delete_paper_source_v1_profiles__profile_id__sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Paper Memory
+         * @description This paper's recent editions and this reader's opens, never another paper's.
+         */
+        get: operations["get_paper_memory_v1_profiles__profile_id__memory_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget Paper What I Opened
+         * @description Forget this reader's opens in this paper; printed editions are untouched.
+         */
+        delete: operations["forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/connections/providers": {
         parameters: {
             query?: never;
@@ -462,7 +555,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Providers */
+        /**
+         * Get Providers
+         * @description Which providers this instance offers, and what a reader needs to set one up.
+         *
+         *     One read for the whole card (ADR-0128): a client id is an identifier, so it is
+         *     shown masked, and the secret is never part of this answer.
+         */
         get: operations["get_providers_v1_connections_providers_get"];
         put?: never;
         post?: never;
@@ -534,6 +633,77 @@ export interface paths {
         put?: never;
         /** Post Disconnect */
         post: operations["post_disconnect_v1_connections__connection_id__disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/instance/connected-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Connected App
+         * @description Store the app, encrypted. An admin's act: it is one credential for everyone.
+         */
+        put: operations["put_connected_app_v1_instance_connected_app_put"];
+        post?: never;
+        /**
+         * Delete Connected App
+         * @description Forget the stored app; the environment, if it sets one, is in force again.
+         */
+        delete: operations["delete_connected_app_v1_instance_connected_app_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description One picture at one width, or 404 with no detail about why.
+         *
+         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
+         *     wants the largest width the paper draws, not a 422.
+         */
+        get: operations["get_picture_v1_items__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/cutout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cutout
+         * @description One picture's matte plate, or 404 with no detail about why (ADR-0125).
+         *
+         *     The plan states the plate as `/cutouts/<digest>.webp`; the bytes are served only when the
+         *     caller owns the item, the plate's sidecar recomputes to that digest, and the sidecar names a
+         *     source that is exactly one of this item's stored pictures. GET never runs inference.
+         */
+        get: operations["get_cutout_v1_items__item_id__cutout_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -633,6 +803,30 @@ export interface paths {
         };
         /** Get Edition */
         get: operations["get_edition_v1_editions__edition_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Plan
+         * @description One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
+         *
+         *     The plan row is the artifact, so the read is the scope: another reader's edition has no
+         *     plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
+         *     plan was frozen with its edition.
+         */
+        get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1111,10 +1305,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Record Read Act */
+        put: operations["record_read_act_v1_editions__edition_id__reads__item_id__put"];
         post?: never;
         /** Mark Unread */
         delete: operations["mark_unread_v1_editions__edition_id__reads__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget What I Opened
+         * @description Clear what the reader opened, how far they read and their passes. Dismissals survive.
+         */
+        delete: operations["forget_what_i_opened_v1_reads_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1148,6 +1363,24 @@ export interface paths {
         /** Get Paper Status Route */
         get: operations["get_paper_status_route_v1_profiles__profile_id__status_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/desks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Desks */
+        get: operations["get_paper_desks_v1_profiles__profile_id__desks_get"];
+        /** Put Paper Desks */
+        put: operations["put_paper_desks_v1_profiles__profile_id__desks_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1348,6 +1581,22 @@ export interface components {
             /** Tags */
             tags?: string[] | null;
         };
+        /**
+         * AlcoveRule
+         * @description The item the editor's lead chose, with the art facts the choice read.
+         */
+        AlcoveRule: {
+            /** Item Id */
+            item_id: string;
+            /** Worth */
+            worth: number;
+            /** Art Capacity */
+            art_capacity: number;
+            treatment: components["schemas"]["Treatment"];
+            /** Quiet Share */
+            quiet_share?: number | null;
+            reason: components["schemas"]["Reason"];
+        };
         /** AppearancePrefsPayload */
         AppearancePrefsPayload: {
             /**
@@ -1407,6 +1656,147 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        BlockKind: "paragraph" | "heading" | "quote" | "list" | "image" | "code" | "divider";
+        /**
+         * BlockRef
+         * @description A block group kept visible in the plan, so the checker can name it (§2.2).
+         */
+        BlockRef: {
+            /** Group Id */
+            group_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Part */
+            part: number;
+            /** Of Parts */
+            of_parts: number;
+        };
+        /**
+         * BodyBlock
+         * @description One block of a source's body, in the source's order.
+         *
+         *     A quote keeps its attribution. A heading keeps its level. A list keeps its
+         *     items. A picture block keeps its own picture and, when the source wrote one,
+         *     the figure's caption beside it.
+         */
+        BodyBlock: {
+            kind: components["schemas"]["BlockKind"];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * By
+             * @description A quote's attribution.
+             */
+            by?: string | null;
+            /** Level */
+            level?: number | null;
+            /** Items */
+            items?: string[];
+            picture?: components["schemas"]["Picture"] | null;
+            /**
+             * Caption
+             * @description A figure's own words beside its picture, as the source wrote them.
+             */
+            caption?: string | null;
+            /**
+             * Words
+             * @description The block's own word count, so a preview is priced from facts.
+             */
+            words?: number | null;
+            /**
+             * Divider Copies
+             * @description Marks collapsed into one.
+             */
+            divider_copies?: number | null;
+        };
+        /**
+         * BodyCut
+         * @description The editor's decision for one reading article, in source block order.
+         *
+         *     A `full` cut prints every body block. An `at_break` cut prints the prefix through
+         *     `end_block`. `blocks` and `block_indices` are copies of the facts prefix, so flow
+         *     never re-derives an end from a paragraph count or a preset.
+         */
+        BodyCut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "full" | "at_break";
+            end_block?: components["schemas"]["Index"] | null;
+            /**
+             * @description The story's first real paragraph: the chrome a page leaves at the head of a body (a username list, a TL;DR summary) is not the article, so no cut prices it and the pour never prints it (M2, ruling 30 Nov 2026).
+             * @default 0
+             */
+            start_block: components["schemas"]["Index"];
+            /**
+             * Block Indices
+             * @default []
+             */
+            block_indices: components["schemas"]["Index"][];
+            /**
+             * Blocks
+             * @default []
+             */
+            blocks: components["schemas"]["BodyBlock"][];
+            /** Body Words */
+            body_words: number;
+            /** Total Words */
+            total_words: number;
+            break_at?: components["schemas"]["Break"] | null;
+            reason: components["schemas"]["Reason"];
+            /**
+             * Label Key
+             * @default
+             */
+            label_key: string;
+            /**
+             * Endings
+             * @description The editor's good endings, latest first; rank 0 is end_block.
+             */
+            endings?: components["schemas"]["Index"][];
+        };
+        Box: [
+            components["schemas"]["Share"],
+            components["schemas"]["Share"],
+            components["schemas"]["Share"],
+            components["schemas"]["Share"]
+        ];
+        /**
+         * Break
+         * @description A place a preview may end, after a block, with its score and stated reasons.
+         */
+        Break: {
+            /** After Block */
+            after_block: number;
+            /** Words Before */
+            words_before: number;
+            /** Minutes After */
+            minutes_after: number;
+            /** Score */
+            score: number;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["BreakReason"][];
+        };
+        /**
+         * BreakReason
+         * @description One stated reason for a break's score, with the values that made it.
+         */
+        BreakReason: {
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
         /** CallbackRequest */
         CallbackRequest: {
             /** State */
@@ -1437,6 +1827,39 @@ export interface components {
             /** Height */
             height: ("auto" | "quarter" | "half" | "page") | null;
         };
+        /**
+         * Clip
+         * @description What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.
+         *
+         *     The mask is a picture's own subject mask (`contracts/picture_facts.PictureSubject.mask`):
+         *     a small PNG the plan carries, so the reader resolves no facts. A cut-out is a matting
+         *     model's alpha offer (`PictureFacts.cutout`). Both state the print size their edge holds;
+         *     a bigger clip is refused by the composer with `clip.mask_too_small {holds_px, need_px}`.
+         */
+        Clip: {
+            shape?: components["schemas"]["ShapeGeometry"] | null;
+            /** Mask */
+            mask?: string | null;
+            /** Mask Columns */
+            mask_columns?: number | null;
+            /** Mask Model */
+            mask_model?: string | null;
+            /** Cutout Src */
+            cutout_src?: string | null;
+            /** Cutout Model */
+            cutout_model?: string | null;
+            /** Holds Px */
+            holds_px?: number | null;
+        };
+        /** ConnectedAppIn */
+        ConnectedAppIn: {
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret: string;
+            /** Public Base Url */
+            public_base_url: string;
+        };
         /** ConnectionOut */
         ConnectionOut: {
             /**
@@ -1458,6 +1881,40 @@ export interface components {
              */
             connected_at: string;
         };
+        /**
+         * ContourReading
+         * @description Peaks, repeats and flatness at one resolution, with the cost they make.
+         */
+        ContourReading: {
+            source: components["schemas"]["ReadingSource"];
+            /**
+             * Loudness
+             * @default []
+             */
+            loudness: components["schemas"]["Loudness"][];
+            /**
+             * Peaks
+             * @default 0
+             */
+            peaks: number;
+            /**
+             * Repeats
+             * @default 0
+             */
+            repeats: number;
+            /**
+             * Flatness
+             * @default 0
+             */
+            flatness: number;
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: number;
+        };
+        /** @enum {string} */
+        CutoutAbsent: "small_size" | "over_budget" | "model_absent" | "no_subject" | "not_eligible";
         /**
          * DecidedByAutomatic
          * @description The arrangement picked the look, because the block named none.
@@ -1602,6 +2059,56 @@ export interface components {
             code: "type-default";
             params: components["schemas"]["NoParams"];
         };
+        /** DeskChoiceIn */
+        DeskChoiceIn: {
+            /** Desk Id */
+            desk_id: string;
+            /**
+             * Room
+             * @default usual
+             */
+            room: string;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Position */
+            position?: number | null;
+        };
+        /** DeskOut */
+        DeskOut: {
+            /** Desk Id */
+            desk_id: string;
+            /** Name */
+            name: string;
+            /** Room */
+            room: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Position */
+            position: number | null;
+            /** Parent */
+            parent: string | null;
+            /** Default Hidden */
+            default_hidden: boolean;
+            /** Stated */
+            stated: boolean;
+            /** Recent Sources */
+            recent_sources?: string[];
+        };
+        /** DesksIn */
+        DesksIn: {
+            /** Desks */
+            desks: components["schemas"]["DeskChoiceIn"][];
+        };
+        /** DesksOut */
+        DesksOut: {
+            /** Rooms */
+            rooms: string[];
+            /** Desks */
+            desks: components["schemas"]["DeskOut"][];
+        };
         /** DraftCoverageIn */
         DraftCoverageIn: {
             /** Sections */
@@ -1627,6 +2134,8 @@ export interface components {
             /** Tags */
             tags: string[];
         };
+        /** @enum {string} */
+        Edge: "top" | "left" | "right" | "bottom";
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
@@ -1672,6 +2181,8 @@ export interface components {
             } | null;
             /** Composer Version */
             composer_version?: string | null;
+            /** Plan Index Rows */
+            plan_index_rows?: number | null;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -1689,6 +2200,12 @@ export interface components {
             title?: string | null;
             /** Url */
             url?: string | null;
+            /**
+             * Open At
+             * @default reader
+             * @enum {string}
+             */
+            open_at: "reader" | "source";
             /** Published At */
             published_at?: string | null;
             /** Source */
@@ -1746,7 +2263,7 @@ export interface components {
             display?: {
                 [key: string]: unknown;
             } | null;
-            facets: components["schemas"]["FacetView"];
+            facets?: components["schemas"]["FacetView"] | null;
         };
         /**
          * EditionNote
@@ -1767,6 +2284,19 @@ export interface components {
             page: string;
             /** Row */
             row: number;
+        };
+        /**
+         * EditionPagePlanResponse
+         * @description One frame's page plan, in the envelope that names what it is.
+         */
+        EditionPagePlanResponse: {
+            /** Edition Id */
+            edition_id: string;
+            /** Frame Id */
+            frame_id: string;
+            /** Schema Version */
+            schema_version: string;
+            page_plan: components["schemas"]["PagePlan"];
         };
         /**
          * EditionPreviewResponse
@@ -1820,6 +2350,8 @@ export interface components {
             } | null;
             /** Composer Version */
             composer_version?: string | null;
+            /** Plan Index Rows */
+            plan_index_rows?: number | null;
             /** Ms */
             ms: number;
             /**
@@ -1836,6 +2368,75 @@ export interface components {
              * @default 0
              */
             ceiling_cuts: number;
+        };
+        /**
+         * EditionScore
+         * @description The one ledger a composed frame carries: choice, prediction, measurement, reasons.
+         */
+        EditionScore: {
+            /** Desk Order */
+            desk_order: string[];
+            /**
+             * Page Sequence
+             * @default []
+             */
+            page_sequence: string[];
+            alcove: components["schemas"]["AlcoveRule"];
+            /** Day Hue */
+            day_hue?: number | null;
+            predicted?: components["schemas"]["ContourReading"];
+            measured?: components["schemas"]["ContourReading"] | null;
+            /**
+             * Turns
+             * @default []
+             */
+            turns: components["schemas"]["Turn"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+            /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /**
+             * Peak Budget
+             * @default 2
+             */
+            peak_budget: number;
+            /**
+             * Peak Threshold
+             * @default 0.7
+             */
+            peak_threshold: number;
+        };
+        EffectCode: string;
+        /**
+         * EndMark
+         * @description One story's end mark, as the style states it (owner, D138/D162).
+         *
+         *     A printer's tombstone is a box of ink after the last word, never a character, so no face is
+         *     asked for a glyph it does not ship. The look is data: the style's shape row states the size
+         *     (from the face's cap height), the ink, the shape and the air after the last word.
+         */
+        EndMark: {
+            /** @description The box's side, from the style's cap height. */
+            size_px: components["schemas"]["TypePx"];
+            /**
+             * @description The air after the last word.
+             * @default 8
+             */
+            gap_px: components["schemas"]["Px"];
+            /**
+             * Shape
+             * @default square
+             * @enum {string}
+             */
+            shape: "square" | "circle" | "diamond";
+            /** @default accent */
+            tone: components["schemas"]["Tone"];
         };
         /**
          * FacetArt
@@ -1876,6 +2477,7 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        FactPath: string;
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
             /** Id */
@@ -1939,11 +2541,171 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * FillFallback
+         * @description The honest fallback when a stated picture is absent, or cannot be filled.
+         */
+        FillFallback: {
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "chalk" | "ink" | "gold";
+            /** Edge Px */
+            edge_px: number;
+            /**
+             * Ink
+             * @default [
+             *       "paper"
+             *     ]
+             */
+            ink: components["schemas"]["InkSource"][];
+            /**
+             * Display Floor
+             * @default 3
+             */
+            display_floor: number;
+        };
+        /**
+         * Filter
+         * @description One tone treatment, taking its inks from the picture's own measured palette.
+         *
+         *     A style row states palette slots; the plan states the resolved hexes, so the lineage check
+         *     can trace every printed tone (art-direction §2). `screentone` states a print screen: its
+         *     cell in px and its angle, so two editions' dots are the same dots.
+         */
+        Filter: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "duotone" | "screentone" | "one_colour" | "noise";
+            dark?: components["schemas"]["Tone"] | null;
+            light?: components["schemas"]["Tone"] | null;
+            ink?: components["schemas"]["Tone"] | null;
+            dark_hex?: components["schemas"]["HexColour"] | null;
+            light_hex?: components["schemas"]["HexColour"] | null;
+            ink_hex?: components["schemas"]["HexColour"] | null;
+            /** Pitch Px */
+            pitch_px?: number | null;
+            /**
+             * Angle Deg
+             * @default 45
+             */
+            angle_deg: number;
+            /**
+             * Alpha
+             * @description A grain's strength, as the share of the art's own tone it adds: `noise` alone. None takes the reader's shipped default, so a page that states nothing is the page it always was. A photograph that already carries its own screen wants a weaker grain than a clean one; the value is a designer's row, not a constant.
+             */
+            alpha?: number | null;
+        };
+        /**
+         * FitCode
+         * @description One move the composer made to close a short page.
+         *
+         *     Step numbers are the page kit's §7.5 table, not `flow.js`'s
+         *     (`docs/curated-edition-implementation-plan.md` §2.10).
+         */
+        FitCode: {
+            /** Step */
+            step: number;
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        "FormId_a-z__a-z0-9_________a-z0-9________": string;
+        /**
+         * FormMarks
+         * @description One primitive's share of the form: a layer, a fill, a scale, a colour, a word.
+         */
+        FormMarks: {
+            /** Route Id */
+            route_id: string;
+            form: components["schemas"]["FormId_a-z__a-z0-9_________a-z0-9________"];
+            plane?: components["schemas"]["Plane"] | null;
+            /**
+             * Cross
+             * @default false
+             */
+            cross: boolean;
+            fill_src?: components["schemas"]["FactPath"] | null;
+            /** Fill Focal */
+            fill_focal?: [
+                number,
+                number
+            ] | null;
+            fill_colour?: components["schemas"]["HexColour"] | null;
+            fill_fallback?: components["schemas"]["FillFallback"] | null;
+            fill_ink?: components["schemas"]["HexColour"] | null;
+            /** Fill Treatment */
+            fill_treatment?: ("none" | "plane_art" | "scrim" | "numeral_fill" | "column" | "plate" | "bleed" | "strip" | "pair" | "loupe" | "on_paper" | "duotone") | null;
+            fill_reason?: components["schemas"]["Reason"] | null;
+            /** Focal */
+            focal?: [
+                number,
+                number
+            ] | null;
+            /**
+             * Monumental
+             * @default false
+             */
+            monumental: boolean;
+            /** Scale Role */
+            scale_role?: ("display" | "small") | null;
+            tint?: components["schemas"]["HexColour"] | null;
+            night?: components["schemas"]["HexColour"] | null;
+            accent?: components["schemas"]["HexColour"] | null;
+            ink?: components["schemas"]["HexColour"] | null;
+            /**
+             * Feather Px
+             * @default 0
+             */
+            feather_px: number;
+            /**
+             * Scrim Px
+             * @default 0
+             */
+            scrim_px: number;
+            /**
+             * Scrim Core Px
+             * @default 0
+             */
+            scrim_core_px: number;
+            /**
+             * Scrim Side
+             * @default left
+             * @enum {string}
+             */
+            scrim_side: "left" | "right" | "bottom" | "top";
+            /** Kicker */
+            kicker?: string | null;
+            /**
+             * Effects
+             * @default []
+             */
+            effects: components["schemas"]["EffectCode"][];
+            /** Art Area Pct */
+            art_area_pct?: number | null;
+            /**
+             * Bleed
+             * @default false
+             */
+            bleed: boolean;
+            /**
+             * Rhythm
+             * @default []
+             */
+            rhythm: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        HexColour: string;
         /** HighlightCreate */
         HighlightCreate: {
             /**
@@ -2010,6 +2772,11 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** @enum {string} */
+        HueUse: "none" | "kicker" | "rule" | "atmosphere";
+        Index: number;
+        /** @enum {string} */
+        InkSource: "accent" | "light" | "ink" | "paper";
         /**
          * ItemCandidateOut
          * @description A block on the page that repeats, with the reason it is offered.
@@ -2113,13 +2880,33 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * JobFailureReason
+         * @description Why a job failed, in the shape every reason takes: `{kind, code, params}`.
+         *
+         *     `error` on the status is the code a caller can branch on (`curated_failed`,
+         *     `edition_page_limit`). This is the record behind it: the stage a curated paper failed
+         *     at and a short code for the error, never a sentence (AGENTS.md, structured reasons).
+         */
+        JobFailureReason: {
+            /** Kind */
+            kind: string;
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
         /** JobStatusResponse */
         JobStatusResponse: {
             /** Status */
             status: string;
             /** Error */
             error?: string | null;
+            reason?: components["schemas"]["JobFailureReason"] | null;
         };
+        JsonScalar: string | number | boolean;
         /**
          * KeptMarkOut
          * @description A kept mark, with what the notebook draws it from.
@@ -2218,6 +3005,120 @@ export interface components {
                 [key: string]: components["schemas"]["LayoutAnswers"];
             };
         };
+        /**
+         * Ledger
+         * @description The single keyed source of every number the edition prints.
+         */
+        Ledger: {
+            sitting?: components["schemas"]["LedgerNumber"];
+            /**
+             * Words Per Minute
+             * @default 238
+             */
+            words_per_minute: number;
+            /** Numbers */
+            numbers?: {
+                [key: string]: components["schemas"]["LedgerNumber"];
+            };
+        };
+        /**
+         * LedgerNumber
+         * @description One printed number and the key that authorises it (ADR amendment 10 §1).
+         *
+         *     Lives next to the arithmetic that prices it; `editorial` re-exports it for the many
+         *     callers that read it from there.
+         */
+        LedgerNumber: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "minutes" | "items";
+            /** Sitting Minutes */
+            sitting_minutes: number;
+            /**
+             * Item Ids
+             * @default []
+             */
+            item_ids: string[];
+            /** Destination */
+            destination?: string | null;
+        };
+        /** LibraryCountOut */
+        LibraryCountOut: {
+            /** Key */
+            key: string | null;
+            /** Count */
+            count: number;
+        };
+        /** LibraryPageOut */
+        LibraryPageOut: {
+            /** Items */
+            items: components["schemas"]["LibrarySourceOut"][];
+            /** Total */
+            total: number;
+            /** Next Name */
+            next_name: string | null;
+            /** Next Id */
+            next_id: string | null;
+            summary: components["schemas"]["LibrarySummaryOut"];
+        };
+        /**
+         * LibrarySourceOut
+         * @description One Library row: account facts plus this paper's own choices.
+         */
+        LibrarySourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Alias */
+            alias: string | null;
+            /** In Paper */
+            in_paper: boolean;
+            /** Desk */
+            desk: string | null;
+            /** Treatment */
+            treatment: string | null;
+            /** Muted */
+            muted: boolean;
+            /** Kinds */
+            kinds: string[];
+            /** Tags */
+            tags: string[];
+            /** Health */
+            health: string;
+            /** Failing */
+            failing: boolean;
+            /** Quiet */
+            quiet: boolean;
+            /** Changed */
+            changed: boolean;
+        };
+        /** LibrarySummaryOut */
+        LibrarySummaryOut: {
+            /** Total */
+            total: number;
+            /** In Paper */
+            in_paper: number;
+            /** Changed */
+            changed: number;
+            /** Failing */
+            failing: number;
+            /** Quiet */
+            quiet: number;
+            /** By Desk */
+            by_desk: components["schemas"]["LibraryCountOut"][];
+            /** By Kind */
+            by_kind: components["schemas"]["LibraryCountOut"][];
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -2243,6 +3144,78 @@ export interface components {
             role: string;
             /** Onboarded */
             onboarded: boolean;
+        };
+        /**
+         * Loudness
+         * @description One reading of one block: a desk index before the pour, or a page after it.
+         */
+        Loudness: {
+            source: components["schemas"]["ReadingSource"];
+            /** At */
+            at: number;
+            /** Value */
+            value: number;
+            /**
+             * Basis
+             * @default []
+             */
+            basis: string[];
+        };
+        /**
+         * MemoryOut
+         * @description Counts over this paper's recent editions and this reader's opens.
+         */
+        MemoryOut: {
+            /** Placed */
+            placed: number;
+            /** Opened */
+            opened: number;
+            /** Editions */
+            editions: number;
+        };
+        /**
+         * NativeFace
+         * @description The Mincho cut to this frame's own native titles, carried in the plan.
+         *
+         *     `docs/art-direction.md` §8: a Japanese title is set in one hand. The kana cut cannot
+         *     draw a kanji, so at compose time the movement's Mincho is cut to exactly the glyphs of
+         *     the edition's native titles (`app.curated.typeset.native_face`) and the plan carries
+         *     the result. The plan carries the bytes because a font is part of what the reader draws
+         *     and the browser talks only to SvelteKit: no route, no cache and no second request to
+         *     keep in step with the composed plan.
+         *
+         *     The face adds glyphs; it never replaces the movement's own cut. `base` is the cut it
+         *     extends (one generation of the same file), so the reader stacks this face first and
+         *     lets the base, then the style's fallback tail, draw everything else.
+         */
+        NativeFace: {
+            /**
+             * Hash
+             * @description The glyph set's hash: the cache key, so two editions that print the same glyphs carry byte-identical faces under one name.
+             */
+            hash: string;
+            /**
+             * Family
+             * @description The CSS family the reader declares.
+             */
+            family: string;
+            /**
+             * Base
+             * @description The shipped cut this face extends: its kana, its Latin, its design.
+             */
+            base: string;
+            /**
+             * Glyphs
+             * @description The characters this face adds, in code-point order, as a string.
+             */
+            glyphs: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Woff2 B64
+             * @description The subset woff2, base64, as the plan carries it.
+             */
+            woff2_b64: string;
         };
         /**
          * NoParams
@@ -2365,6 +3338,7 @@ export interface components {
              * @constant
              */
             skip_setup: true;
+            selection?: components["schemas"]["OnboardingSelection"] | null;
         };
         /** OnboardingResponse */
         OnboardingResponse: {
@@ -2376,6 +3350,170 @@ export interface components {
             /** Job Id */
             job_id: number;
         };
+        /** OnboardingSelection */
+        OnboardingSelection: {
+            /** Shown */
+            shown: string[];
+            /** Selected */
+            selected: string[];
+        };
+        /**
+         * Page
+         * @description One page: its primitives, what it proves, and the moves that shaped it.
+         */
+        Page: {
+            /** N */
+            n: number;
+            role: components["schemas"]["PageRole"];
+            /**
+             * Section
+             * @description The section's id, or empty.
+             * @default
+             */
+            section: string;
+            /**
+             * Desk
+             * @description The one desk whose section printed this page, or empty when the page is not one desk's (the cover, the contents, More, or a page two departments share). A form compiles its marks on its own desk's pages, and a desk's composition replaces its own pages and keeps the rest (EXTENSIBILITY-GAPS G16/G17).
+             * @default
+             */
+            desk: string;
+            /**
+             * Stock
+             * @default false
+             */
+            stock: boolean;
+            palette?: components["schemas"]["Palette"] | null;
+            /** Shape */
+            shape?: string | null;
+            slack_px: components["schemas"]["Px"];
+            /** Primitives */
+            primitives?: components["schemas"]["Primitive"][];
+            /** Fit */
+            fit?: components["schemas"]["FitCode"][];
+            /** Blocks */
+            blocks?: components["schemas"]["BlockRef"][];
+            /**
+             * Feats
+             * @description Feature ids this page prints.
+             */
+            feats?: string[];
+            /**
+             * Rids
+             * @description Rundown row ids this page prints.
+             */
+            rids?: string[];
+            /**
+             * Refs
+             * @description Item id to the page number the edition prints for it.
+             */
+            refs?: {
+                [key: string]: number;
+            };
+            /**
+             * Air
+             * @description A page that may breathe: the cover and the lead opener.
+             * @default false
+             */
+            air: boolean;
+            /** @description A page that shows a rule's limit, named as a structured reason. */
+            finding?: components["schemas"]["Reason"] | null;
+            /**
+             * Reasons
+             * @description The choices this page states about itself, as structured reasons: the accent its article's pictures lend it (ADR-0113 §2) and the treatment each picture earned (ADR-0113 §3). `finding` is a rule's limit; these are the page's own decisions.
+             */
+            reasons?: components["schemas"]["Reason"][];
+        };
+        /**
+         * PagePlan
+         * @description The top-level model of the page plan contract.
+         */
+        PagePlan: {
+            schema_version: components["schemas"]["SchemaVersion"];
+            /** Edition Id */
+            edition_id: string;
+            /** Frame Id */
+            frame_id: string;
+            provenance: components["schemas"]["Provenance"];
+            palette: components["schemas"]["Palette"];
+            print_palette?: components["schemas"]["Palette"];
+            /** Pages */
+            pages: components["schemas"]["Page"][];
+            /**
+             * Reading Order
+             * @description Document order for a screen reader (§2.9).
+             */
+            reading_order?: components["schemas"]["PrimitiveRef"][];
+            /**
+             * Badness
+             * @description The fit search's cost for the plan it kept (§2.3).
+             */
+            badness?: number | null;
+            /**
+             * Scale Step
+             * @description The edition-wide scale the fit search kept (§7.5 step 3).
+             * @default 0
+             */
+            scale_step: number;
+            ledger?: components["schemas"]["Ledger"] | null;
+            /** Printed Bodies */
+            printed_bodies?: {
+                [key: string]: components["schemas"]["PrintedBody"];
+            };
+            /**
+             * Findings
+             * @description What the edition had to accept rather than refuse, as structured reasons — one per thing, not one per item: a character the typeface has no glyph for is set as `typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November).
+             */
+            findings?: components["schemas"]["Reason"][];
+            score?: components["schemas"]["EditionScore"] | null;
+            native_face?: components["schemas"]["NativeFace"] | null;
+        };
+        /** @enum {string} */
+        PageRole: "cover" | "contents" | "body" | "closing" | "back-cover" | "colophon";
+        /**
+         * Palette
+         * @description The resolved colours of the edition. A name here would need the style.
+         */
+        Palette: {
+            stock: components["schemas"]["HexColour"];
+            accent: components["schemas"]["HexColour"];
+            /** @description The accent that reads on `paper` (ADR-0088 §6c); a plan stored before the field existed states None and the reader keeps `accent`. */
+            accent_paper?: components["schemas"]["HexColour"] | null;
+            paper: components["schemas"]["HexColour"];
+            ink: components["schemas"]["HexColour"];
+            chalk: components["schemas"]["HexColour"];
+            soft: components["schemas"]["HexColour"];
+            /** @description The muted ink on `stock` (ADR-0088 §6c): the stock's own chalk at the same strength as `soft`, stated so a critic can measure a muted credit on a cover. */
+            muted_stock?: components["schemas"]["HexColour"] | null;
+            /** @description The pale mount a whole picture stands on (DK0471): a light tint of `paper`, never the muted ink. Absent on a plan stored before the mat tone existed. */
+            mat?: components["schemas"]["HexColour"] | null;
+            /** @description The mat on a stocked page: a lighter step of the Look's `stock`, stated so the reader resolves no colour (ADR-0088 §6c's two-ground precedent). */
+            mat_stock?: components["schemas"]["HexColour"] | null;
+            /** @description A hairline on the inner sheet: the page's own ink at the sheet's hair share of the type (`tokens.json` `rule.hair`, 14%). Absent on a plan stored before the rule tones were data, and the reader keeps the ink. */
+            hair?: components["schemas"]["HexColour"] | null;
+            /** @description A group rule: ink at 24%. */
+            mid?: components["schemas"]["HexColour"] | null;
+            /** @description A head rule: ink at 62%. */
+            head?: components["schemas"]["HexColour"] | null;
+            /** @description The hairline on the Look's stock: its type at 14%. */
+            hair_stock?: components["schemas"]["HexColour"] | null;
+            /** @description The group rule on the stock. */
+            mid_stock?: components["schemas"]["HexColour"] | null;
+            /** @description The head rule on the stock. */
+            head_stock?: components["schemas"]["HexColour"] | null;
+        };
+        /**
+         * PaletteCluster
+         * @description One quantised colour of the whole frame, in OKLCH and as the printer's hex.
+         */
+        PaletteCluster: {
+            hex: components["schemas"]["HexColour"];
+            share: components["schemas"]["Share"];
+            L: components["schemas"]["Share"];
+            /** C */
+            C: number;
+            /** H */
+            H: number;
+        };
         /** PaperOut */
         PaperOut: {
             /**
@@ -2385,6 +3523,39 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * PaperSourceChange
+         * @description A paper's choice on one source. A key left out keeps its stored value.
+         */
+        PaperSourceChange: {
+            /** Desk */
+            desk?: string | null;
+            /** Treatment */
+            treatment?: string | null;
+            /** Muted */
+            muted?: boolean | null;
+        };
+        /** PaperSourceOut */
+        PaperSourceOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Alias */
+            alias: string;
+            /** Desk */
+            desk: string | null;
+            /** Treatment */
+            treatment: string | null;
+            /** Muted */
+            muted: boolean;
         };
         /** PaperStatusOut */
         PaperStatusOut: {
@@ -2406,6 +3577,401 @@ export interface components {
             new_password: string;
         };
         /**
+         * Picture
+         * @description A picture's identity and the one fact record measured from its own pixels.
+         *
+         *     An item's lead picture states what it is and where it came from. Everything a layout
+         *     needs to place it — pixels, shape, focus, tones, palette and the first refusal — lives in
+         *     `facts`. The flat keys are accepted at the boundary so a stored payload or an older test
+         *     fixture states the same fact once; they are not stored on the model.
+         */
+        Picture: {
+            /** Kind */
+            kind?: ("photograph" | "key art" | "video still" | "sleeve" | "screenshot" | "illustration" | "avatar_or_logo" | "title_card" | "animated") | null;
+            /** Url */
+            url?: string | null;
+            /**
+             * Label
+             * @description The placeholder's own words.
+             */
+            label?: string | null;
+            /**
+             * Credit
+             * @description The picture's stated credit. An alt never supplies one.
+             */
+            credit?: string | null;
+            /**
+             * Caption
+             * @description The page's own words beside the picture, its credit removed (`GAP 10`).
+             */
+            caption?: string | null;
+            /**
+             * Credit Label
+             * @description The word the caption put before the credit: a stated medium, not a guess.
+             */
+            credit_label?: ("photo" | "photograph" | "image" | "illustration" | "video" | "credit" | "copyright") | null;
+            facts?: components["schemas"]["PictureFacts"];
+        };
+        /**
+         * PictureAffordance
+         * @description Whether the picture paints, the first structured rule that refused it, and why not.
+         *
+         *     `unmeasured_reason` is additive and optional, so no `SCHEMA_VERSION` bump (ADR-0094
+         *     amendment 01's rule). It says why a picture states no numbers, never that it is broken:
+         *     a picture refused by a cost decision is not a missing file, and the critic may print the
+         *     difference.
+         */
+        PictureAffordance: {
+            /** Usable Work Art */
+            usable_work_art: boolean;
+            refusal: components["schemas"]["PictureRefusal"] | null;
+            /** Measured */
+            measured: boolean;
+            unmeasured_reason?: components["schemas"]["UnmeasuredReason"] | null;
+        };
+        /**
+         * PictureBand
+         * @description A picture's band: the one word every reader uses for its shape.
+         * @enum {string}
+         */
+        PictureBand: "portrait" | "square" | "landscape" | "panorama" | "strip";
+        /**
+         * PictureCapacity
+         * @description What the picture can hold: pixels, shape, focus and the quiet map from one decode.
+         */
+        PictureCapacity: {
+            px_w?: components["schemas"]["Px"] | null;
+            px_h?: components["schemas"]["Px"] | null;
+            /** Aspect Label */
+            aspect_label?: string | null;
+            shape?: components["schemas"]["PictureShape"] | null;
+            /** Focus */
+            focus?: [
+                components["schemas"]["Share"],
+                components["schemas"]["Share"]
+            ] | null;
+            /** Sharpness */
+            sharpness?: number | null;
+            /** Contrast */
+            contrast?: number | null;
+            /** Ink */
+            ink?: number | null;
+            /** Flat */
+            flat?: number | null;
+            /** Edge */
+            edge?: number | null;
+            /** Value Weight */
+            value_weight?: number | null;
+            /** Quiet Cells */
+            quiet_cells?: components["schemas"]["PictureQuietCell"][];
+            quiet_region?: components["schemas"]["PictureQuietRegion"] | null;
+            subject?: components["schemas"]["PictureSubject"] | null;
+            /**
+             * Animated
+             * @description Whether the file holds more than one frame. `None`: not measured, which is never the same answer as `False`.
+             */
+            animated?: boolean | null;
+            /** @description The content's own box, `(x0, y0, x1, y1)` as shares. A crop and an aspect are taken from it; the file's own edges are not the picture's. */
+            frame?: components["schemas"]["Box"] | null;
+            /**
+             * Bars
+             * @description The sides a bar was measured on: the blurred copy either side, or black bands.
+             */
+            bars?: ("pillar" | "letter" | "both") | null;
+            /** @description Burned-in captions: the share of the frame's height that reads as one band of text. A page crops it away or frames the picture as an object; it does not print it under its own headline. */
+            caption?: components["schemas"]["Share"] | null;
+            /** @description The caption band's top edge, a share of the frame's height. A crop keeps a margin above it; a share alone rounds a line of text away. */
+            caption_top?: components["schemas"]["Share"] | null;
+            /**
+             * Enlarged From
+             * @description The width and height the enlargement started from, in pixels.
+             */
+            enlarged_from?: [
+                components["schemas"]["Px"],
+                components["schemas"]["Px"]
+            ] | null;
+            /** @description The trust behind the pixel size: the decoded file, its header, the address's size token, or the payload's claim. */
+            px_source?: components["schemas"]["PxSource"] | null;
+            /**
+             * Baked Text
+             * @description Burned-in lettering's boxes. A crop keeps clear of them; a title card may not print beside its own head. Empty: no lettering measured, never 'none exists'.
+             */
+            baked_text?: components["schemas"]["Box"][];
+        };
+        /**
+         * PictureCutout
+         * @description A matting model's alpha cut-out of this picture: the offer ADR-0122's break-out prints.
+         *
+         *     One offer, not two competing ones (owner, D214): `url` is the derived store's served
+         *     reference (`/cutouts/<digest>.webp`), `model` names the matting model that cut it, `kind`
+         *     what the cut is for (`portrait`, `object`, `general`), and `holds_px` the widest size the
+         *     cut edge prints clean at — the matte's own measured fact (MK1). A cut-out never prints above
+         *     its hold: the composer refuses with `clip.mask_too_small {holds_px, need_px}`. Additive and
+         *     optional, so no `SCHEMA_VERSION` bump (ADR-0094 amendment 01's rule).
+         */
+        PictureCutout: {
+            /**
+             * Url
+             * @description The derived store's served reference.
+             */
+            url: string;
+            /**
+             * Model
+             * @description The matting model that cut the figure.
+             */
+            model: string;
+            /**
+             * Kind
+             * @default general
+             * @enum {string}
+             */
+            kind: "portrait" | "object" | "general";
+            /**
+             * Px W
+             * @description The cut-out file's own width.
+             */
+            px_w: number;
+            /**
+             * Px H
+             * @description The cut-out file's own height.
+             */
+            px_h: number;
+            /**
+             * Holds Px
+             * @description The widest print size the cut edge holds, measured from its edge quality. Absent: the file holds at its own `px_w` (never above 1:1).
+             */
+            holds_px?: number | null;
+        };
+        /**
+         * PictureFacts
+         * @description Everything a department may ask of one picture, measured once at ingest.
+         */
+        PictureFacts: {
+            capacity?: components["schemas"]["PictureCapacity"];
+            palette?: components["schemas"]["PicturePalette"] | null;
+            colour?: components["schemas"]["HexColour"] | null;
+            affordance: components["schemas"]["PictureAffordance"];
+            /**
+             * Renditions
+             * @description Every file this picture is offered at, smallest first. Empty: the picture states one file and no size ladder.
+             */
+            renditions?: components["schemas"]["app__curated__contracts__picture_facts__PictureRendition"][];
+            /**
+             * Absent
+             * @description Sizes the source names but the file is gone (a header read stated no size). Kept for the fallback reason; never printed.
+             */
+            absent?: components["schemas"]["app__curated__contracts__picture_facts__PictureRendition"][];
+            cutout?: components["schemas"]["PictureCutout"] | null;
+            cutout_absent?: components["schemas"]["CutoutAbsent"] | null;
+            /** Content Hash */
+            content_hash?: string | null;
+        };
+        /**
+         * PictureFigure
+         * @description One figure in a picture: its own box and its share of the frame.
+         *
+         *     A cover can hold two characters and the salient-object model answers one; the mask's components
+         *     are what the fact states, so a crop keeps the union whole, or the dominant whole and a second
+         *     figure never cut mid-body.
+         */
+        PictureFigure: {
+            box: components["schemas"]["Box"];
+            coverage: components["schemas"]["Share"];
+        };
+        /**
+         * PicturePalette
+         * @description The picture's own tones: the four printed colours unchanged, plus measured clusters.
+         *
+         *     `night`, `accent`, `ink` and `chroma` are the round-3 look's HLS-derived values. Their
+         *     bytes do not move when the new facts land. `key_hue` and the clusters are OKLCH: a hue
+         *     comparison across the two wheels must convert first.
+         */
+        PicturePalette: {
+            night: components["schemas"]["HexColour"];
+            accent: components["schemas"]["HexColour"];
+            ink: components["schemas"]["HexColour"];
+            /** Chroma */
+            chroma: number;
+            vivid?: components["schemas"]["HexColour"] | null;
+            deep?: components["schemas"]["HexColour"] | null;
+            vivid_source?: components["schemas"]["HexColour"] | null;
+            vivid_share?: components["schemas"]["Share"] | null;
+            /** Vivid Hue */
+            vivid_hue?: number | null;
+            white_share?: components["schemas"]["Share"] | null;
+            sky_share?: components["schemas"]["Share"] | null;
+            /** Key Hue */
+            key_hue?: number | null;
+            darkest_saturated?: components["schemas"]["PaletteCluster"] | null;
+            /** Clusters */
+            clusters?: components["schemas"]["PaletteCluster"][];
+        };
+        /**
+         * PictureQuietCell
+         * @description One cell of the coarse quiet map: fine detail and mean lightness, from the 64 px copy.
+         */
+        PictureQuietCell: {
+            edge: components["schemas"]["Share"];
+            L: components["schemas"]["Share"];
+        };
+        /**
+         * PictureQuietRegion
+         * @description The largest quiet rectangle: where type can stand, measured.
+         *
+         *     `share` and `box` say where it is. `luma` is its mean OKLCH lightness, and the two contrasts
+         *     are its worst case against the house paper and the house ink (WCAG ratios, at the region's
+         *     own 1st and 99th luminance percentiles), so a page picks a light or dark ink without decoding
+         *     the picture. The three numbers are additive and optional: an older stored fact states the box
+         *     alone, and a consumer that needs them re-measures or waits for the next decode.
+         */
+        PictureQuietRegion: {
+            share: components["schemas"]["Share"];
+            box: components["schemas"]["Box"];
+            /** @description The region's mean OKLCH lightness. */
+            luma?: components["schemas"]["Share"] | null;
+            /**
+             * Contrast Light
+             * @description Paper ink on the region: the WCAG ratio, worst case.
+             */
+            contrast_light?: number | null;
+            /**
+             * Contrast Dark
+             * @description Light ink on the region: the WCAG ratio, worst case.
+             */
+            contrast_dark?: number | null;
+        };
+        /** @enum {string} */
+        PictureRefusal: "no_picture" | "no_address" | "missing_file" | "author_image" | "source_chrome" | "beacon" | "void" | "unmeasured_past_ceiling";
+        /**
+         * PictureScale
+         * @description One placed picture's scale, written on the plan next to its box.
+         *
+         *     A picture whose source states no usable pixel pair gets `basis="unstated"`; nobody
+         *     guesses a native size, and no verdict is claimed for it. Every other placed picture
+         *     states the CSS-px factor the renderer will draw.
+         */
+        PictureScale: {
+            /** Native Px */
+            native_px?: [
+                components["schemas"]["Px"],
+                components["schemas"]["Px"]
+            ] | null;
+            /** Factor */
+            factor?: number | null;
+            /**
+             * Basis
+             * @default css_px
+             * @enum {string}
+             */
+            basis: "css_px" | "unstated";
+            /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "width" | "height" | "whole";
+            /**
+             * Role
+             * @default detail
+             * @enum {string}
+             */
+            role: "detail" | "ground";
+            /**
+             * Treatment
+             * @default none
+             * @enum {string}
+             */
+            treatment: "none" | "plane_art" | "scrim" | "numeral_fill" | "column" | "plate" | "bleed" | "strip" | "pair" | "loupe" | "on_paper" | "duotone";
+            /**
+             * Layer
+             * @default sharp
+             * @enum {string}
+             */
+            layer: "sharp" | "atmosphere";
+            /** Blur Sigma Px */
+            blur_sigma_px?: number | null;
+            /** Floor Px */
+            floor_px?: [
+                components["schemas"]["Px"],
+                components["schemas"]["Px"]
+            ] | null;
+            /** Clip */
+            clip?: ("shape" | "mask" | "cutout") | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * PictureShape
+         * @description What a picture's own material is: its band, and whether it may be cropped.
+         *
+         *     Computed once in the facts layer (`facts.pictures.shape`) and stored on the `Picture`
+         *     fact, additive: no `SCHEMA_VERSION` bump (ADR-0094 amendment 01's rule for optional
+         *     fields). `whole` is lettering, a chart or cover art — art whose meaning is the marks on
+         *     it — and it is never cropped. `unmeasured` says the file states no `ink`/`flat`/`edge`,
+         *     and the flow frames it as whole because a picture we cannot see must not be cropped.
+         */
+        PictureShape: {
+            band?: components["schemas"]["PictureBand"] | null;
+            /**
+             * Whole
+             * @default false
+             */
+            whole: boolean;
+            /**
+             * Card
+             * @description Sparse text on a flat colour ground: a still that says nothing new.
+             * @default false
+             */
+            card: boolean;
+            /**
+             * Stated
+             * @description Whether the pixels state a size.
+             * @default false
+             */
+            stated: boolean;
+            /**
+             * Aspect
+             * @description The picture's width over its height.
+             */
+            aspect?: number | null;
+            /**
+             * Unmeasured
+             * @description Whether the whole rule's numbers are absent. A layout frames an unmeasured picture as whole: never crop what the engine cannot see.
+             * @default false
+             */
+            unmeasured: boolean;
+        };
+        /**
+         * PictureSubject
+         * @description Where the subject is: its box, its share of the frame, and the mask it came from.
+         *
+         *     Measured once at ingest by a local saliency model (`core/subject_mask.py`, ADR-0094 amendment
+         *     03), or by the matting model that cuts the picture (`core/matte.py`, amendment 07), which
+         *     states the same record from a full-resolution alpha. The poster puts the numeral and the title
+         *     behind the figure and a scrim around it, and a crop keeps the box whole; all three read these
+         *     facts. `source` is a closed set, so a later detector adds one vocabulary entry, not a new field.
+         */
+        PictureSubject: {
+            box: components["schemas"]["Box"];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "subject.region.benchmark" | "subject.mask.u2netp" | "subject.mask.matte";
+            /** Confidence */
+            confidence?: number | null;
+            coverage?: components["schemas"]["Share"] | null;
+            /** Mask */
+            mask?: string | null;
+            /** Figures */
+            figures?: components["schemas"]["PictureFigure"][];
+            /** Count */
+            count?: number | null;
+        };
+        /**
          * PinnedKindParams
          * @description The one item kind the block's selection constrains every admitted item to.
          */
@@ -2413,6 +3979,8 @@ export interface components {
             /** Kind */
             kind: string;
         };
+        /** @enum {string} */
+        Plane: "atmosphere" | "art" | "type";
         /**
          * PluginOut
          * @description A loaded plugin from the catalog the worker writes.
@@ -2433,6 +4001,281 @@ export interface components {
             /** Auth Provider */
             auth_provider?: string | null;
         };
+        /**
+         * Primitive
+         * @description One positioned thing on a page. The reader draws it and measures nothing.
+         */
+        Primitive: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "line" | "picture" | "rule" | "marks" | "rows" | "shape";
+            x_px: components["schemas"]["Px"];
+            y_px: components["schemas"]["Px"];
+            w_px: components["schemas"]["Px"];
+            h_px: components["schemas"]["Px"];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "masthead" | "title" | "credit" | "deck" | "heading" | "body" | "label" | "note" | "folio" | "picture" | "rule" | "marks" | "row" | "numeral" | "ground";
+            /** @description The body block a text prints, when the plan knows it: a `code` sample is read as code, not as prose that leaked raw markup (the critic's junk rule). */
+            kind?: components["schemas"]["BlockKind"] | null;
+            /**
+             * Cut
+             * @description The font cut for text.
+             */
+            cut?: string | null;
+            size_px?: components["schemas"]["TypePx"] | null;
+            line_px?: components["schemas"]["TypePx"] | null;
+            /**
+             * Caps
+             * @description A text primitive set as capitals: the style's role said so and the composer set its lines, so the reader draws what the plan states (plan §8.0).
+             * @default false
+             */
+            caps: boolean;
+            /**
+             * Tracking Px
+             * @description The gap the reader adds after each character, in px, already counted in every line's `width_px`: the plan is measured, so a tracked label never outgrows its box.
+             */
+            tracking_px?: number | null;
+            /**
+             * Initial Lines
+             * @description How many measured lines the first letter occupies: a type role, not an effect. The lines are already broken around the initial; the reader draws no new break.
+             */
+            initial_lines?: number | null;
+            /**
+             * Initial Text
+             * @description The first letter, carved out of `lines` so it takes its own box: the reader draws it at `x_px`, `initial_lines * line_px` tall, and the first lines carry its width as `indent_px`. None on a plan stored before the box existed.
+             */
+            initial_text?: string | null;
+            /** @description The initial's measured width at its drawn size, stated so the cap's box and the first lines' boxes cannot be asked to share ink (NR1d). */
+            initial_w_px?: components["schemas"]["Px"] | null;
+            /** @description The initial's drawn size, from the face's cap-height metric so its ink spans the lines (NR1d item 0b). None on a plan stored before the metric existed. */
+            initial_font_px?: components["schemas"]["TypePx"] | null;
+            /** @description The story's end mark, drawn after this primitive's last line: one printer's tombstone (owner, D138/D162). None on every page that does not close a cut story. */
+            end_mark?: components["schemas"]["EndMark"] | null;
+            /** Lines */
+            lines?: components["schemas"]["TextLine"][];
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Open Item Id
+             * @description The item a press on this primitive opens. A story's title opens the story, and it is not a print of it: `item_id` says which piece a primitive belongs to (`critic.piece.blocks_of` reads the page's pieces by it), so naming a head's title there moves a real day's route. This is the same distinction `picture_item_id` makes for a picture. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and an older plan draws as it did.
+             */
+            open_item_id?: string | null;
+            /**
+             * Page Ref
+             * @description The page this primitive points at: a contents row's name and number turn the reader to the page its desk (or its read) prints on. The plan states the page number it already prints, and the reader resolves its key; it measures nothing and guesses no target. Additive and optional, so the schema stays (ADR-0094 amendment 01's rule) and a plan stored before the field draws exactly as it did.
+             */
+            page_ref?: number | null;
+            /**
+             * Franchise Id
+             * @description The canonical franchise this primitive belongs to, resolved from stated media relations in facts; one id appears once per frame (amendment 18).
+             */
+            franchise_id?: string | null;
+            /**
+             * Slot
+             * @description Which slot of the form this primitive prints: the drawn hierarchy.
+             */
+            slot?: ("lead" | "follower" | "index") | null;
+            /**
+             * Edges
+             * @description The edges of this box that draw the one-pixel hard line. Every edge is hard unless the row says otherwise, so two plates that meet at a fold state the edges they earn and the seam draws no second line (RULING-LAND item 5).
+             * @default [
+             *       "top",
+             *       "left",
+             *       "right",
+             *       "bottom"
+             *     ]
+             */
+            edges: components["schemas"]["Edge"][];
+            /** @description Which body block of the item this run prints. */
+            block_index?: components["schemas"]["Index"] | null;
+            line_index?: components["schemas"]["Index"] | null;
+            /**
+             * Note N
+             * @description The note's number, 1..N in page order.
+             */
+            note_n?: number | null;
+            /**
+             * @description Which palette slot this draws in.
+             * @default ink
+             */
+            tone: components["schemas"]["Tone"];
+            /**
+             * Align
+             * @description Which edge of its box a text primitive stands against (§7.1): `right` is a rundown row's length, or a group's count at the block's right edge.
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "right";
+            /**
+             * Group Id
+             * @description The block group this run belongs to.
+             */
+            group_id?: string | null;
+            /**
+             * Alt
+             * @description The words a picture or placeholder prints.
+             */
+            alt?: string | null;
+            /**
+             * Credit
+             * @description The picture's stated credit, printed only when the source states one.
+             */
+            credit?: string | null;
+            /**
+             * Src
+             * @description A picture's image url: the reader fits it inside the box the plan states.
+             */
+            src?: string | null;
+            /**
+             * Play
+             * @description A picture that is a video still: the reader draws a play mark.
+             * @default false
+             */
+            play: boolean;
+            /**
+             * Badge
+             * @description The words a picture carries over it: a still's length, e.g. `18:24`.
+             */
+            badge?: string | null;
+            /**
+             * Picture Item Id
+             * @description The item whose picture this is, the way an item_id names a text's item: a body picture, a notice's still, a sleeve and the cover's picture all state it, so a reader opens the right article from a picture and no picture borrows a neighbour's id.
+             */
+            picture_item_id?: string | null;
+            /**
+             * Picture Focal
+             * @description Where a picture's own crop is centred, as `(fx, fy)` shares: the reader's object-position, and the same focal for a clip's mask, so a shot prints off-centre when SH1's Choice says so. None keeps the centred crop every older plan draws.
+             */
+            picture_focal?: [
+                number,
+                number
+            ] | null;
+            /** @description Drawn px ÷ native px, with its CSS basis and fit mode, written by flow. A reader and a critic never measure the source; they read this fact (amendment 17). */
+            picture_scale?: components["schemas"]["PictureScale"] | null;
+            /** @description The size of the file this page prints, and the box it was chosen for (ADR-0116 amendment 01): the smallest rendition whose pixels hold the box. None on a plan stored before a picture stated its sizes. */
+            picture_rendition?: components["schemas"]["app__curated__contracts__page_plan_parts__PictureRendition"] | null;
+            /**
+             * Anchor
+             * @description Where a ground picture hangs in its box: `top` keeps a whole plate under the box's head (its own width, the spare ground below), `fill` covers the box.
+             * @default fill
+             * @enum {string}
+             */
+            anchor: "top" | "fill";
+            /**
+             * Marks Filled
+             * @description A marks part's filled marks: which episode of its series this is (§5).
+             */
+            marks_filled?: number | null;
+            /**
+             * Marks Of
+             * @description How many marks a marks part draws: the series' length (§5).
+             */
+            marks_of?: number | null;
+            /**
+             * Numbers
+             * @description Every number this primitive prints, each with its ledger key: the reader formats the value it is given and computes nothing (ADR amendment 10 §1).
+             */
+            numbers?: components["schemas"]["LedgerNumber"][];
+            /** @description The one form decision this drawn part carries. It is stamped from `ArtDirection.forms` before the reader sees the plan; the reader never decides. */
+            form?: components["schemas"]["FormMarks"] | null;
+            /**
+             * Shape
+             * @description A `shape` primitive's marks, in the primitive's own box, in draw order: grooves, bars, a slant band, a loupe. Empty on every other type and on every older plan.
+             * @default []
+             */
+            shape: components["schemas"]["ShapeGeometry"][];
+            /** @description A rotation or skew with the axis-aligned bounds the composer measured after it (ADR-0122 item 2): the invariants measure `bounds_px`, never the unrotated box. */
+            transform?: components["schemas"]["Transform"] | null;
+            /** @description What cuts this primitive's drawing: a shape, the picture's subject mask, or a matting model's cut-out. A mask states its model and the size its edge holds. */
+            clip?: components["schemas"]["Clip"] | null;
+            /**
+             * Z
+             * @description This primitive's drawing order, stated, never implied (ADR-0122 item 4). A text primitive states one too: the reader interleaves HTML text and the art planes by `z-index`, so a masthead can stand over the art and under the figure. None keeps the plan's document order, which is what every older plan draws.
+             */
+            z?: number | null;
+            /**
+             * Opacity
+             * @description How strongly this primitive prints: the critic measures the composited ink, so a run at 0.6 is judged at 0.6 and not at its stated hex.
+             */
+            opacity?: number | null;
+            /**
+             * Blend
+             * @description How this primitive's ink combines with what is under it.
+             */
+            blend?: ("normal" | "multiply") | null;
+            /** @description A tone treatment from the picture's own palette (ADR-0113 lineage): duotone, screentone or one colour, with every printed tone stated. */
+            filter?: components["schemas"]["Filter"] | null;
+            /**
+             * Writing Mode
+             * @description A property of the text, not an emulation (ADR-0122 item 6): a vertical run's lines are one glyph each, measured by the composer, so the reader draws the spine.
+             * @default horizontal
+             * @enum {string}
+             */
+            writing_mode: "horizontal" | "vertical";
+            /**
+             * Stroke Only
+             * @description Type drawn as an outline with no fill (the atelier's numeral between art and figure): the stroke is ink, the glyph's inside is the art under it.
+             * @default false
+             */
+            stroke_only: boolean;
+            /**
+             * Stroke Px
+             * @description An outlined run's stroke width, from the face's stem.
+             */
+            stroke_px?: number | null;
+            /**
+             * @description The palette slot an outlined run's stroke draws in.
+             * @default ink
+             */
+            stroke_tone: components["schemas"]["Tone"];
+        };
+        /**
+         * PrimitiveRef
+         * @description A primitive's address in the plan, used to state the document order.
+         */
+        PrimitiveRef: {
+            /** Page N */
+            page_n: number;
+            index: components["schemas"]["Index"];
+        };
+        /**
+         * PrintedBody
+         * @description What one frame printed of one cut, across every page that carried it.
+         */
+        PrintedBody: {
+            /** Edition Id */
+            edition_id: string;
+            /** Frame Id */
+            frame_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Item Version Id */
+            item_version_id: string;
+            /** Cut Id */
+            cut_id: string;
+            cut: components["schemas"]["BodyCut"];
+            end_block: components["schemas"]["Index"];
+            break_at: components["schemas"]["Break"] | null;
+            /** Printed Words */
+            printed_words: number;
+            /** Body Words */
+            body_words: number;
+            /** Printed Minutes */
+            printed_minutes: number;
+            printed_number: components["schemas"]["LedgerNumber"];
+            total_number: components["schemas"]["LedgerNumber"];
+            reason: components["schemas"]["Reason"];
+            /**
+             * Label Key
+             * @default
+             */
+            label_key: string;
+        };
         /** ProfileTagReportOut */
         ProfileTagReportOut: {
             /**
@@ -2445,13 +4288,50 @@ export interface components {
             /** Impacts */
             impacts: components["schemas"]["SelectionImpactOut"][];
         };
+        /**
+         * Provenance
+         * @description Which engine drew this plan, from which facts, style and contracts (§2.10).
+         */
+        Provenance: {
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
+            /** Style Name */
+            style_name: string;
+            /** Style Version */
+            style_version: string;
+            /**
+             * Contract Versions
+             * @description One entry per contract: facts, editorial, style, page_plan.
+             */
+            contract_versions: {
+                [key: string]: string;
+            };
+        };
         /** ProviderOut */
         ProviderOut: {
             /** Provider */
             provider: string;
             /** Configured */
             configured: boolean;
+            /** Redirect Uri */
+            redirect_uri?: string | null;
+            /** Client Id */
+            client_id?: string | null;
+            /** Public Base Url */
+            public_base_url?: string | null;
+            /** Source */
+            source?: string | null;
+            /**
+             * Can Manage
+             * @default false
+             */
+            can_manage: boolean;
         };
+        Px: number;
+        /** @enum {string} */
+        PxSource: "decoded" | "header" | "address" | "stated" | "enlarged";
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -2463,6 +4343,38 @@ export interface components {
             title: string;
             /** Empty */
             empty: string;
+        };
+        /**
+         * ReadActPayload
+         * @description One act of the reader on one printed piece.
+         *
+         *     Every field but `depth_bp` is a yes/no act; a body that states none of them is refused,
+         *     because a request that names no act cannot answer honestly. The bounds are the database's
+         *     (`item_reads_depth_check`), stated here too so a bad number is a 422 rather than a 500.
+         */
+        ReadActPayload: {
+            /**
+             * Opened
+             * @default false
+             */
+            opened: boolean;
+            /**
+             * Seen
+             * @default false
+             */
+            seen: boolean;
+            /**
+             * Passed
+             * @default false
+             */
+            passed: boolean;
+            /** Depth Bp */
+            depth_bp?: number | null;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -2501,6 +4413,29 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "reduce";
+        };
+        /** @enum {string} */
+        ReadingSource: "predicted" | "measured";
+        /**
+         * Reason
+         * @description Why an item is in the edition: `{kind, code, params}`, never prose.
+         *
+         *     `params` carries the values the style's sentence interpolates. The sentence
+         *     itself lives in the style, so the same reason reads in any language and any
+         *     style (`AGENTS.md`, structured reasons).
+         */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
         };
         /** RecipeIn */
         RecipeIn: {
@@ -2742,6 +4677,8 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** @enum {string} */
+        SchemaVersion: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13";
         /** SecretStatus */
         SecretStatus: {
             /** Set */
@@ -2888,6 +4825,53 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * ShapeGeometry
+         * @description One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.
+         *
+         *     Coordinates are px from the primitive's top-left, so the reader resolves no scale. A mark
+         *     fills with a palette tone or a measured hex, strokes with the same, and states its stroke
+         *     width: a stroke with no width and a width with no stroke are both refused here.
+         */
+        ShapeGeometry: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "path" | "circle" | "arc" | "polygon";
+            /** D */
+            d?: string | null;
+            /** Cx */
+            cx?: number | null;
+            /** Cy */
+            cy?: number | null;
+            /** R */
+            r?: number | null;
+            /** Start Deg */
+            start_deg?: number | null;
+            /** Sweep Deg */
+            sweep_deg?: number | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: [
+                number,
+                number
+            ][];
+            fill?: components["schemas"]["Tone"] | null;
+            fill_hex?: components["schemas"]["HexColour"] | null;
+            stroke?: components["schemas"]["Tone"] | null;
+            stroke_hex?: components["schemas"]["HexColour"] | null;
+            /**
+             * Stroke Px
+             * @default 0
+             */
+            stroke_px: number;
+            /** Opacity */
+            opacity?: number | null;
+        };
+        Share: number;
         /** SignupRequest */
         SignupRequest: {
             /** Username */
@@ -3014,6 +4998,15 @@ export interface components {
             description: string;
             /** Feed Url */
             feed_url: string;
+            /**
+             * Plugin Id
+             * @default substack
+             */
+            plugin_id: string;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * StatusReason
@@ -3078,6 +5071,91 @@ export interface components {
             /** Tags */
             tags: string[];
         };
+        /**
+         * TextLine
+         * @description One line, already broken by the composer, with its measured width.
+         */
+        TextLine: {
+            /** Text */
+            text: string;
+            width_px: components["schemas"]["Px"];
+            /**
+             * @description How far this line starts past the primitive's left edge. A drop cap's first lines carry the cap's width here, so no glyph of the cap touches body ink (NR1d). A plan stored before the field existed indents nothing.
+             * @default 0
+             */
+            indent_px: components["schemas"]["Px"];
+        };
+        /** @enum {string} */
+        Tone: "ink" | "chalk" | "accent" | "stock" | "soft" | "paper" | "mat" | "hair" | "mid" | "head";
+        /**
+         * Transform
+         * @description A transformed primitive's own box: the angles, the origin, and the bounds after them.
+         */
+        Transform: {
+            /**
+             * Rotate Deg
+             * @default 0
+             */
+            rotate_deg: number;
+            /**
+             * Skew X Deg
+             * @default 0
+             */
+            skew_x_deg: number;
+            /**
+             * Skew Y Deg
+             * @default 0
+             */
+            skew_y_deg: number;
+            /**
+             * Origin
+             * @description Where the transform turns, as a share of the primitive's own box.
+             * @default [
+             *       0.5,
+             *       0.5
+             *     ]
+             */
+            origin: [
+                number,
+                number
+            ];
+            /**
+             * Bounds Px
+             * @description The axis-aligned box `(x, y, w, h)` the transformed drawing occupies: the one box every invariant measures (ADR-0117), so a rotation never hides art from a check.
+             */
+            bounds_px: [
+                components["schemas"]["Px"],
+                components["schemas"]["Px"],
+                number,
+                number
+            ];
+        };
+        /** @enum {string} */
+        Treatment: "collide" | "plate_alone" | "typographic_monument";
+        /**
+         * Turn
+         * @description One designed turn between sections, declared by style and described by reason.
+         */
+        Turn: {
+            /** Id */
+            id: string;
+            /** At Desk */
+            at_desk: string;
+            kind: components["schemas"]["TurnKind"];
+            hue_use: components["schemas"]["HueUse"];
+            /** Delta */
+            delta: number;
+            /** Options */
+            options?: {
+                [key: string]: string;
+            };
+            reason: components["schemas"]["Reason"];
+        };
+        /** @enum {string} */
+        TurnKind: "desk_front" | "plate_turn" | "quiet_bridge" | "quiet_coda";
+        TypePx: number;
+        /** @enum {string} */
+        UnmeasuredReason: "refused" | "skipped" | "absent";
         /**
          * UpdateSettingsRequest
          * @description `config` replaces the whole non-secret config. In `secrets`, a string
@@ -3148,6 +5226,48 @@ export interface components {
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
+        };
+        /**
+         * PictureRendition
+         * @description The size of the file a page prints, and the box it was chosen for (ADR-0116 amendment 01).
+         *
+         *     The plan's own statement, next to `src`: a critic reads what the page spent without
+         *     measuring the source, and the box is the one the choice was made for, which a later
+         *     layout change does not rewrite.
+         */
+        app__curated__contracts__page_plan_parts__PictureRendition: {
+            w_px: components["schemas"]["Px"];
+            h_px: components["schemas"]["Px"];
+            /**
+             * Box Px
+             * @description The printed box's `(w, h)` in page pixels: the size the file had to hold.
+             */
+            box_px: [
+                components["schemas"]["Px"],
+                components["schemas"]["Px"]
+            ];
+            /** @description The picture's own box inside the file, `(x0, y0, x1, y1)` as shares, when the chosen form carries bars. */
+            content_box?: components["schemas"]["Box"] | null;
+        };
+        /**
+         * PictureRendition
+         * @description One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).
+         *
+         *     A source that states several files for one picture (`snippet.thumbnails`, a CDN's size
+         *     ladder) states them here, smallest first, with the pixels the source claims for each. The
+         *     flow prints the smallest one that holds the box it is given.
+         *
+         *     `content_box` is the picture's own rectangle inside a file that carries bars: YouTube's
+         *     `hqdefault` is 480x360 with the 16:9 frame letterboxed between 45 px bands. A rendition
+         *     that states none is the picture's own edge (`type_ground.frame_share`).
+         */
+        app__curated__contracts__picture_facts__PictureRendition: {
+            /** Url */
+            url: string;
+            w_px: components["schemas"]["Px"];
+            h_px: components["schemas"]["Px"];
+            /** @description The content's own box inside the file, `(x0, y0, x1, y1)` as shares. None: the file's edges are the picture's edges. */
+            content_box?: components["schemas"]["Box"] | null;
         };
     };
     responses: never;
@@ -3984,6 +6104,39 @@ export interface operations {
             };
         };
     };
+    get_owned_paper_v1_profiles__profile_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
         parameters: {
             query?: never;
@@ -4196,6 +6349,185 @@ export interface operations {
             };
         };
     };
+    get_library_sources_v1_profiles__profile_id__library_sources_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                desk?: string | null;
+                kind?: string | null;
+                bundle?: string | null;
+                changed?: boolean;
+                failing?: boolean;
+                quiet?: boolean;
+                all_sources?: boolean;
+                after_name?: string;
+                after_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_paper_source_v1_profiles__profile_id__sources__source_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSourceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_paper_source_v1_profiles__profile_id__sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_memory_v1_profiles__profile_id__memory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_providers_v1_connections_providers_get: {
         parameters: {
             query?: never;
@@ -4352,6 +6684,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_connected_app_v1_instance_connected_app_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectedAppIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connected_app_v1_instance_connected_app_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_v1_items__item_id__picture_get: {
+        parameters: {
+            query: {
+                url: string;
+                width?: number;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cutout_v1_items__item_id__cutout_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4556,6 +7021,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_plan_v1_editions__edition_id__plan_get: {
+        parameters: {
+            query?: {
+                frame?: string;
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPagePlanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5809,6 +8309,42 @@ export interface operations {
             };
         };
     };
+    record_read_act_v1_editions__edition_id__reads__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadActPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_unread_v1_editions__edition_id__reads__item_id__delete: {
         parameters: {
             query?: never;
@@ -5817,6 +8353,35 @@ export interface operations {
                 edition_id: string;
                 item_id: string;
             };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_what_i_opened_v1_reads_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: {
                 tdt_session?: string | null;
             };
@@ -5931,6 +8496,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_desks_v1_profiles__profile_id__desks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_paper_desks_v1_profiles__profile_id__desks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesksOut"];
                 };
             };
             /** @description Validation Error */

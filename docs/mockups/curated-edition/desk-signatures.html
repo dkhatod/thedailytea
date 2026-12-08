@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — desk signatures: four options</title>
+<!--
+  DESK SIGNATURES (r11, TASK-DK0467 step 1; owner visual decision, ADR-0088 a10 §6c and §6d).
+
+  The goal the owner set: a reader knows which desk they are in before reading a word, the way
+  Monocle and the New York Times Magazine do it — restrained and editorial, not a dashboard.
+
+  Four options, each drawn on the same fictional day and on both Looks:
+
+    0  today: one accent everywhere, every rule solid ink, no signature.
+    A  the signature on the top rule and the folio only.
+    B  the rule, the kicker and a marker on the contents page, all in the desk's colour.
+    C  B, plus Watching always on a dark cinema stock so the stills glow.
+
+  Every page here is the same markup. An option is a set of tokens and one selector, so the
+  only difference between two pages is the colour — and the two rule-tone specimens, which
+  isolate the tone question on its own.
+
+  Colour, in one sentence: a desk owns a hue and a saturation; its lightness is the smallest
+  step from the house ramp that clears 4.5:1 on the worst ground it can land on. Two text
+  classes exist — light grounds (cream, sand, alabaster) take the deep token, dark grounds
+  (the Paper stock, and the cinema stock) take the light one. News keeps the two golds the
+  owner decided on 22 November (#e0b26a on dark stock, #876223 on cream); a sand stock deep
+  enough to see forces Daylight's front one step deeper (#70551a, 4.95:1), and nothing else
+  moves. The whole derivation, with every ratio, is
+  harness-local/agent-workflow/evidence/signatures/derive.py; the browser re-measures what it
+  paints (harness-local/agent-workflow/tools/shoot-signatures.mjs).
+
+  Daylight's two grounds are PROPOSED here (it ships stock == paper today): a sand front
+  #e6d8b6 and an alabaster paper #f9f6ef, 1.31:1 apart.
+  Words are fictional. A4 794 × 1123. Dev-only file: no product code links it.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    /* the house tokens (mixed.html) */
+    --stock:#31423a; --chalk:#efe9db; --paper:#f2eee4; --ink:#1b221f;
+    --gold:#e0b26a;                 /* the Paper Look's one accent, as it ships today */
+    --cinema:#1b1f1c;               /* option C's watching ground */
+    --sand:#e6d8b6;                 /* PROPOSED Daylight front stock */
+    --alabaster:#f9f6ef;            /* PROPOSED Daylight inside paper */
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --chrome:#171b18; --stage:#cfcabe;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--text)}
+
+  /* ---------- dev chrome: not printed ---------- */
+  .dev{max-width:1720px;margin:0 auto;padding:40px 40px 8px;color:#20261f}
+  .dev h1{font:600 40px/1.05 var(--display);margin:0 0 6px;letter-spacing:-.01em}
+  .dev h2{font:600 26px/1.1 var(--display);margin:34px 0 10px}
+  .dev .sub{font:400 17px/1.5 var(--text);margin:0 0 18px;max-width:64em}
+  .dev p{font:400 15px/1.55 var(--text);max-width:64em}
+  .dev code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.92em}
+  .dev .fact{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 8px}
+  .dev .fact div{background:#f6f2e8;border:1px solid #bdb7a8;border-radius:3px;padding:10px 12px;font:400 13.5px/1.45 var(--text)}
+  .dev .fact b{display:block;font:600 24px/1 var(--display);margin-bottom:4px;font-variant-numeric:tabular-nums}
+  .dev .fact .ok b{color:#2c5442}
+  .sw{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 6px}
+  .sw div{width:230px;border:1px solid #b7b1a2;border-radius:3px;overflow:hidden;font:400 13px/1.4 var(--text);background:#f6f2e8}
+  .sw i{display:block;height:66px}
+  .sw span{display:block;padding:7px 9px 8px}
+  .sw b{display:block;font:600 14px/1.2 var(--display);margin-bottom:2px}
+
+  table.tok{border-collapse:collapse;font:400 12.5px/1.35 var(--text);background:#f6f2e8;margin:0 0 10px}
+  table.tok th,table.tok td{border:1px solid #bdb7a8;padding:6px 9px;text-align:left;vertical-align:top}
+  table.tok th{font:600 11px/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase;background:#ece7d9}
+  table.tok th .hx{text-transform:none;letter-spacing:.02em}
+  table.tok td.n{font-family:ui-monospace,"SF Mono",Menlo,monospace;white-space:nowrap}
+  table.tok td.r{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  table.tok tr.more td{color:#5c5f5a}
+  table.tok .ok{color:#2c5442}
+  .chip{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:6px;outline:1px solid #0002;outline-offset:-1px}
+
+  /* ---------- the page: 794 × 1123, the page kit's frame ---------- */
+  .pages{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start;max-width:1720px;margin:0 auto;padding:0 40px 8px}
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;
+        background:var(--ground);color:var(--type)}
+
+  /* ---------- the two Looks and their four grounds (ADR-0088 a10 §6d: stock != paper) ------- */
+  .page[data-look=paper][data-ground=stock]{--ground:var(--stock);--type:var(--chalk)}
+  .page[data-look=paper][data-ground=paper]{--ground:var(--paper);--type:var(--ink)}
+  .page[data-look=day][data-ground=stock]{--ground:var(--sand);--type:var(--ink)}
+  .page[data-look=day][data-ground=paper]{--ground:var(--alabaster);--type:var(--ink)}
+
+  /* the two ink levels, solved once: 68% of the type over the ground clears 4.5 on all four
+     grounds (4.80 on the sand, the worst). The reader's current 62% is 4.34 on cream. */
+  .page{--muted:color-mix(in srgb,var(--type) 68%,var(--ground));
+        --hair:color-mix(in srgb,var(--type) 14%,var(--ground));
+        --mid:color-mix(in srgb,var(--type) 24%,var(--ground));
+        --head:color-mix(in srgb,var(--type) 62%,var(--ground));
+        --tone:var(--type);        /* today: every rule is solid ink */
+        --accent:var(--gold);      /* today: one accent for the whole paper */
+        --sig:var(--ink)}
+
+  /* ---------- the signature: desk × Look × ground (derive.py prints this table) ---------- */
+  .page[data-desk=news][data-look=paper][data-ground=stock]{--sig:#e0b26a}
+  .page[data-desk=news][data-look=paper][data-ground=paper]{--sig:#876223}
+  .page[data-desk=news][data-look=day][data-ground=stock]{--sig:#70551a}
+  .page[data-desk=news][data-look=day][data-ground=paper]{--sig:#876223}
+  .page[data-desk=local][data-look=paper][data-ground=stock]{--sig:#d6a69f}
+  .page[data-desk=local][data-look=paper][data-ground=paper]{--sig:#88443a}
+  .page[data-desk=local][data-look=day][data-ground=stock]{--sig:#88443a}
+  .page[data-desk=local][data-look=day][data-ground=paper]{--sig:#88443a}
+  .page[data-desk=watching][data-look=paper][data-ground=stock]{--sig:#a8aed6}
+  .page[data-desk=watching][data-look=paper][data-ground=paper]{--sig:#485399}
+  .page[data-desk=watching][data-look=day][data-ground=stock]{--sig:#485399}
+  .page[data-desk=watching][data-look=day][data-ground=paper]{--sig:#485399}
+  .page[data-desk=listening][data-look=paper][data-ground=stock]{--sig:#8eb8c7}
+  .page[data-desk=listening][data-look=paper][data-ground=paper]{--sig:#365f6d}
+  .page[data-desk=listening][data-look=day][data-ground=stock]{--sig:#365f6d}
+  .page[data-desk=listening][data-look=day][data-ground=paper]{--sig:#365f6d}
+  .page[data-desk=longread][data-look=paper][data-ground=stock]{--sig:#cca8bf}
+  .page[data-desk=longread][data-look=paper][data-ground=paper]{--sig:#7a4868}
+  .page[data-desk=longread][data-look=day][data-ground=stock]{--sig:#7a4868}
+  .page[data-desk=longread][data-look=day][data-ground=paper]{--sig:#7a4868}
+  /* More carries no signature; every other desk is not on this page. */
+  .page[data-desk=more]{--sig:var(--type)}
+  /* contents rows carry their own desk's signature (the page's desk is the contents page's) */
+  .page[data-look=paper][data-ground=stock] .crow[data-desk=news]{--sig:#e0b26a}
+  .page[data-look=paper][data-ground=paper] .crow[data-desk=news]{--sig:#876223}
+  .page[data-look=day][data-ground=stock] .crow[data-desk=news]{--sig:#70551a}
+  .page[data-look=day][data-ground=paper] .crow[data-desk=news]{--sig:#876223}
+  .page[data-look=paper][data-ground=stock] .crow[data-desk=local]{--sig:#d6a69f}
+  .page[data-look=paper][data-ground=paper] .crow[data-desk=local]{--sig:#88443a}
+  .page[data-look=day][data-ground=stock] .crow[data-desk=local]{--sig:#88443a}
+  .page[data-look=day][data-ground=paper] .crow[data-desk=local]{--sig:#88443a}
+  .page[data-look=paper][data-ground=stock] .crow[data-desk=watching]{--sig:#a8aed6}
+  .page[data-look=paper][data-ground=paper] .crow[data-desk=watching]{--sig:#485399}
+  .page[data-look=day][data-ground=stock] .crow[data-desk=watching]{--sig:#485399}
+  .page[data-look=day][data-ground=paper] .crow[data-desk=watching]{--sig:#485399}
+  .page[data-look=paper][data-ground=stock] .crow[data-desk=listening]{--sig:#8eb8c7}
+  .page[data-look=paper][data-ground=paper] .crow[data-desk=listening]{--sig:#365f6d}
+  .page[data-look=day][data-ground=stock] .crow[data-desk=listening]{--sig:#365f6d}
+  .page[data-look=day][data-ground=paper] .crow[data-desk=listening]{--sig:#365f6d}
+  .page[data-look=paper][data-ground=stock] .crow[data-desk=longread]{--sig:#cca8bf}
+  .page[data-look=paper][data-ground=paper] .crow[data-desk=longread]{--sig:#7a4868}
+  .page[data-look=day][data-ground=stock] .crow[data-desk=longread]{--sig:#7a4868}
+  .page[data-look=day][data-ground=paper] .crow[data-desk=longread]{--sig:#7a4868}
+
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;gap:20px;
+         font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .folio .sec{color:var(--muted)}
+
+  /* ---------- type, by role (mixed.html's scale) ---------- */
+  .h1{font:600 52px/.99 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  .h1--s{font-size:44px}
+  .h2{font:600 30px/1.06 var(--display);margin:0;text-wrap:balance}
+  .h3{font:600 20px/1.16 var(--display);margin:0}
+  .body-p{font:400 15px/1.54 var(--text);margin:0 0 10px}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:var(--muted)}
+  .meta{font:400 13.5px/1.45 var(--text);margin:0;color:var(--muted)}
+  .deck{font:400 17px/1.45 var(--italic);margin:0}
+  .deck--s{font:400 14.5px/1.45 var(--italic);margin:0}
+  .count{font:400 13px/1 var(--text);margin:0;color:var(--accent);white-space:nowrap}
+  .desk{font:600 26px/1 var(--display);margin:0;letter-spacing:-.008em;color:var(--accent)}
+
+  /* ---------- rules: three tones, and today's one ---------- */
+  .deskhead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex:none}
+  .head-rule{border-top:1px solid var(--tone);margin:10px 0 20px;flex:none}
+  .rule{border-top:1px solid var(--tone)}
+  .rule--mid{border-top:1px solid var(--tone)}
+
+  /* ---------- news front ---------- */
+  .lead{display:flex;flex-direction:column;gap:10px;flex:none;margin-bottom:24px}
+  .band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:start;min-height:0}
+  .second{display:flex;flex-direction:column;gap:7px}
+  .briefs{list-style:none;margin:0;padding:0}
+  .brief{padding:7px 0 8px;border-top:1px solid var(--tone)}
+    .brief h4{margin:0 0 4px}
+  .brief .meta{margin:0}
+  .brief .src{font:400 12.5px/1.4 var(--text);margin:5px 0 0;color:var(--muted)}
+  .tail{font:400 13px/1.4 var(--text);color:var(--muted);margin:auto 0 0;padding-top:14px;border-top:1px solid var(--tone)}
+
+  /* ---------- watching front: the screening room ---------- */
+  .still{position:relative;width:100%;aspect-ratio:2/1;margin:0 0 16px;flex:none;overflow:hidden;
+         background:repeating-linear-gradient(135deg,#cdc7b8 0 11px,#c1baa9 11px 22px);
+         outline:1px solid var(--hair);outline-offset:-1px}
+  .still .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;
+               background:rgba(14,18,16,.74);display:grid;place-items:center}
+  .still .play i{width:0;height:0;border-left:16px solid #f2ede0;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px}
+  .still .len{position:absolute;right:12px;bottom:12px;background:#1b1f1c;color:#f2ede0;
+              font:600 12px/1 var(--display);padding:4px 8px;letter-spacing:.03em}
+  .watch-hero{display:flex;flex-direction:column;flex:none}
+  .watch-hero .byrow{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin:10px 0 18px;
+                     padding-bottom:12px;border-bottom:1px solid var(--tone)}
+  .watches{list-style:none;margin:0;padding:0}
+  .watches .watch:first-child{border-top:0}      /* the hero's own rule closes the section */
+  .watch{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;
+         padding:13px 0 14px;border-top:1px solid var(--tone)}
+  .watch .wn{grid-row:1 / span 2;font:600 13px/1 var(--display);color:var(--muted)}
+  .watch .wt{font:600 20px/1.16 var(--display)}
+  .watch .wm{grid-column:2;font:400 12.5px/1.4 var(--text);color:var(--muted)}
+  .watch .wp{grid-row:1 / span 2;grid-column:3;font:400 13px/1 var(--text);color:var(--muted);white-space:nowrap}
+
+  /* ---------- long reads front ---------- */
+  .feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:start;flex:none}
+  .art{width:100%;aspect-ratio:4/3;margin:0;background:repeating-linear-gradient(135deg,#cdc7b8 0 11px,#c1baa9 11px 22px);
+       outline:1px solid var(--hair);outline-offset:-1px}
+  .feature .open{display:flex;flex-direction:column;gap:9px}
+  .cols{columns:2;column-gap:26px;font:400 14.5px/1.52 var(--text);margin:0;text-align:justify;hyphens:auto}
+  .cols p{margin:0 0 9px}
+  .preview{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px;align-items:baseline;
+           padding:18px 0 0;margin:auto 0 0;border-top:1px solid var(--tone)}
+
+  /* ---------- contents ---------- */
+  .cont-h{display:flex;align-items:baseline;gap:14px;flex:none}
+  .cont-h .h2{font-size:28px}
+  .cont{margin:0}
+  .crow{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 46px;gap:2px 14px;align-items:baseline;
+        padding:22px 0 23px;border-bottom:1px solid var(--tone)}
+  .crow[data-desk=more] .cmark{visibility:hidden}
+    .cmark{width:11px;height:11px;border-radius:2px;background:var(--sig);align-self:center}
+  .crow .cn{grid-row:1 / span 2;font:600 13px/1 var(--display);color:var(--muted)}
+  .crow .ct{font:600 26px/1.1 var(--display)}
+  .crow .cm{grid-column:3;font:400 13px/1.4 var(--text);color:var(--muted)}
+  .crow .cp{grid-row:1 / span 2;grid-column:4;font:600 15px/1 var(--display);text-align:right;
+            font-variant-numeric:lining-nums;color:var(--muted)}
+  .quiet{font:400 13.5px/1.5 var(--text);margin:16px 0 0;color:var(--muted)}
+  .quiet{margin:auto 0 0}
+  .notes{display:flex;flex-direction:column;margin:18px 0 0}
+  .note{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;
+        padding:10px 0 11px;border-top:1px solid var(--tone)}
+  .note .nn{font:600 11.5px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .note .nd{font:400 12.5px/1.4 var(--text);color:var(--muted)}
+  .note .nv{font:400 13px/1.4 var(--text);color:var(--type);white-space:nowrap}
+
+  /* =====================================================================================
+     OPTION 0 — TODAY. One accent for the whole paper, drawn where the build draws it: the
+     desk name, the count line and the contents numbers in #e0b26a on the cream, and every
+     rule at full ink. Nothing distinguishes a desk.
+     ===================================================================================== */
+  .opt[data-opt="0"] .page{--accent:var(--gold);--tone:var(--type)}
+  .opt[data-opt="0"] .cmark,.opt[data-opt="a"] .cmark{visibility:hidden}
+
+  /* ------------------------------------------------------------------------------------
+     OPTION A — THE EDGE. The desk's colour prints on the head rule and on the folio's
+     section name, and nowhere else. The desk name goes to ink, so the page reads as paper
+     with one coloured edge at the top and one at the foot.
+     ------------------------------------------------------------------------------------ */
+  .opt[data-opt="a"] .page{--accent:var(--type);--tone:var(--hair)}
+  .opt[data-opt="a"] .head-rule{border-top-color:var(--sig)}
+  .opt[data-opt="a"] .folio .sec{color:var(--sig)}
+
+  /* ------------------------------------------------------------------------------------
+     OPTION B — THE NAME. A, plus the desk name itself in the desk's colour, and a marker of
+     the same colour on the contents page. The colour lands on the one word a reader reads
+     first, and the contents teaches the token once per issue.
+     ------------------------------------------------------------------------------------ */
+  .opt[data-opt="b"] .page{--accent:var(--type);--tone:var(--hair)}
+  .opt[data-opt="b"] .head-rule{border-top-color:var(--sig)}
+  .opt[data-opt="b"] .folio .sec{color:var(--sig)}
+  .opt[data-opt="b"] .desk{color:var(--sig)}
+
+  /* ------------------------------------------------------------------------------------
+     OPTION C — THE SCREENING ROOM. B, plus Watching always on a near-black cinema stock,
+     in both Looks, so a still is the brightest thing on the page.
+     ------------------------------------------------------------------------------------ */
+  .opt[data-opt="c"] .page{--accent:var(--type);--tone:var(--hair)}
+  .opt[data-opt="c"] .head-rule{border-top-color:var(--sig)}
+  .opt[data-opt="c"] .folio .sec{color:var(--sig)}
+  .opt[data-opt="c"] .desk{color:var(--sig)}
+  .opt[data-opt="c"] .page[data-page=watching]{
+    --ground:var(--cinema);--type:var(--chalk);--sig:#a8aed6;
+    --muted:color-mix(in srgb,var(--chalk) 68%,var(--cinema));
+    --hair:color-mix(in srgb,var(--chalk) 14%,var(--cinema));
+    --mid:color-mix(in srgb,var(--chalk) 24%,var(--cinema));
+    --head:color-mix(in srgb,var(--chalk) 62%,var(--cinema))}
+
+  /* ---------- option header and captions (dev, not printed) ---------- */
+  .opt{max-width:1720px;margin:0 auto;padding:34px 40px 0}
+  .opt > header{border-top:2px solid #20261f;padding-top:12px;margin-bottom:4px}
+  .opt > header h2{font:600 30px/1.05 var(--display);margin:0;letter-spacing:-.01em}
+  .opt > header h2 span{font:600 13px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;
+                        color:#6a6c64;vertical-align:6px;margin-right:10px}
+  .opt > header .arg{font:400 15.5px/1.5 var(--text);margin:6px 0 0;max-width:60em}
+  .opt > header .cost{font:400 13.5px/1.45 var(--text);margin:4px 0 0;color:#4c4f49;max-width:74em}
+  .opt .pages{padding:0;gap:26px 26px;margin-top:14px}
+  .cap{font:400 12.5px/1.4 var(--text);color:#3a3d38;margin:6px 0 16px;max-width:none}
+  .cap b{font:600 12.5px/1.4 var(--display)}
+  .wrap{width:794px}
+  .recommend{max-width:1720px;margin:26px auto 60px;padding:0 40px}
+  .recommend div{background:#f6f2e8;border:1px solid #bdb7a8;border-left:4px solid #2c5442;border-radius:3px;padding:16px 18px}
+  .recommend h2{margin:0 0 6px;font:600 24px/1.1 var(--display)}
+  .recommend p{margin:0;font:400 15px/1.5 var(--text);max-width:62em}
+
+  /* ---------- the rule-tone specimen: the same header and four rows, drawn twice ---------- */
+  .frag{position:static;width:794px;height:auto;padding:26px 74px 24px;overflow:visible}
+  .frag .deskhead{margin-bottom:0}
+  .frag .head-rule{margin:10px 0 12px}
+  .frag .brief{padding:9px 0 10px}
+  .frag .brief h4{margin:0 0 3px}
+  .frag-cap{font:400 12.5px/1.45 var(--text);color:#3a3d38;margin:8px 0 18px;width:794px}
+  .frag-cap b{font:600 12.5px/1.45 var(--display)}
+  /* the specimen's own switch: the right-hand fragment is drawn with tone, inside any option */
+  .frag[data-tone="on"]{--tone:var(--hair);--accent:var(--type)}
+  .frag[data-tone="on"] .head-rule{border-top-color:var(--head)}
+  .dev .bad b{color:#8a2b1c}
+  /* the contents page is not a desk: its head rule keeps the ink tone, never a signature */
+  .opt .page[data-page="contents"] .head-rule{border-top-color:var(--head)}
+  /* the contents is not a desk: its folio keeps the ink, never a signature */
+  .opt .page[data-page="contents"] .folio .sec{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<section class="dev">
+  <h1>Desk signatures — four options</h1>
+  <p class="sub">One fictional day, four page types, both Looks. The reader should know which desk
+  they are in before reading a word — the way Monocle and the NYT Magazine do it — without the page
+  turning into a dashboard. Everything below is the same markup: an option is a set of colour
+  tokens and one selector, so the only thing that changes between two pages is the colour.</p>
+
+  <h2>The problem, in the build's own numbers</h2>
+  <div class="fact">
+    <div class="bad"><b>1.69:1</b>The one accent (#e0b26a) on the cream paper (#f2eee4). The desk
+      name and the count line are set in it. AA asks 4.5:1.</div>
+    <div class="ok"><b>4.77:1</b>The deep gold the owner decided (#876223) on the same cream.</div>
+    <div class="bad"><b>13.99:1</b>Every rule today. Divider rules are drawn in the full ink, so a
+      brief list is a ladder of black lines and nothing separates a head rule from a list rule.</div>
+    <div class="bad"><b>1.00:1</b>Daylight's stock against Daylight's paper: both #f2eee4, so a front
+      and an inside page are the same page. §6d refuses this.</div>
+  </div>
+
+  <h2>The grounds</h2>
+  <p>Paper is unchanged. Daylight is proposed here: a sand front and an alabaster paper, 1.31:1
+  apart — visible as a step when you turn to a front, quiet enough to read 15&nbsp;px on.</p>
+  <div class="sw">
+    <div><i style="background:#31423a"></i><span><b>Paper · stock</b>#31423a · fronts<br>type #efe9db, 8.80:1</span></div>
+    <div><i style="background:#f2eee4"></i><span><b>Paper · paper</b>#f2eee4 · inside<br>type #1b221f, 13.99:1</span></div>
+    <div><i style="background:#e6d8b6"></i><span><b>Daylight · stock — proposed</b>#e6d8b6 sand · fronts<br>type #1b221f, 11.48:1</span></div>
+    <div><i style="background:#f9f6ef"></i><span><b>Daylight · paper — proposed</b>#f9f6ef alabaster · inside<br>type #1b221f, 15.02:1</span></div>
+    <div><i style="background:#1b1f1c"></i><span><b>Cinema — option C only</b>#1b1f1c · the Watching front<br>type #efe9db, 13.78:1</span></div>
+  </div>
+  <p class="cap">Daylight's sand is 1.22:1 from the Paper Look's cream, so the two Looks are told
+  apart by the paper itself and not only by the accent. Cinema is 1.57:1 from the Paper stock: a
+  darker black, not a second green.</p>
+
+  <h2>The tokens: desk × Look × ground</h2>
+  <p>A desk owns a hue and a saturation; the lightness is the smallest step from the house ramp
+  that clears <b>4.5:1</b> on the worst ground of its class. Light grounds take the deep token,
+  dark grounds the light one. One hex serves every ground of its class unless a ground is too
+  dark for it — only News's does, because a sand stock deep enough to see forces its gold one step
+  deeper. <code>derive.py</code> prints every ratio; the shooter re-measures what the browser
+  paints. The same table is embedded below as JSON — <code>&lt;script type="application/json"
+  id="desk-signatures-tokens"&gt;</code> — one row per desk × Look × ground, so the lane that builds
+  <code>looks.json</code> reads the model rather than transcribing it, and the shooter refuses a page
+  whose painted colour is not the one the block names.</p>
+  <table class="tok">
+    <thead><tr>
+      <th>desk</th><th>hue / sat</th><th>Paper · stock<br><span class="hx">#31423a</span></th><th>Paper · paper<br><span class="hx">#f2eee4</span></th>
+      <th>Daylight · stock<br><span class="hx">#e6d8b6</span></th><th>Daylight · paper<br><span class="hx">#f9f6ef</span></th>
+    </tr></thead>
+    <tbody>
+      <tr><td><span class="chip" style="background:#e0b26a"></span>News</td><td class="n">41° / 62%</td>
+        <td class="n">#e0b26a <span class="ok">5.45</span></td><td class="n">#876223 <span class="ok">4.77</span></td>
+        <td class="n">#70551a <span class="ok">4.95</span></td><td class="n">#876223 <span class="ok">5.12</span></td></tr>
+      <tr><td><span class="chip" style="background:#88443a"></span>Local</td><td class="n">8° / 40%</td>
+        <td class="n">#d6a69f <span class="ok">4.98</span></td><td class="n">#88443a <span class="ok">6.18</span></td>
+        <td class="n">#88443a <span class="ok">5.06</span></td><td class="n">#88443a <span class="ok">6.63</span></td></tr>
+      <tr><td><span class="chip" style="background:#485399"></span>Watching</td><td class="n">232° / 36%</td>
+        <td class="n">#a8aed6 <span class="ok">4.92</span></td><td class="n">#485399 <span class="ok">6.10</span></td>
+        <td class="n">#485399 <span class="ok">5.00</span></td><td class="n">#485399 <span class="ok">6.54</span></td></tr>
+      <tr><td><span class="chip" style="background:#365f6d"></span>Listening</td><td class="n">196° / 34%</td>
+        <td class="n">#8eb8c7 <span class="ok">4.99</span></td><td class="n">#365f6d <span class="ok">6.01</span></td>
+        <td class="n">#365f6d <span class="ok">4.93</span></td><td class="n">#365f6d <span class="ok">6.45</span></td></tr>
+      <tr><td><span class="chip" style="background:#7a4868"></span>Long reads</td><td class="n">322° / 26%</td>
+        <td class="n">#cca8bf <span class="ok">5.03</span></td><td class="n">#7a4868 <span class="ok">6.14</span></td>
+        <td class="n">#7a4868 <span class="ok">5.03</span></td><td class="n">#7a4868 <span class="ok">6.59</span></td></tr>
+      <tr class="more"><td><span class="chip" style="background:#9a9c95"></span>More — no signature</td><td class="n">—</td>
+        <td class="n">chalk 8.80</td><td class="n">ink 13.99</td><td class="n">ink 11.48</td><td class="n">ink 15.02</td></tr>
+    </tbody>
+  </table>
+  <p class="cap">Option C only: Watching prints on the cinema stock #1b1f1c in both Looks, where
+  its light token #a8aed6 reaches <b>7.69:1</b>. Rules are not text and may sit lower — dividers
+  measure 1.29–1.63:1 (a 14% and a 24% tint of the ink) and every head rule is the desk's own token,
+  so it clears 4.5:1 like the words. Nothing a reader needs as a boundary is under 4.5:1.</p>
+
+  <h2>Rules honour their tone</h2>
+  <p>Today one ink draws every line. A list divider and a head rule are the same weight of black,
+  so the eye gets no hierarchy and a page reads as a grid. The tone proposal: a divider is a 14%
+  tint of the ink, separates rows and carries no meaning; a head rule is 62% of the ink, or the
+  desk's colour, and marks a section. Same page, same words, drawn both ways:</p>
+</section>
+
+<div class="pages">
+  <div class="wrap">
+    <div class="page frag" data-look="paper" data-ground="paper" data-desk="news">
+      <div class="deskhead"><h2 class="desk">News</h2><p class="count">9 briefs · 24 min</p></div>
+      <div class="head-rule"></div>
+      <ul class="briefs">
+        <li class="brief"><h4 class="h3">The ferry timetable changes on Monday</h4><p class="meta">A new crossing at 06:40, and the last boat twenty minutes earlier.</p></li>
+        <li class="brief"><h4 class="h3">A third of the archive moves to the annex</h4><p class="meta">Two reading rooms close for the winter; the index goes online in March.</p></li>
+        <li class="brief"><h4 class="h3">Two schools share a kitchen from January</h4><p class="meta">The borough says the menu does not change. The caterer says it does.</p></li>
+        <li class="brief"><h4 class="h3">The reservoir is 14 per cent low</h4><p class="meta">Restrictions stay voluntary until the spring rains are measured.</p></li>
+      </ul>
+    </div>
+    <p class="frag-cap"><b>Today.</b> Head rule #1b221f (13.99:1), dividers #1b221f (13.99:1), and the
+    desk name in #e0b26a (1.69:1 — under AA). One tone, one weight, one colour that fails.</p>
+  </div>
+  <div class="wrap">
+    <div class="page frag" data-look="paper" data-ground="paper" data-desk="news" data-tone="on">
+      <div class="deskhead"><h2 class="desk">News</h2><p class="count">9 briefs · 24 min</p></div>
+      <div class="head-rule"></div>
+      <ul class="briefs">
+        <li class="brief"><h4 class="h3">The ferry timetable changes on Monday</h4><p class="meta">A new crossing at 06:40, and the last boat twenty minutes earlier.</p></li>
+        <li class="brief"><h4 class="h3">A third of the archive moves to the annex</h4><p class="meta">Two reading rooms close for the winter; the index goes online in March.</p></li>
+        <li class="brief"><h4 class="h3">Two schools share a kitchen from January</h4><p class="meta">The borough says the menu does not change. The caterer says it does.</p></li>
+        <li class="brief"><h4 class="h3">The reservoir is 14 per cent low</h4><p class="meta">Restrictions stay voluntary until the spring rains are measured.</p></li>
+      </ul>
+    </div>
+    <p class="frag-cap"><b>With tone.</b> Head rule #6d706a (4.34:1); dividers #d4d1c8 (1.32:1). The
+    hierarchy is in the line weight now, not in the words. The head rule is the only boundary a
+    reader has to see, and it is the one that clears 4.5:1.</p>
+  </div>
+</div>
+
+
+<template id="set">
+  <!-- ============================ page 1 · News briefing front ============================ -->
+  <article class="page" data-desk="news" data-page="news" data-look="paper" data-ground="stock">
+    <div class="body">
+      <div class="deskhead"><h2 class="desk">News</h2><p class="count">9 briefs · 24 min</p></div>
+      <div class="head-rule"></div>
+      <div class="lead">
+        <h1 class="h1">The harbour line reopens after eleven months</h1>
+        <p class="byline">Rook &amp; Fell · 6 min read</p>
+        <p class="deck">Engineers found the span's second crack in April, not in October. The report
+        names who knew, and prints the two letters that were never answered.</p>
+      </div>
+      <div class="band">
+        <div class="second">
+          <h3 class="h2">Council keeps the night bus, by two votes</h3>
+          <p class="deck--s">One abstention, and a timetable that survives the winter either way.</p>
+          <p class="byline" style="margin-bottom:12px">Harbour desk · 4 min read</p>
+          <div class="body-p-swap">
+            <p class="body-p">The vote was taken at 21:40 on Tuesday, after two hours in which the
+            chamber agreed on almost nothing else. The amendment that saved the 02:10 service was
+            tabled by a member who had said in the spring that the route should end.</p>
+            <p class="body-p">Drivers had been told to expect a decision in January, which would
+            have left the winter timetable unprinted. The company that runs the route says it can
+            publish by Friday, and that the last bus will keep its old number, 14.</p>
+            <p class="body-p">The abstention was the deputy leader's. She said afterwards that she
+            had wanted the money spent on the ferry instead, and that she still did.</p>
+          </div>
+        </div>
+        <ul class="briefs">
+          <li class="brief"><h4 class="h3">The ferry timetable changes on Monday</h4>
+            <p class="meta">A new crossing at 06:40, and the last boat twenty minutes earlier.</p>
+            <p class="src">The Quay · 2 min</p></li>
+          <li class="brief"><h4 class="h3">A third of the archive moves to the annex</h4>
+            <p class="meta">Two reading rooms close for the winter; the index goes online in March.</p>
+            <p class="src">Borough notices · 3 min</p></li>
+          <li class="brief"><h4 class="h3">Two schools share a kitchen from January</h4>
+            <p class="meta">The borough says the menu does not change. The caterer says it does.</p>
+            <p class="src">South Circular · 2 min</p></li>
+          <li class="brief"><h4 class="h3">The reservoir is 14 per cent low</h4>
+            <p class="meta">Restrictions stay voluntary until the spring rains are measured.</p>
+            <p class="src">The Quay · 1 min</p></li>
+          <li class="brief"><h4 class="h3">A new name for the old post office</h4>
+            <p class="meta">The sign comes down on Friday. Nobody has agreed what goes up.</p>
+            <p class="src">South Circular · 2 min</p></li>
+        </ul>
+      </div>
+      <p class="tail">6 more in More, p. 12 · 9 briefs printed of 15 filed</p>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>4</span><span class="sec">News</span></div>
+  </article>
+
+  <!-- ============================ page 2 · Watching front ============================ -->
+  <article class="page" data-desk="watching" data-page="watching" data-look="paper" data-ground="stock">
+    <div class="body">
+      <div class="deskhead"><h2 class="desk">Watching</h2><p class="count">12 to watch · 6 printed · 47 min</p></div>
+      <div class="head-rule"></div>
+      <div class="watch-hero">
+        <div class="still"><span class="play"><i></i></span><span class="len">9 min</span></div>
+        <h1 class="h1 h1--s">A winter in the foundry</h1>
+        <div class="byrow"><p class="meta">Half Light Films</p><p class="meta">9 min to watch</p></div>
+      </div>
+      <ul class="watches">
+        <li class="watch"><span class="wn">02</span><span class="wt">The last trawler comes in</span>
+          <span class="wm">Cut and Print</span><span class="wp">4 min to watch</span></li>
+        <li class="watch"><span class="wn">03</span><span class="wt">Notes from a dry dock</span>
+          <span class="wm">Harbour Watch</span><span class="wp">7 min to watch</span></li>
+        <li class="watch"><span class="wn">04</span><span class="wt">One more shift, and what it costs</span>
+          <span class="wm">Half Light Films</span><span class="wp">12 min to watch</span></li>
+        <li class="watch"><span class="wn">05</span><span class="wt">The bridge, at four in the morning</span>
+          <span class="wm">Rook Cinema</span><span class="wp">6 min to watch</span></li>
+        <li class="watch"><span class="wn">06</span><span class="wt">What the survey found under the pier</span>
+          <span class="wm">Harbour Watch</span><span class="wp">9 min to watch</span></li>
+      </ul>
+      <p class="tail">Rook Cinema keeps one of its three for More, p. 12 · 6 of 12 printed</p>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>9</span><span class="sec">Watching</span></div>
+  </article>
+
+  <!-- ============================ page 3 · Long reads front ============================ -->
+  <article class="page" data-desk="longread" data-page="longread" data-look="paper" data-ground="paper">
+    <div class="body">
+      <div class="deskhead"><h2 class="desk">Long reads</h2><p class="count">4 features · 96 min</p></div>
+      <div class="head-rule"></div>
+      <div class="feature">
+        <div class="art"></div>
+        <div class="open">
+          <h1 class="h1">The quiet arithmetic of a town that stayed</h1>
+          <p class="byline">Mira Okonjo · 22 min read</p>
+          <p class="deck">Every year the census says the same thing, and every year the town
+          disagrees with it. A report from a place that has decided to be small on purpose.</p>
+        </div>
+      </div>
+      <div class="cols" style="margin-top:24px">
+        <p>The road in comes down through the pines and stops being a road at the second bend,
+        where the mill gate used to hang. People still call it the mill gate. The mill closed
+        before the war and the gate went for scrap in the sixties, and the bend has kept its name
+        the way a chair keeps the shape of the person who sat in it.</p>
+        <p>What the census measures is not what the town counts. It measures the houses that
+        answer, and it has never measured the ones that are kept warm for a fortnight in August
+        or the ones whose owners are dead but whose paperwork is not. The town counts the people
+        who come to the school fair, which is a different and older number.</p>
+        <p>I asked the clerk how she keeps the two apart. She keeps them apart on two sheets, she
+        said, and she keeps both of them, because a town that only keeps one sheet forgets who
+        it owes an answer to. The sheets are in a cupboard behind her, in a folder marked with the
+        name of a committee that stopped meeting in 2009.</p>
+        <p>The second sheet is the one that matters. It has the names of the people who came back,
+        and the years they came back in, and beside some of the names a note in pencil that says
+        what they came back for. A job, a parent, a house that was going cheap. One entry says
+        only “the light”, and the clerk will not say whose it is.</p>
+        <p>There is an argument, made every few years, that the town should stop counting. It is
+        made by people who have already decided what the number would say. The clerk keeps
+        counting, she says, because the number is not an argument; it is a record, and a record
+        can be argued with, while a memory cannot.</p>
+      </div>
+      <div class="preview">
+        <div>
+          <h3 class="h2">What the tide leaves</h3>
+          <p class="deck--s">The estuary is moving north, a metre a year, and the survey
+          has been going since 1911 with one interruption.</p>
+        </div>
+        <p class="meta">Ida Ferris · 14 min</p>
+      </div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>13</span><span class="sec">Long reads</span></div>
+  </article>
+
+  <!-- ============================ page 4 · Contents ============================ -->
+  <article class="page" data-desk="news" data-page="contents" data-look="paper" data-ground="paper">
+    <div class="body">
+      <div class="cont-h"><h2 class="h2">In this edition</h2><p class="count">5 desks · 45 min</p></div>
+      <div class="head-rule"></div>
+      <div class="cont">
+        <div class="crow" data-desk="news"><span class="cmark"></span><span class="cn">01</span>
+          <span class="ct">News</span><span class="cm">Briefing · 9 briefs · 24 min</span><span class="cp">4</span></div>
+        <div class="crow" data-desk="local"><span class="cmark"></span><span class="cn">02</span>
+          <span class="ct">Local</span><span class="cm">Agenda · 6 notes · 8 min</span><span class="cp">7</span></div>
+        <div class="crow" data-desk="watching"><span class="cmark"></span><span class="cn">03</span>
+          <span class="ct">Watching</span><span class="cm">Watch grid · 6 printed · 47 min</span><span class="cp">9</span></div>
+        <div class="crow" data-desk="listening"><span class="cmark"></span><span class="cn">04</span>
+          <span class="ct">Listening</span><span class="cm">Episodes · 3 printed · 41 min</span><span class="cp">11</span></div>
+        <div class="crow" data-desk="longread"><span class="cmark"></span><span class="cn">05</span>
+          <span class="ct">Long reads</span><span class="cm">Feature · 4 features · 96 min</span><span class="cp">13</span></div>
+        <div class="crow" data-desk="more"><span class="cmark"></span><span class="cn">06</span>
+          <span class="ct">More</span><span class="cm">Digest · 27 more · by desk, then by source</span><span class="cp">12</span></div>
+      </div>
+      <p class="quiet">Local, Listening and More follow in the order you set. 27 items are in More,
+      p. 12, and nothing that lost is unnamed.</p>
+      <div class="notes">
+        <div class="note"><span class="nn">News</span>
+          <span class="nd">a usual share of 20 min · holds the lead · 4 min pooled from Local</span>
+          <span class="nv">24 min of the sitting</span></div>
+        <div class="note"><span class="nn">Watching</span>
+          <span class="nd">47 min to watch · measured in pages, not minutes</span>
+          <span class="nv">no sitting minutes</span></div>
+        <div class="note"><span class="nn">Long reads</span>
+          <span class="nd">a usual share of 20 min · 1 min pooled</span>
+          <span class="nv">21 min of the sitting</span></div>
+        <div class="note"><span class="nn">More</span>
+          <span class="nd">no signature: the tail prints in the muted ink</span>
+          <span class="nv">no sitting minutes</span></div>
+      </div>
+    </div>
+    <div class="folio"><span>The Daily Tea</span><span>2</span><span class="sec">Contents</span></div>
+  </article>
+</template>
+
+<div id="options"></div>
+
+<section class="recommend">
+  <div>
+    <h2>Recommended: B — the name carries the colour.</h2>
+    <p>The reader reads the desk's name before they read anything else, so that is where the
+    colour belongs; the contents repeats the same token, so the signature teaches itself once an
+    issue and needs no legend. A whispers from the page edge and the reader has to look for it. C
+    buys glowing stills but repaints the paper: three grounds instead of two, and a stripe of
+    black in the middle of the reading pages. B is one selector away from A and C, so the owner
+    can take it now and move either way later without redrawing anything.</p>
+  </div>
+</section>
+
+<!-- The token table, machine-readable: the lane that builds `looks.json` reads this block and
+     the shooter verifies every painted colour against it. One row per desk x Look x ground;
+     `optionC` is the exception option C draws. Written by
+     harness-local/agent-workflow/evidence/signatures/derive.py: python3 derive.py --json. -->
+<script type="application/json" id="desk-signatures-tokens">
+{
+ "schema": "desk-signatures/1",
+ "source": "harness-local/agent-workflow/evidence/signatures/derive.py",
+ "rule": "a desk owns a hue and a saturation; its lightness is the smallest step that clears 4.5:1 on the worst ground of its text class; one hex per class unless a ground fails it, and then that Look takes its own step",
+ "floors": {
+  "text": 4.5,
+  "display": 3.0,
+  "ruleBoundary": 3.0
+ },
+ "looks": {
+  "paper": {
+   "stock": "paper-stock",
+   "paper": "paper-paper"
+  },
+  "daylight": {
+   "stock": "daylight-stock",
+   "paper": "daylight-paper"
+  }
+ },
+ "optionC": {
+  "watching": {
+   "ground": "cinema"
+  }
+ },
+ "grounds": {
+  "paper-stock": {
+   "hex": "#31423a",
+   "class": "dark",
+   "look": "paper",
+   "role": "stock",
+   "luminance": 0.0485,
+   "status": "house"
+  },
+  "paper-paper": {
+   "hex": "#f2eee4",
+   "class": "light",
+   "look": "paper",
+   "role": "paper",
+   "luminance": 0.8563,
+   "status": "house"
+  },
+  "cinema": {
+   "hex": "#1b1f1c",
+   "class": "dark",
+   "look": "option-c",
+   "role": "stock",
+   "luminance": 0.013,
+   "status": "option-c"
+  },
+  "daylight-stock": {
+   "hex": "#e6d8b6",
+   "class": "light",
+   "look": "daylight",
+   "role": "stock",
+   "luminance": 0.6931,
+   "status": "proposed"
+  },
+  "daylight-paper": {
+   "hex": "#f9f6ef",
+   "class": "light",
+   "look": "daylight",
+   "role": "paper",
+   "luminance": 0.9228,
+   "status": "proposed"
+  }
+ },
+ "desks": {
+  "news": {
+   "hue": 41,
+   "saturation": 62,
+   "on_light": "#876223",
+   "on_dark": "#e0b26a",
+   "decided": true
+  },
+  "local": {
+   "hue": 8,
+   "saturation": 40,
+   "on_light": "#88443a",
+   "on_dark": "#d6a69f",
+   "decided": false
+  },
+  "watching": {
+   "hue": 232,
+   "saturation": 36,
+   "on_light": "#485399",
+   "on_dark": "#a8aed6",
+   "decided": false
+  },
+  "listening": {
+   "hue": 196,
+   "saturation": 34,
+   "on_light": "#365f6d",
+   "on_dark": "#8eb8c7",
+   "decided": false
+  },
+  "longread": {
+   "hue": 322,
+   "saturation": 26,
+   "on_light": "#7a4868",
+   "on_dark": "#cca8bf",
+   "decided": false
+  },
+  "more": {
+   "hue": null,
+   "saturation": null,
+   "on_light": "#1b221f",
+   "on_dark": "#efe9db",
+   "signature": false
+  }
+ },
+ "tokens": [
+  {
+   "desk": "news",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#e0b26a",
+   "ratio": 5.45,
+   "cls": "dark",
+   "stepped": false
+  },
+  {
+   "desk": "news",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#876223",
+   "ratio": 4.77,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "news",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#70551a",
+   "ratio": 4.95,
+   "cls": "light",
+   "stepped": true
+  },
+  {
+   "desk": "news",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#876223",
+   "ratio": 5.12,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "local",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#d6a69f",
+   "ratio": 4.98,
+   "cls": "dark",
+   "stepped": false
+  },
+  {
+   "desk": "local",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#88443a",
+   "ratio": 6.18,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "local",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#88443a",
+   "ratio": 5.06,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "local",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#88443a",
+   "ratio": 6.63,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "watching",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#a8aed6",
+   "ratio": 4.92,
+   "cls": "dark",
+   "stepped": false
+  },
+  {
+   "desk": "watching",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#485399",
+   "ratio": 6.1,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "watching",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#485399",
+   "ratio": 5.0,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "watching",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#485399",
+   "ratio": 6.54,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "listening",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#8eb8c7",
+   "ratio": 4.99,
+   "cls": "dark",
+   "stepped": false
+  },
+  {
+   "desk": "listening",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#365f6d",
+   "ratio": 6.01,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "listening",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#365f6d",
+   "ratio": 4.93,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "listening",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#365f6d",
+   "ratio": 6.45,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "longread",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#cca8bf",
+   "ratio": 5.03,
+   "cls": "dark",
+   "stepped": false
+  },
+  {
+   "desk": "longread",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#7a4868",
+   "ratio": 6.14,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "longread",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#7a4868",
+   "ratio": 5.03,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "longread",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#7a4868",
+   "ratio": 6.59,
+   "cls": "light",
+   "stepped": false
+  },
+  {
+   "desk": "more",
+   "look": "Paper",
+   "ground": "paper-stock",
+   "hex": "#efe9db",
+   "ratio": 8.8,
+   "cls": "dark"
+  },
+  {
+   "desk": "more",
+   "look": "Paper",
+   "ground": "paper-paper",
+   "hex": "#1b221f",
+   "ratio": 13.99,
+   "cls": "light"
+  },
+  {
+   "desk": "more",
+   "look": "Daylight",
+   "ground": "daylight-stock",
+   "hex": "#1b221f",
+   "ratio": 11.48,
+   "cls": "light"
+  },
+  {
+   "desk": "more",
+   "look": "Daylight",
+   "ground": "daylight-paper",
+   "hex": "#1b221f",
+   "ratio": 15.02,
+   "cls": "light"
+  }
+ ],
+ "optionC_tokens": [
+  {
+   "desk": "watching",
+   "look": "Paper",
+   "ground": "cinema",
+   "hex": "#a8aed6",
+   "ratio": 7.69,
+   "cls": "dark",
+   "optionC": true
+  },
+  {
+   "desk": "watching",
+   "look": "Daylight",
+   "ground": "cinema",
+   "hex": "#a8aed6",
+   "ratio": 7.69,
+   "cls": "dark",
+   "optionC": true
+  }
+ ],
+ "rules": {
+  "paper-stock": {
+   "hair": {
+    "hex": "#4c5951",
+    "ratio": 1.45
+   },
+   "mid": {
+    "hex": "#5f6a61",
+    "ratio": 1.89
+   },
+   "head": {
+    "hex": "#a7aa9e",
+    "ratio": 4.51
+   },
+   "type": {
+    "hex": "#efe9db",
+    "ratio": 8.8
+   },
+   "muted": {
+    "hex": "#b2b4a7",
+    "ratio": 5.06
+   }
+  },
+  "paper-paper": {
+   "hair": {
+    "hex": "#d4d1c8",
+    "ratio": 1.32
+   },
+   "mid": {
+    "hex": "#bebdb5",
+    "ratio": 1.63
+   },
+   "head": {
+    "hex": "#6d706a",
+    "ratio": 4.34
+   },
+   "type": {
+    "hex": "#1b221f",
+    "ratio": 13.99
+   },
+   "muted": {
+    "hex": "#60635e",
+    "ratio": 5.26
+   }
+  },
+  "cinema": {
+   "hair": {
+    "hex": "#393b37",
+    "ratio": 1.47
+   },
+   "mid": {
+    "hex": "#4e4f4a",
+    "ratio": 2.02
+   },
+   "head": {
+    "hex": "#9e9c92",
+    "ratio": 6.05
+   },
+   "type": {
+    "hex": "#efe9db",
+    "ratio": 13.78
+   },
+   "muted": {
+    "hex": "#aba89e",
+    "ratio": 7.01
+   }
+  },
+  "daylight-stock": {
+   "hair": {
+    "hex": "#cabfa1",
+    "ratio": 1.29
+   },
+   "mid": {
+    "hex": "#b5ac92",
+    "ratio": 1.6
+   },
+   "head": {
+    "hex": "#686758",
+    "ratio": 4.05
+   },
+   "type": {
+    "hex": "#1b221f",
+    "ratio": 11.48
+   },
+   "muted": {
+    "hex": "#5c5c4f",
+    "ratio": 4.8
+   }
+  },
+  "daylight-paper": {
+   "hair": {
+    "hex": "#dad8d2",
+    "ratio": 1.32
+   },
+   "mid": {
+    "hex": "#c4c3bd",
+    "ratio": 1.64
+   },
+   "head": {
+    "hex": "#6f736e",
+    "ratio": 4.47
+   },
+   "type": {
+    "hex": "#1b221f",
+    "ratio": 15.02
+   },
+   "muted": {
+    "hex": "#626662",
+    "ratio": 5.41
+   }
+  }
+ }
+}
+</script>
+
+<script>
+// One set of pages, stamped into four options. An option is a token set and one selector, so the
+// pages are byte-identical inside every option: the comparison is about colour, not about markup.
+const set = document.getElementById('set').content;
+const host = document.getElementById('options');
+
+const TYPE_NAME = {
+  news: 'News briefing front', watching: 'Watching front',
+  longread: 'Long reads front', contents: 'Contents',
+};
+const GROUND_NAME = {
+  stock: { paper: 'front stock #31423a', day: 'front stock #e6d8b6 (proposed sand)' },
+  paper: { paper: 'inside paper #f2eee4', day: 'inside paper #f9f6ef (proposed alabaster)' },
+};
+// a front prints on its Look's stock; an inside page on its paper. Long reads is drawn on the
+// paper, as the current build draws it, so the sand is read where it is most used.
+const GROUND_OF = { news: 'stock', watching: 'stock', longread: 'paper', contents: 'paper' };
+
+const OPTIONS = [
+  ['0', 'Option 0', 'Today',
+   'One accent everywhere, every rule at full ink, nothing to tell one desk from another.',
+   'It ships. But the one accent measures 1.69:1 on the cream, the two golds §6c decided are not in it, and a reader learns nothing about where they are.'],
+  ['a', 'Option A', 'The edge',
+   'The signature on the head rule and on the folio’s section name, and nowhere else. The desk name goes to ink.',
+   'The most restrained of the four. But a reader has to look at the page edge to find it, and nothing on the contents says a desk has a colour.'],
+  ['b', 'Option B', 'The name',
+   'A, plus the desk’s name itself in the desk’s colour, and a marker of the same colour on the contents page.',
+   'Six signatures is the most a paper can carry before it reads as a dashboard; More stays in ink, and a desk can wait for a colour until it earns one.'],
+  ['c', 'Option C', 'The screening room',
+   'B, plus Watching always on a near-black cinema stock in both Looks, so a still is the brightest thing on the page.',
+   'The strongest Watching front, and the largest change: a Look now has three grounds, §6d’s two-ground rule needs an exception, and the reading pages get a black stripe in the middle.'],
+];
+
+for (const [key, num, name, arg, cost] of OPTIONS) {
+  const sec = document.createElement('section');
+  sec.className = 'opt';
+  sec.dataset.opt = key;
+  sec.innerHTML = '<header><h2><span>' + num + '</span>' + name + '</h2>'
+    + '<p class="arg">' + arg + '</p>'
+    + '<p class="cost"><b>Where it fails:</b> ' + cost + '</p></header>';
+  const pages = document.createElement('div');
+  pages.className = 'pages';
+  for (const [lk, lookName] of [['paper', 'Paper'], ['day', 'Daylight']]) {
+    for (const type of ['news', 'watching', 'longread', 'contents']) {
+      const clone = set.cloneNode(true);
+      const art = clone.querySelector('.page[data-page="' + type + '"]');
+      art.dataset.look = lk;
+      art.dataset.ground = GROUND_OF[type];
+      art.id = 'o' + key + '-' + lk + '-' + type;
+      const wrap = document.createElement('div');
+      wrap.className = 'wrap';
+      wrap.appendChild(art);
+      const cap = document.createElement('p');
+      cap.className = 'cap';
+      cap.textContent = lookName + ' · ' + TYPE_NAME[type] + ' · ' + GROUND_NAME[GROUND_OF[type]][lk];
+      wrap.appendChild(cap);
+      pages.appendChild(wrap);
+    }
+  }
+  sec.appendChild(pages);
+  host.appendChild(sec);
+}
+</script>
+</body>
+</html>

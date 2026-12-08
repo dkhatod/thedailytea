@@ -1,9 +1,11 @@
 """Fetch a paper's sources: before a manual compose, and as scheduled ingest.
 
-The compose handler calls `refresh_profile_sources` before `ComposeService.compose`
-for a manual trigger; scheduled editions fetch from the lead-time `ingest` job,
-which passes `fresh_since` to skip sources fetched in the window
-(docs/composition.md §1).
+Two callers. A **first edition** refreshes before `ComposeService.compose` (the reader has just
+chosen the sources and the pool is empty). Every other compose prints the pool as it stands: the
+scheduler's `ingest` job already fetched at slot - lead (`fresh_since` skips sources fetched in
+that window), and a reader who wants one source now fetches it from its own screen. Refreshing on
+every manual compose re-fetched all sources and cancelled them at the deadline — 20 s per compose,
+measured 2026-12-02 (docs/composition.md §1).
 
 Rules:
 
@@ -20,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 
@@ -32,10 +35,14 @@ from app.plugins.sdk import RenderedPage
 from app.repositories.sources import LinkedSource, SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest import IngestResult, run_ingest
+from app.services.refresh_wait import wait_for_sources
 
 logger = logging.getLogger("app.refresh")
 
 DEFAULT_DEADLINE_S = 20.0
+
+#: A first edition backfills a cold pool: one 20-post source decodes pictures for ~50 s cold.
+FIRST_EDITION_DEADLINE_S = 300.0
 
 
 async def refresh_profile_sources(
@@ -46,11 +53,14 @@ async def refresh_profile_sources(
     plugins: Mapping[str, LoadedPlugin],
     http: httpx.AsyncClient,
     deadline_s: float = DEFAULT_DEADLINE_S,
+    settle_after_s: float | None = None,
     now: Callable[[], dt.datetime] = utcnow,
     fresh_since: dt.datetime | None = None,
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    on_source: Callable[[uuid.UUID, int, str], None] | None = None,
+    on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -73,6 +83,8 @@ async def refresh_profile_sources(
     ]
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
+        started = time.monotonic()
+        outcome = "failed"
         async with session_factory() as session:
             try:
                 result = await run_ingest(
@@ -85,21 +97,34 @@ async def refresh_profile_sources(
                     secrets_key=secrets_key,
                     render=render,
                     provider_apps=provider_apps,
+                    on_stage=(
+                        (
+                            lambda stage, duration, status: on_stage(
+                                source_id, stage, duration, status
+                            )
+                        )
+                        if on_stage is not None
+                        else None
+                    ),
                 )
                 await session.commit()
+                outcome = result.status
                 return result
+            except asyncio.CancelledError:
+                outcome = "cancelled"
+                raise
             except Exception as exc:  # a database error on one source stays there
                 await session.rollback()
                 logger.warning("refresh source=%s error=%s", source_id, type(exc).__name__)
                 return None
+            finally:
+                if on_source is not None:
+                    try:
+                        on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
+                    except Exception as exc:
+                        logger.warning("source telemetry failed: %s", type(exc).__name__)
 
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:
         return []
-    done, pending = await asyncio.wait(tasks, timeout=deadline_s)
-    for task in pending:
-        task.cancel()
-    if pending:
-        await asyncio.gather(*pending, return_exceptions=True)
-        logger.info("refresh profile=%s: %d source(s) over the deadline", profile_id, len(pending))
-    return [r for task in done if (r := task.result()) is not None]
+    return await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)

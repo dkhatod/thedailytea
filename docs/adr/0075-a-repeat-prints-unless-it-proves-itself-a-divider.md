@@ -1,5 +1,9 @@
 # ADR-0075: A repeat prints, unless that occurrence proves itself a divider
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Historical proposal:** the repeat policy below is superseded by accepted
 > [amendment 03](0075-amendment-03-image-repeats.md). Its implementation is pending. This document
 > remains the record of the earlier reasoning.

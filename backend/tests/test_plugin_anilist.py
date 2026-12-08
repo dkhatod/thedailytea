@@ -6,8 +6,10 @@ sent: the user's list, the airing schedule, or trending.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -175,6 +177,56 @@ async def test_aired_episodes_are_items_and_coming_ones_one_box(anilist) -> None
     )
 
 
+async def test_an_aired_episode_carries_its_numbers(anilist) -> None:
+    """The prose is for the page; the numbers are for the engine (ADR-0045
+    amendment, ADR-0088 §6b). Progress is the reader's own count, so the paper
+    can know it is one episode behind without reading a sentence."""
+    web = FakeAniList()
+    items = by_id(await anilist.fetch(web.ctx(), EPISODES_ONLY))
+
+    behind = items["episode:2:3"]["payload"]
+    assert behind["media_id"] == 2
+    assert behind["episode"] == 3
+    assert "of" not in behind  # AniList states no total for this show
+    assert behind["watched"] == 2
+    assert behind["aired_at"] == (NOW - timedelta(hours=3)).isoformat()
+
+    caught_up = items["episode:1:5"]["payload"]
+    assert caught_up["media_id"] == 1
+    assert caught_up["episode"] == 5
+    assert caught_up["of"] == 12
+    assert caught_up["watched"] == 5
+    assert caught_up["aired_at"] == (NOW - timedelta(hours=48)).isoformat()
+    # The words the page already prints are unchanged by the numbers.
+    assert caught_up["summary"] == ("Episode 5 of 12 aired Tue 03 Nov · 12:00. You're caught up.")
+
+
+def test_an_episode_the_reader_has_not_started_states_zero(anilist) -> None:
+    """Absent is not zero: `watched` is always stated on an episode item, so the
+    engine never confuses "no progress known" with "not started"."""
+    airing = anilist.airing_of(SCHEDULE[0])
+    assert airing is not None
+    item = anilist.episode_item(airing, 0, ZoneInfo("UTC"))
+    assert item["payload"]["watched"] == 0
+    assert "You've watched" not in item["payload"]["summary"]
+
+
+async def test_the_schedule_box_states_what_is_next(anilist) -> None:
+    """The alert ahead of an episode must be a number too: which show, which
+    episode, and the instant it airs (ADR-0088 §6b, continuity)."""
+    web = FakeAniList()
+    box = by_id(await anilist.fetch(web.ctx(), EPISODES_ONLY))[DAY]
+    rows = box["payload"]["next"]
+    assert [(row["media_id"], row["episode"], row["airs_at"]) for row in rows] == [
+        (1, 6, (NOW + timedelta(hours=30)).isoformat()),
+        (2, 4, (NOW + timedelta(hours=80)).isoformat()),
+    ]
+    # Additive typed art on each row; the old keys above stay byte-equal.
+    assert rows[0]["of"] == 12
+    assert rows[0]["image"]["url"] == "https://s4.anilist.co/cover/1.jpg"
+    assert box["payload"]["shape"] == "programme"
+
+
 async def test_the_box_never_outranks_news_from_the_same_day(anilist) -> None:
     """The front page ranks newest first. An item timed by when an episode airs
     would lead the paper with next week's schedule (seen live), so the box is
@@ -300,20 +352,32 @@ async def test_adult_titles_never_print(anilist) -> None:
     assert all("Adult" not in item["title"] for item in items)
 
 
-async def test_a_trending_item_carries_no_moving_value(anilist) -> None:
+async def test_a_trending_item_states_its_fetch_order_as_a_ranking(anilist) -> None:
+    """Re-pinned by Facts-keep (23 November 2026): ADR-0097 §8 and owner decision 22
+    supersede the earlier "no moving value" rule. The fetch order is the only order
+    AniList states, so it is kept as `ordinal`/`of`; a moved ordinal versions the title
+    on the next fetch, which is the stated cost of keeping a stated fact."""
     web = FakeAniList()
     first = by_id(await anilist.fetch(web.ctx(), {"username": "reader", "trending_limit": 2}))
     again = by_id(
         await anilist.fetch(FakeAniList().ctx(), {"username": "reader", "trending_limit": 2})
     )
-    assert first == again  # the same title is the same item version on the next fetch
-    assert set(first["trending:anime:100"]["payload"]) == {
+    assert first == again  # this fixture returns the same order twice
+    payload = first["trending:anime:100"]["payload"]
+    assert set(payload) == {
         "title",
         "url",
         "summary",
         "body",
         "image",
+        "shape",
+        "source_name",
+        "ordinal",
+        "of",
+        # S1: the source's own script travels on every card, so a spine can set it.
+        "titles",
     }
+    assert (payload["shape"], payload["ordinal"], payload["of"]) == ("ranking", 1, 2)
 
 
 async def test_schedules_are_paged_at_most_four_times(anilist) -> None:
@@ -404,3 +468,123 @@ def test_manifest_and_schema(anilist) -> None:
     # The schema's defaults are the plugin's: an unset key means the same thing.
     defaults = {k: v["default"] for k, v in schema["properties"].items() if "default" in v}
     assert defaults == anilist.DEFAULTS
+
+
+# --- One recorded response: new typed keys, identical old prose -----------------
+#
+# Provenance: backend/tests/fixtures/plugins/anilist/recorded-2026-11-28.json.
+# Three public GraphQL reads at 2026-11-28T19:45:28Z, SHA-256 25bc87ea…. No key,
+# no secrets, and no network when these tests run. The digests below were computed
+# from the unmodified HEAD plugin by harness-local/.../baseline_prose.py.
+
+RECORDED = REPO_ROOT / "backend/tests/fixtures/plugins/anilist/recorded-2026-11-28.json"
+RECORDED_DOCUMENT = json.loads(RECORDED.read_text("utf-8"))
+RECORDED_NOW = datetime.fromisoformat(RECORDED_DOCUMENT["provenance"]["fetched_at"])
+RECORDED_CONFIG = {"username": "itsac3d", "trending_limit": 2}
+
+PROSE_DIGESTS = {
+    "episode:195516:9": "a1d30206caee86031371fc33d1cb3f0c1d741eff008ee7603d77e2ec4659380f",
+    "episode:195604:9": "b490e37aac061b8757608656f34a2b1276e5cd4d2f3206650bfae365ce49bb3e",
+    "schedule:2026-11-28": "c94320cc228d2a1ba7383d25e434cb76cddfd98b64684225831b894651b145ad",
+    "trending:anime:195604": "3edd7f7f62cc9d810e6cd072f7dd37e8bbcbc091ce1ede07d8387e75b0ef52cc",
+    "trending:anime:202250": "ced585e7786820c88409b6379bd7b09f6c49c51f120ac3477bedc022395e9ca8",
+}
+PROSE_KEYS = ("title", "url", "summary", "body", "published_at", "image")
+
+
+class RecordedAniList:
+    """The one fixture, served to the plugin with no live network."""
+
+    def __init__(self, answers: dict | None = None) -> None:
+        self.answers = answers if answers is not None else RECORDED_DOCUMENT["answers"]
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)
+        query, variables = sent["query"], sent["variables"]
+        kind = (
+            "list"
+            if "MediaListCollection" in query
+            else "airing"
+            if "airingSchedules" in query
+            else "trending"
+        )
+        data = self.answers[kind]["data"]
+        if kind == "airing" and int(variables.get("page") or 1) > 1:
+            data = {"Page": {"pageInfo": {"hasNextPage": False}, "airingSchedules": []}}
+        return httpx.Response(200, json={"data": data})
+
+    def ctx(self) -> HostContext:
+        transport = httpx.MockTransport(self.handler)
+        return HostContext(http=httpx.AsyncClient(transport=transport), now=lambda: RECORDED_NOW)
+
+
+def prose_digest(item: dict) -> str:
+    stated = {key: item["payload"].get(key) for key in PROSE_KEYS}
+    return hashlib.sha256(
+        json.dumps(stated, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+async def test_recorded_airs_at_round_trips_to_anilists_epoch(anilist) -> None:
+    items = by_id(await anilist.fetch(RecordedAniList().ctx(), RECORDED_CONFIG))
+    rows = RECORDED_DOCUMENT["answers"]["airing"]["data"]["Page"]["airingSchedules"]
+    epochs = {(row["media"]["id"], row["episode"]): row["airingAt"] for row in rows}
+
+    aired = next(item for ext, item in items.items() if ext.startswith("episode:"))
+    key = (aired["payload"]["media_id"], aired["payload"]["episode"])
+    assert datetime.fromisoformat(aired["payload"]["airs_at"]).timestamp() == epochs[key]
+
+    box = items["schedule:2026-11-28"]
+    assert box["payload"]["shape"] == "programme"
+    for row in box["payload"]["next"]:
+        assert (
+            datetime.fromisoformat(row["airs_at"]).timestamp()
+            == epochs[(row["media_id"], row["episode"])]
+        )
+
+    trending = next(item for ext, item in items.items() if ext.startswith("trending:"))
+    media_id = int(trending["external_id"].rsplit(":", 1)[-1])
+    stated = next(
+        media
+        for media in RECORDED_DOCUMENT["answers"]["trending"]["data"]["Page"]["media"]
+        if media["id"] == media_id
+    )
+    assert (
+        datetime.fromisoformat(trending["payload"]["airs_at"]).timestamp()
+        == stated["nextAiringEpisode"]["airingAt"]
+    )
+
+
+async def test_recorded_art_keys_are_additive_and_honest(anilist) -> None:
+    items = by_id(await anilist.fetch(RecordedAniList().ctx(), RECORDED_CONFIG))
+    aired = next(item for ext, item in items.items() if ext.startswith("episode:"))
+    row = next(
+        row
+        for row in RECORDED_DOCUMENT["answers"]["airing"]["data"]["Page"]["airingSchedules"]
+        if row["media"]["id"] == aired["payload"]["media_id"]
+    )
+    media = row["media"]
+    payload = aired["payload"]
+    assert payload["image"]["url"] == media["coverImage"]["large"]
+    assert payload["image_extra_large"]["url"] == media["coverImage"]["extraLarge"]
+    assert payload["banner_image"]["url"] == media["bannerImage"]
+    assert payload["color"] == media["coverImage"]["color"]
+    assert payload["studio"] == media["studios"]["nodes"][0]["name"]
+    assert payload["season"] == media["season"]
+    assert payload["season_year"] == media["seasonYear"]
+
+    empty = json.loads(json.dumps(RECORDED_DOCUMENT["answers"]))
+    for row in empty["airing"]["data"]["Page"]["airingSchedules"]:
+        row["media"]["coverImage"]["extraLarge"] = None
+        row["media"]["bannerImage"] = None
+        row["media"]["coverImage"]["color"] = None
+        row["media"]["studios"]["nodes"] = []
+    missing = by_id(await anilist.fetch(RecordedAniList(empty).ctx(), RECORDED_CONFIG))
+    aired_without = next(item for ext, item in missing.items() if ext.startswith("episode:"))
+    for key in ("image_extra_large", "banner_image", "color", "studio"):
+        assert key not in aired_without["payload"]
+
+
+async def test_recorded_prose_is_byte_identical_to_head(anilist) -> None:
+    items = await anilist.fetch(RecordedAniList().ctx(), RECORDED_CONFIG)
+    assert {item["external_id"]: prose_digest(item) for item in items} == PROSE_DIGESTS

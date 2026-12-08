@@ -7,7 +7,6 @@
 
 	const links = [
 		{ href: '/home', label: 'Home', path: '/home' },
-		{ href: '/sources', label: 'My Sources', path: '/sources' },
 		{ href: '/archive', label: 'Archive', path: '/archive' },
 		{ href: '/profile', label: 'Profile', path: '/profile' }
 	];

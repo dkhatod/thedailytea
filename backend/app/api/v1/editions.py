@@ -24,9 +24,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.composition.facets import facets_of
+from app.api.v1.edition_entries import item_entry
+from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import EDITION_PAGES_MAX
-from app.composition.paywall import printable
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -38,14 +38,18 @@ from app.schemas.editions import (
     EditionNote,
     EditionPreviewResponse,
     EditionSummary,
-    FacetArt,
-    FacetView,
-    FailedPaperJobResponse,
-    FailedPaperJobsResponse,
-    JobStatusResponse,
     SectionFill,
 )
+from app.schemas.jobs import (
+    FailedPaperJobResponse,
+    FailedPaperJobsResponse,
+    JobFailureReason,
+    JobStatusResponse,
+)
+from app.schemas.page_plans import EditionPagePlanResponse
 from app.services.compose import Composed, ComposeService
+from app.services.composer_record import plan_index_rows
+from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -74,86 +78,11 @@ class PreviewSectionError(AppError):
     http_status = 422
 
 
-def _facets_of(
-    item_type: object,
-    title: object,
-    payload: Mapping[str, object],
-    published_at: datetime | None,
-) -> FacetView:
-    """The item's one typed view, derived from the stored version on read."""
-    view = facets_of(
-        item_type if isinstance(item_type, str) and item_type else "article",
-        title if isinstance(title, str) else None,
-        payload,
-        published_at=published_at,
-    )
-    return FacetView(
-        title=view.title,
-        subtitle=view.subtitle,
-        art=FacetArt(url=view.art.url, aspect=view.art.aspect) if view.art else None,
-        when=view.when,
-        when_kind=view.when_kind,
-        duration_s=view.duration_s,
-        place=view.place,
-        badge=view.badge,
-        summary=view.summary,
-    )
-
-
-def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
-    """One item row, as the reader receives it.
-
-    A stored edition reads the row from a join; a preview builds the same keys
-    from the plan. Both call this, so the two paths cannot drift.
-    """
-    payload = r["payload"] if isinstance(r["payload"], dict) else {}
-    reasons = r["reasons"] if isinstance(r["reasons"], list) else []
-    frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
-    published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
-    item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
-    # The last gate before a body reaches a browser: a story the pool refused
-    # cannot be in this row, and one that somehow is must not hand over text the
-    # paper cannot prove is the whole post (`app.composition.paywall`,
-    # docs/adr/0070). The summary, the deck and the plate do print: they are what
-    # the source publishes to everyone.
-    body = payload.get("body") if printable(payload) else None
-    entry = EditionItemEntry(
-        section_key=cast("str", r["section_key"]),
-        position=cast("int", r["position"]),
-        type=r["type"],
-        title=r["title"],
-        url=r["url"],
-        published_at=published_at,
-        source=_source_name(reasons, frozen_sources),
-        summary=payload.get("summary"),
-        body=body,
-        author=payload.get("author"),
-        image=payload.get("image"),
-        reasons=reasons,
-        sketch=bool(r.get("sketch")),
-        page=r["page"],
-        row=r["row"],
-        col=r["col"],
-        col_span=r["col_span"],
-        row_span=r["row_span"],
-        block_key=r["block_key"],
-        role=r["role"],
-        part=r["part"],
-        parts=r["parts"],
-        continues_on_page=r["continues_on_page"],
-        continued_from_page=r["continued_from_page"],
-        block_start=r["block_start"],
-        block_end=r["block_end"],
-        lines=r["lines"],
-        display=r["display"] if isinstance(r["display"], dict) else None,
-        facets=_facets_of(item_type, r["title"], payload, published_at),
-    )
-    entry.item_id = str(r["item_id"]) if r.get("item_id") else None
-    entry.item_version_id = str(r["item_version_id"]) if r.get("item_version_id") else None
-    return entry
-
-
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
+
+# The picture route lives in its own module (ADR-0090) and rides this router, so the
+# application's router list does not grow for one route.
+router.include_router(pictures_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
@@ -181,6 +110,13 @@ class NotFoundError(AppError):
     def __init__(self, resource: str = "resource") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
+
+
+_LEGACY_ROW_FIELDS = {
+    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
+    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
+    "display", "facets",
+}  # fmt: skip
 
 
 async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:
@@ -304,6 +240,8 @@ async def post_edition_preview(
         geometry=cast("dict[str, Any]", composed.geometry),
         type_spec=cast("dict[str, Any]", composed.type_spec),
         composer_version=composed.composer_version,
+        # The preview draws the same sheet as the stored edition, so it states the same count.
+        plan_index_rows=plan_index_rows(composed.composer_plan),
         ms=ms,
         mode=mode,
         fill=cast("list[SectionFill]", composed.fill),
@@ -336,7 +274,7 @@ async def _preview_entries(
             # and the reader draws placeholder type. Sending invented words would
             # be content the paper never printed (ADR-0047 §4).
             entries.append(
-                _entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
+                item_entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
             )
             continue
         version = row.get("item_version_id")
@@ -347,7 +285,7 @@ async def _preview_entries(
             continue
         merged: dict[str, Any] = {**row, "frozen_sources": composed.frozen_sources}
         merged.update(cast("Mapping[str, Any]", source))
-        entries.append(_entry(merged))
+        entries.append(item_entry(merged))
     return entries
 
 
@@ -380,13 +318,19 @@ async def get_job(
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JobStatusResponse:
     row = await session.execute(
-        text("SELECT state, last_error FROM jobs WHERE id = :id AND user_id = :u"),
+        text("SELECT state, last_error, result FROM jobs WHERE id = :id AND user_id = :u"),
         {"id": job_id, "u": user.id},
     )
     record = row.mappings().first()
     if record is None:
         raise NotFoundError("job")
-    return JobStatusResponse(status=record["state"], error=record["last_error"])
+    result = record["result"] if isinstance(record["result"], dict) else {}
+    reason = result.get("reason")
+    return JobStatusResponse(
+        status=record["state"],
+        error=record["last_error"],
+        reason=JobFailureReason(**reason) if isinstance(reason, dict) else None,
+    )
 
 
 @router.get("/profiles/{profile_id}/editions")
@@ -437,7 +381,7 @@ async def get_edition(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec, e.composer_version, e.notes"
+            " e.geometry, e.type_spec, e.composer_version, e.composer_plan, e.notes"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
         {"id": edition_id, "u": user.id},
@@ -445,14 +389,27 @@ async def get_edition(
     edition = row.mappings().first()
     if edition is None:
         raise NotFoundError("edition")
+    # A curated edition's detail holds no item text (ADR-0090/0089 §7): the *plan* draws the
+    # page, and the article view fetches one item when a title is opened
+    # (`GET /v1/item-versions/{id}`). Measured on the live dev paper, the unfiltered read was
+    # 27.8 MB for 283 items and the database dropped the connection mid-stream.
+    curated = str(edition["composer_version"] or "").startswith("curated/")
+    columns = (
+        "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+        " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id, ei.item_version_id,"
+        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
+        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
+        " ei.block_start, ei.block_end, ei.lines"
+        if curated
+        else "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+        " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
+        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
+        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
+        " ei.block_start, ei.block_end, ei.lines, ei.display"
+    )
     items = await session.execute(
         text(
-            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-            " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
-            " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
-            " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-            " ei.block_start, ei.block_end, ei.lines, ei.display"
-            " FROM edition_items ei"
+            columns + " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
@@ -460,7 +417,16 @@ async def get_edition(
         {"id": edition_id, "u": user.id},
     )
     entries = [
-        _entry({**cast("Mapping[str, Any]", r), "frozen_sources": edition["frozen_sources"]})
+        item_entry(
+            {
+                **cast("Mapping[str, Any]", r),
+                # No payload on a curated read: `item_entry` reads an absent body as none.
+                "payload": cast("Mapping[str, Any]", r).get("payload", {}),
+                # A curated row prints nothing from `display` either: the plan draws it.
+                "display": cast("Mapping[str, Any]", r).get("display"),
+                "frozen_sources": edition["frozen_sources"],
+            }
+        )
         for r in items.mappings()
     ]
     body = EditionDetailResponse(
@@ -478,28 +444,51 @@ async def get_edition(
         geometry=edition["geometry"],
         type_spec=edition["type_spec"],
         composer_version=edition["composer_version"],
+        plan_index_rows=plan_index_rows(edition["composer_plan"]),
         quiet_sections=quiet_sections(
             edition["frozen_layout"], {entry.section_key for entry in entries}
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
     )
-    return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+    # The plan places every curated item, so its rows carry no legacy placement and no facets
+    # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
+    drop = {"items": {"__all__": _LEGACY_ROW_FIELDS}} if curated else None
+    return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 
-def _source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The source's display name via the matched_feed reason (ADR-0010)."""
-    for reason in reasons:
-        if reason.get("code") != "matched_feed":
-            continue
-        params = reason.get("params")
-        alias = params.get("alias") if isinstance(params, dict) else None
-        if not isinstance(alias, str):
-            return None
-        source = frozen_sources.get(alias)
-        if isinstance(source, dict) and isinstance(source.get("name"), str):
-            return source["name"]
-        return alias
-    return None
+@router.get(
+    "/editions/{edition_id}/plan",
+    response_model=EditionPagePlanResponse,
+)
+async def get_edition_plan(
+    edition_id: uuid.UUID,
+    frame: str = Query(default="a4"),
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+) -> JSONResponse:
+    """One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
+
+    The plan row is the artifact, so the read is the scope: another reader's edition has no
+    plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
+    plan was frozen with its edition.
+    """
+    plan = await stored_page_plan(session, user_id=user.id, edition_id=edition_id, frame_id=frame)
+    if plan is None:
+        raise NotFoundError("page plan")
+    # The stored row is the artifact, served as it was written (ADR-0089 §6, §8): the
+    # contract gates the writer, not the reader. A plan stored before a field was removed
+    # still carries that field, and a frozen plan re-validated through today's contract
+    # turns a readable edition into a 500 (measured: the dev paper's No. 5 carries the
+    # removed `hard_edge` on 477 primitives and `continued_on` on 30 pages). The plan's own
+    # `schema_version` says which contract wrote it; the reader draws what it knows and
+    # ignores the rest. `response_model` still documents the current plan for openapi.json.
+    body = {
+        "edition_id": str(edition_id),
+        "frame_id": frame,
+        "schema_version": str(plan.get("schema_version", "")),
+        "page_plan": plan,
+    }
+    return await _etag_body(body, _IMMUTABLE_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")

@@ -1,0 +1,680 @@
+{
+  "note": "What the mockup placed by hand. The step-2 engine must reproduce these pages; they are a test expectation, not a contract field.",
+  "statements": {
+    "material-morning": "Five minutes to read. Two features. 17 more besides.",
+    "material-weekend": "Thirty-one minutes to read. Eight features. 11 more besides.",
+    "days-reading": "Forty-two minutes to read. Five features. Two more besides.",
+    "days-watching": "One hundred and eighty minutes to watch. Ten features. Three more besides.",
+    "days-quiet": "Eleven minutes to read. Two features. Nothing besides.",
+    "days-heavy": "One hundred and six minutes to read. Ten features. Twenty-seven more besides.",
+    "days-nopix": "Twenty-seven minutes to read. Seven features. Two more besides."
+  },
+  "editions": {
+    "days-reading": {
+      "pages": [
+        {
+          "t": "cover, picture",
+          "lead": "r1"
+        },
+        {
+          "t": "contents"
+        },
+        {
+          "t": "opener, wide",
+          "id": "r1",
+          "blocks": [
+            0,
+            1
+          ],
+          "stock": true,
+          "air": true,
+          "lead": "r1",
+          "features": [
+            "r1"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "r1",
+          "blocks": [
+            2,
+            10
+          ],
+          "features": [
+            "r1"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "r1",
+          "blocks": [
+            11,
+            15
+          ],
+          "from": 4,
+          "features": [
+            "r1"
+          ],
+          "finding": "the last page of a body prints short: §8's ladder has no move for the blocks that remain, and §5 forbids printing anything else after the text"
+        },
+        {
+          "t": "opener, type",
+          "id": "r2",
+          "blocks": [
+            0,
+            3
+          ],
+          "features": [
+            "r2"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "r2",
+          "blocks": [
+            4,
+            12
+          ],
+          "features": [
+            "r2"
+          ]
+        },
+        {
+          "t": "opener, side",
+          "id": "r3",
+          "blocks": [
+            0,
+            4
+          ],
+          "split": 3,
+          "features": [
+            "r3"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "r3",
+          "blocks": [
+            5,
+            13
+          ],
+          "features": [
+            "r3"
+          ]
+        },
+        {
+          "t": "read pair",
+          "a": "r4",
+          "b": "r5",
+          "blocks": [
+            0,
+            1
+          ],
+          "features": [
+            "r4",
+            "r5"
+          ]
+        },
+        {
+          "t": "back, short",
+          "groups": [
+            "read",
+            "watch"
+          ],
+          "end": true
+        }
+      ],
+      "check": {
+        "day": "reading",
+        "ids": [
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r6",
+          "r7"
+        ],
+        "features": 5,
+        "whole": {
+          "id": "r1",
+          "blocks": 15
+        },
+        "longest": {
+          "id": "r7",
+          "minutes": 21
+        },
+        "shortest": {
+          "id": "r5",
+          "minutes": 2
+        },
+        "counts": [
+          6,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "days-watching": {
+      "pages": [
+        {
+          "t": "cover, portrait",
+          "lead": "e1"
+        },
+        {
+          "t": "contents"
+        },
+        {
+          "t": "watch bands",
+          "a": [
+            "e3",
+            "e4",
+            "e2"
+          ],
+          "head": "Two series, both out today",
+          "features": [
+            "e3",
+            "e4",
+            "e2"
+          ]
+        },
+        {
+          "t": "watch bands",
+          "a": [
+            "v1",
+            "v2"
+          ],
+          "head": "Two from Second Window",
+          "features": [
+            "v1",
+            "v2"
+          ],
+          "pair": [
+            [
+              "v8",
+              "Also from Second Window"
+            ]
+          ]
+        },
+        {
+          "t": "watch lead",
+          "id": "v4",
+          "band": [
+            "v5",
+            "v6"
+          ],
+          "features": [
+            "v4",
+            "v5",
+            "v6"
+          ]
+        },
+        {
+          "t": "opener, wide",
+          "id": "a1",
+          "blocks": [
+            0,
+            2
+          ],
+          "preview": true,
+          "features": [
+            "a1"
+          ]
+        },
+        {
+          "t": "back, short",
+          "groups": [
+            "watch"
+          ],
+          "end": true
+        }
+      ],
+      "check": {
+        "day": "watching",
+        "ids": [
+          "e1",
+          "e2",
+          "e3",
+          "e4",
+          "v1",
+          "v2",
+          "v3",
+          "v4",
+          "v5",
+          "v6",
+          "v7",
+          "v8",
+          "a1"
+        ],
+        "features": 9,
+        "whole": {
+          "id": "a1",
+          "blocks": 3
+        },
+        "longest": {
+          "id": "v7",
+          "minutes": 34
+        },
+        "shortest": {
+          "id": "v5",
+          "minutes": 7
+        },
+        "counts": [
+          1,
+          12,
+          0,
+          0
+        ]
+      }
+    },
+    "days-quiet": {
+      "pages": [
+        {
+          "t": "cover, type",
+          "lead": "q1"
+        },
+        {
+          "t": "opener, type",
+          "id": "q1",
+          "preview": true,
+          "blocks": [
+            0,
+            2
+          ],
+          "features": [
+            "q1"
+          ]
+        },
+        {
+          "t": "listen",
+          "id": "q2",
+          "features": [
+            "q2"
+          ],
+          "finding": "the page kit does not say where the end block and the numbers go when the edition has no rundown page; printing them at the foot of this page overlapped the folio, so they are not printed"
+        }
+      ],
+      "check": {
+        "day": "quiet",
+        "ids": [
+          "q1",
+          "q2"
+        ],
+        "features": 2,
+        "whole": {
+          "id": "q1",
+          "blocks": 3
+        },
+        "longest": {
+          "id": "q2",
+          "minutes": 34
+        },
+        "shortest": {
+          "id": "q1",
+          "minutes": 11
+        },
+        "counts": [
+          1,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    "days-heavy": {
+      "pages": [
+        {
+          "t": "cover, picture",
+          "lead": "h1"
+        },
+        {
+          "t": "contents"
+        },
+        {
+          "t": "opener, wide",
+          "id": "h1",
+          "blocks": [
+            0,
+            1
+          ],
+          "stock": true,
+          "air": true,
+          "lead": "h1",
+          "features": [
+            "h1"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "h1",
+          "blocks": [
+            2,
+            9
+          ],
+          "features": [
+            "h1"
+          ],
+          "pair": [
+            [
+              "h6",
+              "Also from Iris Okafor"
+            ]
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "h1",
+          "blocks": [
+            10,
+            13
+          ],
+          "from": 4,
+          "features": [
+            "h1"
+          ],
+          "finding": "the last page of a body prints short: §8's ladder has no move for the blocks that remain, and §5 forbids printing anything else after the text"
+        },
+        {
+          "t": "opener, type",
+          "id": "h2",
+          "blocks": [
+            0,
+            3
+          ],
+          "features": [
+            "h2"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "h2",
+          "blocks": [
+            4,
+            12
+          ],
+          "features": [
+            "h2"
+          ]
+        },
+        {
+          "t": "watch bands",
+          "a": [
+            "he1",
+            "he2"
+          ],
+          "head": "The Long Kitchen, two parts",
+          "features": [
+            "he1",
+            "he2"
+          ],
+          "pair": [
+            [
+              "he3",
+              "Also from Tamarind Studio"
+            ]
+          ]
+        },
+        {
+          "t": "watch bands",
+          "a": [
+            "hv1",
+            "hv2"
+          ],
+          "head": "Two new films",
+          "features": [
+            "hv1",
+            "hv2"
+          ],
+          "pair": [
+            [
+              "hv3",
+              "Also from Second Window"
+            ],
+            [
+              "hv4",
+              "Also out today"
+            ],
+            [
+              "hv5",
+              "Also out today"
+            ]
+          ]
+        },
+        {
+          "t": "listen",
+          "id": "hm1",
+          "features": [
+            "hm1"
+          ],
+          "pair": [
+            [
+              "hm2",
+              "Also out today"
+            ],
+            [
+              "hm3",
+              "Also out today"
+            ]
+          ]
+        },
+        {
+          "t": "read, briefs",
+          "a": [
+            "h3",
+            "h4",
+            "h5"
+          ],
+          "features": [
+            "h3",
+            "h4",
+            "h5"
+          ],
+          "finding": "a pairing line for h10 would not fit under three briefs; h10 prints in the rundown instead, so no pairing is drawn on this page"
+        },
+        {
+          "t": "back, long",
+          "groups": [
+            "read",
+            "watch"
+          ],
+          "part": 1
+        },
+        {
+          "t": "back, long",
+          "groups": [
+            "listen",
+            "ahead"
+          ],
+          "part": 2,
+          "end": true,
+          "finding": "the page kit has no label for a rundown that continues: both pages print the same head, \"The rundown, 28 more items\", because §4 has no \"continued\" label for it"
+        }
+      ],
+      "check": {
+        "day": "heavy",
+        "ids": [
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6",
+          "h7",
+          "h8",
+          "h9",
+          "h10",
+          "h11",
+          "h12",
+          "he1",
+          "he2",
+          "he3",
+          "he4",
+          "he5",
+          "he6",
+          "he7",
+          "he8",
+          "hv1",
+          "hv2",
+          "hv3",
+          "hv4",
+          "hv5",
+          "hv6",
+          "hv7",
+          "hv8",
+          "hv9",
+          "hv10",
+          "hm1",
+          "hm2",
+          "hm3",
+          "hm4",
+          "hm5",
+          "hm6",
+          "hm7",
+          "hm8",
+          "hm9",
+          "hm10",
+          "hu1",
+          "hu2",
+          "hu3",
+          "hu4",
+          "hu5"
+        ],
+        "features": 10,
+        "whole": {
+          "id": "h1",
+          "blocks": 14
+        },
+        "longest": {
+          "id": "hm8",
+          "minutes": 52
+        },
+        "shortest": {
+          "id": "h12",
+          "minutes": 1
+        },
+        "counts": [
+          12,
+          18,
+          10,
+          5
+        ]
+      }
+    },
+    "days-nopix": {
+      "pages": [
+        {
+          "t": "cover, type",
+          "lead": "n1"
+        },
+        {
+          "t": "contents"
+        },
+        {
+          "t": "opener, type",
+          "id": "n1",
+          "blocks": [
+            0,
+            2
+          ],
+          "stock": true,
+          "air": true,
+          "lead": "n1",
+          "features": [
+            "n1"
+          ]
+        },
+        {
+          "t": "continuation",
+          "id": "n1",
+          "blocks": [
+            3,
+            11
+          ],
+          "features": [
+            "n1"
+          ]
+        },
+        {
+          "t": "read pair",
+          "a": "n2",
+          "b": "n3",
+          "blocks": [
+            0,
+            1
+          ],
+          "features": [
+            "n2",
+            "n3"
+          ]
+        },
+        {
+          "t": "watch bands",
+          "a": [
+            "n4",
+            "n5"
+          ],
+          "head": "Two series, no pictures",
+          "features": [
+            "n4",
+            "n5"
+          ]
+        },
+        {
+          "t": "listen mixed",
+          "id": "n8",
+          "other": [
+            "n9"
+          ],
+          "features": [
+            "n8",
+            "n9"
+          ],
+          "finding": "the page kit gives no text form for an episode or a podcast notice that has no picture: the parts are drawn in their order, and the empty picture cell is closed"
+        },
+        {
+          "t": "back, short",
+          "groups": [
+            "read",
+            "watch",
+            "listen"
+          ],
+          "end": true
+        }
+      ],
+      "check": {
+        "day": "nopix",
+        "ids": [
+          "n1",
+          "n2",
+          "n3",
+          "n4",
+          "n5",
+          "n6",
+          "n7",
+          "n8",
+          "n9"
+        ],
+        "features": 7,
+        "whole": {
+          "id": "n1",
+          "blocks": 12
+        },
+        "longest": {
+          "id": "n9",
+          "minutes": 52
+        },
+        "shortest": {
+          "id": "n3",
+          "minutes": 4
+        },
+        "counts": [
+          3,
+          4,
+          2,
+          0
+        ]
+      }
+    }
+  }
+}

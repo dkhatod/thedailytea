@@ -1,6 +1,6 @@
 # ADR-0025: Re-arm page turns on a distinct wheel push
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-22
 - **Deciders:** reader maintainer (pending review)
 - **Related:** TASK-DK0061, ADR-0015, `docs/reader-rebuild-design.md` (Camera and movement)

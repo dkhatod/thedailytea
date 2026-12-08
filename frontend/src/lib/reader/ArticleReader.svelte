@@ -15,6 +15,7 @@
 	 */
 	import { tick, type Snippet } from 'svelte';
 	import type { EditionItem } from '../layout/types';
+	import { depthBp } from './memory';
 	import { popoverOwnsEscape } from '../layout/why';
 	import ReaderAppearance from './ReaderAppearance.svelte';
 	import ReaderArticle from './ReaderArticle.svelte';
@@ -63,6 +64,10 @@
 		 * the closing reader.
 		 */
 		onWheelBack?: () => void;
+		/** The deepest point reached, in basis points, as the reader scrolls (amendment 1 §2). */
+		onDepth?: (depth: number) => void;
+		/** "Not this one": the reader's own word that the paper should not offer it again. */
+		onDismiss?: () => void;
 		onTextSize: (direction: -1 | 1) => void;
 		onTheme: (theme: ArticleTheme) => void;
 		onFont: (font: ArticleFont) => void;
@@ -91,6 +96,8 @@
 		onIntensity,
 		navigationReady = true,
 		onWheelBack,
+		onDepth,
+		onDismiss,
 		onTextSize,
 		onTheme,
 		onFont,
@@ -113,6 +120,7 @@
 	let noteField = $state<HTMLTextAreaElement | null>(null);
 	let notesOpen = $state(false);
 	let flashId = $state<string | null>(null);
+	let dismissNote = $state('');
 
 	// Comments sit beside the words they belong to, in a gutter of their own.
 	let readingWrap = $state<HTMLElement>();
@@ -145,9 +153,7 @@
 						}
 					]
 				: []
-		],
-		// A new headline moves the text; so does a card being edited in place.
-		replaceWhen: () => [item.title, editingId, hasComments]
+		]
 	});
 
 	const inlineComments = $derived(anchoredPresentation && gutter.wide);
@@ -415,8 +421,12 @@
 		// still at the top of the column scrolls the reading there, and the writer
 		// loses the passage they marked (TASK-DK0083).
 		if (!pendingNote) return;
-		void tick().then(() => {
+		void tick().then(async () => {
 			gutter.place();
+			// The card is drawn only once it has an offset (a card at the top of
+			// the column would read as a comment that moved), so the field is
+			// focusable one render after it was measured.
+			await tick();
 			inlineField?.focus({ preventScroll: true });
 		});
 	});
@@ -443,6 +453,23 @@
 			event.preventDefault();
 			editingId = null;
 		}
+	}
+
+	/**
+	 * The reading, measured as it happens: the one scroll container for A4 and phone reports the
+	 * share of the piece the reader has reached, and the host decides when that is worth a write
+	 * (`memory.ts` `nextDepthStep`). A failed measure never stops the reading.
+	 */
+	function onScroll(): void {
+		pending = null;
+		if (!surface) return;
+		onDepth?.(depthBp(surface.scrollTop, surface.clientHeight, surface.scrollHeight));
+	}
+
+	/** The reader says the piece is not for them. The words say what happened, not what to do. */
+	function notThisOne(): void {
+		onDismiss?.();
+		dismissNote = 'Noted. The paper will not offer this again.';
 	}
 
 	/** A commented underline takes you to what you wrote about it. */
@@ -494,7 +521,7 @@
 	tabindex="-1"
 	aria-modal="true"
 	aria-label={item.title ?? 'Full article'}
-	onscroll={() => (pending = null)}
+	onscroll={onScroll}
 	onkeydown={keyOnBlock}
 	onwheel={exit.onWheel}
 >
@@ -607,6 +634,14 @@
 		{/if}
 	</div>
 
+	{#if onDismiss}
+		<!-- The quiet end of the piece: a reader who did not want it says so once. -->
+		<div class="article-tail">
+			<button type="button" class="not-this-one" onclick={notThisOne}>Not this one</button>
+			<p class="not-this-one-note" role="status">{dismissNote}</p>
+		</div>
+	{/if}
+
 	{#if anchoredPresentation && (deletedComment || deletedMark)}
 		<!-- The anchored reader has no notes panel to hold the undo, so it floats
 		     where the deleted card was last seen. -->
@@ -707,6 +742,30 @@
 	}
 	.article-layout.inline-comments { grid-template-columns: minmax(0, 1fr); align-items: start; }
 	.reading-wrap { position: relative; width: min(720px, 100%); margin-inline: auto; }
+	.article-tail {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		align-items: baseline;
+		width: min(720px, 100%);
+		margin: 0 auto 64px;
+		padding-top: 14px;
+		border-top: 1px solid var(--r-line);
+	}
+	.not-this-one {
+		min-height: 40px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--r-muted);
+		font: inherit;
+		font-size: 13px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.not-this-one:hover { color: var(--r-accent); }
+	.not-this-one-note { margin: 0; color: var(--r-muted); font-size: 13px; }
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
 	}

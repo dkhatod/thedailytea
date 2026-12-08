@@ -1,9 +1,10 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
 	await page
 		.context()
-		.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+		.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	await page.getByText('Add a source', { exact: true }).click();
 });

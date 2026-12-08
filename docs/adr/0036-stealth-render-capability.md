@@ -1,6 +1,6 @@
 # ADR-0036: Stealth render capability in the shared fetch layer
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-31
 - **Deciders:** dkat, agent (TASK-DK0087)
 - **Related:** TASK-DK0087, docs/plugins.md §2/§6, AGENTS.md hard invariants,

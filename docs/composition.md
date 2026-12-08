@@ -1,5 +1,10 @@
 # Composition and provenance
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §5 reason codes, §9 the index row,
+> §10 quiet days and the masthead window, §11 the global ceiling. See
+> `docs/curated-edition-design.md` §13.
+
 > **Superseded for the page model: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) —
 > the printed page is the witness.** The pipeline in §1–§2 and the ranker interface are still
 > the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
@@ -228,6 +233,12 @@ sentence from a template.
 | `cut_seen` | The paper already showed this item. |
 | `cut_claimed_by_section` | A later section selected this item while an earlier section held the claim, and that earlier section printed it. A claim the earlier section shed **for space** is released to one later section instead (ADR-0052). |
 | `duplicate_of` | The same `canonical_url` was selected from another source (ADR-0056 releases the cut when the paper prints no copy of that URL). |
+
+**Curated page finding.**
+
+| Code | Meaning |
+|---|---|
+| `picture_binding.unbound` | A desk picture printed without its own headline in the same page group. `params.item` names the story and `params.group` the cell that failed. |
 
 Cut records are written only for items that matched a section's feed but were
 excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted

@@ -21,7 +21,8 @@
 </script>
 
 <p class="look-contents font-body m-0 flex items-baseline gap-2 text-[13px] leading-[18px]">
-	<span class="clamp-2">{title}</span>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a title is the keyboard handle for its item) -->
+	<span class="clamp-2" data-title="" tabindex="0">{title}</span>
 	{#if page}
 		<span class="leader" aria-hidden="true"></span>
 		<span class="font-label tracking-[0.12em] whitespace-nowrap">{page}</span>

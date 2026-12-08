@@ -1,3 +1,5 @@
+import type { PagePlan } from "../curated/page-plan";
+
 /**
  * The shape the edition page renders (docs/schema.md §3.4,
  * docs/layout-and-rendering.md).
@@ -62,6 +64,20 @@ export interface Reason {
  * on editions composed before schema 3, which the reader still flows.
  */
 export interface Placement {
+  /** The page's head size, from the plan's row; null when the plan states none (DK0338). */
+  headPx?: number | null;
+  /** The head's measure, from the composer's `head.measure_px` (DK0346). */
+  headMeasurePx?: number;
+  /** The line box the composer charged for the head. Carried, never re-derived (DK0346). */
+  headLinePx?: number;
+  /** The lines the composer charged for the head. */
+  headLines?: number;
+  /** The head's whole box (`h_px`): line boxes, deck and attribution. */
+  headPxBox?: number;
+  /** The deck's height inside the head box. */
+  headDeckPx?: number;
+  /** The attribution's height inside the head box. */
+  headAttributionPx?: number;
   /** The page as stored, e.g. "A1": the section letter and the page number. */
   page: string;
   /** A page row. 0 is the paper's top edge, so the masthead band counts. */
@@ -116,6 +132,10 @@ export interface PageContract {
 /** `editions.geometry`: the frozen page box, as the composer measured it. */
 export interface PageGeometry {
   page: string;
+  /** The head size the plan reserved for this page's furniture, px; null when it states none. */
+  headPx?: number | null;
+  /** Rows reserved for the nameplate on this page; 0 is a stated fact, not a default. */
+  mastheadRows?: number;
   columns: number;
   gutterPx: number;
   widthPx: number;
@@ -124,6 +144,13 @@ export interface PageGeometry {
   contentHeightPx: number;
   /** Absent on editions composed before the page contract. */
   contract?: PageContract;
+  /**
+   * Each page's own box, keyed by page label, when the pages differ
+   * (TASK-DK0310). An intent plan states a grid per page — a one-column front,
+   * a two-column reading page — and `pageBox(edition, page)` prefers this over
+   * the edition's one number. Absent on stored editions, whose pages agree.
+   */
+  pages?: Record<string, Omit<PageGeometry, 'page' | 'pages' | 'contract'>>;
 }
 
 /** `editions.type_spec`: the frozen type, in px. */
@@ -154,6 +181,8 @@ export interface EditionItem {
   type: string;
   title: string | null;
   url: string | null;
+  /** Where the source says the full story is read. */
+  openAt?: 'reader' | 'source';
   /** ISO 8601 UTC, or null when the source gave no date. */
   publishedAt: string | null;
   /** The source's own display name, from the edition's frozen source snapshot. */
@@ -274,13 +303,55 @@ export interface ItemDisplay {
    * recomputes it.
    */
   pointer?: string;
+  /**
+   * A sheet that states the edition's contents and prints no story (the index sheet).
+   *
+   * The plan states it (`contents.attach`) and the stored edition writes it a row
+   * (`plan_rows.index_page`), so both routes draw one sheet from one shape: a head and the
+   * listing, whose page numbers are the printed ones (`TASK-DK0340`).
+   */
+  index?: { headline: string; text: string };
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */
+/**
+ * One printed piece of a block a page break split (TASK-DK0321).
+ *
+ * The plan states the pieces; the drawing states the same numbers on the piece it
+ * prints. Nothing derives a second split from them.
+ */
+export interface BlockPart {
+  /** 1-based: the first piece opens the block. */
+  index: number;
+  /** Pieces the block prints in. */
+  of: number;
+  /** Lines printed before the cut, from the block's start. */
+  splitAfterLines: number;
+  /**
+   * Where the cut falls in the block's text, in UTF-16 units (a browser string
+   * index), or null when the plan stated only a line count. A renderer cuts exactly
+   * here, so the drawn piece and the stated piece cannot disagree.
+   */
+  splitOffsetUtf16: number | null;
+  /** Lines this piece draws. */
+  lines: number;
+}
+
 export type BodyBlock =
-  | { kind: "paragraph"; text: string }
+  | { kind: "paragraph"; text: string; part?: BlockPart }
   | { kind: "heading"; level: number; text: string }
-  | { kind: "image"; url: string; alt?: string; width?: number; height?: number }
+  | {
+      kind: "image";
+      url: string;
+      alt?: string;
+      /** The source picture's own size, when the body states it (`plan_material.body`). */
+      width?: number;
+      height?: number;
+      /** The box the plan charged for this picture, in page pixels. The sheet draws it. */
+      box?: { width: number; height: number };
+      /** The composer's verdict that this picture opens its story and spans the measure. */
+      plate?: boolean;
+    }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "quote"; text: string }
   | { kind: "code"; text: string };
@@ -362,8 +433,26 @@ export interface CutCounts {
 export interface Edition {
   /** Placement-range semantics; v3 indexes original body blocks. */
   composerVersion?: string;
+  /**
+   * The curated page plan, when the curated engine composed this edition (ADR-0089 §6, §7).
+   * `null`/absent: the edition draws from its placements, as it always has. One field
+   * decides which page source the reader draws, and it is read once.
+   */
+  pagePlan?: PagePlan | null;
+  /**
+   * Where the reader fetches that plan, when the server kept it out of the payload (ADR-0089 §7).
+   * The plan is 1.36 MB; a real edition names a url and the reader reads it after it mounts.
+   * A fixture may still carry `pagePlan` inline, and then there is no url.
+   */
+  planUrl?: string | null;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
+  /**
+   * The rows the plan reserved for the index line (`plan.index.rows`), when the edition carries
+   * the composer's plan. The sheet draws inside this span; the arithmetic in `indexLineRows` is
+   * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
+   */
+  planIndexRows?: number;
   /** `profiles.name`, e.g. "flipersome's Daily Tea". */
   paperName: string;
   number: number;
@@ -395,6 +484,12 @@ export interface EditionLink {
 /** What the page needs beyond the edition itself. */
 export interface EditionPageData {
   slug: string;
+  /**
+   * `editions.id`, so the reader can record that an article was opened from this paper
+   * (ADR-0096 §3c). Absent on a sample edition, which no API answers for: the reader then
+   * posts nothing, because there is no edition to record against.
+   */
+  editionId?: string;
   edition: Edition;
   previous: EditionLink | null;
   next: EditionLink | null;

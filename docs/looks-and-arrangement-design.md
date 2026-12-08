@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Looks and arrangement: how every source prints, and who decides where
 
 > **Accepted 2026-11-01.** Source of truth for: item facets, the looks
@@ -140,19 +144,20 @@ design never uses that word for an item's appearance.
 @dataclass(frozen=True, slots=True)
 class Art:
     url: str
-    aspect: tuple[int, int]      # from width/height, else the type's default aspect
+    aspect: tuple[int, int]  # from width/height, else the type's default aspect
+
 
 @dataclass(frozen=True, slots=True)
 class Facets:
-    title: str                   # always present (envelope title)
+    title: str  # always present (envelope title)
     subtitle: str | None = None  # artist, channel, author, venue, studio
     art: Art | None = None
-    when: datetime | None = None # starts_at / airs_at / published_at, tz-aware
+    when: datetime | None = None  # starts_at / airs_at / published_at, tz-aware
     when_kind: Literal["published", "starts", "airs"] = "published"
     duration_s: int | None = None
-    place: str | None = None     # venue, city, platform
-    badge: str | None = None     # "Ep 7", "#3", "Live", a rating
-    summary: str | None = None   # source summary only; never generated
+    place: str | None = None  # venue, city, platform
+    badge: str | None = None  # "Ep 7", "#3", "Live", a rating
+    summary: str | None = None  # source summary only; never generated
 ```
 
 Rules:
@@ -204,10 +209,10 @@ class Look:
     name: str
     min_span: int
     max_span: int
-    needs: frozenset[str]               # facet names the look uses as its anchor
+    needs: frozenset[str]  # facet names the look uses as its anchor
     flow: Literal["columns", "stack", "grid", "grouped"]
-    unit: str                           # the page-contract reading unit (§5.8)
-    narrower: str | None                # the look to use when the span is too narrow
+    unit: str  # the page-contract reading unit (§5.8)
+    narrower: str | None  # the look to use when the span is too narrow
     measure: Callable[..., tuple[int, ...]]  # rows per entry, or per body block
 ```
 
@@ -301,32 +306,41 @@ leading and spacing that the component draws. The browser calibration proof in
 
 ## 6. Looks per source type
 
-The registry declares each type's default look and its allowed looks. The
-reader sees the family label, never the internal name.
+**Eligibility is derived, not declared by type.** A look names what it needs (`story` needs a title and a
+body; `tile` needs art and a title); an item carries what it has. A look is eligible for an item when the
+item carries every field the look needs (`composition/capability.py`). The old per-type "Allowed" table is
+gone: it was a second opinion nobody consulted, and it disagreed with the derivation on every kind — a
+`release` carried no art yet the table allowed a `row`, and every kind carries a `when`, so `agenda` is
+derivable where the table refused it.
 
-| Source type | Default | Allowed (reader labels) |
+The table below keeps the **default** per type, which is a genuine choice about what a type usually is.
+The reader sees the family label, never the internal name.
+
+| Source type | Default | Eligible (derived from the item's fields) |
 |---|---|---|
-| Articles, newsletters | `story` (lead/story), `brief` in a rail | Stories · Briefs · Headlines |
-| Music (track, album) | `tile` 1:1 | Covers · List · Headlines · Chart (`line`, numbered) |
-| Podcasts | `row` | List · Covers · Headlines |
-| Video | `tile` 16:9 | Covers · List · Headlines |
-| Anime | `tile` 2:3 | Covers · List · Airing calendar (`agenda`) · Headlines |
-| Events | `agenda` | Calendar · List · Headlines |
-| Releases, status events | `line` | Headlines · List |
-| Photos | `tile` | Covers |
-| Unknown plugin type | `brief` | Briefs · Headlines · List |
+| Articles, newsletters | `story` (lead/story), `brief` in a rail | with a body: story, brief, line · without: line |
+| Music (track, album) | `tile` 1:1 | with art: tile, line · without art: line |
+| Podcasts | `row` | with art: row, tile, line · without art: row via its own art field, else line |
+| Video | `tile` 16:9 | with art: tile, row, line · without art: row, line |
+| Anime | `tile` 2:3 | with art and a date: tile, row, agenda, line · with art only: tile, row, line |
+| Events | `agenda` | with a date: agenda, row, line · without one: row, line |
+| Releases, status events | `line` | with art: line, row · without: line |
+| Photos | `tile` | art: tile (a photo has no body, so nothing that sets one) |
+| Unknown plugin type | `brief` | whatever its fields carry; a type is not required to be known |
 
-A block that mixes types offers the **intersection** of their allowed looks
-(every type allows Headlines, so the intersection is never empty). Its default
-is the default of the block's first selected type, and otherwise `brief`.
+A block draws one look for all its items, so it offers the **intersection** of what its items can carry
+(`block_fields`). A block with no items carries no statement about its material and refuses nothing. Its
+default is the default of the block's first selected type, and otherwise `brief`.
 
 ## 7. Resolving a block's look
 
-Deterministic. It runs once per block per arrangement, so the solver can vary it.
+Deterministic. It runs once per block per arrangement, so the solver can vary it. Capability is checked
+**first**: a look whose `needs` the block's items cannot meet is refused with `because: "unmet"`, the missing
+fields named, and the next eligible look is tried (`docs/looks-and-arrangement-design.md`, ADR-0076).
 
 ```
 resolve(block, span, items):
-    allowed = intersection(allowed_looks(t) for t in types(block.selection))
+    fields = intersection(fields_of(item) for item in block.items)   # None when no items
     if block.look is a concrete look:
         wanted, chosen_by = block.look, "reader"
     elif block.look == "auto":
@@ -373,9 +387,9 @@ The solver returns **choices**, never placements:
 ```python
 @dataclass(frozen=True, slots=True)
 class Arrangement:
-    name: str                    # a recipe name, or a stable encoding "8,4|6,6;tile,row"
-    spans: tuple[int, ...]       # one per block
-    looks: tuple[str, ...]       # one per block, after resolve()
+    name: str  # a recipe name, or a stable encoding "8,4|6,6;tile,row"
+    spans: tuple[int, ...]  # one per block
+    looks: tuple[str, ...]  # one per block, after resolve()
     engine: Literal["recipe", "solver"]
 ```
 
