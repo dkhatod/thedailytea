@@ -22,9 +22,8 @@ and for the 30-word lead, and no page of `day-2026-11-16-desks` puts a coda past
 
 ## Non-goals
 
-- The More band's over-tall row (the 80-word case on page 33) and the cover's closing rule: both are
-  recorded in GAP-09. The first needs the owner's line cap for `more-row-title`; the second is the
-  cover's own placement.
+- The cover's closing rule and the `_take` invariant (a unit taller than its own column pours
+  anyway): both are recorded in GAP-09. The More row's title cap is built here.
 - Any change to what a story's words are. The coda is an offer; when it does not fit it is not
   drawn, and nothing is cut to make it fit.
 
@@ -77,34 +76,45 @@ and for the 30-word lead, and no page of `day-2026-11-16-desks` puts a coda past
   counted the accepted More reprint, so it is scoped to the head. The real day then showed the coda
   past the foot on two pages; `page_end` now refuses it with a reason. 30-word case green; the
   80-word case still fails on the More band's over-tall row (GAP-09).
+- 2026-12-08: the 80-word case is green. `_take` always took a column's first unit, so one row taller
+  than the whole column poured past the foot. A row now measures its title against
+  `more.row.title_max_lines` (4, style data) and prints the most words that keep the cap, then `…`;
+  the critic already names that `fitted.ellipsis` (colophon: TITLES CUT), so no second reason is
+  stated. The number came from the material: 10,177 titles over 30 captured days, tallest four lines
+  (10 titles), so a cap of 4 shortens no captured row while 3 shortens those ten and 2 shortens
+  1,471 (14.5 %).
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `docs/composition-engine-gaps.md` GAP-09 (two new rows: the More row's line cap, the cover rule)
+- `docs/composition-engine-gaps.md` GAP-09 (the More row's cap and the `_take` invariant; the cover
+  rule stays recorded)
+- `backend/app/curated/flow/furniture/more.py` (`_within_cap`), `styles/magazine/words.json`
+  (`more.row.title_max_lines`), `backend/tests/test_curated_more.py` (two nodes)
 
 ## Claims
 
 | claim | probe | result | not proved |
 |---|---|---|---|
 | no page of the real night puts a coda past the foot | a census of `y_px + h_px > height_px - margin_bottom_px` over `compose()` on `live-2026-11-16-desks`, both frames | before: phone 3 parts past (cover rule 19, codas 14 and 5). after: phone 1 (cover rule), A4 0 codas past; codas still print 8 (phone) and 7 (A4) of 10 and 10 offered, and 3 (A4) + 2 (phone) are refused with `page_end.coda_refused` | the cover rule and the More band are recorded, not fixed |
-| a coda that fits still prints | `uv run pytest backend/tests/test_curated_lead_continuation.py -q` (30/20 case) | 2 passed, 1 failed (80/45, the More band) | the 80/45 case needs `more-row-title`'s line cap |
+| a coda that fits still prints | `uv run pytest backend/tests/test_curated_lead_continuation.py -q` | 3 passed (30/20 and 80/45) | the reader's rendering was not re-photographed |
+| the cap is the material's number, not a guess | every title of 30 captured days rendered through `more-row` at the phone measure (346 px, 16.5/21) | 10,177 titles: 3,483 one line, 5,223 two, 1,461 three, 10 four, none five. Cap 2 would shorten 1,471 (14.5 %), cap 3 the ten, cap 4 none | the count reads the corpus titles, not the rows a desk chose to print |
+| a row never pours past the foot again | `uv run pytest backend/tests/test_curated_more.py -q` (the two new nodes) | the 111-char event listing prints whole; the 80-word title stops at 4 lines plus `…` and nothing on its page passes the foot | the same holds only while a title takes at most four lines; `_take` keeps its greedy first unit (GAP-09) |
 | the plate oracle asserts what a plate promises | the same file, plate node | passes: 3 pictures, one page, badges 1-3, each the lead's own | the reader's rendering of the plate was not re-photographed |
 | the guard changes no staged page of either frame | `uv run python /tmp/census_staged.py` on `review.read_house_bundles()`, once with the guard and once at HEAD | identical both ways: `[('picture','card',446,350,12)]` on phone p17 of two days, nothing on A4 | the staged census reads the bundles a command writes, not the reader's DOM |
 | a suite run is not evidence while another job holds the corpus | `git stash push` + the same node alone, corpus present | `[a4]` passes, `[phone]` fails on the pre-existing card overflow; the earlier `[a4]` red was a run that overlapped a job which had renamed `harness-local/corpus` | the lesson is captured (`af00cfbb`), not yet in a doc |
 | dead code left by `2dc94ab4` is gone | `grep -n "_register" backend/app/curated/flow/exhibit.py` | no match; `ruff check backend/` clean | no other dead helper was searched for |
 
 ## Blockers
-- The 80-word case needs the owner's number for how many lines a More row's title may take.
-- `test_curated_exhibit_corpus.py::test_no_staged_page_prints_past_its_frame[phone]` stays red on a
-  `card` picture 12 px past the folio (two days, page 17). Pre-existing, recorded in GAP-09, and its
-  own lane: the card offer, not the page-end coda.
+- None for this task. `test_curated_exhibit_corpus.py::test_no_staged_page_prints_past_its_frame[phone]`
+  stays red on a `card` picture 12 px past the folio (two days, page 17). Pre-existing, recorded in
+  GAP-09, and its own lane: the card offer, not the page-end coda.
 
 ## Terminal Status
-- **Current state:** coda refusal landed; plate and 30-word oracles green; 80/45 recorded.
-- **Next action:** the More row's line cap, as a style row, once the number is chosen.
+- **Current state:** coda refusal, plate oracle and the More row's title cap are green; 80/45 passes.
+- **Next action:** review, then `harness task update --status READY_FOR_REVIEW`.
 - **PR:** none yet
 - **Merge commit:** —
 

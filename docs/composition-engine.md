@@ -240,6 +240,13 @@ to its last page (`furniture.more.move_close`, `:641`); otherwise `furniture.clo
 last body page. The colophon is appended once, after the arrangement search has chosen its paper
 (`flow/book.py:264`).
 
+One row is one list line, so its title takes at most `more.row.title_max_lines` (4) lines. A title
+that needs more prints the most words that keep the cap, then an ellipsis, which the critic reports
+as `fitted.ellipsis` and the colophon prints as **TITLES CUT**. The cap is the tallest line count a
+captured title needs (10 of 10,177 titles take four lines; none takes five), so no captured row is
+shortened. It stops a title that no paper sets as a list line — an 80-word one is 27 lines — instead
+of pouring the row past the foot of its column.
+
 ## 12. The ledger, the reasons and the critic
 
 The editorial plan owns a ledger of every number the paper prints (`contracts/editorial.py`). The book

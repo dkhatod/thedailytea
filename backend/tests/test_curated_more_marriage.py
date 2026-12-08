@@ -542,6 +542,12 @@ def test_group_head_follows_proximity_law() -> None:
 
 
 def test_every_non_last_more_page_is_eighty_five_percent_filled() -> None:
+    """The phone is where this day splits, so the phone is where the fill rule is proved.
+
+    A4 holds its ten rows on one page now that a row's title takes at most four lines
+    (`more.row.title_max_lines`): the fixture's 408-character title used to make the same day
+    spill at A4 too, and no row prints a title that long any more.
+    """
     pool = [
         facts(
             f"i{n}",
@@ -551,9 +557,9 @@ def test_every_non_last_more_page_is_eighty_five_percent_filled() -> None:
         )
         for n in range(34)
     ]
-    _, _, _, pages = _compose(pool)
+    _, _, _, pages = _compose(pool, frame=PHONE)
     assert len(pages) > 1
-    bottom_line = A4.height_px - A4.margin_bottom_px - furniture.END_FOOT_AIR_PX
+    bottom_line = PHONE.height_px - PHONE.margin_bottom_px - furniture.END_FOOT_AIR_PX
     for page in pages[:-1]:
         content = [p for p in page.primitives if (p.group_id or "").startswith("more:")]
         assert content

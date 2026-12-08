@@ -5,7 +5,7 @@ Numbers come from the ledger; visible values from style data.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import FitCode, Reason
@@ -312,15 +312,19 @@ def _row(
     """One line, its minutes when stated, and its own ordinal when it is an item line."""
     owner: Owner = (entry.item_id, f"more:desk:{desk_id}", None)
     if not numbered:
-        parts = render(
-            style,
-            "more-group-note",
-            {"item.title": entry.title},
-            width,
-            cuts,
-            item=facts.get(entry.item_id),
-            type_scale=frame.type_scale,
-        )
+
+        def note(words: str) -> list[Part]:
+            return render(
+                style,
+                "more-group-note",
+                {"item.title": words},
+                width,
+                cuts,
+                item=facts.get(entry.item_id),
+                type_scale=frame.type_scale,
+            )
+
+        parts = _within_cap(style, note(entry.title), entry.title, redraw=note)
         return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source)
     length = entry.length or Keyed(style.labels["more.no_length"])
     minutes = [number.value for number in entry.length.numbers if number.unit == "minutes"]
@@ -385,9 +389,10 @@ def _row(
         ]
         title_px = min((part.w_px for part in wrapped), default=10_000)
         if wrapped and title_px < floor:
+            block = "more-row"
             parts = render(
                 style,
-                "more-row",
+                block,
                 values,
                 width,
                 cuts,
@@ -400,6 +405,19 @@ def _row(
                 params={"title_px": title_px, "floor_px": floor},
             )
             parts = [replace(part, finding=narrow) if part in wrapped else part for part in parts]
+
+    def draw(words: str) -> list[Part]:
+        return render(
+            style,
+            block,
+            {**values, "item.title": words},
+            width,
+            cuts,
+            item=facts.get(entry.item_id),
+            type_scale=frame.type_scale,
+        )
+
+    parts = _within_cap(style, parts, entry.title, redraw=draw)
     parts = [
         replace(part, badge=None, play=False) if part.type == "picture" else part for part in parts
     ]
@@ -407,13 +425,55 @@ def _row(
     return _Unit(
         (*tuple(number_parts), *tuple(body_parts)),
         (
-            *[(entry.item_id, f"more:number:{desk_id}:{entry.item_id}", None)]
-            * len(number_parts),
+            *[(entry.item_id, f"more:number:{desk_id}:{entry.item_id}", None)] * len(number_parts),
             *([owner] * len(body_parts)),
         ),
         source=entry.source,
         lead=_lead(style, thin=thin),
     )
+
+
+def _tallest(parts: Sequence[Part]) -> int:
+    """The most lines any one text in the block takes."""
+    return max((len(part.lines) for part in parts if part.type == "text"), default=0)
+
+
+def _within_cap(
+    style: Style,
+    parts: list[Part],
+    title: str,
+    *,
+    redraw: Callable[[str], list[Part]],
+) -> list[Part]:
+    """The row's words within the line cap the style states, or the row as it stands.
+
+    A back-list row is one line of a list, so its title takes the lines a list line takes
+    (`more.row.title_max_lines`, 4). A title that needs more prints the most words that keep
+    the cap, then an ellipsis, which the critic already reports as `fitted.ellipsis`
+    ("TITLES CUT") and the colophon explains; the row states no second reason for the same
+    fact.
+
+    The cap grew from the material, not the other way about: across 30 captured days the
+    tallest real title needs four phone lines (10 of 10,177 titles, one event listing; none
+    needs five), so no captured row is shortened. It is a guard against a title no paper sets
+    as a list line — an 80-word one is 27 lines — and never an editorial measure.
+    """
+    cap = int(style.labels.get("more.row.title_max_lines", "0") or 0)
+    if not cap or _tallest(parts) <= cap:
+        return parts
+    words = title.split()
+    best: list[Part] | None = None
+    low, high = 1, len(words) - 1
+    while low <= high:
+        middle = (low + high) // 2
+        trial = redraw(" ".join(words[:middle]) + "\u2026")
+        if _tallest(trial) <= cap:
+            best, low = trial, middle + 1
+        else:
+            high = middle - 1
+    # With no whole word that fits, the row prints as it stands: the critic's `frame.outside`
+    # is the honest report, and a row without its title would name no item.
+    return parts if best is None else best
 
 
 def _pour(

@@ -305,6 +305,7 @@
   "suite.sub.min_px": "168",
   "suite.lead.min_px": "300",
   "more.row.min_title_px": "170",
+  "more.row.title_max_lines": "4",
   "flow.min_text_px": "150",
   "pour.fill_floor": "0.25",
   "desk.detail.boards": "{n} to make · {minutes} min{in_more}",

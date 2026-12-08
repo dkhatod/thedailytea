@@ -197,8 +197,12 @@ must print byte-for-byte as they do today, and a five-method day must print a sh
 uv run pytest backend/tests -q -m "not slow" -n 6      # corpus absent
 ```
 
-`75 failed, 4768 passed` before that task and `4814 passed, 230 skipped` with 24 below left after
-it (21 without the corpus, three more that need it). What it fixed, and why each was a stale oracle rather than a defect:
+`75 failed, 4768 passed` before those two tasks. Measured again on `8003496e`, corpus absent and
+nothing else running: `20 failed, 4817 passed, 230 skipped, 4 xfailed`. The More row's title cap
+below made the twentieth green (`test_curated_lead_continuation.py` now passes in full: 3 passed),
+so **19 remain**. They are the table below;
+`[a4]`-style extras appear only when the corpus is present. What the tasks fixed, and why each was a
+stale oracle rather than a defect:
 
 | what moved | why |
 |---|---|
@@ -206,11 +210,13 @@ it (21 without the corpus, three more that need it). What it fixed, and why each
 | `test_curated_desk_character` appended its own `anime` row and collided with the shipped one | the fixture's own rule is "a section the style adds can never collide with this fixture": it is `anime.sub` now |
 | `test_curated_desk_corpus` listed six seats | the style states eighteen sections (ADR-0134: departments are data), so the oracle names them |
 | `test_curated_clean_beacon` lost the YouTube still | `facts.pictures._still_base` kept the payload's path, so a payload naming a placeholder art rebuilt *that* address and the furniture rule refused `placeholder`. The still is rebuilt on the payload's **host** and the **video's own id** |
-| eleven corpus-reading nodes in nine files had no skip | `harness-local/` is untracked, so a runner without it must skip, not red (`private_study.py` states the rule) |
+| twenty corpus-reading nodes across ten files had no skip (`0b9d91e8`, `7d4e0a8f`) | `harness-local/` is untracked, so a runner without it must skip, not red (`private_study.py` states the rule) |
 | `test_curated_cap_handoff`, `test_curated_desk_handoff` | the run now reads the reader's desk choices and followed sources; both tests stub those reads |
 | `test_curated_tokens`, `test_curated_dev_skeleton` | one unnamed mockup (`settings-v6.html`) and one drifted committed fixture (`lead.json` regenerated) |
+| `test_curated_lead_continuation.py::test_oversized_lead_keeps_a_three_picture_plate_usable_and_together` | the plate drew no key register (deleted by `2dc94ab4`), so the oracle asserted a block that no longer existed — and `_register`, the function that drew it, was still in `flow/exhibit.py` with no caller. Deleted; the test now proves what a plate promises: three pictures on one page, numbered in order, inside the frame, each the lead's own |
 
-The 21 that remain are **not** fixed here: they belong to the lanes named below.
+These are **not** fixed here: they belong to the lanes named below, and each row names the
+command or the measurement that shows it.
 
 | node | what it says | the lane it belongs to |
 |---|---|---|
@@ -218,22 +224,38 @@ The 21 that remain are **not** fixed here: they belong to the lanes named below.
 | `test_curated_form_renderer.py::test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box`, `::test_one_and_thirteen_shows_draw_different_structures` | the crossing numeral prints with `src=None` and two numerals print where one is expected | pre-existing since `Picture` moved into `contracts/facts.py`: the numeral's source is not carried on the part |
 | `test_curated_release_page.py::test_the_numeral_and_its_art_come_from_the_same_band`, `test_curated_numeral_ink.py::test_the_diptych_masthead_is_a_sibling_of_the_plate_row` | the numeral's art and its band are not the same band; the diptych masthead is not the plate row's sibling | the same seam as above: a `form` mark does not carry its picture |
 | `test_curated_shape_layout.py::test_a_rung_that_states_a_rule_still_earns_that_shape` | the reason is right (`shape.chosen`, `watch.hero2`) but both plates draw at 181 px, so the shape's own structure is not proved by the widths | the plate row's ratio (`watch.hero2`) |
-| `test_curated_lead_continuation.py::test_a_long_phone_lead_continues_without_crossing_the_foot[80-45]` | page 33 (the More band) prints one row's title 3 px past the foot and its rule 9 px past it, when the lead's title is 80 words. Measured on `live-2026-11-16-desks` at phone width (foot 784): title `220+567`, rule `792+1` | the More band's row. `more-row`'s title has no line cap, so a row taller than the column is poured anyway (`furniture/more.py`: "a unit that will not fit even the last column's foot is the caller's to pour greedily"). The fix is a data choice — `more-row-title` states how many lines a back-list row may take — so it needs the owner's number, not a guess |
-| `test_curated_lead_continuation.py::test_oversized_lead_keeps_a_three_picture_plate_usable_and_together` | **fixed 7 December:** the plate drew no key register, so the oracle asserted a block `2dc94ab4` deleted. The test now proves what a plate promises: three pictures on one page, numbered in order, inside the frame, each the lead's own | — |
 | `test_curated_exhibit_corpus.py::test_no_staged_page_prints_past_its_frame[phone]` | page 17 of `fullstory-2026-11-16` and of `live-2026-11-16` prints a `card`-group `picture` 12 px past the folio (y 446 + h 350, foot 784). Identical with and without the coda guard, and `[a4]` is clean | the card picture's placement on the phone frame — a separate offer from the page-end coda. Census: `app.curated.dev.review.read_house_bundles()` over both frames |
 | the cover rule, on the real day | `day-2026-11-16-desks` at phone width prints the cover's closing rule 19 px past the foot (`y=802, h=1`, foot 784), with the lead's words untouched | the cover's own placement (its closing rule is set from the content, not from the foot). Reader-visible, and independent of the lead's length |
+
+| `test_curated_release_page.py::test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news` | `desk_for` answers `news` with `desk.stated`, so the reader's source move beats the `facts.shape == ranking` claim | the oracle, not the code: ADR-0134 §1.12 retires the source-named rule and §"A topic sits below the reader's own source move and above a bare kind" states the order the code now follows (`2dc94ab4`). The test predates that ADR and needs its ask rewritten: an *unstated* ranking card is claimed by Watching; a stated one lands where the reader put it |
+| `test_curated_edition_blocks.py::test_a_video_lead_prints_on_the_cover_alone`, `test_curated_exhibit.py::test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy`, `test_curated_worker_failure.py::test_real_oversized_exhibit_fails_job_and_rolls_back` | the cover prints a follower band or loses the lead; and in the suite head a sub cell's headline prints at the `title` role, where the row's own comment says a sub sets it at the body role (`{d-reading-r1, d-reading-r2}` where the oracle expects the lead alone) | the cover and exhibit lanes. `test_curated_edition_blocks.py` passes as a file and fails in a wider run: the shared-state leak below |
+| `test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | no `fit.shape_refused` reaches the plan | recorded 2 December, unchanged |
+| `test_curated_dev_review.py::test_house_corpus_readers_get_independent_copies` | fails inside a wider run, passes alone | the module-level loader leak this section records |
+| `test_curated_shape_layout.py::test_no_primitive_leaves_the_page_on_the_real_two_show_day` | a `picture` prints above the page (`y_px < 0`, page 12) on `day-2026-12-01` | the real-day geometry (needs the corpus to see). A **printed defect**: something is drawn off the paper |
+| `test_curated_variety.py` (six nodes, corpus present only) | every pinned distance moved: the baselines were measured before the Anime desk held its own page | the variety baselines. They are a measurement of this tip, so they need re-pinning by the lane that changes the pages |
 
 **Also fixed 7 December, in the same lane:** the page end printed a coda 10 px under a story's last
 line without asking whether the foot had the room, so on `day-2026-11-16-desks` two phone pages put
 the coda's `credit` past the folio (14 px and 5 px). `page_end` now refuses that offer and states
 `page_end.coda_refused {item, page, need_px, room_px, cause: foot}`, which is ADR-0121's law: the
 material offers, the page decides, and a refusal names its measure.
-| `test_curated_release_page.py::test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news` | `desk_for` answers `news` with `desk.stated`, so a source mapping now outranks the `facts.shape == ranking` claim | a product call: which wins, the reader's stated source desk or a shape claim. Not this task's to make |
-| `test_curated_edition_blocks.py::test_a_video_lead_prints_on_the_cover_alone`, `test_curated_exhibit.py::test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy`, `test_curated_worker_failure.py::test_real_oversized_exhibit_fails_job_and_rolls_back` | the cover prints a follower band or loses the lead; and in the suite head a sub cell's headline prints at the `title` role, where the row's own comment says a sub sets it at the body role (`{d-reading-r1, d-reading-r2}` where the oracle expects the lead alone) | the cover and exhibit lanes. `test_curated_edition_blocks.py` passes as a file and fails in a wider run: the shared-state leak below |
-| `test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | no `fit.shape_refused` reaches the plan | recorded 2 December, unchanged |
-| `test_curated_dev_review.py::test_house_corpus_readers_get_independent_copies` | fails inside a wider run, passes alone | the module-level loader leak this section records |
-| `test_curated_shape_layout.py::test_no_primitive_leaves_the_page_on_the_real_two_show_day` | a `picture` prints above the page (`y_px < 0`, page 12) on `day-2026-12-01` | the real-day geometry (needs the corpus to see). A **printed defect**: something is drawn off the paper |
-| `test_curated_variety.py` (six nodes, corpus present only) | every pinned distance moved: the baselines were measured before the Anime desk held its own page | the variety baselines. They are a measurement of this tip, so they need re-pinning by the lane that changes the pages |
+
+**Also fixed 7 December, the More row's title cap.** Page 33 of a lead with an 80-word title printed one
+back-list row's title 3 px past the foot and its rule 9 px past it. `_take` always took a column's
+first unit, so a row taller than the whole column poured and hung past the foot. A row now measures
+its title against the style's cap (`more.row.title_max_lines`, 4) and prints the most words that
+keep the cap, then an ellipsis; the critic names such a title `fitted.ellipsis` and the colophon
+prints **TITLES CUT**, so the row states no second reason for one fact.
+
+The number comes from the material, not from taste. Every title in 30 captured days rendered through
+`more-row` at the phone measure (346 px, 16.5/21 px): **10,177 titles** — 3,483 take one line, 5,223
+two, 1,461 three, **10 four, none five**. A cap of 2 would shorten 1,471 rows (14.5 %, one row in
+seven); a cap of 3 would shorten the ten; a cap of 4 shortens no captured row and still stops
+the 27-line title no paper sets as a list line.
+
+One invariant `_take` still breaks, and this lane does not fix it: **a unit taller than its own
+column should travel to the next page, never pour past the foot.** No captured day has one now that a
+title takes at most four lines, so the next real case must prove the rule before it is built.
 
 **Re-measured 3 December 2026.** Two of the five below were stale and are fixed: the exhibit tests
 asserted three cells where `suite_row._cells` deliberately prints two, and the picture-move tests

@@ -687,3 +687,85 @@ def test_no_desk_page_prints_a_source_tail_line() -> None:
                 continue
             tails += len(more(style, plan, desk, facts, width=600, cuts=cuts))
     assert tails == 0, f"{tails} desk tail rows still print"
+
+
+def _one_row_pages(title: str, frame_id: str, style=None):
+    """The back page holding one leftover whose title is `title`."""
+    from app.curated.flow.furniture.more import more_pages
+    from app.curated.flow.more_entries import collect_more
+
+    pool = [facts("a1", minutes=6, source="src1"), facts("r1", minutes=2, source="src1")]
+    pool[1] = pool[1].model_copy(update={"title": title})
+    plan = edit(edition(*pool, source_desks={"src1": "news"}))
+    by_id = {one.item_id: one for one in pool}
+    left = {"desk.news.left": _number("desk.news.left", ("r1",))}
+    style = STYLE if style is None else style
+    entries = collect_more(
+        plan, by_id, Ledger(numbers=left), printed=frozenset({"a1"}), spilled={}, style=style
+    )
+    return more_pages(style, plan, by_id, entries, FRAMES[frame_id], CUTS), by_id["r1"]
+
+
+def test_a_row_prints_the_tallest_title_a_captured_day_holds_whole() -> None:
+    """The cap grows from the material: four phone lines, and the tallest real title is four.
+
+    `more.row.title_max_lines` is a guard, not an editorial measure. Across 30 captured days
+    and 10,177 titles the tallest phone row title takes four lines (10 titles, one event
+    listing; none needs five), so this — the tallest of them — must print whole.
+    """
+    title = (
+        "Royal Philharmonic Orchestra - The Lord of the Rings - The Fellowship of the Ring "
+        "in Concert at The O2 - London"
+    )
+    pages, item = _one_row_pages(title, "phone")
+    words = _words(pages[0])
+    assert item.title in words
+    assert "\u2026" not in words
+
+
+def test_a_title_no_list_row_sets_is_shortened_to_the_cap_it_is_given() -> None:
+    """An 80-word title is 27 phone lines: the row prints the words the cap holds, then `…`.
+
+    The cap is style data (`more.row.title_max_lines`) and the critic already names a title
+    that ends in an ellipsis (`fitted.ellipsis`), so the row states no second reason for the
+    same fact. What this proves is that the row stops rather than pouring past the foot.
+    """
+    title = " ".join(["Democracy"] * 80)
+    pages, item = _one_row_pages(title, "phone")
+    page = pages[0]
+    shortened = [
+        part
+        for part in page.primitives
+        if part.item_id == item.item_id and part.lines and part.lines[-1].text.endswith("\u2026")
+    ]
+    assert len(shortened) == 1, "the shortened title prints one ellipsis"
+    row = shortened[0]
+    assert len(row.lines) <= 4
+    assert 1 <= len(" ".join(line.text for line in row.lines).split()) < 80
+    # Nothing the row prints stands past the foot of its page.
+    foot = END_FOOT_LIMIT["phone"]
+    assert all(part.y_px + part.h_px <= foot for part in page.primitives if part.lines)
+
+
+def test_the_cap_is_style_data_so_moving_the_row_moves_the_paper() -> None:
+    """A knob test: only `more.row.title_max_lines` changes, and the same row prints differently.
+
+    A three-line phone title prints whole at the shipped cap (4) and shortened at 2, so the choice
+    is data a designer tunes, not a constant in the row's code.
+    """
+    title = (
+        "Myanmar is guilty of genocide \u2014 what does that mean for international justice? "
+        "| Global News Podcast"
+    )
+    whole, item = _one_row_pages(title, "phone")
+    assert item.title in _words(whole[0])
+
+    two = STYLE.model_copy(update={"labels": {**STYLE.labels, "more.row.title_max_lines": "2"}})
+    short, _ = _one_row_pages(title, "phone", style=two)
+    said = [
+        part
+        for part in short[0].primitives
+        if part.item_id == item.item_id and part.lines and part.lines[-1].text.endswith("\u2026")
+    ]
+    assert said, "the cap of 2 shortens the title the cap of 4 printed whole"
+    assert len(said[0].lines) == 2
