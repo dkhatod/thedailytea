@@ -78,6 +78,10 @@ reports 4814 passed and only the reds `docs/composition-engine-gaps.md` GAP-09 l
 - 2026-12-07: 75 reds found (CI's `-x` showed one). Groups: corpus-absent oracles, the Anime desk's
   route ownership, `_still_base` rebuilding a placeholder address, stale seats/mockup/fixture oracles,
   and six engine behaviours left to their lanes. 24 reds remain, all recorded in GAP-09.
+- 2026-12-08: measured at `8003496e` with nothing else running: **20 failed, 4817 passed**, every
+  one named in GAP-09. Two lessons paid on the way: a suite run is not evidence while another job
+  holds the corpus (they rename `harness-local/corpus` and each other's results lie), and a plan's
+  geometry is measured from one process, not from a suite.
 
 ## Recall
 ### 2026-12-08T00:00:55+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -92,7 +96,7 @@ reports 4814 passed and only the reds `docs/composition-engine-gaps.md` GAP-09 l
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| the fast suite passes on a checkout without the owner's corpus, apart from the documented reds | `mv harness-local/corpus /tmp/c && uv run pytest backend/tests -q -m "not slow" -n 6` -> summary line | 4814 passed, 230 skipped, 21 failed (was 75 failed, 4768 passed) | the 21 are named in GAP-09 with their lanes; none is proved fixed here |
+| the fast suite passes on a checkout without the owner's corpus, apart from the documented reds | `mv harness-local/corpus /tmp/c && uv run pytest backend/tests -q -m "not slow" -n 6`, alone (nothing else touching the corpus) -> summary line | at `8003496e`: 20 failed, 4817 passed, 230 skipped, 4 xfailed (was 75 failed, 4768 passed). Every one of the 20 is named in GAP-09 | the 20 belong to other lanes; none is proved fixed here |
 | a YouTube still is rebuilt on the payload's host and the video's own id | `uv run pytest backend/tests/test_curated_clean_beacon.py backend/tests/test_curated_facts.py backend/tests/test_curated_facts_source_chrome.py backend/tests/test_curated_picture_renditions.py -q` | 126 passed | a payload whose still names another video's file is not measured against a real capture |
 | types, lint and formatting are clean | `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'`; `uv run ruff check backend/`; `uv run ruff format --check <changed files>` | 0 errors; all checks passed; 21 files already formatted | a full `make verify-fast` (svelte-check, import-linter) did not run in this session |
 | the committed reader fixture is the engine's output | `uv run python -c 'from app.curated.dev.skeleton import write_fixture; write_fixture()'` then `uv run pytest backend/tests/test_curated_dev_skeleton.py -q` | 6 passed | the reader page that draws the fixture was not rendered again |
@@ -102,8 +106,8 @@ reports 4814 passed and only the reds `docs/composition-engine-gaps.md` GAP-09 l
 - none
 
 ## Terminal Status
-- **Current state:** the mechanical reds are fixed; 24 remain, each named in GAP-09 with the lane it
-  belongs to.
+- **Current state:** the mechanical reds are fixed. At `8003496e`, corpus absent and alone:
+  20 failed, 4817 passed — each red named in GAP-09 with the lane it belongs to.
 - **Next action:** the ledger cluster (GAP-09's first remaining row) is the biggest and needs its own
   task.
 - **PR:** none yet
