@@ -36,7 +36,9 @@ def test_the_fixture_is_a_page_plan_the_reader_can_draw() -> None:
     assert first["role"] == "body"
     assert {p["type"] for p in first["primitives"]} >= {"text", "picture"}
     line = next(p for p in first["primitives"] if p["type"] == "text")["lines"][0]
-    assert set(line) == {"text", "width_px"}
+    # A line states its words and their measured width; `indent_px` carries the initial's box
+    # when the type role reserves one (page-plan.ts reads it as optional).
+    assert {"text", "width_px"} <= set(line) <= {"text", "width_px", "indent_px"}
     assert isinstance(line["width_px"], int)
 
 

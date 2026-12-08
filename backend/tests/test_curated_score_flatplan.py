@@ -152,7 +152,7 @@ def test_a_programme_fixture_places_a_watching_peak_without_a_watching_branch() 
     items = [_programme_item("ep-1", 1, 9), _programme_item("ep-2", 2, 9)]
     day = edition(
         *items,
-        source_desks={"src1": "watching"},
+        source_desks={"src1": "anime"},
         favourites=([items[0].creator.creator_id], []),
     )
     style = _score_style()
@@ -160,7 +160,7 @@ def test_a_programme_fixture_places_a_watching_peak_without_a_watching_branch() 
     fact_map = {item.item_id: item for item in day.pool}
     assert plan.art.route is not None and plan.art.route.route_id == "anime.grid"
     score = predict(plan, fact_map, style)
-    at = score.desk_order.index("watching")
+    at = score.desk_order.index("anime")
     assert score.predicted.loudness[at].value > 0
     assert score.predicted.peaks >= 1
     assert style.score is not None

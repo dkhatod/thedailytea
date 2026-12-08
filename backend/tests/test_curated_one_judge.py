@@ -135,7 +135,7 @@ def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
     items = [_programme_item("ep-1", 1, 9), _programme_item("ep-2", 2, 9)]
     day = edition(
         *items,
-        source_desks={"src1": "watching"},
+        source_desks={"src1": "anime"},
         favourites=([items[0].creator.creator_id], []),
     )
     style = _two_route_style()

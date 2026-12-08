@@ -82,7 +82,7 @@ def _compose(count: int, *, art: bool = True) -> Any:
         }
     )
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=load_style(),
     )
@@ -183,7 +183,7 @@ def test_a_shape_with_routes_but_no_match_states_the_fallback() -> None:
     document = style_document()
     document["form_routes"][0]["predicates"] = [{"path": "entry.episode", "op": "eq", "value": 999}]
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=Style.model_validate(document),
     )

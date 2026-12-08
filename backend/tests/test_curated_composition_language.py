@@ -117,7 +117,7 @@ def _direction() -> FormDirection:
     # future band, and `printed_items` correctly withholds it. State the day
     # the release facts belong to so the watching route can seat its band.
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
+        edition(item, source_desks={"src1": "anime"}, day=date(2026, 11, 28)),
         cut_rule=HOUSE_RULE,
         style=STYLE,
     )

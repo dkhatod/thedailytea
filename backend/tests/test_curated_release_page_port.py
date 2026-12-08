@@ -322,7 +322,7 @@ def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     )
     item = item.model_copy(update={"shape": "programme", "entries": rows, "lead_colour": "#e4a128"})
     editorial = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=STYLE,
     )

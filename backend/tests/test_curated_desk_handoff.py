@@ -17,6 +17,8 @@ async def test_editor_receives_source_membership(monkeypatch: pytest.MonkeyPatch
     source_id, user_id, profile_id = uuid4(), uuid4(), uuid4()
     service = curated_compose.CuratedComposeService(AsyncMock(), user_id=user_id)
     service._history.read = AsyncMock(return_value=SimpleNamespace(featured={}, opened=set()))
+    # The reader has stated no desk choice, so no section is hidden, moved or re-roomed.
+    service._desks.list = AsyncMock(return_value=[])
     captured = []
     # The editor now prices what prints; the service passes the style's speed and fit lever.
     monkeypatch.setattr(

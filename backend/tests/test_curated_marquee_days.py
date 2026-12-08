@@ -54,7 +54,7 @@ def test_a_marquee_day_selects_the_watch_route_and_its_marquee_rung(shows: int) 
     ]
     entries = tuple(one for item in items for one in item.entries)
     decisions = select_routes(
-        items, entries, style=STYLE, desk_ids=STYLE.desk_ids(), desks={"watching"}
+        items, entries, style=STYLE, desk_ids=STYLE.desk_ids(), desks={"anime"}
     )
     assert [one.selection.route_id for one in decisions] == ["anime.grid"], decisions
     decision = decisions[0]

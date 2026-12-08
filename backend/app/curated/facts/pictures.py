@@ -600,7 +600,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     video_id = _text(video.get("id")) if isinstance(video, dict) else None
     if video_id is None:
         return image.model_copy(update={"kind": "video still"}) if image is not None else None
-    url = f"{_still_base(image)}/{STILL_FORM}"
+    url = f"{_still_base(image, video_id)}/{STILL_FORM}"
     ladder = forms_for(url)
     width, height = (ladder[0].w_px, ladder[0].h_px) if ladder else (320, 180)
     rebuilt = sized(
@@ -641,18 +641,24 @@ def _pillar_of(image: Picture | None) -> tuple[float, float, float, float] | Non
     return (round(x0, 3), 0.0, round(x1, 3), 1.0)
 
 
-def _still_base(image: Picture | None) -> str:
-    """The host and path a video's still lives under: the payload's own still, else YouTube's.
+def _still_base(image: Picture | None, video_id: str | None) -> str:
+    """The host and path a video's still lives under: the payload's host, the video's own id.
 
     One base for one picture: the picture's address, its rendition ladder and the forms ingest
     recorded as absent must name the same host, or a fallback would point at another address's
     file. The payload states `https://i2.ytimg.com/vi/<id>/hqdefault.jpg`; a still rebuilt at 16:9
     is the same id on the same host.
+
+    The id is the video's, not the one the payload's address happens to spell: a payload whose
+    still names another file (a channel's placeholder art, a stale id) would otherwise rebuild a
+    16:9 address that is not this video's still — and would carry that file's own words, such as
+    `placeholder`, into the page's picture where the furniture rule refuses it.
     """
-    still = image.url if image is not None else None
-    if isinstance(still, str) and "/vi/" in still and still.endswith("default.jpg"):
-        return still.rsplit("/", 1)[0]
-    return STILL_SITE
+    still = image.url if image is not None and isinstance(image.url, str) else None
+    if still is not None and "/vi/" in still:
+        host = still.rsplit("/vi/", 1)[0]
+        return f"{host}/vi/{video_id}" if video_id else still.rsplit("/", 1)[0]
+    return f"{STILL_SITE}/vi/{video_id}" if video_id else STILL_SITE
 
 
 def _is_sixteen_by_nine(picture: Picture) -> bool:

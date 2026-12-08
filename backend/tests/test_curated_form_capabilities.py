@@ -77,7 +77,7 @@ def _watching(
     # A desk plan states the paper's style: the editor refuses one without the section
     # records rather than resolving claims against a guess (ADR-0100, 1 Dec 2026).
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}),
+        edition(item, source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=load_style(),
     )
@@ -366,7 +366,7 @@ def test_a_made_plan_carries_the_form_once() -> None:
     _plan, by_id = _watching()
     try:
         made = make_plan(
-            edition(by_id["i1"], source_desks={"src1": "watching"}),
+            edition(by_id["i1"], source_desks={"src1": "anime"}),
             style=load_style(),
             cut_rule=HOUSE_RULE,
         )
@@ -387,7 +387,7 @@ def test_composed_plan_carries_the_marked_form() -> None:
     style = load_style()
     _plan, by_id = _watching()
     made = make_plan(
-        edition(by_id["i1"], source_desks={"src1": "watching"}),
+        edition(by_id["i1"], source_desks={"src1": "anime"}),
         cut_rule=HOUSE_RULE,
         style=style,
     )

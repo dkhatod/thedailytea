@@ -203,7 +203,7 @@ def _direction(style: Style) -> FormDirection:
         update={"shape": "programme", "entries": (_entry(),), "lead_colour": "#e4a128"}
     )
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
+        edition(item, source_desks={"src1": "anime"}, day=date(2026, 11, 28)),
         cut_rule=HOUSE_RULE,
         style=style,
     )

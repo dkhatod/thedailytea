@@ -96,6 +96,7 @@ RECORD_MOCKUPS = {
     "settings-v3.html": "a record: the settings v3 sheet",
     "settings-v4.html": "a record: the settings v4 sheet",
     "settings-v5.html": "a record: the settings v5 sheet",
+    "settings-v6.html": "a record: the settings workspace mock (DK0558), on this paper's sections",
 }
 
 #: A lane that still owns a copy, and the exact declarations it owns. The value is a mapping of

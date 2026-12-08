@@ -25,8 +25,11 @@ from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import drawn_picture, edition, facts
 
 #: The Anime desk as a Watching subsection: five values, and the route that draws it.
+#:
+#: The id is the fixture's own (`anime.sub`), not `anime`: the shipped style holds an Anime desk
+#: since ADR-0148, and a fixture that reused the id could not load its own row.
 ANIME_DESK = {
-    "id": "anime",
+    "id": "anime.sub",
     "name": "Anime",
     "format": "watch_grid",
     "position": 9,
@@ -35,7 +38,7 @@ ANIME_DESK = {
     # The desk's character: its pages' stock, Look, section id, continuation and plane.
     "stock": True,
     "look": "anime",
-    "section": "anime",
+    "section": "anime.sub",
     "continuation": True,
     "plane": "plane.watch",
 }
@@ -74,7 +77,7 @@ def _style_with_anime(*character: str) -> Any:
         next(row for row in document["form_routes"] if row["route_id"] == "anime.grid")
     )
     route["route_id"] = "anime.sub"
-    route["desk_id"] = "anime"
+    route["desk_id"] = "anime.sub"
     document["form_routes"].append(route)
     from app.curated.contracts.style import Style
 
@@ -110,7 +113,7 @@ def _paper(style: Any, *, day: date = date(2026, 11, 30)) -> Any:
     """The day composed through the product's own composer, on the fixture style."""
     items = _programme(6)
     plan = make_plan(
-        edition(*items, source_desks={"src1": "anime"}, day=day),
+        edition(*items, source_desks={"src1": "anime.sub"}, day=day),
         cut_rule=HOUSE_RULE,
         style=style,
     )
@@ -122,10 +125,10 @@ def test_an_anime_subsection_prints_dark_walled_and_continued_with_zero_engine_l
     """The fixture's five values are the whole diff: the desk's pages, its wall and its list."""
     style = _style_with_anime("stock", "look", "section", "continuation", "plane")
     paper, plan = _paper(style)
-    assert plan.art.route is not None and plan.art.route.desk_id == "anime", (
+    assert plan.art.route is not None and plan.art.route.desk_id == "anime.sub", (
         "the fixture's own route did not draw the desk"
     )
-    pages = [one for one in paper.pages if one.section == "anime"]
+    pages = [one for one in paper.pages if one.section == "anime.sub"]
     assert len(pages) >= 2, "the desk prints one page only: no wall sheet"
     palette = palette_for_look(style, style.look("anime"))
     for page in pages:
@@ -158,7 +161,7 @@ def test_an_anime_subsection_prints_dark_walled_and_continued_with_zero_engine_l
     # The programme item whose six shows the wall printed does not print a second time.
     assert "The Screening Room" not in titles, titles
     assert any(
-        one.code == "continuation.list" and one.params.get("desk") == "anime"
+        one.code == "continuation.list" and one.params.get("desk") == "anime.sub"
         for one in paper.findings
     )
 
@@ -167,7 +170,7 @@ def test_a_desk_that_states_no_character_prints_on_the_paper() -> None:
     """The empty case: without the row the desk prints light, unnamed and uncontinued."""
     style = _style_with_anime()
     paper, plan = _paper(style)
-    assert plan.art.route is not None and plan.art.route.desk_id == "anime"
-    pages = [one for one in paper.pages if one.section == "anime"]
+    assert plan.art.route is not None and plan.art.route.desk_id == "anime.sub"
+    pages = [one for one in paper.pages if one.section == "anime.sub"]
     assert pages == [], "a desk that states no section id prints under the page's own section"
     assert not [one for one in paper.findings if one.code == "continuation.list"]

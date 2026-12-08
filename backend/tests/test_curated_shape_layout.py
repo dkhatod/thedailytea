@@ -241,7 +241,7 @@ def _two_show_plans(style: Any) -> Any:
     item = facts("i1", kind="video", title="Two shows", minutes=10, picture=False)
     item = item.model_copy(update={"shape": "programme", "entries": _pair()})
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=style
+        edition(item, source_desks={"src1": "anime"}), cut_rule=HOUSE_RULE, style=style
     )
     return compose_plans(style=style, editorial=plan, facts={"i1": item}, frames=("a4", "phone"))
 
@@ -452,17 +452,21 @@ def _pair_with_a_premiere(episodes: tuple[int, int], style: Any = None, titles: 
     item = item.model_copy(update={"shape": "programme", "entries": rows})
     loaded = style or load_style()
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}), cut_rule=HOUSE_RULE, style=loaded
+        edition(item, source_desks={"src1": "anime"}), cut_rule=HOUSE_RULE, style=loaded
     )
     return compose_plans(style=loaded, editorial=plan, facts={"i1": item}, frames=("a4",))
 
 
 def _plate_widths(plans: Any) -> list[int]:
-    """Every printed plate's width on the Watching page, in reading order."""
+    """Every printed plate's width on the Anime page, in reading order.
+
+    The page is the desk's own since ADR-0148: the Anime desk holds the anime form, so its
+    pages state its section (`anime`), not the Watching section they print beside.
+    """
     return [
         one.w_px
         for page in plans.page_plans["a4"].pages
-        if page.section == "watch_grid"
+        if page.desk == "anime"
         for one in page.primitives
         if one.type == "picture"
     ]
@@ -563,7 +567,14 @@ def test_a_rung_that_states_a_rule_still_earns_that_shape() -> None:
         one.model_copy(update={"rungs": tuple(rungs)}) if one.route_id == "anime.grid" else one
         for one in loaded.form_routes
     ]
-    style = loaded.model_copy(update={"form_routes": tuple(routes)})
+    # The desk states its own page composition since ADR-0148 (`page.atelier` first), and a
+    # stated composition outranks the route's rung. Clear the desk's candidates so this test
+    # measures the rung it patches, not the candidate the style now states.
+    desks = [
+        one.model_copy(update={"compositions": ()}) if one.id == "anime" else one
+        for one in loaded.desks
+    ]
+    style = loaded.model_copy(update={"form_routes": tuple(routes), "desks": tuple(desks)})
     premiere = _pair_with_a_premiere((1, 7), style)
     reasons = _shape_reasons(premiere)
     assert [reason.code for reason in reasons] == ["shape.chosen"], reasons

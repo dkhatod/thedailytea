@@ -190,6 +190,42 @@ must print byte-for-byte as they do today, and a five-method day must print a sh
 
 ### GAP-09 · Known red tests on this tip
 
+**Re-measured 7 December 2026 (TASK-DK0568).** The suite was run on this tip with
+`harness-local/corpus` moved aside, which is what a CI runner sees:
+
+```
+uv run pytest backend/tests -q -m "not slow" -n 6      # corpus absent
+```
+
+`75 failed, 4768 passed` before that task and `4814 passed, 230 skipped` with 24 below left after
+it (21 without the corpus, three more that need it). What it fixed, and why each was a stale oracle rather than a defect:
+
+| what moved | why |
+|---|---|
+| every test that forced `source_desks={"src1": "watching"}` to draw the anime form | the Anime desk holds that form since ADR-0148 (`anime.grid` → `desk_id: anime`), so the fixture must name the desk the route states |
+| `test_curated_desk_character` appended its own `anime` row and collided with the shipped one | the fixture's own rule is "a section the style adds can never collide with this fixture": it is `anime.sub` now |
+| `test_curated_desk_corpus` listed six seats | the style states eighteen sections (ADR-0134: departments are data), so the oracle names them |
+| `test_curated_clean_beacon` lost the YouTube still | `facts.pictures._still_base` kept the payload's path, so a payload naming a placeholder art rebuilt *that* address and the furniture rule refused `placeholder`. The still is rebuilt on the payload's **host** and the **video's own id** |
+| eleven corpus-reading nodes in nine files had no skip | `harness-local/` is untracked, so a runner without it must skip, not red (`private_study.py` states the rule) |
+| `test_curated_cap_handoff`, `test_curated_desk_handoff` | the run now reads the reader's desk choices and followed sources; both tests stub those reads |
+| `test_curated_tokens`, `test_curated_dev_skeleton` | one unnamed mockup (`settings-v6.html`) and one drifted committed fixture (`lead.json` regenerated) |
+
+The 21 that remain are **not** fixed here: they belong to the lanes named below.
+
+| node | what it says | the lane it belongs to |
+|---|---|---|
+| `test_curated_ledger_cost.py::test_a_desks_estimated_printed_minutes_are_its_items_not_its_room`, `test_curated_ledger_fit.py::test_printed_costs_are_the_settled_costs_at_every_fit_step[-1.0, 0.0, 1.0]`, `::test_the_estimate_and_the_settlement_are_distinct_stages`, `test_curated_printed_minutes.py` (all four) | `item.<id>.printed` settles at `0.0` where the fixture's feature prints six paragraphs, so `sitting_words()` returns an empty `Keyed(text='')` and the masthead spells no minutes. One cause: the page prints the story's words as a row's headline and settles no item-owned body words | the editor/flow ledger (ADR-0088 amendment 13). Reproduced with `uv run pytest backend/tests/test_curated_ledger_fit.py -q`, and it already failed at `55d148a3^`, so it predates the departments |
+| `test_curated_form_renderer.py::test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box`, `::test_one_and_thirteen_shows_draw_different_structures` | the crossing numeral prints with `src=None` and two numerals print where one is expected | pre-existing since `Picture` moved into `contracts/facts.py`: the numeral's source is not carried on the part |
+| `test_curated_release_page.py::test_the_numeral_and_its_art_come_from_the_same_band`, `test_curated_numeral_ink.py::test_the_diptych_masthead_is_a_sibling_of_the_plate_row` | the numeral's art and its band are not the same band; the diptych masthead is not the plate row's sibling | the same seam as above: a `form` mark does not carry its picture |
+| `test_curated_shape_layout.py::test_a_rung_that_states_a_rule_still_earns_that_shape` | the reason is right (`shape.chosen`, `watch.hero2`) but both plates draw at 181 px, so the shape's own structure is not proved by the widths | the plate row's ratio (`watch.hero2`) |
+| `test_curated_lead_continuation.py::test_oversized_lead_keeps_a_three_picture_plate_usable_and_together` | one word prints 28 times in a continuation line | the continuation's line breaker — a **printed defect**, not a stale oracle |
+| `test_curated_release_page.py::test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news` | `desk_for` answers `news` with `desk.stated`, so a source mapping now outranks the `facts.shape == ranking` claim | a product call: which wins, the reader's stated source desk or a shape claim. Not this task's to make |
+| `test_curated_edition_blocks.py::test_a_video_lead_prints_on_the_cover_alone`, `test_curated_exhibit.py::test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy`, `test_curated_worker_failure.py::test_real_oversized_exhibit_fails_job_and_rolls_back` | the cover prints a follower band or loses the lead; the exhibit binds every picture to one headline | the cover and exhibit lanes. `test_curated_edition_blocks.py` passes as a file and fails in a wider run: the shared-state leak below |
+| `test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | no `fit.shape_refused` reaches the plan | recorded 2 December, unchanged |
+| `test_curated_dev_review.py::test_house_corpus_readers_get_independent_copies` | fails inside a wider run, passes alone | the module-level loader leak this section records |
+| `test_curated_shape_layout.py::test_no_primitive_leaves_the_page_on_the_real_two_show_day` | a `picture` prints above the page (`y_px < 0`, page 12) on `day-2026-12-01` | the real-day geometry (needs the corpus to see). A **printed defect**: something is drawn off the paper |
+| `test_curated_variety.py` (six nodes, corpus present only) | every pinned distance moved: the baselines were measured before the Anime desk held its own page | the variety baselines. They are a measurement of this tip, so they need re-pinning by the lane that changes the pages |
+
 **Re-measured 3 December 2026.** Two of the five below were stale and are fixed: the exhibit tests
 asserted three cells where `suite_row._cells` deliberately prints two, and the picture-move tests
 stated no palette and no subject coverage, so the row they were testing could never fire on their

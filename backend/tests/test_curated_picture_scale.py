@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.critic import RULES
 from tests.test_curated_critic_fixture import PLENTY, page, picture, world_of
@@ -130,9 +132,12 @@ def test_a_real_watching_day_states_every_picture_scale_and_passes() -> None:
     """The composed consumer, not only a hand-built fact, carries the truth."""
     from app.curated.critic import check
     from app.curated.critic.rhythm import score
-    from app.curated.dev.review import real_day_plans
+    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow.book import compose, cuts_for
     from app.curated.styles import load_style
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent; harness-local/ is untracked")
 
     style = load_style()
     name, editorial, pool = next(

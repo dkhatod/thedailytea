@@ -37,6 +37,8 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
     service.editorial_set = AsyncMock(return_value=MagicMock())
     monkeypatch.setattr(compose, "edition_header", AsyncMock(return_value=(1, now.date(), {})))
     monkeypatch.setattr(compose, "load_style", lambda _: MagicMock())
+    # The run reads the reader's followed desks through a repository; this test is the cap.
+    monkeypatch.setattr(compose, "followed_style", AsyncMock(return_value=MagicMock()))
     monkeypatch.setattr(compose, "frozen_style", lambda _: {})
     monkeypatch.setattr(compose, "compose_plans", lambda **_: MagicMock())
     profile = Profile(profile_id, user_id, "Paper", {}, {})

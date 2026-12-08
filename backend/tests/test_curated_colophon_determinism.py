@@ -13,7 +13,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+
+#: The private corpus the probe composes; absent on any machine without `harness-local/`.
+CORPUS = ROOT / "harness-local" / "corpus" / "real"
+
+requires_corpus = pytest.mark.skipif(
+    not CORPUS.is_dir(),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
 
 PROBE = """
 import hashlib
@@ -39,6 +49,7 @@ def _plan_digest(seed: int) -> str:
     return result.stdout
 
 
+@requires_corpus
 def test_compose_prints_the_same_bytes_under_two_hash_seeds() -> None:
     """A printed ledger may not carry a set's iteration order into the paper."""
     first, second = _plan_digest(0), _plan_digest(1)

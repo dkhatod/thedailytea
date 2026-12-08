@@ -25,16 +25,28 @@ def test_every_day_is_partitioned_and_fits(name, day, pool, preset) -> None:
     )
     plan = edit(edition)
     assert Counter(_placed(plan)) == Counter(item.item_id for item in pool)
-    # B1a (manager, 1 Dec): Watching is two rooms — Anime (`episode`) and YouTube
-    # (`video`) — so the seats stand side by side. Long reads is opt-in (ruling D131), so a
-    # day with no stated room places nothing on it and the seats are six.
+    # The seats are the style's own sections, in print order (ADR-0134's departments are data).
+    # Watching and YouTube stand side by side because the reader reads two channels (B1a, 1 Dec),
+    # and Long reads is opt-in (ruling D131), so a day that states no room for it seats nothing
+    # there. A section the style adds moves this list: that is the oracle doing its work.
     assert [desk.desk_id for desk in plan.desks] == [
         "news",
+        "world",
+        "nation",
+        "business",
+        "technology",
+        "science",
+        "health",
+        "sports",
+        "entertainment",
+        "substack",
+        "anime",
         "local",
         "watching",
         "youtube",
         "listening",
         "more",
+        "practical",
     ]
     assert sum(d.given_minutes for d in plan.desks) <= SITTING_MINUTES[preset.time]
     lead = next((feature for feature in plan.features if feature.item_id == plan.lead), None)

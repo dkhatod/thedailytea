@@ -12,7 +12,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+
+#: The private captures the probe composes; absent on any machine without `harness-local/`.
+CORPUS = ROOT / "harness-local" / "corpus" / "real"
+
+requires_corpus = pytest.mark.skipif(
+    not CORPUS.is_dir(),
+    reason="the private corpus is absent; harness-local/ is untracked",
+)
 
 PROBE = """
 import hashlib
@@ -60,6 +70,7 @@ def _frame_digests(seed: int) -> str:
     return result.stdout
 
 
+@requires_corpus
 def test_two_hash_seeds_print_the_same_paper() -> None:
     """The item order the paper prints must not depend on a process's hash seed."""
     first, second = _frame_digests(0), _frame_digests(1)

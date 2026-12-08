@@ -488,7 +488,13 @@ PAIRS = {
 
 @pytest.fixture(scope="module")
 def measured() -> tuple[Composed, ...]:
-    """Every edition this tree composes once, so the module composes the corpus once."""
+    """Every edition this tree composes once, so the module composes the corpus once.
+
+    A machine without the owner's corpus skips: the fixture editions are composed from the
+    private captures too, and `harness-local/` is not carried by a worktree (GAP-09).
+    """
+    if not CORPUS.is_dir():
+        pytest.skip(f"the private corpus is absent ({CORPUS}); harness-local/ is untracked")
     return corpus().editions
 
 
