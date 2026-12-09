@@ -87,7 +87,7 @@ def make_plan(
     cadence: Mapping[str, int] | None = None,
     no_fit_ids: Collection[str] = (),
     style: Style | None = None,
-    lead_override: str | None = None,
+    lead_override: Placement | None = None,
     route_override: RouteDecision | None = None,
 ) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown.
@@ -185,16 +185,13 @@ def make_plan(
             eligibility=rules,
         )
     if lead_override is not None:
+        wanted = lead_override.item.item_id
         chosen = next(
-            (
-                choice
-                for choice in eligible_leads(features, rules)
-                if choice.item_id == lead_override
-            ),
+            (choice for choice in eligible_leads(features, rules) if choice.item_id == wanted),
             None,
         )
         if chosen is None:
-            raise EditError(f"lead override {lead_override!r} is not eligible in this edition")
+            raise EditError(f"lead override {wanted!r} is not eligible in this edition")
         lead = chosen.item_id
     if lead is None:
         raise EditError("an edition with features has no lead")
@@ -631,6 +628,10 @@ def make_plan_set(
     lead_reason = _lead_reason(base, facts)
     variants = [PlanVariant(base, "incumbent", lead_reason, lead_reason)]
     placements = _placements(base, facts)
+    # The alternate for a lead hands the editor the placement the day emitted, not an id: a
+    # placement a desk gave room to may not be in the whole day's selection, and its own cut
+    # and reasons are what the judge chose (`editor/desk_plan.py`).
+    emitted = {placement.item.item_id: placement for placement in placements}
     for choice in eligible_leads(placements)[1:] if placements else ():
         alternate = make_plan(
             edition,
@@ -639,7 +640,7 @@ def make_plan_set(
             cadence=cadence,
             no_fit_ids=no_fit_ids,
             style=style,
-            lead_override=choice.item_id,
+            lead_override=emitted[choice.item_id],
         )
         variants.append(PlanVariant(alternate, "lead", choice.reason, choice.reason))
     if style is not None and base.lead is not None:

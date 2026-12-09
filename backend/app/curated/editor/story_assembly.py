@@ -59,8 +59,38 @@ class PreparedStories:
         return printed, whole, frozenset(remainder)
 
 
+#: How many days one process remembers; a compose groups one, and its plans re-ask for it.
+PREPARED_MAX = 16
+
+#: The pool's own objects -> (its day, its grouping, the pool). Keyed by `id(item)` for each
+#: item, and the pool itself is held beside its answer: while it is held no id can be handed to
+#: another object, so an id tuple names exactly one pool. Two captures of one day that reuse an
+#: item id but hold different words are different objects, so they cannot borrow an answer.
+_PREPARED: dict[tuple[int, ...], tuple[date, PreparedStories, tuple[ItemFacts, ...]]] = {}
+
+
 def prepare(pool: Sequence[ItemFacts], *, day: date) -> PreparedStories:
-    """Group one cut of a day, with a deterministic clock for items that state no time."""
+    """Group one cut of a day, with a deterministic clock for items that state no time.
+
+    One day's grouping is a fact about its pool, so one compose groups it once: every form and
+    every lead re-cuts the same pool through `make_desk_plan`, and grouping a reader's
+    3,253-item pool was the plan set's largest cost — ten groups of one pool in 76 s of 93 s
+    (evidence/press-speed/compose-offline.txt). `facts/once.py` states the reasoning for one
+    item; this is the same reading keyed by a pool.
+    """
+    ids = tuple(id(item) for item in pool)
+    entry = _PREPARED.get(ids)
+    if entry is not None and entry[0] == day:
+        return entry[1]
+    prepared = _group(pool, day=day)
+    if len(_PREPARED) >= PREPARED_MAX:
+        _PREPARED.clear()
+    _PREPARED[ids] = (day, prepared, tuple(pool))
+    return prepared
+
+
+def _group(pool: Sequence[ItemFacts], *, day: date) -> PreparedStories:
+    """The grouping itself, read once per pool."""
     by_id = {item.item_id: item for item in pool}
     stories = group_stories(pool, now=datetime.combine(day, time.min, tzinfo=UTC))
     return PreparedStories(
