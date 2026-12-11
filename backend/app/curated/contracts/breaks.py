@@ -40,7 +40,7 @@ class Break(CuratedModel):
 def divider_block_problem(block: Any) -> str | None:
     """The reason a body block breaks the divider rule, or None when it keeps it."""
     if block.kind == "divider":
-        content = (block.text, block.items, block.by, block.level, block.picture)
+        content = (block.text, block.items, block.by, block.level, block.picture, block.header, block.rows)
         if any(value not in (None, "", []) for value in content):
             return "a divider carries no content"
     elif block.divider_copies is not None:
@@ -74,11 +74,20 @@ _THOUGHT_STOPS = frozenset(".!?")
 _DASHES = frozenset("-\u2013\u2014")
 
 
-def block_words(kind: str, text: str | None, items: Iterable[str] | None) -> int:
-    """The words of one body block: its text, or a list's items, or nothing."""
+def block_words(
+    kind: str,
+    text: str | None,
+    items: Iterable[str] | None,
+    extra_texts: Iterable[str] = (),
+) -> int:
+    """The words of one body block: its text, items, and compound payload.
+
+    `extra_texts` is a compound kind's header/rows/caption words (a table's
+    cells), counted exactly once alongside text/items.
+    """
     if kind not in PROSE_KINDS:
         return 0
-    return count_words(text, list(items) if items else None)
+    return count_words(text, list(items) if items else None, *extra_texts)
 
 
 def state_breaks(
@@ -96,7 +105,10 @@ def state_breaks(
     """
     if words_per_minute <= 0:
         raise ValueError("words_per_minute must be positive")
-    words = [block_words(block.kind, block.text, block.items) for block in blocks]
+    words = [
+        block_words(block.kind, block.text, block.items, block.extra_word_texts())
+        for block in blocks
+    ]
     total = sum(words)
     found: list[Break] = []
     before = 0
