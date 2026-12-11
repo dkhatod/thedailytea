@@ -153,3 +153,73 @@ def test_body_items_pours_the_table() -> None:
     facts = FACTS.model_copy(update={"body": (block,)})
     items = body_items(STYLE, facts, CUTS, 646)
     assert any(i.block_kind == "table" for i in items)
+
+
+def _header_parts(items):
+    # Header cells precede the heavy rule in every chunk (and repeat per chunk).
+    heads = []
+    for item in items:
+        for part in item.parts:
+            if part.type == "rule":
+                break
+            heads.append(part)
+    return heads
+
+
+def test_header_has_no_short_orphan_last_line() -> None:
+    # Round-2 polish: "GEMINI DECISION 1" wrapped GEMINI / DECISION / 1, a lone
+    # short token right-aligned under the column, at both measures.
+    for measure in (646, 330):
+        items, _parts_list = _parts(STYLE, _block(), measure)
+        heads = _header_parts(items)
+        assert heads
+        for part in heads:
+            if len(part.lines) > 1:
+                last = part.lines[-1].text.split()
+                assert not (len(last) == 1 and len(last[0]) < 3), (
+                    measure,
+                    [line.text for line in part.lines],
+                )
+        gemini = next(p for p in heads if "GEMINI" in p.lines[0].text)
+        assert gemini.lines[-1].text != "1"
+
+
+def _label_parts(parts, measure):
+    return [
+        p
+        for p in parts
+        if p.type == "text" and p.x_px == 0 and p.w_px < measure and not p.caps and p.lines
+    ]
+
+
+def test_row_labels_fit_three_lines_at_both_measures() -> None:
+    # Round-2 polish: row labels wrapped word-per-line (5-8 lines) in a starved
+    # first column. The label column now carries a content-derived floor
+    # (`label_max_lines` style row); figures give up the width they never used.
+    block = _block()
+    row_count = len([r for r in block.rows if not r.band])
+    for measure in (646, 330):
+        _items, parts = _parts(STYLE, block, measure)
+        # Side by side, not stacked: some cell sits in a later column.
+        assert any(p.x_px > 0 for p in parts if p.type == "text")
+        labels = _label_parts(parts, measure)
+        assert len(labels) == row_count
+        worst = max(len(p.lines) for p in labels)
+        assert worst <= STYLE.table_rules.label_max_lines, (
+            measure,
+            [(p.lines[0].text, len(p.lines)) for p in labels if len(p.lines) > 3],
+        )
+
+
+def test_label_max_lines_knob_changes_the_label_column() -> None:
+    # The second-consumer bar for the new row: data alone (3 -> 2 lines) widens
+    # the label column so labels set in fewer, fuller lines.
+    block = _block()
+    two = STYLE.model_copy(
+        update={"table_rules": STYLE.table_rules.model_copy(update={"label_max_lines": 2})}
+    )
+    _i1, parts3 = _parts(STYLE, block, 646)
+    _i2, parts2 = _parts(two, block, 646)
+    width3 = _label_parts(parts3, 646)[0].w_px
+    width2 = _label_parts(parts2, 646)[0].w_px
+    assert width2 > width3

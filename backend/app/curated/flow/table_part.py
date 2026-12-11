@@ -25,7 +25,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style, TypeScale
-from app.curated.typeset import Cut, break_lines, widest_piece_px, width_px
+from app.curated.typeset import Cut, Line, break_lines, widest_piece_px, width_px
 
 from .block_layout import height_of
 from .blocks import Part, _half_up
@@ -58,52 +58,183 @@ def _is_numeric(column: Sequence[str]) -> bool:
     return hits * 2 > len(cells)
 
 
+def _is_orphan_last(lines: Sequence[Line], column_px: float, share_pct: int) -> bool:
+    """A lone short token stranded on the last line (a widow), by the style's share row."""
+    if len(lines) <= 1:
+        return False
+    last = lines[-1]
+    return len(last.text.split()) == 1 and last.width_px * 100 < share_pct * column_px
+
+
+def _balanced_lines(
+    text: str, cut: Cut, size: float, measure_px: float, tracking: float, share_pct: int
+) -> list[Line] | None:
+    """Wrap `text` to `measure_px` balancing raggedness, never stranding an orphan.
+
+    Dynamic programming over words: every non-last line pays its slack squared,
+    and a last line that is an orphan (see `_is_orphan_last`) pays a whole
+    column's slack squared, so whenever a non-orphan wrap fits this measure it
+    wins. Returns None when a single word exceeds the measure (the greedy
+    breaker then char-breaks it, as before) or the text is one word.
+    """
+    words = text.split()
+    if len(words) <= 1:
+        return None
+
+    def line_px(i: int, j: int) -> float:
+        joined = " ".join(words[i:j])
+        return width_px(joined, cut, size) + tracking * len(joined)
+
+    if any(line_px(i, i + 1) > measure_px + 1e-9 for i in range(len(words))):
+        return None
+    count = len(words)
+    best: list[tuple[float, int]] = [(0.0, count)] * (count + 1)
+    for i in range(count - 1, -1, -1):
+        chosen: tuple[float, int] | None = None
+        for j in range(i + 1, count + 1):
+            width = line_px(i, j)
+            if width > measure_px + 1e-9:
+                break
+            if j == count:
+                cost = (
+                    measure_px * measure_px
+                    if (j - i == 1 and width * 100 < share_pct * measure_px)
+                    else 0.0
+                )
+            else:
+                cost = (measure_px - width) ** 2 + best[j][0]
+            if chosen is None or cost <= chosen[0]:
+                chosen = (cost, j)
+        best[i] = chosen or (0.0, i + 1)
+    lines: list[Line] = []
+    i = 0
+    while i < count:
+        j = best[i][1]
+        lines.append(Line(text=" ".join(words[i:j]), width_px=line_px(i, j)))
+        i = j
+    return lines
+
+
+def _min_width_for_lines(
+    text: str, cut: Cut, size: float, tracking: float, max_lines: int
+) -> float:
+    """The narrowest measure where the greedy breaker sets `text` in `max_lines`."""
+    lo = math.ceil(widest_piece_px(text, cut, size, tracking) - 1e-9)
+    hi = math.ceil(width_px(text, cut, size) + tracking * len(text) - 1e-9)
+    hi = max(hi, lo)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if len(break_lines(text, cut, size, mid, tracking_px=tracking, findings=[])) <= max_lines:
+            hi = mid
+        else:
+            lo = mid + 1
+    return float(lo)
+
+
+def _header_floor(text: str, cut: Cut, size: float, tracking: float, share_pct: int) -> float:
+    """The narrowest column whose balanced header wrap strands no orphan."""
+    if len(text.split()) <= 1:
+        return widest_piece_px(text, cut, size, tracking)
+    lo = math.ceil(widest_piece_px(text, cut, size, tracking) - 1e-9)
+    hi = math.ceil(width_px(text, cut, size) + tracking * len(text) - 1e-9)
+    for width in range(lo, max(hi, lo) + 1):
+        lines = _balanced_lines(text, cut, size, float(width), tracking, share_pct)
+        if lines is not None and not _is_orphan_last(lines, float(width), share_pct):
+            return float(width)
+    return float(hi)
+
+
 def _widths(
     style: Style, block: BodyBlock, cut: Cut, size: float, tracking: float, measure: int
 ) -> list[int] | None:
-    """Column widths at `size`, or None when a widest word cannot fit."""
+    """Column widths at `size`, or None when the floors cannot fit the measure.
+
+    Floors, hardest first: a widest word (never broken), then a column's own
+    content floor — a numeric column's widest figure (figures are one short
+    token; the wide minimum column only starves its neighbours), a text
+    column's `min_column_px`, a header's orphan-free width, and the first
+    column's width for `label_max_lines`. Overflow is taken from slack above
+    the floors, proportionally, so a column sitting on its floor does not
+    give up width it does not have. When the floors themselves exceed the
+    room the caller negotiates (step the type down, or stack): the layout
+    changes, never the material by force.
+    """
     rules = style.table_rules
     columns = max([len(block.header)] + [len(r.cells) for r in block.rows if not r.band] + [1])
     gaps = rules.column_gap_px * (columns - 1)
     room = measure - gaps
     if room <= 0:
         return None
+    body = [r.cells for r in block.rows if not r.band]
+    numeric = [
+        _is_numeric([cells[col] for cells in body if col < len(cells)]) for col in range(columns)
+    ]
     widest: list[float] = []
     desired: list[float] = []
+    floor: list[float] = []
     for col in range(columns):
         # Header cells draw capitals when the row says so: measure what draws.
-        texts = (
-            [block.header[col].upper() if rules.header_caps else block.header[col]]
-            if col < len(block.header)
-            else []
-        )
-        texts += [r.cells[col] for r in block.rows if not r.band and col < len(r.cells)]
+        head_text = ""
+        texts: list[str] = []
+        if col < len(block.header) and block.header[col]:
+            head_text = block.header[col].upper() if rules.header_caps else block.header[col]
+            texts.append(head_text)
+        texts += [cells[col] for cells in body if col < len(cells)]
+        body_texts = texts[1:] if head_text else texts
         word = max((widest_piece_px(t, cut, size, tracking) for t in texts if t), default=0.0)
         # width_px takes no tracking pin; the reader adds it after each glyph.
         line = max((width_px(t, cut, size) + tracking * len(t) for t in texts if t), default=0.0)
+        want = max(word, min(line, word * 2.2))
+        low = word if numeric[col] else max(float(rules.min_column_px), word)
+        if len(head_text.split()) > 1:
+            head_floor = _header_floor(
+                head_text, cut, size, tracking, rules.header_orphan_share_pct
+            )
+            low = max(low, head_floor)
+            want = max(want, head_floor)
+        if col == 0 and columns > 1:
+            label_floor = max(
+                (
+                    _min_width_for_lines(t, cut, size, tracking, rules.label_max_lines)
+                    for t in body_texts
+                    if t.strip()
+                ),
+                default=word,
+            )
+            low = max(low, label_floor)
+            want = max(want, label_floor)
         widest.append(word)
-        desired.append(max(word, min(line, word * 2.2)))
-    if sum(widest) > room:
+        desired.append(want)
+        floor.append(low)
+    if sum(floor) > room:
         return None
-    floor = [max(float(rules.min_column_px), w) for w in widest]
     if sum(desired) <= room:
         extra = room - sum(desired)
         widths = [d + extra * d / max(sum(desired), 1.0) for d in desired]
     else:
-        widths = list(desired)
-        overflow = sum(widths) - room
-        while overflow > 1 and any(widths[i] > floor[i] for i in range(columns)):
-            for i in range(columns):
-                if widths[i] > floor[i] and overflow > 0:
-                    cut_px = min(1.0, overflow, widths[i] - floor[i])
-                    widths[i] -= cut_px
-                    overflow -= cut_px
+        slack = [d - f for d, f in zip(desired, floor, strict=True)]
+        room_above = room - sum(floor)
+        if sum(slack) <= 0:
+            widths = list(floor)
+        else:
+            widths = [f + s * room_above / sum(slack) for f, s in zip(floor, slack, strict=True)]
     if any(widths[i] < widest[i] - 0.5 for i in range(columns)):
         return None
     out = [max(int(w), math.ceil(widest[i] - 1e-9)) for i, w in enumerate(widths)]
-    slack = max(range(columns), key=lambda i: out[i] - widest[i])
-    out[slack] += room - sum(out)
-    if out[slack] < widest[slack] - 0.5:
+    diff = room - sum(out)
+    if diff > 0:
+        slack_col = max(range(columns), key=lambda i: out[i] - widest[i])
+        out[slack_col] += diff
+    elif diff < 0:
+        for i in sorted(range(columns), key=lambda i: out[i] - floor[i], reverse=True):
+            take = min(-diff, max(0, out[i] - math.ceil(floor[i] - 1e-9)))
+            out[i] -= take
+            diff += take
+            if diff == 0:
+                break
+        if diff < 0:
+            return None
+    if any(out[i] < widest[i] - 0.5 for i in range(columns)):
         return None
     return out
 
@@ -124,11 +255,17 @@ def _cell_part(
     tone: str,
     group: str,
     caps: bool = False,
+    balance: bool = False,
+    orphan_share_pct: int = 25,
 ) -> Part | None:
     words = text.upper() if caps else text
     if not words.strip():
         return None
-    lines = break_lines(words, cut, size, w, tracking_px=tracking, findings=[])
+    lines: list[Line] | None = (
+        _balanced_lines(words, cut, size, float(w), tracking, orphan_share_pct) if balance else None
+    )
+    if lines is None:
+        lines = break_lines(words, cut, size, w, tracking_px=tracking, findings=[])
     return Part(
         type="text",
         role="table",
@@ -264,6 +401,8 @@ def table_items(
                 tone="ink",
                 group=group,
                 caps=rules.header_caps,
+                balance=True,
+                orphan_share_pct=rules.header_orphan_share_pct,
             )
             if part is not None:
                 parts.append(part)

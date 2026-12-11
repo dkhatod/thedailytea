@@ -35,3 +35,14 @@ class TableRules(CuratedModel):
     chunk_max_px: Px = Field(
         default=520, description="Header repeats after a chunk taller than this."
     )
+    label_max_lines: int = Field(
+        default=3,
+        ge=1,
+        description="Most lines a row label may take; the first column fits this.",
+    )
+    header_orphan_share_pct: int = Field(
+        default=25,
+        ge=0,
+        le=100,
+        description="A one-token header last line narrower than this share is an orphan.",
+    )
