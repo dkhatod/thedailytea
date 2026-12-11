@@ -103,6 +103,7 @@ from .sections import ColumnItem, Notices, SectionDef, SectionRule
 from .shots import ShotRules
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
+from .table_rules import TableRules
 from .type_spec import TypeSpec
 
 
@@ -149,6 +150,9 @@ class Style(CuratedModel):
     #: The sharpness floors per kind and the size ladder (§5). Optional: a style without the rows
     #: keeps loading, and a consumer that finds no row refuses nothing.
     picture_floors: PictureFloors | None = None
+    #: The table rows (`contracts/table_rules`): how a table block is ruled,
+    #: aligned and, when too wide, stacked. Absent means the law's defaults.
+    table_rules: TableRules = Field(default_factory=TableRules)
     fit: Fit
     #: The style's reading speed and its one cut rule. The ledger costs what these
     #: print; the fit search cannot change either number.

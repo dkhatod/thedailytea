@@ -57,6 +57,8 @@ PrimitiveRole = Literal[
     "numeral",
     # An art plane behind the words: a picture used as architecture, not a plate.
     "ground",
+    # A table block's cells: ruled data, drawn by the table's own measure.
+    "table",
 ]
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).

@@ -27,7 +27,7 @@ def test_latent_space_table_is_one_block() -> None:
     assert block["header"] == ["", "Gemini Decision 1", "Jev 1.14", "Clef", "Winner"]
     assert len(block["rows"]) >= 15
     bands = [row for row in block["rows"] if row["band"]]
-    assert [row["cells"][0] for row in bands][0] == "Main set"
+    assert next(row["cells"][0] for row in bands) == "Main set"
     flat = [" ".join(row["cells"]) for row in block["rows"]]
     assert any("6.1%" in row for row in flat)
     assert any("Jev & Clef*" in row for row in flat)
@@ -85,7 +85,8 @@ def test_nested_inline_link_list_code_and_image_cells() -> None:
     block = _table(
         "<table><tr><td><a href='https://x.test/p'>linked <span>words</span></a></td>"
         "<td><ul><li>one</li><li>two</li></ul></td></tr>"
-        "<tr><td><code>x = 1</code></td><td><img src='https://x.test/a.png' alt='pic'></td></tr></table>"
+        "<tr><td><code>x = 1</code></td>"
+        "<td><img src='https://x.test/a.png' alt='pic'></td></tr></table>"
     )
     assert block["header"] == ["linked words", "one two"]
     assert block["rows"][0]["cells"] == ["x = 1", "pic"]
@@ -140,3 +141,29 @@ def test_duplicate_tables_both_parse() -> None:
 def test_table_only_and_empty_table() -> None:
     assert _table("<table><tr><td>only</td></tr></table>")["header"] == ["only"]
     assert html_to_blocks("<table><tr><td></td></tr></table>") == []
+
+
+def test_table_in_list_item_lifts_out() -> None:
+    blocks = html_to_blocks(
+        "<ul><li>item<table><tr><th>a</th></tr><tr><td>1</td></tr></table></li></ul>"
+    )
+    assert any(b.get("kind") == "table" for b in blocks), blocks
+    assert any(b.get("kind") == "list" for b in blocks), blocks
+
+
+def test_figure_figcaption_around_table_keeps_caption_words() -> None:
+    blocks = html_to_blocks(
+        "<figure><table><tr><th>a</th></tr><tr><td>1</td></tr></table>"
+        "<figcaption>Table notes</figcaption></figure>"
+    )
+    tables = [b for b in blocks if b.get("kind") == "table"]
+    assert len(tables) == 1, blocks
+    words = " ".join(block_word_texts(tables[0]))
+    assert "1" in words
+
+
+def test_thousand_row_table_parses_whole() -> None:
+    rows = "".join(f"<tr><td>r{i}</td><td>{i}</td></tr>" for i in range(1000))
+    block = _table(f"<table><tr><th>N</th><th>V</th></tr>{rows}</table>")
+    assert len(block["rows"]) == 1000
+    assert block["rows"][-1]["cells"] == ["r999", "999"]

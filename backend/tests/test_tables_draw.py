@@ -1,0 +1,155 @@
+"""A table block draws ruled, honest and whole at both measures (bars 3-5, addendum §2-3)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.curated.flow.block_layout import height_of
+from app.curated.flow.book import cuts_for
+from app.curated.flow.pieces import body_items
+from app.curated.flow.table_part import table_items
+from app.curated.styles import load_style
+from app.plugins.blocks import html_to_blocks
+from tests.curated_fixture import load_facts
+
+STYLE = load_style()
+CUTS = cuts_for(STYLE)
+FACTS = next(iter(load_facts().values()))
+FIXTURES = Path(__file__).parent / "fixtures" / "tables"
+
+
+def _block(html: str | None = None):
+    from app.curated.facts.body import cleaned
+
+    table = html_to_blocks(html or (FIXTURES / "latent-table.html").read_text())
+    body = cleaned(table)
+    return next(b for b in body.blocks if b.kind == "table")
+
+
+def _parts(style, block, measure: int):
+    items = table_items(style, block, 0, FACTS, CUTS, measure)
+    return items, [p for item in items for p in item.parts]
+
+
+def _texts(parts) -> list[str]:
+    return [line.text for p in parts for line in p.lines]
+
+
+def test_latent_table_draws_ruled_at_desktop_and_phone() -> None:
+    block = _block()
+    for measure in (646, 330):
+        items, parts = _parts(STYLE, block, measure)
+        assert items and all(i.block_kind == "table" for i in items)
+        texts = _texts(parts)
+        assert "MAIN SET" in texts  # band row, full width, caps by row
+        assert any("GEMINI" in t for t in texts)  # header caps (lines break)
+        assert any("6.1%" in t for t in texts)
+        rules = [p for p in parts if p.type == "rule"]
+        assert rules and {p.height_px for p in rules} <= {
+            STYLE.table_rules.header_rule_px,
+            STYLE.table_rules.hairline_px,
+        }
+        # 0 cells past the column, at both measures.
+        assert all(p.x_px + p.w_px <= measure for p in parts if p.type == "text")
+        assert all(line.width_px <= p.w_px + 1 for p in parts for line in p.lines)
+        # Band spans the measure.
+        band = next(p for p in parts if p.lines and p.lines[0].text == "MAIN SET")
+        assert band.x_px == 0 and band.w_px == measure
+
+
+def test_numeric_columns_right_align_to_their_edges() -> None:
+    _items, parts = _parts(STYLE, _block(), 646)
+    numeric = [p for p in parts if p.lines and p.lines[0].text == "6.1%"]
+    assert numeric and numeric[0].align == "right"
+    # Right-aligned figures in a column share a right edge.
+    col = [p for p in parts if p.lines and p.align == "right" and p.x_px == numeric[0].x_px]
+    assert len({p.x_px + p.w_px for p in col}) == 1 and len(col) > 3
+
+
+def test_height_estimate_is_the_drawn_height() -> None:
+    block = _block()
+    for measure in (646, 330):
+        items, _parts_list = _parts(STYLE, block, measure)
+        estimated = sum(i.height_px for i in items)
+        drawn = sum(height_of(item.parts) for item in items)
+        assert estimated == drawn
+        assert abs(estimated - drawn) / drawn <= 0.10
+        # No overlaps within a chunk: parts end where the next reasoning begins
+        # is not required across columns, but every part sits inside the chunk.
+        assert all(p.y_px + p.height_px <= i.height_px for i in items for p in i.parts)
+
+
+def test_wide_strategy_knob_flips_stack_vs_fit() -> None:
+    # 25 columns cannot step down into 330px: the default stacks, labels repeated.
+    cells25 = "".join(f"<td>col{i} value{i}</td>" for i in range(25))
+    block25 = _block(f"<table><tr>{cells25}</tr><tr>{cells25}</tr></table>")
+    _i1, default_parts = _parts(STYLE, block25, 330)
+    assert any(": col" in line.text for p in default_parts for line in p.lines)
+    assert all(p.x_px + p.w_px <= 330 for p in default_parts if p.type == "text")
+    # The same measure, the strategy flipped by data alone: fit keeps columns
+    # side by side (narrow), stack repeats the label column per row.
+    cells = "".join(f"<td>col{i} value{i}</td>" for i in range(10))
+    block = _block(f"<table><tr>{cells}</tr><tr>{cells}</tr></table>")
+    fit_style = STYLE.model_copy(
+        update={"table_rules": STYLE.table_rules.model_copy(update={"wide_strategy": "fit"})}
+    )
+    stack_style = STYLE.model_copy(
+        update={"table_rules": STYLE.table_rules.model_copy(update={"wide_strategy": "stack"})}
+    )
+    _i2, fit_parts = _parts(fit_style, block, 330)
+    _i3, stack_parts = _parts(stack_style, block, 330)
+    assert len({p.x_px for p in fit_parts if p.type == "text"}) > 3
+    assert not any(": col" in line.text for p in fit_parts for line in p.lines)
+    assert any(": col" in line.text for p in stack_parts for line in p.lines)
+    assert all(p.x_px + p.w_px <= 330 for p in fit_parts if p.type == "text")
+
+
+def test_knobs_change_the_drawing() -> None:
+    block = _block()
+    heavy = STYLE.model_copy(
+        update={
+            "table_rules": STYLE.table_rules.model_copy(
+                update={"header_rule_px": 5, "numeric_right": False, "zebra": True}
+            )
+        }
+    )
+    _items, parts = _parts(heavy, block, 646)
+    assert any(p.type == "rule" and p.height_px == 5 for p in parts)
+    assert not [p for p in parts if p.align == "right"]
+    assert any(p.tone == "soft" for p in parts if p.type == "text")
+
+
+def test_one_row_one_col_empty_and_capped_tables() -> None:
+    one_row = _block("<table><tr><th>Only</th></tr><tr><td>a</td></tr></table>")
+    assert _parts(STYLE, one_row, 330)[0]
+    # Header-only is a stated refusal: facts drop it (a table needs rows),
+    # named in the census, never drawn as prose.
+    rows = "".join(f"<tr><td>r{i}</td><td>{i}</td></tr>" for i in range(1000))
+    big = _block(f"<table><tr><th>N</th><th>V</th></tr>{rows}</table>")
+    items, parts = _parts(STYLE, big, 646)
+    findings = [p.finding for p in parts if p.finding is not None]
+    assert findings and findings[0].code == "table.rows_capped"
+    assert findings[0].params["shown"] == STYLE.table_rules.max_rows
+    assert findings[0].params["total"] == 1000
+    # Header repeats on later chunks of a long table.
+    assert len(items) > 1
+    assert sum(1 for p in parts if p.lines and p.lines[0].text == "N") == len(items)
+
+
+def test_empty_table_is_refused_by_the_contract() -> None:
+    # The parser drops a wordless table before it exists; the contract refuses
+    # an empty one, so the draw never sees it. Stated, not silent.
+    import pytest
+    from pydantic import ValidationError
+
+    from app.curated.contracts.facts import BodyBlock
+
+    with pytest.raises(ValidationError):
+        BodyBlock(kind="table", header=(), rows=())
+
+
+def test_body_items_pours_the_table() -> None:
+    block = _block()
+    facts = FACTS.model_copy(update={"body": (block,)})
+    items = body_items(STYLE, facts, CUTS, 646)
+    assert any(i.block_kind == "table" for i in items)
