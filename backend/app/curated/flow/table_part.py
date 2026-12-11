@@ -354,11 +354,11 @@ def table_items(
         widths = _fit_widths(style, block, cuts[cell_cut], size, tracking, measure_px)
     if widths is None:
         ladder: list[float] = []
-        step = size
-        while step > rules.min_size_px:
-            ladder.append(step - 1.0)
-            step -= 1.0
-        ladder.append(float(rules.min_size_px))
+        step = float(size)
+        floor_size = float(rules.min_size_px)
+        while step > floor_size:
+            step = max(floor_size, step - 1.0)
+            ladder.append(step)
         for trial in ladder:
             widths = _widths(style, block, cuts[cell_cut], trial, tracking, measure_px)
             if widths is not None:

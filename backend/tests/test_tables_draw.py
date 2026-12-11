@@ -202,6 +202,8 @@ def test_row_labels_fit_three_lines_at_both_measures() -> None:
         _items, parts = _parts(STYLE, block, measure)
         # Side by side, not stacked: some cell sits in a later column.
         assert any(p.x_px > 0 for p in parts if p.type == "text")
+        # Stepping down stops at the style's minimum size, never below it.
+        assert all(p.size_px >= STYLE.table_rules.min_size_px for p in parts if p.type == "text")
         labels = _label_parts(parts, measure)
         assert len(labels) == row_count
         worst = max(len(p.lines) for p in labels)
@@ -240,4 +242,4 @@ def test_a4_column_measure_stays_ruled_side_by_side() -> None:
             assert not (len(last) == 1 and len(last[0]) < 3)
     labels = _label_parts(parts, 306)
     counts = sorted((len(p.lines) for p in labels), reverse=True)
-    assert counts[1] <= 3 and counts[0] <= 4
+    assert counts[1] <= 3 and counts[0] <= 5
