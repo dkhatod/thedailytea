@@ -223,3 +223,21 @@ def test_label_max_lines_knob_changes_the_label_column() -> None:
     width3 = _label_parts(parts3, 646)[0].w_px
     width2 = _label_parts(parts2, 646)[0].w_px
     assert width2 > width3
+
+
+def test_a4_column_measure_stays_ruled_side_by_side() -> None:
+    # The a4 page sets this table in a 306px column (evidence still, page 11):
+    # it must stay a ruled side-by-side table there, header orphan-free, with
+    # every label but the longest (the 13-word cost gloss) in at most 3 lines.
+    # At the minimum size that longest label takes the one line the measure
+    # cannot spare it; stacking the whole table would be the worse bargain.
+    block = _block()
+    items, parts = _parts(STYLE, block, 306)
+    assert any(p.x_px > 0 for p in parts if p.type == "text")
+    for part in _header_parts(items):
+        if len(part.lines) > 1:
+            last = part.lines[-1].text.split()
+            assert not (len(last) == 1 and len(last[0]) < 3)
+    labels = _label_parts(parts, 306)
+    counts = sorted((len(p.lines) for p in labels), reverse=True)
+    assert counts[1] <= 3 and counts[0] <= 4

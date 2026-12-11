@@ -207,7 +207,20 @@ def _widths(
         desired.append(want)
         floor.append(low)
     if sum(floor) > room:
-        return None
+        # At the style's minimum size the label floor yields before the table
+        # stacks: the hard floors (widest words, header orphans, figures) keep
+        # their width and the first column takes what is left. Only above the
+        # minimum does an unmet label floor step the type down (see ladder).
+        if columns > 1 and size <= float(rules.min_size_px) + 1e-9:
+            floor[0] = room - (sum(floor) - floor[0])
+            if floor[0] < widest[0] - 0.5:
+                return None
+            desired[0] = floor[0]
+            soft_label = True
+        else:
+            return None
+    else:
+        soft_label = False
     if sum(desired) <= room:
         extra = room - sum(desired)
         widths = [d + extra * d / max(sum(desired), 1.0) for d in desired]
@@ -220,20 +233,21 @@ def _widths(
             widths = [f + s * room_above / sum(slack) for f, s in zip(floor, slack, strict=True)]
     if any(widths[i] < widest[i] - 0.5 for i in range(columns)):
         return None
-    out = [max(int(w), math.ceil(widest[i] - 1e-9)) for i, w in enumerate(widths)]
-    diff = room - sum(out)
-    if diff > 0:
-        slack_col = max(range(columns), key=lambda i: out[i] - widest[i])
-        out[slack_col] += diff
-    elif diff < 0:
-        for i in sorted(range(columns), key=lambda i: out[i] - floor[i], reverse=True):
-            take = min(-diff, max(0, out[i] - math.ceil(floor[i] - 1e-9)))
-            out[i] -= take
-            diff += take
-            if diff == 0:
-                break
-        if diff < 0:
+    # Whole pixels by largest remainder, never below a widest word and never
+    # below a hard floor (the softened label floor yields its fraction first).
+    word_min = [math.ceil(w - 1e-9) for w in widest]
+    hard = [
+        word_min[0] if soft_label and i == 0 else math.ceil(f - 1e-9) for i, f in enumerate(floor)
+    ]
+    out = [max(int(w), word_min[i]) for i, w in enumerate(widths)]
+    while sum(out) < room:
+        i = max(range(columns), key=lambda i: widths[i] - out[i])
+        out[i] += 1
+    while sum(out) > room:
+        i = max(range(columns), key=lambda i: out[i] - hard[i])
+        if out[i] <= hard[i]:
             return None
+        out[i] -= 1
     if any(out[i] < widest[i] - 0.5 for i in range(columns)):
         return None
     return out
