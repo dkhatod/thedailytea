@@ -54,6 +54,17 @@
   Rankers must give a reason for every item.
 - **Composer golden files.** A fixed pool, layout, seen set and clock must
   yield byte-identical editions and decision records.
+- **A law test owns a fixture; a material test owns an invariant.** A test for a rule
+  (`the fit law refuses a shape taller than its room`) states the rule with material built to
+  break it, so only the rule can make it green or red. A test that runs the real style over
+  the real pool states something the material cannot change (`no ink stands past the foot`,
+  `the job composes`) and never a reason that today's fit happens to emit. Pin the reason in
+  the fixture test, the outcome in the real one. The cost of ignoring this is on record:
+  `test_curated_compose_plans.py` demanded `fit.shape_refused` for the diptych after two fits
+  made the diptych fit, so `main` was red from 8 to 12 December on a paper that had improved.
+  That test was deleted rather than pinned to the new fit: the composition-plans tests were a
+  work in progress, and the fit law's own falsifier is the fixture test in
+  `test_curated_shape_layout.py`.
 - **Invariant tests.** No unscoped repository query returns another user's rows.
   The retention registry covers every table that references `item_versions`.
   Editions and item versions are never updated.
