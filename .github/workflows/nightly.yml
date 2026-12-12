@@ -49,8 +49,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: npm ci --no-audit --no-fund
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # chromium and webkit: `src/routes/archive/archive.e2e.ts` launches both engines
+      # itself, so the storehouse's shelf is measured in each. Chromium alone made every
+      # nightly run fail this case on "Executable doesn't exist ... /webkit/pw_run.sh".
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
       # No `--grep`: everything the config leaves in, including the files whose
       # assertions the smoke subset only samples.
       - name: Playwright, CI-eligible suite

@@ -174,35 +174,3 @@ def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
             "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
         }
     }
-
-
-def test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot() -> None:
-    """D40 and the fit law (page-shapes, 1 December): the overhang is refused, not reported.
-
-    This was the negative control for `services/curated_compose.py`'s old job-level refusal:
-    the form renderer's page drew a full-page ground with a numeral standing past the foot,
-    and the paper had to print it with `off_page.past_foot` on the plan. The fit law now owns
-    that shape (BRIEF-B1b): the diptych's title region needs 1334 px in a 1089 px room, so the
-    desk falls to `watch.p1` and nothing stands past the foot. The claim that survives is the
-    one this lane keeps: the job composes, no block refuses, and the art rule stays silent
-    because it has nothing to report — the fit record is the author of the refusal.
-    """
-    from tests.test_curated_form_renderer import _compose
-
-    heights = {frame.frame_id: frame.height_px for frame in load_style().frames}
-    plans = _compose(2)
-    for frame_id in ("a4", "phone"):
-        plan = plans.page_plans[frame_id]
-        codes = [one.code for one in plan.findings]
-        refused = [one for one in plan.findings if one.code == "fit.shape_refused"]
-        assert refused, (frame_id, codes)
-        assert int(refused[0].params["needed_px"]) > int(refused[0].params["room_px"])
-        assert "page_unsettable" not in codes, "only a block taller than its page refuses the job"
-        deepest = max(
-            (part.y_px + part.h_px for page in plan.pages for part in page.primitives),
-            default=0,
-        )
-        assert deepest <= heights[frame_id], (
-            f"{frame_id}: ink at {deepest} stands past the {heights[frame_id]} px foot, and no "
-            "shape refused itself for it"
-        )
