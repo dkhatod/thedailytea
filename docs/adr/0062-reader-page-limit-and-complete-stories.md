@@ -80,4 +80,4 @@ reached independently of a reader-selected limit, ADR-0051 still applies.
 
 - `docs/adr/0019-a-section-finishes-its-stories.md`
 - `docs/adr/0051-section-openings-and-page-limit-failures.md`
-- `harness/tasks/active/TASK-DK0183-a-page-ends-when.md`
+- `harness/tasks/active/TASK-DK0183-a-page-ends-when.md` (retired; in git history)

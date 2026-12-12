@@ -116,4 +116,4 @@ code as well as retained data.
 - `docs/adr/0088-amendment-07-source-chrome-version.md`
 - `docs/adr/0089-a-curated-edition-stores-its-page-plans.md`
 - `docs/extension-seams.md`
-- `harness/tasks/active/TASK-DK0434-plan-retirement-of-legacy.md`
+- `harness/tasks/active/TASK-DK0434-plan-retirement-of-legacy.md` (retired; in git history)

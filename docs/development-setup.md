@@ -179,12 +179,12 @@ default above.
 | Command | What it does |
 |---|---|
 | `make setup-browsers` | Explicitly install Playwright browsers for local E2E tests |
-| `make verify-docs` | Harness checks and tests for docs-only task review |
+| `make verify-docs` | Harness checks and tests for docs-only changes |
 | `make verify-fast` | Code review gate: linters, type checks, fast tests |
 | `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
 | `make check-scaffold` | Reports which Foundation pieces exist and which are missing |
 | `make docs` | Regenerates the OpenAPI schema and TypeScript client |
-| `make harness-digest` | Summarises recent engineering lessons |
+| `uv run harness/bin/harness.py --help` | Inspect change checks and private feedback commands |
 
 Run relevant regression checks during implementation and complete verification on
 the final revision before merge. CI excludes some browser tests; run those

@@ -8,8 +8,8 @@
   `79d35c6` for holds); `backend/app/composition/` is a **gated** doc trigger, so acceptance and code land together.
 - **Date:** 2026-11-11
 - **Deciders:** owner (the rule), reviewer (the counterexamples), agent (the implementation)
-- **Related:** `harness/tasks/active/TASK-DK0270-closing-furniture-is-excluded.md`,
-  `harness/tasks/active/TASK-DK0275-a-photo-credit-is.md`; ADR-0068 (proposed: dropping suspected chrome is its own
+- **Related:** `harness/tasks/active/TASK-DK0270-closing-furniture-is-excluded.md` (retired; in git history),
+  `harness/tasks/active/TASK-DK0275-a-photo-credit-is.md` (retired; in git history); ADR-0068 (proposed: dropping suspected chrome is its own
   decision); `backend/app/composition/intent/trailer.py`, `records.py`, `segments.py`
 
 ## Context

@@ -18,19 +18,10 @@ CFG: dict[str, Any] = {}
 
 _FALLBACK_CFG: dict[str, Any] = {
     "paths": {
-        "rules": "harness/memory/rules",
-        "inbox": "harness-local/inbox",
-        "stats": "harness-local/stats",
-        "tasks": "harness/tasks",
-        "digests": "harness/digests",
         "corpus": "harness/corpus",
-        "promoted": "harness/memory/promoted.json",
     },
     "seam_warn": {"enabled": False, "warn_paths": []},
     "domain_paths": {},
-    "verify": {"fast": "make verify-fast", "gate_statuses": ["READY_FOR_REVIEW"]},
-    "digest": {"window_days": 7},
-    "recall_window_days": 30,
 }
 
 
@@ -45,13 +36,8 @@ def configure(root: Path) -> None:
     CFG = load_toml(ROOT)
 
 
-def path(rel: str) -> Path:
-    """A path relative to this checkout."""
-    return ROOT / rel
-
-
 def paths(kind: str) -> Path:
-    """A configured directory (rules, inbox, stats, tasks, digests, corpus)."""
+    """A configured directory relative to this checkout."""
     return ROOT / CFG["paths"][kind]
 
 
@@ -81,19 +67,3 @@ def load_toml(root: Path) -> dict[str, Any]:
         else:
             merged[k] = v
     return merged
-
-
-def domain_error(domain: str | None) -> str | None:
-    """The message for a domain outside [domains].values, or None when it is listed."""
-    values = CFG.get("domains", {}).get("values", [])
-    if domain and values and domain not in values:
-        return (
-            f"error: domain '{domain}' is not in harness.toml [domains].values:\n"
-            f"  {', '.join(values)}"
-        )
-    return None
-
-
-def recall_window_days() -> int:
-    """How long a capture stays a recall candidate."""
-    return int(CFG.get("recall_window_days", 30))

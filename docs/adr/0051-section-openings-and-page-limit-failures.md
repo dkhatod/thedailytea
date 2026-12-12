@@ -90,4 +90,4 @@ capacity. Verify and revisit it separately with resource measurements.
 - `docs/composer-design.md` sections 5, 8 and 9
 - `docs/auth-and-api.md` section 3
 - `docs/layout-and-rendering.md`
-- `harness/tasks/active/TASK-DK0163-implement-section-opening-pagination.md`
+- `harness/tasks/active/TASK-DK0163-implement-section-opening-pagination.md` (retired; in git history)

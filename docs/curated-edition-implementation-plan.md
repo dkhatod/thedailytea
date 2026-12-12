@@ -20,7 +20,7 @@ sections are plain. It is done when all of these hold:
 | Anime | The diptych prints at PRINT on paper and on the phone; a poster takes the full width when no native title exists, and prints at its largest sharp rendition. | ADR-0114 (later forms), ADR-0116 am.01 |
 | YouTube | The desk prints on the Watching plane: a feature presentation and a wall of screens sized by running time, negotiated against each picture's crop envelope; no screen below the legibility floor; no lettering cut. | design §13, ADR-0121 |
 | Colophon | The paper's making-of: its inks, its numbers and its decisions in charts a general reader understands, each under a one-sentence headline. | ADR-0119 |
-| Engine | Every form, style and contract change lands with a knob test and a second-consumer test; every taste number is style data; every choice states its reason and knob. | ADR-0121, `harness-local` land gate |
+| Engine | Every form, style and contract change lands with a knob test and a second-consumer test; every taste number is style data; every choice states its reason and knob. | ADR-0121, `AGENTS.md` |
 | Pictures | A crop keeps a trusted subject or prints the picture whole; it never cuts burned-in words. | ADR-0116 |
 | Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
 | Cover | No hole at the foot. | ADR-0115 |
@@ -32,7 +32,7 @@ Before the Edition 1 run: a model bake-off on the paper's own pictures (it impro
 art, key art, episode stills), a model bake-off on the paper's own pictures, the Anime form family
 (ADR-0114), the shot list and the upscaler for every desk (ADR-0116), YouTube's lead frame as
 material, the News loupe, pair, strip and duotone, reading the words in a picture, then the timeline,
-the photo essay, the thread, the mosaic and the collage cover. The work is tracked as harness tasks.
+the photo essay, the thread, the mosaic and the collage cover.
 
 ## 1. The problem, stated plainly
 

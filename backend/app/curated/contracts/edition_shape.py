@@ -43,9 +43,7 @@ class BandForm(CuratedModel):
     without_picture: bool = Field(
         default=False, description="Only when the page above the hole prints no picture."
     )
-    rows: int = Field(
-        default=0, ge=0, description="Maximum story rows the form may fit."
-    )
+    rows: int = Field(default=0, ge=0, description="Maximum story rows the form may fit.")
     rows_brief_lines: int = Field(
         default=1,
         ge=1,

@@ -7,6 +7,12 @@
 > Source of truth for: why each choice was made. One entry per decision,
 > cross-referencing the long-form records in `docs/adr/`.
 
+Record only choices that future contributors need to understand. Link to the
+current contract or ADR instead of duplicating it. A **Provisional** choice
+is a reversible working assumption, not approval: state the evidence and
+what would change it. When resolved, update the contract and mark the choice
+confirmed or superseded. Do not record conversations, assignments or progress.
+
 | # | Decision | Reason |
 |---|---|---|
 | 1 | Multi-user from day one (`user → profile → edition`) | Cheap now, painful to retrofit; keeps "any user can use it" honest |

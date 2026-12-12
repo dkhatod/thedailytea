@@ -64,8 +64,6 @@ def cmd_scrub(a) -> int:
             for label, rx in SCRUB_PATTERNS:
                 m = rx.search(line)
                 if m:
-                    if label == "home path" and rel.startswith("harness/tasks/"):
-                        continue  # a task record names the worktree it ran in: that is its fact
                     if label == "email" and PLACEHOLDER_EMAIL.search(line):
                         continue  # placeholder domain
                     if label == "email" and "://" in line:

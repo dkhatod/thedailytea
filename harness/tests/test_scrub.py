@@ -59,9 +59,9 @@ def git_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (repo / "docs" / "clean.md").write_text(CLEAN_FILE)
     for args in (["add", "."], ["commit", "-m", "base"]):
         subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=GIT_ENV)
-    # ROOT comes from the harness's own location: prove it is this repo, which has
-    # no task files, and not the checkout the copy came from.
-    assert _run(repo, "task", "list").stdout == ""
+    # ROOT comes from the harness's own location: prove it is this repo, and
+    # not the checkout the copy came from, by scanning clean here.
+    assert _run(repo, "scrub").returncode == 0
     return repo
 
 
@@ -174,6 +174,31 @@ def test_postman_home_path_fails(git_repo: Path) -> None:
     finally:
         subprocess.run(
             ["git", "rm", "-q", "-f", "docs/postman-home.md"],
+            cwd=git_repo,
+            check=False,
+            capture_output=True,
+        )
+        note.unlink(missing_ok=True)
+
+
+def test_home_path_under_harness_tasks_fails(git_repo: Path) -> None:
+    """No task-record exemption: a home path under harness/tasks/ still fails."""
+    note = git_repo / "harness" / "tasks" / "active" / "task-home.md"
+    try:
+        note.parent.mkdir(parents=True)
+        note.write_text(f"Checkout: {REAL_HOME_PATH}\n")
+        subprocess.run(
+            ["git", "add", "harness/tasks/active/task-home.md"],
+            cwd=git_repo,
+            check=True,
+            capture_output=True,
+        )
+        r = _run(git_repo, "scrub")
+        assert r.returncode == 1
+        assert "home path" in r.stdout, r.stdout
+    finally:
+        subprocess.run(
+            ["git", "rm", "-q", "-f", "harness/tasks/active/task-home.md"],
             cwd=git_repo,
             check=False,
             capture_output=True,
