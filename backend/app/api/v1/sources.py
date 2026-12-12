@@ -134,9 +134,9 @@ async def _followed(
 ) -> AddSourceResponse:
     """Commit a follow, check it with a first fetch when asked, and answer.
 
-    A source that is already followed is left alone. One that was just added
-    must read once: if the first fetch fails it is removed and the request is
-    refused, so a link nothing can read is never kept (`verify_new_source`).
+    Only a new or restored account source needs a first fetch. Linking an
+    active source to another paper must not repeat this check: failure can
+    archive the source for every paper (`verify_new_source`).
 
     `allow_empty` is for a configured plugin source: its first fetch may
     legitimately hold nothing (an events listing on a quiet day), so "no items"
@@ -147,7 +147,7 @@ async def _followed(
     """
     await session.commit()
     checked = False
-    if verify and not result.already_following:
+    if verify and result.needs_first_fetch:
         checked = await verify_new_source(
             session,
             user_id=user.id,

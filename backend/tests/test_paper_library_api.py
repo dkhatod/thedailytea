@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -546,6 +547,45 @@ async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
     assert (await client.delete(f"/v1/profiles/{second}/sources/{source_id}")).status_code == 204
     assert await _link(session, user_id, first, source_id) is None
     assert await _link(session, user_id, second, source_id) is None
+
+
+async def test_existing_feed_is_a_new_follow_only_once_per_paper(
+    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = await _reader(client, session)
+    first = await _paper(session, user_id)
+    second = await _paper(session, user_id)
+    await session.commit()
+
+    feed = {"url": "https://example.org/shared.xml", "verify": True}
+
+    async def follow(paper: uuid.UUID) -> httpx.Response:
+        return await client.post(
+            "/v1/sources/feed",
+            json={**feed, "profile_id": str(paper)},
+        )
+
+    # A failed first-fetch check can archive the source for every paper.
+    check = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.api.v1.sources.verify_new_source", check)
+    original = await follow(first)
+    assert original.status_code == 201, original.text
+    assert original.json()["checked"] is True
+    source_id = uuid.UUID(original.json()["source_id"])
+    original_link = await _link(session, user_id, first, source_id)
+    assert original_link is not None
+    added = await follow(second)
+    assert added.status_code == 201, added.text
+    assert added.json()["checked"] is False
+    assert added.json()["created"] is False
+    assert added.json()["already_following"] is False
+    assert added.json()["source_id"] == str(source_id)
+    assert await _link(session, user_id, second, source_id) is not None
+    repeated = await follow(second)
+    assert repeated.json()["already_following"] is True
+    assert repeated.json()["alias"] == added.json()["alias"]
+    assert await _link(session, user_id, first, source_id) == original_link
+    check.assert_awaited_once()
 
 
 async def test_sections_report_sources_printed_in_this_papers_latest_edition(

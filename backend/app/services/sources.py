@@ -170,8 +170,8 @@ class FollowResult:
     # None for a configured plugin source: its address is not a feed.
     feed_url: str | None
     created: bool
-    # True only when the paper already followed it and nothing changed.
-    already_following: bool = False
+    already_following: bool
+    needs_first_fetch: bool
 
 
 async def add_substack(
@@ -319,7 +319,9 @@ async def _follow(
         config_hash=digest,
         tags=tags,
     )
-    linked_alias = await sources.link(profile_id=profile_id, source_id=source_id, alias=alias)
+    linked_alias, link_added = await sources.link(
+        profile_id=profile_id, source_id=source_id, alias=alias
+    )
     return FollowResult(
         source_id=source_id,
         profile_id=profile_id,
@@ -327,7 +329,8 @@ async def _follow(
         name=name,
         feed_url=feed_url,
         created=created,
-        already_following=not created and not was_removed,
+        already_following=not link_added and not was_removed,
+        needs_first_fetch=created or was_removed,
     )
 
 

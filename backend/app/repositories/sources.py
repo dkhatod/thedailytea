@@ -191,8 +191,10 @@ class SourceRepository(BaseRepository):
             schema if isinstance(schema, dict) else None,
         )
 
-    async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID, alias: str) -> str:
-        """Link a source to a paper and return its alias in that paper.
+    async def link(
+        self, *, profile_id: uuid.UUID, source_id: uuid.UUID, alias: str
+    ) -> tuple[str, bool]:
+        """Return the alias and whether this call added the paper link.
 
         Already linked: the existing alias is kept. A taken alias gets a
         numeric suffix (`name-2`, `name-3`, ...). The composite foreign keys
@@ -208,7 +210,7 @@ class SourceRepository(BaseRepository):
         taken: set[str] = set()
         for record in existing.mappings():
             if record["source_id"] == source_id:
-                return record["alias"]
+                return record["alias"], False
             taken.add(record["alias"])
 
         chosen = alias
@@ -230,7 +232,7 @@ class SourceRepository(BaseRepository):
                 "user_id": self.user_id,
             },
         )
-        return chosen
+        return chosen, True
 
     async def tag_context(self) -> list[dict[str, object]]:
         """Every live link of this user, with the source's tags and plugin.
