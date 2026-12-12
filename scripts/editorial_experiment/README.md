@@ -1,7 +1,7 @@
 # Experimental art-directed edition
 
 A workbench-only, browser-measured composer and reader. It is independent of
-the production page contract; see `docs/experimental-art-directed-edition-design.md`.
+the [production page contract](../../docs/composition-engine.md).
 The interruption, visual voice, and treatment choices are authored experiments,
 not automatic editorial inference.
 
@@ -37,8 +37,7 @@ but images in source metadata are not generally rendered by this study. The
 reader has not demonstrated automatic image understanding, general-purpose
 pagination, accessibility certification, private input support, or production
 fidelity. On narrow screens, pages require horizontal panning. It is a visual
-and measurement experiment, not a responsive production reader. See
-`docs/complete-edition-experiment-design.md`.
+and measurement experiment, not a responsive production reader.
 
 ## Three multi-story edition studies
 

@@ -79,6 +79,19 @@ A **developing preview** is provisional. A **rehearsal** asks how the same mater
 - **Notebook:** the reader’s own synthesis. One note may draw on several papers without changing any subscription.
 - **Personal portrait:** the reader chooses what represents them across papers. A practical subscription need not appear. Preview what will actually leave the private collection before sharing or printing.
 
+## When a choice changes
+
+Test the design with a second paper and a later date. A setting that looks harmless on an empty account can have a surprising reach.
+
+| Reader action | Check immediately | Check after the next edition |
+|---|---|---|
+| Correct a mistaken creator match | Show the affected channels. Do not silently add or remove a follow. | Yesterday’s printed credit still appears as printed. A corrected attribution can be shown separately. |
+| Move a critic from *Watching* to *People* | Say whether this moves a filing reference or changes an editorial instruction. | The other paper keeps its choices. If a story prints elsewhere, show why. |
+| Stop following a journal | Distinguish leaving this paper from disabling a shared input. | A saved passage still opens its pinned version. A gap in Atlas history remains a gap. |
+| Change a delivery time | Show which paper changes and when the choice takes effect. Distinguish changing the account timezone. | The next schedule reflects the change; the dates on published issues stand. |
+
+These are design checks, not a claim that every action ships. The hard case is a reversal: undoing a choice should not erase later work or imply that the earlier choice never happened.
+
 ## Implementation boundaries
 
 These are translation notes, not aliases. Check the linked consumer before making a runtime claim.

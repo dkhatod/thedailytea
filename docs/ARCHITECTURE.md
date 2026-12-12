@@ -23,29 +23,18 @@ bug; report it.
 
 ## 1. Purpose and principles
 
-Daily Paper aggregates the sources a person cares about — from Substacks to
-which packages are arriving today — into a finite, distraction-free,
-newspaper-style **edition** composed on a schedule the user sets. It is meant to
-replace the compulsion to check a phone for fear of missing something. It is
-configurable enough that any user can use it and the developers use it
-themselves.
+The Daily Tea publishes a finite newspaper from material the reader chooses. A reader can recognize a writer across interests without giving every newspaper the same subscriptions. See [product direction](product-direction.md) for intent and [implementation boundaries](product-architecture.md#implementation-boundaries) for what the system can represent today.
 
 Principles, in priority order when they conflict:
 
 1. **Finite.** An edition has an end and says so. No infinite scroll, no
    live-updating widgets. It is a newspaper, not a dashboard.
-2. **Transparent.** Every item can answer "why am I here?" and every omission
-   "why was I left out?" The answer is stored data, not a guess made at display
-   time.
+2. **Transparent.** Keep reasons for editorial choices. Distinguish an exclusion with a recorded reason from material the system never saw. Do not invent a reason to fill a gap.
 3. **Composed, not streamed.** An edition is laid out as fixed pages before it
    is read. Page assignment, continuation, and pointer targets are decided by
    the composer and frozen into the edition. The reader never re-paginates, so
    an edition composed last month renders exactly as it did.
-4. **User-configured.** Sources, schedule and layout are user-owned. Layout and
-   source definitions are shareable JSON. Every decision the composer makes —
-   length, density, freshness, arrangement — is a setting with a default
-   that needs no setup, so a reader can tune the paper without configuring it
-   first.
+4. **Reader-directed.** Follow, file and set priorities per paper. Keep everyday decisions simple. An editorial or typographic choice can belong to a style without becoming a reader setting.
 5. **Fail small.** A failing source degrades its own slot. It never fails a
    run, an edition, or another user.
 6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
@@ -59,12 +48,11 @@ Principles, in priority order when they conflict:
 
 | Term | Meaning |
 |---|---|
-| **Paper** | A user-owned configuration: name, schedule, layout, linked sources. Stored as a `profile`. A user can have several. |
-| **Edition** | One immutable, composed issue of a paper: a frozen layout and source snapshot, the included items, and the cut decisions. |
-| **Section** | A lettered group of pages in a layout (A, B, C…). Owns one selection rule and a fixed page count. Legacy-layout term; see the banner. |
-| **Page** | A fixed portrait geometry holding one or more modules. Lettered and numbered (A1, A2…). |
-| **Module** | A presentational block inside a page, with a `style`, a `span` on the 12-column grid, and a `cap`. |
-| **Placement** | One item's appearance in an edition: `full` (the primary appearance), `teaser` (a continuation), or `blurb` (a pointer to another page). |
+| **Paper** | One reader’s newspaper, stored as a `profile`. Its source links and section choices belong to this paper. |
+| **Edition** | A dated, immutable publication. Curated pages are frozen page plans. Legacy editions store placements. |
+| **Section** | An editorial grouping. Do not assume it mirrors a folder, a single source or a fixed number of pages. |
+| **Page** | A composed surface. The curated reader paints a `PagePlan`; it does not select the material again. |
+| **Module and placement** | Legacy layout terms. Do not infer the curated page model from them. |
 | **Source** | A user-owned instance of a plugin plus config, e.g. "RSS plugin, this URL". |
 | **Plugin** | Code that fetches and normalizes data into items. Instance-level; installed by the operator. |
 | **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
@@ -75,41 +63,17 @@ Principles, in priority order when they conflict:
 | **Kept material** | What a notebook keeps: a highlight pins one exact version; an attached source follows that item's latest version (data-model §9). |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
 | **Ranker** | Orders candidates; must return a reason for each. MVP rankers are rule-based and do no I/O. |
-| **Decision model** | A non-generative model returning structured probabilistic answers. Post-MVP. The seam is recorded in `docs/extension-seams.md`; `docs/composition.md` is previous-direction (see the banner). |
-| **`DecisionProvider`** | The reserved interface over any decision model (hosted, local, or rules fallback). No MVP implementation. |
-| **`Summarizer`** | The reserved interface over any text summarizer. No MVP implementation; MVP uses first-sentence extraction. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention and account deletion are designed, not yet jobs (data-model §8). Has no HTTP surface. The only place plugin code runs. |
 
-Reserved terms (Jev, Clef, `data_class`) are defined in `docs/composition.md`
-(previous direction; see the banner) and `docs/extension-seams.md`. `capabilities` was retired (ADR-0036): the
+`capabilities` was retired (ADR-0036): the
 browser is a fetch-layer capability, not a manifest field.
 
 ## 3. Scope
 
-**MVP**
-- Sign up and log in; onboarding with a default paper if nothing is chosen;
-  interests chosen at sign-up.
-- Choose, aggregate and modify sources through JSON or forms; typed error
-  handling in the adapters.
-- Per-paper schedule that runs aggregation and composition.
-- Printable, newspaper-like, distraction-free reading UI with three presentations
-  over the same frozen edition: **Newspaper** (two-page spreads with a compact
-  shelf), **Magazine** (a turned leaf, one spread at a time) and **Single page**
-  (a continuous vertical stack, the narrow-screen default). No column mode. See
-  `docs/reader-rebuild-design.md`.
-- Five shipping presets: The Daily, The Skim, The Weekender, The Wire, The
-  Watchlist. These names belong to the legacy layout direction; the file that
-  specified them is expired (see the banner). The current engine is specified in
-  `docs/composition-engine.md`.
-- Multiple papers per user; shareable JSON bundles.
-- Admin role for self-hosted instances.
+A reader can own multiple papers. The account supplies identity and shared preferences; the paper selects sources and a schedule. The [reader](reader-rebuild-design.md) offers different presentations of the same publication, not different editions.
 
-**Deferred, with seams reserved:** decision-model curation, user context,
-catalogues and moodboards, agent research, discount finder, friend tracker,
-sharing, community sources, expandable panels, drag-and-drop, plugin-supplied
-renderers, image caching, outbound email, public edition links, the Archive
-preset (a legacy layout preset name, not the edition shelf). See `docs/extension-seams.md`.
+For proposed capabilities see [product architecture](product-architecture.md). A [reserved seam](extension-seams.md) is not evidence that a feature ships. For example, an edition shelf, pool backfill and a personal library serve different purposes.
 
 **Non-goals for v1:** running user-submitted code, PyO3/Rust, cross-instance
 federation, free-form layout.
@@ -208,15 +172,14 @@ For reading order, [start by task](README.md#start-by-task).
 
 | File | Covers | Source of truth for |
 |---|---|---|
-| `docs/ARCHITECTURE.md` (this file) | Purpose, principles, system overview, boundaries, MVP map, open items | The shape of the system |
+| `docs/ARCHITECTURE.md` (this file) | Purpose, principles, system overview, boundaries, open items | The shape of the system |
 | `docs/plugins.md` | Manifest, SDK, fetch layer, trust model, failure handling | How to write and run a plugin |
 | `docs/data-model.md` | Tables, relationships, invariants, retention policy (designed, not yet a job — §8 there) | The schema and its rules |
 | `docs/composition-engine.md` | The curated engine as built: stages, writer contract, style-as-data, `PagePlan`, reader | How editions are built now |
 | `docs/composition.md` | **Previous direction.** Legacy composer pipeline, rankers, pagination, reason codes | Historical only |
-| `docs/layout-and-rendering.md` | **Previous direction, expired.** Legacy layout schema, sections/pages/modules, presets, renderers | Historical only |
 | `docs/auth-and-api.md` | Auth flow, roles, API conventions, endpoints | How the API behaves |
 | `docs/onboarding.md` | Guided onboarding, catalog, first-edition flow | How a user gets started |
-| `docs/extension-seams.md` | Every reserved seam and its future consumer | What is reserved and why |
+| `docs/extension-seams.md` | Active seams and historical reservations | What is reserved and why |
 | `docs/testing-and-deployment.md` | CI gates, test strategy, deployment, observability | How to verify and ship |
 | `docs/decisions.md` | The decision log as standalone entries | Why a choice was made |
 | `docs/adr/` | Architecture decision records for gated and spec changes | Long-form decisions |
@@ -227,71 +190,11 @@ of truth and the other links to it.
 
 ## 7. MVP map and delivery shape
 
-Historical delivery shape. Rows that name `docs/composition.md` or
-`docs/layout-and-rendering.md` locate the previous-direction design; they are
-not pointers to current guidance.
-
-| MVP item | Designed in |
-|---|---|
-| Onboard users; default paper if nothing chosen | `docs/onboarding.md` |
-| Sign up and log in | `docs/auth-and-api.md` |
-| Choose interests at sign-up | `docs/onboarding.md` |
-| Choose, aggregate and modify sources | `docs/plugins.md` |
-| Error handling built in (adapters) | `docs/plugins.md`, `docs/composition.md` |
-| Set a schedule to run aggregation | `docs/data-model.md`, `docs/composition.md` |
-| Printable layout | `docs/layout-and-rendering.md` |
-| Newspaper-like, simple UI | `docs/layout-and-rendering.md` |
-| Access prior newspapers | `docs/data-model.md`, `docs/layout-and-rendering.md` |
-
-The MVP is large. The implementation plan splits into five sub-projects, each
-with its own plan and cycle:
-1. **Foundation:** repo, tooling, CI, database, migrations, auth, roles, config.
-2. **Ingestion and plugins:** plugin host, fetch layer, first-party plugins,
-   scheduler.
-3. **Composition:** composer, rankers, reasons, pagination, pointer resolution,
-   editions, retention.
-4. **Layout and rendering:** layout schema, presets, renderers, edition UI,
-   print, history. (No column mode; §3 rules it out.)
-5. **Onboarding and admin:** guided onboarding, catalog, admin screens, import
-   and export.
-
-If scope must shrink, the cheapest cuts are the section-form editor, the invite
-flow, and the audit log. Nothing else depends on them.
-
-**Cross-sub-project coupling to watch:** sub-projects 3 and 4 are joined at the
-layout schema and the pagination algorithm. Neither can be called done without
-the other, because the composer's output *is* the renderer's input. Plan them
-adjacently.
+The original MVP checklist described the retired layout engine. For the current split, start with the [task map](README.md#start-by-task). Follow [paper ownership](product-architecture.md#ownership) from the reader’s choice to the [data model](data-model.md), then verify the route, worker or renderer that consumes it.
 
 ## 8. Open items and assumptions
 
-**Open items**
-- The empty final bullet of the MVP list.
-- Clef's runtime and file format, to verify against primary sources before
-  designing the models section. Only one secondary source has been reviewed.
-- How plugins supply their own display code (the MVP uses first-party renderers
-  and the generic fallback).
-- Image caching (a known limitation in the MVP, a prerequisite for catalogues).
-- Default catalog contents, to be chosen and verified at planning time.
-- Database driver (async or sync, psycopg or asyncpg) and its pooler settings,
-  decided at plan time.
-- Outbound email (`Mailer` interface) and self-service password reset.
-- The five shipping presets are drafts. Their contents should be validated
-  against real source mixes before release; the specifying file is expired
-  (see the banner), so treat the preset contents as unvalidated history.
-- The page-mode → column-mode breakpoint (proposed ~760px) was a guess until
-  the reader existed; §3 now rules out a column mode, so this item is closed.
-
-**Assumptions to revisit**
-- Trusted, in-process plugins are acceptable for v1; sandboxing is a future path.
-- The 12-column span model, scoped to a page, is the right level of control.
-  (Superseded the viewport-scoped reading; see decisions #20.)
-- Polling, not streaming, is sufficient for "compose now".
-- Cut records are retained 30 days; older editions therefore lose their "Left
-  out" list while included items and reasons remain. Superseded as a stated
-  figure by data-model §8 (180-day designed policy, not yet enforced by any
-  job); neither number describes running behaviour today.
-- Sharing is intra-instance only, now and for the foreseeable future.
-- Pagination measurement uses `length_hint` from item metadata. This is
-  approximate; exact measurement is deferred until content layout proves it
-  insufficient.
+- The composer and reader share a page contract. Check a change at both ends, including an older published edition.
+- In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
+- Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants).
+- Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.

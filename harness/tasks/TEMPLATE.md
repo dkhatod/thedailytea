@@ -26,7 +26,9 @@ final claim can be verified against it.>
      start", not a form to guess at. Fill it before Plan and do not start work
      until every field is answered. A task without a Definition is a request, not
      a task. Routine work still gets one line per field, plus one sentence saying
-     why it is routine. -->
+     why it is routine. For product decisions see harness/README.md:
+     Checking a product decision. Distinguish the intended outcome, the current
+     consumer and any open choice. A mockup is not runtime evidence. -->
 - **Assumptions and readings:** <what you assumed, and the interpretations you
   saw; say why you chose this one>
 - **Questions asked:** <the questions you put to the owner and the answers you

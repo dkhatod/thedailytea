@@ -21,13 +21,13 @@ Read one row, not the whole directory. Start with the first link and follow the 
 
 For a specific change: **reader intent → governing contract → current consumer**. A design describes what should happen. An accepted decision constrains implementation. Source and tests establish what happens today. If they differ, describe the gap rather than silently promoting a proposal or downgrading a promise.
 
-For historical questions, start with [what a paper can prove](data-model.md#what-a-paper-can-prove). A current subscription is not a history of delivery.
+When a choice changes, [check the other paper and the older edition](product-architecture.md#when-a-choice-changes). For historical questions, start with [what a paper can prove](data-model.md#what-a-paper-can-prove). A current subscription is not a history of delivery.
 
 ## Current direction
 
 [Product direction](product-direction.md) owns the reader experience. [Product architecture](product-architecture.md) owns concepts and scope, not SQL or shipped capabilities.
 
-For **printed editions**, see the [curated design](curated-edition-design.md) (§13 records decisions and proposals), [page kit](curated-edition-page-kit.md) and [implementation plan](curated-edition-implementation-plan.md) (milestones, not a status report). Check the [edited-paper rules](adr/0088-amendment-10-the-edited-paper.md) against [amendment 12](adr/0088-amendment-12-what-the-paper-printed.md) before changing extent accounting.
+For **printed editions**, see the [curated design](curated-edition-design.md) (§13 records decisions and proposals), [page kit](curated-edition-page-kit.md) and [Edition 1 milestone](curated-edition-implementation-plan.md) (§0 only; §§1–10 record the November plan). Check the [edited-paper rules](adr/0088-amendment-10-the-edited-paper.md) against [amendment 12](adr/0088-amendment-12-what-the-paper-printed.md) before changing extent accounting.
 
 ## The drawing vocabulary
 
@@ -48,8 +48,8 @@ For **printed editions**, see the [curated design](curated-edition-design.md) (�
 | Personal material | [Notebook source discovery](notebook-source-discovery-design.md), [marks and notes](data-model.md), [Notebook study](reading-notebook-design.md) (rationale only) |
 | Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md) |
 | Composition | [Picture facts](picture-facts.md), [ranker interface](composition.md) (legacy page model in §§4–6), [comparison evidence](baseline-provenance.md) |
-| Prior implementations | [Home and sources](homepage-design.md) predates paper-scoped management. [Paper Settings v5](paper-settings-v5-design.md) describes that version, not the design target for new work. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
-| Investigations | [Known issues](KNOWN-ISSUES.md), [decision log](decisions-log.md), [short decisions](decisions.md) |
+| Prior implementations | [Home](homepage-design.md) separates current behavior from its earlier brief. [Paper Settings v5](paper-settings-v5-design.md) is a historical pointer. [Edition build notes](archive/edition-build-2026-11-30-to-12-02.md) are dated evidence. |
+| Investigations | [Known issues](KNOWN-ISSUES.md), [historical experiments](decisions-log.md), [earlier decisions](decisions.md) |
 
 ## Expired documents
 

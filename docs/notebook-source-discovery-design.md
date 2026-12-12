@@ -120,7 +120,7 @@ The catalog is an additive account-scoped read over the existing pool, not clien
 
 ## Feasibility findings and proposed technical direction
 
-Static review is recorded in `harness-local/scratch/notebook-catalog/terra-feasibility.md`; no runtime/scale claim follows from that review.
+This proposal has had static review only. The review does not establish runtime behavior or scale.
 
 - A new account-scoped read over owned `items` and deterministic latest `item_versions` can discover uncomposed, unattached reading. Include archived/disabled sources: an ingestion setting must not hide stored evidence. Source names are current names, not frozen edition aliases. Do not deduplicate different source identities by URL/title.
 - Select latest version before filtering/querying. Bound all joined tables by owner, not only the outer item. Reuse existing typed API/error/session-proxy conventions; never expose source configuration or secrets.

@@ -73,8 +73,8 @@ interface for it now.
 - **Layout `style` values and look names.** Both sets are closed. A block's
   `style` is a **role**: `lead`, `story`, `brief`, `rail`, `panel`. How a block
   prints is its **look**: `story`, `brief`, `line`, `row`, `tile`, `agenda`,
-  `contents`
-  (`docs/looks-and-arrangement-design.md` §5). A new role or a new look is a
+  `contents`. For the current page language see [the engine](composition-engine.md).
+  A new role or a new look is a
   core change with an ADR and a page-contract unit. Plugin-supplied renderers
   are the future path, and they are deferred.
 - **Plugin upload from the web.** Plugin code installation stays operator-only

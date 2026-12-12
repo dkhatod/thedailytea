@@ -5,7 +5,7 @@
 # Build spec: procedural stances, pages and the spacing banker
 
 > **Status:** build specification, January 2027. Companion to
-> [ADR-0071](adr/0071-a-composition-stance-proposal.md). This document is written
+> [ADR-0071](../adr/0071-a-composition-stance-proposal.md). This document is written
 > for the agent who builds the engine, not for the reader. It records the design
 > so the reasoning survives the hand-over: what we tried, what failed, why the
 > grammar is the thing, and exactly what to write.

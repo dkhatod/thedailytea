@@ -1,10 +1,5 @@
 # Archive
 
-Documents that the owner expired on 13 November 2026, when the previous
-composition direction was retired (`../curated-edition-design.md` §13).
+These records explain earlier experiments. They do not govern new work. Start with the [task map](../README.md#start-by-task) or [decision guide](../decision-guide.md).
 
-Each file states its own **Expired** banner at the top. Nothing here is
-authoritative: do not use it to design or build. It is kept as a record.
-
-The other expired documents, and every expired ADR, stay in `docs/` because a
-script, a test or `harness/harness.toml` names them by path.
+Keep a historical file here when it contains evidence that another record still cites. Use Git history for discarded plans and duplicate instructions. To recover a removed path, find its deletion with `git log --diff-filter=D -- docs/archive/` and read the parent revision.

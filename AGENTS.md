@@ -45,6 +45,7 @@ the bar is evidence: a falsifier that fails first, the real consumer proved, and
 
 ## Where a document lives
 
+- On product work, trace one reader action through [intent](docs/product-direction.md), [ownership](docs/product-architecture.md) and the current consumer. Record the gap in the task, not as a new requirement. [Review guidance](harness/README.md#checking-a-product-decision).
 - `docs/` ships to everyone. Update the topic owner; link instead of duplicating. Keep search terms and incoming anchors stable.
 - **Expired** documents and sections named in **Partly expired** notices are historical, never instructions. Verify the active contract before relying on other sections. Check ADR status and successor scope in [the decision guide](docs/decision-guide.md).
 - Keep plans, PR notes, handoffs, briefs and agent procedures in untracked `harness-local/agent-workflow/`. Publish durable facts in the product’s voice, not the notes.

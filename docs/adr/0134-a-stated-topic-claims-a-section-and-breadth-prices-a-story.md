@@ -1,5 +1,7 @@
 # ADR-0134: A stated topic claims a section, breadth prices a story, and a method earns a page
 
+> **Implementation notice (2026-12-12):** `CLAIM_CODES` in `backend/app/curated/contracts/desk_records.py` cites this proposal. That does not accept it. [ADR-0139](0139-a-followed-topic-gets-its-own-section.md) governs followed-topic sections.
+
 - **Status:** proposed (owner to accept; merge with the code)
 - **Date:** 2026-12-03
 - **Deciders:** Dhruv Khatod (owner), art director, manager
