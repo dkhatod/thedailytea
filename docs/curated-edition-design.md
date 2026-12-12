@@ -11,7 +11,7 @@ force until a new ADR replaces it.
 **Part one** covers the feel, the shape of an edition, the reader's choices, and how the
 engine selects. **Part two**, the look and the layout, is drafted in §12 (the page kit),
 §14 (desks) and §15 (the spread grammar). `docs/adr/0088-amendment-10-the-edited-paper.md`
-(proposed) states the edited-paper rules: one ledger for every number, the front and the
+(accepted 1 December 2026; §1 minutes ownership superseded by amendment 12) states the edited-paper rules: one ledger for every number, the front and the
 back, scored breaks, stories, form, covers and desk fronts. Where this file and the
 amendment disagree, the amendment wins.
 
@@ -226,7 +226,7 @@ Rules that keep it light: **(proposed)**
   full article in the reader view. **(owner)**
 - **Full.** The whole article prints. **(owner: some readers want this)** It prints in the
   back of the edition, and the front keeps a fitted preview that points to it (ADR-0088
-  amendment 10 §2, proposed; this replaces "there is no preview").
+  amendment 10 §2, accepted 1 December 2026; this replaces "there is no preview").
 - **Auto.** The engine prints the article in full when it *sits well*, and as a preview
   when it does not. **(owner)**
 
@@ -247,7 +247,7 @@ preview on screen and full text in print. **(owner)**
 
 **Where the full text prints.** A full text prints in the **back** of the edition, never
 through the front: the front is the designed paper in every mode, and each preview in it
-points to its full text by page. ADR-0088 amendment 10 §2 (proposed) states the modes. It
+points to its full text by page. ADR-0088 amendment 10 §2 (accepted 1 December 2026) states the modes. It
 also narrows **Auto**: an article prints in full inline only when it sits well and its best
 break would leave less than a third of it.
 
@@ -397,7 +397,8 @@ second.
 - **Is it correct?** Every item prints exactly once: as a feature, a pairing, a story
   member or a rundown line (page kit §1). Every feature has a reason. No printed word is
   absent from the source. Every printed number agrees with the edition's ledger, and the
-  printed reading minutes fit the sitting (ADR-0088 amendment 10 §1).
+  printed reading minutes fit the sitting (ADR-0088 amendment 10 §1; minutes ownership
+  superseded by amendment 12, `contracts.minutes.printed_words_by_item`).
 - **Does it feel curated?** The owner reads real editions made from their own sources at
   two presets, and answers: what led, was it the right thing, did you finish, and would
   you open the next one.
@@ -654,7 +655,8 @@ Four parts stay separate, each with a narrow contract: the **facts** an item car
 page order, theme); and the frozen **page plan** that the reader draws. A second style must
 ship with no change to the selector or the composer. That is the test of "modular".
 
-**The edited paper (21 November 2026, proposed).** The r10 draft composed real days with
+**The edited paper (drafted 21 November 2026; accepted 1 December 2026 — §1 minutes
+ownership superseded by amendment 12).** The r10 draft composed real days with
 sound geometry but did not read as edited. ADR-0088 amendment 10 records eight rules that
 make it so, and names the outside judge: the editor's read (mechanical truth checks over
 every corpus day, plus a rubric read by an independent reviewer and the owner).

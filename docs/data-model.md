@@ -1,8 +1,8 @@
 # Data model
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: §5 Editions, the `layout` and
-> `edition_items` block columns. See `docs/curated-edition-design.md` §13.
+> **Partly expired (13 November 2026).** Legacy layout and placement fields
+> in §5 still support existing callers. For new composition work see
+> [the curated engine](composition-engine.md). Retention in §8 is policy, not a running job.
 
 > Source of truth for: invariants, relationships in prose, retention rules.
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
@@ -10,6 +10,21 @@
 
 UUID primary keys, `timestamptz` in UTC. A paper's local date is derived from
 the owner's timezone when composed.
+
+## What a paper can prove
+
+Use this distinction when designing [Atlas](product-architecture.md#remembering-and-making). It is a limit on historical claims, not a migration proposal.
+
+| Question | Evidence to use | What it cannot establish |
+|---|---|---|
+| Does this paper follow the source now? | The reader’s source and its link to this profile (§4) | When another paper followed it, or which works qualified last month |
+| Was this version printed here? | Membership in this paper’s dated edition and the referenced version (§5) | That it was read, or that unprinted work never arrived |
+| What did the reader clip? | The highlight and its pinned version (§9) | That the reader kept it from every paper that printed it |
+| Would the work have qualified then? | Dated evidence of the paper’s coverage and the work at that time | Today’s link and an account-wide ingestion timestamp are insufficient |
+
+**Missing history is unknown, not zero.** A reader follows a critic in June. A May edition contains a guest essay by that critic. Show the May appearance. Do not draw a May follow, infer a month of missed reviews or erase the appearance when the reader unfollows in July. If a date range has only partial evidence, identify the gap rather than drawing a trend through it.
+
+A frozen source snapshot can establish what was recorded at composition. It is not a continuous subscription history or a list of everything eligible between editions. There is no general paper-level receipt history today. Before choosing storage, compare recording qualification at intake with replaying historical coverage. Try an unprinted work, a corrected version, two overlapping scopes and an unlink followed by a new follow. Define what one record means, how it checks ownership, which evidence survives deletion, and when it expires. Backfill only facts supported by dated evidence. A retention rule for a clipping does not justify retaining the entire pool.
 
 ## 1. Entity sketch
 
@@ -80,15 +95,23 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 `layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
-`composer` — which engine composes this paper: `legacy` (the layout engine) or
-`curated` (the magazine engine, ADR-0088/ADR-0089). The default stays `legacy` until
-the cut-over.
-- `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag.
-  Layouts reference *aliases*, never source IDs, which makes shared JSON
-  portable.
+`composer` — `legacy` (database default) or `curated` (ADR-0089).
+  The SQL constraint still permits `intent`; it is not a third active engine.
+- `profile_desks`: one row per paper and desk. `room`, `hidden` and `position` describe the section, not any one source. A section can contain many sources.
+- `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag,
+  `desk`, `treatment`. This row is the **per-paper link**: alias, priority,
+  mute, desk and treatment are stated on it, so the same source can be
+  featured in one paper and listed in another (ADR-0092 amendment). Layouts
+  reference *aliases*, never source IDs, which makes shared JSON portable.
+  Removing a link affects only that paper. Archiving a source (below) is a
+  different, account-wide act: it sets `sources.archived_at` and leaves link
+  rows in place, so re-following the source un-archives the row and dormant
+  links become live again. Whether that resurrection is intended per paper
+  is unresolved; do not rely on it as a per-paper removal.
 
 ## 4. Sources and the pool
 
+- `sources.stated_name` and the reader’s `display_alias` belong to the account source. Do not confuse a display name with the paper-local `profile_sources.alias` or a verified creator identity.
 - `sources`: user, plugin ID, name, `config` JSON, encrypted secrets, tags,
   enabled flag, optional `schedule_override`, `archived_at` (**soft delete**, so
   history never loses its source), `config_hash`, `allow_external_processing`
@@ -137,7 +160,7 @@ the cut-over.
   `edition_items` still gets one row per printed item, with **no placement columns**:
   `item_reads` and the article reader join it, and a row without a page is not a
   placement (ADR-0089 §5).
-- `edition_items`: placements in this edition, **one row per placement**. Schema
+- **Legacy placements only.** `edition_items` has one row per placement in this model. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
   `pull_quote`), `part`/`parts` for a split, the jump pointers
@@ -214,46 +237,47 @@ so a future ranker needs no schema change.
 - `plugins`: written by the worker at startup (ID, version, manifest, load
   status, error).
 - `jobs`: kind, payload, state, `run_at`, attempts, lock owner and time, last
-  error, **dedupe key** (so ticks never double-enqueue). Kinds:
-  `ingest_source`, `compose_profile`, `retention`, `delete_account`.
+  error, **dedupe key** (so ticks never double-enqueue). Kinds the worker
+  dispatches today: `ingest`, `compose` (`backend/app/worker.py`, `_job`).
+  `retention` and `delete_account` are designed kind names only; the worker
+  rejects any other kind as unknown, so neither job runs today (§8).
 - The **catalog** of starter sources ships as versioned files in the repo
   (`docs/onboarding.md`), with no table in the MVP.
 
 ## 8. Invariants
 
 - Editions and `item_versions` are never updated. The only deletions are
-  retention and explicit user deletion. **One documented exception:** retention
+  retention and explicit user deletion (both designed, not yet jobs — see the
+  Retention bullet below). **One documented exception:** retention
   may null a pointer it no longer holds, on the three `SET NULL` edges
   (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
   `profile_item_seen.first_edition_id`). Those are the only allowed updates to
   an otherwise frozen edition.
-- **Roles are editorial, in a closed set.** `role` is `main`, `filler` or
+- **Legacy placement roles.** `role` is `main`, `filler` or
   `pull_quote`, and the set is enforced by a `CHECK`. A role says why the piece
   is on the page, not what shape it draws: the engine picks the shape from what
   arrived (ADR-0013).
-- **Page budgets are minimums.** A section's declared page count is the floor it
+- **Legacy page budgets are minimums.** A section's declared page count is the floor it
   gets; the composer may append at most one continuation page per section per
   edition, and only when a jump needs it. Declared pages are never removed or
   reordered, so a reader's mental map survives. The last section may declare
   `pages: "dynamic"`, meaning as many pages as its content needs. This is a
   composition-time invariant, not a database one.
-- **Windows live in the frozen layout, not on the edition.** Selection windows
+- **Legacy windows live in the frozen layout.** Selection windows
   are per section and may differ, so they are read from `frozen_layout`. The
   edition row stores `local_date` and `composed_at` and nothing else about time
   coverage.
-- Every repository query takes a `user_id` scope. There are no unscoped reads,
-  and tests assert this. Every tenant-owned table carries `user_id`, and
-  **composite foreign keys** to `(parent_id, user_id)` make a cross-tenant link
-  impossible rather than merely untested: linking one user's paper to another's
-  source is a foreign-key violation. Account deletion is one scoped
-  `DELETE ... WHERE user_id = $1` per table with a "zero rows left"
-  post-condition.
+- Scope reader queries by `user_id`. Check where ownership is enforced.
+  The composite foreign keys on `profile_sources` reject a link between
+  different users. In contrast, `item_highlights.item_version_id` references
+  the version ID alone. The [highlights repository](../backend/app/repositories/highlights.py)
+  checks ownership before writing. A foreign key alone would not protect that path.
   - The three retention edges (`edition_cuts.item_version_id`,
     `edition_cuts.source_id`, `profile_item_seen.first_edition_id`) are
     composite too, using `ON DELETE SET NULL (column_list)` (PostgreSQL 15+).
     The null only touches the pointer, so `user_id` survives. There is no
     longer a single-column exception (ADR-0005 supersedes ADR-0003).
-  - **`source_state` is the one table without `user_id`.** It is worker-owned,
+  - **`source_state` inherits ownership through its source.** It is worker-owned,
     reached only through its `source_id`, and account deletion cascades to it
     from `sources`. This is deliberate, not an omission (ADR-0005).
   - `invites` is instance-level, so it is outside the scoped-delete list. Its
@@ -278,14 +302,21 @@ so a future ranker needs no schema change.
   not in the paper that day" belongs to it. **Item identity rows and
   `profile_item_seen` rows are kept**, so a feed that re-emits an old article
   cannot make it look new. Included items live as long as their edition.
+  **Designed policy — the retention job is not written.** There is no
+  retention service and no dispatched retention job kind; the setting
+  `cut_retention_days` exists with no consumer. What exists today is the
+  registry in `backend/app/core/retention.py`, which guards the foreign-key
+  edges a future pruner must respect. Every prune rule below, including the
+  policy table, states intent for that future job, not current behaviour:
+  today nothing is pruned by a job. "Saved" here also needs a definition
+  before implementation: the only built save is a highlight (ADR-0014), and
+  no code joins cut records to highlights.
   - **A version that is the latest for its item is never pruned.** The composer
     may be about to reference it, so pruning it would produce a foreign-key
     failure rather than a smaller database.
   - The **prune floor** sits above the longest permitted window plus a margin,
     for the same reason.
-  - A compose that loses the race anyway (a `23503` foreign-key violation)
-    retries once before failing, so retention and composition do not deadlock
-    against each other.
+  - A retry on a foreign-key race is a design option, not a worker guarantee.
   - **Every append-only table has a stated policy.** The registry in
     `backend/app/core/retention.py` covers the tables that pin `item_versions`.
     The retention job also owns the tables that pin nothing and would otherwise
@@ -294,7 +325,7 @@ so a future ranker needs no schema change.
     | Table | Policy |
     | --- | --- |
     | `item_versions` | prune when no edition references it; never the latest version |
-    | `edition_cuts` | prune rows older than the retention window (default 180 days); keep a row whose item the reader saved |
+    | `edition_cuts` | prune rows older than the retention window (default 180 days); keep a row whose item the reader saved ("saved" undefined in code — see above) |
     | `jobs` | prune terminal rows (`succeeded`, `dead`) older than the dedupe window |
     | `source_runs` | prune older runs; keep the most recent run per source |
     | `worker_heartbeat` | delete rows whose `last_beat_at` is older than a few intervals |
@@ -308,18 +339,14 @@ so a future ranker needs no schema change.
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
     check runs *after* the window filter, so a seen row whose item is older than
     the longest permitted window plus a margin cannot change a compose outcome.
-    Setting a `seen_retention_days` value enables the prune. The default keeps
-    every row: at self-host scale the table stays small, and losing a row can
-    make a re-emitted article appear once more. A row-count metric surfaces
-    growth before it matters.
+    No seen-row prune setting exists today. Removing a row can make a re-emitted article appear again.
 - **Derived values carry their version.** `profiles.schedule_schema` and
   `profiles.layout_schema` are generated columns; `item_versions` carries
   `content_hash_version` and, with `profile_item_seen`, `canonical_url_version`.
   A change to a normalization or hashing rule is then a backfill with a known
-  scope, not a guess. `updated_at` is maintained by a `set_updated_at()` trigger
-  on the six mutable tables, so it cannot drift when a repository forgets it.
-- Deleting an account is an explicit job that removes editions before pool rows,
-  because of the `RESTRICT` rule.
+  scope, not a guess. Check each table’s migration for a `set_updated_at()` trigger. Where it is absent, the writer must advance `updated_at` itself, as it does for highlights.
+- **Planned account deletion:** remove editions before pool rows because of
+  `RESTRICT`. The worker does not dispatch this job (§7).
 - Known limitation: media is stored as URLs, so old editions' images can break
   (see `docs/ARCHITECTURE.md`, Open items).
 
@@ -357,8 +384,10 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Scoped by `user_id` everywhere.** Another reader's mark is 404, not 403.
   Listing or creating marks also verifies ownership of the target item version;
   a foreign or missing version is 404, never a new cross-owner annotation.
-- **Retention does not prune a marked version** (`RETENTION_REGISTRY`), so a
-  reader's margin cannot silently lose its anchors.
+- **A marked version is not prunable by design** (`RETENTION_REGISTRY` lists
+  `item_highlights` among the tables pinning a version), so a reader's margin
+  cannot silently lose its anchors once the retention job exists. No such
+  job runs today (§8); the registry is the guard a future pruner must obey.
 
 ### 9.2 The notebook (schema, API and product UI built)
 
@@ -402,8 +431,13 @@ Shape (docs/schema.md §3.6):
 - **Version provenance stays explicit** (ADR-0027). A kept mark names its exact
   immutable item version. An attached source names an item, not a historical
   version, and source inspection labels its latest saved version accordingly.
-  Missing marked content is an error, never a title/URL/latest-version fallback.
-- **A note's kept rows are links, not copies.** `note_marks` and `note_sources`
+  "Latest saved version" means the newest stored version at read time; it does
+  not mean a version the reader bookmarked. Missing marked content is an
+  error, never a title/URL/latest-version fallback.
+- **A note's kept rows are links, not copies of the work.** The passage text
+  itself is copied onto the highlight row (§9.1), and deleting that highlight
+  cascades its pins away, so a kept passage survives exactly as long as its
+  highlight row. `note_marks` and `note_sources`
   use composite foreign keys to `(notes.id, notes.user_id)`, and to
   `(item_highlights.id, item_highlights.user_id)` and `(items.id, items.user_id)`
   for their targets. Linking another reader's note, mark or item is therefore a

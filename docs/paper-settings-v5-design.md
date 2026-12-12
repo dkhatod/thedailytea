@@ -1,11 +1,10 @@
 # Paper settings v5: design for the cutover
 
-> **Status:** approved by the owner on 2 December 2026 after a builder check.
-> The approved visual target is `docs/mockups/curated-edition/settings-v5.html`.
-> ADR-0126 owns the decision; this document owns the build description.
+> **Historical scope:** approved for the v5 cutover on 2 December 2026, not a visual target for new work. Start with [Collection and discovery](product-architecture.md#collection-and-discovery).
+> The original visual reference was `docs/mockups/curated-edition/settings-v5.html`.
+> [ADR-0126](adr/0126-paper-settings-is-the-v5-surface.md) records the proposal; this document describes that build.
 
-Source of truth for: what the replacement paper settings surface contains, which
-controls are wired, which are shown without a save, and what is deleted.
+The remainder records the v5 brief in its original tense. “Current” refers to the screen before that cutover. For today’s decisions see [Paper Settings](product-architecture.md#paper-settings-decisions-under-pressure).
 
 ## Intent and why
 

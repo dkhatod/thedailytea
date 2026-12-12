@@ -1,6 +1,8 @@
 # Homepage and sources separation
 
-Status: Approved by the requester on 2026-10-26. Implemented; `make verify-full` passed on the approved longer run, including both 200-test Chromium browser invocations after edition-view status was added. Focused homepage checks also pass in WebKit. Firefox remains a manual validation step.
+> **Partly expired.** Keep home focused on opening papers. The instructions below to manage an account-wide source list are historical. [ADR-0140](adr/0140-sources-belong-to-a-paper.md) places source management in a paper. When a paper is available, the [old route](../frontend/src/routes/sources/+page.server.ts) forwards to its source list and preserves the query.
+
+Original status: Approved by the requester on 2026-10-26. Implemented; `make verify-full` passed on the approved longer run, including both 200-test Chromium browser invocations after edition-view status was added. Focused homepage checks also pass in WebKit. Firefox remains a manual validation step.
 
 ## Intent and agreed scope
 

@@ -10,8 +10,7 @@
 > the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
 > page model.
 >
-> Source of truth for: composer pipeline, ranker interface, pagination, reason
-> codes, decision-model seam.
+> Use for the ranker interface and decision-model seam. For current page decisions see [engine decisions](composition-engine-decisions.md).
 
 The **composer is a deterministic function**: frozen layout, source snapshot,
 candidate pool, seen set and an injected clock in; an edition plus decision

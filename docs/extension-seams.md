@@ -4,7 +4,7 @@
 > direction and are kept only until the code changes: §1 the seam rows that reserve
 > `DecisionProvider` stages and layout feeds. See `docs/curated-edition-design.md` §13.
 
-> Source of truth for: every reserved seam and its future consumer, the
+> Source of truth for: reserved seams except the retired rows above, the
 > retention registry, the core/features split.
 
 Principle: make the right things additive, and reserve now only what is cheap

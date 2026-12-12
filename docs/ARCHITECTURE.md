@@ -1,8 +1,8 @@
 # Architecture: The Daily Tea
 
-> **Partly expired (13 November 2026).** These sections describe the previous composition
-> direction and are kept only until the code changes: §6 Doc map, the `composition.md` and
-> `layout-and-rendering.md` rows. See `docs/curated-edition-design.md` §13.
+> **Partly expired (13 November 2026).** Legacy layouts still run, but no longer guide new design.
+> See [the curated engine](composition-engine.md) for implementation and
+> [the direction decision](curated-edition-design.md) §13 for why.
 
 | | |
 |---|---|
@@ -61,24 +61,28 @@ Principles, in priority order when they conflict:
 |---|---|
 | **Paper** | A user-owned configuration: name, schedule, layout, linked sources. Stored as a `profile`. A user can have several. |
 | **Edition** | One immutable, composed issue of a paper: a frozen layout and source snapshot, the included items, and the cut decisions. |
-| **Section** | A lettered group of pages in a layout (A, B, C…). Owns one selection rule and a fixed page count. See `docs/layout-and-rendering.md`. |
+| **Section** | A lettered group of pages in a layout (A, B, C…). Owns one selection rule and a fixed page count. Legacy-layout term; see the banner. |
 | **Page** | A fixed portrait geometry holding one or more modules. Lettered and numbered (A1, A2…). |
 | **Module** | A presentational block inside a page, with a `style`, a `span` on the 12-column grid, and a `cap`. |
 | **Placement** | One item's appearance in an edition: `full` (the primary appearance), `teaser` (a continuation), or `blurb` (a pointer to another page). |
 | **Source** | A user-owned instance of a plugin plus config, e.g. "RSS plugin, this URL". |
 | **Plugin** | Code that fetches and normalizes data into items. Instance-level; installed by the operator. |
 | **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
-| **Pool** | All ingested item versions. Also the archive. Nothing is deleted at compose time. |
+| **Pool** | All ingested item versions, printed or not. Not the edition shelf, not composition backfill, and not a soft-deleted source (see the next three rows). Nothing is deleted at compose time. |
+| **Edition shelf** | Past editions of one paper, listed by the reader (the `/archive` page shows the default paper). Not the pool. |
+| **Composition backfill** | A composer fill from older pool items (`services/archive.py`). "Archive" here names no user-facing library. |
+| **Archived source** | A soft-deleted source: `sources.archived_at` is set, across all of the owner's papers. Per-paper removal is a different act (data-model §3). |
+| **Kept material** | What a notebook keeps: a highlight pins one exact version; an attached source follows that item's latest version (data-model §9). |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
 | **Ranker** | Orders candidates; must return a reason for each. MVP rankers are rule-based and do no I/O. |
-| **Decision model** | A non-generative model returning structured probabilistic answers. Post-MVP. See `docs/composition.md`. |
+| **Decision model** | A non-generative model returning structured probabilistic answers. Post-MVP. The seam is recorded in `docs/extension-seams.md`; `docs/composition.md` is previous-direction (see the banner). |
 | **`DecisionProvider`** | The reserved interface over any decision model (hosted, local, or rules fallback). No MVP implementation. |
 | **`Summarizer`** | The reserved interface over any text summarizer. No MVP implementation; MVP uses first-sentence extraction. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
-| **Worker** | The background process. Runs the scheduler, ingest jobs, compose jobs, retention, account deletion, and later inference. Has no HTTP surface. The only place plugin code runs. |
+| **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention and account deletion are designed, not yet jobs (data-model §8). Has no HTTP surface. The only place plugin code runs. |
 
 Reserved terms (Jev, Clef, `data_class`) are defined in `docs/composition.md`
-and `docs/extension-seams.md`. `capabilities` was retired (ADR-0036): the
+(previous direction; see the banner) and `docs/extension-seams.md`. `capabilities` was retired (ADR-0036): the
 browser is a fetch-layer capability, not a manifest field.
 
 ## 3. Scope
@@ -95,7 +99,9 @@ browser is a fetch-layer capability, not a manifest field.
   (a continuous vertical stack, the narrow-screen default). No column mode. See
   `docs/reader-rebuild-design.md`.
 - Five shipping presets: The Daily, The Skim, The Weekender, The Wire, The
-  Watchlist. See `docs/layout-and-rendering.md`.
+  Watchlist. These names belong to the legacy layout direction; the file that
+  specified them is expired (see the banner). The current engine is specified in
+  `docs/composition-engine.md`.
 - Multiple papers per user; shareable JSON bundles.
 - Admin role for self-hosted instances.
 
@@ -103,7 +109,7 @@ browser is a fetch-layer capability, not a manifest field.
 catalogues and moodboards, agent research, discount finder, friend tracker,
 sharing, community sources, expandable panels, drag-and-drop, plugin-supplied
 renderers, image caching, outbound email, public edition links, the Archive
-preset. See `docs/extension-seams.md`.
+preset (a legacy layout preset name, not the edition shelf). See `docs/extension-seams.md`.
 
 **Non-goals for v1:** running user-submitted code, PyO3/Rust, cross-instance
 federation, free-form layout.
@@ -133,7 +139,7 @@ flowchart TB
     Browser["Browser<br/>session cookie"]
     Web["SvelteKit (web)<br/>SSR, print, /api proxy"]
     API["FastAPI (api)<br/>auth, CRUD, enqueue"]
-    Worker["Worker<br/>scheduler, ingest, compose, retention"]
+    Worker["Worker<br/>scheduler, ingest, compose"]
     PG[("Postgres<br/>data, jobs, sessions")]
     Plugins["Plugin host<br/>first-party + PLUGINS_DIR"]
     Fetch["Shared fetch layer"]
@@ -158,9 +164,9 @@ different commands.
   directly.** FastAPI is on the internal network only.
 - **api (FastAPI).** Auth, CRUD for papers, sources and layouts, reading
   editions, config import/export. It enqueues jobs and never scrapes.
-- **worker.** Scheduler tick, ingest jobs, compose jobs, retention, account
-  deletion, and later decision-model inference. **The only place plugin code
-  runs.**
+- **worker.** Scheduler tick, ingest jobs, and compose jobs. Retention and
+  account deletion are designed policies, not yet jobs (data-model §8);
+  decision-model inference comes later. **The only place plugin code runs.**
 - **postgres.** Domain data, job queue, sessions.
 
 **Backend layering, enforced by `import-linter` in CI:**
@@ -173,9 +179,13 @@ different commands.
 - **Plugins** import only the plugin SDK. The **shared fetch layer** is their
   only route to the network. See `docs/plugins.md`.
 - The **ranker / `DecisionProvider`** interface sits beside the composer so
-  swapping rules for a model touches nothing else. See `docs/composition.md`.
-- The **layout engine** (pagination and pointer resolution) sits inside the
-  composer. It is I/O-free and deterministic. See `docs/composition.md`.
+  swapping rules for a model touches nothing else. Reserved-seam record:
+  `docs/extension-seams.md`.
+- The legacy **layout engine** (pagination and pointer resolution inside the
+  composer) is previous-direction design, kept in `docs/composition.md`. The
+  current curated engine is specified in `docs/composition-engine.md`. The
+  boundary that survives both: composition is I/O-free at decision time and
+  writes a frozen edition.
 - `core` never imports `features`; features never import each other. See
   `docs/extension-seams.md`.
 
@@ -185,25 +195,25 @@ definitions (no ORM); the contract stays the source of truth. Raw `text()` is
 reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`). One
 repository module per aggregate, split into Read and Write classes.
 
-**Data flow.** The schedule tick enqueues ingest jobs per source. Each job runs
-its plugin and appends item versions to the pool. A compose job applies each
-section's rules to the pool, then paginates the selected items onto pages and
-resolves pointer modules, and writes an immutable edition with decision
-records. **The newspaper reading UI only ever reads editions**, never the
-pool, so retention and pool changes cannot alter history. Notebook source
-inspection is separate (ADR-0027): it can recover the owned immutable version a
-kept mark names, or explicitly inspect an attachment's latest saved version.
-Neither operation recomposes a newspaper or changes a frozen edition.
+**Data flow.** Scheduled ingestion appends versions to the pool. Composition
+selects material for one paper and freezes the result with its decisions.
+The curated engine stores page plans; legacy editions retain their layout.
+Opening either edition reads the frozen publication, not a fresh selection.
+Notebook inspection is separate (ADR-0027): a mark opens its exact version;
+an attachment can open the latest saved version of the item.
 
 ## 6. Doc map
+
+For reading order, [start by task](README.md#start-by-task).
 
 | File | Covers | Source of truth for |
 |---|---|---|
 | `docs/ARCHITECTURE.md` (this file) | Purpose, principles, system overview, boundaries, MVP map, open items | The shape of the system |
 | `docs/plugins.md` | Manifest, SDK, fetch layer, trust model, failure handling | How to write and run a plugin |
-| `docs/data-model.md` | Tables, relationships, invariants, retention | The schema and its rules |
-| `docs/composition.md` | Composer pipeline, rankers, pagination, reason codes, decision-model seam | How editions are built |
-| `docs/layout-and-rendering.md` | Layout schema, sections/pages/modules, presets, renderers, print, sharing | How editions are displayed |
+| `docs/data-model.md` | Tables, relationships, invariants, retention policy (designed, not yet a job — §8 there) | The schema and its rules |
+| `docs/composition-engine.md` | The curated engine as built: stages, writer contract, style-as-data, `PagePlan`, reader | How editions are built now |
+| `docs/composition.md` | **Previous direction.** Legacy composer pipeline, rankers, pagination, reason codes | Historical only |
+| `docs/layout-and-rendering.md` | **Previous direction, expired.** Legacy layout schema, sections/pages/modules, presets, renderers | Historical only |
 | `docs/auth-and-api.md` | Auth flow, roles, API conventions, endpoints | How the API behaves |
 | `docs/onboarding.md` | Guided onboarding, catalog, first-edition flow | How a user gets started |
 | `docs/extension-seams.md` | Every reserved seam and its future consumer | What is reserved and why |
@@ -216,6 +226,10 @@ Each spoke owns its content. If a fact appears in two places, one is the source
 of truth and the other links to it.
 
 ## 7. MVP map and delivery shape
+
+Historical delivery shape. Rows that name `docs/composition.md` or
+`docs/layout-and-rendering.md` locate the previous-direction design; they are
+not pointers to current guidance.
 
 | MVP item | Designed in |
 |---|---|
@@ -237,7 +251,7 @@ with its own plan and cycle:
 3. **Composition:** composer, rankers, reasons, pagination, pointer resolution,
    editions, retention.
 4. **Layout and rendering:** layout schema, presets, renderers, edition UI,
-   print, history, column mode.
+   print, history. (No column mode; §3 rules it out.)
 5. **Onboarding and admin:** guided onboarding, catalog, admin screens, import
    and export.
 
@@ -263,9 +277,10 @@ adjacently.
   decided at plan time.
 - Outbound email (`Mailer` interface) and self-service password reset.
 - The five shipping presets are drafts. Their contents should be validated
-  against real source mixes before release; see `docs/layout-and-rendering.md`.
-- The page-mode → column-mode breakpoint (proposed ~760px) is a guess until the
-  reader exists.
+  against real source mixes before release; the specifying file is expired
+  (see the banner), so treat the preset contents as unvalidated history.
+- The page-mode → column-mode breakpoint (proposed ~760px) was a guess until
+  the reader existed; §3 now rules out a column mode, so this item is closed.
 
 **Assumptions to revisit**
 - Trusted, in-process plugins are acceptable for v1; sandboxing is a future path.
@@ -273,7 +288,9 @@ adjacently.
   (Superseded the viewport-scoped reading; see decisions #20.)
 - Polling, not streaming, is sufficient for "compose now".
 - Cut records are retained 30 days; older editions therefore lose their "Left
-  out" list while included items and reasons remain.
+  out" list while included items and reasons remain. Superseded as a stated
+  figure by data-model §8 (180-day designed policy, not yet enforced by any
+  job); neither number describes running behaviour today.
 - Sharing is intra-instance only, now and for the foreseeable future.
 - Pagination measurement uses `length_hint` from item metadata. This is
   approximate; exact measurement is deferred until content layout proves it

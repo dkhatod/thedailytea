@@ -2,13 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Source of truth for DDL. Rationale lives in `docs/data-model.md`. |
+| **Status** | Catalog snapshot. Migrations define the schema. Rationale lives in `docs/data-model.md`. |
 | **Audience** | Backend devs, reviewers, agents writing migrations. |
 | **Role** | Concrete schema, generated from the database. Section 3 is not edited by hand. |
 
-This file holds the DDL and the ER diagram. `docs/data-model.md` holds the
-invariants and the retention rules. When they disagree, `data-model.md` is the
-intent and this file is the drift.
+The diagram is a sketch. For invariants and retention see [the data model](data-model.md). For triggers, policies and migration order inspect [the migrations](../backend/migrations/versions/).
 
 **Section 3 is generated** from the live database by
 `scripts/gen_schema_doc.py` (ADR-0004). It was hand-maintained until
@@ -17,8 +15,7 @@ intent and this file is the drift.
 and `ON DELETE CASCADE`, `editions.profile_id` showed `CASCADE`, `jobs` showed a
 `done` state and a `BIGSERIAL` id). Regenerating removed that drift class. To
 change the DDL, write a migration and re-run the generator; never edit between
-the `GENERATED-DDL` markers. `--check` is what CI runs, so an unregenerated
-migration fails the build instead of drifting silently.
+the `GENERATED-DDL` markers. Run `uv run python scripts/gen_schema_doc.py --check` against a database migrated to the intended revision. Require `up to date`, not just exit code zero: an unreachable database skips the comparison. CI does not currently enforce it.
 
 ---
 
@@ -154,8 +151,7 @@ Key reading:
 ## 3. DDL
 
 **Generated from the database** by `scripts/gen_schema_doc.py` (ADR-0004).
-Do not edit this section by hand: run the script instead. `--check` is what CI
-runs, so a hand edit or an unregenerated migration fails the build.
+Do not edit this section by hand: run the script instead. Use the catalog comparison above before relying on this snapshot.
 
 The prose around the DDL is hand-written and safe to edit. Types are rendered
 for readability (`TIMESTAMPTZ`, `TEXT`); the migrations remain the executable
@@ -264,12 +260,57 @@ CREATE TABLE worker_heartbeat (
 );
 ```
 
+``` sql
+CREATE TABLE connections (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    external_account_id TEXT NOT NULL,
+    display_name TEXT DEFAULT '' NOT NULL,
+    scopes TEXT[] DEFAULT '{}' NOT NULL,
+    refresh_token_encrypted BYTEA,
+    access_token_encrypted BYTEA,
+    access_expires_at TIMESTAMPTZ,
+    status TEXT DEFAULT 'connected' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (user_id, provider, external_account_id),
+    UNIQUE (id, user_id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK ((status = ANY (ARRAY['connected'::text, 'needs_reconnect'::text])))
+);
+ALTER TABLE connections ADD CONSTRAINT connections_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE connection_states (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    state_hash TEXT NOT NULL,
+    code_verifier_encrypted BYTEA NOT NULL,
+    return_to TEXT DEFAULT '/sources' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    PRIMARY KEY (id),
+    CHECK ((provider = 'spotify'::text)),
+    CHECK (("left"(return_to, 1) = '/'::text)),
+    UNIQUE (state_hash)
+);
+ALTER TABLE connection_states ADD CONSTRAINT connection_states_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX connection_states_expires_at_idx ON connection_states USING btree (expires_at);
+```
+
 ### 3.2 Papers
 
 A *paper* (also called a profile) is one configured newspaper: a
 schedule, a layout, and a set of linked sources. `profiles` holds the
 configuration and `profile_sources` the links, which is why a source can serve
-several papers at once.
+several papers at once. `profile_desks` records section choices per paper.
 
 ``` sql
 CREATE TABLE profiles (
@@ -320,6 +361,23 @@ ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX profile_sources_source_id_idx ON profile_sources USING btree (source_id);
 CREATE INDEX profile_sources_user_id_idx ON profile_sources USING btree (user_id);
+```
+
+``` sql
+CREATE TABLE profile_desks (
+    profile_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    desk_id TEXT NOT NULL,
+    room TEXT DEFAULT 'usual' NOT NULL,
+    hidden BOOLEAN DEFAULT false NOT NULL,
+    position SMALLINT,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (profile_id, desk_id),
+    CHECK ((("position" IS NULL) OR ("position" >= 0))),
+    CHECK ((room = ANY (ARRAY['less'::text, 'usual'::text, 'more'::text])))
+);
+ALTER TABLE profile_desks ADD CONSTRAINT profile_desks_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
 ```
 
 ``` sql
@@ -479,11 +537,29 @@ CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_
 CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
 ```
 
+``` sql
+CREATE TABLE recipes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    recipe JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((name <> ''::text)),
+    CHECK ((jsonb_typeof(recipe) = 'object'::text)),
+    UNIQUE (user_id, name)
+);
+ALTER TABLE recipes ADD CONSTRAINT recipes_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX recipes_user_id_created_idx ON recipes USING btree (user_id, created_at);
+```
+
 ### 3.4 Editions
 
-An edition is a frozen snapshot: the layout it was composed with, the
-reasons every item is present, and the reasons others were left out. Nothing
-here is ever updated.
+An edition preserves the published result. Curated pages live in
+`edition_page_plans`; `edition_items` records membership. Legacy editions
+store placement on the membership rows. Cuts are subject to retention.
 
 ``` sql
 CREATE TABLE editions (
@@ -604,6 +680,25 @@ CREATE INDEX edition_cuts_source_id_idx ON edition_cuts USING btree (source_id) 
 CREATE INDEX edition_cuts_user_id_idx ON edition_cuts USING btree (user_id);
 ```
 
+``` sql
+CREATE TABLE edition_page_plans (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    schema_version SMALLINT NOT NULL,
+    page_plan JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id),
+    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
+    CHECK ((schema_version >= 1))
+);
+ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
+  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
+ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
+```
+
 ### 3.5 Instance-level
 
 Tables that belong to the instance rather than to a user. `jobs` is
@@ -652,6 +747,31 @@ CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
 ```
 
+``` sql
+CREATE TABLE instance_secrets (
+    name TEXT NOT NULL,
+    payload BYTEA NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_by UUID,
+    PRIMARY KEY (name),
+    CHECK ((length(payload) > 0))
+);
+ALTER TABLE instance_secrets ADD CONSTRAINT instance_secrets_updated_by_fkey
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL;
+```
+
+``` sql
+CREATE TABLE auth_throttle (
+    scope TEXT NOT NULL,
+    key TEXT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    attempts INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (scope, key, window_start),
+    CHECK ((attempts >= 0))
+);
+CREATE INDEX auth_throttle_window_start_idx ON auth_throttle USING btree (window_start);
+```
+
 ### 3.6 Reading and writing
 
 A mark in the margin is the reader's (ADR-0014), and a notebook note
@@ -660,6 +780,31 @@ marks and items through composite foreign keys, so a link across two readers is
 a foreign-key violation rather than a bug a test has to catch. Notebook appearance
 belongs to the account; responsive workspace geometry stays on each device
 (ADR-0026).
+
+``` sql
+CREATE TABLE item_reads (
+    user_id UUID NOT NULL,
+    edition_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    read_at TIMESTAMPTZ,
+    seen_at TIMESTAMPTZ,
+    passed_at TIMESTAMPTZ,
+    depth_bp SMALLINT DEFAULT 0 NOT NULL,
+    dismissed_at TIMESTAMPTZ,
+    PRIMARY KEY (user_id, edition_id, item_id),
+    CHECK (((read_at IS NOT NULL) OR (seen_at IS NOT NULL) OR (passed_at IS NOT NULL) OR (dismissed_at IS NOT NULL))),
+    CHECK (((depth_bp >= 0) AND (depth_bp <= 10000))),
+    CHECK (((depth_bp = 0) OR (read_at IS NOT NULL)))
+);
+ALTER TABLE item_reads ADD CONSTRAINT item_reads_edition_id_fkey
+  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
+ALTER TABLE item_reads ADD CONSTRAINT item_reads_item_id_fkey
+  FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE;
+ALTER TABLE item_reads ADD CONSTRAINT item_reads_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX item_reads_edition_idx ON item_reads USING btree (user_id, edition_id);
+CREATE INDEX item_reads_item_idx ON item_reads USING btree (user_id, item_id);
+```
 
 ``` sql
 CREATE TABLE item_highlights (
@@ -743,6 +888,21 @@ CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);
 ```
 
 ``` sql
+CREATE TABLE note_aside_marks (
+    note_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    highlight_id UUID NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (note_id, highlight_id)
+);
+ALTER TABLE note_aside_marks ADD CONSTRAINT note_aside_marks_highlight_id_user_fkey
+  FOREIGN KEY (highlight_id, user_id) REFERENCES item_highlights(id, user_id) ON DELETE CASCADE;
+ALTER TABLE note_aside_marks ADD CONSTRAINT note_aside_marks_note_id_user_fkey
+  FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
+CREATE INDEX note_aside_marks_highlight_idx ON note_aside_marks USING btree (highlight_id);
+```
+
+``` sql
 CREATE TABLE notebook_prefs (
     user_id UUID NOT NULL,
     theme TEXT DEFAULT 'light' NOT NULL,
@@ -764,122 +924,6 @@ ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
-### 3.6 Undocumented tables
-
-Present in the database but not yet described above. Move each into a section (and `scripts/gen_schema_doc.py`) once it has a purpose.
-
-``` sql
-CREATE TABLE appearance_prefs (
-    user_id UUID NOT NULL,
-    time_preference TEXT NOT NULL,
-    PRIMARY KEY (user_id),
-    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
-);
-```
-
-``` sql
-CREATE TABLE auth_throttle (
-    scope TEXT NOT NULL,
-    key TEXT NOT NULL,
-    window_start TIMESTAMPTZ NOT NULL,
-    attempts INT DEFAULT 0 NOT NULL,
-    PRIMARY KEY (scope, key, window_start),
-    CHECK ((attempts >= 0))
-);
-```
-
-``` sql
-CREATE TABLE connection_states (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    user_id UUID NOT NULL,
-    provider TEXT NOT NULL,
-    state_hash TEXT NOT NULL,
-    code_verifier_encrypted BYTEA NOT NULL,
-    return_to TEXT DEFAULT '/sources' NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used_at TIMESTAMPTZ,
-    PRIMARY KEY (id),
-    CHECK ((provider = 'spotify'::text)),
-    CHECK (("left"(return_to, 1) = '/'::text)),
-    UNIQUE (state_hash)
-);
-```
-
-``` sql
-CREATE TABLE connections (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    user_id UUID NOT NULL,
-    provider TEXT NOT NULL,
-    external_account_id TEXT NOT NULL,
-    display_name TEXT DEFAULT '' NOT NULL,
-    scopes TEXT[] DEFAULT '{}' NOT NULL,
-    refresh_token_encrypted BYTEA,
-    access_token_encrypted BYTEA,
-    access_expires_at TIMESTAMPTZ,
-    status TEXT DEFAULT 'connected' NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (id),
-    UNIQUE (user_id, provider, external_account_id),
-    UNIQUE (id, user_id),
-    CHECK ((provider = 'spotify'::text)),
-    CHECK ((status = ANY (ARRAY['connected'::text, 'needs_reconnect'::text])))
-);
-```
-
-``` sql
-CREATE TABLE edition_page_plans (
-    edition_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    frame_id TEXT NOT NULL,
-    schema_version SMALLINT NOT NULL,
-    page_plan JSONB NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (edition_id, frame_id),
-    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
-    CHECK ((schema_version >= 1))
-);
-```
-
-``` sql
-CREATE TABLE instance_secrets (
-    name TEXT NOT NULL,
-    payload BYTEA NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_by UUID,
-    PRIMARY KEY (name),
-    CHECK ((length(payload) > 0))
-);
-```
-
-``` sql
-CREATE TABLE item_reads (
-    user_id UUID NOT NULL,
-    edition_id UUID NOT NULL,
-    item_id UUID NOT NULL,
-    read_at TIMESTAMPTZ,
-    seen_at TIMESTAMPTZ,
-    passed_at TIMESTAMPTZ,
-    depth_bp SMALLINT DEFAULT 0 NOT NULL,
-    dismissed_at TIMESTAMPTZ,
-    PRIMARY KEY (user_id, edition_id, item_id),
-    CHECK (((read_at IS NOT NULL) OR (seen_at IS NOT NULL) OR (passed_at IS NOT NULL) OR (dismissed_at IS NOT NULL))),
-    CHECK (((depth_bp >= 0) AND (depth_bp <= 10000))),
-    CHECK (((depth_bp = 0) OR (read_at IS NOT NULL)))
-);
-```
-
-``` sql
-CREATE TABLE note_aside_marks (
-    note_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    highlight_id UUID NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (note_id, highlight_id)
-);
-```
-
 ``` sql
 CREATE TABLE reader_prefs (
     user_id UUID NOT NULL,
@@ -896,21 +940,19 @@ CREATE TABLE reader_prefs (
     CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
     CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
 );
+ALTER TABLE reader_prefs ADD CONSTRAINT reader_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 ``` sql
-CREATE TABLE recipes (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
+CREATE TABLE appearance_prefs (
     user_id UUID NOT NULL,
-    name TEXT NOT NULL,
-    recipe JSONB NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (id),
-    CHECK ((name <> ''::text)),
-    CHECK ((jsonb_typeof(recipe) = 'object'::text)),
-    UNIQUE (user_id, name)
+    time_preference TEXT NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
 );
+ALTER TABLE appearance_prefs ADD CONSTRAINT appearance_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 ``` sql
@@ -928,6 +970,8 @@ CREATE TABLE weather_prefs (
     CHECK (((location_version IS NOT NULL) OR (mode = 'manual'::text))),
     CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
 );
+ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 <!-- GENERATED-DDL: end -->
