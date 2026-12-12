@@ -70,7 +70,7 @@ Do not change runtime behavior, generated schema, accepted decision substance, o
 | claim | probe | result | not proved |
 |---|---|---|---|
 | Schema snapshot matches the isolated PostgreSQL 17 catalog at revision 33. | `uv run python scripts/gen_schema_doc.py --check` and name comparison against pg_tables, pg_constraint and pg_indexes | Stale before; up to date after. 36 application tables, 44 foreign keys, 50 standalone indexes. Rendering all tables as ungrouped produced identical SQL blocks. | Triggers, seed rows, baseline equivalence or CI enforcement. |
-| Inline local links resolve. | `python3 harness-local/agent-workflow/evidence/DK0598/check_links.py` | 162 links in 14 files, 0 unresolved | External links and the full docs gate. |
+| Inline local links resolve. | `python3 harness-local/agent-workflow/evidence/DK0598/check_links.py` | 166 links in 14 files, 0 unresolved | External links and the full docs gate. |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -89,7 +89,7 @@ Do not change runtime behavior, generated schema, accepted decision substance, o
 - None in the isolated checkout. The shared portability fix removes the scrub finding.
 
 ## Terminal Status
-- **Current state:** Reviewed technical contracts and local links. `seams.dead_prefixes()` fell from six to zero. Compared `domain_for_path` against dc15f646 for all 131 tracked warning paths; none changed.
+- **Current state:** Cold review traced creator identity, coverage, Atlas and timezone scope. Updated the runtime boundaries and generator limitations. Checked fallback with an ungrouped table. `seams.dead_prefixes()` fell from six to zero. Compared `domain_for_path` against dc15f646 for all 131 tracked warning paths; none changed.
 - **Next action:** Owner review of local branch. Focused checks only; no gate or full suite by request.
 - **PR:**
 - **Merge commit:**

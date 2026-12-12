@@ -13,7 +13,7 @@ The diagram is a sketch. For invariants and retention see [the data model](data-
 2026-10-09 and had drifted: the file described 18 tables while the database had
 19, and several definitions were wrong (`profile_item_seen` showed `seen_at`
 and `ON DELETE CASCADE`, `editions.profile_id` showed `CASCADE`, `jobs` showed a
-`done` state and a `BIGSERIAL` id). Regenerating removed that drift class. To
+`done` state and a `BIGSERIAL` id). The snapshot is not executable DDL: generated expressions appear as `...`, and triggers and policies require separate inspection. To
 change the DDL, write a migration and re-run the generator; never edit between
 the `GENERATED-DDL` markers. Run `uv run python scripts/gen_schema_doc.py --check` against a database migrated to the intended revision. Require `up to date`, not just exit code zero: an unreachable database skips the comparison. CI does not currently enforce it.
 

@@ -85,9 +85,11 @@ These are translation notes, not aliases. Check the linked consumer before makin
 
 | Search term | Current boundary |
 |---|---|
-| `sources`, `profile_sources` | [Repository](../backend/app/repositories/sources.py): a user-scoped source and a paper link are distinct. Source tags are shared within the account, not paper-local folders. Source creation alone cannot tell whether a link was new. Check the follow response separately. Account-wide restoration and health resets are not paper-local edits. |
+| `creator_id` | The [composition identifier](../backend/app/curated/facts/titles.py) combines a source ID with a name slug. It cannot recognize a critic across a podcast and a journal. There is no account-wide creator registry today. |
+| `sources`, `profile_sources` | [Repository](../backend/app/repositories/sources.py): a user-scoped source and a paper link are distinct. One link per paper and source holds one set of editorial choices, not several coverage rules. Source tags are shared within the account, not paper-local folders. Source creation alone cannot tell whether a link was new. Check the follow response separately. Account-wide restoration and health resets are not paper-local edits. |
 | `always_feature`, `pool.source_cap` | [Treatment](../backend/app/curated/editor/treatment.py) favors candidacy within a desk. [Curated intake](../backend/app/services/curated_compose.py) can exclude candidates before selection. Neither implements Essential. A stored reason is not proof the reader can inspect it. |
-| `ScheduleIn` | [Schedule API](../backend/app/api/v1/schedules.py) accepts weekdays and local time per paper. Read timezone and next preparation from the response; do not promise an exact arrival time. |
+| `ScheduleIn` | [Schedule API](../backend/app/api/v1/schedules.py) accepts weekdays and local time per paper. The [account timezone](../backend/app/services/account.py) applies to all papers. Read the next preparation from the response; do not promise an exact arrival time. |
+| Atlas | No general paper-level qualification history exists. [Dated evidence](data-model.md#what-a-paper-can-prove) can establish a printed appearance without establishing a follow. The retrospective is a design goal. |
 | `/archive`, `item_highlights`, `note_sources` | The [archive route](../frontend/src/routes/archive/+page.server.ts) lists editions. [Composition backfill](../backend/app/services/archive.py) uses older material. Neither is the personal library. See [marks and source attachments](data-model.md) for what is pinned. |
 
 New storage, retention, tracking or public sharing needs its own review. Follow the [decision guide](decision-guide.md) and [reserved seams](extension-seams.md) before changing contracts.

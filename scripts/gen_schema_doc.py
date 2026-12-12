@@ -296,7 +296,13 @@ def render(data: dict[str, TableMeta]) -> str:
     groups = list(GROUPS)
     remaining = sorted(set(data) - known - {"alembic_version"})
     if remaining:
-        groups.append(("3.7 Other tables", "Not yet assigned to a section.", remaining))
+        groups.append(
+            (
+                "3.7 Ungrouped tables",
+                "Review these tables and assign them to a section in GROUPS.",
+                remaining,
+            )
+        )
 
     for heading, prose, tables in groups:
         out.append(f"### {heading}")
@@ -338,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Exit 1 if the file would change, without writing it (CI mode).",
+        help="Compare without writing. Exit 1 on drift; an unreachable database skips the check.",
     )
     args = parser.parse_args(argv)
 

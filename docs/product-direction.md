@@ -14,7 +14,7 @@ A reader might follow a critic for their taste in films, then discover architect
 
 **The reader knows the creator once. Each paper follows them on its own terms.** A reader can file the same writer under *Watching / Video essays* in one paper and *People who notice things I miss* in another. Each paper has its own subscriptions, coverage, filing, priorities and Atlas. No one needs to maintain a second, account-wide folder tree.
 
-A creator’s profile brings together the channels the reader recognizes as theirs across papers. If a filmmaker starts a podcast, connecting it to their profile helps the reader find it. Neither paper starts receiving episodes until the reader chooses that coverage for that paper.
+Today the system recognizes a source, not a person across channels. The [proposed identity model](adr/0149-recognize-a-source-without-sharing-editorial-choices.md) would bring together the channels the reader recognizes as theirs across papers. If a filmmaker starts a podcast, connecting it to their profile helps the reader find it. Neither paper starts receiving episodes until the reader chooses that coverage for that paper.
 
 Distinguish a published credit, a suggested match and a connection the reader makes for themselves. Show the evidence for a suggestion. Let the reader confirm, dismiss or undo a link. Two artists can inspire the same private note without ever having worked together. Correcting a mistaken link must not rewrite a published edition.
 
