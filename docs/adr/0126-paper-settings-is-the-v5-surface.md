@@ -1,5 +1,7 @@
 # ADR-0126: Paper settings is the v5 surface
 
+> **Implementation notice (2026-12-12):** The v5 route shipped; this proposal was not thereby accepted. For new work see [Paper Settings](../product-architecture.md#paper-settings-decisions-under-pressure) and [saved section choices](0138-a-reader-states-a-sections-room-hiding-and-order.md).
+
 - **Status:** proposed. The owner chose this direction and settled its open calls on 2 December 2026; a human merges the ADR with the code.
 - **Date:** 2026-12-02
 - **Deciders:** Dhruv Khatod

@@ -8,7 +8,7 @@
 intent and examples. It does not change a composition contract, approve a new
 setting, or claim that the designs are implemented.
 
-**Reference:** [Seven art-direction studies](mockups/reader/edition-art-directions.html)
+**Reference:** [Seven art-direction studies](../mockups/reader/edition-art-directions.html)
 show an opening and a continuation for each direction. Their stories, media,
 illustrations, and issue details are fictional. They test appearance, not the
 composer, pagination, playback, or accessibility.
@@ -120,15 +120,15 @@ coverage and reading order as well as visual hierarchy, density and accessibilit
 The current design documents and accepted ADRs remain authoritative where they
 specify behavior. This direction does not supersede them:
 
-- [Paper page design](paper-page-design.md) and
-  [ADR-0017](adr/0017-columnar-page-and-media-panels.md) describe measured
+- Paper page design (retired) and
+  [ADR-0017](../adr/0017-columnar-page-and-media-panels.md) describe measured
   stories and grouped media panels, rather than media inserted inside a story.
-- [Paper flow design](paper-flow-design.md) and
-  [ADR-0051](adr/0051-section-openings-and-page-limit-failures.md) describe
+- Paper flow design (retired) and
+  [ADR-0051](../adr/0051-section-openings-and-page-limit-failures.md) describe
   section openings, page limits, and failure behavior. In particular, non-empty
   sections start on fresh sheets. The sketches do not establish that the
   composer can leave a section and later return to an unfinished story.
-- [Composer design](composer-design.md) describes the frozen edition and its
+- Composer design (retired) describes the frozen edition and its
   constraints. Story continuation, selection, placement, and image treatment
   must follow the applicable contract, not the visual prototype.
 

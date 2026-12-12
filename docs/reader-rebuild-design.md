@@ -3,7 +3,7 @@
 > Source of truth for: reader interaction — modes, camera, chrome, the article
 > overlay and reader preferences. `docs/reader-design.md` is deleted; its
 > surviving facts were moved here, to `docs/adr/0014-reader-state.md` (state),
-> `docs/auth-and-api.md` §4 (routes) and `docs/layout-and-rendering.md` §5/§7/§8.
+> `docs/auth-and-api.md` §4 (routes) and [the page contract](composition-engine.md) for current composition.
 > The mockup that demonstrates this design is
 > `docs/mockups/reader/reader-rebuild-review.html` (approved 2026-10-19, TASK-DK0032);
 > product code now implements this design.
@@ -238,7 +238,7 @@ edge can turn the leaf. At fitted size, dragging the outer edge follows the
 finger and a deliberate horizontal swipe elsewhere completes one turn. Back and
 front of the leaf show the correct outgoing/incoming pages. Do not transplant
 a book demo's cover/leaf order unchanged; the throwaway
-`docs/mockups/study-reader-gestures.html` illustrates a sliced double-sided
+The historical study `docs/mockups/reader/study-reader-gestures.html` illustrates a sliced double-sided
 curl, to be adapted for first spread A1–A2 and the odd final page. That study
 is not proof of the final motion or a required implementation technique.
 Respect `prefers-reduced-motion` and the saved reduced-motion preference: an immediate, readable page replacement remains available.
@@ -356,9 +356,8 @@ flat, warm neutral.
 
 ## Stories and annotations
 
-The composer already writes `continues_on_page` and `continued_from_page` on
-placements (`docs/composer-design.md` §8); do not infer jumps from article
-text. Print a quiet cue such as **Continued on B1** at the split, with a hover
+Legacy placements carry `continues_on_page` and `continued_from_page`.
+For curated editions use the [page plan](composition-engine.md). Do not infer jumps from article text. Print a quiet cue such as **Continued on B1** at the split, with a hover
 or focus indication rather than a blue external-link appearance. It is a
 semantic internal link/button for keyboard and screen readers. Clicking it
 focuses the exact destination placement, not just the sheet's top: navigate
@@ -416,15 +415,7 @@ all persistence is scoped to the logged-in user.
 
 ## Handoff and evidence
 
-This design overrides the earlier reader interaction design, which has been
-deleted, and it does **not** override the composer's placement contract.
-Reconciliation is already applied: `docs/layout-and-rendering.md` §5, §7 and §8
-and `docs/ARCHITECTURE.md` §3 no longer promise column mode; the reader routes
-live in `docs/auth-and-api.md` §4; reader state stays owned by
-`docs/adr/0014-reader-state.md`. `docs/adr/0015-reader-rebuild.md` records the
-changed preference contract, and its acceptance is still required before
-migrations or replacing an existing persisted preference. Existing active
-reader tasks must be re-scoped rather than silently treated as compatible.
+[ADR-0015](adr/0015-reader-rebuild.md) records the accepted reader preference contract. For persistence see [reader state](adr/0014-reader-state.md); for routes see [auth and API](auth-and-api.md). This design does not override the composer’s placement contract.
 
 Use `docs/mockups/reader/reader-lab.html` and
 `docs/mockups/reader/newspaper-2x2-zoom.html` for paper tone and shelf navigation;

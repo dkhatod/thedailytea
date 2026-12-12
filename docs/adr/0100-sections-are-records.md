@@ -1,5 +1,7 @@
 # ADR-0100: a section is a record a paper owns
 
+> **Implementation notice (2026-12-12):** The routes and migration numbers below are design history. Desk and treatment shipped in revisions 27 and 28, not 21 and 22. [Section defaults](0100-amendment-01-a-section-is-a-row-with-its-price.md) are style rows. [Reader choices](0138-a-reader-states-a-sections-room-hiding-and-order.md) use `profile_desks` (revision 33), not `profiles.desks`. See [GET and PUT /v1/profiles/{profile_id}/desks](../../backend/app/api/v1/paper_desks.py), not the proposed sections API.
+
 - **Status:** accepted (owner decision 56, 24 November 2026); code starts in r12
 - **Date:** 2026-11-24
 - **Deciders:** owner (decisions 49 and 52-55, 24 November 2026); draft by the Desk98 lane for OakNova

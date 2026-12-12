@@ -6,6 +6,18 @@ editor.
 
 Run `uv run harness/bin/harness.py <command> --help` to see the flags.
 
+## Checking a product decision
+
+Use the existing task fields. A routine change does not need a separate design document.
+
+- **Assumptions and readings:** identify the reader’s action and its scope. Follow the [task map](../docs/README.md#start-by-task) to the governing decision. A recalled note, mockup or historical task helps locate evidence; it does not override the decision.
+- **Raw material:** name the route, query, migration or reader that establishes today’s behavior. If it differs from the intended behavior, state both. Leave an unresolved choice open.
+- **Independent proof:** change one fact and check its nearest neighbor. For a paper preference, check another paper. For a correction, reopen an older issue. For a new setting, show the result without configuring it.
+
+For a documentation handoff, ask a fresh reader to start at the tracked README **and** at a search result. Give them a scenario, not the expected answer. Ask which decision applies, what the system actually does and what they still cannot infer. Check their citations before acting on the report. Record a counterexample under Claims, including the limits of the check.
+
+When retiring a document, search its basename with `git grep -nF`. Check tests that parse headings or tables and code that builds paths. Remove duplicate instructions. Update live links, or keep a short expired pointer if callers still need the path. Do not change an ADR’s status to make the implementation appear compliant.
+
 ## For users (humans, not agents)
 
 The harness is a **memory system for engineering lessons**. Agents write

@@ -57,9 +57,8 @@
 }
 
 /*
- * One paper scale, from the newsstand study
- * (docs/mockups/settings/composer-v2.html) and the home page, which paints
- * these values by hand. Naming them lets a surface opt into the same paper
+ * One paper scale shared with the home page. Naming these values lets a
+ * surface opt into the same paper
  * without copying a hex: it overrides its own `--pp-*` on its container rather
  * than recolouring the root, so the sign-in card keeps its own values
  * (RULE-010).

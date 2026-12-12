@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Status** | Source of truth for end-to-end interaction sequences. |
+| **Status** | Interaction sequences. §§2–3 are historical; see [the engine](composition-engine.md) for publication and reading. |
 | **Audience** | New team members, frontend devs, integration testers. |
 | **Role** | Shows how a user action moves through web, api, worker, and DB. |
 

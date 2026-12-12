@@ -1,5 +1,7 @@
 # ADR-0004: The database schema has one source of truth
 
+> **Implementation notice (2026-12-12):** The migration chain defines the schema. CI does not currently run `alembic check` or the [catalog comparison](../schema.md). A skipped comparison can return zero. Partial ORM models do not establish parity.
+
 - **Status:** accepted 2026-10-09; implemented in the same task (TASK-0006)
 - **Date:** 2026-10-09
 - **Supersedes:** nothing

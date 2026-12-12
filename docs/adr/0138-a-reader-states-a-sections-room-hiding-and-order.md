@@ -1,5 +1,7 @@
 # ADR-0138: A reader states a section's room, whether it prints, and its order
 
+> **Implementation notice (2026-12-12):** The absence of storage described below is historical. `profile_desks` (revision 33) stores room, visibility and position. [Paper desks](../../backend/app/services/paper_desks.py) supplies `editor_choices` to the curated composer.
+
 - **Status:** accepted (owner, 2026-12-06)
 - **Date:** 2026-12-06
 - **Deciders:** Dhruv Khatod (owner)

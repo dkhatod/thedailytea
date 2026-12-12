@@ -10,8 +10,7 @@
 > the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
 > page model.
 >
-> Source of truth for: composer pipeline, ranker interface, pagination, reason
-> codes, decision-model seam.
+> Use for the ranker interface and decision-model seam. For current page decisions see [engine decisions](composition-engine-decisions.md).
 
 The **composer is a deterministic function**: frozen layout, source snapshot,
 candidate pool, seen set and an injected clock in; an edition plus decision
@@ -321,46 +320,12 @@ wins).
 
 ## 9. The index row, and why furniture yields
 
-The paper prints one index line on its first page: `Inside · Front Page A1 ·
-Latest B3 · Art C1` (ADR-0048). The composer charges its row before the page is
-solved, because a row taken afterwards would move every page below it and make
-the line wrong on the day it printed.
-
-That row is a real cost on the paper's most valuable page. So furniture yields to
-the news: if the front page cannot start its lead in the rows the index leaves,
-the composer solves again without it and keeps the wider paper. The signal is a
-`cut_moved_for_space` cut with `params.reason = "front_page"`. The index then
-prints only when the map was affordable, and the renderer draws it from the rows
-the composer reserved.
+**Expired.** For current extent and page decisions see [engine decisions](composition-engine-decisions.md).
 
 ## 10. Quiet days and the masthead window
 
-A quiet section prints no band and no page: the composer leaves the sheet where
-it is for the next section, so paper is never spent on a section that had
-nothing. The edition page and the reader's chrome name the sections that printed
-nothing, with each section's own `empty` copy (TASK-DK0102), and so does the
-paper: the composer charges one row for that line at the top of the next section
-that prints, and stores the row with the edition (`editions.notes`, ADR-0047). An edition with nothing new says so plainly. A
-paper that can say "that's all" is the anti-FOMO feature.
-
-**The masthead describes the edition's window, not any one section's.** The
-edition's window is derived from the schedule (daily, weekly, and so on).
-Sections may use shorter or longer windows in their own selection rules; when a
-section's window differs from the edition's, the difference is shown on the
-section's header, not the masthead. `editions` stores the edition window
-separately (`window_start`, `window_end`); per-section windows live in the
-frozen layout.
+**Expired.** Verify available material and outcomes against the [current engine](composition-engine.md).
 
 ## 11. The global ceiling and The Wire
 
-The global per-edition ceiling (`editions.ceiling`, default 200) applies to
-every paper. A section that declares no cap (such as The Wire's single section)
-fills pages until it reaches the ceiling. Items beyond the ceiling are cut as
-`cut_cap` with `params: { source: "ceiling" }` and surfaced on the last page as
-a compact list — this is the one place cut items render on the page rather than
-in a "Left out" section.
-
-The paper's owner may raise their ceiling in paper settings; the new ceiling
-applies from the next edition. Existing editions keep their frozen cuts. The
-promise of The Wire is not "unlimited"; it is "nothing hidden" (see
-`docs/layout-and-rendering.md` §4).
+**Expired.** The old global ceiling is not a Paper Settings promise. Distinguish [inclusion and prominence](product-architecture.md#editorial-choices).

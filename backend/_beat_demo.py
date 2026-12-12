@@ -3,6 +3,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 sys.path.insert(0, "tests")
 
@@ -54,8 +55,8 @@ style = scale_style().model_copy(update={"beat": beat_style(page_fill_min=0.84)}
 plan = book._compose_at(style, editorial, source, book.cuts_for(style), scale_frame(), 0)
 
 data = json.loads(plan.model_dump_json())
-out = "/Users/dkat/Documents/cs/thedailytea/frontend/src/lib/curated/fixtures/beat-demo.json"
-with open(out, "w") as f:
+out = Path(__file__).resolve().parents[1] / "frontend/src/lib/curated/fixtures/beat-demo.json"
+with out.open("w", encoding="utf-8") as f:
     f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 # Report what the beat decided.

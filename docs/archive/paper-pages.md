@@ -6,7 +6,7 @@
 
 > **Status:** design note, January 2027. Read
 > [`paper-north-star.md`](paper-north-star.md) first for the feel, and
-> [`archive/workbench-reuse.md`](archive/workbench-reuse.md) for what already exists. `docs/studies/index.html`
+> [`archive/workbench-reuse.md`](workbench-reuse.md) for what already exists. `docs/studies/index.html`
 > holds the labelled reference set, owner-aligned set first. Records the agreed direction for the page
 > layer of the new composer. It does not change `docs/page-contract.md`, which stays
 > authoritative for a published page until the new model is ported with an ADR.

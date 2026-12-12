@@ -1,12 +1,12 @@
 # AGENTS.md — The Daily Tea
 
-A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
+Personal newspapers from reader-chosen sources. Design for scale: `docs/ARCHITECTURE.md`.
 
 - **Frontend work** (`frontend/`): read `frontend/AGENTS.md` first.
 - **Backend work** (`backend/`): read `backend/AGENTS.md` first.
 - `harness` means `uv run harness/bin/harness.py`; use `<command> --help` for
   syntax. `harness/README.md` documents the workflow and capture rules.
-- **Composition workbench** (`scripts/composition_workbench/`): read its `README.md` first.
+- [Start by task](docs/README.md#start-by-task). [Product scope](docs/product-architecture.md) describes intent; verify behavior at the consumer.
 
 ## The standard: one of one
 The Daily Tea has no reference product; it is the reference. Every change to the composition engine obeys these
@@ -45,18 +45,10 @@ the bar is evidence: a falsifier that fails first, the real consumer proved, and
 
 ## Where a document lives
 
-`docs/` is the product's documentation and it ships to everyone: architecture, ADRs, API, data model,
-tests, the studies that record what the engine does. Write there when the document is true for anyone who
-reads the repo.
-
-`docs/README.md` is the front door: it names the documents that define the current
-direction. A document that starts with **Expired** or **Partly expired** is a record, not
-an instruction; do not design or justify new work from it.
-
-Personal planning, PR notes, handoffs, briefs, and agent workflow notes are not
-product documentation. The owner's notes live in untracked
-`harness-local/agent-workflow/`. If a planning note matters to everyone, write
-the fact in `docs/` in the product's voice rather than moving the note.
+- On product work, trace one reader action through [intent](docs/product-direction.md), [ownership](docs/product-architecture.md) and the current consumer. Record the gap in the task, not as a new requirement. [Review guidance](harness/README.md#checking-a-product-decision).
+- `docs/` ships to everyone. Update the topic owner; link instead of duplicating. Keep search terms and incoming anchors stable.
+- **Expired** documents and sections named in **Partly expired** notices are historical, never instructions. Verify the active contract before relying on other sections. Check ADR status and successor scope in [the decision guide](docs/decision-guide.md).
+- Keep plans, PR notes, handoffs, briefs and agent procedures in untracked `harness-local/agent-workflow/`. Publish durable facts in the product’s voice, not the notes.
 
 ## Configurability and transparency
 Expose a choice as a setting only when it changes a perceivable outcome, has a
@@ -115,8 +107,7 @@ When a file and this list disagree, the file wins.
 
 ## Workflow
 **Every contributor creates and maintains a harness task.** The session that
-opens the work owns its task and records its evidence. Personal delegation
-procedures in `harness-local/AGENTS.md` do not replace this workflow.
+opens the work owns its task and records its evidence. Local delegation notes do not replace this workflow.
 
 **Managing lanes is a skill, not improvisation.** Framing a lane, writing a
 brief, taking an exit as evidence, waiving a red, rotating a context-limited
@@ -133,7 +124,7 @@ it does not repeat the laws above.
    work, add one sentence saying why it is routine. `harness check` rejects
    placeholders.
 2. Before non-trivial work: `harness recall --domain <d> --for <task-id>`.
-   A diff that touches a seam fails `make verify-fast` without a recall record.
+   `make verify-docs` runs `harness check --fail-on-seam` to check recall records.
 3. While working: `harness capture --type <failure|lesson|success>` for every
    failure, lesson, and success. Always pass `--type`; the default is `note`,
    which never reaches recall. Run `harness use <capture-id>` when a recalled

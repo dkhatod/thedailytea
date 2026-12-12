@@ -15,9 +15,7 @@ Usage:
     uv run python scripts/gen_schema_doc.py            # rewrite docs/schema.md
     uv run python scripts/gen_schema_doc.py --check    # exit 1 if it would change
 
-`--check` is what CI runs (ADR-0004 step 1): a contributor who edits the DDL by
-hand, or writes a migration without regenerating, gets a failure instead of
-silent drift.
+Run `--check` against a migrated database. A skipped connection is not a match.
 
 The generator reads through SQLAlchemy so it uses the same connection settings
 as everything else (`.env`, `DATABASE_DIRECT_URL`), and it does not need the
@@ -61,15 +59,24 @@ GROUPS: list[tuple[str, str, list[str]]] = [
 the account; `sessions` is how a browser proves it is that account. `invites`
 and `instance_settings` are instance-level controls, and `audit_log` is the
 append-only record of privileged actions.""",
-        ["users", "sessions", "invites", "instance_settings", "audit_log", "worker_heartbeat"],
+        [
+            "users",
+            "sessions",
+            "invites",
+            "instance_settings",
+            "audit_log",
+            "worker_heartbeat",
+            "connections",
+            "connection_states",
+        ],
     ),
     (
         "3.2 Papers",
         """A *paper* (also called a profile) is one configured newspaper: a
 schedule, a layout, and a set of linked sources. `profiles` holds the
 configuration and `profile_sources` the links, which is why a source can serve
-several papers at once.""",
-        ["profiles", "profile_sources", "profile_item_seen"],
+several papers at once. `profile_desks` records section choices per paper.""",
+        ["profiles", "profile_sources", "profile_desks", "profile_item_seen"],
     ),
     (
         "3.3 Sources and the pool",
@@ -77,20 +84,25 @@ several papers at once.""",
 bookkeeping, kept in its own narrow table so a poll does not rewrite the config
 row. `items` is stable identity and `item_versions` is the immutable history of
 what that item said.""",
-        ["sources", "source_state", "source_runs", "items", "item_versions"],
+        ["sources", "source_state", "source_runs", "items", "item_versions", "recipes"],
     ),
     (
         "3.4 Editions",
-        """An edition is a frozen snapshot: the layout it was composed with, the
-reasons every item is present, and the reasons others were left out. Nothing
-here is ever updated.""",
-        ["editions", "edition_items", "edition_cuts"],
+        """An edition preserves the published result. Curated pages live in
+`edition_page_plans`; `edition_items` records membership. Legacy editions
+store placement on the membership rows. Cuts are subject to retention.""",
+        ["editions", "edition_items", "edition_cuts", "edition_page_plans"],
     ),
     (
         "3.5 Instance-level",
         """Tables that belong to the instance rather than to a user. `jobs` is
 the work queue; `plugins` is what the worker found at startup.""",
-        ["plugins", "jobs"],
+        [
+            "plugins",
+            "jobs",
+            "instance_secrets",
+            "auth_throttle",
+        ],
     ),
     (
         "3.6 Reading and writing",
@@ -100,7 +112,18 @@ marks and items through composite foreign keys, so a link across two readers is
 a foreign-key violation rather than a bug a test has to catch. Notebook appearance
 belongs to the account; responsive workspace geometry stays on each device
 (ADR-0026).""",
-        ["item_highlights", "notes", "note_marks", "note_sources", "notebook_prefs"],
+        [
+            "item_reads",
+            "item_highlights",
+            "notes",
+            "note_marks",
+            "note_sources",
+            "note_aside_marks",
+            "notebook_prefs",
+            "reader_prefs",
+            "appearance_prefs",
+            "weather_prefs",
+        ],
     ),
 ]
 
@@ -270,7 +293,18 @@ def render(data: dict[str, TableMeta]) -> str:
     out: list[str] = [BEGIN, ""]
     known = {t for _, _, tables in GROUPS for t in tables}
 
-    for heading, prose, tables in GROUPS:
+    groups = list(GROUPS)
+    remaining = sorted(set(data) - known - {"alembic_version"})
+    if remaining:
+        groups.append(
+            (
+                "3.7 Ungrouped tables",
+                "Review these tables and assign them to a section in GROUPS.",
+                remaining,
+            )
+        )
+
+    for heading, prose, tables in groups:
         out.append(f"### {heading}")
         out.append("")
         out.append(prose)
@@ -301,21 +335,6 @@ def render(data: dict[str, TableMeta]) -> str:
             out.append("```")
             out.append("")
 
-    undocumented = sorted(set(data) - known - {"alembic_version"})
-    if undocumented:
-        out.append("### 3.6 Undocumented tables")
-        out.append("")
-        out.append(
-            "Present in the database but not yet described above. Move each into "
-            "a section (and `scripts/gen_schema_doc.py`) once it has a purpose."
-        )
-        out.append("")
-        for t in undocumented:
-            out.append("``` sql")
-            out.extend(_render_table(t, data[t]))
-            out.append("```")
-            out.append("")
-
     out.append(END)
     return "\n".join(out)
 
@@ -325,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Exit 1 if the file would change, without writing it (CI mode).",
+        help="Compare without writing. Exit 1 on drift; an unreachable database skips the check.",
     )
     args = parser.parse_args(argv)
 
@@ -339,8 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         generated = render(fetch(engine))
     except OperationalError as exc:
         # No database reachable. A contributor without one should see a skip,
-        # not a failure (§1, the same rule the `slow` suite follows). CI has a
-        # database, so the check still bites there.
+        # not a failure (§1, the same rule the `slow` suite follows).
         print(f"[schema-doc] skipped: no database reachable ({type(exc).__name__})")
         return 0
     finally:

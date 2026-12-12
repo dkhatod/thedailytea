@@ -27,31 +27,26 @@ values = [
 # Maps a file path prefix to the domain it belongs to. Used by `check` to
 # convert a seam hit into a concrete `recall --domain X` suggestion.
 #
-# Paths follow the target tree in harness/tasks/active/TASK-0001-foundation.md. The
-# domain pipeline (auth, sources, ingestion, editions, layout) lives under
-# `core/`; `backend/app/core/__init__.py` already exists and import-linter
-# treats `app.core` as a layer.
-#
+# First match wins. Keep repository paths under schema, even for editions.
 # A prefix that matches nothing is worse than no entry: `check` silently stops
 # suggesting a recall. Update this table when a planned directory is created.
 auth        = ["backend/app/core/auth/"]
 sources     = ["backend/app/core/sources/"]
-ingestion   = ["backend/app/core/ingestion/"]
+ingestion   = ["backend/app/services/ingest.py"]
 plugins     = ["backend/app/plugins/"]
 fetch       = ["backend/app/fetch/"]
 composition = ["backend/app/composition/"]
 rankers     = ["backend/app/rankers/"]
-editions    = ["backend/app/core/editions/"]
+editions    = ["backend/app/services/editions.py"]
 retention   = ["backend/app/core/retention.py"]
-layout      = ["backend/app/core/layout/", "frontend/src/lib/layout/"]
+layout      = ["frontend/src/lib/layout/"]
 rendering   = ["frontend/src/lib/renderers/"]
 onboarding  = ["backend/app/onboarding/"]
-admin       = ["backend/app/admin/"]
 api         = ["backend/app/api/", "openapi.json"]
 frontend    = ["frontend/src/"]
 testing     = ["backend/tests/", "frontend/tests/"]
 ci          = [".github/", "Makefile"]
-deployment  = ["Dockerfile", "compose.yaml", "deploy/"]
+deployment  = ["backend/Dockerfile", "frontend/Dockerfile", "compose.yaml"]
 # Both are seam paths in `warn_paths`. Without an entry here, `check` detected
 # the touch but printed no recall suggestion for them.
 schema      = ["backend/app/repositories/", "backend/migrations/"]
@@ -123,7 +118,7 @@ note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema
 [[doc_triggers.rule]]
 paths = ["backend/app/core/layout/", "frontend/src/lib/renderers/"]
 tier  = "gated"
-note  = "Layout or renderer contract. Review docs/layout-and-rendering.md."
+note  = "Layout or renderer contract. Review docs/composition-engine.md for the writer and reader contracts."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/core/auth/", "backend/app/api/"]

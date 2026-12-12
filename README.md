@@ -2,8 +2,9 @@
 
 The Daily Tea turns sources you choose into a newspaper you can read from
 beginning to end. It collects feeds and other sources, then composes them into
-editions on your schedule. There is no infinite scroll. You can inspect why an
-item appeared or was left out.
+editions on your schedule. There is no infinite scroll.
+
+[Product direction](docs/product-direction.md) describes design intent, not shipped capabilities. [Start by task](docs/README.md#start-by-task) to find current contracts and implementation details.
 
 ## Self-host with Docker
 
@@ -80,37 +81,25 @@ configure an appropriate network before exposing it.
 
 ## Develop
 
-Run setup from the repository root. It installs the required tools and asks
-where to connect the app and test databases. A local Postgres container is the
-default.
+From the repository root:
 
 ```bash
 python3 scripts/fetch_core_models.py  # picture models, verified by SHA-256
 make setup
 ```
 
-Start the API, web app and worker in separate terminals:
+Start `make dev-api`, `make dev-web` and `make dev-worker` in separate terminals.
+Open <http://127.0.0.1:5173>. Without the worker, source refreshes and first editions stay queued.
 
-```bash
-make dev-api
-make dev-web
-make dev-worker
-```
-
-Open <http://127.0.0.1:5173>. The worker processes source refreshes and first
-editions; without it, onboarding jobs remain queued.
-
-The [development setup guide](docs/development-setup.md) covers manual setup,
-remote databases, test databases and verification commands. For the system's
-rules and architecture, start with [Architecture](docs/ARCHITECTURE.md) and
-[AGENTS.md](AGENTS.md).
+See [development setup](docs/development-setup.md) for manual setup, database options and checks. Read [contributor rules](AGENTS.md) before making changes.
 
 ## Documentation
 
-- [Documentation index](docs/README.md) — architecture, data model, plugins and composition.
+- [Architecture and contracts](docs/README.md#start-by-task) — choose a task.
 - [Spotify](docs/connect-spotify.md) — connect an account and configure redirects.
 - [Testing and deployment](docs/testing-and-deployment.md) — checks, storage and operator responsibilities.
-- [Onboarding guide](docs/onboarding/index.html) — a walkthrough of the system and its current state.
+- [Developer walkthrough (HTML)](docs/onboarding/index.html) — historical overview; use the [engine guide](docs/README.md#the-engine-as-built) for current composition.
+- [Product onboarding](docs/onboarding.md) — the guided first-paper flow.
 
 ## Contributing and security
 
