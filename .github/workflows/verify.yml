@@ -112,7 +112,14 @@ jobs:
           # --disable-pip skips the venv re-install and audits the locked,
           # hashed export directly.
           uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
-          uvx pip-audit@2.10.1 --disable-pip -r /tmp/tdt-reqs.txt
+          # Temporary, owner-approved exception until 2027-01-31: no fixed orjson exists
+          # on PyPI (3.13.0 is latest, all 3.x affected). Pulled by scrapling[fetchers]
+          # for the render path, which the product uses. Remove when a fixed release
+          # ships or scrapling is replaced. PYSEC-2026-4403..4406.
+          uvx pip-audit@2.10.1 --disable-pip \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            -r /tmp/tdt-reqs.txt
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       # Mirrors the two-step local setup documented in .env.example: the slow
