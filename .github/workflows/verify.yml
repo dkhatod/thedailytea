@@ -248,6 +248,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: uv run python harness/bin/observe pr-comment --post
+      # Federation step 3: the per-run set is digest-complete -- raw_digest
+      # binds events + manifest + native/pytest.xml + logs/*.log, and the
+      # observer scrubs the native/log files at finalize before publish,
+      # so a downloaded run dir re-ingests to the published verdict (the
+      # lake file below remains the primary federation unit; run dirs are
+      # the fallback when no lake file is present).
       - name: Upload visibility evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -259,6 +265,8 @@ jobs:
             .cache/tdt-visibility/runs/*/snapshot.json
             .cache/tdt-visibility/runs/*/summary.json
             .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
             .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 14

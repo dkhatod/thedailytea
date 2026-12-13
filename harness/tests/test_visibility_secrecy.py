@@ -12,16 +12,19 @@ text) in the assertion message/local, plus an absolute home path and a
 token-looking string. Each surface is then measured: the longest verbatim
 substring of the sentinel it carries must stay within ``BOUND`` chars.
 
-Expected today: events/lake/sql/native surfaces are RED (full sentinel and
-token survive); summary and ``report signatures`` are GREEN (fingerprints
-only). The red tests are the audit findings, not tolerable noise — they
-pass only once capture/ingest/artifact fixes land.
+Expected today: events/lake/sql surfaces are GREEN (capture/ingest bounds
+landed). The native surface changed premise with federation step 3:
+``native/pytest.xml`` and ``logs/*.log`` are scrubbed at finalize (before
+summary digest/publish) and only then uploaded, so the uploaded native/log
+files carry no token and a bounded sentinel prefix — see the federation
+section at the end of this file.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -267,13 +270,21 @@ def test_report_signatures_sentinel_leakage_bound(trace: _Trace) -> None:
     _assert_bound("observe report signatures", trace.report("signatures"))
 
 
-def test_native_evidence_never_enters_ci_artifacts() -> None:
-    """native/pytest.xml is deliberate local raw evidence (test_observer pins
-    the sentinel's presence there); the secrecy guarantee for that surface is
-    exclusion from uploaded artifacts, asserted on the workflow paths."""
+def test_native_pytest_xml_uploaded_only_when_scrubbed() -> None:
+    """Federation step 3 premise change: native/pytest.xml used to be raw
+    local-only evidence, excluded from artifacts (test_observer pinned the
+    sentinel there). Exclusion guaranteed secrecy but degraded run-dir
+    re-ingest verdicts to unknown (native_report_missing +
+    raw_digest_mismatch). Now the observer scrubs native/pytest.xml and
+    logs/*.log at finalize, BEFORE digest/publish
+    (``evidence_scrub.scrub_run_evidence``), so the uploaded named files
+    are the same scrubbed bytes the published digest binds. Broad trees
+    stay banned: only the named scrubbed files enter the artifact."""
     workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
-    assert "native/" not in workflow
+    assert ".cache/tdt-visibility/runs/*/native/pytest.xml" in workflow
+    assert ".cache/tdt-visibility/runs/*/logs/*.log" in workflow
     assert "runs/**" not in workflow
+    assert "native/*" not in workflow
     assert "runs/*/events.jsonl" in workflow
 
 
@@ -382,3 +393,171 @@ def test_normalize_idempotent_through_sample_scrub() -> None:
     sig_direct, _ = normalize_failure(text)
     sig_via_sample, _ = normalize_failure(_scrub_sample(text))
     assert sig_direct == sig_via_sample
+
+
+# --- federation step 3: scrub-at-finalize run-dir upload -------------------
+#
+# Spike proof (pre-fix observed run, upload set = current verify.yml globs):
+# re-ingest verdict unknown with [native_report_missing, raw_digest_mismatch];
+# adding native/pytest.xml alone still unknown ([raw_digest_mismatch])
+# because raw_digest also binds logs/*.log; adding both -> red, exact counts.
+# Token was present in BOTH native/pytest.xml and logs/stdout.log, so both
+# must be scrubbed before publish/digest (mechanism a). A post-publish
+# upload-time scrub (mechanism b) rewrites digest-bound bytes after the
+# summary digest was published, so it cannot preserve the verdict without
+# regenerating summary.json in staging -- a second publish path.
+
+
+def _upload_globs() -> list[str]:
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    step = workflow.split("- name: Upload visibility evidence", 1)[1]
+    block = step.split("path: |", 1)[1].split("if-no-files-found", 1)[0]
+    return [line.strip() for line in block.splitlines() if line.strip()]
+
+
+def _uploaded_files(run_dir: Path) -> dict[str, Path]:
+    """Simulate the CI artifact: per-run files matching the upload globs."""
+    marker = ".cache/tdt-visibility/runs/*/"
+    uploaded: dict[str, Path] = {}
+    for pattern in _upload_globs():
+        if marker not in pattern:
+            continue  # the lake file travels as the primary unit, not per-run
+        relative = pattern.split(marker, 1)[1]
+        for path in run_dir.glob(relative):
+            if path.is_file():
+                uploaded[path.relative_to(run_dir).as_posix()] = path
+    return uploaded
+
+
+def test_token_absent_from_every_uploaded_file(trace: _Trace) -> None:
+    uploaded = _uploaded_files(trace.run_dir)
+    # The scrubbed digest-bound files are part of the mechanism, not leaks.
+    assert "native/pytest.xml" in uploaded
+    assert "logs/stdout.log" in uploaded
+    for relative, path in sorted(uploaded.items()):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert TOKEN not in text, f"token survived into uploaded {relative}"
+
+
+def test_sentinel_bounded_on_uploaded_native_and_logs(trace: _Trace) -> None:
+    _assert_bound("native/pytest.xml", trace.text("native/pytest.xml"))
+    _assert_bound("logs/stdout.log", trace.text("logs/stdout.log"))
+
+
+def test_uploaded_run_dir_alone_reingests_to_red(
+    trace: _Trace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verdict preservation: the uploaded file set alone (no lake file)
+    re-ingests to the published verdict with exact counts."""
+    from tdt_test_visibility import lake
+
+    uploaded = _uploaded_files(trace.run_dir)
+    fresh_home = tmp_path / "fresh-runs"
+    dest = fresh_home / trace.run_dir.name
+    dest.mkdir(parents=True)
+    for relative, source in uploaded.items():
+        target = dest / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    assert not (tmp_path / "fresh-runs" / "visibility.duckdb").exists()
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(fresh_home))
+    assert lake.ingest_all_pending() == [trace.run_dir.name]
+    conn = lake.connect(read_only=True)
+    try:
+        row = conn.execute(
+            "SELECT verdict, passed, failed, skipped, xfail FROM runs WHERE run_id = ?",
+            [trace.run_dir.name],
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row == ("red", 0, 2, 0, 0)
+
+
+def test_post_publish_byte_change_breaks_digest(trace: _Trace, tmp_path: Path) -> None:
+    """Mechanism (b) falsifier: scrubbing a copy at upload time changes
+    digest-bound bytes after publish, so the published summary can no
+    longer bind it -- verdict unknown, raw_digest_mismatch. Upload-time
+    scrub preserves verdicts only if staging also regenerates summary."""
+    from tdt_test_visibility.summary import build_summary
+
+    clone = tmp_path / "clone"
+    shutil.copytree(trace.run_dir, clone)
+    log = clone / "logs" / "stdout.log"
+    log.write_text(log.read_text(encoding="utf-8") + "x", encoding="utf-8")
+    built = build_summary(clone, cwd=trace.repo, require_published=False)
+    assert built["verdict"] == "unknown"
+    assert "raw_digest_mismatch" in built["issues"]
+
+
+def test_evidence_scrub_patterns_match_lake_ingest_canonical() -> None:
+    """evidence_scrub carries pattern copies (importing lake_ingest would
+    load the vitest ingest chain into a pytest run; test_cli_split pins
+    that isolation). This cross-check fails if the copies drift from
+    lake_ingest's canonical helpers."""
+    from tdt_test_visibility.evidence_scrub import _scrub_text
+    from tdt_test_visibility.lake_ingest import _redact_secrets, _scrub_paths
+
+    jwt = "eyJ" + "hbGciOiJIUzI1NiJ9" + "." + "eyJzdWIiOiIxIn0" + "." + "c2lnbmF0dXJl"
+    samples = [
+        f"boom token={TOKEN} at {ABS_HOME_PATH}:42",
+        f"file://{ABS_HOME_PATH} end",
+        "Authorization: Bearer abcdef123456",
+        "key = sk-" + "Ab3dEf7Gh1" + " credentials: hunter2",
+        f"jwt {jwt} password=hunter2",
+        "win C:\\\\Users\\\\unitprobe\\\\secret.py:9 ghp_" + "Ab3dEf7Gh1Jk2",
+    ]
+    for sample in samples:
+        assert _scrub_text(sample) == _redact_secrets(_scrub_paths(sample)), sample
+
+
+def test_scrub_preserves_junit_counts_and_is_idempotent(tmp_path: Path) -> None:
+    from tdt_test_visibility.evidence_scrub import scrub_run_evidence
+    from tdt_test_visibility.native import parse_junit
+
+    run_dir = tmp_path / "run"
+    (run_dir / "native").mkdir(parents=True)
+    (run_dir / "logs").mkdir()
+    long_body = "lorem ipsum dolor sit amet " * 40
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<testsuites><testsuite name="pytest" tests="2" failures="1" errors="0" skipped="0">'
+        f'<testcase classname="test_x" name="test_a" file="{ABS_HOME_PATH}" line="42" time="0.001">'
+        f'<failure message="AssertionError: boom token={TOKEN} at {ABS_HOME_PATH}:42 {long_body}">'
+        f"traceback token={TOKEN} path={ABS_HOME_PATH} {long_body}</failure></testcase>"
+        '<testcase classname="test_x" name="test_b" time="0.002"/></testsuite></testsuites>'
+    )
+    native = run_dir / "native" / "pytest.xml"
+    native.write_text(xml, encoding="utf-8")
+    (run_dir / "logs" / "stdout.log").write_text(
+        f"E AssertionError: boom token={TOKEN} at {ABS_HOME_PATH}:42 {long_body}\nshort line\n",
+        encoding="utf-8",
+    )
+    before = parse_junit(native)
+    scrub_run_evidence(run_dir)
+    scrubbed = native.read_text(encoding="utf-8")
+    after = parse_junit(native)
+    # Verdict/count authority is untouched: same totals and case keys.
+    assert (after.tests, after.failures, after.errors, after.skipped, after.valid) == (
+        before.tests,
+        before.failures,
+        before.errors,
+        before.skipped,
+        before.valid,
+    )
+    assert [(c.key, c.outcome) for c in after.cases] == [
+        (c.key, c.outcome) for c in before.cases
+    ]
+    assert TOKEN not in scrubbed
+    assert ABS_HOME_PATH not in scrubbed
+    assert "/Users/" not in scrubbed
+    log_text = (run_dir / "logs" / "stdout.log").read_text(encoding="utf-8")
+    assert TOKEN not in log_text
+    assert "/Users/" not in log_text
+    assert all(len(line) <= 120 for line in log_text.splitlines())
+    # Deterministic and idempotent: a second scrub changes no bytes, so
+    # the digest published over the first scrub stays stable.
+    first_bytes = native.read_bytes()
+    first_log = (run_dir / "logs" / "stdout.log").read_bytes()
+    scrub_run_evidence(run_dir)
+    assert native.read_bytes() == first_bytes
+    assert (run_dir / "logs" / "stdout.log").read_bytes() == first_log

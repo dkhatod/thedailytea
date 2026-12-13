@@ -41,6 +41,7 @@ from .common import (
     utc_now,
     write_json,
 )
+from .evidence_scrub import scrub_run_evidence
 from .options import RunOptions, parse_run_options
 from .pytest_runner import selection_ids as pytest_selection_ids
 from .render_markdown import render_for_run
@@ -486,6 +487,16 @@ def run_command(args: list[str]) -> int:
             selection_ids = pytest_selection_ids(run_path)
         manifest["selection_ids"] = sorted(selection_ids)
         write_json(run_path / "manifest.json", manifest)
+
+        # Federation step 3: scrub digest-bound evidence (native JUnit +
+        # child logs) BEFORE the summary digest is computed, so local
+        # evidence, published digest and CI upload all carry the same
+        # scrubbed bytes and a re-ingested run dir keeps its verdict.
+        # Fail-soft like the snapshot probe above: a scrub failure must
+        # never turn an otherwise observed run unknown.
+        if info.is_pytest:
+            with suppress(Exception):
+                scrub_run_evidence(run_path)
 
         # Bootstrap the published summary, then revalidate it under the same
         # strict reader that `show` uses. The run and the reader cannot disagree.
