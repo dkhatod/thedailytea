@@ -33,6 +33,14 @@ Home is for receiving and opening papers. Enter **Paper Settings** for one paper
 
 **Example:** A reader wants six handpicked architecture journals and relevant articles from other sources they already follow. A newspaper’s article on a Tokyo house can appear alongside the journals without making the newspaper a seventh journal. Changing from list to gallery must not alter membership.
 
+### A profile is not a follow
+
+Let the reader create a personal creator profile, add notes and connect outlets manually. Browse available work across those outlets newest first, including material outside newspaper coverage. Filter by medium, channel, date and supported credits. Distinguish work **by**, **featuring** and **about** a person. Connecting a group channel does not credit every member on every item. State gaps in accessible history. Never subscribe on discovery.
+
+Following asks for future updates, not a permanent import. Offer the whole outlet or a supported columnist, series, playlist or material filter. A **shelf** is a filing home, a **subject** describes material, **coverage** determines eligibility and a **section** is an editorial destination. As a future Paper Settings capability beyond today’s single set of choices, let the reader route one source’s output to several sections by explicit criteria. Show uncertain classifications instead of promising precise routing. Moving a shelf alone changes no route.
+
+Let readers connect a passage to a sketch, a photograph to a note, or two works to one another. Offer a small set of relationships and allow personal labels. “Reminds me of” is a reader’s connection, not a published credit or evidence of influence. Removing the connection removes neither endpoint. A suggestion can be dismissed without changing the source.
+
 ### Personal collections
 
 Keep following, saving and writing useful on their own. A personal collection can bring them together by reference. In *Quiet Houses*, a reader can put an architect beside a saved essay, a passage and a note, then add a rule for new pieces about Tokyo homes. Show which entries the reader chose and which matched the rule. A match is not a permanent save. When both apply, show one entry and keep the reader’s choice if the rule changes. Removing a reference must not delete the original or change a subscription.
@@ -42,6 +50,8 @@ Keep following, saving and writing useful on their own. A personal collection ca
 For a new list, gallery or feed layout, start with the same filtered result set. A presentation controls how to display it, not who qualifies. Keep stable source and work identities when switching layouts. Load rich material only when needed. Check an empty folder, a dozen sources without images and a large collection on a phone. Keep every action available without dragging.
 
 The exact controls for tags, rules and alternative layouts are open. Make everyday work possible without configuring any of them. A phone-only reader has the same authority as a desktop reader.
+
+A reader can browse outfits from connected creators as a chronological masonry board, keep the filtered view current, pin a favorite image and connect it to a sketch. Removing an automatic match need not discard a personal selection. A board’s crop, caption and placement belong to that use, not to the underlying photograph. A published poster spread has its own frozen treatment. Editing a private board must not change it.
 
 ## Paper Settings: decisions under pressure
 
@@ -62,7 +72,7 @@ A design study may try a desk tree, **Following**, **Delivery** and **Reading** 
 | Question | Decision |
 |---|---|
 | Which work qualifies? | The subscription’s scope. |
-| Must it appear? | **Essential** is a [design promise, not yet implemented](#implementation-boundaries): include each qualifying new work. Ordinary follows can yield to stronger material. |
+| Must it appear? | **Essential** is a [design promise, not yet implemented](#implementation-boundaries): include each qualifying new work. The promise is to **publish**, not to keep printing until read. An optional catch-up edition is separate. Ordinary follows can yield to stronger material. |
 | How much prominence? | Priority can favor earlier placement or more space. It does not guarantee a lead. |
 | Where does it print? | The editor places the work, not the folder. A news article about music may belong in *Listening*. |
 
@@ -72,12 +82,36 @@ Let related works across sections become a special feature when the evidence war
 
 A **developing preview** is provisional. A **rehearsal** asks how the same material would look under different choices. A **published edition** stands. Corrections apply to the future, with their scope visible before confirmation.
 
+Group confident duplicates while keeping their origins accessible. A narrated essay may be a useful alternative; two independent reviews are not duplicates. When warranted, compose distinct perspectives together and let the reader open each. Grouping must be reversible. Reading in one paper is personal knowledge, not automatic exclusion in another. Cross-paper repetition policy remains open.
+
 ## Remembering and making
 
 - **Atlas:** one paper’s changing relationships. Settings, the paper, an individual work and a retrospective open the same Atlas. Carry the relevant work or date into the view. Return to the reader’s previous place, including filters, focus and scroll position. Keep collected, published, kept and developing material distinct. Show dates and evidence. A link opened elsewhere proves neither attention nor influence.
 - **Personal library:** saved works and passages across papers. Preserve provenance. A quotation can return where useful, not as a recurring obligation. A link does not confer permission to copy a work.
 - **Notebook:** the reader’s own synthesis. One note may draw on several papers without changing any subscription.
 - **Personal portrait:** the reader chooses what represents them across papers. A practical subscription need not appear. Preview what will actually leave the private collection before sharing or printing.
+
+### What survives cleanup
+
+These are design targets, subject to retention and rights review. Where preservation is not permitted, offer only a permitted reference and the reader’s own words; make the limitation clear before capture.
+
+Distinguish a link, a deliberately preserved copy and a clipping. Say when a full copy cannot be kept. Protect explicit saves from automatic cleanup. A clipping should keep the selected words or image detail, attribution, original locator and reader’s comment even if an otherwise unprotected body expires. Offer the exact context while available; never silently substitute a correction. Today [marks pin whole versions](data-model.md); independent excerpts require a reviewed change.
+
+For new issues, aim to keep a compact, faithful edition that opens without the publisher or a model. Let readers protect selected issues and retain higher-resolution originals selectively. Before offering a storage saving, show which page, enlargement or article view would change. Do not silently downgrade an existing issue. The exact rendition and fidelity tests need review before changing retention.
+
+Use a storage budget and optional source policies. Reclaim rebuildable artifacts first. Preview what would stop opening or become unsearchable before losing material. Historical evidence is not a promise of full-text access. Unfollowing, removing a reference and deleting a possession are separate actions.
+
+Notebook should support comparison, visual arrangement and synthesis across papers. Later, let readers sync selected notes and reference portable clippings in an existing Obsidian vault. Keep identities through renames and preserve conflicting edits. A link back requires access; a portable quotation should work offline. Sync direction, deletion propagation and conflict UI remain open. No implicit access to the rest of the vault.
+
+## Reader memory and delegation
+
+These are proposed defaults, not authorization to start tracking. Private reading suppresses activity capture, including derived signals, not just their display. Attribute a reading action only to its known paper of origin; do not copy it into other papers. Clearing memory removes activity-derived insights, not publication history or deliberate possessions.
+
+- **Practical memory by default:** remember internal opens, position, revisits and explicit reading state for the reader, not external analytics. Reaching the end is not proof of reading. Richer reflection such as approximate active duration is opt-in. Avoid a detailed interaction log without a demonstrated use. Provide private reading, exclusions and clearing that also addresses derived personal insights without deleting deliberate saves.
+- **Atlas:** distinguish followed, qualified, printed, opened, explicitly read, kept and used in writing. Compare subjects or periods, trace a quotation into a note, or explore a possible connection. Preserve familiar geography across lenses. Show evidence, dates and gaps; label model similarity separately from a credit or a reader’s own link. A follow can be practical rather than an expression of identity. Keep declared interests, behaviour and inferred interests separate. The reader chooses what represents them; inference changes neither filing nor editorial policy by default.
+- **Optional delegation:** let readers assign a scoped brief, inspect reasons, compare rehearsals and revoke authority. Future trusted editors may rank and automatically publish personal editions; assistants may maintain boards, watch prices or seek new perspectives. Keep unsolicited discoveries apart from subscriptions. A watch is not authority to buy, publish externally or disclose private material. Keep core workflows usable without agents.
+- **Sharing later:** preview exactly which article, edition or moodboard leaves the garden. Share only permitted material by revocable link, not the underlying workspace. A self-hosted community could compare deliberately shared perspectives. Do not expose private annotations, reader history or source credentials by association.
+- **Trust:** prioritize server-side search and intelligence. The host operator remains trusted; do not promise end-to-end encryption. The admin interface should manage health, budgets and accounts without routine access to private gardens. Reuse demonstrably public computation only under the [proposed isolation boundaries](adr/0187-a-private-garden-with-reusable-public-work.md). No cross-reader access follows from a matching URL or hash.
 
 ## When a choice changes
 
@@ -87,7 +121,7 @@ Test the design with a second paper and a later date. A setting that looks harml
 |---|---|---|
 | Correct a mistaken creator match | Show the affected channels. Do not silently add or remove a follow. | Yesterday’s printed credit still appears as printed. A corrected attribution can be shown separately. |
 | Move a critic from *Watching* to *People* | Say whether this moves a filing reference or changes an editorial instruction. | The other paper keeps its choices. If a story prints elsewhere, show why. |
-| Stop following a journal | Distinguish leaving this paper from disabling a shared input. | A saved passage still opens its pinned version. A gap in Atlas history remains a gap. |
+| Stop following a journal | Distinguish leaving this paper from disabling a shared input. | A saved passage survives. Open the pinned context when retained. A gap in Atlas history remains a gap. |
 | Change a delivery time | Show which paper changes and when the choice takes effect. Distinguish changing the account timezone. | The next schedule reflects the change; the dates on published issues stand. |
 
 These are design checks, not a claim that every action ships. The hard case is a reversal: undoing a choice should not erase later work or imply that the earlier choice never happened.

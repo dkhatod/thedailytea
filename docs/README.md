@@ -10,6 +10,8 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Understand the product | [Reader goals](product-direction.md) | [What belongs to a person, a paper or an edition?](product-architecture.md) |
 | Change Collection, Atlas or Paper Settings | [Collection and discovery](product-architecture.md#collection-and-discovery) | [Design tensions](product-architecture.md#paper-settings-decisions-under-pressure) · [Experience](product-direction.md#the-reading-nook) · v5 is historical |
 | Trace a service | [Technical architecture](ARCHITECTURE.md) | [Authentication and API](auth-and-api.md) |
+| Review the PostgreSQL redesign | [Architecture, rationale and key proof](postgres-architecture.md) | [Reader scenarios and workloads](postgres-design.md) · proposal, not current schema |
+| Implement a database-backed feature | [Agent brief: pick one slice](postgres-implementation-brief.md) | [Current guarantees](data-model.md) · [Seam review](extension-seams.md) |
 | Change stored data | [Data model and invariants](data-model.md) | [Generated SQL and ER diagram](schema.md) |
 | Add a source integration | [Plugin SDK and trust boundary](plugins.md) | [Reserved seams](extension-seams.md) |
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |

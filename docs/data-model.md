@@ -11,6 +11,8 @@
 UUID primary keys, `timestamptz` in UTC. A paper's local date is derived from
 the owner's timezone when composed.
 
+For proposed changes rather than current guarantees, see the [target architecture](postgres-architecture.md) and [implementation brief](postgres-implementation-brief.md).
+
 ## What a paper can prove
 
 Use this distinction when designing [Atlas](product-architecture.md#remembering-and-making). It is a limit on historical claims, not a migration proposal.

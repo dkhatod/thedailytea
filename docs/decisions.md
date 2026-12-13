@@ -43,6 +43,8 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 | 26 | **Provisional.** The Atlas route reads the latest 60 editions through the existing endpoints and says so when earlier printing is not drawn | A compact Atlas read needs a new endpoint, which needs review ([extension seams](extension-seams.md)). Revisit with the PostgreSQL redesign. |
 | 27 | **Provisional.** The reader's last look at an Atlas lives on the device only, as one date per paper | It carries no item opens ([product direction](product-direction.md#give-each-paper-an-atlas)). An account-wide date needs its own review. |
 
+**Provisional — PostgreSQL redesign.** [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) keeps reader ownership and starts with private computation. Consider cross-account public results only after isolation review and measured benefit. [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) proposes keeping evidence where decisions are made, not reconstructing history from current state. [Compare dated qualification with replay](postgres-design.md#paper-decisions-and-time): current links cannot recover unfollowed history. Prefer replay only if it preserves the same evidence through expiry at lower cost.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
