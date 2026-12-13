@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,21 @@ def _auto_ingest() -> None:
             conn.close()
     except Exception as exc:
         print(f"observer warning: lake ingest skipped: {exc}", file=sys.stderr)
+
+
+def _record_usage(surface: str, name: str) -> None:
+    """Best-effort report_usage telemetry at a dispatch choke point.
+
+    The lake is imported here, at dispatch time only, so `observe run`
+    startup never pays for (or risks) the lake import graph (the
+    cli_split startup-isolation tests). Recording must never fail the
+    command it observes: every failure — import, missing/locked/corrupt
+    lake — is swallowed; lake.record_report_usage itself never raises.
+    """
+    with suppress(Exception):
+        from .lake import record_report_usage
+
+        record_report_usage(surface, name, via="cli")
 
 
 def run_command(args: list[str]) -> int:
@@ -195,6 +211,7 @@ def _report_command(args: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     markdown = run_report(names[0], params=params or None)
+    _record_usage("report", names[0])
     sys.stdout.write(markdown)
     valid = ", ".join(_ERROR_BUDGET_METRICS)
     if strict_metrics is None:
@@ -413,6 +430,7 @@ def _affected_command(args: list[str]) -> int:
         )
         for nid in selection.nodeids():
             print(nid)
+    _record_usage("affected", "affected")
     return 0
 
 
@@ -420,7 +438,9 @@ def _sql_command(args: list[str]) -> int:
     from .reports import run_sql
 
     if len(args) == 1:
-        sys.stdout.write(run_sql(args[0]))
+        output = run_sql(args[0])
+        _record_usage("sql", "sql")
+        sys.stdout.write(output)
         return 0
     print(USAGE, file=sys.stderr)
     return 2
@@ -473,6 +493,7 @@ def _route_fallback(argv: list[str]) -> int:
     except Exception as exc:
         print(f"observer error: route {argv[0]} failed: {exc}", file=sys.stderr)
         return 2
+    _record_usage("route", argv[0])
     if isinstance(result, str):
         sys.stdout.write(result if result.endswith("\n") else result + "\n")
         return 0

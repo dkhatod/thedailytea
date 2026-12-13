@@ -558,3 +558,130 @@ def test_strict_metric_insufficient_history_exits_0(
     )
     assert done.returncode == 0
     assert "insufficient history" in done.stdout
+
+
+# --- Report/route usage telemetry (the report_usage lake table) ------------
+# Best-effort and additive: an executed report / sql / affected / agent-loop
+# route leaves one row so unused surfaces can be pruned quarterly. Recording
+# trouble must never change a command's exit code or output, and a missing
+# lake is skipped silently (read-only commands must not create one just to
+# record that they ran).
+
+
+def _seed_empty_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    from tdt_test_visibility.lake import connect
+
+    conn = connect()
+    conn.close()
+
+
+def _usage_rows() -> list[tuple[str, str, str]]:
+    from tdt_test_visibility.lake import connect
+
+    conn = connect(read_only=True)
+    try:
+        rows = conn.execute(
+            "SELECT surface, name, via, invoked_at IS NOT NULL FROM report_usage"
+            " ORDER BY surface, name"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert all(row[3] for row in rows)
+    return [(row[0], row[1], row[2]) for row in rows]
+
+
+def test_dispatch_records_report_sql_affected_and_route_usage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_empty_lake(tmp_path, monkeypatch)
+    from tdt_test_visibility import cli
+
+    assert cli.main(["report", "slow"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 0
+    assert cli.main(["affected", "--base", "HEAD"]) == 0
+    assert cli.main(["digest"]) == 0
+    # A second route: the recorded name is the route, not a shared bucket.
+    assert cli.main(["quarantine"]) == 0
+    # Only an executed report counts: an unknown name is a usage error.
+    assert cli.main(["report", "no-such-report"]) == 2
+    assert _usage_rows() == [
+        ("affected", "affected", "cli"),
+        ("report", "slow", "cli"),
+        ("route", "digest", "cli"),
+        ("route", "quarantine", "cli"),
+        ("sql", "sql", "cli"),
+    ]
+
+
+def test_usage_recording_skips_missing_lake_without_creating_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    from tdt_test_visibility import cli, lake
+
+    assert cli.main(["report", "slow"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 0
+    assert not lake.lake_path().is_file()
+
+
+def test_usage_recording_failure_never_changes_exit_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _seed_empty_lake(tmp_path, monkeypatch)
+    from tdt_test_visibility import cli, lake
+
+    real_connect = lake.connect
+    # Baseline exit codes on a healthy lake: what follows must match them.
+    assert cli.main(["report", "slow"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 0
+    capsys.readouterr()
+
+    def _boom_connect(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("lake locked")
+
+    monkeypatch.setattr(lake, "connect", _boom_connect)
+    # Locked/corrupt lake: report and sql already degrade gracefully, and
+    # the recording pass must not turn that into a failure. Assert the
+    # stream is clean too, so a swallowed error cannot leak as noise.
+    assert cli.main(["report", "slow"]) == 0
+    assert cli.main(["sql", "SELECT 1"]) == 0
+    broken = capsys.readouterr()
+    assert broken.err == ""
+    assert "locked" not in broken.out
+    monkeypatch.setattr(lake, "connect", real_connect)
+
+    def _boom_record(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("record failed")
+
+    # A route handler owns its own connect (a broken lake is its rc 2,
+    # pre-existing), so isolate the recording layer itself here.
+    monkeypatch.setattr(lake, "record_report_usage", _boom_record)
+    assert cli.main(["digest"]) == 0
+    assert "Failure digest" in capsys.readouterr().out
+
+
+def test_usage_recording_is_invisible_on_stdout_and_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Telemetry must not be reader-visible.
+
+    Treatment: the command records a row (asserted, so the arm really ran).
+    Control: the same command with the recording pass turned off at the
+    dispatch seam. Telemetry is invisible iff both arms print the same bytes.
+    """
+    _seed_empty_lake(tmp_path, monkeypatch)
+    from tdt_test_visibility import cli
+
+    assert cli.main(["digest"]) == 0
+    recorded = capsys.readouterr()
+    assert _usage_rows() == [("route", "digest", "cli")]
+
+    monkeypatch.setattr(cli, "_record_usage", lambda *args, **kwargs: None)
+    assert cli.main(["digest"]) == 0
+    control = capsys.readouterr()
+
+    assert recorded.out == control.out
+    assert recorded.err == control.err == ""

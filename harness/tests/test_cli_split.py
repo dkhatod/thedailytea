@@ -193,11 +193,14 @@ def test_cli_argv_and_help_errors_are_unchanged(
 
 
 def test_unknown_runner_fails_closed_without_adapter_imports(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tdt_test_visibility import cli
 
-    os.environ["TDT_VISIBILITY_HOME"] = str(tmp_path / "runs")
+    # monkeypatch, not os.environ: a bare assignment leaked the knob into every
+    # later test in the same process (test_visibility_lake's knobs probe failed
+    # only when these files ran together in one process).
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "runs"))
     assert cli.main(["run", "split", "--runner", "nope", "--", "true"]) == 2
     assert "observer error: unknown runner: nope" in capsys.readouterr().err
 

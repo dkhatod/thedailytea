@@ -52,6 +52,7 @@ __all__ = [
     "merge_lake_file",
     "normalize_failure",
     "prune_lake",
+    "record_report_usage",
     "sync_spans",
     "write_snapshot",
 ]
@@ -118,6 +119,14 @@ SCHEMA = (
     " escaped_nodeids VARCHAR[], escaped_signatures VARCHAR[],"
     " created_at TIMESTAMP, PRIMARY KEY (run_id, pr))",
     "CREATE INDEX IF NOT EXISTS selection_runs_pr_idx ON selection_runs (pr)",
+    # Report/route usage telemetry: one append row per executed report,
+    # sql, affected or agent-loop route (recorded best-effort by cli;
+    # names only, never the sql text or params). Interrogate with
+    # `observe sql "SELECT surface, name, COUNT(*) AS n FROM report_usage
+    # GROUP BY surface, name ORDER BY n DESC"` before pruning a surface.
+    "CREATE TABLE IF NOT EXISTS report_usage (invoked_at TIMESTAMP, surface VARCHAR,"
+    " name VARCHAR, via VARCHAR)",
+    "CREATE INDEX IF NOT EXISTS report_usage_name_idx ON report_usage (name)",
 )
 
 
@@ -169,6 +178,28 @@ def ensure_schema(conn: Any) -> None:
         conn.execute(statement)
 
 
+def record_report_usage(surface: str, name: str, via: str = "cli") -> None:
+    """Best-effort: append one report_usage row; never raises.
+
+    A missing lake file is skipped silently (recording must not create a
+    lake for a read-only command), and any open/write failure — locked,
+    corrupt, read-only — is swallowed so telemetry can never fail the
+    command that was being observed. ``invoked_at`` is naive UTC,
+    matching the other TIMESTAMP columns' convention (see prune_lake).
+    """
+    with suppress(Exception):
+        if not lake_path().is_file():
+            return
+        conn = connect()
+        try:
+            conn.execute(
+                "INSERT INTO report_usage (invoked_at, surface, name, via) VALUES (?, ?, ?, ?)",
+                [datetime.now(UTC).replace(tzinfo=None), surface, name, via],
+            )
+        finally:
+            conn.close()
+
+
 def _has_run_sources(run_dir: Path) -> bool:
     return (run_dir / "events.jsonl").is_file() or (run_dir / "manifest.json").is_file()
 
@@ -203,7 +234,9 @@ def _fingerprint_run(run_dir: Path) -> str:
         for path in sorted(cov_dir.glob("data-*")):
             if path.is_file():
                 stat = path.stat()
-                hasher.update(f"\0coverage/{path.name}:{stat.st_size}:{stat.st_mtime_ns}\0".encode())
+                hasher.update(
+                    f"\0coverage/{path.name}:{stat.st_size}:{stat.st_mtime_ns}\0".encode()
+                )
     return hasher.hexdigest()
 
 
@@ -271,8 +304,7 @@ def _ingest_coverage_best_effort(run_dir: Path, run_id: str) -> None:
             own.close()
     except Exception as exc:
         print(
-            f"visibility: coverage ingest failed for {run_dir.name}: "
-            f"{type(exc).__name__}: {exc}",
+            f"visibility: coverage ingest failed for {run_dir.name}: {type(exc).__name__}: {exc}",
             file=sys.stderr,
         )
 
@@ -296,14 +328,10 @@ def ingest_coverage(
     root = Path(repo_root) if repo_root is not None else REPO_ROOT
     run_id = _peek_run_id(run_dir)
     if conn is not None:
-        return ingest_coverage_data(
-            conn, run_dir, run_id, repo_root=root, module=coverage_module
-        )
+        return ingest_coverage_data(conn, run_dir, run_id, repo_root=root, module=coverage_module)
     own = connect()
     try:
-        return ingest_coverage_data(
-            own, run_dir, run_id, repo_root=root, module=coverage_module
-        )
+        return ingest_coverage_data(own, run_dir, run_id, repo_root=root, module=coverage_module)
     finally:
         own.close()
 
@@ -352,8 +380,7 @@ def coverage_completeness(conn: Any) -> dict[str, Any]:
         latest_run_id, latest_ok, latest_runner_raw = latest
         latest_runner = latest_runner_raw or "pytest"
         latest_rows, latest_nodeids = conn.execute(
-            "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage "
-            "WHERE run_id = ?",
+            "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage WHERE run_id = ?",
             [latest_run_id],
         ).fetchone()
         if latest_runner == "vitest":
