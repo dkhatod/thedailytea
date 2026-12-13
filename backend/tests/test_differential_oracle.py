@@ -98,7 +98,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
 from app.curated.styles import load_style
 from app.repositories.page_plans import EditionPagePlanRepo
-from app.services.compose import ComposeService
+from app.curated.contracts.facts import ItemFacts
+from app.services.compose import ComposeService, Composed
 from app.services.curated_compose import (
     CURATED,
     compose_plans,
@@ -289,7 +290,7 @@ async def _stored_essential(
     return {"edition": edition, "items": items, "cuts": cuts, "seen": seen}
 
 
-def _assert_essential_matches(planned: object, stored: dict[str, object]) -> None:
+def _assert_essential_matches(planned: Composed, stored: dict[str, object]) -> None:
     """The semantic key, part by part, so a failure names its field."""
     edition = stored["edition"]
     assert isinstance(edition, dict)
@@ -368,12 +369,15 @@ async def test_planned_legacy_edition_matches_pg_materialized_edition(
     assert seeded["a1"][1] in planned1.item_version_ids
     assert seeded["old"][1] not in planned1.item_version_ids
     assert planned1.window_cuts >= 1
-    dup_reasons = {
-        reason.get("code")
-        for row in planned1.cut_rows
-        if row["item_version_id"] == seeded["dup"][1]
-        for reason in row["reasons"]
-    }
+    dup_reasons = set()
+    for row in planned1.cut_rows:
+        if row["item_version_id"] != seeded["dup"][1]:
+            continue
+        raw_reasons = row["reasons"]
+        if isinstance(raw_reasons, list):
+            dup_reasons.update(
+                reason.get("code") for reason in raw_reasons if isinstance(reason, dict)
+            )
     assert "duplicate_of" in dup_reasons, planned1.cut_rows
     assert planned1.item_rows and planned1.cut_rows
 
@@ -595,8 +599,8 @@ async def test_planned_curated_edition_matches_pg_materialized_edition(
 # --- Corpus day through the pure curated path (fast, no Pg) ---------------------
 
 
-def _section_of(item_id: str, facts: Mapping[str, object]) -> str:
-    facts_item = facts[item_id]  # type: ignore[index]
+def _section_of(item_id: str, facts: Mapping[str, ItemFacts]) -> str:
+    facts_item = facts[item_id]
     return next(
         (group for group in GROUP_ORDER if facts_item.kind in RUNDOWN_GROUPS[group]),
         "ahead",
