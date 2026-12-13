@@ -15,14 +15,23 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
     D4  drifted DB      scratch DB stamped at head's parent revision
                         -> TestDatabaseDriftError fast, remedy names upgrade head
     D5  hung check      deliberately spinning python child
-                        -> watchdog SIGABRTs the process group; faulthandler
-                           stack sample captured (the sampler itself is drilled)
+                        -> watchdog SIGUSR1s the process group; the child's
+                           faulthandler self-dump is captured with no macOS
+                           crash report (the sampler itself is drilled)
 
-Watchdog: every check child runs with PYTHONFAULTHANDLER=1 armed (clean_env).
-At the check's timeout_s the runner SIGABRTs the child's process group so the
-interpreter dumps all thread stacks to the log before dying; a bounded sample
-(last-resort ~60 lines, app frames first) lands in summary.json and the drill
-FAILs with reason "timeout + stack sample". Normal completion is unchanged.
+Watchdog: every check child runs with PYTHONFAULTHANDLER=1 armed (clean_env)
+plus a SIGUSR1 self-dump sitecustomize shim on PYTHONPATH. At the check's
+timeout_s the runner SIGUSR1s the child's process group: the shim dumps all
+thread stacks to the real stderr and the child exits 124 itself — no SIGABRT,
+so macOS ReportCrash writes no Python-*.ips dialog. A child that survives the
+SIGUSR1 grace (shim blocked/deferred) escalates to the old SIGABRT path
+(faulthandler fatal dump, crash report and all), then SIGKILL; a shape that
+ignores PYTHONPATH (isolated/-S interpreters — none of the shapes here) dies
+on SIGUSR1's default action with no dump, degrading to the bounded tail.
+A bounded sample (~60 lines, app frames first) lands in summary.json and an
+unexpected timeout FAILs with reason "timeout + stack sample". Normal
+completion is unchanged. SIGABRT-first was the old design; its stack evidence
+was identical, but every firing cost a user-visible crash dialog.
 py-spy was rejected for this (macOS attach needs root); faulthandler is in-band.
 
 Run:  uv run python scripts/run_drills.py [--only D1,D4] [--no-memguard] [--keep]  (or: make drills)
@@ -63,13 +72,81 @@ DRILL_KNOBS = [
     "PYTHONFAULTHANDLER",
 ]
 
-# Watchdog bounds: after SIGABRT the group gets this long to dump and exit,
-# then SIGKILL. Memguard's own timeout sits further out as a backstop (its
-# SIGKILL must not preempt the dump); its memory kill is unchanged.
+# Watchdog bounds: after SIGUSR1 the group gets USR1_GRACE_S to self-dump and
+# exit, then SIGABRT (fallback only), then SIGKILL. Memguard's own timeout
+# sits further out as a backstop (its SIGKILL must not preempt the dump); its
+# memory kill is unchanged.
+USR1_GRACE_S = 5
 ABORT_GRACE_S = 10
 KILL_GRACE_S = 5
 MEMGUARD_BACKSTOP_S = 30
 STACK_SAMPLE_LIMIT = 60
+
+# SIGUSR1 self-dump shim: written into the scratch workdir and prepended to
+# every child's PYTHONPATH (clean_env), so site.py imports it as
+# `sitecustomize` at interpreter startup in all child shapes drills use
+# (direct python, `uv run python -c`, `uv run pytest`). It registers one
+# handler: on SIGUSR1, dump all thread stacks via faulthandler to the real
+# stderr and os._exit(124). The real stderr is fd 2 dup'd at import time —
+# before e.g. pytest capture redirects fd 2 — so the dump reaches the
+# runner's pipe even though _exit skips pytest's capture flush. Normal
+# completion never signals, so the shim is inert on the happy path.
+SHIM_DIR = WORK / "watchdog-shim"
+SHIM_MARKER = "DRILLS_WATCHDOG_SIGUSR1_DUMP"
+_SHIM_TEMPLATE = """\
+# Auto-written by scripts/run_drills.py (drills watchdog); reached via PYTHONPATH.
+# On SIGUSR1: dump all thread stacks to the real stderr, then exit 124.
+# No SIGABRT — a fatal-signal dump makes macOS ReportCrash write Python-*.ips.
+import faulthandler as _fh
+import os as _os
+import signal as _sig
+import sys as _sys
+
+_MARKER = "__SHIM_MARKER__"
+try:
+    _REAL_ERR = _os.dup(2)
+except OSError:
+    _REAL_ERR = None
+
+
+def _dump_and_exit(signum, frame):
+    try:
+        if _REAL_ERR is not None:
+            _f = _os.fdopen(_os.dup(_REAL_ERR), "w")
+            _owned = True
+        else:
+            _f, _owned = _sys.stderr, False
+        try:
+            _f.write(_MARKER + "\\n")
+            _fh.dump_traceback(file=_f)
+            _f.flush()
+        finally:
+            if _owned:
+                _f.close()
+        _sys.stdout.flush()
+        _sys.stderr.flush()
+    except Exception:
+        pass
+    finally:
+        _os._exit(124)
+
+
+try:
+    _sig.signal(_sig.SIGUSR1, _dump_and_exit)
+except Exception:
+    pass
+"""
+
+
+def ensure_shim() -> Path:
+    """Write the SIGUSR1 sitecustomize shim into the scratch workdir."""
+    SHIM_DIR.mkdir(parents=True, exist_ok=True)
+    target = SHIM_DIR / "sitecustomize.py"
+    src = _SHIM_TEMPLATE.replace("__SHIM_MARKER__", SHIM_MARKER)
+    if not target.is_file() or target.read_text() != src:
+        target.write_text(src)
+    return SHIM_DIR
+
 
 RESULTS: list[dict] = []
 
@@ -81,18 +158,47 @@ def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     # env is the one mechanism that reaches all shapes without argv surgery.
     # Forced after `extra` — a drill child is always samplable by the watchdog.
     env["PYTHONFAULTHANDLER"] = "1"
+    # Prepend the SIGUSR1 self-dump shim (see ensure_shim): a caller's own
+    # PYTHONPATH (e.g. D2/D3's backend/) stays intact behind it.
+    shim = str(ensure_shim())
+    parts = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != shim]
+    env["PYTHONPATH"] = os.pathsep.join([shim, *parts])
     return env
 
 
 def stack_sample(out: str, limit: int = STACK_SAMPLE_LIMIT) -> list[str]:
     """Bounded faulthandler dump from `out`: header, app frames first, then context.
 
-    Takes the last "Fatal Python error" block (the watchdog's SIGABRT dump),
-    surfaces frames in app code / `<string>` probes ahead of stdlib noise, and
-    caps the result at `limit` lines. No dump marker -> bounded non-empty tail.
+    Accepts both dump shapes: the bare SIGUSR1 self-dump (the shim's marker
+    line followed by `Thread 0x...` blocks from dump_traceback) and the
+    legacy SIGABRT fallback block (`Fatal Python error: ...`). Takes the last
+    dump block, surfaces frames in app code / `<string>` probes ahead of
+    stdlib noise, and caps the result at `limit` lines. No dump marker ->
+    bounded non-empty tail.
     """
+
+    def is_header(ln: str) -> bool:
+        s = ln.strip()
+        return (
+            s.startswith("Fatal Python error")
+            or s == SHIM_MARKER
+            or s.startswith(("Thread 0x", "Current thread 0x"))
+        )
+
     lines = out.splitlines()
-    starts = [i for i, ln in enumerate(lines) if ln.startswith("Fatal Python error")]
+    # A dump group opens at its marker/Fatal line; bare Thread headers alone
+    # (no marker seen) open at the first one. Latest group wins.
+    starts = [
+        i
+        for i, ln in enumerate(lines)
+        if ln.strip() == SHIM_MARKER or ln.startswith("Fatal Python error")
+    ]
+    if not starts:
+        starts = [
+            i
+            for i, ln in enumerate(lines)
+            if ln.strip().startswith(("Thread 0x", "Current thread 0x"))
+        ][:1]
     if not starts:
         return [ln for ln in lines if ln.strip()][-limit:]
     block = [ln for ln in lines[starts[-1] :] if ln.strip()]
@@ -118,9 +224,8 @@ def stack_sample(out: str, limit: int = STACK_SAMPLE_LIMIT) -> list[str]:
             sample.append(ln)
 
     for ln in block:
-        if ln.startswith("Fatal Python error"):
+        if is_header(ln):
             add(ln)
-            break
     for ln in block:
         if is_app_frame(ln):
             add(ln)
@@ -150,13 +255,18 @@ def run_check(
     """Run one proving check (memguard-wrapped), log it, return timing/excerpt.
 
     Watchdog: the child leads its own process group (`start_new_session`). If
-    it outlives `timeout_s`, the runner SIGABRTs the group — faulthandler (armed
-    by clean_env) dumps every thread's stack to stderr before the abort — then
-    SIGKILLs after a grace. `timed_out`/`stack_sample` ride along in the result;
-    `expect_timeout=True` marks a drill that times out on purpose (D5), so the
-    generic FAIL forcing in record() does not fire for it. Normal completion
-    returns exactly what it returned before the watchdog existed, plus the
-    (empty) watchdog fields.
+    it outlives `timeout_s`, the runner SIGUSR1s the group — the shim
+    sitecustomize (armed by clean_env) dumps every thread's stack to the real
+    stderr and the child exits 124 itself, so no macOS crash report is
+    written. A survivor of the SIGUSR1 grace escalates to SIGABRT (the old
+    faulthandler fatal dump), then SIGKILL after their graces. If the shim
+    never imported (a shape ignoring PYTHONPATH), SIGUSR1's default action
+    kills the group without a dump: `stack_sample` degrades to the bounded
+    tail and the drill still FAILs on the timeout itself.
+    `timed_out`/`stack_sample` ride along in the result; `expect_timeout=True`
+    marks a drill that times out on purpose (D5), so the generic FAIL forcing
+    in record() does not fire for it. Normal completion returns exactly what
+    it returned before the watchdog existed, plus the (empty) watchdog fields.
     """
     cmd = list(argv)
     if use_memguard and MEMGUARD.is_file():
@@ -178,22 +288,30 @@ def run_check(
         stdout, stderr = proc.communicate(timeout=timeout_s)
     except subprocess.TimeoutExpired:
         timed_out = True
-        _signal_group(proc.pid, signal.SIGABRT)
+        _signal_group(proc.pid, signal.SIGUSR1)
         try:
-            stdout, stderr = proc.communicate(timeout=ABORT_GRACE_S)
+            stdout, stderr = proc.communicate(timeout=USR1_GRACE_S)
         except subprocess.TimeoutExpired:
-            _signal_group(proc.pid, signal.SIGKILL)
+            # Shim absent or its handler deferred (e.g. parked in a long C
+            # call): the old SIGABRT path still buys a faulthandler fatal
+            # dump — at the price of a macOS crash report — then SIGKILL.
+            _signal_group(proc.pid, signal.SIGABRT)
             try:
-                stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
+                stdout, stderr = proc.communicate(timeout=ABORT_GRACE_S)
             except subprocess.TimeoutExpired:
                 _signal_group(proc.pid, signal.SIGKILL)
-                stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
+                try:
+                    stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
+                except subprocess.TimeoutExpired:
+                    _signal_group(proc.pid, signal.SIGKILL)
+                    stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
     wall = time.monotonic() - t0
     out = stdout + stderr
     if timed_out:
         out = (
-            f"WATCHDOG TIMEOUT after {timeout_s}s: SIGABRT to process group "
-            f"{proc.pid}; faulthandler stack sample in stderr below\n" + out
+            f"WATCHDOG TIMEOUT after {timeout_s}s: SIGUSR1 to process group "
+            f"{proc.pid} (SIGABRT/SIGKILL escalation on grace expiry); "
+            f"faulthandler stack sample in stderr below\n" + out
         )
     rc = 124 if timed_out else proc.returncode
     log = LOGDIR / f"{log_name or name}.log"
@@ -606,16 +724,30 @@ def d4(use_memguard: bool) -> None:
     )
 
 
+def _crash_reports() -> set[str]:
+    """Filenames of macOS Python crash reports (empty off macOS/no such dir)."""
+    reports = Path.home() / "Library/Logs/DiagnosticReports"
+    if not reports.is_dir():
+        return set()
+    return {p.name for p in reports.glob("Python-*.ips")}
+
+
 # ---------------------------------------------------------------- D5
 def d5(use_memguard: bool) -> None:
     """Drill the sampler itself: a hung child must leave a stack, not just die.
 
     Spawns a deliberately spinning python snippet through the same run_check /
     memguard path as D1-D4 with a 3s watchdog, asserts the faulthandler dump
-    was captured with the spinning frame, and that the whole process group is
-    reliably gone afterwards (no orphaned spinner left on the machine).
+    was captured with the spinning frame, that the whole process group is
+    reliably gone afterwards (no orphaned spinner left on the machine), and
+    that no new macOS Python-*.ips crash report appeared — the SIGUSR1
+    self-dump must not become a user-visible "Python quit unexpectedly".
+    (Attribution is by filename delta over this drill's short window; a
+    concurrent lane aborting in the same seconds would show up here — the
+    note names the files so a confound is diagnosable, not silent.)
     """
     t0 = time.monotonic()
+    reports_before = _crash_reports()
     code = (
         "print('DRILL_D5 spinning', flush=True)\n"
         "def spin_forever():\n"
@@ -638,26 +770,45 @@ def d5(use_memguard: bool) -> None:
         group_gone = True
     except PermissionError:
         group_gone = False
+    if SHIM_MARKER not in c["out"]:
+        # SIGABRT fallback was (or may have been) taken: ReportCrash lags an
+        # abort by seconds, so give it a short window to attribute honestly
+        # instead of counting before the report lands.
+        deadline = time.monotonic() + 2.5
+        while time.monotonic() < deadline and _crash_reports() == reports_before:
+            time.sleep(0.25)
+    reports_after = _crash_reports()
+    new_reports = sorted(reports_after - reports_before)
     sample = c["stack_sample"]
     asserts = {
         "watchdog fired at the 3s deadline (timed_out)": c["timed_out"] is True,
         "rc 124 (timeout convention)": c["rc"] == 124,
         "child started (marker before the spin)": "DRILL_D5 spinning" in c["out"],
-        "faulthandler dump captured": any(ln.startswith("Fatal Python error") for ln in sample),
+        "faulthandler dump captured (SIGUSR1 self-dump or SIGABRT fallback)": any(
+            ln.strip() == SHIM_MARKER
+            or ln.startswith(("Fatal Python error", "Thread 0x", "Current thread 0x"))
+            for ln in sample
+        ),
         "stack sample names the spinning frame": any("spin_forever" in ln for ln in sample),
         "stack sample bounded (<=60 lines)": 0 < len(sample) <= STACK_SAMPLE_LIMIT,
         "watchdog fired near deadline and runner recovered (<20s)": 2.9 <= c["wall_s"] < 20,
         "spinning process group reliably dead (pid gone)": group_gone,
+        "no new macOS crash report (Python-*.ips) from the watchdog": not new_reports,
     }
     verdict = "PASS" if all(asserts.values()) else "FAIL"
     record(
         "D5",
-        "deliberately spinning python child; 3s watchdog must SIGABRT-sample it",
+        "deliberately spinning python child; 3s watchdog must SIGUSR1-sample it "
+        "without a crash report",
         verdict,
         time.monotonic() - t0,
         [c],
         asserts,
-        [f"stack sample ({len(sample)} lines): " + " | ".join(sample[:4])],
+        [
+            f"stack sample ({len(sample)} lines): " + " | ".join(sample[:4]),
+            f"crash reports before={len(reports_before)} after={len(reports_after)} "
+            f"new={new_reports or 'none'}",
+        ],
     )
 
 
