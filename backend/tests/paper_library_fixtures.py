@@ -6,6 +6,10 @@ Four modules need that teardown and the readers and papers that go with it —
 the library listing and one link (`test_paper_library_api.py`), following a feed
 (`test_paper_sources_api.py`), the desks a paper shows
 (`test_paper_desks_api.py`), and creating a paper (`test_papers_api.py`).
+
+A case in those modules that commits without taking `client` gets no sweep from
+here: it takes `cleanup` (from `tests.fixtures_db`) and appends the id it made.
+`test_paper_sources_api.py`'s two repository-level cases do exactly that.
 """
 
 from __future__ import annotations

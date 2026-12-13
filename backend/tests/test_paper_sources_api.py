@@ -210,13 +210,20 @@ async def test_adding_existing_feed_to_second_paper_preserves_shared_health(
 
 
 async def test_concurrent_identical_links_yield_one_row_and_stable_alias(
-    session: AsyncSession, database: Database
+    session: AsyncSession, database: Database, cleanup: list[uuid.UUID]
 ) -> None:
     """Brief A race: identical adds in separate sessions insert one link;
-    the loser gets the winner's alias with inserted=False, not an error."""
+    the loser gets the winner's alias with inserted=False, not an error.
+
+    This case drives the repository on its own sessions, not the app, so it
+    takes no `client` — and therefore no `client` teardown. `cleanup` owns the
+    rows it commits (the link also opens a follow episode; that cascades from
+    the paper).
+    """
     import asyncio
 
     user_id = await make_user(session)
+    cleanup.append(user_id)
     profile = await seed_profile(session, user_id=user_id)
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await session.commit()
@@ -239,11 +246,16 @@ async def test_concurrent_identical_links_yield_one_row_and_stable_alias(
 
 
 async def test_stale_archive_token_cannot_archive_a_restored_source(
-    session: AsyncSession,
+    session: AsyncSession, cleanup: list[uuid.UUID]
 ) -> None:
     """Brief A stale check: a verification holding the pre-restore token
-    must not archive the source the reader has since restored."""
+    must not archive the source the reader has since restored.
+
+    No `client` here either: `cleanup` is what deletes the source this case
+    commits, the same way every other repository-level case does.
+    """
     user_id = await make_user(session)
+    cleanup.append(user_id)
     repo = SourceRepository(session, user_id=user_id)
     identity = {
         "plugin_id": "test",
