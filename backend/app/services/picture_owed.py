@@ -30,7 +30,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.picture_facts_store import PictureFactsStore
+from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
 from app.services.picture_sizes import Decoded, DecodePasses, record_quality
 
 logger = logging.getLogger("app.pictures")
@@ -118,7 +118,10 @@ async def owed_rows(
     owed: list[Owed] = []
     for row in rows.mappings().all():
         address = owed_address(row["payload"])
-        if address is None or facts.read(address) is not None:
+        if address is None:
+            continue
+        stored = facts.read(address)
+        if stored is not None and stored.facts_version == FACTS_VERSION:
             continue
         owed.append(Owed(item_id=row["item_id"], address=address))
         if len(owed) >= max(0, limit):
@@ -143,7 +146,8 @@ async def measure_owed(
     stats = {"owed": 0, "measured": 0, "known": 0, "failed": 0}
     for one in owed:
         stats["owed"] += 1
-        if facts.read(one.address) is not None:
+        stored = facts.read(one.address)
+        if stored is not None and stored.facts_version == FACTS_VERSION:
             stats["known"] += 1
             continue
         payload, filled = await record_quality(
