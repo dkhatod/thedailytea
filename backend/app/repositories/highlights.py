@@ -211,9 +211,17 @@ class HighlightRepository(BaseRepository):
         block = block_text(body[block_index])
         if block is None:
             return
-        if end_offset > len(block):
+        # Offsets count UTF-16 code units (§9.1: JavaScript string lengths),
+        # not Python code points — an astral character is two units here
+        # and one there, so slice the UTF-16 encoding, never the str.
+        units = block.encode("utf-16-le")
+        if end_offset * 2 > len(units):
             raise HighlightRangeError("end_offset is outside the marked block")
-        if block[start_offset:end_offset] != quote:
+        try:
+            marked = units[start_offset * 2 : end_offset * 2].decode("utf-16-le")
+        except UnicodeDecodeError:
+            raise HighlightRangeError("quote does not match the marked range") from None
+        if marked != quote:
             raise HighlightRangeError("quote does not match the marked range")
 
     async def edit(

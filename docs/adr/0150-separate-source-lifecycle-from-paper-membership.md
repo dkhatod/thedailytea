@@ -1,6 +1,6 @@
 # ADR-0150: Separate source lifecycle from paper membership
 
-- **Status:** proposed
+- **Status:** accepted (implemented and hardened: winning-write lifecycle, race-safe link, stale-check CAS — see the sources commits on feat/postgres-slices-a-f)
 - **Date:** 2026-12-12
 - **Deciders:** Project maintainers
 - **Related:** TASK-DK0600, ADR-0004, ADR-0005, ADR-0009, ADR-0046
@@ -102,4 +102,17 @@ permission to reset a database.
 
 - [Ownership and version invariants](../data-model.md)
 - [Generated PostgreSQL constraints](../schema.md)
+- [API regression](../../backend/tests/test_paper_library_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`
+
+## Implementation note (2026-12-13)
+
+Landed beyond this ADR's original scope, after audit: lifecycle is derived
+from the winning write (`create_or_unarchive` locks the row and returns
+`created`/`restored`/`updated_at`; the service preflight is deleted), the
+"remaining shared effect" above is fixed (health resets only on genuine
+restoration), `link()` is race-safe (`ON CONFLICT DO NOTHING` + winner
+re-read under the paper lock), and a stale first-fetch check archives via
+CAS on `updated_at` so it cannot archive a subsequently restored source.
+The alias-collision race for *different* sources remains as recorded under
+Negative.
 - [API regression](../../backend/tests/test_paper_library_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`

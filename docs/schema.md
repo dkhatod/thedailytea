@@ -179,6 +179,7 @@ CREATE TABLE users (
     disabled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    reads_generation BIGINT DEFAULT 0 NOT NULL,
     PRIMARY KEY (id),
     CHECK (((interests IS NULL) OR (cardinality(interests) <= 50))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
@@ -364,6 +365,24 @@ CREATE INDEX profile_sources_user_id_idx ON profile_sources USING btree (user_id
 ```
 
 ``` sql
+CREATE TABLE follow_episodes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    opened_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    closed_at TIMESTAMPTZ,
+    PRIMARY KEY (id),
+    CHECK (((closed_at IS NULL) OR (closed_at >= opened_at)))
+);
+ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX follow_episodes_open_uq ON follow_episodes USING btree (user_id, profile_id, source_id) WHERE (closed_at IS NULL);
+```
+
+``` sql
 CREATE TABLE profile_desks (
     profile_id UUID NOT NULL,
     user_id UUID NOT NULL,
@@ -484,6 +503,7 @@ CREATE TABLE source_runs (
 );
 ALTER TABLE source_runs ADD CONSTRAINT source_runs_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX source_runs_id_user_uq ON source_runs USING btree (id, user_id);
 CREATE INDEX source_runs_source_started_idx ON source_runs USING btree (source_id, started_at DESC);
 CREATE INDEX source_runs_user_id_idx ON source_runs USING btree (user_id);
 ```
@@ -502,6 +522,7 @@ CREATE TABLE items (
 );
 ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX items_id_source_user_uq ON items USING btree (id, source_id, user_id);
 CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
 CREATE INDEX items_user_id_idx ON items USING btree (user_id);
 ```
@@ -522,17 +543,22 @@ CREATE TABLE item_versions (
     content_hash_version SMALLINT NOT NULL,
     fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
+    revision BIGINT NOT NULL,
+    source_run_id BIGINT,
     PRIMARY KEY (id),
     CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
     CHECK ((content_hash_version >= 1)),
     UNIQUE (id, user_id),
+    UNIQUE (item_id, revision),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
     CHECK ((schema_version >= 1)),
     CHECK ((type <> ''::text))
 );
 ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
-CREATE INDEX item_versions_item_fetched_idx ON item_versions USING btree (item_id, fetched_at DESC);
+ALTER TABLE item_versions ADD CONSTRAINT item_versions_source_run_id_user_fkey
+  FOREIGN KEY (source_run_id, user_id) REFERENCES source_runs(id, user_id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX item_versions_id_item_user_uq ON item_versions USING btree (id, item_id, user_id);
 CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_id, canonical_url) WHERE (canonical_url IS NOT NULL);
 CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
 ```
@@ -699,6 +725,65 @@ ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
 CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
 ```
 
+``` sql
+CREATE TABLE publication_requests (
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    request_key TEXT NOT NULL,
+    edition_id UUID NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, profile_id, request_key),
+    UNIQUE (edition_id)
+);
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE qualifications (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    item_version_id UUID NOT NULL,
+    evidence_key TEXT NOT NULL,
+    edition_id UUID,
+    decided_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((evidence_key <> ''::text)),
+    UNIQUE (user_id, profile_id, item_version_id, evidence_key),
+    UNIQUE (id, user_id)
+);
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_id_source_id_user_fkey
+  FOREIGN KEY (item_id, source_id, user_id) REFERENCES items(id, source_id, user_id) ON DELETE RESTRICT;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_version_id_item_id_user_fkey
+  FOREIGN KEY (item_version_id, item_id, user_id) REFERENCES item_versions(id, item_id, user_id) ON DELETE RESTRICT;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE qualification_matches (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    qualification_id UUID NOT NULL,
+    rule_key TEXT NOT NULL,
+    reason JSONB NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(reason) = 'object'::text)),
+    UNIQUE (qualification_id, rule_key)
+);
+ALTER TABLE qualification_matches ADD CONSTRAINT qualification_matches_qualification_id_user_fkey
+  FOREIGN KEY (qualification_id, user_id) REFERENCES qualifications(id, user_id) ON DELETE CASCADE;
+```
+
 ### 3.5 Instance-level
 
 Tables that belong to the instance rather than to a user. `jobs` is
@@ -819,6 +904,10 @@ CREATE TABLE item_highlights (
     note TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    origin_edition_id UUID,
+    origin_title TEXT,
+    origin_url TEXT,
+    origin_source_name TEXT,
     PRIMARY KEY (id),
     CHECK ((block_index >= 0)),
     CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
@@ -828,6 +917,8 @@ CREATE TABLE item_highlights (
 );
 ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_item_version_id_fkey
   FOREIGN KEY (item_version_id) REFERENCES item_versions(id) ON DELETE RESTRICT;
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_origin_edition_id_fkey
+  FOREIGN KEY (origin_edition_id) REFERENCES editions(id) ON DELETE SET NULL;
 ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 CREATE UNIQUE INDEX item_highlights_once_idx ON item_highlights USING btree (user_id, item_version_id, block_index, start_offset, end_offset);
@@ -877,11 +968,14 @@ CREATE TABLE note_sources (
     item_id UUID NOT NULL,
     position INT DEFAULT 0 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    item_version_id UUID,
     PRIMARY KEY (note_id, item_id),
     CHECK (("position" >= 0))
 );
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE CASCADE;
+ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_version_id_user_fkey
+  FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
 CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);

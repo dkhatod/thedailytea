@@ -1,5 +1,7 @@
 # PostgreSQL implementation brief for agents
 
+**Status (2026-12-13):** slices A, B (delivery identity/revisions, episodes, stage-1 qualifications), C (publication identity + single-insert), D (origins, Atlas identity/gaps, forget fence), E (verified capture, origin snapshot, exact kept versions), and F (facts versioning, job dedupe scoping, load_pool baseline) have landed on `feat/postgres-slices-a-f` with fail-before/pass-after consumer tests. Remaining brief items are the stage-2 pieces named in `postgres-architecture.md`'s status note — do not treat them as done.
+
 **Goal:** Deliver the [PostgreSQL target](postgres-architecture.md) incrementally when a feature needs it. Pick **one** relevant slice below. This is a reusable brief, not an instruction to implement the backlog, edit a shared checklist or replace a working path opportunistically.
 
 **Architecture:** One writer per fact in a modular application. Services coordinate transactions, repositories own scoped SQL, plugins use the SDK. [Evidence stays with the decision](adr/0188-preserve-evidence-at-the-decision-boundary.md); [reuse confers no rights](adr/0187-a-private-garden-with-reusable-public-work.md). Both ADRs are proposed. Current contracts win until a reviewed change lands.

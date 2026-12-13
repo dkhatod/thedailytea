@@ -120,7 +120,16 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   (default false), `catalog_ref` (nullable). The unique index on
   `(user_id, plugin_id, config_hash)` is **total**, not filtered by
   `archived_at`: one row per config, ever, so refollow un-archives the existing
-  row instead of guessing between archived duplicates.
+  row instead of guessing between archived duplicates. The follow's
+  lifecycle (`created` / `restored`) is derived from that winning write
+  under a row lock, never a preflight read, and the write returns the
+  row's `updated_at` (bumped on every follow): shared fetch health in
+  `source_state` is reset **only on genuine restoration** — reusing an
+  active source for a second paper is a health no-op, because that health
+  belongs to every paper already following it. A first-fetch check may
+  archive the source only while its token still matches
+  (`archive_if_unchanged`); a check started before a remove+refollow
+  cannot archive the restored row.
 - `source_state`: worker-owned fetch bookkeeping, 1:1 with `sources`: `health`,
   `consecutive_failures`, `next_fetch_at`, and the plugin's opaque `state`.
   It carries **no `user_id`** (see Invariants).
@@ -138,6 +147,22 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   plate (`/cutouts/<digest>.webp`) and whose `holds_px` is the print width that
   plate's edge holds. The bytes live in the disposable derived cache, never in the
   row (docs/picture-facts.md §8).
+- `item_versions.revision`: per-item observation order (1..n, unique on
+  `(item_id, revision)`), assigned under the item-row lock at store time.
+  **Latest means highest revision everywhere** — never `fetched_at` (ties
+  within a batch) or uuid order. `source_run_id` names the run that
+  delivered the version. The store is fenced by job attempt: a stale
+  attempt (reaped and reclaimed) inserts nothing, and two concurrent
+  identical batches append one version between them (locked re-read).
+  Genuine content reversion (A disclosed, then B, then A again in a fresh
+  fetch) still appends — distinguishing that from a redelivery needs a
+  plugin-stated delivery key, which does not exist yet.
+- `follow_episodes`: membership history the hard-deleted link cannot
+  prove. A row opens in the same transaction as a real link insertion and
+  closes on unlink (one unlink writer serves the API and onboarding);
+  at most one open per `(user_id, profile_id, source_id)`. Archive is
+  disablement, not unlinking, and closes nothing. Backfilled from
+  current links at their `created_at`; earlier history stays unknown.
 
 ## 5. Editions
 
@@ -198,6 +223,26 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   16 to 139 kB measured on the seven mockup editions, and a second frame is then a row,
   not a migration. The row dies with its edition and every read is scoped by `user_id`
   (ADR-0089 §3).
+- **Publication is a single INSERT.** Counters and layout geometry ride
+  the edition insert itself; nothing UPDATEs an `editions` row after
+  inserting it (§8's append-only rule holds literally, trigger-none
+  included in tests).
+- `publication_requests`: one row per publication *act*, keyed by
+  `(user_id, profile_id, request_key)` and bound to its edition in the
+  same transaction. The worker passes `job:<id>`, stable across a
+  crash-and-reap rerun of the same job, so a retry after commit returns
+  the prior edition and writes nothing. A distinct act (a new job) is a
+  new key and publishes normally.
+- `qualifications` + `qualification_matches` (stage 1): one decision per
+  (paper, exact version, evidence fingerprint) for every version an
+  edition printed or cut, with the row's structured reasons as matches.
+  The fingerprint (`evidence_key`) hashes the layout and per-source
+  priority at plan time, so changing only paper B's instructions mints
+  B's new decision while A's stands; as-of reads answer matched-then
+  vs matched-now (`repositories/qualifications.py`). Composite FKs prove
+  version→item→source and match→decision: a wrong-parent decision cannot
+  be recorded. Pool items neither printed nor cut have no decision row
+  yet, and overlapping-rule precedence is deliberately unsettled.
 - `edition_cuts`: *cut* decisions: edition, section, item version, source,
   **title and URL snapshots**, structured reasons. The item-version FK is
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning
@@ -255,6 +300,24 @@ so a future ranker needs no schema change.
   (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
   `profile_item_seen.first_edition_id`). Those are the only allowed updates to
   an otherwise frozen edition.
+- **Latest version means highest `revision`.** Timestamps tie within a
+  batch and uuids are random; revision is the only version order, assigned
+  under the item lock so concurrent stores cannot fork it. The superseded
+  fetched-at index was dropped (migration 0040).
+- **Membership transitions are atomic with their history.** Link/unlink
+  and follow-episode open/close commit together under the paper lock;
+  a half-applied transition cannot exist.
+- **Ingest stores are fenced by job attempt.** A reaped-and-reclaimed
+  attempt stores nothing (`jobs` state/locked_by/attempts checked at
+  store time), so a delayed duplicate cannot become current.
+- **Read-state writes are generation-fenced.** Every forget bumps
+  `users.reads_generation` in its own transaction; act writes carrying
+  an older generation are dropped, so cleared reading cannot be
+  recreated by in-flight writes. Writes presenting no generation are
+  accepted unfenced (older clients), by explicit exception.
+- **Job dedupe keys include the reader** (`kind:user:profile:slot`):
+  an active-job collision across readers is impossible by construction,
+  not merely improbable by uuid.
 - **Legacy placement roles.** `role` is `main`, `filler` or
   `pull_quote`, and the set is enforced by a `CHECK`. A role says why the piece
   is on the page, not what shape it draws: the engine picks the shape from what
@@ -386,6 +449,19 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Scoped by `user_id` everywhere.** Another reader's mark is 404, not 403.
   Listing or creating marks also verifies ownership of the target item version;
   a foreign or missing version is 404, never a new cross-owner annotation.
+- **Capture verifies the bytes it promises.** The range must fall inside
+  its block's rendered text (offsets are UTF-16 code units, §9.1 above)
+  and `quote` must equal that slice, or the mark is refused 422
+  (`highlight_range`); blocks with no extractable text keep the client's
+  quote. A claimed `edition_id` origin must have actually printed that
+  version (`highlight_origin` 422 otherwise); absent origin stays NULL —
+  unattributed is a fact, never a guess from today's state.
+- **Origin is snapshotted at capture.** `origin_title`, `origin_url` and
+  `origin_source_name` copy the version's naming when the mark is made,
+  and kept marks read those first (`COALESCE` over the live join), so a
+  kept excerpt still names where it came from after the version row is
+  gone. A kept *source* (`note_sources`) likewise cites the exact
+  `item_version_id` it cited when kept — never the latest fetch.
 - **A marked version is not prunable by design** (`RETENTION_REGISTRY` lists
   `item_highlights` among the tables pinning a version), so a reader's margin
   cannot silently lose its anchors once the retention job exists. No such

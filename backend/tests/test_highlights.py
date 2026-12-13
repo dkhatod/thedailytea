@@ -423,3 +423,28 @@ async def test_origin_edition_must_have_printed_the_version(
         {"u": user_id, "v": version_id},
     )
     assert row.scalar_one() is None
+
+
+async def test_offsets_count_utf16_units_not_code_points(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice E3 + §9.1: an astral character is two offset units (JS string
+    length), so 'bcdef' after an emoji is units [2:7], not code points."""
+    user_id = await _reader(client, session)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    _item_id, version_id = await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        external_id=f"hu{uuid.uuid4().hex[:8]}",
+        title="Emoji lead",
+        url=f"https://a.example/{uuid.uuid4().hex[:8]}",
+        published_at=datetime.now(UTC) - timedelta(hours=1),
+        payload={"body": [{"kind": "paragraph", "text": "\U0001f600bcdefghij"}]},
+    )
+    await session.commit()
+    created = await client.post(
+        "/v1/highlights",
+        json=_mark(version_id, block_index=0, start_offset=2, end_offset=7, quote="bcdef"),
+    )
+    assert created.status_code == 201, created.text
