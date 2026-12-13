@@ -252,6 +252,80 @@ async def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number
     assert [n["number"] for n in numbers] == [1, 2]
 
 
+async def test_publication_retry_with_same_request_key_returns_prior_edition(
+    session: AsyncSession,
+) -> None:
+    """Slice C: retrying one publication act (same request key) after its
+    commit returns the prior edition and writes no second issue."""
+    from app.services.compose import ComposeService
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    await session.commit()
+
+    first = await ComposeService(session).compose(
+        profile, now=NOW, trigger="manual", request_key="job:1"
+    )
+    await session.commit()
+    retried = await ComposeService(session).compose(
+        profile, now=NOW, trigger="manual", request_key="job:1"
+    )
+    await session.commit()
+
+    assert retried == first
+    rows = await _rows(
+        session, "SELECT id FROM editions WHERE profile_id = :p", p=profile
+    )
+    assert [str(r["id"]) for r in rows] == [str(first)]
+
+
+async def test_concurrent_publishers_with_same_request_key_write_one_issue(
+    session: AsyncSession, database: Database
+) -> None:
+    """Slice C: two publishers racing one act (same request key, separate
+    sessions) produce exactly one edition; the loser returns the winner's."""
+    import asyncio
+
+    from app.services.compose import ComposeService
+
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    await session.commit()
+
+    async def publish() -> uuid.UUID:
+        async with database.session_factory() as s:
+            edition_id = await ComposeService(s).compose(
+                profile, now=NOW, trigger="manual", request_key="job:1"
+            )
+            await s.commit()
+            return edition_id
+
+    first, second = await asyncio.gather(publish(), publish())
+    assert first == second
+    rows = await _rows(
+        session, "SELECT id FROM editions WHERE profile_id = :p", p=profile
+    )
+    assert len(rows) == 1
+
+
 # --- Seen filter: the second edition shows only what is new ------------------
 
 

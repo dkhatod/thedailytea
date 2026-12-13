@@ -345,6 +345,42 @@ class EditionWriteRepo:
         )
         return uuid.UUID(str(result.scalar_one()))
 
+    async def find_publication(
+        self, *, user_id: uuid.UUID, profile_id: uuid.UUID, request_key: str
+    ) -> uuid.UUID | None:
+        """The edition a previous attempt of this publication act produced.
+
+        `publication_requests` is the retry identity (slice C): the worker
+        passes ``job:<id>``, which survives a crash-and-reap rerun of the
+        same job, so a retry after commit finds the prior edition here
+        instead of printing a second issue.
+        """
+        found = await self._session.scalar(
+            text(
+                "SELECT edition_id FROM publication_requests"
+                " WHERE user_id = :u AND profile_id = :p AND request_key = :k"
+            ),
+            {"u": user_id, "p": profile_id, "k": request_key},
+        )
+        return uuid.UUID(str(found)) if found is not None else None
+
+    async def record_publication(
+        self,
+        *,
+        user_id: uuid.UUID,
+        profile_id: uuid.UUID,
+        request_key: str,
+        edition_id: uuid.UUID,
+    ) -> None:
+        """Bind this act's request key to its edition, in the same transaction."""
+        await self._session.execute(
+            text(
+                "INSERT INTO publication_requests (user_id, profile_id, request_key, edition_id)"
+                " VALUES (:u, :p, :k, :e)"
+            ),
+            {"u": user_id, "p": profile_id, "k": request_key, "e": edition_id},
+        )
+
     async def add_items(self, rows: Sequence[Mapping[str, object]]) -> None:
         """One executemany for every included item of the edition."""
         if rows:

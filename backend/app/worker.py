@@ -525,7 +525,13 @@ async def _run_compose(
         stage = "compose"
         stage_started = time.monotonic()
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
-        edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
+        # The job id is the publication act's retry identity (slice C): if
+        # this process dies after the edition commits but before the job is
+        # finished, the reaped rerun of the same job returns the prior
+        # edition instead of printing a second issue.
+        edition_id = await ComposeService(session).compose(
+            job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
+        )
         record("compose", stage_started, "ok")
         stage = "persist"
         stage_started = time.monotonic()

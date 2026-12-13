@@ -226,9 +226,24 @@ class ComposeService:
         """The compose reads."""
         return self._reads
 
-    async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
-        """Compose one edition and write it."""
-        return await self.persist(await self.plan(profile_id, now=now, trigger=trigger))
+    async def compose(
+        self,
+        profile_id: uuid.UUID,
+        *,
+        now: datetime,
+        trigger: str,
+        request_key: str | None = None,
+    ) -> uuid.UUID:
+        """Compose one edition and write it.
+
+        `request_key` names the publication act (the worker passes its job
+        id): a retry of the same act returns the prior edition instead of
+        printing a second issue (slice C). Without a key, every call is its
+        own act, as before.
+        """
+        return await self.persist(
+            await self.plan(profile_id, now=now, trigger=trigger), request_key=request_key
+        )
 
     async def plan(
         self,
@@ -652,14 +667,25 @@ class ComposeService:
             page_plans=curated_compose.stored_plans(plans),
         )
 
-    async def persist(self, composed: Composed) -> uuid.UUID:
+    async def persist(
+        self, composed: Composed, *, request_key: str | None = None
+    ) -> uuid.UUID:
         """Write a decided edition and spend its pin. One transaction, as before.
 
         The consume is the **last** statement of the same transaction that inserts the edition, so
         a crash before the commit loses both: a paper written twice under one pin cannot happen.
         A pin that is already gone means another attempt won the race, and that attempt refuses by
         name instead of printing the reader's exception a second time (TASK-DK0334).
+
+        A retry of an already-committed act (same `request_key`) returns the
+        prior edition before any of that: nothing is spent, nothing written.
         """
+        if request_key is not None:
+            prior = await self._writes.find_publication(
+                user_id=composed.user_id, profile_id=composed.profile_id, request_key=request_key
+            )
+            if prior is not None:
+                return prior
         if composed.pin is not None:
             # Spend first, write second, one transaction: the loser of a two-attempt race refuses
             # with `PinSpent` **before** it reaches the insert (the edition number is not a lock
@@ -673,8 +699,16 @@ class ComposeService:
             )
             if not spent:
                 raise PinSpent(attempt=str(composed.pin.get("at") or ""))
-        return await write_edition(
+        edition_id = await write_edition(
             self._writes,
             composed,
             page_plans=EditionPagePlanRepo(self._session, user_id=composed.user_id),
         )
+        if request_key is not None:
+            await self._writes.record_publication(
+                user_id=composed.user_id,
+                profile_id=composed.profile_id,
+                request_key=request_key,
+                edition_id=edition_id,
+            )
+        return edition_id
