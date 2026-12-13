@@ -61,12 +61,16 @@ def compile_form_marks(
     *,
     ground: str = "#ffffff",
     cross: bool = True,
+    hero_page: bool = True,
     night: str,
 ) -> list[Primitive]:
     """Stamp the five decisions on existing primitives, in document order.
 
     `cross` is the hero page's one crossing numeral. A koma wall has no hero, so its
     cells' numerals are plain: a cut glyph in a panel would read as a broken figure.
+    `hero_page` is False on furniture pages the incumbent form letters (the cover,
+    the contents): they keep the form's hand but own no hero element, so no crossing
+    or monumental mark is manufactured there by promoting their first label.
     `night` is the style's house night, which a work with no usable art prints as its chord.
     """
     out = list(primitives)
@@ -109,7 +113,9 @@ def compile_form_marks(
         out[index] = _stamp(out[index], direction, **values)
 
     element = direction.plane.cross.element if direction.plane.cross is not None else None
-    focal_index = _element_index(element, out) if cross and element is not None else None
+    focal_index = (
+        _element_index(element, out) if cross and hero_page and element is not None else None
+    )
     if focal_index is not None and out[focal_index].slot in ("follower", "index"):
         # A koma cell's numeral is a panel, not the hero's crossing mark: cutting its foot
         # would read as a broken figure on the wall.
@@ -144,7 +150,9 @@ def compile_form_marks(
     if picture_index is not None:
         out[picture_index] = _stamp(out[picture_index], direction, **fill_values)
 
-    monumental_index = _element_index(direction.scale.monumental, out)
+    monumental_index = (
+        _element_index(direction.scale.monumental, out) if hero_page else None
+    )
     if monumental_index is not None:
         monumental = out[monumental_index]
         # A picture and a numeral each own their fill decision: the numeral's is made
@@ -239,6 +247,7 @@ def apply_form_marks(
                 primitives,
                 facts,
                 ground=plan.palette.paper,
+                hero_page=bool(page.desk),
                 night=house_night(style),
             )
             validate_form_marks(primitives)

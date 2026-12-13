@@ -70,6 +70,11 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "marquee.numeral": "numeral",
     "marquee.title": "title",
     "diptych.title": "title",
+    # A koma cell's series line is its title, as the diptych's is: the wall's cells
+    # carry titles under this role or they print as body and no reader of the plan
+    # can count the day's names. Its numeral stays body on purpose: a koma numeral
+    # is a plain cell figure, never the form's monumental mark.
+    "koma.title": "title",
     # A page shape's episode numeral is the display mark the form's monumental decision
     # lands on (`compile_form_marks`). A role this table does not name prints as body, and a
     # body numeral is invisible to that decision: the page then promoted its desk flag.

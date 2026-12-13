@@ -25,15 +25,22 @@ from tests.curated_form_fixtures import DIRECTION
 STYLE = load_style()
 
 
-def test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news() -> None:
+def test_a_stated_source_desk_outranks_the_anilist_shape_claim() -> None:
+    """ADR-0134: a claim sits "below the reader's own source move and above a bare kind".
+
+    The same AniList ranking card is a watching item by its shape when no source entry
+    speaks (test_curated_release_facts pins that half); once the reader's source move
+    states news, the stated desk wins and says so.
+    """
     item = facts(kind="article", source="src-AniList dhawk", series="Fool Night")
     item = item.model_copy(
         update={"source_name": "AniList", "shape": "ranking", "outlet": "AniList dhawk"}
     )
     desk, reason = desk_for(item, {"src-AniList dhawk": "news"}, HOUSE_RULE, STYLE)
-    assert desk == "watching"
-    assert reason.code == "desk.shape"
-    assert reason.params["desk"] == "watching"
+    assert desk == "news"
+    assert reason.code == "desk.stated"
+    assert reason.params["desk"] == "news"
+    assert desk_for(item, {}, HOUSE_RULE, STYLE)[0] == "watching"
 
 
 def test_a_generic_source_keeps_its_stated_news_desk() -> None:
