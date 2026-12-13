@@ -60,7 +60,10 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
     " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
-    " attempt INTEGER, PRIMARY KEY (run_id, nodeid))",
+    " attempt INTEGER, skip_reason VARCHAR, PRIMARY KEY (run_id, nodeid))",
+    # Additive migration: pre-skip_reason lakes gain the column in place
+    # (rows keep NULL, which the census coalesces back to reason_code).
+    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS skip_reason VARCHAR",
     "CREATE TABLE IF NOT EXISTS signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count BIGINT)",
     "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"

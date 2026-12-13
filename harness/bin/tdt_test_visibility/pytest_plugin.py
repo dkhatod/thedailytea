@@ -137,6 +137,51 @@ class VisibilityPlugin:
         except Exception:
             return None
 
+    def _skip_reason(self, report: Any) -> str | None:
+        """Best-effort verbatim skip/xfail reason; ``None`` when unusable.
+
+        Sources in priority order: ``wasxfail`` text (an xfail's longrepr is
+        the expected-failure traceback, never the reason), the ``longrepr``
+        tuple's message (``(path, lineno, "Skipped: ...")`` for plain,
+        decorator and fixture skips), a ``Skipped:`` line in ``longreprtext``,
+        then any crash message. Scrubbed exactly like failure excerpts and
+        capped at 120 chars with no location prefix, so identical reasons
+        group together in the skip census.
+        """
+        try:
+            text: str | None = None
+            wasxfail = getattr(report, "wasxfail", None)
+            if isinstance(wasxfail, str) and wasxfail.strip():
+                text = wasxfail
+            if text is None:
+                longrepr = getattr(report, "longrepr", None)
+                if isinstance(longrepr, (tuple, list)) and longrepr:
+                    part = longrepr[2] if len(longrepr) > 2 else longrepr[-1]
+                    if isinstance(part, str) and part.strip():
+                        text = part
+            if text is None:
+                longreprtext = getattr(report, "longreprtext", None)
+                if isinstance(longreprtext, str):
+                    for line in longreprtext.splitlines():
+                        match = re.search(r"Skipped:\s*(.+)", line)
+                        if match:
+                            text = match.group(1).strip().removesuffix("')")
+                            break
+            if text is None:
+                crash = getattr(report, "reprcrash", None)
+                message = getattr(crash, "message", None) if crash is not None else None
+                if isinstance(message, str) and message.strip():
+                    text = message
+            if not isinstance(text, str) or not text.strip():
+                return None
+            text = text.strip()
+            if text.startswith("Skipped:"):
+                text = text[len("Skipped:") :].strip()
+            body = re.sub(r"\s+", " ", _scrub_excerpt_text(text)).strip()[:120]
+            return body or None
+        except Exception:
+            return None
+
     def _reason_code(self, report: Any) -> str:
         if report.outcome == "skipped":
             return "xfail" if hasattr(report, "wasxfail") else "skip"
@@ -148,6 +193,7 @@ class VisibilityPlugin:
         nodeid = report.nodeid
         file_name, line, _ = report.location
         phase_id = self.open_phases.pop((nodeid, report.when), None)
+        skip_reason = self._skip_reason(report) if report.outcome == "skipped" else None
         if phase_id:
             payload: dict[str, Any] = {
                 "nodeid": nodeid,
@@ -159,16 +205,17 @@ class VisibilityPlugin:
                 excerpt = self._failure_excerpt(report)
                 if excerpt:
                     payload["failure"] = excerpt
+            if skip_reason:
+                payload["skip_reason"] = skip_reason
             self.writer.emit("phase.end", phase=report.when, phase_id=phase_id, payload=payload)
-        self.writer.emit(
-            "outcome",
-            phase=report.when,
-            payload={
-                "nodeid": nodeid,
-                "outcome": report.outcome,
-                "reason_code": self._reason_code(report),
-            },
-        )
+        outcome: dict[str, Any] = {
+            "nodeid": nodeid,
+            "outcome": report.outcome,
+            "reason_code": self._reason_code(report),
+        }
+        if skip_reason:
+            outcome["skip_reason"] = skip_reason
+        self.writer.emit("outcome", phase=report.when, payload=outcome)
         # A setup that fails or skips goes straight to teardown. Only a
         # passing setup opens a call phase.
         if report.when == "setup":

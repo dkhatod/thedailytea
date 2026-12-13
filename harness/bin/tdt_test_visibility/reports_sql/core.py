@@ -255,12 +255,16 @@ REPORTS: dict[str, ReportSpec] = {
     ),
     "skip-census": ReportSpec(
         "Skip census",
-        "Skipped and xfailed results by reason_code per stage and host over the last N runs.",
+        "Skipped and xfailed results by skip_reason (falling back to reason_code"
+        " for runs ingested before reason capture) per stage and host over the"
+        " last N runs.",
         """
         WITH last_runs AS (
             SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
         classified AS (
-            SELECT r.stage, r.host, tr.reason_code,
+            SELECT r.stage, r.host,
+                   coalesce(nullif(trim(tr.skip_reason), ''), tr.reason_code)
+                       AS reason_code,
                    lower(tr.outcome) IN ('xfailed', 'xfail')
                        OR lower(coalesce(tr.reason_code, '')) LIKE '%xfail%'
                        AS is_xfail,

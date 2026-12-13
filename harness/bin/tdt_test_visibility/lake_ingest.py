@@ -184,6 +184,7 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 "reason_code": None,
                 "_failed_reason": None,
                 "_skip_reason": None,
+                "_skip_reason_text": None,
                 "_failure": None,
                 "durations": {},
                 "attempt": None,
@@ -250,6 +251,12 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 row["_failed_reason"] = row["_failed_reason"] or reason
                 if isinstance(payload.get("failure"), str) and payload["failure"]:
                     row["_failure"] = row["_failure"] or payload["failure"]
+            if payload.get("outcome") == "skipped" and row["_skip_reason_text"] is None:
+                # Re-scrub at ingest (events can come from any producer):
+                # same path/secret scrub and 120-char bound as samples.
+                raw_reason = _str_or_none(payload.get("skip_reason"))
+                if raw_reason:
+                    row["_skip_reason_text"] = _scrub_sample(raw_reason) or None
             if kind == "outcome":
                 outcome = payload.get("outcome")
                 if outcome in _OUTCOME_RANK:
@@ -299,6 +306,7 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 "teardown_ms": durations.get("teardown_ms"),
                 "total_ms": total,
                 "attempt": row["attempt"],
+                "skip_reason": row["_skip_reason_text"] if outcome == "skipped" else None,
             }
         )
     return folded
@@ -318,6 +326,7 @@ def _result_row(run_id: str, row: dict[str, Any]) -> tuple[Any, ...]:
         row["teardown_ms"],
         row["total_ms"],
         row["attempt"],
+        row["skip_reason"],
     )
 
 
@@ -498,7 +507,7 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         )
         if rows:
             conn.executemany(
-                "INSERT INTO test_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO test_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [_result_row(run_id, row) for row in rows],
             )
         conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))
