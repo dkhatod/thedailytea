@@ -52,7 +52,13 @@ USAGE = (
     "usage: observe run <stage> [--runner playwright --playwright-mode discovery|execute "
     "[--playwright-port PORT ...] | --runner vitest --vitest-mode discovery|execute] "
     "[--input NAME=PATH ...] -- <command ...>\n"
-    "       observe show <run-id|current> [--json]"
+    "       observe show <run-id|current> [--json]\n"
+    "       observe report <name|--list> [--limit N --runs-window N --threshold-ms N] "
+    "[--strict|--strict-metric csv]\n"
+    '       observe sql "<SELECT/WITH query>"\n'
+    "       observe ingest [--from <path>]\n"
+    "       observe affected --base <ref> [--json] [--record --pr <n>]\n"
+    "       observe digest|brief [file ...]|quarantine|run-health|friction|pr-comment [flags]"
 )
 
 LAST_DIR = "last"

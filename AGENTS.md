@@ -79,5 +79,7 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   includes fast. CI runs only Playwright smoke plus separate OpenAPI/Docker checks.
   Cite checks, counts and limits. Reproduce unrelated failures on the base.
   Never weaken assertions, widen ignores or move baselines to hide a failure.
+- Test visibility: [docs/testing-visibility.md](docs/testing-visibility.md) — query the lake
+  (`observe report|digest|brief|affected`) before rerunning suites.
 - Optional: `uv run harness/bin/harness.py friction "obstacle → cost → smallest fix"`.
   No sensitive data. Agents file only; never read or search the inbox.

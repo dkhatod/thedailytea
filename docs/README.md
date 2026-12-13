@@ -17,6 +17,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
+| Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Find the governing ADR | [Decision guide](decision-guide.md) | [Check status and amendments](#architecture-decision-records) |
 
 ## Read in this order
