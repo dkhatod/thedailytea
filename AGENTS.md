@@ -73,7 +73,8 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   proposals never override current contracts. Flag gaps; don't invent requirements.
 - Iterate on focused checks. A typo needs a diff and link check, not a suite.
   Review substantive docs with `make verify-docs BASE=<integration-ref>`;
-  code with `make verify-fast`. For changed seams include branch commits:
+  code with `make verify-fast` (run the seconds-fast `make verify-static`
+  before committing). For changed seams include branch commits:
   `uv run harness/bin/harness.py check --fail-on-seam --base <integration-ref>`.
 - Before code integration run `make verify-full` once on the final revision; it
   includes fast. CI runs only Playwright smoke plus separate OpenAPI/Docker checks.

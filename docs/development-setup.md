@@ -180,6 +180,7 @@ default above.
 |---|---|
 | `make setup-browsers` | Explicitly install Playwright browsers for local E2E tests |
 | `make verify-docs` | Harness checks and tests for docs-only changes |
+| `make verify-static` | Static checks only (ruff, format, pyrefly, file sizes) in seconds; run before committing |
 | `make verify-fast` | Code review gate: linters, type checks, fast tests |
 | `make verify-full` | Fast checks, slow Python tests, Vitest and Playwright; CI also checks OpenAPI drift and Docker boot |
 | `make check-scaffold` | Reports which Foundation pieces exist and which are missing |

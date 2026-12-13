@@ -67,7 +67,13 @@ export SCRIPTS_TESTS := scripts/tests
 warm-compose:
 	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
 
-verify-fast: warm-compose faces-check
+# The static lane of verify-fast, on its own: lint, format, types and file
+# sizes in seconds, with no test suite, corpus warm-up or frontend install.
+# Run `make verify-static` before committing type or style changes so type
+# errors die locally instead of in CI. verify-fast depends on this target, so
+# the commands live in exactly one place; keep new static checks here.
+.PHONY: verify-static
+verify-static:
 	uv run ruff check .
 	uv run ruff format --check .
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
@@ -75,8 +81,10 @@ verify-fast: warm-compose faces-check
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
 # subsetting) that imports build-time-only deps not in the project env.
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
-	uv run lint-imports
 	uv run python scripts/check_sizes.py
+
+verify-fast: warm-compose faces-check verify-static
+	uv run lint-imports
 	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
