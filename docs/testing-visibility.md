@@ -1,6 +1,6 @@
 # Test visibility — query the lake before rerunning suites
 
-Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `TDT_VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed).
+Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `TDT_VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed). Descriptions and budgets are owned by the live report output (`report --list` prints both); this page owns tasks and rationale, not copies of values.
 
 ```sh
 OBS="uv run python harness/bin/observe"   # prefix used throughout, from the repo root
@@ -54,7 +54,7 @@ $OBS show <run-id>                # specific run dir; CURRENT/last are pointers
 $OBS digest                       # last 20 runs clustered by signature (root cause), fix-first, top nodeids + first-seen run
 $OBS report signatures            # signatures by seen_count, with their tests
 $OBS report first-seen            # signature → git sha/subject of its first run
-$OBS report dup-coverage          # one signature across many nodeids in a file ⇒ shared cause, fix once
+$OBS report dup-coverage          # same signature, many nodeids ⇒ shared cause (see --list)
 $OBS report mttr                  # first-seen → first later run without it: a resolved *proxy*, not a verified fix
 $OBS brief backend/app/services/layouts.py   # scoped brief: active signatures, in-scope flakes, last verdict/stage, ≥5000ms tests
 ```
@@ -70,11 +70,11 @@ $OBS sql "SELECT run_id, stage, verdict, passed, failed, skipped FROM runs ORDER
 
 ```sh
 $OBS report slow --limit 20 --runs-window 20   # p95 total_ms/test, worst first (window default 20)
-$OBS report regressions                        # latest median vs previous-5 median: >+20% AND >+250ms, ≥2 priors
+$OBS report regressions                        # latest median vs previous-5 median (flag thresholds printed by the report)
 $OBS report flakes                             # flip rate + outcome string (. passed / F failed)
 $OBS report order-dependent                    # fails in suite, passes alone/single-stage
 $OBS quarantine                                # ≥2 flips or pass+fail mix, + co-fail hints; candidates ONLY — nothing is skipped by it
-$OBS report near-timeout --threshold-ms 240000 # default = 80% of assumed 300s cap; margin to cap shown (cap assumed, not read)
+$OBS report near-timeout --threshold-ms 240000 # margin to assumed cap shown (cap assumed, not read — see --list)
 $OBS report file-budget                        # total_ms by file, latest run
 $OBS report run-health                         # untrustworthy runs only; 0 rows = healthy. $OBS run-health adds last-verdict-per-stage
 ```
@@ -92,14 +92,14 @@ $OBS report desk-debt --runs-window 20                                          
 
 | Metric | Budget | Definition |
 |---|---|---|
-| `flake_rate` | 2% | nodeids with both pass and fail / tested nodeids |
-| `failure_rate` | 5% | failed / decided (pass+fail); unknowns excluded |
-| `duration_drift` | +20% | p95 `total_ms` vs prior window |
+| `flake_rate` | printed by the report | nodeids with both pass and fail / tested nodeids |
+| `failure_rate` | printed by the report | failed / decided (pass+fail); unknowns excluded |
+| `duration_drift` | printed by the report | p95 `total_ms` vs prior window |
 
 - Windows count only **complete** runs (≥1 decided, ≥80% decided, ≥25% of largest run) so truncated/tiny probes can't manufacture drift; <3 runs (or no prior p95) ⇒ `insufficient history`, never breaches.
 - `--strict-metric` scopes BREACH to listed metrics (only valid names above); combined with `--strict`, the metric list wins. On other reports / unknown metrics the report still renders, then exit 2 with the reason (and valid list) on stderr. `--strict` on non-budget reports is a no-op exit 0.
 - Budgets are SQL constants — no budget knob exists; changing one is a reviewed `reports_sql` change.
-- **Status: warn-only, not gating.** Nightly = window 3, no strict; verify.yml = `--strict --runs-window 20`, continue-on-error. `duration_drift` (pooled, noisy) is do-not-gate until matched-nodeid p95 exists; flake/failure gate only after ≥12 evaluated windows, separate change. A BREACH is a loud log line today.
+- **Status: warn-only, not gating** (current wiring and threshold values live in `nightly.yml`/`verify.yml` and the report's own `budget_pct` output — this page deliberately doesn't copy them). `duration_drift` (pooled, noisy) is do-not-gate until matched-nodeid p95 exists; flake/failure may gate after enough evaluated windows with no unexplained breaches, separate change. A BREACH is a loud log line today.
 - `desk-debt`: failing results, flaky nodeids, p95 ms, skips by desk (heuristic: `test_curated_<topic>_*.py`→`curated/<topic>`, other `test_<desk>_*.py`→`<desk>`, else basename).
 
 ## 4. Affected-test selection (shadow)
@@ -115,6 +115,7 @@ $OBS affected --base <ref> --record --pr 123  # also log selection_runs (--pr de
 - `mode=coverage` — direct changed-line hits in the latest ok pytest coverage run (≤7 days old) + same-file/same-desk neighbours of direct hits + previously-failing non-flaky tests on changed desks.
 - `mode=fallback` — no usable/stale coverage (cold start): same-desk only, and `uncovered_changed` lists every changed code file. Gaps are reported, never dropped.
 - `mode=all` — **safety valve:** selection >60% of the known universe ⇒ select everyone known. Cold-start lakes hit this trivially (verified: empty lake → `mode=all`, core tests only); read it as "not yet meaningful".
+- **Fallback honesty:** desk-name matching misses tests whose filename desk differs from the source desk they exercise, except tests that directly import a changed module (import channel). Plain mode prints `mode=… stale=… coverage_usable=…` to stderr — read it before trusting a pipeable list. **Backtests are invalid:** selection reads the whole lake regardless of cutoff (universe leakage), so historical replays overstate quality; escape evidence counts only forward-recorded selections.
 - Always, any mode: changed/new test files run themselves; always-core seam checks (`harness.toml`) never expand neighbours. Check the path taken via `--json` → `stats.coverage_run_id/coverage_usable/stale_coverage`.
 
 Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection and prints one `escapes:` line. **Escape scoring has no CLI subcommand** (it's `compute_escapes` inside `nightly.yml` — §Known gaps); inspect results in the lake:
@@ -123,7 +124,7 @@ Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-err
 $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escaped_nodeids) AS escaped FROM selection_runs ORDER BY created_at DESC LIMIT 5"
 ```
 
-Thresholds reported, not gated: warn ≥1 escape/30 PRs or rate >2% (≥50 pairs); hold >5%; gating after ≥12 evaluated windows, separate change.
+Thresholds reported, not gated (values in the `nightly.yml` comment); gating after enough evaluated windows, separate change.
 
 ## 5. Env-gated tests
 
@@ -140,7 +141,7 @@ $OBS sql "SELECT corpus_present, model_files_present, pillow_version, count(*) A
 ## 6. Drills
 
 ```sh
-make drills                                       # ~15s; D4 needs reachable Postgres
+make drills                                       # D4 needs reachable Postgres (actual timings land in summary.json)
 uv run python scripts/run_drills.py --only D1,D4  # [--no-memguard] [--keep]; logs+summary: /tmp/drills/logs/summary.json
 ```
 
@@ -195,7 +196,7 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
   $OBS sql "SELECT run_id, ok, runner, collected_at FROM coverage_runs ORDER BY collected_at DESC LIMIT 5"
   ```
 
-- Pytest rows = per-test nodeids; vitest nightly = file-level. The selector consumes only the latest ok **pytest** run (mixing would select file paths as nodeids) — verify via §4 `stats`. Nightly serializes per-ref lake accumulation (concurrency, no cancel), merges the previous artifact, uploads with 90-day retention (separate GC job deletes).
+- Pytest rows = per-test nodeids; vitest nightly = file-level. The selector consumes only the latest ok **pytest** run (mixing would select file paths as nodeids) — verify via §4 `stats`. Nightly serializes per-ref lake accumulation (concurrency, no cancel) and merges the previous artifact — retention/GC mechanics live in `nightly.yml`.
 
 ## 11. Where data lives + retention
 
@@ -206,25 +207,17 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
 | Lake (+ index) | sibling of runs root: `visibility.duckdb` (+ `visibility.duckdb.ingest-index.json`) |
 | Pointers | `<runs>/CURRENT`, `<runs>/last/<stage>.json` |
 
-`TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs keep newest **20** (oldest-first, pointers protected); lake keeps newest **200** runs, deletes runs/spans older than **90 days** (newest always kept, signatures refreshed); both prunes run on auto-ingest. Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
+`TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
 
 ## 12. Catalogue + write routes
 
 `$OBS report --list` prints this live. Params (any report): `--limit N` (≤200 shown), `--runs-window N` (default 20), `--threshold-ms N` (near-timeout); unused params accepted+ignored.
 
-| Report | Answers |
-|---|---|
-| `cache-hit` | cache span outcomes; empty = no telemetry, not 0% |
-| `compose-stages` | span duration stats (median/p95) + outcomes per pipeline stage |
-| `desk-debt` / `error-budget` | §3 |
-| `dup-coverage` | §1 one signature, many nodeids |
-| `env-attributed` / `hermeticity` / `skip-census` | §5 buckets, skip trend, skip reasons by stage/host |
-| `file-budget` | total_ms by source file, latest run, with share |
-| `first-seen` / `signatures` / `mttr` | §1 since-when (sha+subject), by seen_count, resolved proxy |
-| `flakes` / `order-dependent` / `never-failing` | §2 flips, suite-vs-alone, ≥10-run zero-fail prune candidates |
-| `knob-flips` | §8 non-modal-knob failures, differing keys named |
-| `near-timeout` / `slow` / `regressions` | §2 cap margin, p95, median drift |
-| `run-health` | §2 untrustworthy runs; 0 rows = healthy |
+The catalogue is deliberately not copied here — `$OBS report --list` is the single owner for names/descriptions (adding a report touches code + its exact-set test only):
+
+```sh
+$OBS report --list
+```
 
 Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief [files…]`, `quarantine`, `run-health`. Write routes: `$OBS friction [--dry-run] [--min-seen N]` (one harness entry per signature seen ≥N runs, default 3; agents file only — never read the inbox back) and `$OBS pr-comment [--dry-run|--post] [--pr N]` (upserts the marked PR comment; verify.yml uses `--post`; dry-run prints the exact body).
 
@@ -233,9 +226,9 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 - No `--help` per subcommand; USAGE now names every group, flag detail lives here. Unknown report / non-integer `--limit` ⇒ same USAGE, exit 2, offender unnamed — check spellings with `report --list`.
 - Empty lake ≠ zero: pre-first-ingest `sql` says `no lake data yet`; after `$OBS ingest` on an empty home, same queries return real 0-row tables.
 - Escape scoring (§4/§10) has no CLI subcommand — nightly snippet only; inspect `selection_runs.escaped_*` afterwards.
-- Constants, not knobs: budgets 2%/5%/+20%, 300s cap assumption, coverage age 7d, retention 20/200/90d, `--strict-metric` names. Changing any is a reviewed code change.
+- Constants, not knobs: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
 
 ## Owners
 
-Gates/strategy: [testing-and-deployment.md](testing-and-deployment.md) §1. Code: `harness/bin/tdt_test_visibility/`; tests: `harness/tests/test_observer.py`, `test_cli_split.py` (laziness + CLI-shape contracts), `test_visibility_*.py`. Guards: [test_knob_guards.py](../harness/tests/test_knob_guards.py), [conftest.py](../backend/tests/conftest.py) (`page_ceiling`), [db_server.py](../backend/tests/db_server.py) (drift), [run_drills.py](../scripts/run_drills.py). Wiring: `.github/workflows/nightly.yml`, `.github/workflows/verify.yml`.
+Gates/strategy: [testing-and-deployment.md](testing-and-deployment.md) §1. Code: `harness/bin/tdt_test_visibility/` (start at `lake.py` SCHEMA for `sql` column discovery); tests: `harness/tests/test_observer.py`, `test_cli_split.py` (laziness + CLI-shape contracts), `test_visibility_*.py`. Guards: [test_knob_guards.py](../harness/tests/test_knob_guards.py), [conftest.py](../backend/tests/conftest.py) (`page_ceiling`), [db_server.py](../backend/tests/db_server.py) (drift), [run_drills.py](../scripts/run_drills.py). Wiring: `.github/workflows/nightly.yml`, `.github/workflows/verify.yml`.

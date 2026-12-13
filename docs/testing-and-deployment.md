@@ -4,6 +4,8 @@
 
 ## 1. Testing
 
+- Test evidence without rerunning suites: [testing-visibility.md](testing-visibility.md) — query the lake (`observe report|digest|brief|affected|sql`) before paying for another run.
+
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
   a service container. Locally, use the compose Postgres with a separate test

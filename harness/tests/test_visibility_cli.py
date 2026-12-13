@@ -59,7 +59,7 @@ def _write_suite(tmp_path: Path) -> Path:
 def test_command_registry_exposes_every_subcommand() -> None:
     from tdt_test_visibility import cli
 
-    for name in ("run", "show", "report", "sql", "ingest"):
+    for name in ("run", "show", "report", "sql", "ingest", "affected"):
         assert callable(cli.COMMANDS[name]), f"missing subcommand: {name}"
     assert cli.main(["bogus-command"]) == 2
 
@@ -294,8 +294,7 @@ def test_has_breach_is_header_aware_not_substring() -> None:
     assert reports.has_breach(no_verdict) is False
     # An escaped pipe in an earlier cell must not shift the verdict column.
     escaped = (
-        "| metric | evidence | verdict |\n| --- | --- | --- |\n"
-        "| flake_rate | a\\|b | BREACH |\n"
+        "| metric | evidence | verdict |\n| --- | --- | --- |\n| flake_rate | a\\|b | BREACH |\n"
     )
     assert reports.has_breach(escaped) is True
     # A data cell that merely says 'verdict' is not a header row and must

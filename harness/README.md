@@ -10,6 +10,15 @@ uv run harness/bin/harness.py scrub                         # tracked identifier
 uv run harness/bin/harness.py corpus list                   # regression scenarios
 ```
 
+
+## Test visibility (observe)
+
+`harness/bin/observe` records observed runs into a DuckDB lake you can query
+(digest, reports, affected-test selection) instead of rerunning suites — see
+[../docs/testing-visibility.md](../docs/testing-visibility.md). Two frictions,
+different tools: `harness.py friction` (below) is the write-only human inbox;
+`observe friction` files per-signature entries from the lake.
+
 ## Check the change
 
 Use the actual integration ref, not necessarily `origin/main`. The gate
