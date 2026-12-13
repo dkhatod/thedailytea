@@ -14,11 +14,13 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import BodyBlock
+from app.curated.dev.review import CORPUS as _REAL_CORPUS
 from app.curated.facts.body import cleaned
 from app.curated.facts.discussion import discussion_start
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus"
+
+CORPUS = _REAL_CORPUS.parent
 
 
 def _para(text: str) -> BodyBlock:

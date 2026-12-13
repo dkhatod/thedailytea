@@ -25,6 +25,7 @@ from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.dev import review
+from app.curated.dev.day_source import MEASURED as CORPUS
 from app.curated.dev.review import one_day_edition
 from app.curated.flow.desk_compositions import (
     CHOSEN,
@@ -33,7 +34,6 @@ from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "measured"
 
 #: The two real nights the lane names: refetched, so the native titles exist for the spine.
 NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")

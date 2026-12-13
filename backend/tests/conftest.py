@@ -141,7 +141,13 @@ def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     at the working directory, so each test states its own configuration
     explicitly instead of inheriting one.
     """
+    # Corpus-location knobs are explicit test configuration (like
+    # TEST_DATABASE_URL): a lane pointing them at an empty directory must see
+    # the absence it asked for, including in subprocess probes the tests spawn.
+    keep = {"TDT_CORPUS_DIR", "TDT_REFETCHED_CORPUS", "TDT_MEASURED_CORPUS"}
     for name in list(os.environ):
+        if name in keep:
+            continue
         if name.startswith(("TDT_", "DATABASE_")) or name in {
             "SECRETS_KEY",
             "SIGNUP_MODE",

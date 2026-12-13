@@ -27,6 +27,7 @@ from app.curated.contracts.rules import (
     check_block_needs,
     check_editorial_references,
 )
+from app.curated.dev.review import CORPUS
 from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition
 from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import minutes, printed_words
@@ -37,7 +38,6 @@ from tests.curated_editor_fixtures import edit
 from tests.curated_fixture import load_editions, load_facts
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 ANSWERS = ROOT / "harness-local" / "answer-key" / "answers.json"
 VERDICTS = ROOT / "harness-local" / "review" / "verdicts.json"
 
