@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import TOOL_DIR, run_root, write_json
+from .coverage_collect import discover_data_files, ingest_coverage_data
 from .lake_ingest import (
     _RUN_DELETE_IN_SQL,
     INGESTORS,
@@ -41,8 +42,10 @@ __all__ = [
     "SCHEMA",
     "build_snapshot",
     "connect",
+    "coverage_completeness",
     "ensure_schema",
     "ingest_all_pending",
+    "ingest_coverage",
     "ingest_run",
     "lake_path",
     "normalize_failure",
@@ -77,6 +80,19 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS friction_filed (signature VARCHAR PRIMARY KEY,"
     " filed_at TIMESTAMP, note VARCHAR)",
     "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
+    # Nightly per-test coverage (TDT_COVERAGE_NIGHTLY): one row per
+    # (run, nodeid, source file); line_ranges is the flattened
+    # [start, end, ...] compression of the executed line numbers and sha
+    # is the source file's content digest at ingest (NULL when the file
+    # no longer exists). coverage_runs is the completeness marker: a row
+    # exists only when worker data files were discovered for the run.
+    "CREATE TABLE IF NOT EXISTS test_coverage (run_id VARCHAR, nodeid VARCHAR,"
+    " source_file VARCHAR, line_ranges INTEGER[], sha VARCHAR,"
+    " PRIMARY KEY (run_id, nodeid, source_file))",
+    "CREATE INDEX IF NOT EXISTS test_coverage_run_idx ON test_coverage (run_id)",
+    "CREATE INDEX IF NOT EXISTS test_coverage_source_idx ON test_coverage (source_file)",
+    "CREATE TABLE IF NOT EXISTS coverage_runs (run_id VARCHAR PRIMARY KEY,"
+    " ok BOOLEAN, collected_at TIMESTAMP)",
 )
 
 
@@ -140,6 +156,15 @@ def _fingerprint_run(run_dir: Path) -> str:
             hasher.update(f"\0{stat.st_size}:{stat.st_mtime_ns}\0".encode())
         else:
             hasher.update(b"\0missing\0")
+    # Coverage worker files land before first ingest in the normal flow,
+    # but fingerprinting them too lets a late-arriving data file re-open
+    # an otherwise unchanged run just for coverage.
+    cov_dir = run_dir / "coverage"
+    if cov_dir.is_dir():
+        for path in sorted(cov_dir.glob("data-*")):
+            if path.is_file():
+                stat = path.stat()
+                hasher.update(f"\0coverage/{path.name}:{stat.st_size}:{stat.st_mtime_ns}\0".encode())
     return hasher.hexdigest()
 
 
@@ -183,10 +208,113 @@ def ingest_run(run_dir: Path) -> str | None:
     finally:
         conn.close()
     if run_id:
+        _ingest_coverage_best_effort(run_dir, run_id)
         index = _load_ingest_index()
         index[run_id] = _fingerprint_run(run_dir)
         _save_ingest_index(index)
     return run_id
+
+
+def _coverage_ingest(conn: Any, run_dir: Path, run_id: str) -> dict[str, Any]:
+    """Seam for tests: fold one run's coverage data on an open connection."""
+    return ingest_coverage_data(conn, run_dir, run_id, repo_root=REPO_ROOT)
+
+
+def _ingest_coverage_best_effort(run_dir: Path, run_id: str) -> None:
+    """Ingest coverage on its own connection; logged, never raised."""
+    if not discover_data_files(run_dir):
+        return
+    try:
+        own = connect()
+        try:
+            _coverage_ingest(own, run_dir, run_id)
+        finally:
+            own.close()
+    except Exception as exc:
+        print(
+            f"visibility: coverage ingest failed for {run_dir.name}: "
+            f"{type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+
+
+def ingest_coverage(
+    run_dir: Path,
+    conn: Any = None,
+    *,
+    repo_root: Path | None = None,
+    coverage_module: Any = None,
+) -> dict[str, Any]:
+    """Ingest one run dir's nightly coverage worker files into the lake.
+
+    Returns the per-run summary (``ok``, ``parsed``/``failed`` file counts,
+    ``rows``/``nodeids`` written, ``skipped`` rejected source pairs). With
+    no data files the summary reports ``ok=False, parsed=0`` and writes
+    nothing. ``coverage_module`` is injectable for tests; production loads
+    the lazily imported ``coverage`` package.
+    """
+    run_dir = Path(run_dir)
+    root = Path(repo_root) if repo_root is not None else REPO_ROOT
+    run_id = _peek_run_id(run_dir)
+    if conn is not None:
+        return ingest_coverage_data(
+            conn, run_dir, run_id, repo_root=root, module=coverage_module
+        )
+    own = connect()
+    try:
+        return ingest_coverage_data(
+            own, run_dir, run_id, repo_root=root, module=coverage_module
+        )
+    finally:
+        own.close()
+
+
+def coverage_completeness(conn: Any) -> dict[str, Any]:
+    """Coverage totals plus the latest collected run's nodeid coverage.
+
+    ``latest_nodeids_total`` counts that run's ``test_results`` rows, so
+    callers can see what share of the run has at least one source row.
+    """
+    attempted, ok_runs = conn.execute(
+        "SELECT COUNT(*), COUNT(*) FILTER (ok) FROM coverage_runs"
+    ).fetchone()
+    total_rows, total_nodeids = conn.execute(
+        "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage"
+    ).fetchone()
+    latest = conn.execute(
+        "SELECT run_id, ok FROM coverage_runs "
+        "ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
+    ).fetchone()
+    result: dict[str, Any] = {
+        "attempted_runs": int(attempted),
+        "ok_runs": int(ok_runs),
+        "failed_runs": int(attempted) - int(ok_runs),
+        "total_rows": int(total_rows),
+        "total_nodeids_with_coverage": int(total_nodeids),
+        "latest_run_id": None,
+        "latest_ok": None,
+        "latest_rows": 0,
+        "latest_nodeids_with_coverage": 0,
+        "latest_nodeids_total": 0,
+    }
+    if latest is not None:
+        latest_run_id, latest_ok = latest
+        latest_rows, latest_nodeids = conn.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage "
+            "WHERE run_id = ?",
+            [latest_run_id],
+        ).fetchone()
+        latest_total = conn.execute(
+            "SELECT COUNT(*) FROM test_results WHERE run_id = ?", [latest_run_id]
+        ).fetchone()[0]
+        result.update(
+            latest_run_id=latest_run_id,
+            latest_ok=None if latest_ok is None else bool(latest_ok),
+            latest_rows=int(latest_rows),
+            latest_nodeids_with_coverage=int(latest_nodeids),
+            latest_nodeids_total=int(latest_total),
+        )
+    return result
 
 
 def ingest_all_pending() -> list[str]:
@@ -242,6 +370,16 @@ def ingest_all_pending() -> list[str]:
             if run_id:
                 ingested.append(run_id)
                 existing.add(run_id)
+                # Nightly coverage rides along best-effort on the same
+                # connection: a coverage failure never blocks normal ingest.
+                try:
+                    _coverage_ingest(conn, run_dir, run_id)
+                except Exception as exc:
+                    print(
+                        f"visibility: coverage ingest failed for {run_dir.name}: "
+                        f"{type(exc).__name__}: {exc}",
+                        file=sys.stderr,
+                    )
                 if index.get(run_id) != digest:
                     index[run_id] = digest
                     index_changed = True

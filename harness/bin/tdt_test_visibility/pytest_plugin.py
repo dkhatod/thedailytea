@@ -8,10 +8,28 @@ from __future__ import annotations
 
 import os
 import re
+from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from .common import EventWriter
+from .coverage_collect import COVERAGE_ENV, CoverageCollector
+
+
+class Writer(Protocol):
+    """The emit surface the plugin actually uses (EventWriter satisfies it;
+    test fakes implement it structurally instead of inheriting plumbing)."""
+
+    def emit(
+        self,
+        kind: str,
+        *,
+        phase: str | None = None,
+        payload: dict[str, Any] | None = None,
+        source: str | None = None,
+        phase_id: str | None = None,
+    ) -> Any: ...
+
 
 _ABS_PATH_RE = re.compile(r"(?<![\w.:/])/(?:[^\s/'\"()\[\]]+/)+([^\s/'\"()\[\]]+)")
 _WIN_PATH_RE = re.compile(r"(?<![\w.:/])[A-Za-z]:\\(?:[^\s\\/'\"()\[\]]+\\)+([^\s\\/'\"()\[\]]+)")
@@ -40,9 +58,16 @@ def _scrub_excerpt_text(text: str) -> str:
 
 
 class VisibilityPlugin:
-    def __init__(self, config: Any, writer: EventWriter) -> None:
+    def __init__(
+        self,
+        config: Any,
+        writer: Writer,
+        *,
+        coverage_collector: CoverageCollector | None = None,
+    ) -> None:
         self.config = config
         self.writer = writer
+        self.coverage_collector = coverage_collector
         self.open_phases: dict[tuple[str, str], str] = {}
 
     def pytest_configure(self, config: Any) -> None:
@@ -71,6 +96,11 @@ class VisibilityPlugin:
         self.open_phases[(nodeid, phase)] = event["phase_id"]
 
     def pytest_runtest_logstart(self, nodeid: str, location: Any) -> None:
+        if self.coverage_collector is not None:
+            # Fail-soft by construction; the guard keeps even a collector
+            # bug from ever changing the observed run.
+            with suppress(Exception):
+                self.coverage_collector.start_for_test(nodeid)
         file_name, line, _ = location
         self.writer.emit("test.begin", payload={"nodeid": nodeid, "file": file_name, "line": line})
         self._begin(nodeid, "setup", file_name, line)
@@ -230,6 +260,9 @@ class VisibilityPlugin:
         self.writer.emit("test.end", payload={"nodeid": nodeid, "file": file_name, "line": line})
 
     def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
+        if self.coverage_collector is not None:
+            with suppress(Exception):
+                self.coverage_collector.finish()
         self.writer.emit("stage.exit", payload={"pytest_exit": int(exitstatus)})
 
 
@@ -252,7 +285,20 @@ def pytest_configure(config: Any) -> None:
         binding_id=binding_id,
         source="pytest-plugin",
     )
-    plugin = VisibilityPlugin(config, writer)
+    collector = None
+    if os.environ.get(COVERAGE_ENV) == "1":
+        workerinput = getattr(config, "workerinput", None)
+        # The xdist master receives logstart hooks for remote reports but
+        # executes no test code; collecting there would trace the
+        # controller itself. Workers carry workerinput, a plain run has
+        # no numprocesses, and only an xdist master has both absences.
+        is_xdist_master = workerinput is None and bool(
+            getattr(getattr(config, "option", None), "numprocesses", None)
+        )
+        if not is_xdist_master:
+            worker = workerinput.get("workerid", "master") if workerinput else "master"
+            collector = CoverageCollector(Path(run_dir), str(worker))
+    plugin = VisibilityPlugin(config, writer, coverage_collector=collector)
     config.pluginmanager.register(plugin, "tdt_test_visibility_plugin")
     _registered_plugin = plugin
 
@@ -260,5 +306,9 @@ def pytest_configure(config: Any) -> None:
 def pytest_unconfigure(config: Any) -> None:
     global _registered_plugin
     if _registered_plugin is not None:
-        _registered_plugin.writer.close()
+        # EventWriter owns an fd to close; a structural writer (test double)
+        # may not — closing is the real writer's lifecycle, not the protocol's.
+        close = getattr(_registered_plugin.writer, "close", None)
+        if callable(close):
+            close()
         _registered_plugin = None

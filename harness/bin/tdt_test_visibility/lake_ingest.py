@@ -22,6 +22,8 @@ from .summary import build_summary, load_events, safe_location
 
 _RUN_DELETE_SQL = {
     "test_results": "DELETE FROM test_results WHERE run_id = ?",
+    "test_coverage": "DELETE FROM test_coverage WHERE run_id = ?",
+    "coverage_runs": "DELETE FROM coverage_runs WHERE run_id = ?",
     "env_snapshots": "DELETE FROM env_snapshots WHERE run_id = ?",
     "git_snapshots": "DELETE FROM git_snapshots WHERE run_id = ?",
     "runs": "DELETE FROM runs WHERE run_id = ?",
@@ -539,6 +541,8 @@ INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
 
 _RUN_DELETE_IN_SQL = {
     "test_results": "DELETE FROM test_results WHERE run_id IN ?",
+    "test_coverage": "DELETE FROM test_coverage WHERE run_id IN ?",
+    "coverage_runs": "DELETE FROM coverage_runs WHERE run_id IN ?",
     "env_snapshots": "DELETE FROM env_snapshots WHERE run_id IN ?",
     "git_snapshots": "DELETE FROM git_snapshots WHERE run_id IN ?",
     "runs": "DELETE FROM runs WHERE run_id IN ?",
