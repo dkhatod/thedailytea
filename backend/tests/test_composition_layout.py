@@ -36,6 +36,7 @@ from app.composition.page_contract import (
     BRIEF_HEADLINE_LINES,
     BRIEF_ROWS_MAX,
     BRIEF_SOURCE_ROWS,
+    EDITION_PAGES_MAX,
     ROLE_TYPE_PX,
 )
 from app.composition.typography import TypeSpec, lines_of
@@ -683,7 +684,12 @@ def test_the_ceiling_rejects_a_tail_and_following_story() -> None:
     first = BlockItem(
         item_version_id=uuid.uuid4(),
         text="x",
-        blocks=tuple({"kind": "paragraph", "text": " ".join(["word"] * 100)} for _ in range(200)),
+        # Ceiling-relative (the knob default is 100): enough paragraphs to
+        # overflow any configured ceiling, as 200 did at the old fixed 24.
+        blocks=tuple(
+            {"kind": "paragraph", "text": " ".join(["word"] * 100)}
+            for _ in range(EDITION_PAGES_MAX * 12)
+        ),
     )
     second = _item(words=200)
     with pytest.raises(EditionPageLimitError):
