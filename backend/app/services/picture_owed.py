@@ -111,7 +111,7 @@ async def owed_rows(
             " JOIN items i ON i.id = iv.item_id"
             " JOIN sources s ON s.id = i.source_id"
             " WHERE i.user_id = :u AND s.archived_at IS NULL"
-            " ORDER BY iv.item_id, iv.fetched_at DESC"
+            " ORDER BY iv.item_id, iv.revision DESC"
         ),
         {"u": user_id},
     )

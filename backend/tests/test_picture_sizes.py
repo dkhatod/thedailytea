@@ -374,6 +374,12 @@ async def test_an_ingest_run_records_the_size_and_decodes_nothing() -> None:
         async def latest_hashes(self, item_ids):
             return {}
 
+        async def lock_items(self, item_ids):
+            return None
+
+        async def head_revisions(self, item_ids):
+            return {}
+
         async def insert_versions(self, rows):
             self.written.extend(rows)
 

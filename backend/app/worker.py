@@ -313,6 +313,7 @@ async def _refresh(
     first_edition: bool = False,
     on_source: Callable[[uuid.UUID, int, str], None] | None = None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> None:
     from app.services.refresh import (
         DEFAULT_DEADLINE_S,
@@ -340,6 +341,7 @@ async def _refresh(
             provider_apps=provider_apps,
             on_source=on_source,
             on_stage=on_stage,
+            fence=fence,
         )
 
 
@@ -352,6 +354,7 @@ async def _fetch_one(
     secrets_key: str | None,
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> None:
     """Fetch one source now ("Fetch now"). It writes a run row and health; no edition."""
     from app.services.ingest import run_ingest
@@ -369,6 +372,7 @@ async def _fetch_one(
                 secrets_key=secrets_key,
                 render=render.render if render else None,
                 provider_apps=provider_apps,
+                fence=fence,
             )
             await session.commit()
         except Exception as exc:  # a database error on this source stays here
@@ -405,6 +409,7 @@ async def _run_ingest(
             secrets_key,
             render,
             provider_apps,
+            fence=(job.id, wid, attempt),
         )
     else:
         await _refresh(
@@ -417,6 +422,7 @@ async def _run_ingest(
             secrets_key,
             render,
             provider_apps,
+            fence=(job.id, wid, attempt),
         )
     # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
     # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
@@ -512,6 +518,7 @@ async def _run_compose(
                 first_edition=job.first_edition,
                 on_source=record_source if telemetry is not None else None,
                 on_stage=record_source_stage if telemetry is not None else None,
+                fence=(job.id, wid, attempt),
             )
             record("refresh", stage_started, "ok")
         if job.first_edition:

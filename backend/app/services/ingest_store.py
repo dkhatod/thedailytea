@@ -65,8 +65,16 @@ async def store_batch(
     rows: list[dict[str, Any]],
     fetched_at: dt.datetime,
     pictures: HeaderBudget | None = None,
+    *,
+    fence: tuple[int, str, int] | None = None,
+    source_run_id: int | None = None,
 ) -> int:
     """Write the run's changed versions; returns how many were appended.
+
+    `fence` is the delivering job attempt `(job_id, worker, attempt)`: a
+    stale attempt (reaped and reclaimed meanwhile) stores nothing, so its
+    delayed duplicate cannot become current. The check runs after the
+    fetch and picture probes, at store time, never before them.
 
     Three round trips for the whole run: resolve every identity, read every
     latest hash, insert the changed versions in one executemany. The version
@@ -93,5 +101,30 @@ async def store_batch(
         # Only the rows about to be inserted: an unchanged item already states its sizes.
         # The ingest records the size and nothing more (ADR-0136); the decode is the worker's.
         await fill_changed(changed, pictures)
-    await pool.insert_versions(changed)
-    return len(changed)
+    if not changed:
+        return 0
+    if fence is not None and not await pool.attempt_is_current(fence):
+        return 0
+    # Serialize against competing stores for the same items: lock in stable
+    # order, re-read the heads, and only then assign revisions and insert.
+    # A concurrent identical batch that committed first leaves nothing here.
+    await pool.lock_items(sorted({row["item_id"] for row in changed}))
+    heads = await pool.head_revisions([row["item_id"] for row in changed])
+    still = [
+        row
+        for row in changed
+        if should_insert_version(
+            new_hash=row["content_hash"],
+            latest_hash=heads.get(row["item_id"], (None, 0))[0],
+        )
+    ]
+    next_revision: dict[uuid.UUID, int] = {}
+    for row in still:
+        item_id = row["item_id"]
+        if item_id not in next_revision:
+            next_revision[item_id] = heads.get(item_id, (None, 0))[1]
+        next_revision[item_id] += 1
+        row["revision"] = next_revision[item_id]
+        row["source_run_id"] = source_run_id
+    await pool.insert_versions(still)
+    return len(still)

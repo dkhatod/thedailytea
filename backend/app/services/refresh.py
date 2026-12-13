@@ -61,6 +61,7 @@ async def refresh_profile_sources(
     provider_apps: Mapping[str, ProviderApp] | None = None,
     on_source: Callable[[uuid.UUID, int, str], None] | None = None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
+    fence: tuple[int, str, int] | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -106,6 +107,7 @@ async def refresh_profile_sources(
                         if on_stage is not None
                         else None
                     ),
+                    fence=fence,
                 )
                 await session.commit()
                 outcome = result.status
