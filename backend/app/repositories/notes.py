@@ -79,8 +79,9 @@ _MARKS_SQL = text(
            h.block_index,
            h.quote,
            h.colour,
-           v.title AS item_title,
-           v.url AS item_url
+           COALESCE(h.origin_title, v.title) AS item_title,
+           COALESCE(h.origin_url, v.url) AS item_url,
+           h.origin_source_name AS source_name
     FROM note_marks m
     JOIN item_highlights h ON h.id = m.highlight_id AND h.user_id = m.user_id
     JOIN item_versions v ON v.id = h.item_version_id AND v.user_id = m.user_id
@@ -146,17 +147,19 @@ _CLEAR_ASIDE_SQL = text(
 _SOURCES_SQL = text(
     """
     SELECT s.item_id,
-           v.title AS item_title,
-           v.url AS item_url
+           COALESCE(exact.title, latest.title) AS item_title,
+           COALESCE(exact.url, latest.url) AS item_url
     FROM note_sources s
     JOIN items i ON i.id = s.item_id AND i.user_id = s.user_id
-    JOIN LATERAL (
+    LEFT JOIN item_versions exact
+      ON exact.id = s.item_version_id AND exact.user_id = s.user_id
+    LEFT JOIN LATERAL (
         SELECT title, url
         FROM item_versions
         WHERE item_id = i.id AND user_id = :user_id
         ORDER BY revision DESC
         LIMIT 1
-    ) v ON true
+    ) latest ON s.item_version_id IS NULL
     WHERE s.note_id = :note_id AND s.user_id = :user_id
     ORDER BY s.position, s.created_at
     """
@@ -164,11 +167,14 @@ _SOURCES_SQL = text(
 
 _KEEP_SOURCE_SQL = text(
     """
-    INSERT INTO note_sources (note_id, user_id, item_id, position)
+    INSERT INTO note_sources (note_id, user_id, item_id, item_version_id, position)
     VALUES (
         :note_id,
         :user_id,
         :item_id,
+        (SELECT id FROM item_versions
+         WHERE item_id = :item_id AND user_id = :user_id
+         ORDER BY revision DESC LIMIT 1),
         COALESCE(
             (SELECT max(position) + 1 FROM note_sources
              WHERE note_id = :note_id AND user_id = :user_id),
@@ -197,6 +203,7 @@ _KEPT_MISSING = {
     "note_marks_highlight_id_user_fkey": "highlight",
     "note_sources_note_id_user_fkey": "note",
     "note_sources_item_id_user_fkey": "item",
+    "note_sources_item_version_id_user_fkey": "item",
     "note_aside_marks_note_id_user_fkey": "note",
     "note_aside_marks_highlight_id_user_fkey": "highlight",
 }
@@ -232,6 +239,7 @@ def _kept_mark(record: RowMapping) -> KeptMark:
         colour=record["colour"],
         item_title=record["item_title"],
         item_url=record["item_url"],
+        source_name=record["source_name"],
     )
 
 

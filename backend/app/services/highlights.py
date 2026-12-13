@@ -31,6 +31,7 @@ async def add_highlight(
     quote: str,
     colour: str,
     note: str | None,
+    edition_id: uuid.UUID | None = None,
 ) -> tuple[Highlight, bool]:
     return await HighlightRepository(session, user_id=user_id).create(
         item_version_id=item_version_id,
@@ -40,6 +41,7 @@ async def add_highlight(
         quote=quote,
         colour=colour,
         note=note,
+        edition_id=edition_id,
     )
 
 

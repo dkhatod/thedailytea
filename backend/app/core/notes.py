@@ -63,6 +63,8 @@ class KeptMark:
     colour: str
     item_title: str | None
     item_url: str | None
+    #: The source's name at capture time, snapshotted with the mark (slice E11).
+    source_name: str | None = None
 
 
 @dataclass(frozen=True)

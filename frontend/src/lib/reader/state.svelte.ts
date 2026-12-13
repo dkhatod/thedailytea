@@ -787,7 +787,7 @@ export class ReaderState {
 	async createMark(mark: Omit<Mark, 'id'>): Promise<Mark | null> {
 		const item = this.openItem;
 		if (!item?.itemVersionId) return null;
-		const stored = await createMarkRequest(item.itemVersionId, mark);
+		const stored = await createMarkRequest(item.itemVersionId, mark, this.source.editionId);
 		if (!stored) return null;
 		// 200 means the reader already had this range; keep one copy.
 		this.marks = [...this.marks.filter((entry) => entry.id !== stored.id), stored].sort(

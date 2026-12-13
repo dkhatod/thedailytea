@@ -19,7 +19,13 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
 
-from app.core.highlights import Highlight, HighlightNotFound
+from app.core.highlights import (
+    Highlight,
+    HighlightNotFound,
+    HighlightOriginError,
+    HighlightRangeError,
+    block_text,
+)
 from app.repositories.base import BaseRepository, rowcount
 from app.repositories.item_versions import ItemVersionRead
 
@@ -33,10 +39,12 @@ _LIST_SQL = """
 
 _CREATE_SQL = """
     INSERT INTO item_highlights
-        (user_id, item_version_id, block_index, start_offset, end_offset, quote, colour, note)
+        (user_id, item_version_id, block_index, start_offset, end_offset, quote, colour, note,
+         origin_edition_id, origin_title, origin_url, origin_source_name)
     VALUES
         (:user_id, :item_version_id, :block_index, :start_offset, :end_offset, :quote,
-         :colour, :note)
+         :colour, :note, :origin_edition_id, :origin_title, :origin_url,
+         :origin_source_name)
     ON CONFLICT (user_id, item_version_id, block_index, start_offset, end_offset)
     DO NOTHING
     RETURNING id, item_version_id, block_index, start_offset, end_offset, quote,
@@ -117,9 +125,46 @@ class HighlightRepository(BaseRepository):
         quote: str,
         colour: str,
         note: str | None,
+        edition_id: uuid.UUID | None = None,
     ) -> tuple[Highlight, bool]:
-        """The mark, and whether this call made it."""
-        await ItemVersionRead(self._session, user_id=self.user_id).require_owned(item_version_id)
+        """The mark, and whether this call made it.
+
+        Capture verifies what it promises (slice E): the range must name
+        text this version actually has (E3), a claimed origin edition must
+        actually have printed this version (E2), and title/url/source-name
+        are snapshotted now so the kept excerpt outlives the version row.
+        """
+        version = await ItemVersionRead(self._session, user_id=self.user_id).get(item_version_id)
+        self._verify_range(version.payload, block_index, start_offset, end_offset, quote)
+        origin_edition_id: uuid.UUID | None = None
+        if edition_id is not None:
+            included = await self._session.scalar(
+                text(
+                    "SELECT 1 FROM edition_items ei"
+                    " JOIN editions e ON e.id = ei.edition_id AND e.user_id = ei.user_id"
+                    " WHERE ei.user_id = :user_id AND ei.edition_id = :edition_id"
+                    " AND ei.item_version_id = :item_version_id"
+                ),
+                {
+                    "user_id": self._user_id,
+                    "edition_id": edition_id,
+                    "item_version_id": item_version_id,
+                },
+            )
+            if included is None:
+                raise HighlightOriginError()
+            origin_edition_id = edition_id
+        snapshot = await self._session.execute(
+            text(
+                "SELECT v.title, v.url, s.name AS source_name"
+                " FROM item_versions v"
+                " JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
+                " LEFT JOIN sources s ON s.id = i.source_id AND s.user_id = v.user_id"
+                " WHERE v.id = :item_version_id AND v.user_id = :user_id"
+            ),
+            {"item_version_id": item_version_id, "user_id": self._user_id},
+        )
+        snap = snapshot.mappings().first()
         params: dict[str, Any] = {
             "user_id": self._user_id,
             "item_version_id": item_version_id,
@@ -129,6 +174,10 @@ class HighlightRepository(BaseRepository):
             "quote": quote,
             "colour": colour,
             "note": note,
+            "origin_edition_id": origin_edition_id,
+            "origin_title": snap["title"] if snap else None,
+            "origin_url": snap["url"] if snap else None,
+            "origin_source_name": snap["source_name"] if snap else None,
         }
         created = await self._session.execute(_CREATE, params)
         record = created.mappings().first()
@@ -143,6 +192,29 @@ class HighlightRepository(BaseRepository):
         if joined is not None:
             return await self.edit(current.id, colour=None, note=joined), False
         return current, False
+
+    @staticmethod
+    def _verify_range(
+        payload: Any, block_index: int, start_offset: int, end_offset: int, quote: str
+    ) -> None:
+        """Refuse a mark whose range/quote the version's own text contradicts.
+
+        Only blocks with extractable text are verified (see
+        `core.highlights.block_text`); a body-less payload or a textless
+        block keeps the client's quote, as before.
+        """
+        body = payload.get("body") if isinstance(payload, dict) else None
+        if not isinstance(body, list):
+            return
+        if block_index >= len(body):
+            raise HighlightRangeError("block_index is outside the version's body")
+        block = block_text(body[block_index])
+        if block is None:
+            return
+        if end_offset > len(block):
+            raise HighlightRangeError("end_offset is outside the marked block")
+        if block[start_offset:end_offset] != quote:
+            raise HighlightRangeError("quote does not match the marked range")
 
     async def edit(
         self,

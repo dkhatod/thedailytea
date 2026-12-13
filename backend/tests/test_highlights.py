@@ -30,7 +30,7 @@ from app.core.auth import tokens
 from app.core.retention import RETENTION_REGISTRY
 from app.db import Database
 from app.main import create_app
-from tests.compose_fixtures import seed_item, seed_source
+from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user
 
 pytestmark = pytest.mark.slow
@@ -64,9 +64,12 @@ _CREATED: list[uuid.UUID] = []
 # is exactly how rows leak into the next run. Every id is a parameter.
 _SWEEP = (
     "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
+    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
+    "DELETE FROM editions WHERE user_id = ANY(:ids)",
     "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
     "DELETE FROM items WHERE user_id = ANY(:ids)",
     "DELETE FROM sources WHERE user_id = ANY(:ids)",
+    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
     "DELETE FROM sessions WHERE user_id = ANY(:ids)",
     "DELETE FROM users WHERE id = ANY(:ids)",
 )
@@ -111,6 +114,59 @@ async def _version(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
     )
     await session.commit()
     return version_id
+
+
+async def _version_with_body(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    """A version whose body block 2 is known text: slice [4:18] is 'sentence that '."""
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    _item_id, version_id = await seed_item(
+        session,
+        user_id=user_id,
+        source_id=source_id,
+        external_id=f"hb{uuid.uuid4().hex[:8]}",
+        title="A story worth marking",
+        url=f"https://a.example/{uuid.uuid4().hex[:8]}",
+        published_at=datetime.now(UTC) - timedelta(hours=1),
+        payload={
+            "body": [
+                {"kind": "paragraph", "text": "Alpha lead paragraph."},
+                {"kind": "paragraph", "text": "Beta middle paragraph."},
+                {"kind": "paragraph", "text": "the sentence that mattered here"},
+            ]
+        },
+    )
+    await session.commit()
+    return version_id
+
+
+async def _printed_edition(
+    session: AsyncSession, user_id: uuid.UUID, version_id: uuid.UUID, *, printed: bool
+) -> uuid.UUID:
+    """An edition row; with printed=True it actually includes the version."""
+    profile_id = await seed_profile(session, user_id=user_id)
+    edition_id = uuid.uuid4()
+    now = datetime.now(UTC)
+    await session.execute(
+        text(
+            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
+            " status, frozen_layout, frozen_sources, composer_version, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/1', :u)"
+        ),
+        {"e": edition_id, "p": profile_id, "d": now.date(), "now": now, "u": user_id},
+    )
+    if printed:
+        await session.execute(
+            text(
+                "INSERT INTO edition_items (edition_id, user_id, section_key, position,"
+                " item_version_id, display, reasons)"
+                " VALUES (:e, :u, 'read', 0, :v, '{}'::jsonb,"
+                " '[{\"kind\":\"limit\",\"code\":\"printed\",\"params\":{}}]'::jsonb)"
+            ),
+            {"e": edition_id, "u": user_id, "v": version_id},
+        )
+    await session.commit()
+    return edition_id
 
 
 def _mark(version_id: uuid.UUID, **over: object) -> dict[str, object]:
@@ -281,3 +337,89 @@ async def test_highlights_require_a_session(client: httpx.AsyncClient) -> None:
 
 def test_a_marked_version_is_never_pruned() -> None:
     assert "item_highlights" in RETENTION_REGISTRY
+
+
+async def test_a_quote_that_is_not_the_marked_slice_is_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice E3: capture verifies the selected bytes against the version."""
+    user_id = await _reader(client, session)
+    version_id = await _version_with_body(session, user_id)
+    ok = await client.post("/v1/highlights", json=_mark(version_id, quote="sentence that "))
+    assert ok.status_code == 201, ok.text
+    bad = await client.post("/v1/highlights", json=_mark(version_id, quote="different words"))
+    assert bad.status_code == 422
+    assert "highlight_range" in bad.text
+
+
+async def test_a_range_outside_the_block_is_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    version_id = await _version_with_body(session, user_id)
+    outside = await client.post(
+        "/v1/highlights",
+        json=_mark(version_id, start_offset=4, end_offset=999, quote="sentence that "),
+    )
+    assert outside.status_code == 422
+    assert "highlight_range" in outside.text
+    no_block = await client.post(
+        "/v1/highlights", json=_mark(version_id, block_index=9, quote="sentence that ")
+    )
+    assert no_block.status_code == 422
+
+
+async def test_origin_edition_must_have_printed_the_version(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice E2: origin is verified against actual inclusion, snapshotted
+    at capture, and unattributed stays unattributed."""
+    user_id = await _reader(client, session)
+    version_id = await _version_with_body(session, user_id)
+    edition_id = await _printed_edition(session, user_id, version_id, printed=True)
+    other_id = await _printed_edition(session, user_id, version_id, printed=False)
+
+    created = await client.post(
+        "/v1/highlights",
+        json=_mark(version_id, quote="sentence that ", edition_id=str(edition_id)),
+    )
+    assert created.status_code == 201, created.text
+    row = await session.execute(
+        text(
+            "SELECT origin_edition_id, origin_title, origin_source_name FROM item_highlights"
+            " WHERE user_id = :u AND item_version_id = :v"
+        ),
+        {"u": user_id, "v": version_id},
+    )
+    stored = row.mappings().one()
+    assert str(stored["origin_edition_id"]) == str(edition_id)
+    assert stored["origin_title"] == "A story worth marking"
+    assert stored["origin_source_name"] == "alpha"
+
+    wrong = await client.post(
+        "/v1/highlights",
+        json=_mark(
+            version_id,
+            block_index=0,
+            start_offset=0,
+            end_offset=5,
+            quote="Alpha",
+            edition_id=str(other_id),
+        ),
+    )
+    assert wrong.status_code == 422
+    assert "highlight_origin" in wrong.text
+
+    plain = await client.post(
+        "/v1/highlights",
+        json=_mark(version_id, block_index=0, start_offset=0, end_offset=5, quote="Alpha"),
+    )
+    assert plain.status_code == 201, plain.text
+    row = await session.execute(
+        text(
+            "SELECT origin_edition_id FROM item_highlights"
+            " WHERE user_id = :u AND item_version_id = :v AND block_index = 0"
+        ),
+        {"u": user_id, "v": version_id},
+    )
+    assert row.scalar_one() is None
