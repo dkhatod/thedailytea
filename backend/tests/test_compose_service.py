@@ -105,6 +105,57 @@ async def test_compose_writes_an_edition_with_included_items(session: AsyncSessi
     assert items[0]["position"] == 0
 
 
+async def test_compose_never_updates_the_edition_row(session: AsyncSession) -> None:
+    """`editions` is append-only: publication is a single INSERT.
+
+    A test-only BEFORE UPDATE trigger stands in for a future database-level
+    append-only guard. Composing must succeed under it — cut counters and
+    layout geometry are part of the insert, not post-insert UPDATEs.
+    """
+    user = await make_user(session)
+    profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
+    await seed_item(
+        session,
+        user_id=user,
+        source_id=sources["alpha"],
+        external_id="a1",
+        title="Alpha one",
+        url="https://a.example/1",
+        published_at=NOW - timedelta(hours=1),
+    )
+    await session.commit()
+    await session.execute(
+        text(
+            "CREATE OR REPLACE FUNCTION _no_edition_update() RETURNS trigger"
+            " LANGUAGE plpgsql AS $$ BEGIN"
+            " RAISE EXCEPTION 'editions are append-only'; END $$"
+        )
+    )
+    await session.execute(
+        text(
+            "CREATE TRIGGER _no_edition_update BEFORE UPDATE ON editions"
+            " FOR EACH ROW EXECUTE FUNCTION _no_edition_update()"
+        )
+    )
+    await session.commit()
+    try:
+        edition = await _compose(session, profile)
+    finally:
+        await session.rollback()
+        await session.execute(text("DROP TRIGGER IF EXISTS _no_edition_update ON editions"))
+        await session.execute(text("DROP FUNCTION IF EXISTS _no_edition_update()"))
+        await session.commit()
+    rows = await _rows(
+        session,
+        "SELECT page_count, geometry, type_spec FROM editions WHERE id = :id",
+        id=edition,
+    )
+    assert len(rows) == 1
+    assert rows[0]["page_count"] >= 1
+    assert rows[0]["geometry"] is not None
+    assert rows[0]["type_spec"] is not None
+
+
 async def test_included_item_carries_structured_reasons(session: AsyncSession) -> None:
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])

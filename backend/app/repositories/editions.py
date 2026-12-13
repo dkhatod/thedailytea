@@ -3,7 +3,7 @@
 Persistence for the edition engine and its API, split by direction:
 `EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
 read best as raw SQL) and the API list query; `EditionWriteRepo` is the compose's
-writes, all Core `insert()`/`update()` with executemany. JSONB columns accept
+writes, all Core `insert()` with executemany. JSONB columns accept
 Python dicts directly; no manual `json.dumps`.
 
 Nothing here commits: the caller owns the transaction. Every read is scoped by
@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, text, tuple_, update
+from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -305,11 +305,18 @@ class EditionWriteRepo:
         notes: Sequence[Mapping[str, object]] | None = None,
         composer_plan: Mapping[str, object] | None = None,
         composer_reasons: Sequence[Mapping[str, object]] | None = None,
+        cut_window_count: int,
+        cut_seen_count: int,
+        page_count: int,
+        geometry: Mapping[str, object],
+        type_spec: Mapping[str, object],
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.
 
         The id comes from the caller so a plan and its write agree even though
         a plan can also be looked at without being written (a preview).
+        Cut counters and layout geometry ride this insert: `editions` is
+        append-only, so publication never UPDATEs the row it just wrote.
         """
         result = await self._session.execute(
             insert(editions)
@@ -328,6 +335,11 @@ class EditionWriteRepo:
                 notes=list(notes) if notes else None,
                 composer_plan=composer_plan,
                 composer_reasons=list(composer_reasons) if composer_reasons else None,
+                cut_window_count=cut_window_count,
+                cut_seen_count=cut_seen_count,
+                page_count=page_count,
+                geometry=geometry,
+                type_spec=type_spec,
             )
             .returning(editions.c.id)
         )
@@ -351,34 +363,6 @@ class EditionWriteRepo:
             index_elements=[profile_item_seen.c.profile_id, profile_item_seen.c.item_id]
         )
         await self._session.execute(stmt, rows)
-
-    async def set_cut_counts(
-        self, *, edition_id: uuid.UUID, window_cuts: int, seen_cuts: int
-    ) -> None:
-        # Counters live on the edition row; they are written before the caller
-        # commits, so no `UPDATE` of a *stored* edition ever happens.
-        await self._session.execute(
-            update(editions)
-            .where(editions.c.id == edition_id)
-            .values(cut_window_count=window_cuts, cut_seen_count=seen_cuts)
-        )
-
-    async def set_layout(
-        self,
-        *,
-        edition_id: uuid.UUID,
-        page_count: int,
-        geometry: Mapping[str, object],
-        type_spec: Mapping[str, object],
-    ) -> None:
-        """The page the layout solve produced: how many pages, on what grid,
-        in what type. Frozen with the edition, so a later settings change never
-        re-flows a printed paper."""
-        await self._session.execute(
-            update(editions)
-            .where(editions.c.id == edition_id)
-            .values(page_count=page_count, geometry=geometry, type_spec=type_spec)
-        )
 
     async def set_next_compose_at(self, *, profile_id: uuid.UUID, slot: datetime) -> None:
         updated = await self._session.scalar(

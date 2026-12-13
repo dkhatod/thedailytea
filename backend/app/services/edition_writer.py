@@ -1,8 +1,9 @@
 """Turning a decided paper into rows (docs/composition.md §7).
 
 `ComposeService` decides; this module writes what it decided, in the one order that
-keeps an edition readable at every instant: the edition, its page plans, its items, its
-cuts, its seen rows, then the counters and the geometry.
+keeps an edition readable at every instant: the edition (counters and geometry
+included — `editions` is append-only, never updated after insert), its page
+plans, its items, its cuts, then its seen rows.
 
 The columns a row holds are `edition_rows`'; the statements are the repositories'. This
 module never commits: the caller (worker, test) owns the transaction, so a failure
@@ -46,21 +47,15 @@ async def write_edition(
         notes=composed.notes,
         composer_plan=composed.composer_plan,
         composer_reasons=composed.composer_reasons,
+        cut_window_count=composed.window_cuts,
+        cut_seen_count=composed.seen_cuts,
+        page_count=composed.page_count,
+        geometry=composed.geometry,
+        type_spec=composed.type_spec,
     )
     if composed.page_plans:
         await page_plans.add(edition_id=composed.edition_id, plans=composed.page_plans)
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)
     await writes.mark_seen(composed.seen_rows)
-    await writes.set_cut_counts(
-        edition_id=composed.edition_id,
-        window_cuts=composed.window_cuts,
-        seen_cuts=composed.seen_cuts,
-    )
-    await writes.set_layout(
-        edition_id=composed.edition_id,
-        page_count=composed.page_count,
-        geometry=composed.geometry,
-        type_spec=composed.type_spec,
-    )
     return composed.edition_id
