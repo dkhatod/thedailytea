@@ -102,7 +102,7 @@ permission to reset a database.
 
 - [Ownership and version invariants](../data-model.md)
 - [Generated PostgreSQL constraints](../schema.md)
-- [API regression](../../backend/tests/test_paper_library_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`
+- [API regression](../../backend/tests/test_paper_sources_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`
 
 ## Implementation note (2026-12-13)
 
@@ -115,4 +115,4 @@ re-read under the paper lock), and a stale first-fetch check archives via
 CAS on `updated_at` so it cannot archive a subsequently restored source.
 The alias-collision race for *different* sources remains as recorded under
 Negative.
-- [API regression](../../backend/tests/test_paper_library_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`
+- [API regression](../../backend/tests/test_paper_sources_api.py): `test_existing_feed_is_a_new_follow_only_once_per_paper`
