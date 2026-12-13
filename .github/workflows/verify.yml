@@ -192,6 +192,24 @@ jobs:
         if: always()
         continue-on-error: true
         run: uv run python harness/bin/observe ingest
+      # Record what the selector would have run for this PR as
+      # shadow-only measurement (selection_runs in the lake), beside
+      # the full suite above. Never gates, never skips a test:
+      # continue-on-error and no $GITHUB_ENV writes, like the
+      # error-budget warn step below, so
+      # the final gate reads only CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC.
+      # The uploaded lake's selection_runs are the dataset for the
+      # enforcement decision (~2 weeks of escapes vs thresholds: warn at
+      # >=1 per 30 PRs or >2%, hold at >5%). Runs after the explicit
+      # ingest so the lake it reads is fresh, and before the artifact
+      # upload so the recorded selection is packaged with it. PR-only:
+      # a push event has no base SHA to diff against. The checkout above
+      # already fetches full history (fetch-depth: 0) for the seam gate,
+      # so the base..head diff needs no second fetch.
+      - name: Record selector shadow selection
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: uv run python harness/bin/observe affected --base ${{ github.event.pull_request.base.sha }} --record --pr ${{ github.event.number }}
       # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
       # but budgets are shadow data until they earn gating trust, so this
       # step must never fail the job. continue-on-error keeps its rc out of

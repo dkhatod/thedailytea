@@ -178,3 +178,93 @@ def test_nightly_e2e_and_verify_shapes_survive_new_jobs() -> None:
     assert "observe run ci-backend" in verify
     assert "npm run test:e2e:smoke" in verify
     assert "make test-env-stripped" in verify
+
+
+def _verify_job(job: str) -> str:
+    """One job's section of verify.yml: its header to the next job (or EOF)."""
+    text = (ROOT / ".github/workflows/verify.yml").read_text()
+    match = re.search(rf"^  {job}:\n.*?^(?=  [\w-]+:\n|\Z)", text, re.M | re.S)
+    assert match, job
+    return match.group(0)
+
+
+def _step_block(section: str, name: str) -> str:
+    """One named step of a job section, up to the next step (or section end)."""
+    match = re.search(
+        rf"^      - name: {re.escape(name)}\n.*?^(?=      - (?:name|uses):|\Z)",
+        section,
+        re.M | re.S,
+    )
+    assert match, name
+    return match.group(0)
+
+
+def test_backend_records_selector_shadow_selection_after_ingest() -> None:
+    # Shadow measurement only: the selector records what it *would* run
+    # (selection_runs in the uploaded lake) beside the full suite the job
+    # already ran. It never skips a test and must never gate -- so the step
+    # is PR-only (no base to diff on push), continue-on-error like the
+    # error-budget warn step, and writes no CI_BACKEND_*_RC env vars.
+    section = _verify_job("backend")
+    verify = (ROOT / ".github/workflows/verify.yml").read_text()
+    assert verify.count("observe affected") == 1
+    assert "observe affected" in section
+    step = _step_block(section, "Record selector shadow selection")
+    assert (
+        "run: uv run python harness/bin/observe affected "
+        "--base ${{ github.event.pull_request.base.sha }} "
+        "--record --pr ${{ github.event.number }}"
+    ) in step
+    assert "if: always() && github.event_name == 'pull_request'" in step
+    assert "continue-on-error: true" in step
+    # Executable lines only: the block capture also spans the next step's
+    # leading comments (the error-budget rationale mentions $GITHUB_ENV
+    # in prose), and comments cannot write env vars or fail a gate.
+    executable = "\n".join(
+        line for line in step.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "GITHUB_ENV" not in executable
+    assert "CI_BACKEND" not in executable
+    # Placement: after the explicit ingest (fresh lake to read, and the
+    # record lands in visibility.duckdb before the upload artifact step
+    # packages it) and before that upload.
+    ingest_at = section.index("- name: Ingest visibility lake")
+    selector_at = section.index("- name: Record selector shadow selection")
+    upload_at = section.index("- name: Upload visibility evidence")
+    assert ingest_at < selector_at < upload_at
+    # The rationale travels with the step: shadow-only, and the uploaded
+    # selection_runs are the dataset for the enforcement decision.
+    assert "shadow-only measurement" in section
+    assert "selection_runs" in section
+
+
+def test_selector_shadow_step_cannot_leak_into_backend_gate() -> None:
+    # The final gate reads only the recorded test/observer rcs. A selector
+    # reference there would let shadow data fail (or pass) a job it must
+    # never influence -- the error-budget warn-step pattern, pinned.
+    section = _verify_job("backend")
+    gate = _step_block(section, "Test gate verdict (observed rc)")
+    executable = "\n".join(
+        line for line in gate.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "affected" not in executable
+    assert "selector" not in executable
+    assert "selection" not in executable
+    assert "CI_BACKEND_FAST_RC" in executable
+    assert "CI_BACKEND_SLOW_RC" in executable
+
+
+def test_backend_checkout_fetches_full_history_for_selector_diff() -> None:
+    # The selector diffs base..head; the backend checkout already fetches
+    # full history (fetch-depth: 0) for the seam gate's explicit base, so
+    # the shadow step reuses it instead of paying for a second fetch.
+    # Other jobs keep their defaults -- pinned by the selector step living
+    # only in this job's section (asserted above).
+    section = _verify_job("backend")
+    checkout = re.search(
+        r"^      - uses: actions/checkout@\S+[^\n]*\n.*?^(?=      - (?:name|uses):)",
+        section,
+        re.M | re.S,
+    )
+    assert checkout, "backend checkout step"
+    assert "fetch-depth: 0" in checkout.group(0)
