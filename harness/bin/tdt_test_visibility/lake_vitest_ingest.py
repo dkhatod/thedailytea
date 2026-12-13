@@ -135,7 +135,50 @@ def _vitest_excerpt(message: str, unit_file: str, unit_line: int | None) -> str:
     return text[:_EXCERPT_CAP]
 
 
-def _vitest_attempt(unit: dict[str, Any]) -> int:
+def _vitest_observer_index(run_dir: Path, cwd: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    """Map (file, full-name fingerprint) -> observer entry, leniently.
+
+    The observer reporter (vitest_reporter.mjs) writes skip notes and
+    per-attempt states the built-in JSON report cannot carry. A missing,
+    malformed or wrongly-shaped artifact simply joins nothing: ingest
+    keeps exactly the rows it wrote before the reporter existed.
+    Fingerprints reuse ``name_fingerprint`` over the reporter's full name
+    (the same identity vtsummary stores as ``full_name_fingerprint``);
+    a whitespace-collapsed ``>`` variant is registered too so separator
+    drift across Vitest majors cannot silently unjoin every row.
+    """
+    try:
+        raw: Any = json.loads(
+            (run_dir / "native" / "vitest-observer.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return {}
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    if not isinstance(raw, list):
+        return found
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        rel_file = _native_rel_file(entry.get("file"), cwd)
+        if not rel_file:
+            continue
+        for variant in {name, re.sub(r"\s*>\s*", " > ", name)}:
+            fingerprint = name_fingerprint(variant)
+            found.setdefault((rel_file, fingerprint), entry)
+            found.setdefault((Path(rel_file).name, fingerprint), entry)
+    return found
+
+
+def _vitest_attempt(unit: dict[str, Any], observer: dict[str, Any] | None = None) -> int:
+    # Observer attempts are the only per-attempt truth Vitest exposes;
+    # an absent/empty observer array falls back to the summary fields.
+    if observer is not None:
+        attempts = observer.get("attempts")
+        if isinstance(attempts, list) and attempts:
+            return len(attempts)
     attempt = _ingest._int_or_none(unit.get("attempt"))
     if attempt is not None:
         return attempt
@@ -146,7 +189,10 @@ def _vitest_attempt(unit: dict[str, Any]) -> int:
 
 
 def _vitest_row(
-    unit: dict[str, Any], excerpts: dict[tuple[str, str], str], cwd: Path
+    unit: dict[str, Any],
+    excerpts: dict[tuple[str, str], str],
+    cwd: Path,
+    observer: dict[tuple[str, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     nodeid = _ingest._str_or_none(unit.get("unit_key"))
     if nodeid is None:
@@ -162,8 +208,20 @@ def _vitest_row(
     )
     signature: str | None = None
     sample: str | None = None
+    observer_entry: dict[str, Any] | None = None
+    fingerprint = _ingest._str_or_none(unit.get("full_name_fingerprint"))
+    if observer is not None and fingerprint is not None and file is not None:
+        observer_entry = observer.get((file, fingerprint)) or observer.get(
+            (Path(file).name, fingerprint)
+        )
+    skip_reason: str | None = None
+    if outcome == "skipped" and observer_entry is not None:
+        # Re-scrubbed at ingest (<=120) exactly like the pytest lane, so a
+        # reporter-side truncation can never widen what the lake stores.
+        note = observer_entry.get("note")
+        if isinstance(note, str) and note.strip():
+            skip_reason = _ingest._scrub_sample(note) or None
     if outcome == "failed":
-        fingerprint = _ingest._str_or_none(unit.get("full_name_fingerprint"))
         message = None
         if fingerprint is not None and file is not None:
             message = excerpts.get((file, fingerprint)) or excerpts.get(
@@ -187,14 +245,17 @@ def _vitest_row(
         "call_ms": None,
         "teardown_ms": None,
         "total_ms": _ingest._int_or_none(unit.get("duration_ms")),
-        "attempt": _vitest_attempt(unit),
-        "skip_reason": None,
+        "attempt": _vitest_attempt(unit, observer_entry),
+        "skip_reason": skip_reason,
         "name_fingerprint": _ingest._str_or_none(unit.get("full_name_fingerprint")),
     }
 
 
 def _vitest_rows(
-    built: dict[str, Any] | None, excerpts: dict[tuple[str, str], str], cwd: Path
+    built: dict[str, Any] | None,
+    excerpts: dict[tuple[str, str], str],
+    cwd: Path,
+    observer: dict[tuple[str, str], dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     units = (built or {}).get("units")
     rows: list[dict[str, Any]] = []
@@ -204,7 +265,7 @@ def _vitest_rows(
     for unit in units:
         if not isinstance(unit, dict):
             continue
-        row = _vitest_row(unit, excerpts, cwd)
+        row = _vitest_row(unit, excerpts, cwd, observer)
         if row is None or row["nodeid"] in seen:
             continue
         seen.add(row["nodeid"])
@@ -413,7 +474,12 @@ def ingest_vitest_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     except Exception:
         built = None
     chosen = _ingest._choose_summary(built, published)
-    rows = _vitest_rows(built, _vitest_failure_excerpts(run_dir, cwd), cwd)
+    rows = _vitest_rows(
+        built,
+        _vitest_failure_excerpts(run_dir, cwd),
+        cwd,
+        _vitest_observer_index(run_dir, cwd),
+    )
     counts = _ingest._runs_counts(chosen, rows)
     stage = _ingest._run_stage(chosen, manifest, events)
     started, finished = _ingest._run_stamps(manifest, events)
@@ -438,9 +504,7 @@ def ingest_vitest_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     if (run_dir / "native" / "coverage" / "coverage-final.json").is_file():
         test_files = sorted({str(row["file"]) for row in rows if row.get("file")})
         try:
-            ingest_vitest_coverage_data(
-                conn, run_dir, run_id, cwd=cwd, test_files=test_files
-            )
+            ingest_vitest_coverage_data(conn, run_dir, run_id, cwd=cwd, test_files=test_files)
         except Exception as exc:
             print(
                 f"visibility: vitest coverage ingest failed for {run_dir.name}: "

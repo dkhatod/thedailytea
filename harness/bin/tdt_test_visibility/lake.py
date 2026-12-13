@@ -129,6 +129,9 @@ _SOURCE_FILES = (
     # Vitest nightly coverage is ingested from the aggregate v8 report;
     # a late-arriving file must likewise re-open the run.
     "native/coverage/coverage-final.json",
+    # The observer reporter's skip notes / attempt arrays join vitest rows
+    # at ingest; a late arrival must re-open the run to land its join.
+    "native/vitest-observer.json",
 )
 _SPAN_COLUMNS = ("job_id", "stage", "duration_ms", "outcome", "source_id", "ended_unix_ms")
 

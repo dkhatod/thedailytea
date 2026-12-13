@@ -355,3 +355,174 @@ def test_fingerprint_covers_native_vitest_json_and_late_arrival_reopens(
         assert conn.execute("SELECT COUNT(*) FROM test_results").fetchone()[0] == 3
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Observer reporter artifact (native/vitest-observer.json): skip notes +
+# attempt arrays join summary units by (file, name fingerprint). Absence or
+# malformation must never change the rows ingest writes without it.
+# ---------------------------------------------------------------------------
+SKIP_NOTE = (
+    f"needs seeded DB at /Users/someone/secret-repo/{FILE} token {LEAKED_VALUE} " + "x" * 200
+)
+
+
+def _write_observer(run_dir: Path, entries: Any) -> None:
+    (run_dir / "native" / "vitest-observer.json").write_text(json.dumps(entries), encoding="utf-8")
+
+
+def _observer_entries() -> list[dict[str, Any]]:
+    return [
+        {
+            "file": FILE,
+            "name": _full_name("skips"),
+            "state": "skipped",
+            "note": SKIP_NOTE,
+            "mode": "skip",
+            "attempts": [{"state": "skipped", "errors": []}],
+        },
+        {
+            "file": FILE,
+            "name": _full_name("fails"),
+            "state": "failed",
+            "note": None,
+            "mode": "run",
+            "attempts": [
+                {"state": "failed", "errors": [{"message": "boom-1 " + "y" * 600}]},
+                {"state": "failed", "errors": [{"message": "boom-2"}]},
+                {"state": "failed", "errors": [{"message": "boom-3"}]},
+            ],
+        },
+        {
+            # A note on a non-skipped unit must never stick as skip_reason,
+            # but its attempt count still joins.
+            "file": FILE,
+            "name": _full_name("passes"),
+            "state": "passed",
+            "note": "should not stick",
+            "mode": "run",
+            "attempts": [
+                {"state": "passed", "errors": []},
+                {"state": "passed", "errors": []},
+            ],
+        },
+    ]
+
+
+def _rows_by_line(conn: Any) -> dict[int, tuple[Any, ...]]:
+    rows = _query_all(
+        conn,
+        "SELECT line, outcome, attempt, skip_reason FROM test_results ORDER BY line",
+    )
+    return {row[0]: row for row in rows}
+
+
+def test_vitest_observer_join_sets_skip_reason_and_attempt_counts(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = _work(tmp_path, monkeypatch)
+    run_dir = seed_vitest_run(work, home / RUN_ID, monkeypatch)
+    _write_observer(run_dir, _observer_entries())
+
+    assert lake.ingest_run(run_dir) == RUN_ID
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows_by_line(conn)
+        passed, failed, skipped = rows[10], rows[20], rows[30]
+        assert passed[1:] == ("passed", 2, None)
+        assert failed[1] == "failed" and failed[2] == 3 and failed[3] is None
+        assert skipped[1] == "skipped" and skipped[2] == 1
+        note = skipped[3]
+        assert note is not None and len(note) <= 120
+        assert note == lake_ingest._scrub_sample(SKIP_NOTE)
+        assert LEAKED_VALUE not in note
+        assert "/Users/someone" not in note
+        assert "x" * 150 not in note
+    finally:
+        conn.close()
+
+
+def test_vitest_observer_malformed_json_fail_soft_rows_intact(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = _work(tmp_path, monkeypatch)
+    run_dir = seed_vitest_run(work, home / RUN_ID, monkeypatch)
+    (run_dir / "native" / "vitest-observer.json").write_text("{not json", encoding="utf-8")
+
+    assert lake.ingest_run(run_dir) == RUN_ID
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows_by_line(conn)
+        assert [rows[line][1:] for line in (10, 20, 30)] == [
+            ("passed", 1, None),
+            ("failed", 1, None),
+            ("skipped", 1, None),
+        ]
+    finally:
+        conn.close()
+
+
+def test_vitest_observer_wrong_shape_entries_ignored(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = _work(tmp_path, monkeypatch)
+    run_dir = seed_vitest_run(work, home / RUN_ID, monkeypatch)
+    _write_observer(
+        run_dir,
+        {
+            "file": FILE,
+            "name": _full_name("skips"),
+            "note": "dict, not a list",
+            "attempts": [{"state": "skipped", "errors": []}],
+        },
+    )
+    assert lake.ingest_run(run_dir) == RUN_ID
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows_by_line(conn)
+        assert rows[30][1:] == ("skipped", 1, None)
+    finally:
+        conn.close()
+
+    _write_observer(
+        run_dir,
+        [
+            "junk",
+            {"file": FILE},
+            {"name": _full_name("skips"), "note": "no file"},
+            {"file": FILE, "name": 42, "note": "bad name"},
+            {
+                "file": FILE,
+                "name": _full_name("skips"),
+                "note": "kept",
+                "attempts": "not-a-list",
+            },
+        ],
+    )
+    assert lake.ingest_run(run_dir) == RUN_ID
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows_by_line(conn)
+        assert rows[30][1:] == ("skipped", 1, "kept")
+    finally:
+        conn.close()
+
+
+def test_fingerprint_covers_vitest_observer_json_and_late_arrival_reopens(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = _work(tmp_path, monkeypatch)
+    run_dir = seed_vitest_run(work, home / RUN_ID, monkeypatch)
+    assert lake.ingest_run(run_dir) == RUN_ID
+    before = lake._fingerprint_run(run_dir)
+
+    _write_observer(run_dir, _observer_entries())
+    assert lake._fingerprint_run(run_dir) != before
+    assert lake.ingest_all_pending() == [RUN_ID]
+    conn = lake.connect(read_only=True)
+    try:
+        rows = _rows_by_line(conn)
+        assert rows[20][2] == 3
+        assert rows[30][3] == lake_ingest._scrub_sample(SKIP_NOTE)
+    finally:
+        conn.close()
