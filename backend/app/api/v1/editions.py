@@ -29,6 +29,7 @@ from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
+from app.core.job_keys import dedupe_key
 from app.schemas.editions import (
     EditionCutEntry,
     EditionCutsResponse,
@@ -53,7 +54,7 @@ from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
-from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
+from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
 from app.services.layouts import validate_layout, without_legacy_feed_keys
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
@@ -150,7 +151,7 @@ async def post_editions(
 ) -> JSONResponse:
     await _own_profile_id(session, user.id, profile_id)
     now = datetime.now(UTC)
-    key = f"compose:{profile_id}:manual"
+    key = dedupe_key(COMPOSE, user.id, profile_id, "manual")
     existing = await session.scalar(
         text(
             "SELECT id FROM jobs"  # noqa: S608
