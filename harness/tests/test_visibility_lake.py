@@ -26,7 +26,7 @@ sys.path.insert(0, str(TOOL_DIR))
 from tdt_test_visibility import lake, lake_ingest, runner_common  # noqa: E402
 from tdt_test_visibility.common import EventWriter  # noqa: E402
 from tdt_test_visibility.pytest_plugin import VisibilityPlugin  # noqa: E402
-from tdt_test_visibility.summary import build_summary  # noqa: E402
+from tdt_test_visibility.summary import _top_phases, build_summary  # noqa: E402
 
 FAILURE = (
     "AssertionError: assert 987654 == 12345 at "
@@ -924,6 +924,81 @@ def test_summary_phase_microsecond_totals_and_legacy_none(tmp_path: Path) -> Non
     assert built["timing"]["setup_us"] == 400
     assert built["timing"]["call_us"] == 900
     assert built["timing"]["teardown_us"] == 100
+
+
+def _phase_end(nodeid, phase, line, *, ms=None, us=None):
+    payload = {"nodeid": nodeid, "outcome": "passed", "file": "tests/test_a.py", "line": line}
+    if ms is not None:
+        payload["duration_ms"] = ms
+    if us is not None:
+        payload["duration_us"] = us
+    return {"kind": "phase.end", "phase": phase, "payload": payload}
+
+
+def test_top_phases_legacy_ms_output_unchanged(tmp_path: Path) -> None:
+    events = [
+        _phase_end("tests/test_a.py::test_a", "call", 11, ms=5),
+        _phase_end("tests/test_a.py::test_b", "setup", 22, ms=12),
+        _phase_end("tests/test_a.py::test_c", "teardown", 33, ms=3),
+    ]
+    top = _top_phases(events, {}, tmp_path)
+    assert [(row["phase"], row["duration_ms"], row["line"]) for row in top] == [
+        ("setup", 12, 22),
+        ("call", 5, 11),
+        ("teardown", 3, 33),
+    ]
+
+
+def test_top_phases_ranks_by_us_when_ms_tied_at_zero(tmp_path: Path) -> None:
+    # All three phases truncate to 0 ms; µs alone separates them (900 > 400 > 100).
+    # Display stays integer ms derived from µs (// 1000), so all three read 0.
+    events = [
+        _phase_end("tests/test_a.py::test_a", "call", 11, ms=0, us=400),
+        _phase_end("tests/test_a.py::test_b", "setup", 22, ms=0, us=900),
+        _phase_end("tests/test_a.py::test_c", "teardown", 33, ms=0, us=100),
+    ]
+    top = _top_phases(events, {}, tmp_path)
+    assert [(row["phase"], row["duration_ms"], row["line"]) for row in top] == [
+        ("setup", 0, 22),
+        ("call", 0, 11),
+        ("teardown", 0, 33),
+    ]
+
+
+def test_top_phases_mixed_us_and_legacy_ms_fallback(tmp_path: Path) -> None:
+    """Mixed events rank on one µs axis.
+
+    Fallback (documented): a legacy event without µs ranks at duration_ms x 1000;
+    a µs-only event (no duration_ms) still ranks, displaying µs // 1000; when
+    µs is present the displayed ms is derived from it, never the payload ms;
+    exact ties keep input order (stable sort), as the old ms sort did.
+    """
+    events = [
+        _phase_end("tests/test_a.py::test_a", "call", 11, ms=2),  # legacy -> 2000
+        _phase_end("tests/test_a.py::test_b", "setup", 22, ms=9, us=1999),  # -> 1999, shows 1
+        _phase_end("tests/test_a.py::test_c", "teardown", 33, us=2500),  # µs-only -> 2500, shows 2
+        _phase_end("tests/test_a.py::test_d", "call", 44, ms=3),  # legacy -> 3000
+        _phase_end("tests/test_a.py::test_e", "setup", 55, ms=2, us=2000),  # ties test_a at 2000
+    ]
+    top = _top_phases(events, {}, tmp_path)
+    assert [(row["duration_ms"], row["line"]) for row in top] == [
+        (3, 44),
+        (2, 33),
+        (2, 11),
+        (2, 55),
+        (1, 22),
+    ]
+
+
+def test_summary_top_phases_rank_by_us_and_derive_display_ms(tmp_path: Path) -> None:
+    run_dir = seed_run(tmp_path / "topus", "20260101T100000-aaaa0001")
+    # test_skip setup reported 1 ms legacy; stamped 500_000 µs must top the list
+    # (over test_pass call at 12 ms) and display as 500 derived ms.
+    _stamp_duration_us(run_dir, {("tests/test_a.py::test_skip", "setup"): 500_000})
+    built = build_summary(run_dir, cwd=tmp_path, require_published=False)
+    top = built["timing"]["top_phases"]
+    assert (top[0]["phase"], top[0]["duration_ms"], top[0]["line"]) == ("setup", 500, 30)
+    assert top[1]["duration_ms"] == 12
 
 
 def test_ingest_total_us_fold_and_legacy_null(tmp_path: Path, home: Path) -> None:

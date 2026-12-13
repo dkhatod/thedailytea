@@ -537,29 +537,46 @@ def _top_cases(
     return result
 
 
+def _phase_rank_us(event: dict[str, Any]) -> int | None:
+    """Ranking key on the µs axis: reported µs when present, else legacy ms x 1000.
+
+    Exact ties keep input order (callers sort stably), so a legacy-only run
+    ranks exactly as the old ms sort did.
+    """
+    payload = event.get("payload", {})
+    us = payload.get("duration_us")
+    if isinstance(us, int) and not isinstance(us, bool):
+        return us
+    ms = payload.get("duration_ms")
+    return ms * 1000 if isinstance(ms, int) else None
+
+
+def _phase_display_ms(payload: dict[str, Any]) -> int:
+    """Displayed ms: derived from µs when present (µs // 1000), else reported ms."""
+    us = payload.get("duration_us")
+    if isinstance(us, int) and not isinstance(us, bool):
+        return us // 1000
+    return int(payload["duration_ms"])
+
+
 def _top_phases(
     events: list[dict[str, Any]], discovered: dict[str, dict[str, Any]], cwd: Path
 ) -> list[dict[str, Any]]:
-    phases = [
-        event
+    ranked: list[tuple[int, dict[str, Any]]] = [
+        (rank, event)
         for event in events
-        if event.get("kind") == "phase.end"
-        and isinstance(event.get("payload", {}).get("duration_ms"), int)
+        if event.get("kind") == "phase.end" and (rank := _phase_rank_us(event)) is not None
     ]
-    ranked = sorted(
-        phases,
-        key=lambda event: event["payload"]["duration_ms"],
-        reverse=True,
-    )[:10]
+    ranked.sort(key=lambda item: item[0], reverse=True)
     result: list[dict[str, Any]] = []
-    for event in ranked:
+    for _rank, event in ranked[:10]:
         payload = event["payload"]
         nodeid = str(payload.get("nodeid", ""))
         location = discovered.get(nodeid, {})
         result.append(
             {
                 "phase": sanitize(event.get("phase"), PHASES),
-                "duration_ms": payload["duration_ms"],
+                "duration_ms": _phase_display_ms(payload),
                 "file": safe_location(location.get("file") or payload.get("file"), cwd),
                 "line": location.get("line") or payload.get("line"),
                 "fingerprint": fingerprint(nodeid, "phase", payload.get("outcome", "")),
