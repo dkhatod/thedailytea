@@ -28,6 +28,7 @@ FORBIDDEN = (
     "tdt_test_visibility.ports",
     "tdt_test_visibility.playwright_runner",
     "tdt_test_visibility.vitest_runner",
+    "tdt_test_visibility.vitest_adapter",
 )
 
 
@@ -85,7 +86,7 @@ loaded = sorted(name for name in (
     "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
     "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
     "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner",
+    "tdt_test_visibility.vitest_runner", "tdt_test_visibility.vitest_adapter",
 ) if name in sys.modules)
 print("PROBE_JSON=" + json.dumps({"loaded": loaded, "usage": cli.USAGE}))
 """
@@ -100,7 +101,7 @@ loaded = sorted(name for name in (
     "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
     "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
     "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner",
+    "tdt_test_visibility.vitest_runner", "tdt_test_visibility.vitest_adapter",
 ) if name in sys.modules)
 print("PROBE_JSON=" + json.dumps({"loaded": loaded, "rc": rc}))
 """
@@ -272,39 +273,72 @@ def test_default_run_root_is_inside_repo_and_ignored(tmp_path: Path) -> None:
     assert ignored.returncode == 0, ignored.stderr
 
 
-def test_explicit_cross_runner_runs_refuse_structurally(tmp_path: Path) -> None:
+def test_explicit_playwright_run_refuses_structurally(tmp_path: Path) -> None:
     make_repo(tmp_path)
-    for runner, mode_flag in (
-        ("playwright", "--playwright-mode"),
-        ("vitest", "--vitest-mode"),
-    ):
-        result = probe(
-            tmp_path,
-            RUN_SCRIPT,
-            runner_args=("--runner", runner, mode_flag, "discovery"),
-        )
-        assert result["returncode"] == 0, result["stderr"]
-        assert result["rc"] == 2
-        assert result["loaded"] == []
-        assert "observer error: runner_unavailable" in result["stderr"]
-        assert "Traceback" not in result["stderr"]
-        block = result["stderr"].splitlines()
-        assert len(block) <= 7, block
-        assert any(line.startswith("verdict=unknown") for line in block), block
-        assert '"code":"runner_unavailable"' in result["stderr"]
-        assert 'issues=["setup_error"]' in result["stderr"]
-        assert "summary=" in result["stderr"]
-        pointer = stage_pointer(tmp_path, "split")
-        assert pointer["verdict"] == "unknown"
-        assert pointer["rc"] == 2
-        summary = current_summary(tmp_path)
-        assert summary["reason"] == {
-            "kind": "runner",
-            "code": "runner_unavailable",
-            "params": {"runner": runner},
-        }
-        assert summary["verdict"] == "unknown"
-        assert summary["observer_error"] == "CommandShapeError"
+    result = probe(
+        tmp_path,
+        RUN_SCRIPT,
+        runner_args=("--runner", "playwright", "--playwright-mode", "discovery"),
+    )
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    assert result["loaded"] == []
+    assert "observer error: runner_unavailable" in result["stderr"]
+    assert "Traceback" not in result["stderr"]
+    block = result["stderr"].splitlines()
+    assert len(block) <= 7, block
+    assert any(line.startswith("verdict=unknown") for line in block), block
+    assert '"code":"runner_unavailable"' in result["stderr"]
+    assert 'issues=["setup_error"]' in result["stderr"]
+    assert "summary=" in result["stderr"]
+    pointer = stage_pointer(tmp_path, "split")
+    assert pointer["verdict"] == "unknown"
+    assert pointer["rc"] == 2
+    summary = current_summary(tmp_path)
+    assert summary["reason"] == {
+        "kind": "runner",
+        "code": "runner_unavailable",
+        "params": {"runner": "playwright"},
+    }
+    assert summary["verdict"] == "unknown"
+    assert summary["observer_error"] == "CommandShapeError"
+
+
+def test_explicit_vitest_run_without_vitest_token_refuses_after_lazy_adapter_import(
+    tmp_path: Path,
+) -> None:
+    # RUN_SCRIPT's child is a pytest command: the lifted vitest runner must
+    # import its adapter lazily, then refuse the shape by name (rc 2).
+    make_repo(tmp_path)
+    result = probe(
+        tmp_path,
+        RUN_SCRIPT,
+        runner_args=("--runner", "vitest", "--vitest-mode", "discovery"),
+    )
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    assert {"tdt_test_visibility.vitest_adapter", "tdt_test_visibility.vitest"} <= set(
+        result["loaded"]
+    )
+    assert "observer error: vitest_token_missing" in result["stderr"]
+    assert "Traceback" not in result["stderr"]
+    block = result["stderr"].splitlines()
+    assert len(block) <= 7, block
+    assert any(line.startswith("verdict=unknown") for line in block), block
+    assert '"code":"vitest_token_missing"' in result["stderr"]
+    assert 'issues=["setup_error"]' in result["stderr"]
+    assert "summary=" in result["stderr"]
+    pointer = stage_pointer(tmp_path, "split")
+    assert pointer["verdict"] == "unknown"
+    assert pointer["rc"] == 2
+    summary = current_summary(tmp_path)
+    assert summary["reason"] == {
+        "kind": "command_shape",
+        "code": "vitest_token_missing",
+        "params": {"runner": "vitest"},
+    }
+    assert summary["verdict"] == "unknown"
+    assert summary["observer_error"] == "CommandShapeError"
 
 
 def test_default_auto_run_is_rc0_without_adapter_imports(tmp_path: Path) -> None:
@@ -315,7 +349,7 @@ def test_default_auto_run_is_rc0_without_adapter_imports(tmp_path: Path) -> None
     assert current_manifest(tmp_path)["runner"] == "pytest"
 
 
-def test_show_refuses_cross_runner_manifests_structurally(tmp_path: Path) -> None:
+def test_show_refuses_playwright_but_shows_vitest_structurally(tmp_path: Path) -> None:
     make_repo(tmp_path)
     runs = tmp_path / "runs"
     runs.mkdir()
@@ -340,20 +374,34 @@ def test_show_refuses_cross_runner_manifests_structurally(tmp_path: Path) -> Non
     )
     (runs / "CURRENT").write_text(manifestless + "\n", encoding="utf-8")
 
-    for runner, ref in refs.items():
-        result = fresh_show_probe(tmp_path, ref)
-        assert result["returncode"] == 0, result["stderr"]
-        assert result["rc"] == 2
-        assert result["stdout"] == ""
-        assert result["loaded"] == []
-        assert "Traceback" not in result["stderr"]
-        assert json.loads(result["stderr"]) == {
-            "reason": {
-                "kind": "manifest",
-                "code": "runner_unavailable",
-                "params": {"runner": runner},
-            }
+    result = fresh_show_probe(tmp_path, refs["playwright"])
+    assert result["returncode"] == 0, result["stderr"]
+    assert result["rc"] == 2
+    assert result["stdout"] == ""
+    assert result["loaded"] == []
+    assert "Traceback" not in result["stderr"]
+    assert json.loads(result["stderr"]) == {
+        "reason": {
+            "kind": "manifest",
+            "code": "runner_unavailable",
+            "params": {"runner": "playwright"},
         }
+    }
+
+    # Vitest manifests show through the summary builder (adapter modules
+    # load only on this path); a bare synthetic manifest is unknown, never
+    # refused.
+    vitest_result = fresh_show_probe(tmp_path, refs["vitest"])
+    assert vitest_result["returncode"] == 0, vitest_result["stderr"]
+    assert vitest_result["rc"] == 0
+    assert vitest_result["loaded"] == [
+        "tdt_test_visibility.vitest",
+        "tdt_test_visibility.vtsummary",
+    ]
+    assert "Traceback" not in vitest_result["stderr"]
+    vitest_summary = json.loads(vitest_result["stdout"])
+    assert vitest_summary["verdict"] == "unknown"
+    assert "renderer_unsupported" in vitest_summary["issues"]
 
     control = fresh_show_probe(tmp_path, "current")
     assert control["returncode"] == 0, control["stderr"]

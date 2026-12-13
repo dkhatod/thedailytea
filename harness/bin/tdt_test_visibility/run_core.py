@@ -258,7 +258,9 @@ def run_command(args: list[str]) -> int:
         default_runner = options.runner == "auto"
         if options.runner == "auto":
             options = replace(options, runner="pytest")
-        elif options.runner in {"playwright", "vitest", "generic"}:
+        elif options.runner == "vitest":
+            from . import vitest_adapter as runner_mod
+        elif options.runner in {"playwright", "generic"}:
             raise CommandShapeError(
                 "runner_unavailable",
                 reason={
@@ -269,7 +271,8 @@ def run_command(args: list[str]) -> int:
             )
         stage, input_pairs, command = parse_run_args(plain_args)
         input_hashes = parse_inputs(input_pairs, cwd)
-        # R3 refuses the adapter runners above, so no adapter is imported.
+        # Adapter runners import lazily in their branch above, so a pytest
+        # run never loads Vitest code.
         if options.runner == "playwright":
             native_path = runner_mod.native_path(run_path)
         elif options.runner == "vitest":
@@ -286,6 +289,14 @@ def run_command(args: list[str]) -> int:
         )
         if options.runner == "vitest":
             info.runner = "vitest"
+            assert runner_mod is not None
+            runner_mod.require_command(command)
+            if options.vitest_mode == "execute":
+                info.injected_command = runner_mod.injected_execute_command(
+                    info.injected_command, run_path
+                )
+            elif options.vitest_mode == "discovery":
+                info.injected_command = runner_mod.list_command(info.injected_command)
         binding = build_binding(
             cwd,
             command,
@@ -295,7 +306,8 @@ def run_command(args: list[str]) -> int:
         )
         versions = runner_mod.versions(cwd) if options.runner == "vitest" else {}
         if options.runner == "vitest" and options.vitest_mode == "execute":
-            runner_mod.check_discovery(input_pairs, cwd, binding, versions)
+            assert runner_mod is not None
+            runner_mod.check_discovery(run_path, command, input_pairs, cwd, binding, versions)
         identifier = binding_id(binding, info)
         if options.runner == "vitest":
             identifier = runner_mod.identifier(identifier, versions)

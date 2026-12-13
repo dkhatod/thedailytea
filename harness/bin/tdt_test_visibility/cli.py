@@ -114,7 +114,7 @@ def show_command(args: list[str]) -> int:
     except (OSError, ValueError):
         manifest = {}
     runner = manifest.get("runner")
-    if runner in {"playwright", "vitest"}:
+    if runner == "playwright":
         reason = {
             "kind": "manifest",
             "code": "runner_unavailable",
