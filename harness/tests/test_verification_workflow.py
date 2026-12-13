@@ -538,3 +538,71 @@ def test_nightly_error_budget_cannot_leak_into_coverage_gate() -> None:
     executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
     assert 'rc="${NIGHTLY_COVERAGE_RC:-0}"' in executable
     assert 'exit "$rc"' in executable
+
+
+DRILLS_STEP = "Fault drills (absent corpus/models, drifted DB)"
+
+
+def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
+    # The fast drills prove the stated fallbacks (absent corpus/models,
+    # drifted test DB) that the regular suite cannot distinguish on a
+    # corpus-present dev machine: there the absence/drift paths never
+    # execute, so only an injected fault proves them. D1/D2/D4 run in PR
+    # CI; D3's ceiling trio is redundant beside the PR suite, and D3/D5
+    # stay nightly/full (`make drills`). D4 needs no extra provisioning
+    # here: the backend job already carries the Postgres service and the
+    # workflow-level TEST_DATABASE_URL it derives its (local) server
+    # from, creating/dropping a scratch DB as the service superuser --
+    # the same shape the nightly drills job runs against.
+    section = _verify_job("backend")
+    verify = (ROOT / ".github/workflows/verify.yml").read_text()
+    assert verify.count("run_drills.py --only") == 1
+    assert "run_drills.py --only" in section
+    step = _step_block(section, DRILLS_STEP)
+    assert "run: uv run python scripts/run_drills.py --only D1,D2,D4" in step
+    assert "timeout-minutes: 10" in step
+    # Direct-fail, unlike the observed steps: no rc capture into
+    # $GITHUB_ENV and no continue-on-error/|| swallow, so a drill
+    # failure fails the job at this step instead of deferring to the
+    # final gate (which reads only the observed test rcs).
+    assert "continue-on-error" not in step
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "GITHUB_ENV" not in executable
+    assert "CI_BACKEND" not in executable
+    assert "if:" not in executable
+    assert "D3" not in executable
+    assert "D5" not in executable
+    # D4's premise, pinned: the job's Postgres service and the
+    # workflow-level TEST_DATABASE_URL (localhost -- inside D4's
+    # is-local guard) the drill derives its server from.
+    assert "image: postgres:17" in section
+    assert "TEST_DATABASE_URL: >-" in verify
+    assert "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test" in verify
+    # Placement: after the observed fast step (its rc is already
+    # captured in $GITHUB_ENV, so the drills need no capture of their
+    # own) and before the seam gate, the slow suite and the final gate,
+    # so an env-class regression dies before their minutes are spent.
+    fast_at = section.index("- name: verify-fast, Python half")
+    drills_at = section.index(f"- name: {DRILLS_STEP}")
+    seam_at = section.index("- name: Seam gate")
+    slow_at = section.index("- name: Run slow tests")
+    gate_at = section.index("- name: Test gate verdict (observed rc)")
+    assert fast_at < drills_at < seam_at < slow_at < gate_at
+    # The rationale travels with the step: fallbacks the corpus-present
+    # suite cannot distinguish, and D3/D5 remaining nightly/full.
+    assert "cannot distinguish" in section
+    assert "D3/D5 remain nightly/full" in section
+
+
+def test_backend_drills_cannot_leak_into_gate_verdict() -> None:
+    # The final gate reads only the recorded test/observer rcs. The
+    # drills step fails the job directly and writes no *_RC, so a
+    # drills reference in the gate would let it influence a verdict
+    # that must stay a pure function of the observed suites.
+    section = _verify_job("backend")
+    gate = _step_block(section, "Test gate verdict (observed rc)")
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert "run_drills" not in executable
+    assert "drill" not in executable.lower()
+    assert "CI_BACKEND_FAST_RC" in executable
+    assert "CI_BACKEND_SLOW_RC" in executable

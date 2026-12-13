@@ -163,6 +163,25 @@ jobs:
           if [ "$ci_fast_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
           fi
+      # Fault drills (D1/D2/D4): prove the stated fallbacks -- absent
+      # corpus, absent models, drifted test DB -- that the regular suite
+      # cannot distinguish on a corpus-present dev machine, where the
+      # absence/drift paths never execute. D3's ceiling trio is redundant
+      # in the PR suite, and D3/D5 remain nightly/full (`make drills`).
+      # D4 fits this job with no extra provisioning: it derives its
+      # server from the workflow-level TEST_DATABASE_URL above
+      # (localhost, inside its is-local guard) and creates/drops a
+      # scratch database as the service superuser, the same shape the
+      # nightly drills job runs against. Direct-fail, unlike the
+      # observed steps: this step writes no CI_BACKEND_*_RC and carries
+      # no continue-on-error, so a drill failure fails the job here
+      # (the always() ingest/upload/gate steps still run; the seam gate
+      # and slow suite are skipped instead of spending their minutes on
+      # an env-class regression). Placed after the fast step, whose rc
+      # is already captured, and before the seam gate for that reason.
+      - name: Fault drills (absent corpus/models, drifted DB)
+        timeout-minutes: 10
+        run: uv run python scripts/run_drills.py --only D1,D2,D4
       # The seam gate the job description promises: a diff that touches a
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
