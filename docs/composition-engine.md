@@ -67,8 +67,8 @@ Three consequences hold everywhere below:
 | 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py:66`), `furniture.contents.contents_pages` (`flow/furniture/contents.py:89`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
 | 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py:160`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py:363`) | The "continued on page N" rows and the reads that carry over. |
-| 13 | Page end | `flow.page_end.mark_cut_stories` (`flow/page_end.py:57`), `flow.page_end.fill_last_page` (`flow/page_end.py:241`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
-| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py:105`), `furniture.more.more_pages` (`flow/furniture/more.py:76`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
+| 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py:47`), `flow.page_end.fill_last_page` (`flow/page_end.py:225`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
+| 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py:105`), `furniture.more.more_pages` (`flow/furniture/more.py:60`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
 | 15 | Colophon | `flow.book._with_colophon` (`flow/book.py:264`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
 | 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py:77`), `flow.page_names.align_folios` (`flow/page_names.py:100`), `flow.plan.page_plan` (`flow/plan.py:55`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py:76`) | The structured findings and one badness number per page and per edition. |
@@ -220,9 +220,9 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 
 `mark_cut_stories` runs after the pour, on the composed pages, so no later pass can lose a cut story's
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
-(`flow/page_end.py:57`).
+(`flow/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole below the mark, in the owner's order (`flow/page_end.py:241`):
+`fill_last_page` then fills the hole below the mark, in the owner's order (`flow/page_end.py:225`):
 balance the read's last spread; close it (the mark, then the coda); the article's own picture when the
 page still keeps too much air; the "From More" band within the edition's ration; designed air, stated
 as the choice it is. Every offer or refusal leaves a `page_end.*` reason naming the fact that decided
