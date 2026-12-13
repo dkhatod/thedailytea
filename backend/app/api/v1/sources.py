@@ -154,6 +154,7 @@ async def _followed(
             source_id=result.source_id,
             allow_empty=allow_empty,
             keep_when_down=keep_when_down,
+            expected_updated_at=result.source_updated_at,
         )
     return AddSourceResponse(
         source_id=result.source_id,

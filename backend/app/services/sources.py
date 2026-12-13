@@ -172,6 +172,9 @@ class FollowResult:
     created: bool
     already_following: bool
     needs_first_fetch: bool
+    # The source's `updated_at` at follow time: the token a first-fetch
+    # check must still match before it may archive this source (brief A).
+    source_updated_at: dt.datetime
 
 
 async def add_substack(
@@ -310,9 +313,10 @@ async def _follow(
     sources = SourceRepository(session, user_id=user_id)
     digest = config_hash(identity_config(plugin_id, config))
     # Following a source the user removed earlier reuses its row (`created` is
-    # False) but is a fresh follow, not "already following".
-    was_removed = await sources.was_removed(plugin_id=plugin_id, config_hash=digest)
-    source_id, created = await sources.create_or_unarchive(
+    # False) but is a fresh follow, not "already following". `restored` comes
+    # from the winning write itself (repository locks the row), never a
+    # preflight read here.
+    source_id, created, restored, source_updated_at = await sources.create_or_unarchive(
         plugin_id=plugin_id,
         name=name,
         config=config,
@@ -329,8 +333,9 @@ async def _follow(
         name=name,
         feed_url=feed_url,
         created=created,
-        already_following=not link_added and not was_removed,
-        needs_first_fetch=created or was_removed,
+        already_following=not link_added and not restored,
+        needs_first_fetch=created or restored,
+        source_updated_at=source_updated_at,
     )
 
 
@@ -515,6 +520,7 @@ async def verify_new_source(
     wait_s: float | None = None,
     allow_empty: bool = False,
     keep_when_down: bool = False,
+    expected_updated_at: dt.datetime | None = None,
 ) -> bool:
     """Check a just-added source by fetching it once, through the worker.
 
@@ -550,16 +556,46 @@ async def verify_new_source(
     if result.source.last_run_status == "failed":
         if keep_when_down and result.source.last_run_error in TRANSIENT_FAILURES:
             return False
-        await remove_source(session, user_id=user_id, source_id=source_id)
-        await session.commit()
+        if not await _fail_check(
+            session, user_id=user_id, source_id=source_id, expected_updated_at=expected_updated_at
+        ):
+            return False  # superseded by a later follow: never archive it
         raise check_failure(result.source.last_run_error)
     if result.source.last_run_items == 0 and not allow_empty:
         # It reads fine but holds nothing the paper can print: the plugin keeps
         # only entries with full article text (ADR-0010), so a feed of headlines
         # and links would be followed forever and add nothing.
-        await remove_source(session, user_id=user_id, source_id=source_id)
-        await session.commit()
+        if not await _fail_check(
+            session, user_id=user_id, source_id=source_id, expected_updated_at=expected_updated_at
+        ):
+            return False  # superseded by a later follow: never archive it
         raise SourceCheckError("source_empty", "the feed has no full articles")
+    return True
+
+
+async def _fail_check(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+    expected_updated_at: dt.datetime | None,
+) -> bool:
+    """Archive a source whose first fetch failed — unless it changed since.
+
+    With a token (the API follow path), the archive is a CAS on
+    `sources.updated_at`: if the reader removed and re-followed the source
+    while this check ran, the stale failure archives nothing and the check
+    answers False (kept, unchecked) instead of refusing the new follow.
+    Without one (direct callers), the check archives as it always did.
+    Commits either way, like the refusal it stands in for.
+    """
+    repo = SourceRepository(session, user_id=user_id)
+    if expected_updated_at is None:
+        await repo.archive(source_id)
+    elif not await repo.archive_if_unchanged(source_id, expected_updated_at=expected_updated_at):
+        await session.commit()
+        return False
+    await session.commit()
     return True
 
 

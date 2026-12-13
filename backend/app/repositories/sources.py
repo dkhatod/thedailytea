@@ -82,7 +82,7 @@ class SourceRepository(BaseRepository):
         config: dict[str, Any],
         config_hash: str,
         tags: list[str],
-    ) -> tuple[uuid.UUID, bool]:
+    ) -> tuple[uuid.UUID, bool, bool, dt.datetime]:
         """Insert a source, or revive the one with the same config.
 
         The unique index on `(user_id, plugin_id, config_hash)` is total, so a
@@ -93,12 +93,18 @@ class SourceRepository(BaseRepository):
         health. Reusing an *active* source — following it in a second paper —
         leaves `source_state` untouched: that health belongs to every paper
         already following it (ADR-0150, brief A).
+
+        Returns `(id, created, restored, updated_at)`: lifecycle comes from
+        the row locked below in this transaction (the winning write), never
+        from a preflight read in the caller, and `updated_at` — bumped on
+        every upsert — is the token a later first-fetch check must match
+        before it may archive this source (see `archive_if_unchanged`).
         """
         prior = await self._session.execute(
             text(
                 "SELECT archived_at IS NOT NULL AS archived FROM sources"
                 " WHERE user_id = :user_id AND plugin_id = :plugin_id"
-                " AND config_hash = :hash"
+                " AND config_hash = :hash FOR UPDATE"
             ),
             {"user_id": self.user_id, "plugin_id": plugin_id, "hash": config_hash},
         )
@@ -109,8 +115,8 @@ class SourceRepository(BaseRepository):
                 "INSERT INTO sources (user_id, plugin_id, name, config, config_hash, tags)"
                 " VALUES (:user_id, :plugin_id, :name, CAST(:config AS jsonb), :hash, :tags)"
                 " ON CONFLICT (user_id, plugin_id, config_hash) DO UPDATE"
-                " SET archived_at = NULL, enabled = true"
-                " RETURNING id, (xmax = 0) AS created"
+                " SET archived_at = NULL, enabled = true, updated_at = now()"
+                " RETURNING id, (xmax = 0) AS created, updated_at"
             ),
             {
                 "user_id": self.user_id,
@@ -140,19 +146,7 @@ class SourceRepository(BaseRepository):
                 ),
                 {"id": record["id"], "user_id": self.user_id},
             )
-        return record["id"], created
-
-    async def was_removed(self, *, plugin_id: str, config_hash: str) -> bool:
-        """Whether this user has this source and it is currently removed (archived)."""
-        row = await self._session.execute(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM sources WHERE user_id = :user_id"
-                " AND plugin_id = :plugin_id AND config_hash = :hash"
-                " AND archived_at IS NOT NULL)"
-            ),
-            {"user_id": self.user_id, "plugin_id": plugin_id, "hash": config_hash},
-        )
-        return bool(row.scalar_one())
+        return record["id"], created, was_archived, record["updated_at"]
 
     async def get(self, source_id: uuid.UUID) -> Source:
         row = await self._session.execute(
@@ -236,10 +230,14 @@ class SourceRepository(BaseRepository):
             chosen = f"{alias[: ALIAS_MAX - len(suffix)]}{suffix}"
             n += 1
 
-        await self._session.execute(
+        # ON CONFLICT on the link PK: two identical adds racing in separate
+        # sessions both reach here; the loser waits, inserts nothing, and
+        # re-reads the winner's alias below instead of unique-violating.
+        inserted = await self._session.execute(
             text(
                 "INSERT INTO profile_sources (profile_id, source_id, alias, user_id)"
                 " VALUES (:profile_id, :source_id, :alias, :user_id)"
+                " ON CONFLICT (profile_id, source_id) DO NOTHING RETURNING alias"
             ),
             {
                 "profile_id": profile_id,
@@ -248,7 +246,21 @@ class SourceRepository(BaseRepository):
                 "user_id": self.user_id,
             },
         )
-        return chosen, True
+        row = inserted.mappings().first()
+        if row is not None:
+            return str(row["alias"]), True
+        winner = await self._session.execute(
+            text(
+                "SELECT alias FROM profile_sources"
+                " WHERE profile_id = :profile_id AND source_id = :source_id"
+                " AND user_id = :user_id"
+            ),
+            {"profile_id": profile_id, "source_id": source_id, "user_id": self.user_id},
+        )
+        existing_row = winner.mappings().first()
+        if existing_row is None:  # deleted between the conflict and the re-read
+            raise NotFoundError("source")
+        return str(existing_row["alias"]), False
 
     async def tag_context(self) -> list[dict[str, object]]:
         """Every live link of this user, with the source's tags and plugin.
@@ -332,6 +344,31 @@ class SourceRepository(BaseRepository):
         )
         if rowcount(result) == 0:
             raise NotFoundError("source")
+
+    async def archive_if_unchanged(
+        self, source_id: uuid.UUID, *, expected_updated_at: dt.datetime
+    ) -> bool:
+        """Archive only if the source is unchanged since `expected_updated_at`.
+
+        The stale-verification guard (brief A): a first-fetch check that
+        started before the reader removed and re-followed this source must
+        not archive the restored row. Every follow bumps `updated_at`, so a
+        mismatch means a later act superseded the check. Returns whether
+        the archive happened; a mismatch is not an error.
+        """
+        result = await self._session.execute(
+            text(
+                "UPDATE sources SET archived_at = now(), updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+                " AND updated_at = :expected"
+            ),
+            {
+                "id": source_id,
+                "user_id": self.user_id,
+                "expected": expected_updated_at,
+            },
+        )
+        return rowcount(result) == 1
 
     async def ever_linked(self, profile_id: uuid.UUID) -> bool:
         """Whether the paper has ever had a source, a removed one included."""

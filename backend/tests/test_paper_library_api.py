@@ -640,6 +640,69 @@ async def test_adding_existing_feed_to_second_paper_preserves_shared_health(
     check.assert_awaited_once()
 
 
+async def test_concurrent_identical_links_yield_one_row_and_stable_alias(
+    session: AsyncSession, database: Database
+) -> None:
+    """Brief A race: identical adds in separate sessions insert one link;
+    the loser gets the winner's alias with inserted=False, not an error."""
+    import asyncio
+
+    user_id = await make_user(session)
+    profile = await seed_profile(session, user_id=user_id)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    await session.commit()
+
+    async def link_once() -> tuple[str, bool]:
+        async with database.session_factory() as s:
+            result = await SourceRepository(s, user_id=user_id).link(
+                profile_id=profile, source_id=source_id, alias="alpha"
+            )
+            await s.commit()
+            return result
+
+    (alias1, added1), (alias2, added2) = await asyncio.gather(link_once(), link_once())
+    assert alias1 == alias2
+    assert sorted([added1, added2]) == [False, True]
+    count = await session.execute(
+        text("SELECT count(*) FROM profile_sources WHERE profile_id = :p"), {"p": profile}
+    )
+    assert count.scalar_one() == 1
+
+
+async def test_stale_archive_token_cannot_archive_a_restored_source(
+    session: AsyncSession,
+) -> None:
+    """Brief A stale check: a verification holding the pre-restore token
+    must not archive the source the reader has since restored."""
+    user_id = await make_user(session)
+    repo = SourceRepository(session, user_id=user_id)
+    identity = {
+        "plugin_id": "test",
+        "name": "Token feed",
+        "config": {"url": "https://example.org/token.xml"},
+        "config_hash": f"token-{uuid.uuid4().hex}",
+        "tags": [],
+    }
+    source_id, created, restored, stale_token = await repo.create_or_unarchive(**identity)
+    assert (created, restored) == (True, False)
+    await session.commit()
+
+    await repo.archive(source_id)
+    await session.commit()
+    source_id2, created2, restored2, fresh_token = await repo.create_or_unarchive(**identity)
+    assert source_id2 == source_id
+    assert (created2, restored2) == (False, True)
+    await session.commit()
+
+    assert await repo.archive_if_unchanged(source_id, expected_updated_at=stale_token) is False
+    await session.commit()
+    assert (await repo.get(source_id)).archived is False
+
+    assert await repo.archive_if_unchanged(source_id, expected_updated_at=fresh_token) is True
+    await session.commit()
+    assert (await repo.get(source_id)).archived is True
+
+
 async def test_sections_report_sources_printed_in_this_papers_latest_edition(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
