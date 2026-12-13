@@ -14,22 +14,31 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         ">1 in 20 is burning); duration_drift = p95 total_ms vs prior window "
         "(budget +20%, the regressions lift). Budgets are SQL constants: "
         "reports.py's param whitelist (limit/runs_window/threshold_ms) has no "
-        "budget knob yet. Windows count only complete runs (>=1 decided result, >=80% decided) "
-        "decided) so truncated/aborted runs cannot manufacture drift. "
+        "budget knob yet. Windows count only complete runs (>=1 decided result, "
+        ">=80% decided, >=25% of the largest run's size) so truncated/aborted or "
+        "tiny probe runs cannot manufacture drift. "
         "Verdict BREACH when observed > budget; <3 runs in "
         "window (or no prior p95) reads 'insufficient history', no percentages.",
         """
-        WITH complete_runs AS (
+        WITH run_sizes AS (
+            SELECT run_id, count(*) AS n,
+                   count(*) FILTER (
+                       WHERE lower(coalesce(outcome, '')) IN
+                           ('passed', 'pass', 'failed', 'fail', 'error')
+                   ) AS decided
+            FROM test_results GROUP BY run_id),
+        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
+        complete_runs AS (
             SELECT r.run_id, r.started_at FROM runs r
-            JOIN (
-                SELECT run_id, count(*) AS n,
-                       count(*) FILTER (
-                           WHERE lower(coalesce(outcome, '')) IN
-                               ('passed', 'pass', 'failed', 'fail', 'error')
-                       ) AS decided
-                FROM test_results GROUP BY run_id
-            ) c USING (run_id)
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n),
+            JOIN run_sizes c USING (run_id)
+            CROSS JOIN lake_max m
+            -- Relative size floor (>=25% of the largest run in the lake):
+            -- tiny probe/handshake runs (1-40 results beside 3.6k-5.3k full
+            -- runs) pooled as full window members manufacture/mask p95
+            -- drift. Relative, not absolute, so uniformly small seeded
+            -- lakes still qualify.
+            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
+              AND c.n >= 0.25 * m.max_n),
         ranked AS (
             SELECT run_id,
                    row_number() OVER (ORDER BY started_at DESC, run_id DESC) rn
@@ -115,20 +124,29 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         "is curated/<topic>; other test_<desk>_*.py "
         "(any directory) is <desk>; every other file's desk is its basename. "
         "Clean desks are shown too, last, so zero debt stays visible. "
-        "Window counts only complete runs (>=1 decided, >=80% decided), "
-        "like error-budget; a desk failing only in truncated runs is absent here.",
+        "Window counts only complete runs (>=1 decided, >=80% decided, "
+        ">=25% of the largest run's size), like error-budget; a desk failing "
+        "only in truncated or tiny probe runs is absent here.",
         """
-        WITH complete_runs AS (
+        WITH run_sizes AS (
+            SELECT run_id, count(*) AS n,
+                   count(*) FILTER (
+                       WHERE lower(coalesce(outcome, '')) IN
+                           ('passed', 'pass', 'failed', 'fail', 'error')
+                   ) AS decided
+            FROM test_results GROUP BY run_id),
+        lake_max AS (SELECT coalesce(max(n), 0) AS max_n FROM run_sizes),
+        complete_runs AS (
             SELECT r.run_id, r.started_at FROM runs r
-            JOIN (
-                SELECT run_id, count(*) AS n,
-                       count(*) FILTER (
-                           WHERE lower(coalesce(outcome, '')) IN
-                               ('passed', 'pass', 'failed', 'fail', 'error')
-                       ) AS decided
-                FROM test_results GROUP BY run_id
-            ) c USING (run_id)
-            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n),
+            JOIN run_sizes c USING (run_id)
+            CROSS JOIN lake_max m
+            -- Relative size floor (>=25% of the largest run in the lake):
+            -- tiny probe/handshake runs (1-40 results beside 3.6k-5.3k full
+            -- runs) pooled as full window members manufacture/mask p95
+            -- drift. Relative, not absolute, so uniformly small seeded
+            -- lakes still qualify.
+            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
+              AND c.n >= 0.25 * m.max_n),
         last_runs AS (SELECT run_id FROM complete_runs ORDER BY started_at DESC LIMIT $runs_window),
         with_file AS (
             SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms,

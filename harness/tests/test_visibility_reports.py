@@ -779,3 +779,53 @@ def test_desk_debt_splits_curated_topics(tmp_path: Path) -> None:
     assert "| curated/desk |" in md
     assert "| curated/boxes |" in md
     assert "| curated |" not in md
+
+
+def _mixed_size_lake(tmp_path: Path) -> Path:
+    """One huge run (400) sets the lake max; six normal runs of 100; one tiny
+    probe run (2 decided results at 10000 ms). Normal runs are bimodal
+    (95x100 ms + 5x10000 ms slow tail) so pooled p95 interpolates across the
+    100->10000 gap: a 2-result probe in the window shifts n by 2 and flips
+    p95 from 595 to 10000 pre-fix (+1580% manufactured drift)."""
+    alpha = "backend/tests/test_alpha_widget.py"
+    runs: list[tuple[str, int]] = [("huge", 1)]
+    rows: list[tuple[str, str, str, str, float]] = [
+        ("huge", "test_huge.py", f"test_huge.py::test_h{i:03d}", "passed", 100.0)
+        for i in range(400)
+    ]
+    normal_ids = [("p01", 2), ("p02", 3), ("p03", 4), ("n01", 5), ("n02", 6), ("n03", 7)]
+    runs += normal_ids
+    for run_id, _day in normal_ids:
+        for i in range(100):
+            ms = 10000.0 if i >= 95 else 100.0
+            rows.append((run_id, alpha, f"{alpha}::test_n{i:02d}", "passed", ms))
+    runs.append(("probe01", 8))
+    probe_file = "test_probe_handshake.py"  # desk heuristic -> desk "probe"
+    rows.append(("probe01", probe_file, f"{probe_file}::test_handshake_ok", "passed", 10000.0))
+    rows.append(("probe01", probe_file, f"{probe_file}::test_handshake_fail", "failed", 10000.0))
+    path = tmp_path / "mixed-size.duckdb"
+    _seed_small_lake(path, runs, rows)
+    return path
+
+
+def test_error_budget_ignores_tiny_probe_run(tmp_path: Path) -> None:
+    conn = duckdb.connect(str(_mixed_size_lake(tmp_path)), read_only=True)
+    try:
+        md = reports.run_report("error-budget", conn=conn, params={"runs_window": 3})
+    finally:
+        conn.close()
+    drift = _budget_row(md, "duration_drift")
+    # Without the probe: current and prior p95 are both 595 ms -> 0% drift.
+    assert float(drift[1]) == 0.0 and drift[3] == "within budget"
+    assert "595" in drift[4]
+
+
+def test_desk_debt_excludes_tiny_probe_run(tmp_path: Path) -> None:
+    conn = duckdb.connect(str(_mixed_size_lake(tmp_path)), read_only=True)
+    try:
+        md = reports.run_report("desk-debt", conn=conn)
+    finally:
+        conn.close()
+    assert "| probe |" not in md  # the probe's failure is not window debt
+    alpha = _cells(next(ln for ln in md.splitlines() if ln.startswith("| alpha |")))
+    assert alpha[1] == "0" and alpha[5] == "600"  # 6 normal runs x 100, probe excluded
