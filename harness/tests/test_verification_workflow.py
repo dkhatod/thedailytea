@@ -479,3 +479,62 @@ def test_nightly_lake_gc_job_keeps_only_the_newest_three_artifacts() -> None:
     assert "reverse" in section
     assert ".[3:]" in section
     assert 'gh api -X DELETE "repos/$REPO/actions/artifacts/$artifact_id"' in section
+
+
+def test_nightly_coverage_reports_error_budget_at_window_3_warn_only() -> None:
+    # Warn-only phase 1 over the accumulated persistent lake: window 3
+    # evaluates flake/failure from night 3 (budget.py needs >=3 complete
+    # runs in-window), where verify.yml's W20 needs 20 (21 for drift).
+    # Plain report, deliberately NOT --strict: --strict exits 1 on ANY
+    # BREACH incl. duration drift, which is do-not-gate until a
+    # matched-nodeid p95 replaces the pooled metric -- so a strict rc
+    # would mix drift noise into the flake/failure signal. The table
+    # (BREACH rows included) still prints; the step stays warn-only via
+    # continue-on-error, like every accumulation step around it.
+    section = _nightly_job("coverage")
+    step = _step_block(section, "Error budget at window 3 (warn-only)")
+    assert (
+        "run: uv run python harness/bin/observe report error-budget "
+        "--runs-window 3"
+    ) in step
+    assert "--strict" not in step
+    assert "--runs-window 20" not in step
+    assert "if: always()" in step
+    assert "continue-on-error: true" in step
+    assert section.count("report error-budget") == 1
+    # Placement: after tonight's evidence upload and the whole
+    # accumulation chain (the lake it reads is tonight's merged lake),
+    # and before the verdict, which stays the last step.
+    names = (
+        "Upload visibility evidence",
+        "Upload accumulated nightly lake",
+        "Error budget at window 3 (warn-only)",
+        "Coverage verdict (observed rc)",
+    )
+    positions = [section.index(f"- name: {name}") for name in names]
+    assert positions == sorted(positions)
+    # The rationale travels with the step (pinned so it cannot rot
+    # silently): graduation criteria, window rationale, the plain
+    # choice, and the verify.yml W20 follow-up. Prose lives in the
+    # comments before the step, i.e. in this job section.
+    assert ">=12 evaluated W3 windows" in section
+    assert "no unexplained breaches" in section
+    assert "matched-nodeid" in section
+    assert "night 3" in section
+    assert "until the lake persists there" in section
+    assert "plain" in section.lower()
+
+
+def test_nightly_error_budget_cannot_leak_into_coverage_gate() -> None:
+    # The verdict reads only the recorded coverage rc. The budget step
+    # writes no *_RC and the gate block carries no budget reference at
+    # all -- a reference there would let shadow budget data fail (or
+    # pass) a job it must never influence.
+    section = _nightly_job("coverage")
+    gate = _step_block(section, "Coverage verdict (observed rc)")
+    assert "error-budget" not in gate
+    assert "budget" not in gate.lower()
+    assert "--runs-window" not in gate
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert 'rc="${NIGHTLY_COVERAGE_RC:-0}"' in executable
+    assert 'exit "$rc"' in executable

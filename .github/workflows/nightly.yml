@@ -305,6 +305,37 @@ jobs:
           path: .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 90
+      # Nightly error budget, warn-only phase 1 -- plain report, no
+      # strict flag: the verdict table prints in the log (BREACH rows
+      # included), the step exits 0, and continue-on-error keeps even a
+      # report failure out of the verdict below, which reads only the
+      # recorded coverage rc. Plain rather than strict +
+      # continue-on-error (the verify.yml warn shape): strict exits 1
+      # on ANY breach, duration drift included, and drift is
+      # do-not-gate until a matched-nodeid p95 replaces the pooled
+      # metric -- a strict rc would dress that known-noisy metric as a
+      # step failure beside the two gate candidates (flake budget 2%,
+      # failure budget 5%) and teach readers to ignore the step. At
+      # gate promotion strictness must be scoped to flake+failure (or
+      # drift must earn its way back via matched-nodeid), never flipped
+      # on blindly.
+      # Window 3 over the accumulated persistent lake: the budget
+      # counts only complete runs and needs >=3 in-window for any
+      # verdict, so flake/failure first evaluate on night 3 (drift
+      # also needs a prior run: night 4). Verify.yml's window 20
+      # dilutes a nightly-scale signal across 20 PR runs and needs 21
+      # completes before drift can read at all.
+      # Graduation to gating: flake+failure may gate after
+      # >=12 evaluated W3 windows with no unexplained breaches; drift
+      # stays excluded until
+      # matched-nodeid p95 exists. Known follow-up (not
+      # this change): verify.yml's warn step stays strict at window 20
+      # until the lake persists there the way nightly accumulation
+      # does -- revisit then, not here.
+      - name: Error budget at window 3 (warn-only)
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe report error-budget --runs-window 3
       - name: Coverage verdict (observed rc)
         if: always()
         run: |
