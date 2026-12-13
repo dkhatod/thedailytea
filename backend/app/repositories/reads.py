@@ -22,7 +22,10 @@ from app.repositories.base import BaseRepository
 #: One act on one printed piece, as the record stores it. `depth_bp=None` states no depth.
 _RECORD = text(
     """WITH target AS (
-           SELECT ei.edition_id, v.item_id
+           -- DISTINCT: one version may print in two sections (front + latest);
+           -- the read row is per item, and duplicate conflict rows would raise
+           -- CardinalityViolation instead of recording the act (QA D1).
+           SELECT DISTINCT ei.edition_id, v.item_id
            FROM edition_items ei
            JOIN item_versions v ON v.id = ei.item_version_id
            WHERE ei.edition_id = :edition_id AND v.item_id = :item_id

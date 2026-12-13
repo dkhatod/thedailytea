@@ -391,6 +391,49 @@ async def test_a_paper_forget_fences_stale_writes_for_that_paper(
     assert await _row(session, user_id, edition_id, items[0]) is None
 
 
+async def test_an_act_on_a_twice_printed_item_is_one_row_not_a_500(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D/D1 (QA): the same version printed in two sections (front +
+    latest) is still one read row per item; recording an act on it must
+    not raise CardinalityViolation from duplicate conflict rows."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    version_id = await session.scalar(
+        text(
+            "SELECT item_version_id FROM edition_items"
+            " WHERE edition_id = :e AND item_version_id IN"
+            " (SELECT id FROM item_versions WHERE item_id = :i) LIMIT 1"
+        ),
+        {"e": edition_id, "i": items[0]},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO edition_items (edition_id, user_id, section_key, position,"
+            " item_version_id, display, reasons, page, row, col, col_span, row_span,"
+            " block_key, role, part, parts, block_start, block_end, continues_on_page,"
+            " continued_from_page, lines)"
+            " SELECT edition_id, user_id, 'latest-duplicate', 99, item_version_id, display,"
+            " reasons, page, row, col, col_span, row_span, 'latest-duplicate', role, part, parts,"
+            " block_start, block_end, continues_on_page, continued_from_page, lines"
+            " FROM edition_items WHERE edition_id = :e AND item_version_id = :v LIMIT 1"
+        ),
+        {"e": edition_id, "v": version_id},
+    )
+    await session.commit()
+
+    seen = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"seen": True}
+    )
+    assert seen.status_code == 204, seen.text
+    opened = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"opened": True}
+    )
+    assert opened.status_code == 204, opened.text
+    row = await _row(session, user_id, edition_id, items[0])
+    assert row is not None and row["seen_at"] is not None and row["read_at"] is not None
+
+
 async def test_forget_keeps_the_other_readers_rows(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
