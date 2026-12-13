@@ -1,0 +1,127 @@
+"""Error-budget and desk-debt specs (split from core at the size budget)."""
+
+from __future__ import annotations
+
+from ._spec import ReportSpec
+
+REPORTS_BUDGET: dict[str, ReportSpec] = {
+    "error-budget": ReportSpec(
+        "Error budget (suite SLO burn)",
+        "Over the last N runs vs the prior N: flake_rate = nodeids with both pass and "
+        "fail / tested nodeids (budget 2% — >1 flaky in 50 exercised nodeids is "
+        "chronic noise); failure_rate = failed / all results (budget 5% — red on "
+        ">1 in 20 is burning); duration_drift = p95 total_ms vs prior window "
+        "(budget +20%, the regressions lift). Budgets are SQL constants: "
+        "reports.py's param whitelist (limit/runs_window/threshold_ms) has no "
+        "budget knob yet. Verdict BREACH when observed > budget; <3 runs in "
+        "window (or no prior p95) reads 'insufficient history', no percentages.",
+        """
+        WITH ranked AS (
+            SELECT run_id, row_number() OVER (ORDER BY started_at DESC, run_id DESC) rn FROM runs),
+        window_runs AS (SELECT run_id FROM ranked WHERE rn <= $runs_window),
+        prior_runs AS (SELECT run_id FROM ranked WHERE rn > $runs_window AND rn <= 2*$runs_window),
+        run_counts AS (
+            SELECT (SELECT count(*) FROM window_runs) AS runs_in_window,
+                   (SELECT count(*) FROM prior_runs) AS prior_runs),
+        current_results AS (
+            SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms
+            FROM test_results tr JOIN window_runs USING (run_id)),
+        prior_results AS (SELECT tr.total_ms FROM test_results tr JOIN prior_runs USING (run_id)),
+        per_nodeid AS (
+            SELECT nodeid, bool_or(outcome IN ('passed', 'pass')) AS has_pass,
+                   bool_or(outcome IN ('failed', 'fail', 'error')) AS has_fail
+            FROM current_results GROUP BY nodeid),
+        flake_counts AS (
+            SELECT count(*) FILTER (WHERE has_pass AND has_fail) AS flaky_nodeids,
+                   count(*) FILTER (WHERE has_pass OR has_fail) AS tested_nodeids FROM per_nodeid),
+        result_counts AS (
+            SELECT count(*) FILTER (WHERE outcome IN ('failed', 'fail', 'error')) AS failed_results,
+                   count(*) AS all_results FROM current_results),
+        p95s AS (
+            SELECT (SELECT quantile_cont(total_ms, 0.95) FROM current_results
+                    WHERE total_ms IS NOT NULL) AS current_p95_ms,
+                   (SELECT quantile_cont(total_ms, 0.95) FROM prior_results
+                    WHERE total_ms IS NOT NULL) AS prior_p95_ms)
+        SELECT 'flake_rate' AS metric,
+               CASE WHEN rc.runs_in_window >= 3 AND fc.tested_nodeids > 0
+                    THEN round(100.0 * fc.flaky_nodeids / fc.tested_nodeids, 2) END AS observed_pct,
+               2 AS budget_pct,
+               CASE WHEN rc.runs_in_window < 3 OR fc.tested_nodeids = 0 THEN 'insufficient history'
+                    WHEN 100.0 * fc.flaky_nodeids / fc.tested_nodeids > 2.0 THEN 'BREACH'
+                    ELSE 'within budget' END AS verdict,
+               CAST(fc.flaky_nodeids AS VARCHAR) || ' flaky / '
+                   || CAST(fc.tested_nodeids AS VARCHAR) || ' tested nodeids' AS evidence
+        FROM run_counts rc, flake_counts fc
+        UNION ALL
+        SELECT 'failure_rate',
+               CASE WHEN rc.runs_in_window >= 3 AND ct.all_results > 0
+                    THEN round(100.0 * ct.failed_results / ct.all_results, 2) END,
+               5,
+               CASE WHEN rc.runs_in_window < 3 OR ct.all_results = 0 THEN 'insufficient history'
+                    WHEN 100.0 * ct.failed_results / ct.all_results > 5.0 THEN 'BREACH'
+                    ELSE 'within budget' END,
+               CAST(ct.failed_results AS VARCHAR) || ' failed / '
+                   || CAST(ct.all_results AS VARCHAR) || ' results'
+        FROM run_counts rc, result_counts ct
+        UNION ALL
+        SELECT 'duration_drift',
+               CASE WHEN rc.runs_in_window >= 3 AND rc.prior_runs >= 1 AND p.prior_p95_ms > 0
+                        AND p.current_p95_ms IS NOT NULL
+                    THEN round(100.0 * (p.current_p95_ms - p.prior_p95_ms) / p.prior_p95_ms, 2) END,
+               20,
+               CASE WHEN rc.runs_in_window < 3 OR rc.prior_runs = 0 OR p.prior_p95_ms IS NULL
+                        OR p.prior_p95_ms <= 0 OR p.current_p95_ms IS NULL
+                    THEN 'insufficient history'
+                    WHEN 100.0 * (p.current_p95_ms - p.prior_p95_ms) / p.prior_p95_ms > 20.0
+                    THEN 'BREACH' ELSE 'within budget' END,
+               CASE WHEN p.prior_p95_ms IS NULL OR p.current_p95_ms IS NULL
+                    THEN 'no prior/current p95 to compare'
+                    ELSE 'p95 ' || CAST(p.current_p95_ms AS VARCHAR) || ' ms vs prior '
+                         || CAST(p.prior_p95_ms AS VARCHAR) || ' ms over '
+                         || CAST(rc.prior_runs AS VARCHAR) || ' prior run(s)' END
+        FROM run_counts rc, p95s p
+        ORDER BY CASE metric WHEN 'flake_rate' THEN 1 WHEN 'failure_rate' THEN 2 ELSE 3 END
+        LIMIT $limit
+        """,
+        ("metric", "observed_pct", "budget_pct", "verdict", "evidence"),
+    ),
+    "desk-debt": ReportSpec(
+        "Desk debt",
+        "Debt by desk over the last N runs, worst first: failing results, flaky "
+        "nodeids, p95 total_ms, skips. Desk heuristic: basename of test_<desk>_*.py "
+        "(any directory) is <desk>; every other file's desk is its basename. "
+        "Clean desks are shown too, last, so zero debt stays visible.",
+        """
+        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        with_file AS (
+            SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms,
+                   coalesce(nullif(tr.file,''), split_part(tr.nodeid,'::',1), '<unknown>') AS fpath
+            FROM test_results tr JOIN last_runs USING (run_id)),
+        classified AS (
+            SELECT CASE WHEN regexp_matches(bname, '^test_([^_]+)_.+[.]py$')
+                        THEN regexp_extract(bname, '^test_([^_]+)_', 1) ELSE bname END AS desk,
+                   nodeid,
+                   outcome IN ('passed', 'pass') AS is_pass,
+                   outcome IN ('failed', 'fail', 'error') AS is_fail,
+                   outcome IN ('skipped', 'skip', 'xfailed', 'xfail') AS is_skip,
+                   total_ms
+            FROM (SELECT *, coalesce(nullif(regexp_extract(fpath, '([^/]+)$', 1), ''),
+                                     '<unknown>') AS bname FROM with_file)),
+        per_nodeid AS (
+            SELECT desk, nodeid, bool_or(is_pass) AS has_pass, bool_or(is_fail) AS has_fail
+            FROM classified GROUP BY desk, nodeid),
+        flaky AS (
+            SELECT desk, count(*) AS flaky_nodeids FROM per_nodeid
+            WHERE has_pass AND has_fail GROUP BY desk)
+        SELECT c.desk,
+               count(*) FILTER (WHERE c.is_fail) AS failing_results,
+               coalesce(f.flaky_nodeids, 0) AS flaky_nodeids,
+               quantile_cont(c.total_ms, 0.95) AS p95_ms,
+               count(*) FILTER (WHERE c.is_skip) AS skips, count(*) AS total_results
+        FROM classified c LEFT JOIN flaky f USING (desk)
+        GROUP BY c.desk, f.flaky_nodeids
+        ORDER BY failing_results DESC, flaky_nodeids DESC, c.desk ASC LIMIT $limit
+        """,
+        ("desk", "failing_results", "flaky_nodeids", "p95_ms", "skips", "total_results"),
+    ),
+}

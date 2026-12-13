@@ -44,6 +44,7 @@ from .common import (
 from .options import RunOptions, parse_run_options
 from .pytest_runner import selection_ids as pytest_selection_ids
 from .render_markdown import render_for_run
+from .runner_common import write_snapshot
 from .summary import build_summary, with_staleness
 
 USAGE = (
@@ -337,6 +338,10 @@ def run_command(args: list[str]) -> int:
         elif options.runner == "vitest":
             manifest.update(runner_mod.manifest_fields(command, versions))
         write_json(run_path / "manifest.json", manifest)
+        # Snapshot at start; lake ingest reads it later. Fail-soft: a broken
+        # probe must never turn an otherwise observed run unknown.
+        with suppress(Exception):
+            write_snapshot(run_path, cwd=cwd)
 
         writer = EventWriter(
             run_path / "events.jsonl",

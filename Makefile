@@ -120,6 +120,35 @@ test-visible:
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
+# --- Env-stripped lane ---
+# The matte class: code that reads the developer's environment (MATTE_MODEL_DIR,
+# MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) passes on one machine and
+# skips or errors differently on another. This lane proves the env-sensitive
+# subset behaves with NO inherited environment: only PATH and HOME survive
+# `env -i` (uv resolves its cache and `~` expansion needs HOME; nothing else
+# is kept -- no DATABASE_URL, no SECRETS_KEY, no TDT_*). Corpus- and
+# model-gated tests must skip cleanly here (exit 0, skips shown by -rs), never
+# error. DB-free by construction: the matte/picture file set only.
+.PHONY: test-env-stripped
+test-env-stripped:
+	env -i PATH="$$PATH" HOME="$$HOME" uv run pytest -q -rs \
+		backend/tests/test_matte.py \
+		backend/tests/test_picture_sizes.py \
+		backend/tests/test_picture_quality.py \
+		backend/tests/test_picture_kind.py \
+		backend/tests/test_picture_facts_10.py
+
+# Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
+# runs auto-ingest already; this backfills older run dirs and syncs spans).
+# REPORT selects a canned report (observe report --list); default slowest.
+REPORT ?= slow
+.PHONY: visibility-ingest visibility-report
+visibility-ingest:
+	uv run python harness/bin/observe ingest
+
+visibility-report:
+	uv run python harness/bin/observe report $(REPORT)
+
 # --- Harness shortcuts ---
 .PHONY: docs docs-openapi docs-validate docs-drift
 

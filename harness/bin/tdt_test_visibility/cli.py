@@ -14,9 +14,33 @@ from .run_core import run_command as core_run_command
 from .summary import build_summary, with_staleness
 
 
+def _auto_ingest() -> None:
+    """Default lake upkeep after an observed run: incremental and fail-soft.
+
+    The just-finished run is the only new input (the ingest index makes
+    everything else a no-op), spans sync by watermark and old runs prune by
+    the standing retention policy. A lake failure warns on stderr but never
+    changes the observed run's exit code — the run's verdict is the runner's.
+    """
+    try:
+        from .lake import connect, ingest_all_pending, prune_lake, sync_spans
+
+        ingest_all_pending()
+        conn = connect()
+        try:
+            sync_spans(conn)
+            prune_lake(conn)
+        finally:
+            conn.close()
+    except Exception as exc:
+        print(f"observer warning: lake ingest skipped: {exc}", file=sys.stderr)
+
+
 def run_command(args: list[str]) -> int:
-    """Dispatch an execution to the runner-neutral lifecycle."""
-    return core_run_command(args)
+    """Dispatch an execution to the runner-neutral lifecycle, then lake it."""
+    rc = core_run_command(args)
+    _auto_ingest()
+    return rc
 
 
 def _check_markdown(summary: dict[str, Any], run_path: Path) -> dict[str, Any]:
@@ -111,13 +135,128 @@ def show_command(args: list[str]) -> int:
     return 0
 
 
+def _report_command(args: list[str]) -> int:
+    from .reports import REPORTS, list_reports, run_report
+
+    if args == ["--list"]:
+        sys.stdout.write(list_reports())
+        return 0
+    params: dict[str, int] = {}
+    names = []
+    i = 0
+    flag_map = {
+        "--limit": "limit",
+        "--runs-window": "runs_window",
+        "--threshold-ms": "threshold_ms",
+    }
+    while i < len(args):
+        arg = args[i]
+        if arg in flag_map and i + 1 < len(args):
+            try:
+                params[flag_map[arg]] = int(args[i + 1])
+            except ValueError:
+                print(USAGE, file=sys.stderr)
+                return 2
+            i += 2
+        else:
+            names.append(arg)
+            i += 1
+    if len(names) != 1 or names[0] not in REPORTS:
+        print(USAGE, file=sys.stderr)
+        return 2
+    sys.stdout.write(run_report(names[0], params=params or None))
+    return 0
+
+
+def _ingest_command() -> int:
+    from .lake import connect, ingest_all_pending, prune_lake, sync_spans
+
+    try:
+        run_ids = ingest_all_pending()
+        conn = connect()
+        try:
+            spans = sync_spans(conn)
+            pruned = prune_lake(conn)
+        finally:
+            conn.close()
+    except Exception as exc:  # observer must stay fail-soft and honest
+        print(f"observer error: ingest failed: {exc}", file=sys.stderr)
+        return 2
+    print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
+    return 0
+
+
+def _sql_command(args: list[str]) -> int:
+    from .reports import run_sql
+
+    if len(args) == 1:
+        sys.stdout.write(run_sql(args[0]))
+        return 0
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+# Command registry: a new subcommand is one entry here (handler takes argv
+# tail, returns exit code). Lazy imports stay inside handlers so `observe run`
+# startup never pays for the lake/reports import graph.
+COMMANDS = {
+    "run": run_command,
+    "show": show_command,
+    "report": _report_command,
+    "sql": _sql_command,
+    "ingest": lambda _args: _ingest_command(),
+}
+
+
+def _route_fallback(argv: list[str]) -> int:
+    """Dispatch agent-loop routes generically from agentloop.ROUTES.
+
+    New routes scaffold themselves: appending one ROUTES entry in agentloop
+    makes `observe <name>` work here with no cli.py change. The import is
+    lazy so core commands never pay for the agent-loop/lake import graph.
+    """
+    try:
+        from .agentloop import ROUTES
+    except Exception:
+        print(USAGE, file=sys.stderr)
+        return 2
+    spec = ROUTES.get(argv[0])
+    if spec is None:
+        print(USAGE, file=sys.stderr)
+        return 2
+    rest = argv[1:]
+    kwargs: dict[str, object] = {
+        "files": [a for a in rest if not a.startswith("--")] or None,
+        "dry_run": "--dry-run" in rest,
+        "post": "--post" in rest,
+    }
+    for flag, key in (("--pr", "pr"), ("--min-seen", "min_seen")):
+        if flag in rest:
+            try:
+                kwargs[key] = int(rest[rest.index(flag) + 1])
+            except (ValueError, IndexError):
+                print(USAGE, file=sys.stderr)
+                return 2
+    try:
+        result = spec.handler(**kwargs)
+    except Exception as exc:
+        print(f"observer error: route {argv[0]} failed: {exc}", file=sys.stderr)
+        return 2
+    if isinstance(result, str):
+        sys.stdout.write(result if result.endswith("\n") else result + "\n")
+        return 0
+    if isinstance(result, list):
+        for item in result:
+            print(item)
+        return 0
+    return int(result) if isinstance(result, int) else 0
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(USAGE, file=sys.stderr)
         return 2
-    if argv[0] == "run":
-        return run_command(argv[1:])
-    if argv[0] == "show":
-        return show_command(argv[1:])
-    print(USAGE, file=sys.stderr)
-    return 2
+    handler = COMMANDS.get(argv[0])
+    if handler is not None:
+        return handler(argv[1:])
+    return _route_fallback(argv)

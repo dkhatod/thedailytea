@@ -1,0 +1,270 @@
+"""Agent-loop routes over a seeded DuckDB lake, plus verify.yml wiring checks."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import duckdb
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL_DIR = ROOT / "harness" / "bin"
+sys.path.insert(0, str(TOOL_DIR))
+
+from tdt_test_visibility import agentloop  # noqa: E402
+from tdt_test_visibility import agentloop_sections  # noqa: E402
+
+DDL = [
+    "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
+    " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
+    " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
+    "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
+    " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
+    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, attempt INTEGER)",
+    "CREATE TABLE signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
+    " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
+    "CREATE TABLE env_snapshots (run_id VARCHAR PRIMARY KEY, python_version VARCHAR,"
+    " pillow_version VARCHAR, platform VARCHAR, corpus_present BOOLEAN,"
+    " model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
+    "CREATE TABLE git_snapshots (run_id VARCHAR PRIMARY KEY, sha VARCHAR, branch VARCHAR,"
+    " dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
+    "CREATE TABLE spans (run_id VARCHAR)",
+    "CREATE TABLE friction_filed (signature VARCHAR PRIMARY KEY, filed_at VARCHAR, note VARCHAR)",
+]
+
+A = "backend/tests/test_a.py"
+FLAKY = f"{A}::test_flaky"
+SLOW = f"{A}::test_slow"
+NEW = f"{A}::test_new"
+GONE = f"{A}::test_gone"
+
+
+@pytest.fixture()
+def conn():
+    c = duckdb.connect(":memory:")
+    for stmt in DDL:
+        c.execute(stmt)
+    runs = [
+        ("r1", "2026-01-01T00:00:00", "ci-backend", "red", 9, 1),
+        ("r2", "2026-01-02T00:00:00", "ci-backend", "red", 8, 2),
+        ("r3", "2026-01-03T00:00:00", "ci-backend", "green", 10, 1),
+    ]
+    for run_id, started, stage, verdict, passed, failed in runs:
+        c.execute(
+            "INSERT INTO runs VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 0, 'ci')",
+            [run_id, started, started, stage, verdict, passed, failed],
+        )
+    results = [
+        # run, nodeid, outcome, signature, total_ms
+        ("r1", FLAKY, "passed", None, 100),
+        ("r1", SLOW, "passed", None, 12000),
+        ("r1", NEW, "passed", None, 50),
+        ("r1", GONE, "failed", "sig-gone", 60),
+        ("r2", FLAKY, "failed", "sig-flaky", 110),
+        ("r2", SLOW, "passed", None, 14000),
+        ("r2", NEW, "passed", None, 55),
+        ("r2", GONE, "failed", "sig-gone", 65),
+        ("r3", FLAKY, "failed", "sig-flaky", 100),
+        ("r3", SLOW, "passed", None, 19000),
+        ("r3", NEW, "failed", "sig-new", 70),
+        ("r3", GONE, "passed", None, 60),
+    ]
+    for run_id, nodeid, outcome, sig, total in results:
+        c.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
+            " reason_code, signature, setup_ms, call_ms, teardown_ms, total_ms,"
+            " attempt) VALUES (?, ?, ?, 1, ?, 'x', ?, 1, ?, 1, ?, 1)",
+            [run_id, nodeid, A, outcome, sig, total - 2, total],
+        )
+    c.execute(
+        "INSERT INTO signatures VALUES ('sig-new', 'assert in test_a.py',"
+        " 'AssertionError backend/tests/test_a.py:42 boom', 'r1', 'r3', 5)"
+    )
+    c.execute(
+        "INSERT INTO signatures VALUES ('sig-flaky', 'flaky in test_a.py',"
+        " 'Timeout backend/tests/test_a.py flaky-token', 'r1', 'r3', 2)"
+    )
+    c.execute(
+        "INSERT INTO signatures VALUES ('sig-other', 'other',"
+        " 'Error harness/tests/test_b.py unrelated-token', 'r1', 'r1', 1)"
+    )
+    c.execute(
+        "INSERT INTO env_snapshots VALUES ('r2', '3.13', '11.0', 'linux', true,"
+        " true, '{\"x\": 1}', NULL)"
+    )
+    c.execute(
+        "INSERT INTO env_snapshots VALUES ('r3', '3.13', '12.0', 'linux', false,"
+        " true, '{\"x\": 2}', NULL)"
+    )
+    yield c
+    c.close()
+
+
+def test_brief_matches_files(conn):
+    body = agentloop.brief(files=["test_a.py"], conn=conn)
+    assert "sig-new" in body
+    assert "sig-other" not in body
+    assert "unrelated-token" not in body
+    assert FLAKY in body  # flaky section
+    assert "ci-backend" in body  # last verdict per stage
+    assert SLOW in body  # near-timeout
+
+
+def test_brief_empty_sections_say_none_recorded(conn):
+    body = agentloop.brief(files=["no-such-file-xyz"], conn=conn)
+    assert "none recorded" in body
+
+
+def test_file_friction_dry_run_files_nothing(conn, capsys):
+    assert agentloop.file_friction(conn=conn, dry_run=True) == ["sig-new"]
+    out = capsys.readouterr().out
+    assert "would file:" in out and "sig-new" in out
+    assert conn.execute("SELECT COUNT(*) FROM friction_filed").fetchone()[0] == 0
+
+
+def test_file_friction_delegates_to_writer_seam(conn, monkeypatch):
+    sent: list[str] = []
+    monkeypatch.setattr(
+        agentloop, "file_friction_entry",
+        lambda text, dry_run=False: sent.append(text) or True,
+    )
+    assert agentloop.file_friction(conn=conn) == ["sig-new"]
+    assert len(sent) == 1
+    assert len(sent[0].encode()) <= 280
+    assert "investigate" in sent[0] and NEW in sent[0]
+    rows = conn.execute("SELECT signature FROM friction_filed").fetchall()
+    assert rows == [("sig-new",)]
+
+
+def test_friction_writer_uses_harness_cli_and_caps_bytes(monkeypatch, capsys):
+    calls: list[list[str]] = []
+
+    class Proc:
+        returncode = 0
+
+    def fake_run(args, **_kw):
+        calls.append(args)
+        return Proc()
+
+    monkeypatch.setattr(agentloop.subprocess, "run", fake_run)
+    assert agentloop.file_friction_entry("word " * 200) is True
+    assert calls[0][1].endswith("harness.py")
+    assert calls[0][2] == "friction"
+    assert len(calls[0][3].encode()) <= 280
+    assert agentloop.file_friction_entry("hello", dry_run=True) is True
+    assert "would file: hello" in capsys.readouterr().out
+    assert len(calls) == 1  # dry-run invoked no subprocess
+
+
+def test_pr_comment_body_marker_delta_env_and_regression(conn):
+    body = agentloop.pr_comment_body(conn=conn)
+    assert body.startswith(agentloop.START_MARKER)
+    assert agentloop.END_MARKER in body
+    assert "sig-new" in body  # new failure signature
+    assert "sig-gone" in body  # removed failure signature
+    assert "pillow" in body and "12.0" in body  # env delta
+    # Top regression names the slow nodeid (inline: +5000ms; reports.py,
+    # when present: a median-delta table row) -- it appears nowhere else.
+    assert SLOW in body
+
+
+def test_post_pr_comment_dry_run_prints_body_rc0(conn, monkeypatch, capsys):
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert agentloop.post_pr_comment(dry_run=True, conn=conn) == 0
+    assert agentloop.START_MARKER in capsys.readouterr().out
+
+
+def test_upsert_writer_dry_run_prints_and_caps(capsys):
+    assert agentloop.upsert_pr_comment(7, "x" * 70000, dry_run=True) == 0
+    assert len(capsys.readouterr().out) <= 60001
+
+
+def test_quarantine_header_and_candidate(conn):
+    body = agentloop.quarantine_candidates(conn=conn)
+    assert "candidates only — no test is skipped by this" in body
+    assert FLAKY in body
+    assert SLOW not in body
+
+
+def test_routes_registry_and_generic_dispatch(conn, capsys):
+    assert set(agentloop.ROUTES) == {
+        "brief", "pr-comment", "friction", "quarantine", "run-health", "digest",
+    }
+    modes = {name: spec.write_mode for name, spec in agentloop.ROUTES.items()}
+    assert modes == {
+        "brief": "read",
+        "pr-comment": "write",
+        "friction": "write",
+        "quarantine": "read",
+        "run-health": "read",
+        "digest": "read",
+    }
+    with pytest.raises(ValueError):
+        agentloop.RouteSpec("bad", lambda: None, "sideways")
+    brief_body = agentloop.ROUTES["brief"].handler(conn=conn, files=["test_a.py"])
+    assert "sig-new" in brief_body
+    assert agentloop.ROUTES["friction"].handler(conn=conn, dry_run=True) == ["sig-new"]
+    capsys.readouterr()
+    assert "ci-backend" in agentloop.ROUTES["run-health"].handler(conn=conn)
+
+
+def test_section_builders_are_composable():
+    assert [
+        agentloop_sections._section_counts,
+        agentloop_sections._section_signatures,
+        agentloop_sections._section_regressions,
+        agentloop_sections._section_env_delta,
+    ] == agentloop.SECTION_BUILDERS
+
+
+def test_run_health(conn):
+    assert "ci-backend" in agentloop.run_health(conn=conn)
+
+
+def test_verify_workflow_wiring():
+    text = (ROOT / ".github/workflows/verify.yml").read_text()
+    # RP0: both real pytest gate runs are observed, rc captured for the final gate.
+    assert (
+        "observe run ci-backend -- uv run pytest backend/tests harness/tests"
+        " -x -q -m \"not slow\"" in text
+    )
+    slow_wrap = (
+        "observe run ci-backend-slow -- uv run pytest"
+        " backend/tests harness/tests -q -m slow"
+    )
+    assert slow_wrap in text
+    assert "CI_BACKEND_FAST_RC" in text and "CI_BACKEND_SLOW_RC" in text
+    assert 'exit "$gate_rc"' in text
+    # Artifact upload runs even on failure, with retention.
+    assert "actions/upload-artifact@" in text
+    assert "retention-days: 14" in text
+    assert text.count("if: always()") >= 3
+    # Ingest + PR comment are non-masking; comment only on PR events.
+    assert "observe ingest" in text
+    assert "observe pr-comment --post" in text
+    assert "github.event_name == 'pull_request'" in text
+    assert "continue-on-error: true" in text
+    # write permission scoped to backend job only (top level stays read-only).
+    head, _, tail = text.partition("\njobs:")
+    top_permissions = head.split("\npermissions:", 1)[1].split("\nenv:", 1)[0]
+    assert "pull-requests:" not in top_permissions  # top level stays read-only
+    backend = tail.split("\n  frontend:", 1)[0]
+    assert "pull-requests: write" in backend
+    assert "pull-requests:" not in tail.split("\n  frontend:", 1)[1].split("pull-requests: read")[0]
+    # Other jobs' gate commands untouched.
+    assert "npm run test:e2e:smoke" in text
+    assert "uv run pytest backend/tests harness/tests -q -m slow\n" not in text.replace(
+        "observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow", ""
+    )
+
+
+def test_digest_route_clusters_failures_by_signature(conn):
+    """The owner-facing digest: clusters, not dumps (first = fix first)."""
+    body = agentloop.digest(conn=conn)
+    assert "Failure digest" in body
+    # sig-gone and sig-flaky each failed 2 results; sig-new failed 1.
+    assert body.index("sig-gone") < body.index("sig-new")
+    assert GONE in body and FLAKY in body
+    assert agentloop.ROUTES["digest"].write_mode == "read"

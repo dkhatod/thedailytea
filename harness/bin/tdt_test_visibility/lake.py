@@ -1,0 +1,379 @@
+"""DuckDB lake for observed test runs: one queryable file beside the runs.
+
+The lake lives at ``run_root().parent / "visibility.duckdb"`` so every
+``TDT_VISIBILITY_HOME`` gets its own lake. DuckDB is imported lazily inside
+the functions that open a database: importing this module (the runner's
+snapshot path does) stays stdlib-only and never slows or risks a test run.
+
+Ingest reuses ``summary.build_summary`` for the verdict/counts/exit of a run
+and folds events only into per-test rows; it never re-derives a verdict. When
+the rebuilt summary is ``unknown`` (for example a run whose native report is
+gone) but a published ``summary.json`` with a non-unknown verdict and a
+matching (or absent) ``raw_digest`` exists, the published claim is used.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from contextlib import suppress
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from .common import TOOL_DIR, run_root, write_json
+from .lake_ingest import (
+    _RUN_DELETE_IN_SQL,
+    INGESTORS,
+    _ingest_conn,
+    _load_json,
+    _parse_ts,
+    _refresh_signatures,
+    normalize_failure,
+)
+from .runner_common import PROBES, build_snapshot, write_snapshot
+
+__all__ = [
+    "INGESTORS",
+    "PROBES",
+    "SCHEMA",
+    "build_snapshot",
+    "connect",
+    "ensure_schema",
+    "ingest_all_pending",
+    "ingest_run",
+    "lake_path",
+    "normalize_failure",
+    "prune_lake",
+    "sync_spans",
+    "write_snapshot",
+]
+
+REPO_ROOT = TOOL_DIR.parents[1]
+
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
+    " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
+    " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
+    "CREATE TABLE IF NOT EXISTS test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
+    " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
+    " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
+    " attempt INTEGER, PRIMARY KEY (run_id, nodeid))",
+    "CREATE TABLE IF NOT EXISTS signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
+    " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count BIGINT)",
+    "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"
+    " python_version VARCHAR, pillow_version VARCHAR, platform VARCHAR,"
+    " corpus_present BOOLEAN, model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
+    "CREATE TABLE IF NOT EXISTS git_snapshots (run_id VARCHAR PRIMARY KEY, sha VARCHAR,"
+    " branch VARCHAR, dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT,"
+    " outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT,"
+    " PRIMARY KEY (job_id, stage, ended_unix_ms))",
+    "CREATE TABLE IF NOT EXISTS friction_filed (signature VARCHAR PRIMARY KEY,"
+    " filed_at TIMESTAMP, note VARCHAR)",
+    "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
+)
+
+
+_SOURCE_FILES = ("events.jsonl", "manifest.json", "summary.json", "snapshot.json")
+_SPAN_COLUMNS = ("job_id", "stage", "duration_ms", "outcome", "source_id", "ended_unix_ms")
+
+
+def lake_path() -> Path:
+    return run_root().parent / "visibility.duckdb"
+
+
+def connect(read_only: bool = False) -> Any:
+    """Open the lake, creating the schema on a writable connect.
+
+    A read-only connect against a missing lake returns an empty in-memory
+    lake with the schema and never touches disk, so reports get zero rows
+    instead of a crash before the first ingest.
+    """
+    import duckdb
+
+    path = lake_path()
+    if read_only and not path.is_file():
+        conn = duckdb.connect(":memory:")
+        ensure_schema(conn)
+        return conn
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = duckdb.connect(str(path), read_only=read_only)
+    if not read_only:
+        ensure_schema(conn)
+    return conn
+
+
+def ensure_schema(conn: Any) -> None:
+    for statement in SCHEMA:
+        conn.execute(statement)
+
+
+def _has_run_sources(run_dir: Path) -> bool:
+    return (run_dir / "events.jsonl").is_file() or (run_dir / "manifest.json").is_file()
+
+
+# The run-start snapshot writer lives in runner_common (the runner-facing
+# owner); it is re-exported here because the lake is its consumer.
+# --------------------------------------------------------------------------
+# Ingest
+# --------------------------------------------------------------------------
+
+
+def _fingerprint_run(run_dir: Path) -> str:
+    """Cheap change key per source file: name + size + mtime_ns (or missing).
+
+    Statting keeps a no-op ``ingest_all_pending()`` near-instant at lake
+    scale; a same-size same-mtime rewrite is the accepted miss.
+    """
+    hasher = hashlib.sha256()
+    for name in _SOURCE_FILES:
+        hasher.update(name.encode("utf-8"))
+        path = run_dir / name
+        if path.is_file():
+            stat = path.stat()
+            hasher.update(f"\0{stat.st_size}:{stat.st_mtime_ns}\0".encode())
+        else:
+            hasher.update(b"\0missing\0")
+    return hasher.hexdigest()
+
+
+def _load_ingest_index() -> dict[str, Any]:
+    path = lake_path()
+    return _load_json(path.with_name(path.name + ".ingest-index.json"))
+
+
+def _save_ingest_index(index: dict[str, Any]) -> None:
+    path = lake_path()
+    with suppress(OSError):
+        write_json(path.with_name(path.name + ".ingest-index.json"), index)
+
+
+def _peek_run_id(run_dir: Path) -> str:
+    for name in ("manifest.json", "summary.json"):
+        run = _load_json(run_dir / name).get("run")
+        if isinstance(run, str) and run:
+            return run
+    events_path = run_dir / "events.jsonl"
+    if events_path.is_file():
+        with suppress(OSError):
+            for line in events_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(event, dict) and isinstance(event.get("run"), str):
+                    return event["run"]
+    return run_dir.name
+
+
+def ingest_run(run_dir: Path) -> str | None:
+    """Ingest one run dir idempotently; ``None`` when it has no events/manifest."""
+    run_dir = Path(run_dir)
+    if not _has_run_sources(run_dir):
+        return None
+    conn = connect()
+    try:
+        run_id = _ingest_conn(conn, run_dir)
+    finally:
+        conn.close()
+    if run_id:
+        index = _load_ingest_index()
+        index[run_id] = _fingerprint_run(run_dir)
+        _save_ingest_index(index)
+    return run_id
+
+
+def ingest_all_pending() -> list[str]:
+    """Ingest every changed or not-yet-ingested run dir under ``run_root()``.
+
+    A sidecar index (``visibility.duckdb.ingest-index.json`` beside the
+    lake) remembers each run's stat fingerprint (per-file size + mtime) and
+    the span-sync watermark, so unchanged runs are never re-folded and a
+    no-op call is a stat sweep, not a re-read.
+    Best-effort per run: one bad run never blocks the rest.
+    """
+    root = run_root()
+    if not root.is_dir():
+        return []
+    if os.environ.get("TDT_VISIBILITY_HOME"):
+        sibling_runs = root / "runs"
+        has_candidates = any(path.is_dir() and _has_run_sources(path) for path in root.iterdir())
+        if (
+            not has_candidates
+            and sibling_runs.is_dir()
+            and any(path.is_dir() for path in sibling_runs.iterdir())
+        ):
+            print(
+                f"observer warning: no run dirs under TDT_VISIBILITY_HOME={root}; "
+                f"runs found under {sibling_runs} - set TDT_VISIBILITY_HOME to {sibling_runs}",
+                file=sys.stderr,
+            )
+            return []
+    conn = connect()
+    ingested: list[str] = []
+    try:
+        existing = {found[0] for found in conn.execute("SELECT run_id FROM runs").fetchall()}
+        index = _load_ingest_index()
+        index_changed = False
+        candidates = sorted(
+            path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
+        )
+        for run_dir in candidates:
+            if not _has_run_sources(run_dir):
+                continue
+            peeked = _peek_run_id(run_dir)
+            digest = _fingerprint_run(run_dir)
+            if peeked in existing and index.get(peeked) == digest:
+                continue
+            try:
+                run_id = _ingest_conn(conn, run_dir)
+            except Exception as exc:
+                print(
+                    f"visibility: ingest failed for {run_dir.name}: {type(exc).__name__}: {exc}",
+                    file=sys.stderr,
+                )
+                continue
+            if run_id:
+                ingested.append(run_id)
+                existing.add(run_id)
+                if index.get(run_id) != digest:
+                    index[run_id] = digest
+                    index_changed = True
+        if index_changed:
+            _save_ingest_index(index)
+    finally:
+        conn.close()
+    return ingested
+
+
+# --------------------------------------------------------------------------
+# Spans and pruning
+# --------------------------------------------------------------------------
+
+
+def _performance_dir(performance_dir: Path | None) -> Path:
+    if performance_dir is not None:
+        return Path(performance_dir)
+    for name in ("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"):
+        value = os.environ.get(name)
+        if value:
+            return Path(value)
+    return REPO_ROOT / "harness-local" / "performance"
+
+
+def sync_spans(conn: Any, performance_dir: Path | None = None) -> int:
+    """Copy telemetry spans into the lake set-wise; returns rows newly copied.
+
+    Each ``*.duckdb`` segment is ATTACHed read-only and copied with one
+    ``INSERT ... SELECT ... ON CONFLICT DO NOTHING`` against the spans
+    primary key, filtered by the ingest-index watermark (spans at/after the
+    highest ``ended_unix_ms`` already seen; the boundary re-read dedupes via
+    the PK, so same-millisecond late rows still land). A locked or foreign
+    file is skipped silently.
+    """
+    directory = _performance_dir(performance_dir)
+    if not directory.is_dir():
+        return 0
+    lake = lake_path().resolve()
+    copied = 0
+    index = _load_ingest_index()
+    watermark = index.get("_spans_max_ended_unix_ms")
+    watermark = watermark if isinstance(watermark, int) else 0
+    max_seen = watermark
+    for path in sorted(directory.glob("*.duckdb")):
+        if path.is_symlink() or path.resolve() == lake:
+            continue
+        attached = False
+        try:
+            conn.execute("ATTACH ? AS sync_src (READ_ONLY)", [str(path)])
+            attached = True
+            cursor = conn.execute("SELECT * FROM sync_src.spans LIMIT 0")
+            columns = {found[0] for found in cursor.description or []}
+            if not set(_SPAN_COLUMNS) <= columns:
+                continue
+            before = conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0]
+            if watermark > 0:
+                conn.execute(
+                    "INSERT INTO spans SELECT job_id, stage, duration_ms, outcome, "
+                    "source_id, ended_unix_ms FROM sync_src.spans "
+                    "WHERE ended_unix_ms >= ? ON CONFLICT DO NOTHING",
+                    [watermark],
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO spans SELECT job_id, stage, duration_ms, outcome, "
+                    "source_id, ended_unix_ms FROM sync_src.spans ON CONFLICT DO NOTHING"
+                )
+            copied += conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0] - before
+            file_max = conn.execute(
+                "SELECT COALESCE(MAX(ended_unix_ms), 0) FROM sync_src.spans"
+            ).fetchone()[0]
+            if file_max:
+                max_seen = max(max_seen, int(file_max))
+        except Exception:
+            continue
+        finally:
+            if attached:
+                with suppress(Exception):
+                    conn.execute("DETACH sync_src")
+    if max_seen > watermark:
+        index["_spans_max_ended_unix_ms"] = max_seen
+        _save_ingest_index(index)
+    return copied
+
+
+def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
+    """Delete old runs (with their rows) and old spans; returns runs pruned.
+
+    Runs beyond the newest ``keep_runs`` by ``started_at``, or older than
+    ``max_age_days``, are removed together with their test_results/env/git
+    rows (signatures are refreshed, disappearing when orphaned). Spans older
+    than ``max_age_days`` go too. Pruning never leaves zero runs when any
+    exist: the newest run is always kept.
+    """
+    found = conn.execute("SELECT run_id, started_at FROM runs").fetchall()
+    ordered = sorted(found, key=lambda item: (item[1] is not None, item[1], item[0]), reverse=True)
+    keep = max(0, int(keep_runs))
+    candidates = {run_id for run_id, _started in ordered[keep:]}
+    now = datetime.now(UTC).replace(tzinfo=None)
+    cutoff = now - timedelta(days=max_age_days)
+    for run_id, started_at in ordered:
+        parsed = _parse_ts(started_at)
+        if parsed is not None and parsed < cutoff:
+            candidates.add(run_id)
+    if ordered and len(candidates) >= len(ordered):
+        candidates.discard(ordered[0][0])
+
+    epoch = datetime(1970, 1, 1)
+    cutoff_ms = int((cutoff - epoch).total_seconds() * 1000)
+    affected_signatures: list[str] = []
+    conn.execute("BEGIN TRANSACTION")
+    try:
+        if candidates:
+            affected_signatures = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT DISTINCT signature FROM test_results WHERE signature IS NOT NULL"
+                ).fetchall()
+            ]
+            for delete in _RUN_DELETE_IN_SQL.values():
+                conn.execute(delete, [sorted(candidates)])
+        conn.execute("DELETE FROM spans WHERE ended_unix_ms < ?", [cutoff_ms])
+        _refresh_signatures(conn, affected_signatures)
+        conn.execute("COMMIT")
+    except Exception:
+        with suppress(Exception):
+            conn.execute("ROLLBACK")
+        raise
+
+    with suppress(Exception):
+        conn.execute("CHECKPOINT")
+    if candidates:
+        index = _load_ingest_index()
+        for run_id in candidates:
+            index.pop(run_id, None)
+        _save_ingest_index(index)
+    return len(candidates)

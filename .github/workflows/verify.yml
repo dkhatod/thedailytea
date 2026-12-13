@@ -25,8 +25,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Least privilege: no job needs write access. The only token in play is the
-# auto-generated read-only GITHUB_TOKEN; no repository secrets are used.
+# Least privilege: the only write access is the backend job's scoped
+# `pull-requests: write` for its visibility comment step. Everywhere else
+# the token stays read-only; no repository secrets are used.
 permissions:
   contents: read
 
@@ -55,6 +56,11 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Scoped to this job only: the visibility PR-comment step updates one
+    # marked comment. All other jobs keep the top-level read-only token.
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:17
@@ -147,7 +153,16 @@ jobs:
           # so the list must stay identical to verify-fast or CI drifts from it.
           uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
           uv run lint-imports
-          uv run pytest backend/tests harness/tests -x -q -m "not slow"
+          # Observed gate run: the observer preserves a failing child's rc,
+          # and returns rc=2 when tests passed but observation is
+          # untrustworthy. Capture the rc and defer the verdict to the final
+          # gate step so ingestion and artifact upload still happen.
+          ci_fast_rc=0
+          uv run python harness/bin/observe run ci-backend -- uv run pytest backend/tests harness/tests -x -q -m "not slow" || ci_fast_rc=$?
+          echo "CI_BACKEND_FAST_RC=$ci_fast_rc" >> "$GITHUB_ENV"
+          if [ "$ci_fast_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
       # The seam gate the job description promises: a diff that touches a
       # reserved seam must pass that seam's configured executable check
       # (`[seam_checks]` in harness.toml). The comparison base is explicit:
@@ -160,7 +175,59 @@ jobs:
           SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       - name: Run slow tests (fast tests already ran inside verify-fast)
-        run: uv run pytest backend/tests harness/tests -q -m slow
+        run: |
+          ci_slow_rc=0
+          uv run python harness/bin/observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow || ci_slow_rc=$?
+          echo "CI_BACKEND_SLOW_RC=$ci_slow_rc" >> "$GITHUB_ENV"
+          if [ "$ci_slow_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # Ingest and comment must never mask the test verdict, hence
+      # continue-on-error; they run even when tests failed so the evidence
+      # (and, on PRs, the diff comment) explains the failure. The observe
+      # wrapper auto-ingests each run, so this explicit ingest is normally
+      # a no-op -- kept anyway to guarantee spans sync + prune even if a
+      # future runner bypasses the wrapper.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe ingest
+      - name: Post visibility PR comment
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run python harness/bin/observe pr-comment --post
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # Verdict: fail iff tests failed OR observation was untrustworthy
+      # (observer rc=2) -- a blind gate is worse than a red one, so an
+      # untrustworthy observation fails the job even if tests passed.
+      # A step that already failed (ruff/pyrefly/lint/seam) keeps the job
+      # red regardless of this step's exit code.
+      - name: Test gate verdict (observed rc)
+        if: always()
+        run: |
+          gate_rc=0
+          for rc in "${CI_BACKEND_FAST_RC:-0}" "${CI_BACKEND_SLOW_RC:-0}"; do
+            if [ "$rc" != "0" ]; then gate_rc="$rc"; break; fi
+          done
+          if [ "$gate_rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind gate."
+          fi
+          exit "$gate_rc"
 
   frontend:
     runs-on: ubuntu-latest
@@ -286,3 +353,26 @@ jobs:
       - name: Stack logs (on failure)
         if: failure()
         run: docker compose --profile app logs || true
+
+  # Env-stripped lane: the matte/picture subset under `env -i` (only PATH and
+  # HOME survive; see `make test-env-stripped`). Proves env-reading code
+  # (MATTE_MODEL_DIR, MATTE_TOOLS, DATABASE_URL via .env, TDT_* probes) behaves
+  # identically with no inherited environment, and that corpus- and
+  # model-gated tests skip cleanly instead of erroring. DB-free by
+  # construction, so no Postgres service: the workflow-level DATABASE_URL /
+  # SECRETS_KEY are scrubbed by the Makefile's `env -i` inside the run.
+  env-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Env-stripped subset (no inherited environment)
+        run: make test-env-stripped
