@@ -2,58 +2,24 @@
 
 A recipe is data a reader can save and reuse. Installing one creates a normal
 `web_recipe` source through the same `add_configured` path every configured
-plugin uses, so there is no second source-install implementation.
+plugin uses, so there is no second source-install implementation. The document
+and name rules live in `app.services.recipe_document` and are re-exported here.
 """
 
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
-from app.core.nul import nul_errors
-from app.plugins.recipe import recipe_from_config
-from app.plugins.sdk import TypedFailure
 from app.repositories.recipes import RecipeRepository, RecipeRow
+from app.services.recipe_document import RECIPE_NAME_MAX as RECIPE_NAME_MAX
+from app.services.recipe_document import InvalidRecipeError as InvalidRecipeError
+from app.services.recipe_document import RecipeNameTakenError as RecipeNameTakenError
+from app.services.recipe_document import clean_recipe_name, validate_recipe
 from app.services.sources import FollowResult, add_configured
 
-RECIPE_NAME_MAX = 80
 WEB_RECIPE_PLUGIN = "web_recipe"
-
-
-class InvalidRecipeError(AppError):
-    code = "invalid_recipe"
-    http_status = 422
-
-    def __init__(self, detail: str, errors: list[dict[str, str]] | None = None) -> None:
-        super().__init__(detail)
-        self.detail = detail
-        # Per-field `{field, code}` faults, when the refusal is about a
-        # place in the document (a NUL byte). The value is never reported.
-        if errors is not None:
-            self.errors = errors
-
-
-class RecipeNameTakenError(AppError):
-    code = "recipe_name_taken"
-    http_status = 409
-
-    def __init__(self) -> None:
-        super().__init__("a recipe with that name already exists")
-
-
-def _validated(recipe: object) -> dict[str, Any]:
-    if not isinstance(recipe, dict):
-        raise InvalidRecipeError("recipe must be an object")
-    nul_fields = nul_errors(recipe)
-    if nul_fields:
-        raise InvalidRecipeError("a recipe cannot contain a NUL byte", nul_fields)
-    checked = recipe_from_config(recipe)
-    if isinstance(checked, TypedFailure):
-        raise InvalidRecipeError(checked.detail)
-    return recipe
 
 
 async def list_recipes(session: AsyncSession, *, user_id: uuid.UUID) -> list[RecipeRow]:
@@ -67,13 +33,9 @@ async def create_recipe(
     name: str,
     recipe: object,
 ) -> RecipeRow:
-    clean_name = name.strip()
-    if not clean_name or len(clean_name) > RECIPE_NAME_MAX:
-        raise InvalidRecipeError("name must be 1-80 characters")
-    if "\x00" in clean_name:
-        raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
+    clean_name = clean_recipe_name(name)
     stored = await RecipeRepository(session, user_id=user_id).create(
-        name=clean_name, recipe=_validated(recipe)
+        name=clean_name, recipe=validate_recipe(recipe)
     )
     if stored is None:
         raise RecipeNameTakenError()
@@ -93,14 +55,10 @@ async def update_recipe(
     current = await repository.get(recipe_id)
     clean_name = current.name
     if name is not None:
-        clean_name = name.strip()
-        if not clean_name or len(clean_name) > RECIPE_NAME_MAX:
-            raise InvalidRecipeError("name must be 1-80 characters")
-        if "\x00" in clean_name:
-            raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
+        clean_name = clean_recipe_name(name)
         if await repository.name_taken(clean_name, exclude_id=recipe_id):
             raise RecipeNameTakenError()
-    stored = current.recipe if recipe is None else _validated(recipe)
+    stored = current.recipe if recipe is None else validate_recipe(recipe)
     return await repository.update(recipe_id, name=clean_name, recipe=stored)
 
 
@@ -119,11 +77,7 @@ async def install_recipe(
 ) -> FollowResult:
     """Create a `web_recipe` source from a saved recipe."""
     row = await RecipeRepository(session, user_id=user_id).get(recipe_id)
-    source_name = (name or row.name).strip()
-    if not source_name or len(source_name) > RECIPE_NAME_MAX:
-        raise InvalidRecipeError("name must be 1-80 characters")
-    if "\x00" in source_name:
-        raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
+    source_name = clean_recipe_name(name or row.name)
     return await add_configured(
         session,
         user_id=user_id,

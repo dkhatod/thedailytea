@@ -21,7 +21,6 @@ from app.core.sources.settings import (
     validate_create,
 )
 from app.core.sources.substack import normalize_substack
-from app.repositories.errors import NotFoundError
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
@@ -33,10 +32,16 @@ from app.services.plugins import (
     catalog_entry,
     plugin_timeout_s,
 )
+from app.services.source_channels import CHANNEL_MAX as CHANNEL_MAX
+from app.services.source_channels import CHANNELS_MAX as CHANNELS_MAX
+from app.services.source_channels import RESERVED_TAGS as RESERVED_TAGS
+from app.services.source_channels import SUBSTACK_TAG, normalize_channels
+from app.services.source_channels import ChannelError as ChannelError
+from app.services.source_channels import assign_channels as assign_channels
+from app.services.source_channels import set_source_channels as set_source_channels
 
 RSS_PLUGIN = "rss"
 SUBSTACK_PLUGIN = "substack"
-SUBSTACK_TAG = "substack"
 # A source starts with tags that say where it came from and what it carries, so a
 # section can route to it before the reader has named a channel. Substack keeps
 # its own word; any other feed is a `feed`; a configured plugin is tagged with its
@@ -64,106 +69,6 @@ def kind_tags(produces: Sequence[str] | None) -> list[str]:
 #: What an RSS or Atom feed carries. The plugin's own `produces` says the same;
 #: it is written here because following a feed never loads the manifest.
 RSS_KINDS = ["article"]
-
-# A channel is a reader-named word, not a taxonomy path. These bounds keep the
-# list readable in the editor and refuse a paste that is really a document.
-CHANNEL_MAX = 40
-CHANNELS_MAX = 12
-
-# Tags the paper writes itself (the source manager groups a Substack by
-# `substack`). A reader never sees or edits them, so the channel API keeps them
-# and refuses the name.
-RESERVED_TAGS = frozenset({SUBSTACK_TAG})
-
-
-class ChannelError(AppError):
-    """A channel name the paper refuses, in the reader's terms.
-
-    `code` is `invalid_channel` (blank or too long) or `too_many_channels`
-    (more than `CHANNELS_MAX` on one source). The value is never echoed.
-    """
-
-    http_status = 422
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-def normalize_channels(names: list[str]) -> list[str]:
-    """Trim each name, drop blanks, and drop a repeat that differs in case.
-
-    The first spelling wins, so the reader keeps what they typed: `Tech` and
-    `tech` are one channel, shown as the first. Routing compares case-folded
-    names (`services.compose`), so a section written `tech` still matches.
-    """
-    out: list[str] = []
-    seen: set[str] = set()
-    for name in names:
-        clean = " ".join(name.split())
-        if not clean:
-            continue
-        # Postgres text cannot contain NUL; it survives the squeeze above
-        # (a NUL is not whitespace), so it must be refused here, at the one
-        # door every channel write passes through, never echoed.
-        if "\x00" in clean:
-            raise ChannelError("invalid_channel", "a channel name cannot contain a NUL byte")
-        if len(clean) > CHANNEL_MAX:
-            raise ChannelError("invalid_channel", f"a channel name is at most {CHANNEL_MAX}")
-        key = clean.casefold()
-        if key in RESERVED_TAGS:
-            raise ChannelError("reserved_channel", f"`{clean}` is set by the paper")
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(clean)
-    if len(out) > CHANNELS_MAX:
-        raise ChannelError("too_many_channels", f"a source has at most {CHANNELS_MAX} channels")
-    return out
-
-
-async def set_source_channels(
-    session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID, tags: list[str]
-) -> list[str]:
-    """Replace one source's channels, keeping the paper's own tags. The caller commits."""
-    repo = SourceRepository(session, user_id=user_id)
-    channels = normalize_channels(tags)
-    current = await repo.tags_of([source_id])
-    kept = [tag for tag in current.get(source_id, []) if tag.casefold() in RESERVED_TAGS]
-    await repo.set_tags(source_id, [*kept, *channels])
-    return channels
-
-
-async def assign_channels(
-    session: AsyncSession,
-    *,
-    user_id: uuid.UUID,
-    source_ids: list[uuid.UUID],
-    add: list[str],
-    remove: list[str],
-) -> int:
-    """Add and remove channels on many sources; returns sources changed.
-
-    One missing, archived or foreign source refuses the whole request with
-    `NotFoundError`, so a bulk write is all-or-nothing. The caller commits.
-    """
-    repo = SourceRepository(session, user_id=user_id)
-    wanted = list(dict.fromkeys(source_ids))
-    current = await repo.tags_of(wanted)
-    if len(current) != len(wanted):
-        raise NotFoundError("source")
-    adding = normalize_channels(add)
-    dropping = {name.casefold() for name in normalize_channels(remove)}
-    updates: dict[uuid.UUID, list[str]] = {}
-    for source_id in wanted:
-        reserved = [tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS]
-        channels = [tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS]
-        kept = [tag for tag in channels if tag.casefold() not in dropping]
-        merged = [*reserved, *normalize_channels([*kept, *adding])]
-        if merged != current[source_id]:
-            updates[source_id] = merged
-    await repo.set_tags_many(updates)
-    return len(updates)
 
 
 @dataclass(frozen=True)
