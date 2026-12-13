@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from .common import canonical
+from .lake_vitest_ingest import ingest_vitest_run
 from .summary import build_summary, load_events, safe_location
 
 _RUN_DELETE_SQL = {
@@ -329,6 +330,7 @@ def _result_row(run_id: str, row: dict[str, Any]) -> tuple[Any, ...]:
         row["total_ms"],
         row["attempt"],
         row["skip_reason"],
+        row.get("name_fingerprint"),
     )
 
 
@@ -400,43 +402,36 @@ def _refresh_signatures(conn: Any, signatures: Any) -> None:
             conn.execute("DELETE FROM signatures WHERE signature = ?", [sig])
 
 
-def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str | None:
-    """Generic ingestor: fold one run's events.jsonl into the lake (one tx).
+# Shared run-row plumbing for every ingestor: identity, stage/stamps and
+# the env/git snapshot rows are runner-neutral; only the per-test rows
+# differ (events fold for pytest/generic, summary units for vitest).
 
-    The verdict/counts come from ``build_summary`` (or its published-summary
-    fallback); events fold only into per-test rows. Returns the run_id, or
-    ``None`` when the dir has neither events nor a manifest. Custom runners
-    register their own callable with this signature in ``INGESTORS``.
-    """
-    events, _issues = load_events(run_dir / "events.jsonl")
-    if not events and not manifest:
-        return None
-    published = _load_json(run_dir / "summary.json")
-    snapshot = _load_json(run_dir / "snapshot.json")
-    cwd = Path.cwd()
 
-    run_id = str(
+def _resolve_run_id(
+    manifest: dict[str, Any], published: dict[str, Any], events: list[dict[str, Any]], run_dir: Path
+) -> str:
+    return str(
         manifest.get("run")
         or published.get("run")
         or next((e.get("run") for e in events if e.get("run")), None)
         or run_dir.name
     )
 
-    built: dict[str, Any] | None = None
-    try:
-        built = build_summary(run_dir, cwd=cwd, require_published=False)
-    except Exception:
-        built = None
-    chosen = _choose_summary(built, published)
-    rows = _fold_test_results(events, cwd)
-    counts = _runs_counts(chosen, rows)
 
-    stage = str(
+def _run_stage(
+    chosen: dict[str, Any], manifest: dict[str, Any], events: list[dict[str, Any]]
+) -> str:
+    return str(
         chosen.get("stage")
         or manifest.get("stage")
         or next((e.get("stage") for e in events if e.get("stage")), None)
         or "unknown"
     )
+
+
+def _run_stamps(
+    manifest: dict[str, Any], events: list[dict[str, Any]]
+) -> tuple[datetime | None, datetime | None]:
     stamps = [ts for ts in (_parse_ts(e.get("ts_utc")) for e in events) if ts]
     started = _parse_ts(manifest.get("started_utc") or manifest.get("started_at")) or (
         min(stamps) if stamps else None
@@ -444,7 +439,12 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     finished = _parse_ts(manifest.get("finished_at") or manifest.get("ended_utc")) or (
         max(stamps) if stamps else None
     )
+    return started, finished
 
+
+def _env_git_rows(
+    run_id: str, manifest: dict[str, Any], snapshot: dict[str, Any]
+) -> tuple[tuple[Any, ...], tuple[Any, ...], dict[str, Any]]:
     env_data = _dict_or_empty(snapshot.get("env"))
     env_extra = _dict_or_empty(env_data.get("extra"))
     git_data = _dict_or_empty(snapshot.get("git"))
@@ -472,13 +472,35 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         _str_or_none(git_data.get("subject")),
         _parse_ts(git_data.get("committed_at")),
     )
+    return env_row, git_row, env_extra
 
+
+def _signatures_for(rows: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
     signatures: dict[str, tuple[str, str]] = {}
     for row in rows:
         if row["signature"] and row["signature"] not in signatures:
             _sig, normalized = normalize_failure(row["sample"] or "")
             signatures[row["signature"]] = (normalized, row["sample"] or "")
+    return signatures
 
+
+def _write_run_tx(
+    conn: Any,
+    run_id: str,
+    *,
+    started: datetime | None,
+    finished: datetime | None,
+    stage: str,
+    exit_code: int | None,
+    verdict: str,
+    counts: dict[str, int | None],
+    host: str | None,
+    rows: list[dict[str, Any]],
+    env_row: tuple[Any, ...],
+    git_row: tuple[Any, ...],
+    signatures: dict[str, tuple[str, str]],
+) -> None:
+    """Write one run's runs/test_results/env/git/signatures rows in one tx."""
     conn.execute("BEGIN TRANSACTION")
     try:
         old_signatures = [
@@ -498,18 +520,20 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
                 started,
                 finished,
                 stage,
-                _exit_code(chosen, manifest, events),
-                _str_or_none(chosen.get("verdict")) or "unknown",
+                exit_code,
+                verdict,
                 counts["passed"],
                 counts["failed"],
                 counts["skipped"],
                 counts["xfail"],
-                _str_or_none(env_extra.get("hostname")),
+                host,
             ),
         )
         if rows:
             conn.executemany(
-                "INSERT INTO test_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code, "
+                "signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason, "
+                "name_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [_result_row(run_id, row) for row in rows],
             )
         conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))
@@ -526,17 +550,66 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         with suppress(Exception):
             conn.execute("ROLLBACK")
         raise
+
+
+def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str | None:
+    """Generic ingestor: fold one run's events.jsonl into the lake (one tx).
+
+    The verdict/counts come from ``build_summary`` (or its published-summary
+    fallback); events fold only into per-test rows. Returns the run_id, or
+    ``None`` when the dir has neither events nor a manifest. Custom runners
+    register their own callable with this signature in ``INGESTORS``.
+    """
+    events, _issues = load_events(run_dir / "events.jsonl")
+    if not events and not manifest:
+        return None
+    published = _load_json(run_dir / "summary.json")
+    snapshot = _load_json(run_dir / "snapshot.json")
+    cwd = Path.cwd()
+
+    run_id = _resolve_run_id(manifest, published, events, run_dir)
+
+    built: dict[str, Any] | None = None
+    try:
+        built = build_summary(run_dir, cwd=cwd, require_published=False)
+    except Exception:
+        built = None
+    chosen = _choose_summary(built, published)
+    rows = _fold_test_results(events, cwd)
+    counts = _runs_counts(chosen, rows)
+
+    stage = _run_stage(chosen, manifest, events)
+    started, finished = _run_stamps(manifest, events)
+    env_row, git_row, env_extra = _env_git_rows(run_id, manifest, snapshot)
+    signatures = _signatures_for(rows)
+
+    _write_run_tx(
+        conn,
+        run_id,
+        started=started,
+        finished=finished,
+        stage=stage,
+        exit_code=_exit_code(chosen, manifest, events),
+        verdict=_str_or_none(chosen.get("verdict")) or "unknown",
+        counts=counts,
+        host=_str_or_none(env_extra.get("hostname")),
+        rows=rows,
+        env_row=env_row,
+        git_row=git_row,
+        signatures=signatures,
+    )
     return run_id
 
 
 # Ingestor registry: manifest runner/source kind -> ingestor callable
 # (run_dir, manifest, conn) -> run_id | None, writing that run's rows in one
-# transaction. Adding a runner (vitest/playwright/custom) = registering one
-# entry here plus its normalizer; existing ingestors stay untouched and
-# unknown kinds fall back to the generic events.jsonl ingestor.
+# transaction. Adding a runner (playwright/custom) = registering one entry
+# here plus its normalizer; existing ingestors stay untouched and unknown
+# kinds fall back to the generic events.jsonl ingestor.
 INGESTORS: dict[str, Callable[[Path, dict[str, Any], Any], str | None]] = {
     "generic": ingest_events_run,
     "pytest": ingest_events_run,
+    "vitest": ingest_vitest_run,
 }
 
 _RUN_DELETE_IN_SQL = {
