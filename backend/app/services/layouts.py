@@ -26,7 +26,7 @@ from typing import Any
 from app.composition.arrange import HEIGHTS
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
-from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.composition.page_bounds import edition_pages_max
 from app.composition.pipeline import window_delta
 from app.composition.sheet import (
     MARGIN_MAX_MM,
@@ -204,7 +204,7 @@ def validate_layout(layout: object) -> None:
         _text(section.get("empty"), f"{field}.empty", EMPTY_MAX, errors, required=False)
         _blocks(section.get("blocks"), field, errors, later=_later_keys(sections, index))
 
-    if fixed_pages > EDITION_PAGES_MAX:
+    if fixed_pages > edition_pages_max():
         errors.append({"field": "sections", "code": "out_of_range"})
 
     if errors:
@@ -268,7 +268,7 @@ def _pages(value: object, field: str, last: bool, errors: list[dict[str, str]]) 
     if not isinstance(value, int) or isinstance(value, bool):
         errors.append({"field": field, "code": "type"})
         return 0
-    if value < PAGES_MIN or value > EDITION_PAGES_MAX:
+    if value < PAGES_MIN or value > edition_pages_max():
         errors.append({"field": field, "code": "out_of_range"})
         return 0
     return value

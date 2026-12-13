@@ -174,6 +174,17 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
             "(§8). A section without a cap is still bounded by this."
         ),
     )
+    edition_pages_max: int = Field(
+        default=100,
+        ge=1,
+        le=1000,
+        description=(
+            "Hard page ceiling for one edition (page contract §3): compose "
+            "refuses material that would pass it rather than quietly "
+            "truncating (ADR-0051). The operator knob behind "
+            "composition.page_bounds.edition_pages_max()."
+        ),
+    )
     ingest_lead_time_minutes: int = Field(
         default=15,
         ge=0,

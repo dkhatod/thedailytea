@@ -13,6 +13,7 @@ import copy
 
 import pytest
 
+from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.core.papers import DEFAULT_LAYOUT, layout_preset
 from app.services.layouts import InvalidLayoutError, validate_layout, without_legacy_feed_keys
 
@@ -107,7 +108,7 @@ def test_the_retired_feed_types_key_is_dropped_before_the_gate_and_nothing_else_
     assert _errors(clean) == [{"field": "sections[0].feed.colour", "code": "unknown_key"}]
 
 
-@pytest.mark.parametrize("pages", [0, -1, 25])
+@pytest.mark.parametrize("pages", [0, -1, EDITION_PAGES_MAX + 1])
 def test_a_section_page_budget_must_be_in_range(pages: object) -> None:
     assert _errors(_layout(pages=pages)) == [{"field": "sections[0].pages", "code": "out_of_range"}]
 
@@ -125,7 +126,7 @@ def test_only_the_last_section_may_be_dynamic() -> None:
 def test_the_fixed_page_budgets_may_not_promise_more_than_an_edition_prints() -> None:
     """`EDITION_PAGES_MAX` is a ceiling on the paper, not on one section."""
     layout = copy.deepcopy(DEFAULT_LAYOUT)
-    layout["sections"][0]["pages"] = 24
+    layout["sections"][0]["pages"] = EDITION_PAGES_MAX
     layout["sections"][1] = {
         "key": "latest",
         "title": "Latest",

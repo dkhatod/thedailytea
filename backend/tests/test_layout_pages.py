@@ -235,8 +235,13 @@ def test_quiet_section_does_not_spend_an_opening_page() -> None:
 # --- B/C. the ceiling -------------------------------------------------------
 
 
-def _full_paper(count: int = EDITION_PAGES_MAX + 16) -> list[Section]:
-    """A paper whose one block holds more stories than the ceiling allows."""
+def _full_paper(count: int = EDITION_PAGES_MAX * 4 + 16) -> list[Section]:
+    """A paper whose one block holds more stories than the ceiling allows.
+
+    Short stories at four times the ceiling: enough pages of material to
+    overflow any ceiling value, without page-long stories that would be
+    cut at the front page before ever reaching it.
+    """
     items = tuple(_distinct() for _ in range(count))
     return [Section(key="wire", pages=None, blocks=(Block(key="all", items=items),))]
 

@@ -34,7 +34,6 @@ from app.composition.page_contract import (
     BRIEF_BODY_LINES,
     BRIEF_HEADLINE_LINES,
     BRIEF_SOURCE_ROWS,
-    EDITION_PAGES_MAX,
     ENTRY_MAX_PER_PAGE,
     FIGURE_MAX_ROWS,
     MASTHEAD_ROWS,
@@ -49,6 +48,7 @@ from app.composition.page_contract import (
     SMALL_MAX_ROWS,
     TEXT_COLUMNS_MIN_SPAN,
     TYPE_LADDER,
+    edition_pages_max,
 )
 
 if TYPE_CHECKING:  # `measure` imports this module, so these are types only
@@ -325,7 +325,7 @@ class Paper:
         return self.page.grid_row(label_rows)
 
     def at_ceiling(self) -> bool:
-        return len(self.pages) >= EDITION_PAGES_MAX
+        return len(self.pages) >= edition_pages_max()
 
     # --- moving ------------------------------------------------------------
 

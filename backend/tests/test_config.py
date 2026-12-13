@@ -183,6 +183,12 @@ def test_per_edition_ceiling_defaults_to_200() -> None:
     assert make_settings().max_item_versions_per_edition == 200
 
 
+def test_edition_pages_max_defaults_to_100() -> None:
+    """The page ceiling knob: default 100, operator-settable, always positive."""
+    assert make_settings().edition_pages_max == 100
+    assert make_settings(edition_pages_max=7).edition_pages_max == 7
+
+
 def test_lead_time_defaults_to_15_minutes() -> None:
     assert make_settings().ingest_lead_time_minutes == 15
 
@@ -196,6 +202,7 @@ def test_cut_retention_defaults_to_six_months() -> None:
     "field",
     [
         "max_item_versions_per_edition",
+        "edition_pages_max",
         "max_layout_bytes",
         "max_source_config_bytes",
         "max_sources_per_user",

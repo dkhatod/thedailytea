@@ -69,6 +69,7 @@ from app.composition.page_bounds import (
     TEXT_COLUMNS_MIN_SPAN,
     TYPE_LADDER,
     TYPE_SIZES_PER_PAGE_MAX,
+    edition_pages_max,
     figure_kind,
     image_size,
 )
@@ -130,6 +131,7 @@ __all__ = [
     "check",
     "clip_lines",
     "column_px_of",
+    "edition_pages_max",
     "figure_kind",
     "image_size",
     "measure_of",

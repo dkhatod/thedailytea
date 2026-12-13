@@ -19,7 +19,7 @@ together; the type ladder line must stay.
 | GRID_GUTTER_PX | 12 |
 | JUMP_ROWS | 1 |
 | FOOT_ROWS | 2 |
-| EDITION_PAGES_MAX | 24 |
+| EDITION_PAGES_MAX | 100 |
 | STRIP_ROWS | 4 |
 | BRIEF_HEADLINE_LINES | 2 |
 | BRIEF_BODY_LINES | 4 |
