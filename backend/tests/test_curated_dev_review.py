@@ -69,7 +69,7 @@ def test_fixture_readers_get_independent_copies(
 
 
 def test_house_corpus_readers_get_independent_copies(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """One composed corpus, many readers: a mutation cannot reach the source or a peer.
 
@@ -92,6 +92,13 @@ def test_house_corpus_readers_get_independent_copies(
 
     # A fresh cache per test: no derived corpus survives into another reader.
     monkeypatch.setattr(real_cache, "_house", None)
+    # The corpus dirs are ambient process state too: `build_real_bundles` composes
+    # nothing (and so calls no composer) when neither dir exists, which a wider run
+    # or a corpus-less checkout can leave behind. An existing empty tmp dir states
+    # the synthetic day's own ground: no `a-day.json`, so the day composes directly.
+    monkeypatch.setattr(review, "CORPUS", tmp_path)
+    monkeypatch.setattr(review, "REFETCHED", tmp_path)
+    monkeypatch.setattr(review, "MEASURED", tmp_path)
     monkeypatch.setattr(review, "build_fixture_bundles", lambda **_kwargs: {})
     monkeypatch.setattr(review, "real_day_plans", lambda: [("a-day", None, [])])
     monkeypatch.setattr(review, "bundle_of", one_compose)
