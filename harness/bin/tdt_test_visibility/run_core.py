@@ -57,7 +57,7 @@ USAGE = (
     "[--strict|--strict-metric csv]\n"
     '       observe sql "<SELECT/WITH query>"\n'
     "       observe ingest [--from <path>]\n"
-    "       observe affected --base <ref> [--json] [--record --pr <n>]\n"
+    "       observe affected --base <ref> [--head <ref>] [--json] [--record --pr <n>]\n"
     "       observe digest|brief [file ...]|quarantine|run-health|friction|pr-comment [flags]"
 )
 
