@@ -356,6 +356,8 @@ def test_ingest_stores_scrubbed_bounded_skip_reason(tmp_path: Path, home: Path) 
     assert rows["tests/test_a.py::test_pass"] == ("ok", None)
 
 
+# Intentional pre-skip_reason schema: the in-place migration test below
+# is the point — do not modernize to seedutil/ensure_schema.
 OLD_TEST_RESULTS_DDL = (
     "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"

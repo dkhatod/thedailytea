@@ -412,12 +412,18 @@ def test_sync_spans_copies_dedupes_and_skips_garbage(tmp_path: Path, home: Path)
         ),
     ):
         source = duckdb.connect(str(perf / name))
+        # External perf span file (runner-written), not lake seeding: keep
+        # this spans-only schema minimal — sync_spans copies it by name.
         source.execute(
             "CREATE TABLE spans (job_id VARCHAR, stage VARCHAR, "
             "duration_ms BIGINT, outcome VARCHAR, source_id VARCHAR, "
             "ended_unix_ms BIGINT)"
         )
-        source.executemany("INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)", rows)
+        source.executemany(
+            "INSERT INTO spans (job_id, stage, duration_ms, outcome, source_id,"
+            " ended_unix_ms) VALUES (?, ?, ?, ?, ?, ?)",
+            rows,
+        )
         source.close()
     (perf / "garbage.duckdb").write_bytes(b"not a duckdb file")
 
@@ -665,12 +671,14 @@ def test_sync_spans_watermark_incremental(tmp_path: Path, home: Path) -> None:
     perf.mkdir()
     source_path = perf / "a000000000000001.duckdb"
     source = duckdb.connect(str(source_path))
+    # External perf span file, spans-only by design (see sync_spans test above).
     source.execute(
         "CREATE TABLE spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT, "
         "outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT)"
     )
     source.executemany(
-        "INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO spans (job_id, stage, duration_ms, outcome, source_id,"
+        " ended_unix_ms) VALUES (?, ?, ?, ?, ?, ?)",
         [("1", "compose", 10, "ok", None, 1000), ("1", "fetch", 20, "ok", None, 2000)],
     )
     source.close()
@@ -680,7 +688,8 @@ def test_sync_spans_watermark_incremental(tmp_path: Path, home: Path) -> None:
         assert lake.sync_spans(conn, perf) == 2
         source = duckdb.connect(str(source_path))
         source.executemany(
-            "INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO spans (job_id, stage, duration_ms, outcome, source_id,"
+            " ended_unix_ms) VALUES (?, ?, ?, ?, ?, ?)",
             [
                 ("2", "compose", 10, "ok", None, 2000),  # boundary ms: still copied
                 ("2", "fetch", 20, "ok", None, 3000),
@@ -705,12 +714,14 @@ def test_sync_spans_bulk_copy_is_fast(tmp_path: Path, home: Path) -> None:
     perf = tmp_path / "perf"
     perf.mkdir()
     source = duckdb.connect(str(perf / "a000000000000001.duckdb"))
+    # External perf span file, spans-only by design (see sync_spans test above).
     source.execute(
         "CREATE TABLE spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT, "
         "outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT)"
     )
     source.execute(
-        "INSERT INTO spans SELECT (i % 500)::VARCHAR, 'compose', 10, 'ok', NULL, "
+        "INSERT INTO spans (job_id, stage, duration_ms, outcome, source_id,"
+        " ended_unix_ms) SELECT (i % 500)::VARCHAR, 'compose', 10, 'ok', NULL, "
         "1700000000000 + i FROM range(20000) AS t(i)"
     )
     source.close()
@@ -1033,6 +1044,8 @@ def test_schema_migration_adds_total_us_to_pre_column_lake() -> None:
 
     conn = duckdb.connect(":memory:")
     try:
+        # Intentional pre-total_us schema: ensure_schema adding the column
+        # in place is the point — do not modernize to seedutil/seed_conn.
         conn.execute(
             "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
             " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"

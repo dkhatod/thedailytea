@@ -8,6 +8,7 @@ nothing here is enforced or skipped by any runner.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -16,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +28,17 @@ PY = Path(sys.executable)
 sys.path.insert(0, str(TOOL_DIR))
 
 from tdt_test_visibility import lake, selector  # noqa: E402
+
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts
+# this directory on sys.path (see test_schemathesis_app.py).
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+insert_result = _seedutil.insert_result
+insert_row = _seedutil.insert_row
+insert_run = _seedutil.insert_run
+seed_conn = _seedutil.seed_conn
 from tdt_test_visibility.coverage_collect import compress_lines, expand_lines  # noqa: E402
 
 WALK = "backend/tests/test_composition_pipeline.py::test_walk_fills_sections"
@@ -111,15 +122,23 @@ def _head(root: Path, mutate: Any) -> str:
 
 
 def _conn() -> Any:
-    conn = duckdb.connect(":memory:")
-    lake.ensure_schema(conn)
-    return conn
+    return seed_conn()
 
 
 def _seed_run(conn: Any, run_id: str, started: datetime) -> None:
-    conn.execute(
-        "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, started, started, "verify", 0, "green", 1, 0, 0, 0, "test-host"],
+    insert_run(
+        conn,
+        run_id=run_id,
+        started_at=started,
+        finished_at=started,
+        stage="verify",
+        exit_code=0,
+        verdict="green",
+        passed=1,
+        failed=0,
+        skipped=0,
+        xfail=0,
+        host="test-host",
     )
 
 
@@ -130,11 +149,21 @@ def _seed_result(
     outcome: str,
     signature: str | None = None,
 ) -> None:
-    conn.execute(
-        "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
-        " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, nodeid, FILES[nodeid], 1, outcome, None, signature, 1, 1, 1, 3, 1, None],
+    insert_result(
+        conn,
+        run_id=run_id,
+        nodeid=nodeid,
+        file=FILES[nodeid],
+        line=1,
+        outcome=outcome,
+        reason_code=None,
+        signature=signature,
+        setup_ms=1,
+        call_ms=1,
+        teardown_ms=1,
+        total_ms=3,
+        attempt=1,
+        skip_reason=None,
     )
 
 
@@ -168,18 +197,24 @@ def _seed_lake(
     if coverage:
         run_id = "cov-nightly"
         _seed_run(conn, run_id, base + timedelta(days=90))
-        conn.execute(
-            "INSERT INTO coverage_runs (run_id, ok, collected_at) VALUES (?, ?, ?)",
-            [run_id, True, collected_at or datetime.now(UTC).replace(tzinfo=None)],
+        insert_row(
+            conn,
+            "coverage_runs",
+            run_id=run_id,
+            ok=True,
+            collected_at=collected_at or datetime.now(UTC).replace(tzinfo=None),
         )
         for nid, per_file in COVERAGE.items():
             for src, lines in per_file.items():
                 assert expand_lines(compress_lines(lines)) == lines
-                conn.execute(
-                    "INSERT INTO test_coverage"
-                    " (run_id, nodeid, source_file, line_ranges, sha)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    [run_id, nid, src, compress_lines(lines), "sha-" + src],
+                insert_row(
+                    conn,
+                    "test_coverage",
+                    run_id=run_id,
+                    nodeid=nid,
+                    source_file=src,
+                    line_ranges=compress_lines(lines),
+                    sha="sha-" + src,
                 )
 
 
@@ -462,11 +497,21 @@ def test_desk_agreement_source_and_test() -> None:
 def _seed_harness_result(conn: Any, run_id: str, day: int, nodeid: str, file: str) -> None:
     started = datetime(2026, 1, 1) + timedelta(days=day)
     _seed_run(conn, run_id, started)
-    conn.execute(
-        "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
-        " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, nodeid, file, 1, "passed", None, None, 1, 1, 1, 3, 1, None],
+    insert_result(
+        conn,
+        run_id=run_id,
+        nodeid=nodeid,
+        file=file,
+        line=1,
+        outcome="passed",
+        reason_code=None,
+        signature=None,
+        setup_ms=1,
+        call_ms=1,
+        teardown_ms=1,
+        total_ms=3,
+        attempt=1,
+        skip_reason=None,
     )
 
 
@@ -506,16 +551,23 @@ _WALK_PY = "backend/app/composition/walk.py"
 
 def _seed_vitest_coverage(conn: Any, run_id: str, collected_at: datetime) -> None:
     """One ok vitest coverage run: file-level nodeid covering walk.py 100-120."""
-    conn.execute(
-        "INSERT INTO coverage_runs (run_id, ok, collected_at, runner)"
-        " VALUES (?, TRUE, ?, 'vitest')",
-        [run_id, collected_at],
+    insert_row(
+        conn,
+        "coverage_runs",
+        run_id=run_id,
+        ok=True,
+        collected_at=collected_at,
+        runner="vitest",
     )
-    conn.execute(
-        "INSERT INTO test_coverage"
-        " (run_id, nodeid, source_file, line_ranges, sha, runner)"
-        " VALUES (?, ?, ?, ?, ?, 'vitest')",
-        [run_id, VITEST_FILE, _WALK_PY, compress_lines(set(range(100, 121))), "sha-vitest"],
+    insert_row(
+        conn,
+        "test_coverage",
+        run_id=run_id,
+        nodeid=VITEST_FILE,
+        source_file=_WALK_PY,
+        line_ranges=compress_lines(set(range(100, 121))),
+        sha="sha-vitest",
+        runner="vitest",
     )
 
 
@@ -567,3 +619,162 @@ def test_pre_runner_lake_without_runner_column_still_uses_coverage(tmp_path: Pat
     assert sel.mode == "coverage"
     assert sel.stats["coverage_run_id"] == "cov-nightly"
     assert any(r.startswith("direct:") for r in sel.selected[WALK])
+
+
+# H: import channel — the proven blind-trial escape. test_walk_progress.py
+# imports app.composition.walk.REASON_OPENING, but its filename desk token
+# is "walk" while walk.py's desk is "composition", so fallback same-desk
+# selection missed it entirely. AST imports, not filename tokens, must catch it.
+WALK_PROGRESS = "backend/tests/test_walk_progress.py::test_walk_progress_reports_opening"
+
+_EXTRA_NODEIDS = [
+    "backend/tests/test_api_extra.py::test_extra_a",
+    "backend/tests/test_api_extra.py::test_extra_b",
+    "backend/tests/test_plugins_extra.py::test_extra_a",
+    "backend/tests/test_plugins_extra.py::test_extra_b",
+    "backend/tests/test_other_extra.py::test_extra_a",
+]
+
+
+def _add_walk_progress_test(root: Path) -> str:
+    """Commit test_walk_progress.py into the base (so new-test cannot mask it)."""
+    target = root / "backend/tests/test_walk_progress.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        "from app.composition.walk import REASON_OPENING\n"
+        "\n"
+        "def test_walk_progress_reports_opening():\n"
+        "    assert REASON_OPENING\n",
+        encoding="utf-8",
+    )
+    return _commit(root, "add walk progress test")
+
+
+def _seed_walk_progress(conn: Any, *, coverage: bool) -> None:
+    _seed_lake(conn, coverage=coverage)
+    _seed_harness_result(
+        conn, "hist-walk-progress", 40, WALK_PROGRESS, "backend/tests/test_walk_progress.py"
+    )
+    # Dilute the universe so the expected selection stays under the 60%
+    # safety valve (5 seeded + walk_progress + 5 extras = 11 nodeids).
+    for i, nid in enumerate(_EXTRA_NODEIDS):
+        _seed_harness_result(conn, f"hist-extra-{i}", 50 + i, nid, nid.split("::")[0])
+
+
+def test_fallback_import_channel_selects_walk_progress_escape(tmp_path: Path) -> None:
+    root, _base = _repo(tmp_path)
+    base = _add_walk_progress_test(root)
+    conn = _conn()
+    _seed_walk_progress(conn, coverage=False)
+    head = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "fallback"
+    got = set(sel.nodeids())
+    assert WALK_PROGRESS in got  # the escape: desk token walk != composition
+    assert "import:app.composition.walk" in sel.selected[WALK_PROGRESS]
+    assert WALK in got and STATE in got  # same-desk fallback still fires
+    assert PLUG not in got and API not in got
+
+
+def test_coverage_import_channel_selects_importer_of_changed_module(
+    tmp_path: Path,
+) -> None:
+    # Same escape shape under usable coverage: walk_progress has no coverage
+    # row (changed lines are not its direct hits, its desk is not a neighbour
+    # desk), but it binds app.composition.walk at import time.
+    root, _base = _repo(tmp_path)
+    base = _add_walk_progress_test(root)
+    conn = _conn()
+    _seed_walk_progress(conn, coverage=True)
+    head = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "coverage"
+    assert WALK_PROGRESS in sel.selected
+    assert "import:app.composition.walk" in sel.selected[WALK_PROGRESS]
+
+
+def _cli_affected_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Fresh visibility home whose lake is seeded cold (fallback mode)."""
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    live = lake.connect()
+    try:
+        _seed_lake(live, coverage=False)
+    finally:
+        live.close()
+    return dict(os.environ)
+
+
+def test_cli_affected_head_flag_threads_to_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    env = _cli_affected_env(tmp_path, monkeypatch)
+    head1 = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    head2 = _head(root, lambda r: _rewrite_lines(r / "backend/app/plugins/blocks.py", 10, 20))
+
+    def run_cli(*extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(PY), str(OBSERVE), "affected", "--base", base, *extra],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=root,
+            timeout=120,
+        )
+
+    at_head1 = run_cli("--head", head1, "--json")
+    assert at_head1.returncode == 0, at_head1.stderr
+    payload = json.loads(at_head1.stdout)
+    assert payload["head"] == head1  # threaded, not the default HEAD (head2)
+    assert payload["changed_files"] == ["backend/app/composition/walk.py"]
+    selected1 = {row["nodeid"] for row in payload["selected"]}
+    assert WALK in selected1 and PLUG not in selected1
+
+    default_head = run_cli("--json")
+    assert default_head.returncode == 0, default_head.stderr
+    assert json.loads(default_head.stdout)["head"] == head2
+
+    missing = run_cli("--head")
+    assert missing.returncode == 2
+    assert missing.stdout == ""
+    assert "usage: observe" in missing.stderr
+
+
+def test_cli_affected_plain_mode_reports_mode_on_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    # Coverage-seeded lake (not the fallback helper above).
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    env = dict(os.environ)
+    live = lake.connect()
+    try:
+        _seed_lake(live)
+    finally:
+        live.close()
+    _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+
+    def run_cli(*extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(PY), str(OBSERVE), "affected", "--base", base, *extra],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=root,
+            timeout=120,
+        )
+
+    plain = run_cli()
+    assert plain.returncode == 0, plain.stderr
+    lines = [ln for ln in plain.stdout.splitlines() if ln.strip()]
+    assert WALK in lines and STATE in lines and PLUG not in lines
+    assert all("::" in ln for ln in lines)  # stdout stays pipeable nodeids only
+    assert "mode=coverage" in plain.stderr
+    assert "stale=false" in plain.stderr
+    assert "coverage_usable=true" in plain.stderr
+    assert "mode=" not in plain.stdout
+
+    as_json = run_cli("--json")
+    assert as_json.returncode == 0, as_json.stderr
+    assert json.loads(as_json.stdout)["mode"] == "coverage"
+    assert "mode=" not in as_json.stderr  # JSON mode unchanged

@@ -28,6 +28,15 @@ sys.path.insert(0, str(TOOL_DIR))
 
 from tdt_test_visibility import cli, lake  # noqa: E402
 
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts
+# this directory on sys.path (see test_schemathesis_app.py).
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+insert_result = _seedutil.insert_result
+insert_run = _seedutil.insert_run
+
 SIG = "sig-failure-1"
 
 
@@ -48,27 +57,51 @@ def _seed_run_rows(
     signature: str | None = SIG,
 ) -> None:
     """One run fully represented across every merged table (named inserts)."""
-    conn.execute(
-        "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code,"
-        " verdict, passed, failed, skipped, xfail, host)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, "2026-01-01T10:00:00", "2026-01-01T10:05:00", "suite",
-         1 if verdict == "red" else 0, verdict, 1, 1, 0, 0, "mac"],
+    insert_run(
+        conn,
+        run_id=run_id,
+        started_at="2026-01-01T10:00:00",
+        finished_at="2026-01-01T10:05:00",
+        stage="suite",
+        exit_code=1 if verdict == "red" else 0,
+        verdict=verdict,
+        passed=1,
+        failed=1,
+        skipped=0,
+        xfail=0,
+        host="mac",
     )
-    conn.execute(
-        "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
-        " reason_code, signature, setup_ms, call_ms, teardown_ms, total_ms,"
-        " attempt, skip_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, "tests/test_a.py::test_fail", "tests/test_a.py", 20, outcome,
-         "assertion" if outcome == "failed" else "ok", signature,
-         1, total_ms - 2, 1, total_ms, 1, None],
+    insert_result(
+        conn,
+        run_id=run_id,
+        nodeid="tests/test_a.py::test_fail",
+        file="tests/test_a.py",
+        line=20,
+        outcome=outcome,
+        reason_code="assertion" if outcome == "failed" else "ok",
+        signature=signature,
+        setup_ms=1,
+        call_ms=total_ms - 2,
+        teardown_ms=1,
+        total_ms=total_ms,
+        attempt=1,
+        skip_reason=None,
     )
-    conn.execute(
-        "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
-        " reason_code, signature, setup_ms, call_ms, teardown_ms, total_ms,"
-        " attempt, skip_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, "tests/test_a.py::test_pass", "tests/test_a.py", 10, "passed",
-         "ok", None, 1, 8, 1, 10, 1, None],
+    insert_result(
+        conn,
+        run_id=run_id,
+        nodeid="tests/test_a.py::test_pass",
+        file="tests/test_a.py",
+        line=10,
+        outcome="passed",
+        reason_code="ok",
+        signature=None,
+        setup_ms=1,
+        call_ms=8,
+        teardown_ms=1,
+        total_ms=10,
+        attempt=1,
+        skip_reason=None,
     )
     if signature:
         # Deliberately stale: refresh must correct seen_count/first/last.
@@ -111,13 +144,23 @@ def _seed_run_rows(
         "INSERT INTO selection_runs (run_id, pr, base_sha, head_sha,"
         " selected_nodeids, reasons, changed_files, mode, created_at)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, "local", "a" * 40, "b" * 40, ["tests/test_a.py::test_fail"],
-         ["changed"], [], "shadow", "2026-01-01T09:00:00"],
+        [
+            run_id,
+            "local",
+            "a" * 40,
+            "b" * 40,
+            ["tests/test_a.py::test_fail"],
+            ["changed"],
+            [],
+            "shadow",
+            "2026-01-01T09:00:00",
+        ],
     )
 
 
-def _build_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                  run_id: str = "srcrun01", **kwargs) -> Path:
+def _build_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_id: str = "srcrun01", **kwargs
+) -> Path:
     """Build a source lake under its own home; return the lake file path."""
     _home(tmp_path, monkeypatch, "source")
     conn = lake.connect()
@@ -243,6 +286,9 @@ def test_merge_schema_skew_source_missing_columns_and_tables(
     source.parent.mkdir(parents=True, exist_ok=True)
     raw = duckdb.connect(str(source))
     try:
+        # Intentional pre-migration schema (no skip_reason/name_fingerprint/
+        # total_us, no spans/coverage tables): the skew is the point of this
+        # test — do not modernize these hand DDLs to seedutil/ensure_schema.
         raw.execute(
             "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
             " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER,"

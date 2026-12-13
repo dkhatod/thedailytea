@@ -1,6 +1,6 @@
 """Seeded-lake falsifiers for the canned visibility reports.
 
-Seeds a throwaway DuckDB lake with the frozen lake DDL (13 runs) reproducing
+Seeds a throwaway DuckDB lake via the shared ``seedutil`` path (13 runs) reproducing
 a slow test, a regression, a flake, a 3x signature, corpus-reason skips, an
 env-flag-correlated failure, knob-only failures, order dependence, cache
 spans and an untrustworthy run — then asserts every report's markdown names
@@ -10,10 +10,12 @@ the missing-lake graceful path.
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 import types
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -26,27 +28,20 @@ sys.path.insert(0, str(TOOL_DIR))
 import tdt_test_visibility as _pkg  # noqa: E402
 from tdt_test_visibility import reports  # noqa: E402
 
-LAKE_KEY = f"{_pkg.__name__}.lake"
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts
+# this directory on sys.path (see test_schemathesis_app.py). The schema
+# comes from lake.ensure_schema — never a hand-copied DDL here.
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+ensure_schema = _seedutil.ensure_schema
+insert_result = _seedutil.insert_result
+insert_row = _seedutil.insert_row
+insert_run = _seedutil.insert_run
+seed_conn = _seedutil.seed_conn
 
-DDL = [
-    "CREATE TABLE runs(run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
-    " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
-    " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
-    "CREATE TABLE test_results(run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
-    " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, total_us BIGINT,"
-    " attempt INTEGER, skip_reason VARCHAR)",
-    "CREATE TABLE signatures(signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
-    " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
-    "CREATE TABLE env_snapshots(run_id VARCHAR PRIMARY KEY, python_version VARCHAR,"
-    " pillow_version VARCHAR, platform VARCHAR, corpus_present BOOLEAN,"
-    " model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
-    "CREATE TABLE git_snapshots(run_id VARCHAR PRIMARY KEY, sha VARCHAR,"
-    " branch VARCHAR, dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
-    "CREATE TABLE spans(job_id VARCHAR, stage VARCHAR, duration_ms DOUBLE,"
-    " outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT)",
-    "CREATE TABLE friction_filed(signature VARCHAR PRIMARY KEY, filed_at TIMESTAMP, note VARCHAR)",
-]
+LAKE_KEY = f"{_pkg.__name__}.lake"
 
 MODAL_KNOBS = '{"corpus": true, "workers": 4}'
 FLAKE_SIG = "sig-flake-001"
@@ -77,9 +72,8 @@ RUN_IDS = [f"r{i:02d}" for i in range(1, 14)]
 
 
 def _seed(conn: duckdb.DuckDBPyConnection) -> None:
-    for stmt in DDL:
-        conn.execute(stmt)
-    results: list[tuple] = []
+    ensure_schema(conn)
+    results: list[dict[str, Any]] = []
 
     def add(
         run_id: str,
@@ -90,20 +84,20 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
         signature: str | None = None,
     ) -> None:
         results.append(
-            (
-                run_id,
-                nodeid,
-                nodeid.split("::")[0],
-                1,
-                outcome,
-                reason,
-                signature,
-                total_ms * 0.1,
-                total_ms * 0.8,
-                total_ms * 0.1,
-                total_ms,
-                1,
-            )
+            {
+                "run_id": run_id,
+                "nodeid": nodeid,
+                "file": nodeid.split("::")[0],
+                "line": 1,
+                "outcome": outcome,
+                "reason_code": reason,
+                "signature": signature,
+                "setup_ms": total_ms * 0.1,
+                "call_ms": total_ms * 0.8,
+                "teardown_ms": total_ms * 0.1,
+                "total_ms": total_ms,
+                "attempt": 1,
+            }
         )
 
     def every(nodeid: str, total: float, **overrides: object) -> None:
@@ -169,97 +163,102 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
     )
 
     for row in results:
-        conn.execute(
-            "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
-            " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            row,
-        )
+        insert_result(conn, **row)
 
     counts: dict[str, dict[str, int]] = {
         rid: {"passed": 0, "failed": 0, "skipped": 0} for rid in RUN_IDS
     }
     for row in results:
-        counts[row[0]][row[4]] = counts[row[0]].get(row[4], 0) + 1
+        run_counts = counts[row["run_id"]]
+        run_counts[row["outcome"]] = run_counts.get(row["outcome"], 0) + 1
 
     for rid in RUN_IDS:
         day, stage, host, corpus, knobs = RUNS[rid]
         c = counts[rid]
         started = f"2026-01-{day:02d}T09:00:00"
-        if rid == "r13":  # untrustworthy: no finish, exit 0 despite failures
-            conn.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    rid,
-                    started,
-                    None,
-                    stage,
-                    0,
-                    "untrustworthy",
-                    c["passed"],
-                    c["failed"],
-                    c["skipped"],
-                    1,
-                    host,
-                ),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    rid,
-                    started,
-                    f"2026-01-{day:02d}T09:05:00",
-                    stage,
-                    1 if c["failed"] else 0,
-                    "trustworthy",
-                    c["passed"],
-                    c["failed"],
-                    c["skipped"],
-                    1,
-                    host,
-                ),
-            )
-        conn.execute(
-            "INSERT INTO env_snapshots VALUES (?,?,?,?,?,?,?,?)",
-            (rid, "3.13.0", "10.0", "macos", corpus, True, knobs, "{}"),
+        untrustworthy = rid == "r13"  # no finish, exit 0 despite failures
+        insert_run(
+            conn,
+            run_id=rid,
+            started_at=started,
+            finished_at=None if untrustworthy else f"2026-01-{day:02d}T09:05:00",
+            stage=stage,
+            exit_code=0 if untrustworthy else (1 if c["failed"] else 0),
+            verdict="untrustworthy" if untrustworthy else "trustworthy",
+            passed=c["passed"],
+            failed=c["failed"],
+            skipped=c["skipped"],
+            xfail=1,
+            host=host,
+        )
+        insert_row(
+            conn,
+            "env_snapshots",
+            run_id=rid,
+            python_version="3.13.0",
+            pillow_version="10.0",
+            platform="macos",
+            corpus_present=corpus,
+            model_files_present=True,
+            knobs=knobs,
+            extra="{}",
         )
         sha = "abc1234deadbeef" if rid == "r02" else f"commit{day:05d}"
         subject = "seed the flake" if rid == "r02" else f"change {day}"
-        conn.execute(
-            "INSERT INTO git_snapshots VALUES (?,?,?,?,?,?)",
-            (rid, sha, "main", False, subject, f"2026-01-{day:02d}T08:00:00"),
+        insert_row(
+            conn,
+            "git_snapshots",
+            run_id=rid,
+            sha=sha,
+            branch="main",
+            dirty=False,
+            subject=subject,
+            committed_at=f"2026-01-{day:02d}T08:00:00",
         )
 
-    conn.executemany(
-        "INSERT INTO signatures VALUES (?,?,?,?,?,?)",
-        [
-            (FLAKE_SIG, "flake assertion", "assert False", "r02", "r11", 3),
-            (CORPUS_SIG, "corpus missing", "corpus absent", "r02", "r05", 2),
-            (CORPUS_SIG_2, "corpus missing", "corpus absent too", "r02", "r05", 2),
-            (KNOB_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
-            (ORDER_SIG, "polluted state", "polluted", "r03", "r03", 1),
-            (COFAIL_SIG, "co failure", "cofail", "r03", "r03", 1),
-            (ACTIVE_SIG, "still broken", "broken", "r13", "r13", 1),
-        ],
-    )
-    conn.executemany(
-        "INSERT INTO spans VALUES (?,?,?,?,?,?)",
-        [
-            ("job1", "collect", 120.0, "ok", "src1", 1000),
-            ("job1", "collect", 130.0, "ok", "src1", 2000),
-            ("job1", "cache", 30.0, "hit", "src1", 3000),
-            ("job1", "cache", 40.0, "hit", "src1", 4000),
-            ("job1", "cache", 900.0, "miss", "src1", 5000),
-            ("job1", "pytest", 5000.0, "passed", "src1", 6000),
-        ],
-    )
+    for signature, normalized, sample, first_run, last_run, seen_count in (
+        (FLAKE_SIG, "flake assertion", "assert False", "r02", "r11", 3),
+        (CORPUS_SIG, "corpus missing", "corpus absent", "r02", "r05", 2),
+        (CORPUS_SIG_2, "corpus missing", "corpus absent too", "r02", "r05", 2),
+        (KNOB_SIG, "workers sensitive", "worker boom", "r11", "r11", 1),
+        (ORDER_SIG, "polluted state", "polluted", "r03", "r03", 1),
+        (COFAIL_SIG, "co failure", "cofail", "r03", "r03", 1),
+        (ACTIVE_SIG, "still broken", "broken", "r13", "r13", 1),
+    ):
+        insert_row(
+            conn,
+            "signatures",
+            signature=signature,
+            normalized=normalized,
+            sample=sample,
+            first_run=first_run,
+            last_run=last_run,
+            seen_count=seen_count,
+        )
+    for job_id, stage, duration_ms, outcome, source_id, ended_unix_ms in (
+        ("job1", "collect", 120.0, "ok", "src1", 1000),
+        ("job1", "collect", 130.0, "ok", "src1", 2000),
+        ("job1", "cache", 30.0, "hit", "src1", 3000),
+        ("job1", "cache", 40.0, "hit", "src1", 4000),
+        ("job1", "cache", 900.0, "miss", "src1", 5000),
+        ("job1", "pytest", 5000.0, "passed", "src1", 6000),
+    ):
+        insert_row(
+            conn,
+            "spans",
+            job_id=job_id,
+            stage=stage,
+            duration_ms=duration_ms,
+            outcome=outcome,
+            source_id=source_id,
+            ended_unix_ms=ended_unix_ms,
+        )
 
 
 @pytest.fixture()
 def lake_db(tmp_path: Path) -> Iterator[Path]:
     path = tmp_path / "lake.duckdb"
-    conn = duckdb.connect(str(path))
+    conn = seed_conn(path)
     try:
         _seed(conn)
     finally:
@@ -297,27 +296,37 @@ def test_slow_report(conn: duckdb.DuckDBPyConnection) -> None:
 def test_slow_report_orders_sub_ms_tests_by_total_us() -> None:
     # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates
     # them, so the slow report must rank the 900 µs test first at 0.9 ms.
-    conn = duckdb.connect(":memory:")
+    conn = seed_conn()
     try:
-        conn.execute(DDL[0])
-        conn.execute(
-            "CREATE TABLE test_results(run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
-            " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-            " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE,"
-            " total_us BIGINT, attempt INTEGER, skip_reason VARCHAR)"
-        )
-        conn.execute(
-            "INSERT INTO runs VALUES ('r1', '2026-01-01T09:00:00', NULL, 'suite', 0,"
-            " 'green', 2, 0, 0, 0, 'mac')"
+        insert_run(
+            conn,
+            run_id="r1",
+            started_at="2026-01-01T09:00:00",
+            finished_at=None,
+            stage="suite",
+            exit_code=0,
+            verdict="green",
+            passed=2,
+            failed=0,
+            skipped=0,
+            xfail=0,
+            host="mac",
         )
         for nodeid, total_us in (
             ("test_fast.py::test_400us", 400),
             ("test_fast.py::test_900us", 900),
         ):
-            conn.execute(
-                "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
-                " total_ms, total_us, attempt) VALUES ('r1', ?, ?, 1, 'passed', 'ok', 0, ?, 1)",
-                [nodeid, "test_fast.py", total_us],
+            insert_result(
+                conn,
+                run_id="r1",
+                nodeid=nodeid,
+                file="test_fast.py",
+                line=1,
+                outcome="passed",
+                reason_code="ok",
+                total_ms=0,
+                total_us=total_us,
+                attempt=1,
             )
         md = reports.run_report("slow", conn=conn)
     finally:
@@ -454,7 +463,7 @@ def test_run_report_via_real_lake_module(monkeypatch: pytest.MonkeyPatch, tmp_pa
     monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "home" / "runs"))
     db_path = Path(lake_mod.lake_path())
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    seeded = duckdb.connect(str(db_path))
+    seeded = seed_conn(db_path)
     try:
         _seed(seeded)
     finally:
@@ -576,10 +585,8 @@ def _seed_small_lake(
     runs: list[tuple[str, int]],
     rows: list[tuple[str, str, str, str, float]],
 ) -> None:
-    conn = duckdb.connect(str(path))
+    conn = seed_conn(path)
     try:
-        for stmt in DDL:
-            conn.execute(stmt)
         counts: dict[str, dict[str, int]] = {
             rid: {"passed": 0, "failed": 0, "skipped": 0} for rid, _ in runs
         }
@@ -587,42 +594,35 @@ def _seed_small_lake(
             counts[run_id][outcome] = counts[run_id].get(outcome, 0) + 1
         for run_id, day in runs:
             c = counts[run_id]
-            conn.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    run_id,
-                    f"2026-02-{day:02d}T09:00:00",
-                    f"2026-02-{day:02d}T09:05:00",
-                    "suite",
-                    1 if c["failed"] else 0,
-                    "trustworthy",
-                    c["passed"],
-                    c["failed"],
-                    c["skipped"],
-                    0,
-                    "mac",
-                ),
+            insert_run(
+                conn,
+                run_id=run_id,
+                started_at=f"2026-02-{day:02d}T09:00:00",
+                finished_at=f"2026-02-{day:02d}T09:05:00",
+                stage="suite",
+                exit_code=1 if c["failed"] else 0,
+                verdict="trustworthy",
+                passed=c["passed"],
+                failed=c["failed"],
+                skipped=c["skipped"],
+                xfail=0,
+                host="mac",
             )
         for run_id, file, nodeid, outcome, total in rows:
             reason = "ok" if outcome == "passed" else "assertion" if outcome == "failed" else "skip"
-            conn.execute(
-                "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
-            " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    run_id,
-                    nodeid,
-                    file,
-                    1,
-                    outcome,
-                    reason,
-                    None,
-                    total * 0.1,
-                    total * 0.8,
-                    total * 0.1,
-                    total,
-                    1,
-                ),
+            insert_result(
+                conn,
+                run_id=run_id,
+                nodeid=nodeid,
+                file=file,
+                line=1,
+                outcome=outcome,
+                reason_code=reason,
+                setup_ms=total * 0.1,
+                call_ms=total * 0.8,
+                teardown_ms=total * 0.1,
+                total_ms=total,
+                attempt=1,
             )
     finally:
         conn.close()
@@ -865,3 +865,90 @@ def test_desk_debt_excludes_tiny_probe_run(tmp_path: Path) -> None:
     assert "| probe |" not in md  # the probe's failure is not window debt
     alpha = _cells(next(ln for ln in md.splitlines() if ln.startswith("| alpha |")))
     assert alpha[1] == "0" and alpha[5] == "600"  # 6 normal runs x 100, probe excluded
+
+
+def _pre_total_us_lake(path: Path) -> Path:
+    """A lake written before the additive total_us/skip_reason/name_fingerprint
+    columns existed. The hand DDL is intentional and must stay literal: the
+    fixture's whole point is the old shape, so lake.ensure_schema (which
+    would erase the defect) is never run on it — the one sanctioned
+    exception to the seedutil rule (see seedutil's docstring)."""
+    conn = duckdb.connect(str(path))
+    try:
+        conn.execute(
+            "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
+            " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
+            " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)"
+        )
+        conn.execute(
+            "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
+            " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
+            " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
+            " attempt INTEGER, PRIMARY KEY (run_id, nodeid))"
+        )
+        conn.execute(
+            "INSERT INTO runs VALUES ('r1', '2026-01-01T09:00:00',"
+            " '2026-01-01T09:05:00', 'suite', 0, 'trustworthy', 2, 0, 0, 0, 'mac')"
+        )
+        conn.executemany(
+            "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+            " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
+            " VALUES ('r1', ?, ?, 1, 'passed', 'ok', NULL, 1, 8, 1, ?, 1)",
+            [
+                ("test_old.py::test_ancient_slow", "test_old.py", 9000),
+                ("test_old.py::test_ancient_fast", "test_old.py", 10),
+            ],
+        )
+    finally:
+        conn.close()
+    return path
+
+
+def test_slow_report_migrates_pre_total_us_lake_on_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Migration-on-read: a pre-µs lake renders real rows (not the misleading
+    'no lake data yet') and gains the additive columns in place."""
+    path = _pre_total_us_lake(tmp_path / "old.duckdb")
+    monkeypatch.setattr(reports, "lake_path", lambda: str(path))
+    md = reports.run_report("slow")
+    assert "test_old.py::test_ancient_slow" in md
+    assert "no lake data yet" not in md
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}
+    finally:
+        conn.close()
+    assert {"total_us", "skip_reason", "name_fingerprint"} <= columns
+
+
+def test_slow_report_falls_back_when_writable_upgrade_is_locked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Lock fallback semantics: when the writable upgrade cannot open (a
+    concurrent ingest holds the lake), the report degrades exactly as
+    before migration-on-read existed — the read-only connection is kept,
+    the duration query fails, and run_report renders the graceful
+    no-lake markdown naming the binder error. The lake is left untouched."""
+    path = _pre_total_us_lake(tmp_path / "old-locked.duckdb")
+    fake = types.ModuleType(LAKE_KEY)
+    fake.lake_path = lambda: str(path)  # type: ignore[attr-defined]
+
+    def connect(read_only: bool = False) -> Any:
+        if not read_only:
+            raise RuntimeError("fake ingest holds the lake write lock")
+        return duckdb.connect(str(path), read_only=True)
+
+    fake.connect = connect  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, LAKE_KEY, fake)
+    monkeypatch.setattr(_pkg, "lake", fake, raising=False)
+    md = reports.run_report("slow")
+    assert "test_old.py::test_ancient_slow" not in md
+    assert "no lake data yet" in md
+    assert "Binder" in md and "total_us" in md
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}
+    finally:
+        conn.close()
+    assert "total_us" not in columns  # failed upgrade left the lake untouched

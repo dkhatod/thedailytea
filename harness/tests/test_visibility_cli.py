@@ -7,6 +7,7 @@ the lake by default (no explicit `observe ingest` needed).
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -21,6 +22,14 @@ OBSERVE = TOOL_DIR / "observe"
 PY = Path(sys.executable)
 
 sys.path.insert(0, str(TOOL_DIR))
+
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts
+# this directory on sys.path (see test_schemathesis_app.py).
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+insert_run = _seedutil.insert_run
 
 SUITE = {
     "test_sample.py": """
@@ -145,9 +154,7 @@ def test_agent_routes_dispatch_generically_from_registry(tmp_path: Path) -> None
     assert "quarantine" in done.stdout.lower()
 
 
-def _seed_strict_lake(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, flaky: bool
-) -> None:
+def _seed_strict_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, flaky: bool) -> None:
     """Seed 3 complete runs in a tmp lake via ``lake.connect`` (mirrors the
     ``_seed_small_lake`` inserts in test_visibility_reports.py).
 
@@ -162,9 +169,7 @@ def _seed_strict_lake(
     candidate = "test_strict.py::test_candidate"
     sequences: dict[str, list[str]] = {
         candidate: ["passed", "failed", "passed"] if flaky else ["passed"] * 3,
-        **{
-            f"test_strict.py::test_stable_{i}": ["passed"] * 3 for i in range(9)
-        },
+        **{f"test_strict.py::test_stable_{i}": ["passed"] * 3 for i in range(9)},
     }
     conn = connect()
     try:
@@ -172,21 +177,19 @@ def _seed_strict_lake(
             run_id = f"s{day:02d}"
             outcomes = [seq[day - 1] for seq in sequences.values()]
             failed = outcomes.count("failed")
-            conn.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    run_id,
-                    f"2026-02-{day:02d}T09:00:00",
-                    f"2026-02-{day:02d}T09:05:00",
-                    "suite",
-                    1 if failed else 0,
-                    "trustworthy",
-                    len(outcomes) - failed,
-                    failed,
-                    0,
-                    0,
-                    "mac",
-                ),
+            insert_run(
+                conn,
+                run_id=run_id,
+                started_at=f"2026-02-{day:02d}T09:00:00",
+                finished_at=f"2026-02-{day:02d}T09:05:00",
+                stage="suite",
+                exit_code=1 if failed else 0,
+                verdict="trustworthy",
+                passed=len(outcomes) - failed,
+                failed=failed,
+                skipped=0,
+                xfail=0,
+                host="mac",
             )
             for nodeid, seq in sequences.items():
                 outcome = seq[day - 1]
@@ -326,21 +329,19 @@ def _seed_drift_only_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         for day in range(1, 7):
             run_id = f"s{day:02d}"
             total_ms = 100 if day <= 3 else 300
-            conn.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    run_id,
-                    f"2026-02-{day:02d}T09:00:00",
-                    f"2026-02-{day:02d}T09:05:00",
-                    "suite",
-                    0,
-                    "trustworthy",
-                    len(nodeids),
-                    0,
-                    0,
-                    0,
-                    "mac",
-                ),
+            insert_run(
+                conn,
+                run_id=run_id,
+                started_at=f"2026-02-{day:02d}T09:00:00",
+                finished_at=f"2026-02-{day:02d}T09:05:00",
+                stage="suite",
+                exit_code=0,
+                verdict="trustworthy",
+                passed=len(nodeids),
+                failed=0,
+                skipped=0,
+                xfail=0,
+                host="mac",
             )
             for nodeid in nodeids:
                 conn.execute(

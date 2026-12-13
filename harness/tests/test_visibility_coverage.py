@@ -545,6 +545,8 @@ def test_ensure_schema_migrates_old_lake_in_place(tmp_path: Path, home: Path) ->
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = duckdb.connect(str(path))
     try:
+        # Intentional ancient schema (a runs table predating every later
+        # column): in-place migration preserving the old row is the point.
         raw.execute(
             "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP)"
         )

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import duckdb
 import pytest
 
+HERE = Path(__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[2]
 TOOL_DIR = ROOT / "harness" / "bin"
 sys.path.insert(0, str(TOOL_DIR))
@@ -18,24 +19,17 @@ from tdt_test_visibility import (  # noqa: E402
     agentloop_sections,
 )
 
-DDL = [
-    "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
-    " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
-    " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
-    "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
-    " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, total_us BIGINT,"
-    " attempt INTEGER)",
-    "CREATE TABLE signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
-    " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
-    "CREATE TABLE env_snapshots (run_id VARCHAR PRIMARY KEY, python_version VARCHAR,"
-    " pillow_version VARCHAR, platform VARCHAR, corpus_present BOOLEAN,"
-    " model_files_present BOOLEAN, knobs VARCHAR, extra VARCHAR)",
-    "CREATE TABLE git_snapshots (run_id VARCHAR PRIMARY KEY, sha VARCHAR, branch VARCHAR,"
-    " dirty BOOLEAN, subject VARCHAR, committed_at TIMESTAMP)",
-    "CREATE TABLE spans (run_id VARCHAR)",
-    "CREATE TABLE friction_filed (signature VARCHAR PRIMARY KEY, filed_at VARCHAR, note VARCHAR)",
-]
+# Shared lake seeding, loaded by path: pytest's importlib mode never puts
+# this directory on sys.path (see test_schemathesis_app.py). The schema
+# comes from lake.ensure_schema — never a hand-copied DDL here.
+_seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
+assert _seed_spec is not None and _seed_spec.loader is not None
+_seedutil = importlib.util.module_from_spec(_seed_spec)
+_seed_spec.loader.exec_module(_seedutil)
+insert_result = _seedutil.insert_result
+insert_row = _seedutil.insert_row
+insert_run = _seedutil.insert_run
+seed_conn = _seedutil.seed_conn
 
 A = "backend/tests/test_a.py"
 FLAKY = f"{A}::test_flaky"
@@ -46,18 +40,26 @@ GONE = f"{A}::test_gone"
 
 @pytest.fixture()
 def conn():
-    c = duckdb.connect(":memory:")
-    for stmt in DDL:
-        c.execute(stmt)
+    c = seed_conn()
     runs = [
         ("r1", "2026-01-01T00:00:00", "ci-backend", "red", 9, 1),
         ("r2", "2026-01-02T00:00:00", "ci-backend", "red", 8, 2),
         ("r3", "2026-01-03T00:00:00", "ci-backend", "green", 10, 1),
     ]
     for run_id, started, stage, verdict, passed, failed in runs:
-        c.execute(
-            "INSERT INTO runs VALUES (?, ?, ?, ?, 0, ?, ?, ?, 0, 0, 'ci')",
-            [run_id, started, started, stage, verdict, passed, failed],
+        insert_run(
+            c,
+            run_id=run_id,
+            started_at=started,
+            finished_at=started,
+            stage=stage,
+            exit_code=0,
+            verdict=verdict,
+            passed=passed,
+            failed=failed,
+            skipped=0,
+            xfail=0,
+            host="ci",
         )
     results = [
         # run, nodeid, outcome, signature, total_ms
@@ -75,32 +77,66 @@ def conn():
         ("r3", GONE, "passed", None, 60),
     ]
     for run_id, nodeid, outcome, sig, total in results:
-        c.execute(
-            "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
-            " reason_code, signature, setup_ms, call_ms, teardown_ms, total_ms,"
-            " attempt) VALUES (?, ?, ?, 1, ?, 'x', ?, 1, ?, 1, ?, 1)",
-            [run_id, nodeid, A, outcome, sig, total - 2, total],
+        insert_result(
+            c,
+            run_id=run_id,
+            nodeid=nodeid,
+            file=A,
+            line=1,
+            outcome=outcome,
+            reason_code="x",
+            signature=sig,
+            setup_ms=1,
+            call_ms=total - 2,
+            teardown_ms=1,
+            total_ms=total,
+            attempt=1,
         )
-    c.execute(
-        "INSERT INTO signatures VALUES ('sig-new', 'assert in test_a.py',"
-        " 'AssertionError backend/tests/test_a.py:42 boom', 'r1', 'r3', 5)"
-    )
-    c.execute(
-        "INSERT INTO signatures VALUES ('sig-flaky', 'flaky in test_a.py',"
-        " 'Timeout backend/tests/test_a.py flaky-token', 'r1', 'r3', 2)"
-    )
-    c.execute(
-        "INSERT INTO signatures VALUES ('sig-other', 'other',"
-        " 'Error harness/tests/test_b.py unrelated-token', 'r1', 'r1', 1)"
-    )
-    c.execute(
-        "INSERT INTO env_snapshots VALUES ('r2', '3.13', '11.0', 'linux', true,"
-        " true, '{\"x\": 1}', NULL)"
-    )
-    c.execute(
-        "INSERT INTO env_snapshots VALUES ('r3', '3.13', '12.0', 'linux', false,"
-        " true, '{\"x\": 2}', NULL)"
-    )
+    for signature, normalized, sample, first_run, last_run, seen_count in (
+        (
+            "sig-new",
+            "assert in test_a.py",
+            "AssertionError backend/tests/test_a.py:42 boom",
+            "r1",
+            "r3",
+            5,
+        ),
+        (
+            "sig-flaky",
+            "flaky in test_a.py",
+            "Timeout backend/tests/test_a.py flaky-token",
+            "r1",
+            "r3",
+            2,
+        ),
+        ("sig-other", "other", "Error harness/tests/test_b.py unrelated-token", "r1", "r1", 1),
+    ):
+        insert_row(
+            c,
+            "signatures",
+            signature=signature,
+            normalized=normalized,
+            sample=sample,
+            first_run=first_run,
+            last_run=last_run,
+            seen_count=seen_count,
+        )
+    for run_id, corpus_present, knobs in (
+        ("r2", True, '{"x": 1}'),
+        ("r3", False, '{"x": 2}'),
+    ):
+        insert_row(
+            c,
+            "env_snapshots",
+            run_id=run_id,
+            python_version="3.13",
+            pillow_version="11.0" if run_id == "r2" else "12.0",
+            platform="linux",
+            corpus_present=corpus_present,
+            model_files_present=True,
+            knobs=knobs,
+            extra=None,
+        )
     yield c
     c.close()
 
@@ -442,13 +478,21 @@ def test_pr_comment_body_omits_empty_seams_section(conn):
 
 def _stage_conn(run_rows):
     """In-memory lake with (run_id, started, stage, passed, failed, skipped) runs."""
-    c = duckdb.connect(":memory:")
-    for stmt in DDL:
-        c.execute(stmt)
+    c = seed_conn()
     for run_id, started, stage, passed, failed, skipped in run_rows:
-        c.execute(
-            "INSERT INTO runs VALUES (?, ?, ?, ?, 0, 'green', ?, ?, ?, 0, 'ci')",
-            [run_id, started, started, stage, passed, failed, skipped],
+        insert_run(
+            c,
+            run_id=run_id,
+            started_at=started,
+            finished_at=started,
+            stage=stage,
+            exit_code=0,
+            verdict="green",
+            passed=passed,
+            failed=failed,
+            skipped=skipped,
+            xfail=0,
+            host="ci",
         )
     return c
 

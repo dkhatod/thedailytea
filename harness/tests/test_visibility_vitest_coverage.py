@@ -443,6 +443,8 @@ def test_pre_runner_schema_migrates_in_place(tmp_path: Path, home: Path) -> None
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = duckdb.connect(str(path))
     try:
+        # Intentional pre-runner schema: the in-place migration below is
+        # the point — do not modernize to seedutil/ensure_schema.
         raw.execute(
             "CREATE TABLE test_coverage (run_id VARCHAR, nodeid VARCHAR,"
             " source_file VARCHAR, line_ranges INTEGER[], sha VARCHAR,"

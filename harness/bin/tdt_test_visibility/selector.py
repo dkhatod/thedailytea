@@ -225,6 +225,65 @@ def _discover_test_nodeids(root: Path, rel_file: str) -> list[str]:
     return nodeids
 
 
+def _module_of(path: str) -> str:
+    """Dotted import name for a python file, sys.path roots stripped.
+
+    ``backend/`` and ``harness/bin/`` are the roots tests import from
+    (``app.composition.walk``, ``tdt_test_visibility.selector``);
+    ``__init__.py`` maps to its package. Non-python files have no module.
+    """
+    if not path.endswith(".py"):
+        return ""
+    parts = path[: -len(".py")].split("/")
+    if parts[-1] == "__init__":
+        parts.pop()
+    if parts[:1] == ["backend"] or parts[:1] == ["harness"]:
+        parts = parts[1:]
+        if parts[:1] == ["bin"]:
+            parts = parts[1:]
+    return ".".join(part for part in parts if part)
+
+
+def _imports_of(root: Path, rel_file: str) -> set[str]:
+    """Every absolute module a python test file imports (AST, any nesting).
+
+    ``from package import submodule`` contributes both names. Relative
+    imports are skipped: they cannot be resolved without the package.
+    """
+    try:
+        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, SyntaxError, ValueError):
+        return set()
+    mods: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            mods.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            mods.add(node.module)
+            mods.update(f"{node.module}.{alias.name}" for alias in node.names if alias.name != "*")
+    return mods
+
+
+def _import_hits(imports: set[str], changed_modules: list[str]) -> list[str]:
+    """Changed modules an import set binds, by dotted-prefix match.
+
+    Exact, or a submodule prefix either way (changed package via a
+    submodule; parent package re-exporting the changed submodule).
+    One-component prefixes (``app``) are too broad to count.
+    """
+    hits: list[str] = []
+    for module in changed_modules:
+        for imp in imports:
+            if (
+                imp == module
+                or (imp.startswith(module + ".") and module.count(".") >= 1)
+                or (module.startswith(imp + ".") and imp.count(".") >= 1)
+            ):
+                hits.append(module)
+                break
+    return hits
+
+
 def _seam_checks_table(root: Path) -> dict[str, Any]:
     """The ``[seam_checks]`` table via the harness config loader, tomllib fallback."""
     bin_dir = Path(__file__).resolve().parents[1]
@@ -429,6 +488,36 @@ def select_tests(
             hit = test_desks(nid) & changed_desks
             if hit:
                 sel.add(nid, f"fallback:same-desk:{sorted(hit)[0]}")
+
+    # Import channel (both modes, parsed once per call): an importer binds
+    # a changed module at import time, which the filename-desk heuristic
+    # (test_walk_progress: "walk" != "composition", the proven escape) and
+    # line coverage (changed lines never executed by the importer) miss.
+    # Candidates: universe python test files + backend/tests on disk
+    # (nodeids discovered for files the lake has not seen). Other test
+    # kinds keep their existing channels.
+    changed_modules = sorted(module for module in (_module_of(f) for f in code_files) if module)
+    if changed_modules:
+        universe_by_file: dict[str, list[str]] = {}
+        for nid in universe:
+            universe_by_file.setdefault(file_of.get(nid) or nid.split("::")[0], []).append(nid)
+        candidates = {rel for rel in universe_by_file if rel.endswith(".py") and _is_test_file(rel)}
+        tests_root = root_path / "backend" / "tests"
+        if tests_root.is_dir():
+            candidates.update(
+                p.relative_to(root_path).as_posix()
+                for p in tests_root.rglob("*.py")
+                if _is_test_file(p.name)
+            )
+        for rel in sorted(candidates):
+            hits = _import_hits(_imports_of(root_path, rel), changed_modules)
+            if not hits:
+                continue
+            nodeids = universe_by_file.get(rel) or _discover_test_nodeids(root_path, rel)
+            for nid in nodeids:
+                for module in hits:
+                    sel.add(nid, f"import:{module}")
+                universe.add(nid)
 
     # Uncovered changed ranges, reported explicitly (never silently dropped).
     for src in code_files:

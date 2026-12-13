@@ -256,8 +256,8 @@ def _ingest_command(args: list[str]) -> int:
         if arg == "--from" and source is None and i + 1 < len(args):
             source = Path(args[i + 1])
             i += 2
-        elif arg.startswith("--from=") and source is None and arg[len("--from="):]:
-            source = Path(arg[len("--from="):])
+        elif arg.startswith("--from=") and source is None and arg[len("--from=") :]:
+            source = Path(arg[len("--from=") :])
             i += 1
         else:
             print(USAGE, file=sys.stderr)
@@ -279,19 +279,33 @@ def _ingest_command(args: list[str]) -> int:
     try:
         if source.is_file():
             merged = merge_lake_file(source)
-            print(_merged_line(source, merged["runs"], merged["test_results"],
-                               sum(merged["conflicts"].values())))
+            print(
+                _merged_line(
+                    source,
+                    merged["runs"],
+                    merged["test_results"],
+                    sum(merged["conflicts"].values()),
+                )
+            )
             return 0
         if source.is_dir():
             lake_file = source / "visibility.duckdb"
             if lake_file.is_file():
                 merged = merge_lake_file(lake_file)
-                print(_merged_line(lake_file, merged["runs"], merged["test_results"],
-                                   sum(merged["conflicts"].values())))
+                print(
+                    _merged_line(
+                        lake_file,
+                        merged["runs"],
+                        merged["test_results"],
+                        sum(merged["conflicts"].values()),
+                    )
+                )
                 return 0
-            run_dirs = sorted(
-                path.parent for path in (source / "runs").glob("*/events.jsonl")
-            ) if (source / "runs").is_dir() else []
+            run_dirs = (
+                sorted(path.parent for path in (source / "runs").glob("*/events.jsonl"))
+                if (source / "runs").is_dir()
+                else []
+            )
             if not run_dirs:
                 print(f"observer error: no lake file or runs under {source}", file=sys.stderr)
                 return 2
@@ -302,8 +316,7 @@ def _ingest_command(args: list[str]) -> int:
                 shutil.copytree(run_dir, dest_root / run_dir.name, dirs_exist_ok=True)
             ingest_all_pending()
             after_runs, after_results = _lake_counts()
-            print(_merged_line(source, after_runs - before_runs,
-                               after_results - before_results, 0))
+            print(_merged_line(source, after_runs - before_runs, after_results - before_results, 0))
             return 0
     except Exception as exc:  # observer must stay fail-soft and honest
         print(f"observer error: ingest failed: {exc}", file=sys.stderr)
@@ -318,6 +331,7 @@ def _affected_command(args: list[str]) -> int:
     from .selector import record_selection, select_tests
 
     base: str | None = None
+    head: str | None = None
     pr = "local"
     as_json = False
     record = False
@@ -330,12 +344,17 @@ def _affected_command(args: list[str]) -> int:
         elif arg == "--record":
             record = True
             i += 1
-        elif arg in ("--base", "--pr") and i + 1 < len(args):
+        elif arg in ("--base", "--pr", "--head") and i + 1 < len(args):
             if arg == "--base":
                 base = args[i + 1]
+            elif arg == "--head":
+                head = args[i + 1]
             else:
                 pr = args[i + 1]
             i += 2
+        elif arg.startswith("--head=") and arg[len("--head=") :]:
+            head = arg[len("--head=") :]
+            i += 1
         else:
             print(USAGE, file=sys.stderr)
             return 2
@@ -345,13 +364,17 @@ def _affected_command(args: list[str]) -> int:
     root = Path.cwd()
     top = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
-        cwd=root, capture_output=True, text=True, timeout=10, check=False,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
     )
     if top.returncode == 0 and top.stdout.strip():
         root = Path(top.stdout.strip())
     conn = connect(read_only=not record)
     try:
-        selection = select_tests(conn, base, root=root)
+        selection = select_tests(conn, base, head_sha=head, root=root)
         if record:
             record_selection(conn, selection, pr)
     except Exception as exc:
@@ -360,19 +383,34 @@ def _affected_command(args: list[str]) -> int:
     finally:
         conn.close()
     if as_json:
-        print(json.dumps({
-            "mode": selection.mode,
-            "base": selection.base,
-            "head": selection.head,
-            "changed_files": selection.changed_files,
-            "selected": [
-                {"nodeid": nid, "reasons": selection.selected[nid]}
-                for nid in selection.nodeids()
-            ],
-            "uncovered_changed": selection.uncovered_changed,
-            "stats": selection.stats,
-        }, indent=2, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "mode": selection.mode,
+                    "base": selection.base,
+                    "head": selection.head,
+                    "changed_files": selection.changed_files,
+                    "selected": [
+                        {"nodeid": nid, "reasons": selection.selected[nid]}
+                        for nid in selection.nodeids()
+                    ],
+                    "uncovered_changed": selection.uncovered_changed,
+                    "stats": selection.stats,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
     else:
+        # Plain mode stays pipeable on stdout; the honesty line goes to
+        # stderr so a degraded (fallback/stale) selection cannot pass as
+        # coverage-backed when piped.
+        stale = "true" if selection.stats.get("stale_coverage") else "false"
+        usable = "true" if selection.stats.get("coverage_usable") else "false"
+        print(
+            f"mode={selection.mode} stale={stale} coverage_usable={usable}",
+            file=sys.stderr,
+        )
         for nid in selection.nodeids():
             print(nid)
     return 0

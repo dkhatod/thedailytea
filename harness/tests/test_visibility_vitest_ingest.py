@@ -289,6 +289,8 @@ def test_pre_fingerprint_column_db_migrates(
     work = _work(tmp_path, monkeypatch)
     raw = duckdb.connect(str(lake.lake_path()))
     try:
+        # Intentional pre-name_fingerprint schema: in-place migration is
+        # the point — do not modernize to seedutil/ensure_schema.
         raw.execute(
             "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
             " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
