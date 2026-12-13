@@ -187,3 +187,29 @@ async def users(session: AsyncSession) -> AsyncIterator[list[str]]:
     for name in names:
         await purge(session, name)
     await session.commit()
+
+
+@pytest.fixture()
+def page_ceiling(monkeypatch: pytest.MonkeyPatch):
+    """Set the edition page ceiling for one test, whatever its default.
+
+    Ceiling-overflow tests should state a tiny ceiling (2) and small inputs
+    instead of constructing hundreds of items sized to today's default —
+    the knob's default has moved before (24 -> 100) and broken every test
+    that hardcoded material counts against it.
+
+    Patching the resolver in each consumer namespace (not the env) is
+    deliberate: `load_settings()` needs DATABASE_URL/SECRETS_KEY, which
+    unit tests legitimately lack. A new consumer of
+    `page_bounds.edition_pages_max` must be added to this list.
+    """
+    import app.api.v1.editions as editions_api
+    import app.composition.page_check as page_check
+    import app.composition.sheet as sheet
+    import app.services.layouts as layouts
+
+    def set_ceiling(pages: int) -> None:
+        for module in (sheet, page_check, layouts, editions_api):
+            monkeypatch.setattr(module, "edition_pages_max", lambda: pages, raising=False)
+
+    return set_ceiling
