@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magazine — closing and opening motion study</title>
+<style>
+:root{color-scheme:light;--paper:#f5efe3;--ink:#29251f;--muted:#665e51;--desk:#e6e0d5;--w:300px;--h:414px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--desk);font-family:system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #365d74;outline-offset:4px}button:disabled{cursor:wait;opacity:.6}
+header{position:relative;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:19px 26px;border-bottom:1px solid #29251f22;background:#eee9df}.brand{font:700 22px Georgia,serif}.badge{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+main{max-width:1500px;margin:auto}.intro{text-align:center;padding:25px 18px 0}h1{font:400 clamp(24px,3vw,34px) Georgia,serif;margin:0 0 9px}.intro p{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+#stage{position:relative;height:clamp(300px,62vh,710px);overflow:hidden;isolation:isolate;perspective:1800px;touch-action:pan-y}.surface{position:absolute;inset:8% 6%;background:radial-gradient(ellipse at 50% 80%,#b8ac9628,transparent 65%);pointer-events:none}
+#book,#cover{position:absolute;top:50%;left:50%;height:var(--h);transform:translate(-50%,-50%)}#book{width:calc(var(--w)*2);transform-style:preserve-3d;z-index:3}#cover{width:var(--w);z-index:1}#book[hidden],#cover[hidden]{display:none}
+.paper,.leaf,.face{position:absolute;top:0;width:var(--w);height:var(--h)}.paper{background:var(--paper);box-shadow:0 2px 3px #312a2124,0 20px 35px #312a211c}.paper img,.face img,#cover>img{width:100%;height:100%;display:block}.left{left:0}.right{left:var(--w)}#base-left{z-index:0}#base-right{z-index:0}#leaf{left:0;z-index:2;transform-origin:right center;transform-style:preserve-3d}.face{backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--paper);box-shadow:0 2px 2px #312a2122,0 20px 35px #312a2126;overflow:hidden}.back{transform:rotateY(180deg)}.front::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 88%,#29251f16)}.back::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#29251f16,transparent 9%)}
+#cover{box-shadow:0 2px 3px #312a2126,0 24px 45px #312a2128;background:var(--paper)}.thumb{position:absolute;background:transparent;border:0;border-radius:0;padding:0}.thumb:hover{outline:2px solid #365d74;outline-offset:2px}.thumb:focus-visible{outline-offset:2px}.flight{position:fixed;z-index:4;transform-origin:0 0;pointer-events:none;box-shadow:0 2px 3px #312a2124,0 20px 35px #312a2120}
+#phase{height:24px;text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.controls{position:relative;z-index:5;max-width:850px;margin:8px auto 24px;padding:0 18px}.actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}button.control{background:#f8f4ec;border:1px solid #bdb4a5;border-radius:6px;padding:10px 15px;font-size:12px;min-height:40px}button.control[aria-pressed=true]{background:var(--ink);color:#fffaf0;border-color:var(--ink)}button.control:hover{border-color:#756954}details{margin:15px auto 0;max-width:660px;border-top:1px solid #bcb3a5;padding-top:11px}summary{font-size:12px;cursor:pointer;color:var(--muted)}.panel{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding-top:13px;font-size:12px}.panel input[type=range]{width:min(220px,45vw);accent-color:#514a3e}.panel label{display:flex;align-items:center;gap:7px}#copy-status{font-size:11px;color:var(--muted)}footer{text-align:center;padding:0 18px 22px;font-size:11px;line-height:1.7;color:var(--muted)}
+@media(max-width:600px){header{padding:15px 17px}.brand{font-size:19px}.badge{font-size:9px}.intro{padding-top:20px}.intro p{font-size:12px;max-width:340px;margin:auto}#stage{height:52vh;min-height:285px}.controls{margin-top:3px}button.control{padding:10px 11px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.paper,.face,#cover,.flight{box-shadow:0 2px 8px #312a2126}}
+</style>
+</head>
+<body>
+<header><span class="brand">The Daily Tea</span><span class="badge">Throwaway motion study · not the reader</span></header>
+<main>
+<div class="intro"><h1>How should the magazine come to rest?</h1><p id="description">Close the page completely. Reveal the front cover. Then move it to the middle.</p></div>
+<div id="stage" aria-label="Magazine animation preview">
+ <div class="surface"></div>
+ <div id="cover" hidden><img id="cover-image" alt="The Daily Tea front cover and four page thumbnails"><div id="thumbs"></div></div>
+ <div id="book" aria-label="Open reading spread">
+  <div class="paper left" id="base-left"><img alt="Left reading page"></div>
+  <div class="paper right" id="base-right"><img alt="Right reading page"></div>
+  <div class="leaf" id="leaf"><div class="face front"><img alt="Closing page"></div><div class="face back"><img alt="Front cover on the reverse of the page"></div></div>
+ </div>
+</div>
+<div id="phase" role="status" aria-live="polite">Ready · choose a movement</div>
+<section class="controls" aria-label="Motion choices">
+ <div class="actions">
+  <button class="control" data-demo="close" aria-pressed="true">First page → close, then center</button>
+  <button class="control" data-demo="finish" aria-pressed="false">Last page → slide away</button>
+  <button class="control" data-demo="zoom" aria-pressed="false">Cover → zoom into a page</button>
+ </div>
+ <details id="lab"><summary>Replay, slow down, or compare with the current motion</summary>
+  <div class="panel">
+   <button class="control" id="replay">Replay</button>
+   <button class="control" id="pause">Pause</button>
+   <label for="slow"><input id="slow" type="checkbox"> Half speed</label>
+   <label for="scrub">Position <input id="scrub" type="range" min="0" max="1000" value="0"></label>
+   <button class="control" data-demo="current" aria-pressed="false">Current: close + center together</button>
+   <button class="control" id="copy">Copy my picks</button><span id="copy-status" role="status"></span>
+  </div>
+ </details>
+</section>
+<footer>No network, loading simulation, or production changes. Click any cover thumbnail to preview its opening.<br>Page faces are preloaded images. Reduced motion uses a short dissolve, not a forced zoom or slide.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const stage=$('stage'),book=$('book'),cover=$('cover'),leaf=$('leaf'),phase=$('phase');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const labels=['A1','A2','B1','C1'];
+const headlines=['A smaller model, a better question','The quiet return of the morning paper','The tools that give us our time back','A finite edition. A proper ending.'];
+const xml=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;');
+const lines=(x,y,width,count)=>Array.from({length:count},(_,i)=>`<rect x="${x}" y="${y+i*12}" width="${width-(i%6===5?width*.32:i%3*5)}" height="2" fill="#807767" opacity=".55"/>`).join('');
+function pageInside(i){return `<rect width="420" height="580" fill="#f5efe3"/><text x="24" y="30" font-family="Georgia,serif" font-size="12" fill="#443c30">THE DAILY TEA</text><text x="395" y="30" text-anchor="end" font-family="Arial,sans-serif" font-size="9" fill="#665d50">${labels[i]}</text><path d="M24 42H396" stroke="#29251f"/><text x="24" y="72" font-family="Arial,sans-serif" font-size="8" letter-spacing="2" fill="#665d50">${i<2?'THE MORNING EDITION':'CULTURE &amp; SYSTEMS'}</text><foreignObject x="24" y="84" width="370" height="105"><div xmlns="http://www.w3.org/1999/xhtml" style="font:32px/1.04 Georgia,serif;color:#29251f">${xml(headlines[i])}</div></foreignObject><rect x="24" y="191" width="372" height="123" fill="${['#a8b5a1','#bfb4a0','#a5b2b7','#b9a998'][i]}"/><path d="M24 300L130 218L220 277L313 211L396 280V314H24Z" fill="#52645a" opacity=".45"/><circle cx="327" cy="218" r="12" fill="#e3ddbc"/><text x="24" y="335" font-family="Arial,sans-serif" font-size="7" letter-spacing="1" fill="#665d50">A FINITE PAPER FOR PEOPLE WHO FOLLOW THINGS</text>${lines(24,354,174,14)}${lines(222,354,174,14)}<path d="M210 350V516M24 535H396" stroke="#8d8272" stroke-width=".5"/><text x="210" y="556" text-anchor="middle" font-family="Georgia,serif" font-size="9" fill="#665d50">${labels[i]} · Monday, 12 October</text>`;}
+const svg=inner=>`<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1160" viewBox="0 0 420 580">${inner}</svg>`;
+const uri=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+const pages=labels.map((_,i)=>uri(svg(pageInside(i))));
+const slots=[{x:34,y:167},{x:223,y:167},{x:34,y:360},{x:223,y:360}];
+const coverInside=`<rect width="420" height="580" fill="#f5efe3"/><text x="210" y="48" text-anchor="middle" font-family="Georgia,serif" font-size="37" fill="#29251f">The Daily Tea</text><text x="210" y="72" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="11" fill="#665d50">A little perspective. Then back to your day.</text><path d="M28 88H392M28 92H392" stroke="#29251f" stroke-width=".7"/><text x="28" y="113" font-family="Arial,sans-serif" font-size="8" letter-spacing="1" fill="#665d50">MONDAY 12 OCTOBER 2026</text><text x="392" y="113" text-anchor="end" font-family="Arial,sans-serif" font-size="8" fill="#665d50">FOUR PAGES · ONE EDITION</text><text x="28" y="144" font-family="Arial,sans-serif" font-size="9" letter-spacing="2" fill="#443c30">IN TODAY’S PAPER</text>${slots.map((p,i)=>`<svg x="${p.x}" y="${p.y}" width="163" height="166" viewBox="0 0 420 580">${pageInside(i)}</svg><text x="${p.x+81.5}" y="${p.y+178}" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" fill="#443c30">${labels[i]}</text>`).join('')}<path d="M28 557H392" stroke="#29251f" stroke-width=".5"/><text x="210" y="573" text-anchor="middle" font-family="Georgia,serif" font-size="9" fill="#665d50">A beginning, a middle, and an end.</text>`;
+const coverSrc=uri(svg(coverInside));
+$('cover-image').src=coverSrc;leaf.querySelector('.back img').src=coverSrc;
+// The thumbnail content is letterboxed inside a 163 × 166 slot: match its actual paper rect.
+slots.forEach((p,i)=>{const b=document.createElement('button');b.className='thumb';b.ariaLabel=`Zoom into page ${labels[i]}`;b.style.cssText=`left:${(p.x+(163-166*420/580)/2)/420*100}%;top:${p.y/580*100}%;width:${166/580*100}%;height:${166/580*100}%`;b.onclick=()=>run('zoom',i);$('thumbs').append(b);});
+let animations=[],flights=[],raf=0,selected='close',selectedPage=1,total=1000,paused=false,ready=false,phases=[];
+const descriptions={close:'Close the page completely. Reveal the front cover. Then move it to the middle.',finish:'Slide the finished magazine aside. Uncover the front cover. Let it settle in the middle.',zoom:'One continuous move from the chosen thumbnail to its reading spread. No blank frame or waiting beat.',current:'Comparison: the page closes while the cover is already moving into the middle.'};
+function dimensions(){const w=Math.max(100,Math.min(330,(stage.clientWidth-34)/2,(stage.clientHeight-65)*420/580));document.documentElement.style.setProperty('--w',w+'px');document.documentElement.style.setProperty('--h',w*580/420+'px');return w;}
+function clear(){cancelAnimationFrame(raf);animations.forEach(a=>a.cancel());animations=[];flights.forEach(f=>f.remove());flights=[];for(const el of [book,cover,leaf]){el.style.opacity='';el.style.transform='';}book.hidden=false;cover.hidden=true;leaf.hidden=false;$('pause').textContent='Pause';paused=false;}
+function reading(i=0){$('base-left').querySelector('img').src=pages[i];$('base-right').querySelector('img').src=pages[Math.min(3,i+1)];leaf.querySelector('.front img').src=pages[i];}
+function animate(el,frames,options={}){const a=el.animate(frames,{duration:total,fill:'both',easing:'linear',...options});animations.push(a);return a;}
+const move='cubic-bezier(.22,.8,.24,1)',fold='cubic-bezier(.32,0,.22,1)';
+function speak(t){const p=phases.findLast(p=>t>=p.at);if(p&&phase.textContent!==p.text)phase.textContent=p.text;}
+function clock(){const t=Number(animations[0]?.currentTime??0);$('scrub').value=String(Math.round(Math.min(1000,t/total*1000)));speak(t/total);if(animations.some(a=>a.playState==='running'))raf=requestAnimationFrame(clock);}
+function run(kind=selected,index=selectedPage){if(!ready)return;clear();selected=kind;selectedPage=index;const w=dimensions();$('description').textContent=descriptions[kind];document.querySelectorAll('[data-demo]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.demo===kind)));total=(kind==='zoom'?680:kind==='finish'?1080:1000)*($('slow').checked?2:1);reading(kind==='finish'?2:0);$('base-left').style.visibility=(kind==='close'||kind==='current')?'hidden':'visible';
+ if(kind==='zoom'){
+  leaf.hidden=true;cover.hidden=false;book.style.opacity='0';reading(index<2?0:2);const buttons=[...$('thumbs').children],source=buttons[index].getBoundingClientRect();const targets=[$('base-left'),$('base-right')];const tappedSide=index%2;
+  targets.forEach((target,side)=>{const rect=target.getBoundingClientRect(),image=document.createElement('img');image.className='flight';image.alt='';image.src=target.querySelector('img').src;image.style.cssText=`left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;document.body.append(image);flights.push(image);const scale=source.width/rect.width;const dx=source.left-rect.left,dy=source.top-rect.top;image.style.zIndex=side===tappedSide?'5':'4';animate(image,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`,opacity:side===tappedSide?1:0},{transform:'translate(0,0) scale(1)',opacity:1}],{easing:move});});
+  animate(cover,[{opacity:1},{opacity:0,offset:.48},{opacity:0}]);animate(book,[{opacity:0},{opacity:0,offset:.999},{opacity:1}]);phases=[{at:0,text:`${labels[index]} · opening immediately`},{at:.6,text:'The spread arrives as one continuous movement'},{at:.999,text:`Reading · ${index<2?'A1–A2':'B1–C1'}`}];
+ }else if(kind==='finish'){
+  leaf.hidden=true;cover.hidden=false;const away=Math.max(w*2.7,stage.clientWidth*.9);
+  animate(book,[{transform:'translate(-50%,-50%) rotate(0deg)',opacity:1,offset:0,easing:'cubic-bezier(.38,0,.55,1)'},{transform:`translate(calc(-50% + ${away}px),calc(-50% + 32px)) rotate(7deg)`,opacity:1,offset:.61},{transform:`translate(calc(-50% + ${away}px),calc(-50% + 32px)) rotate(7deg)`,opacity:0,offset:1}]);
+  animate(cover,[{transform:`translate(calc(-50% + ${w/2}px),-50%)`,opacity:1,offset:0},{transform:`translate(calc(-50% + ${w/2}px),-50%)`,opacity:1,offset:.60,easing:move},{transform:'translate(-50%,-50%)',opacity:1}]);phases=[{at:0,text:'Finished · put the magazine aside'},{at:.61,text:'Front cover revealed · settling into the middle'},{at:.999,text:'Back at the cover · this edition has an end'}];
+ }else{
+  const end=kind==='current'?1:.63,centre=kind==='current'?0:.72;
+  animate(leaf,[{transform:'rotateY(0deg)',offset:0,easing:fold},{transform:'rotateY(180deg)',offset:end},{transform:'rotateY(180deg)',offset:1}]);
+  animate(book,[{transform:'translate(-50%,-50%)',offset:0},{transform:'translate(-50%,-50%)',offset:centre,easing:move},{transform:`translate(calc(-50% - ${w/2}px),-50%)`,offset:1}]);
+  phases=[{at:0,text:'Close the page · keep the book in place'},{at:end,text:'Front cover · fully closed'},{at:Math.max(centre,.01),text:kind==='current'?'Closing and centering together':'Now move the closed cover into the middle'},{at:.999,text:'Front cover · at rest'}].sort((a,b)=>a.at-b.at);
+ }
+ if(reduced.matches){animations.forEach(a=>a.finish());flights.forEach(f=>f.remove());const el=kind==='zoom'?book:kind==='finish'?cover:book;animate(el,[{opacity:0},{opacity:1}],{duration:180});phase.textContent='Reduced motion · short dissolve';}
+ else{clock();}
+ window.motionStudy={kind,index,total,reduced:reduced.matches};
+}
+document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>run(b.dataset.demo));$('replay').onclick=()=>run();$('slow').onchange=()=>run();$('pause').onclick=()=>{paused=!paused;animations.forEach(a=>paused?a.pause():a.play());$('pause').textContent=paused?'Play':'Pause';if(!paused)clock();};$('scrub').oninput=()=>{paused=true;cancelAnimationFrame(raf);animations.forEach(a=>{a.pause();a.currentTime=Number($('scrub').value)/1000*total;});$('pause').textContent='Play';speak(Number($('scrub').value)/1000);};$('copy').onclick=async()=>{const picks=JSON.stringify({motion:selected,page:labels[selectedPage],halfSpeed:$('slow').checked,reducedMotion:reduced.matches});try{await navigator.clipboard.writeText(picks);$('copy-status').textContent='Picks copied';}catch{$('copy-status').textContent=picks;}};
+window.addEventListener('resize',()=>{clear();dimensions();reading();phase.textContent='Resized · replay to see the movement';});reduced.addEventListener('change',()=>run());if(innerWidth>600)$('lab').open=true;dimensions();reading();
+// Decode every face before enabling the demo; no content mounts midway through the motion.
+const preload=[...pages,coverSrc].map(src=>{const img=new Image();img.src=src;return img.decode();});document.querySelectorAll('button').forEach(b=>b.disabled=true);Promise.all(preload).then(()=>{ready=true;document.querySelectorAll('button').forEach(b=>b.disabled=false);phase.textContent='Ready · choose a movement';}).catch(()=>{phase.textContent='Could not prepare the paper faces. Reload to retry.';});
+</script>
+</body>
+</html>
