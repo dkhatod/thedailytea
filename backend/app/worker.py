@@ -138,8 +138,17 @@ class _Job:
 
 
 def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
-    """Only a first edition waits for a fetch: its pool is empty and the reader just chose."""
-    return trigger == "manual" and first_edition
+    """Every manual press fetches before it composes (ADR-0009; docs/user-flows.md §2a).
+
+    "Generate now" waits for the fetch inside the job, so a press on an empty pool
+    prints the reader's posts and a press whose fetch fails states that failure on
+    the source. `first_edition` does not gate the fetch — it only selects the longer
+    refresh budget in `_refresh`. Scheduled composes do not fetch: their ingest job
+    ran a lead time earlier. Narrowing this to first editions (2026-12-02) made a
+    generate-now press compose the pool as it stood: empty editions, no new posts,
+    and a failing source that never stated `failed`/`unreachable`.
+    """
+    return trigger == "manual"
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -473,11 +482,9 @@ async def _run_compose(
     from app.services.scheduler import effective_trigger
 
     started = time.monotonic()
-    # A first edition is the one case where the compose must wait for the sources: the reader has
-    # just chosen them and there is nothing in the pool yet. Every other manual compose prints the
-    # pool as it stands — the scheduler's ingest job has already fetched at slot - lead, and the
-    # reader may fetch one source at a time from its own screen. Refreshing here re-fetched every
-    # source and cancelled it at the deadline, 20 s on every compose (measured 2026-12-02).
+    # Every manual press fetches first (ADR-0009; docs/user-flows.md §2a): "generate now"
+    # waits for the fetch inside the job. A scheduled compose does not fetch — its ingest
+    # job ran a lead time earlier. `first_edition` only picks the refresh budget in `_refresh`.
     refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
     stage = "refresh" if refreshing else "compose"
     stage_started = started
