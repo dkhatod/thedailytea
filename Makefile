@@ -184,6 +184,13 @@ visibility-ingest:
 visibility-report:
 	uv run python harness/bin/observe report $(REPORT)
 
+# Fault-injection drills: prove stated fallbacks under injected faults
+# (absent corpus, absent models, shrunk ceiling knob, drifted DB) — env-level
+# only, fully restored. Nightly-worthy (~15s); D4 needs a reachable Postgres.
+.PHONY: drills
+drills:
+	uv run python scripts/run_drills.py
+
 # --- Harness shortcuts ---
 .PHONY: docs docs-openapi docs-validate docs-drift
 
