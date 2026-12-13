@@ -23,9 +23,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import route_map
 from .common import TOOL_DIR, run_root, write_json
 from .coverage_collect import discover_data_files, ingest_coverage_data
 from .federation import merge_lake_file
+from .lake_churn import ingest_churn
 from .lake_ingest import (
     _RUN_DELETE_IN_SQL,
     INGESTORS,
@@ -46,6 +48,7 @@ __all__ = [
     "coverage_completeness",
     "ensure_schema",
     "ingest_all_pending",
+    "ingest_churn",
     "ingest_coverage",
     "ingest_run",
     "lake_path",
@@ -96,6 +99,12 @@ SCHEMA = (
     " rows_returned BIGINT, response_bytes BIGINT, ended_unix_ms BIGINT,"
     " PRIMARY KEY (span_id, ended_unix_ms))",
     "CREATE INDEX IF NOT EXISTS product_spans_route_idx ON product_spans (route, ended_unix_ms)",
+    # Route ownership: the path template -> handler module key that joins the
+    # product's spans to the coverage tables. Derived from the FastAPI app at
+    # ingest (route_map.py) and replaced wholesale, so reports stay pure SQL and
+    # `observe sql` can reproduce the join by hand.
+    "CREATE TABLE IF NOT EXISTS route_owners (route VARCHAR, method VARCHAR,"
+    " source_file VARCHAR, PRIMARY KEY (route, method))",
     "CREATE TABLE IF NOT EXISTS friction_filed (signature VARCHAR PRIMARY KEY,"
     " filed_at TIMESTAMP, note VARCHAR)",
     "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
@@ -118,6 +127,14 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS coverage_runs (run_id VARCHAR PRIMARY KEY,"
     " ok BOOLEAN, collected_at TIMESTAMP, runner VARCHAR)",
     "ALTER TABLE coverage_runs ADD COLUMN IF NOT EXISTS runner VARCHAR",
+    # Churn: one row per path in the window, refreshed by `ingest_churn`
+    # (delete-then-insert; a materialised view, so history is not this
+    # table's job). last_sha/last_at name the newest commit touching the
+    # path, which is the second question a reader asks after a high count.
+    # The report multiplies it with coverage; `ingest_churn` is the only
+    # writer.
+    "CREATE TABLE IF NOT EXISTS file_churn (source_file VARCHAR PRIMARY KEY,"
+    " commits BIGINT, last_sha VARCHAR, last_at TIMESTAMP)",
     # Shadow-mode selection log (phase 4 step 2): one row per recorded
     # `observe affected --record`. reasons[i] is the ';'-joined reason list
     # for selected_nodeids[i] (parallel arrays keep the row flat).
@@ -594,6 +611,7 @@ def sync_spans(conn: Any, performance_dir: Path | None = None) -> int:
             changed = True
     if changed:
         _save_ingest_index(index)
+    route_map.refresh_if_observed(conn)
     return copied
 
 
