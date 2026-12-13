@@ -10,6 +10,9 @@ promises, whatever the material:
   stated as a structured cut — never silent (ADR-0121 §4; `plan._require_complete`);
 - conservation: every offered item is placed (in parts) or cut, exactly once
   (`arrange.Cut` / `LayoutPlan` docstrings; `walk_state.Walk.cut`);
+- stated presentation: every placement carries `presented_as` (look, width,
+  span, plus only the negotiation that fired, `walk.presented_display`), and
+  a contents line names only a page ahead of it (`plan._number_parts`);
 - determinism: the solve is a pure function, ties break by candidate index
   (`layout.py` module docstring; `plan._solve_once`);
 - monotonicity: a larger ceiling or page budget never places fewer items
@@ -49,11 +52,19 @@ from collections import Counter
 from contextlib import suppress
 from itertools import pairwise
 
-from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE
+import pytest
+
+from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, LayoutPlan
 from app.composition.errors import EditionPageLimitError
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, place, solve
-from app.composition.plan import _place_once
+from app.composition.looks import Resolution
+from app.composition.page_check import check
+from app.composition.page_snapshot import PageContractError, PageSnapshot, PlacementRow
+from app.composition.plan import _enforce_contract, _number_parts, _place_once
+from app.composition.sheet import Placement
 from app.composition.typography import TypeSpec
+from app.composition.walk import presented_display
+from app.composition.widths import WidthResolution
 
 SPEC = TypeSpec()
 GEOM = PageGeometry()
@@ -145,6 +156,11 @@ def _conservation(plan, offered: list[uuid.UUID], *, where: str) -> None:
     for cut in plan.cuts:
         if cut.params.get("partial"):
             assert cut.item_version_id in placed, f"{where}: partial cut never printed"
+            # The cut names the very section/block its placements print in, so
+            # the Left out page attributes the loss to the unit that stopped.
+            first = next(p for p in plan.placements if p.item_version_id == cut.item_version_id)
+            assert cut.params.get("section") == first.section_key, f"{where}: {cut.params}"
+            assert cut.params.get("block") == first.block_key, f"{where}: {cut.params}"
         else:
             assert cut.item_version_id not in placed, f"{where}: cut item also printed in full"
 
@@ -222,16 +238,26 @@ def test_conservation_also_holds_when_the_ceiling_takes_the_tail(page_ceiling) -
 
 
 def test_every_cut_is_a_structured_reason_not_prose(page_ceiling) -> None:
-    """Relation: every cut's code is one of the walk's two codes and its
-    params name the section and block (plus why: reason, partial, or look).
-    Promise: ADR-0121 §4 — every choice states `{kind, code, params}` naming
-    the knob — and `arrange.Cut`, whose params carry block and part so the
-    Left out page can name them. Failure means a loss the reader cannot be
-    told about by name."""
+    """Relation: every cut's code is one of the walk's two codes, its params
+    name the exact section and block the item was offered in, and exactly one
+    why travels with it — `reason` (moved for space) or `look` (unplaceable
+    as that look) — so code and params can never disagree about which loss
+    happened. Every placement likewise carries `presented_as` stating the
+    look it printed at. Promise: ADR-0121 §4 — every choice states
+    `{kind, code, params}` naming the knob — and `arrange.Cut`, whose params
+    carry block and part so the Left out page can name them. Failure means a
+    loss (or a printed look) the reader cannot be told about by name, or
+    told under the wrong section."""
     known = {CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE}
     page_ceiling(2)
     for seed in range(20):
         sections, spans, _ = _paper(_rng(2300 + seed), n_sections=1)
+        origin = {
+            item.item_version_id: (section.key, block.key)
+            for section in sections
+            for block in section.blocks
+            for item in block.items
+        }
         plans = [_place_once_at(_dynamic(sections), spans, ceiling=2)]
         with suppress(EditionPageLimitError):
             # The refusal itself is asserted in the ceiling test above.
@@ -241,6 +267,184 @@ def test_every_cut_is_a_structured_reason_not_prose(page_ceiling) -> None:
                 assert cut.code in known, f"seed={seed} code={cut.code}"
                 assert {"section", "block"} <= set(cut.params), f"seed={seed} params={cut.params}"
                 assert {"reason", "partial", "look"} & set(cut.params), f"seed={seed} {cut.params}"
+                assert (cut.params["section"], cut.params["block"]) == origin[
+                    cut.item_version_id
+                ], f"seed={seed} params={cut.params} origin={origin[cut.item_version_id]}"
+                assert ("look" in cut.params) != ("reason" in cut.params), (
+                    f"seed={seed} exactly one why: {cut.params}"
+                )
+                if "look" in cut.params:
+                    assert cut.code == CUT_UNPLACEABLE, f"seed={seed} {cut.code} {cut.params}"
+                else:
+                    assert cut.code == CUT_MOVED_FOR_SPACE, (
+                        f"seed={seed} code={cut.code} {cut.params}"
+                    )
+                if cut.params.get("partial"):
+                    assert cut.params["partial"] is True, f"seed={seed} {cut.params}"
+                    assert "reason" in cut.params, f"seed={seed} partial without why"
+            for placement in plan.placements:
+                presented = placement.display.get("presented_as")
+                assert isinstance(presented, dict), f"seed={seed} unstated placement {placement!r}"
+                assert {"look", "width", "span"} <= set(presented), f"seed={seed} {presented}"
+                assert presented["look"] == placement.display.get("look"), (
+                    f"seed={seed} stated {presented} printed {placement.display.get('look')}"
+                )
+                # `look_because` appears only when a rule moved the look, and
+                # a refusal is exactly the `unmet` move — no because, no refusal.
+                assert ("look_because" in presented) == ("look_adjusted_from" in presented), (
+                    f"seed={seed} {presented}"
+                )
+                if "look_refused" in presented:
+                    assert presented.get("look_because") == "unmet", f"seed={seed} {presented}"
+
+
+def test_presented_display_states_the_look_and_only_what_negotiated_it() -> None:
+    """Relation: `presented_display` always states look/width/span, states a
+    width exactly as authored (never `auto` for an authored width), and
+    states each negotiation key only when its rule fired — a plain block
+    stores nothing it does not need. Promise: `walk.presented_display`
+    ("Two keys are always present ... The rest appear only when a rule moved
+    something") and `Resolution.because` / `WidthResolution.because`.
+    The seeded `_paper` material never negotiates (full-span bodied stories
+    resolve plainly), so the mapping is pinned here at the `Resolution` it
+    actually consumes; the next test proves the same facts end to end.
+    Failure means the reader's "why here?" prints a negotiation that never
+    happened — or cannot print the one that did."""
+    plain = presented_display(
+        Resolution(look="story", chosen_by="automatic"), WidthResolution(width=None), 12
+    )
+    assert plain == {"look": "story", "width": "auto", "span": 12}
+
+    authored = presented_display(
+        Resolution(look="story", chosen_by="reader"), WidthResolution(width="half", span=6), 6
+    )
+    assert authored == {"look": "story", "width": "half", "span": 6}
+
+    narrowed = presented_display(
+        Resolution(look="brief", chosen_by="reader", adjusted_from="story", because="too_narrow"),
+        WidthResolution(width=None),
+        4,
+    )
+    assert narrowed == {
+        "look": "brief",
+        "width": "auto",
+        "span": 4,
+        "look_adjusted_from": "story",
+        "look_because": "too_narrow",
+    }
+
+    refused = presented_display(
+        Resolution(
+            look="line",
+            chosen_by="reader",
+            adjusted_from="story",
+            because="unmet",
+            missing=("body",),
+            carries=("title",),
+        ),
+        WidthResolution(width=None),
+        12,
+    )
+    assert refused == {
+        "look": "line",
+        "width": "auto",
+        "span": 12,
+        "look_adjusted_from": "story",
+        "look_because": "unmet",
+        "look_refused": {
+            "kind": "device",
+            "code": "look.unmet",
+            "params": {
+                "requested": "story",
+                "look": "story",
+                "adjusted_from": "story",
+                "missing": ["body"],
+                "has": ["title"],
+                "subject": None,
+            },
+        },
+    }
+
+    width_moved = presented_display(
+        Resolution(look="story", chosen_by="type_default"),
+        WidthResolution(width="narrow", span=12, because="role"),
+        12,
+    )
+    assert width_moved == {
+        "look": "story",
+        "width": "narrow",
+        "span": 12,
+        "width_because": "role",
+    }
+
+
+def test_a_negotiated_or_refused_look_is_stated_on_its_own_placement() -> None:
+    """Relation: in an authored story block, a bodyless item narrows to a
+    line and its own placement says `unmet` (wanted story, lacked body)
+    while its bodied blockmate keeps the plain story facts; a narrow
+    authored width prints `width_because: role`. Promise: `walk_section`'s
+    per-item `presented_display` (`by_item` — a unit never carries its
+    neighbour's negotiation). Failure means the fact is attributed to the
+    neighbour, or the narrowing is silent."""
+    body = _text(60)
+    bodied = BlockItem(
+        item_version_id=uuid.UUID(int=4101),
+        text=body,
+        blocks=({"kind": "paragraph", "text": body},),
+        title="A headline here",
+        summary="A summary line",
+    )
+    bodyless = BlockItem(
+        item_version_id=uuid.UUID(int=4102),
+        text="",
+        blocks=(),
+        title="A headline here",
+    )
+    section = Section(
+        key="s0",
+        pages=None,
+        blocks=(Block(key="b0", items=(bodied, bodyless), look="story"),),
+    )
+    plan = _place([section], [[GEOM.columns]])
+    by_item = {p.item_version_id: p for p in plan.placements}
+    assert by_item[bodied.item_version_id].display["presented_as"] == {
+        "look": "story",
+        "width": "auto",
+        "span": 12,
+    }
+    narrowed = by_item[bodyless.item_version_id]
+    assert narrowed.display["presented_as"] == {
+        "look": "line",
+        "width": "auto",
+        "span": 12,
+        "look_adjusted_from": "story",
+        "look_because": "unmet",
+        "look_refused": {
+            "kind": "device",
+            "code": "look.unmet",
+            "params": {
+                "requested": "story",
+                "look": "story",
+                "adjusted_from": "story",
+                "missing": ["body"],
+                "has": ["title"],
+                "subject": None,
+            },
+        },
+    }
+
+    narrow = Section(
+        key="s0",
+        pages=None,
+        blocks=(Block(key="b0", items=(bodied,), look="story", width="narrow"),),
+    )
+    narrow_plan = _place([narrow], [[GEOM.columns]])
+    assert narrow_plan.placements[0].display["presented_as"] == {
+        "look": "story",
+        "width": "narrow",
+        "span": 12,
+        "width_because": "role",
+    }
 
 
 # --- Determinism -----------------------------------------------------------
@@ -478,6 +682,182 @@ def test_split_story_parts_are_linked_by_jump_pointers() -> None:
                     f"seed={seed} unit={item_id}/{block_key} part {following.part} "
                     f"continued_from_page={following.continued_from_page} prev page={previous.page}"
                 )
+
+
+def test_a_contents_line_names_the_later_page_its_story_prints_on() -> None:
+    """Relation: a fabricated contents line (look `contents`) names the page
+    where its story first prints in full — only when that page is ahead of
+    the line. Same page: the line is not drawn. Earlier page: the line
+    prints and keeps its row, naming nothing. Story nowhere: the line is
+    not drawn. Promise: ADR-0045 §2 and the contents pass in
+    `plan._number_parts` ("A pointer names a page the reader has not turned
+    to yet"). The scoped walk material never composes a contents block, so
+    placements are fabricated directly — the precedent is
+    `test_composition_pointer.py`; this pins the same relation inside the
+    metamorphic suite. Failure means the contents letter sends the reader
+    to their own page, backwards to a turned page, or nowhere at all."""
+    story_id = uuid.UUID(int=777001)
+
+    def story(page: str) -> Placement:
+        return Placement(
+            item_version_id=story_id,
+            section_key="front",
+            block_key="main",
+            page=page,
+            row=6,
+            col=0,
+            col_span=12,
+            row_span=10,
+            display={"unit": "story"},
+        )
+
+    def contents(page: str) -> Placement:
+        return Placement(
+            item_version_id=story_id,
+            section_key="front",
+            block_key="inside",
+            page=page,
+            row=20,
+            col=0,
+            col_span=12,
+            row_span=2,
+            display={"look": "contents", "unit": "contents"},
+        )
+
+    def other(page: str) -> Placement:
+        # A different item's placement, printed after the contents line: its
+        # survival proves the line's branch *continued* the walk rather than
+        # ending it, whichever way the line itself was decided.
+        return Placement(
+            item_version_id=uuid.UUID(int=777002),
+            section_key="front",
+            block_key="other",
+            page=page,
+            row=30,
+            col=0,
+            col_span=12,
+            row_span=5,
+            display={"unit": "story"},
+        )
+
+    def lines(placements) -> list[Placement]:
+        return [p for p in placements if p.display.get("look") == "contents"]
+
+    later = _number_parts((contents("A1"), story("A2")), set())
+    assert len(lines(later)) == 1, "the contents line itself must print"
+    assert lines(later)[0].display["pointer"] == "A2"
+    assert lines(later)[0].display["unit"] == "contents", "the pointer augments, never replaces"
+    assert all("pointer" not in p.display for p in later if p.display.get("unit") == "story")
+    # Placement order in the walk does not decide the pointer; the pages do.
+    reordered = _number_parts((story("A2"), contents("A1")), set())
+    assert lines(reordered)[0].display["pointer"] == "A2"
+
+    same = _number_parts((contents("A2"), story("A2")), set())
+    assert lines(same) == [], "naming its own page is redundancy: the line is not drawn"
+    assert len(same) == 1, "only the story remains"
+
+    earlier = _number_parts((story("A1"), contents("A2"), other("A3")), set())
+    assert len(lines(earlier)) == 1, "the entry itself is true, so the line keeps its row"
+    assert "pointer" not in lines(earlier)[0].display, "a page already turned is never named"
+    assert len(earlier) == 3, "placements after the line still print"
+
+    nowhere = _number_parts((contents("A1"), other("A3")), set())
+    assert lines(nowhere) == [], "a pointer whose story printed nowhere has no page to name"
+    assert [p.block_key for p in nowhere] == ["other"], "the walk continues past the dropped line"
+
+    # Page order is numeric, not textual: A10 follows A2 (the turned-page
+    # case in `test_composition_pointer.py`, pinned here in the scoped suite).
+    ten = _number_parts((contents("A2"), story("A10")), set())
+    assert lines(ten)[0].display["pointer"] == "A10"
+    turned = _number_parts((contents("A10"), story("A2"), other("A3")), set())
+    assert len(lines(turned)) == 1 and "pointer" not in lines(turned)[0].display
+
+
+def test_the_contract_gate_refuses_only_errors_and_needs_the_type_spec() -> None:
+    """Relation: `_enforce_contract` raises `PageContractError` carrying
+    exactly the error-severity violations — warnings never refuse a plan —
+    and a measure error (found only when the type spec is passed to
+    `check`) refuses too. Promise: `plan._enforce_contract` filtering
+    `v.severity == "error"` and passing `type_spec`, so a composer bug
+    cannot reach the reader as a clipped page while an advisory fill note
+    cannot refuse a legal paper. `place()` cannot be driven to violating
+    placements (the walk builds legal pages by construction), so the
+    private gate is called on fabricated placements directly — the
+    precedent is `_require_complete` in `test_edition_preview_modes.py`.
+    The raw `check` snapshot is built alongside to prove each plan really
+    carries the severities claimed. Failure means a broken bound prints,
+    a warning refuses the paper, or the measure bound is never consulted."""
+    section = Section(key="s0", pages=None, blocks=(Block(key="b0", items=()),))
+
+    def fabricated(page: str, row: int, item_id: int, block_key: str, *, span: int = 12):
+        return Placement(
+            item_version_id=uuid.UUID(int=item_id),
+            section_key="s0",
+            block_key=block_key,
+            page=page,
+            row=row,
+            col=0,
+            col_span=span,
+            row_span=5,
+            display={"unit": "story"},
+        )
+
+    def raw_severities(placements, page_count: int) -> list[tuple[str, str]]:
+        rows = tuple(
+            PlacementRow(
+                item=str(p.item_version_id),
+                section=p.section_key,
+                block=p.block_key,
+                page=p.page,
+                row=p.row,
+                col=p.col,
+                span=p.col_span,
+                rows=p.row_span,
+                part=p.part,
+                parts=p.parts,
+                role=str(p.display.get("unit", "story")),
+            )
+            for p in placements
+        )
+        snapshot = PageSnapshot(
+            rows=rows,
+            page_count=page_count,
+            rows_per_page=GEOM.rows_per_page(SPEC.leading_px),
+            section_pages={section.key: section.pages},
+            columns=GEOM.columns,
+            content_width_px=GEOM.content_width_px,
+            gutter_px=GEOM.gutter_px,
+            notes=(),
+        )
+        return [(v.severity, v.code) for v in check(snapshot, type_spec=SPEC)]
+
+    def enforce(placements, page_count: int):
+        _enforce_contract(
+            LayoutPlan(placements=tuple(placements), page_count=page_count),
+            sections=[section],
+            geometry=GEOM,
+            type_spec=SPEC,
+        )
+
+    warn_only = (fabricated("A1", 6, 101, "b0"), fabricated("A2", 1, 102, "b1"))
+    assert raw_severities(warn_only, 2) == [("warn", "page_fill")]
+    enforce(warn_only, 2)  # an advisory fill note must not refuse the paper
+
+    overlap = (
+        fabricated("A1", 6, 103, "b0"),
+        fabricated("A1", 8, 104, "b1"),
+        fabricated("A2", 1, 105, "b2"),
+    )
+    assert raw_severities(overlap, 2) == [("error", "overlap"), ("warn", "page_fill")]
+    with pytest.raises(PageContractError) as caught:
+        enforce(overlap, 2)
+    assert [(v.severity, v.code) for v in caught.value.violations] == [("error", "overlap")]
+
+    narrow = (fabricated("A1", 6, 106, "b0", span=2),)
+    assert raw_severities(narrow, 1) == [("error", "measure")]
+    with pytest.raises(PageContractError) as caught_narrow:
+        enforce(narrow, 1)
+    assert [(v.severity, v.code) for v in caught_narrow.value.violations] == [("error", "measure")]
 
 
 # --- Locality, within-block form only ---------------------------------------
