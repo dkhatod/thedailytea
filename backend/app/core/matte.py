@@ -212,7 +212,11 @@ def choice(
         if row.peak_mb > ceiling or not row.path.is_file():
             continue
         return row, None
-    return None, "over_budget" if any(row.peak_mb > ceiling for row in rows) else "model_absent"
+    # `over_budget` means a model that is actually here does not fit; when every
+    # within-budget row's file is missing the honest absence is `model_absent`,
+    # however heavy the heavier rows are.
+    present_over = any(row.peak_mb > ceiling and row.path.is_file() for row in rows)
+    return None, "over_budget" if present_over else "model_absent"
 
 
 def content_digest(body: bytes) -> str:
