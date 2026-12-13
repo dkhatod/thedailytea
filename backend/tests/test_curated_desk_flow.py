@@ -168,10 +168,7 @@ def test_an_empty_desk_takes_one_contents_line_and_no_page() -> None:
     # desks share one line built from their `no_new_items` reasons. A desk the style
     # mutes when quiet (`mute_when_quiet` in desks.json) is not named even there.
     contents = [
-        text
-        for page in composed.pages
-        if page.role == "contents"
-        for text in texts_of(page)
+        text for page in composed.pages if page.role == "contents" for text in texts_of(page)
     ]
     muted = {row.id for row in STYLE.desks if row.mute_when_quiet}
     for desk in empty:
