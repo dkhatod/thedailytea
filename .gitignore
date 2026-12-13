@@ -271,3 +271,11 @@ scripts/composition_workbench/private/
 # Downloaded core model weights and local frontend experiments.
 /backend/app/core/models/*.onnx
 /frontend/*.tmp.mjs
+
+# Legacy harness task records (the pre-#122 task ceremony): local history,
+# preserved on disk and on old branches, never committed to main.
+/harness/tasks/
+
+# Composition tile-search scratch output at the repo root: generated tiles,
+# never committed. Its .src files are PNGs; regenerating beats storing them.
+/moving/
