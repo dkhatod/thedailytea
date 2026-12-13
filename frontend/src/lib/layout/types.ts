@@ -472,8 +472,9 @@ export interface Edition {
   notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
-  /** Clearing generation this detail was read under; act writes present it back. */
+  /** Clearing generations this detail was read under; act writes present them back. */
   readGeneration?: number;
+  paperGeneration?: number;
   geometry?: PageGeometry;
   typeSpec?: TypeSpec;
 }

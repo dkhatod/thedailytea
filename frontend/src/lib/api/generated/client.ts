@@ -2188,6 +2188,11 @@ export interface components {
              * @default 0
              */
             read_generation: number;
+            /**
+             * Paper Generation
+             * @default 0
+             */
+            paper_generation: number;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -2364,6 +2369,11 @@ export interface components {
              * @default 0
              */
             read_generation: number;
+            /**
+             * Paper Generation
+             * @default 0
+             */
+            paper_generation: number;
             /** Ms */
             ms: number;
             /**
@@ -4393,6 +4403,8 @@ export interface components {
             dismissed: boolean;
             /** Generation */
             generation?: number | null;
+            /** Paper Generation */
+            paper_generation?: number | null;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -4403,6 +4415,8 @@ export interface components {
             item_id: string;
             /** Generation */
             generation?: number | null;
+            /** Paper Generation */
+            paper_generation?: number | null;
         };
         /** ReadSetPayload */
         ReadSetPayload: {

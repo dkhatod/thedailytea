@@ -7946,6 +7946,11 @@
             "type": "integer",
             "title": "Read Generation",
             "default": 0
+          },
+          "paper_generation": {
+            "type": "integer",
+            "title": "Paper Generation",
+            "default": 0
           }
         },
         "type": "object",
@@ -8502,6 +8507,11 @@
           "read_generation": {
             "type": "integer",
             "title": "Read Generation",
+            "default": 0
+          },
+          "paper_generation": {
+            "type": "integer",
+            "title": "Paper Generation",
             "default": 0
           },
           "ms": {
@@ -13722,6 +13732,18 @@
               }
             ],
             "title": "Generation"
+          },
+          "paper_generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Generation"
           }
         },
         "type": "object",
@@ -13746,6 +13768,18 @@
               }
             ],
             "title": "Generation"
+          },
+          "paper_generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Generation"
           }
         },
         "type": "object",

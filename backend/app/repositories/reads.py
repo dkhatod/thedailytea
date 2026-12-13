@@ -95,18 +95,31 @@ class ReadRepository(BaseRepository):
         )
         return [record[0] for record in rows]
 
-    async def generation(self) -> int:
-        """This reader's current clearing generation (slice D forget fence)."""
+    async def generation(self, scope_key: str = "user") -> int:
+        """This reader's current clearing generation for one scope (slice D).
+
+        Scopes are `user` (reader-wide forgets) and `paper:<profile_id>`
+        (per-paper forgets): a paper forget bumps only its own scope, so
+        other papers' in-flight acts are never fenced by it (QA D4).
+        """
         value = await self._session.scalar(
-            text("SELECT reads_generation FROM users WHERE id = :user_id"),
-            {"user_id": self._user_id},
+            text(
+                "SELECT generation FROM read_clearings"
+                " WHERE user_id = :user_id AND scope_key = :scope_key"
+            ),
+            {"user_id": self._user_id, "scope_key": scope_key},
         )
         return int(value) if value is not None else 0
 
-    async def _bump_generation(self) -> None:
+    async def _bump_generation(self, scope_key: str = "user") -> None:
         await self._session.execute(
-            text("UPDATE users SET reads_generation = reads_generation + 1 WHERE id = :user_id"),
-            {"user_id": self._user_id},
+            text(
+                "INSERT INTO read_clearings (user_id, scope_key, generation, cleared_at)"
+                " VALUES (:user_id, :scope_key, 1, now())"
+                " ON CONFLICT (user_id, scope_key) DO UPDATE SET"
+                " generation = read_clearings.generation + 1, cleared_at = now()"
+            ),
+            {"user_id": self._user_id, "scope_key": scope_key},
         )
 
     async def record(
@@ -120,6 +133,7 @@ class ReadRepository(BaseRepository):
         depth_bp: int | None = None,
         dismissed: bool = False,
         generation: int | None = None,
+        paper_generation: int | None = None,
     ) -> bool:
         """Store one act on one printed piece; answer whether the item is on this reader's edition.
 
@@ -134,8 +148,21 @@ class ReadRepository(BaseRepository):
         in-flight write, and the 404 rule for foreign editions is unchanged.
         Writes presenting no generation are outside the fence, as before.
         """
-        if generation is not None and generation != await self.generation():
-            return await self.edition_exists(edition_id)
+        if generation is not None or paper_generation is not None:
+            stale = generation is not None and generation != await self.generation()
+            if not stale and paper_generation is not None:
+                profile_id = await self._session.scalar(
+                    text(
+                        "SELECT profile_id FROM editions"
+                        " WHERE id = :edition_id AND user_id = :user_id"
+                    ),
+                    {"edition_id": edition_id, "user_id": self._user_id},
+                )
+                if profile_id is None:
+                    return False
+                stale = paper_generation != await self.generation(f"paper:{profile_id}")
+            if stale:
+                return await self.edition_exists(edition_id)
         result = await self._session.execute(
             _RECORD,
             {
@@ -152,13 +179,21 @@ class ReadRepository(BaseRepository):
         return bool(result.scalar_one())
 
     async def mark(
-        self, edition_id: uuid.UUID, item_id: uuid.UUID, *, generation: int | None = None
+        self,
+        edition_id: uuid.UUID,
+        item_id: uuid.UUID,
+        *,
+        generation: int | None = None,
+        paper_generation: int | None = None,
     ) -> bool:
         """True when the item is on the reader's edition (whether or not new).
 
         The shipped `POST …/reads` is one act — the open — of the same write path.
         """
-        return await self.record(edition_id, item_id, opened=True, generation=generation)
+        return await self.record(
+            edition_id, item_id, opened=True, generation=generation,
+            paper_generation=paper_generation,
+        )
 
     async def unmark(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
         if not await self.edition_exists(edition_id):

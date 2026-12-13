@@ -38,7 +38,6 @@ users = Table(
     Column("role", Text),
     Column("password_hash", Text),
     Column("onboarded_at", DateTime(timezone=True)),
-    Column("reads_generation", BigInteger(), nullable=False),
 )
 
 editions = Table(

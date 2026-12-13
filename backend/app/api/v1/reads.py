@@ -69,6 +69,7 @@ async def mark_read(
         edition_id=edition_id,
         item_id=payload.item_id,
         generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not marked:
         raise NotFoundError()
@@ -96,6 +97,7 @@ async def record_read_act(
         depth_bp=payload.depth_bp,
         dismissed=payload.dismissed,
         generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not on_edition:
         raise NotFoundError()

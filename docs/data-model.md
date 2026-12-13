@@ -310,11 +310,14 @@ so a future ranker needs no schema change.
 - **Ingest stores are fenced by job attempt.** A reaped-and-reclaimed
   attempt stores nothing (`jobs` state/locked_by/attempts checked at
   store time), so a delayed duplicate cannot become current.
-- **Read-state writes are generation-fenced.** Every forget bumps
-  `users.reads_generation` in its own transaction; act writes carrying
-  an older generation are dropped, so cleared reading cannot be
-  recreated by in-flight writes. Writes presenting no generation are
-  accepted unfenced (older clients), by explicit exception.
+- **Read-state writes are generation-fenced, per scope.** `read_clearings`
+  holds a generation for the reader-wide scope (`user`) and one per paper
+  (`paper:<profile_id>`); every forget bumps its scope in its own
+  transaction. Edition detail carries both; act writes presenting either
+  stale are dropped, so cleared reading cannot be recreated by in-flight
+  writes — and a per-paper forget no longer fences other papers' acts.
+  Writes presenting no generation are accepted unfenced (older clients),
+  by explicit exception.
 - **Job dedupe keys include the reader** (`kind:user:profile:slot`):
   an active-job collision across readers is impossible by construction,
   not merely improbable by uuid.

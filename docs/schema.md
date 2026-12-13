@@ -179,7 +179,6 @@ CREATE TABLE users (
     disabled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    reads_generation BIGINT DEFAULT 0 NOT NULL,
     PRIMARY KEY (id),
     CHECK (((interests IS NULL) OR (cardinality(interests) <= 50))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
@@ -1065,6 +1064,23 @@ CREATE TABLE weather_prefs (
     CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
 );
 ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+### 3.7 Ungrouped tables
+
+Review these tables and assign them to a section in GROUPS.
+
+``` sql
+CREATE TABLE read_clearings (
+    user_id UUID NOT NULL,
+    scope_key TEXT NOT NULL,
+    generation BIGINT DEFAULT 0 NOT NULL,
+    cleared_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, scope_key),
+    CHECK ((generation >= 0))
+);
+ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 

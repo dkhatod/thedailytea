@@ -379,16 +379,48 @@ async def test_a_paper_forget_fences_stale_writes_for_that_paper(
     assert (
         await client.put(
             f"/v1/editions/{edition_id}/reads/{items[0]}",
-            json={"opened": True, "generation": 0},
+            json={"opened": True, "generation": 0, "paper_generation": 0},
         )
     ).status_code == 204
     assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert (detail["read_generation"], detail["paper_generation"]) == (0, 1)
     stale = await client.put(
         f"/v1/editions/{edition_id}/reads/{items[0]}",
-        json={"opened": True, "depth_bp": 9000, "generation": 0},
+        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
     )
     assert stale.status_code == 204
     assert await _row(session, user_id, edition_id, items[0]) is None
+
+
+async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D4 refinement: a per-paper forget bumps only that paper's
+    scope. An in-flight act on another paper's edition, issued under the
+    pre-forget generations, still records."""
+    user_id = await _reader(client, session)
+    edition_a, items_a = await _composed(session, user_id)
+    edition_b, items_b = await _composed(session, user_id)
+    profile_a = await session.scalar(
+        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_a}
+    )
+    await session.commit()
+
+    first = await client.put(
+        f"/v1/editions/{edition_b}/reads/{items_b[0]}",
+        json={"opened": True, "depth_bp": 1000, "generation": 0, "paper_generation": 0},
+    )
+    assert first.status_code == 204
+    assert (await client.delete(f"/v1/profiles/{profile_a}/memory")).status_code == 204
+
+    replay = await client.put(
+        f"/v1/editions/{edition_b}/reads/{items_b[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0, "paper_generation": 0},
+    )
+    assert replay.status_code == 204
+    row = await _row(session, user_id, edition_b, items_b[0])
+    assert row is not None and row["depth_bp"] == 9000
 
 
 async def test_an_act_on_a_twice_printed_item_is_one_row_not_a_500(
