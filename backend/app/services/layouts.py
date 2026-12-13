@@ -169,6 +169,7 @@ def validate_layout(layout: object) -> None:
     if not isinstance(layout, Mapping):
         raise InvalidLayoutError([{"field": "layout", "code": "type"}])
 
+    _nul_strings(layout, "", errors)
     _keys(layout, LAYOUT_KEYS, "", errors)
     if layout.get("schema") != LAYOUT_SCHEMA:
         errors.append({"field": "schema", "code": "bad_value"})
@@ -180,7 +181,7 @@ def validate_layout(layout: object) -> None:
     sections = layout.get("sections")
     if not isinstance(sections, Sequence) or isinstance(sections, (str, bytes)):
         errors.append({"field": "sections", "code": "required"})
-        raise InvalidLayoutError(errors)
+        raise InvalidLayoutError(_without_duplicates(errors))
     if not sections:
         errors.append({"field": "sections", "code": "required"})
 
@@ -208,7 +209,46 @@ def validate_layout(layout: object) -> None:
         errors.append({"field": "sections", "code": "out_of_range"})
 
     if errors:
-        raise InvalidLayoutError(errors)
+        raise InvalidLayoutError(_without_duplicates(errors))
+
+
+def _without_duplicates(errors: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Drop an exact `{field, code}` repeated once the NUL scan and a field
+    rule have both reported the same fault (e.g. a closed-set value carrying
+    a NUL is `bad_value` to both). Order is kept."""
+    seen: set[tuple[str, str]] = set()
+    unique: list[dict[str, str]] = []
+    for error in errors:
+        pair = (error["field"], error["code"])
+        if pair not in seen:
+            seen.add(pair)
+            unique.append(error)
+    return unique
+
+
+def _nul_strings(value: object, field: str, errors: list[dict[str, str]]) -> None:
+    """Refuse a NUL byte in any string in the document, keys included.
+
+    Postgres text/jsonb cannot store NUL (`\\u0000` cannot be converted to
+    text), and a validated layout is stored verbatim — legacy `span`/`style`
+    values included, which no field rule reads. One whole-document scan
+    reports each `bad_value` at its field instead of letting it reach the
+    insert as a 500; the value itself is never reported.
+    """
+    if isinstance(value, str):
+        if "\x00" in value:
+            errors.append({"field": field, "code": "bad_value"})
+        return
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            at = f"{field}.{key}" if field else str(key)
+            if isinstance(key, str) and "\x00" in key:
+                errors.append({"field": at, "code": "bad_value"})
+            _nul_strings(item, at, errors)
+        return
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        for index, item in enumerate(value):
+            _nul_strings(item, f"{field}[{index}]", errors)
 
 
 def _keys(
@@ -362,7 +402,6 @@ def _cap(value: object, field: str, errors: list[dict[str, str]]) -> None:
 def _flag(value: object, field: str, errors: list[dict[str, str]]) -> None:
     if value is not None and not isinstance(value, bool):
         errors.append({"field": field, "code": "type"})
-
 
 
 def _later_keys(sections: Sequence[object], index: int) -> frozenset[str]:

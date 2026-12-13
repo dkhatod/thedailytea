@@ -914,6 +914,52 @@ async def test_create_paper_route_and_list(
     assert bad_layout.status_code == 422, bad_layout.text
 
 
+async def test_create_paper_rejects_a_nul_byte_in_the_name(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A NUL in the name is schema-valid (1-80 chars) but Postgres text
+    cannot store it: creation must answer the coded 422, never the psycopg
+    500 the fuzz found (seed 777), and must store nothing."""
+    await _reader(client, session)
+    default = (await client.get("/v1/profiles/default")).json()
+
+    for name in ("\x00", "a\x00b", "ab\x00", " \x00 "):
+        refused = await client.post("/v1/profiles", json={"name": name})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["code"] == "invalid_paper_name"
+
+    listed = (await client.get("/v1/profiles")).json()
+    assert [p["id"] for p in listed] == [default["id"]]
+
+    created = await client.post("/v1/profiles", json={"name": "Fine paper"})
+    assert created.status_code == 201, created.text
+
+
+async def test_create_paper_rejects_a_nul_byte_in_the_layout(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The layout is stored as jsonb, which likewise refuses NUL strings:
+    an otherwise-valid layout carrying one answers 422 `invalid_layout`
+    naming the field, not a 500 on insert, and stores nothing."""
+    import copy
+
+    from app.core.papers import layout_preset
+
+    await _reader(client, session)
+    default = (await client.get("/v1/profiles/default")).json()
+
+    layout = copy.deepcopy(layout_preset("front_page"))
+    layout["sections"][0]["title"] = "Bad \x00 title"
+    refused = await client.post("/v1/profiles", json={"name": "Nul layout", "layout": layout})
+    assert refused.status_code == 422, refused.text
+    body = refused.json()
+    assert body["code"] == "invalid_layout"
+    assert {"field": "sections[0].title", "code": "bad_value"} in body["errors"]
+
+    listed = (await client.get("/v1/profiles")).json()
+    assert [p["id"] for p in listed] == [default["id"]]
+
+
 async def test_create_paper_limit_is_enforced_by_the_service(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

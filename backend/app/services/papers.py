@@ -75,22 +75,21 @@ async def create_paper(
     clean = name.strip()
     if not clean:
         raise PaperCreateError("invalid_paper_name", "a paper needs a name")
+    # Postgres text cannot contain NUL: a schema-valid name carrying one
+    # would otherwise reach the insert and answer 500 instead of this 422.
+    if "\x00" in clean:
+        raise PaperCreateError("invalid_paper_name", "a paper name cannot contain a NUL byte")
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"create-paper:{user_id}"},
     )
     profiles = ProfileRepository(session, user_id=user_id)
     count = await session.scalar(
-        text(
-            "SELECT count(*) FROM profiles"
-            " WHERE user_id = :user_id AND archived_at IS NULL"
-        ),
+        text("SELECT count(*) FROM profiles WHERE user_id = :user_id AND archived_at IS NULL"),
         {"user_id": user_id},
     )
     if int(count or 0) >= max_papers:
-        raise PaperCreateError(
-            "paper_limit", f"a reader may have at most {max_papers} papers"
-        )
+        raise PaperCreateError("paper_limit", f"a reader may have at most {max_papers} papers")
     chosen_layout = layout if layout is not None else layout_preset("front_page")
     validate_layout(chosen_layout)
     schedule = default_schedule(await profiles.owner_timezone())

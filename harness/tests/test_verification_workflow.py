@@ -305,10 +305,10 @@ def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
     ):
         assert f"--include-operation-id {operation}" in section
     assert "--exclude-checks content_type_conformance" in section
-    # The NUL carve-out is pinned with its reason in the job comment: a
-    # NUL in a paper name 500s at psycopg today (backend defect, seed
-    # 777); the flag comes off when validation answers 422 instead.
-    assert "--generation-allow-x00 false" in section
+    # No NUL generation carve-out: profile validation rejects NUL strings
+    # with a 422 (seed 777's psycopg 500 is fixed), so generated NULs are
+    # fuzzed like everything else and must never answer 500.
+    assert "--generation-allow-x00" not in section
     assert "-n 20 -w 1" in section
     assert "$(date +%s) % 100000" in section
     assert "--baseline harness/tests/schemathesis-baseline.json" in section

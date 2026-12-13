@@ -36,6 +36,29 @@ def test_the_default_preset_is_valid() -> None:
     validate_layout(DEFAULT_LAYOUT)
 
 
+@pytest.mark.parametrize(
+    ("mutate", "field"),
+    [
+        (lambda layout: layout.update(name="The \x00Daily"), "name"),
+        (lambda layout: layout["sections"][0].update(title="Front \x00Page"), "sections[0].title"),
+        (lambda layout: layout["sections"][0].update(key="fr\x00ont"), "sections[0].key"),
+        (
+            lambda layout: layout["sections"][0].update(feed={"tags": ["ne\x00ws"]}),
+            "sections[0].feed.tags[0]",
+        ),
+        # `span`/`style` values are not read by the composer, so no field rule
+        # checks them; the NUL scan covers the whole document regardless.
+        (lambda layout: layout["sections"][0].update(span="wide\x00"), "sections[0].span"),
+    ],
+)
+def test_a_string_containing_a_nul_byte_is_refused_wherever_it_sits(mutate, field) -> None:
+    """Postgres text/jsonb cannot store NUL, so a layout carrying one must
+    be refused here (422) instead of failing the insert as a 500."""
+    layout = copy.deepcopy(DEFAULT_LAYOUT)
+    mutate(layout)
+    assert _errors(layout) == [{"field": field, "code": "bad_value"}]
+
+
 def test_an_authored_layout_with_blocks_and_a_dynamic_last_section_is_valid() -> None:
     layout = {
         "schema": 3,

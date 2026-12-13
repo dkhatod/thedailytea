@@ -255,11 +255,10 @@ jobs:
   # deliberate and undeclared), ignored_auth and
   # object_level_authorization (the injected cookie makes auth-replay
   # checks meaningless; foreign-resource 404s are the backend tests' job).
-  # `--generation-allow-x00 false` is the one generation carve-out: a NUL
-  # byte in a paper name currently reaches psycopg and answers 500
-  # (Postgres text cannot contain NUL) — a real backend defect the fuzz
-  # found (seed 777), filed out of this job's scope; drop the flag when
-  # name validation rejects NUL with a 422.
+  # NUL generation stays on: profile validation rejects NUL strings with
+  # a 422 (the paper name in `services/papers.py`, layout strings in
+  # `services/layouts.py`), so the seed-777 psycopg 500 cannot recur —
+  # Postgres text/jsonb cannot store NUL at all.
   schemathesis:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -322,7 +321,6 @@ jobs:
             --include-operation-id get_providers_v1_connections_providers_get \
             --include-operation-id list_editions_v1_profiles__profile_id__editions_get \
             --exclude-checks content_type_conformance,response_headers_conformance,ignored_auth,object_level_authorization \
-            --generation-allow-x00 false \
             -n 20 -w 1 --seed "$seed" \
             --baseline harness/tests/schemathesis-baseline.json
       - name: Drop scratch database
