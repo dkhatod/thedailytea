@@ -30,6 +30,23 @@ FORBIDDEN = (
     "tdt_test_visibility.vitest_runner",
     "tdt_test_visibility.vitest_adapter",
 )
+# What the default post-run lake upkeep legitimately loads: cli._auto_ingest
+# imports the lake chain in-process after the observed run finishes, and the
+# chain reaches vitest.py for name fingerprints (lake_vitest_ingest). Presence
+# after the run is therefore not an adapter leak; the adapter modules below
+# must never load on a pytest-path run, at startup or before auto-ingest.
+LAKE_CHAIN = (
+    "tdt_test_visibility.coverage_collect",
+    "tdt_test_visibility.federation",
+    "tdt_test_visibility.lake",
+    "tdt_test_visibility.lake_ingest",
+    "tdt_test_visibility.lake_vitest_ingest",
+    "tdt_test_visibility.vitest",
+    "duckdb",
+)
+ADAPTERS = tuple(name for name in FORBIDDEN if name != "tdt_test_visibility.vitest")
+WATCHED = tuple(dict.fromkeys((*FORBIDDEN, *LAKE_CHAIN)))
+WATCHED_SCRIPT_LIST = repr(list(WATCHED))
 
 
 def make_repo(tmp_path: Path) -> Path:
@@ -78,32 +95,43 @@ def probe(tmp_path: Path, script: str, *, runner_args: tuple[str, ...] = ()) -> 
     }
 
 
-IMPORT_SCRIPT = """
+def assert_run_isolated(result: dict) -> None:
+    """Startup and the moment before auto-ingest load no adapter or lake
+    module; after the run only the lake chain may appear. `pre_ingest` is
+    None if auto-ingest never ran, which fails loudly instead of passing
+    vacuously."""
+    assert result["startup"] == []
+    assert result["pre_ingest"] == []
+    assert set(result["loaded"]) <= set(LAKE_CHAIN)
+    assert not set(result["loaded"]) & set(ADAPTERS)
+
+
+IMPORT_SCRIPT = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import cli
-loaded = sorted(name for name in (
-    "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
-    "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
-    "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner", "tdt_test_visibility.vitest_adapter",
-) if name in sys.modules)
-print("PROBE_JSON=" + json.dumps({"loaded": loaded, "usage": cli.USAGE}))
+loaded = sorted(name for name in {WATCHED_SCRIPT_LIST} if name in sys.modules)
+print("PROBE_JSON=" + json.dumps({{"loaded": loaded, "usage": cli.USAGE}}))
 """
 
-RUN_SCRIPT = """
+RUN_SCRIPT = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from tdt_test_visibility import cli
+def watched():
+    return sorted(name for name in {WATCHED_SCRIPT_LIST} if name in sys.modules)
+startup = watched()
+pre_ingest = None
+real_auto_ingest = cli._auto_ingest
+def capturing_auto_ingest():
+    global pre_ingest
+    pre_ingest = watched()
+    return real_auto_ingest()
+cli._auto_ingest = capturing_auto_ingest
 rc = cli.main(["run", "split", *sys.argv[2:], "--", sys.executable,
                "-m", "pytest", "-q"])
-loaded = sorted(name for name in (
-    "tdt_test_visibility.playwright", "tdt_test_visibility.pwsummary",
-    "tdt_test_visibility.vitest", "tdt_test_visibility.vtsummary",
-    "tdt_test_visibility.ports", "tdt_test_visibility.playwright_runner",
-    "tdt_test_visibility.vitest_runner", "tdt_test_visibility.vitest_adapter",
-) if name in sys.modules)
-print("PROBE_JSON=" + json.dumps({"loaded": loaded, "rc": rc}))
+print("PROBE_JSON=" + json.dumps(
+    {{"loaded": watched(), "startup": startup, "pre_ingest": pre_ingest, "rc": rc}}))
 """
 
 CIRCLE_SCRIPT = """
@@ -122,6 +150,7 @@ print("PROBE_JSON=" + json.dumps({"loaded": loaded}))
 def test_importing_cli_loads_no_adapter_module(tmp_path: Path) -> None:
     make_repo(tmp_path)
     result = probe(tmp_path, IMPORT_SCRIPT)
+    # Startup laziness covers the lake chain too: importing cli pulls neither.
     assert result["loaded"] == []
     assert "observe run <stage>" in result["usage"]
 
@@ -131,7 +160,7 @@ def test_pytest_run_loads_no_adapter_module(tmp_path: Path, runner_args: tuple[s
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT, runner_args=runner_args)
     assert result["rc"] == 0, result["stderr"] + result["stdout"]
-    assert result["loaded"] == []
+    assert_run_isolated(result)
 
 
 def test_core_modules_import_in_any_order_without_a_cycle(tmp_path: Path) -> None:
@@ -282,7 +311,7 @@ def test_explicit_playwright_run_refuses_structurally(tmp_path: Path) -> None:
     )
     assert result["returncode"] == 0, result["stderr"]
     assert result["rc"] == 2
-    assert result["loaded"] == []
+    assert_run_isolated(result)
     assert "observer error: runner_unavailable" in result["stderr"]
     assert "Traceback" not in result["stderr"]
     block = result["stderr"].splitlines()
@@ -317,6 +346,11 @@ def test_explicit_vitest_run_without_vitest_token_refuses_after_lazy_adapter_imp
     )
     assert result["returncode"] == 0, result["stderr"]
     assert result["rc"] == 2
+    # The adapter loads lazily during the run, not at cli import/startup.
+    assert result["startup"] == []
+    assert {"tdt_test_visibility.vitest_adapter", "tdt_test_visibility.vitest"} <= set(
+        result["pre_ingest"]
+    )
     assert {"tdt_test_visibility.vitest_adapter", "tdt_test_visibility.vitest"} <= set(
         result["loaded"]
     )
@@ -345,7 +379,7 @@ def test_default_auto_run_is_rc0_without_adapter_imports(tmp_path: Path) -> None
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT)
     assert result["rc"] == 0, result["stdout"] + result["stderr"]
-    assert result["loaded"] == []
+    assert_run_isolated(result)
     assert current_manifest(tmp_path)["runner"] == "pytest"
 
 
@@ -493,7 +527,7 @@ def test_non_vitest_manifest_publishes_empty_vitest_object(tmp_path: Path) -> No
     make_repo(tmp_path)
     result = probe(tmp_path, RUN_SCRIPT)
     assert result["rc"] == 0, result["stdout"] + result["stderr"]
-    assert result["loaded"] == []  # fresh interpreter, order-independent
+    assert_run_isolated(result)  # fresh interpreter, order-independent
     vitest = current_manifest(tmp_path)["vitest"]
     assert vitest == {}
     assert "signature" not in vitest
