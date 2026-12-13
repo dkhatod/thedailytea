@@ -329,6 +329,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Papers */
+        get: operations["list_user_papers_v1_profiles_get"];
+        put?: never;
+        /**
+         * Post Paper
+         * @description Create another paper for this reader (slice D3; frontend wiring later).
+         */
+        post: operations["post_paper_v1_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/default": {
         parameters: {
             query?: never;
@@ -3540,6 +3561,22 @@ export interface components {
             /** H */
             H: number;
         };
+        /**
+         * PaperCreate
+         * @description Create a paper: a name, and optionally an authored layout.
+         *
+         *     Without a layout the paper starts from the same preset as the default
+         *     paper; its schedule always starts from the reader's default cadence
+         *     (changeable afterwards in Paper Settings).
+         */
+        PaperCreate: {
+            /** Name */
+            name: string;
+            /** Layout */
+            layout?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** PaperOut */
         PaperOut: {
             /**
@@ -6094,6 +6131,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FetchNowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_user_papers_v1_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_paper_v1_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
                 };
             };
             /** @description Validation Error */

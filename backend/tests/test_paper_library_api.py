@@ -882,3 +882,51 @@ async def test_listening_names_automatically_filed_source_from_its_last_edition(
     assert response.status_code == 200, response.text
     listening = next(desk for desk in response.json()["desks"] if desk["desk_id"] == "listening")
     assert "Switched On Pop" in listening["recent_sources"]
+
+
+async def test_create_paper_route_and_list(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D3: POST /v1/profiles creates a real second paper; the list
+    shows both oldest-first; the new paper starts empty."""
+    await _reader(client, session)
+    default = (await client.get("/v1/profiles/default")).json()
+
+    created = await client.post("/v1/profiles", json={"name": "  Second paper  "})
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["name"] == "Second paper"
+    assert body["id"] != default["id"]
+
+    listed = (await client.get("/v1/profiles")).json()
+    assert [p["id"] for p in listed] == [default["id"], body["id"]]
+    sources = await client.get(f"/v1/profiles/{body['id']}/sources")
+    assert sources.status_code == 200
+    assert sources.json() == []
+
+    blank = await client.post("/v1/profiles", json={"name": "   "})
+    assert blank.status_code == 422
+
+    bad_layout = await client.post(
+        "/v1/profiles",
+        json={"name": "Bad layout", "layout": {"schema": 99, "name": "x", "sections": []}},
+    )
+    assert bad_layout.status_code == 422, bad_layout.text
+
+
+async def test_create_paper_limit_is_enforced_by_the_service(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The max_profiles_per_user knob: at the limit, creation refuses with
+    a coded 422 instead of minting paper n+1."""
+    from app.services.papers import PaperCreateError, create_paper, get_or_create_default
+
+    user_id = await _reader(client, session)
+    await get_or_create_default(session, user_id=user_id)
+    await session.commit()
+    try:
+        await create_paper(session, user_id=user_id, name="One too many", max_papers=1)
+        raise AssertionError("second paper accepted past the limit")
+    except PaperCreateError as error:
+        assert error.code == "paper_limit"
+        assert error.http_status == 422

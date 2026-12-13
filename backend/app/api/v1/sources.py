@@ -38,6 +38,7 @@ from app.api.v1.source_shapes import (
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
+    PaperCreate,
     PaperOut,
     SecretStatus,
     SectionCoverageOut,
@@ -61,7 +62,13 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import get_or_create_default, get_paper, list_paper_sources
+from app.services.papers import (
+    create_paper,
+    get_or_create_default,
+    get_paper,
+    list_paper_sources,
+    list_papers,
+)
 from app.services.recipes import install_recipe
 from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
@@ -345,6 +352,34 @@ async def post_fetch_now(
 ) -> FetchNowResponse:
     result = await fetch_source_now(session, user_id=user.id, source_id=source_id)
     return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
+
+
+@router.post("/profiles", response_model=PaperOut, status_code=201)
+async def post_paper(
+    body: PaperCreate,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> PaperOut:
+    """Create another paper for this reader (slice D3; frontend wiring later)."""
+    profile = await create_paper(
+        session,
+        user_id=user.id,
+        name=body.name,
+        layout=body.layout,
+        max_papers=settings.max_profiles_per_user,
+    )
+    await session.commit()
+    return PaperOut(id=profile.id, name=profile.name)
+
+
+@router.get("/profiles", response_model=list[PaperOut])
+async def list_user_papers(
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PaperOut]:
+    papers = await list_papers(session, user_id=user.id)
+    return [PaperOut(id=p.id, name=p.name) for p in papers]
 
 
 @router.get("/profiles/default", response_model=PaperOut)

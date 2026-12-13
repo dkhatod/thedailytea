@@ -400,7 +400,7 @@ async def test_a_paper_forget_does_not_fence_the_other_papers_acts(
     scope. An in-flight act on another paper's edition, issued under the
     pre-forget generations, still records."""
     user_id = await _reader(client, session)
-    edition_a, items_a = await _composed(session, user_id)
+    edition_a, _items_a = await _composed(session, user_id)
     edition_b, items_b = await _composed(session, user_id)
     profile_a = await session.scalar(
         text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_a}
