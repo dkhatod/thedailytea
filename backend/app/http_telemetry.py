@@ -60,7 +60,12 @@ _TALLY: ContextVar[QueryTally | None] = ContextVar("http_query_tally", default=N
 
 
 def _tally_queries(
-    conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    conn: Any,
+    cursor: Any,
+    _statement: str,
+    _parameters: Any,
+    _context: Any,
+    _executemany: bool,
 ) -> None:
     tally = _TALLY.get()
     if tally is not None:
@@ -68,7 +73,12 @@ def _tally_queries(
 
 
 def _tally_rows(
-    conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    conn: Any,
+    cursor: Any,
+    _statement: str,
+    _parameters: Any,
+    _context: Any,
+    _executemany: bool,
 ) -> None:
     tally = _TALLY.get()
     if tally is not None:
