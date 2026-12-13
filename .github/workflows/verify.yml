@@ -243,7 +243,7 @@ jobs:
         continue-on-error: true
         run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
       - name: Post visibility PR comment
-        if: always() && github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
