@@ -586,15 +586,10 @@ def test_raising_a_section_budget_never_reduces_the_placed_count() -> None:
         for pages in (1, 2, None):
             budgeted = [dataclasses.replace(sections[0], pages=pages), sections[1]]
             plan = _place(budgeted, spans)
-            counts.append(
-                len(
-                    {
-                        p.item_version_id
-                        for p in plan.placements
-                        if p.section_key == sections[0].key
-                    }
-                )
-            )
+            placed_in_first = {
+                p.item_version_id for p in plan.placements if p.section_key == sections[0].key
+            }
+            counts.append(len(placed_in_first))
         assert counts == sorted(counts), f"seed={seed} counts={counts}"
 
 
