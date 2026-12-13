@@ -543,6 +543,79 @@ jobs:
             uv run python -m harness.tests.schemathesis_app drop
           fi
 
+  vulture-triage:
+    # Dead-code ratchet at vulture --min-confidence 60: fails ONLY on findings new vs backend/vulture_baseline.txt. @60 measured ~30% precision (spike census: ~530 findings on backend/app, bimodal confidence) -- far too noisy to gate PRs, and @100 already gates verify-static on the statically provable class. @60's value is as a nightly triage feed: the known-dead set rides in the baseline (tolerated, shrinkable by deleting code and regenerating), while NEW dead code turns the night red. Removals are notices, never failures -- a shrinking baseline is the welcome direction. A separate job, in parallel like drills/schemathesis: a seconds-long scan must not extend coverage's critical path or share its observed-rc verdict gate, and its red/green reads as its own signal. No continue-on-error: the ratchet is red on new findings by design.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # Vulture exits 3 (not 1) when findings exist and 0 when clean, so
+      # the verdict cannot ride its rc: capture the output, normalize each
+      # finding to `path: kind 'name'` (strip `:line:` and the confidence
+      # suffix, matching the baseline header's regeneration pipeline), and
+      # diff as sets. Any other rc is vulture itself failing -- red, with
+      # its stderr shown, never a silent pass. Inline python over a new
+      # script file: the logic is ~25 lines used by one step, and keeping
+      # it here keeps the ratchet next to the baseline it diffs against.
+      - name: Vulture @60 vs baseline (ratchet)
+        run: |
+          set +e
+          uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 60 > "$RUNNER_TEMP/vulture60.txt" 2> "$RUNNER_TEMP/vulture60.err"
+          vulture_rc=$?
+          set -e
+          if [ "$vulture_rc" -ne 0 ] && [ "$vulture_rc" -ne 3 ]; then
+            echo "::error title=vulture @60 triage::vulture itself failed (rc=$vulture_rc); the ratchet cannot judge:"
+            cat "$RUNNER_TEMP/vulture60.err"
+            exit 1
+          fi
+          uv run python - "$RUNNER_TEMP/vulture60.txt" <<'PYEOF'
+          import re
+          import sys
+          from pathlib import Path
+
+          def normalize(raw: str) -> set[str]:
+              found: set[str] = set()
+              for line in raw.splitlines():
+                  m = re.match(r"^(.*\.py):\d+: (.+) \(\d+% confidence\)$", line.strip())
+                  if m:
+                      found.add(f"{m.group(1)}: {m.group(2)}")
+              return found
+
+          raw = Path(sys.argv[1]).read_text()
+          current = normalize(raw)
+          if raw.strip() and not current:
+              print("::error title=vulture @60 triage::vulture printed findings in an unrecognized format; refusing a silent pass.")
+              sys.exit(1)
+          baseline = {
+              line.strip()
+              for line in Path("backend/vulture_baseline.txt").read_text().splitlines()
+              if line.strip() and not line.startswith("#")
+          }
+          new = sorted(current - baseline)
+          removed = sorted(baseline - current)
+          for line in removed:
+              print(f"removed from baseline set (dead code gone, or baseline stale): {line}")
+          if removed:
+              print(f"::notice title=vulture @60 baseline::{len(removed)} baseline finding(s) no longer reported; regenerate backend/vulture_baseline.txt to shrink it (see its header).")
+          if new:
+              print(f"::error title=vulture @60 ratchet::{len(new)} new dead-code finding(s) vs backend/vulture_baseline.txt:")
+              for line in new:
+                  print(f"NEW {line}")
+              print("Triage each new finding: delete the dead code, or -- only for a proven false positive -- whitelist it in backend/vulture_whitelist.py. Regenerating the baseline to absorb unexamined findings defeats the ratchet.")
+              sys.exit(1)
+          print(f"vulture @60 ratchet: {len(current)} current finding(s), 0 new, {len(removed)} removed vs baseline ({len(baseline)} entries).")
+          PYEOF
+
   # Weekly retention GC for the accumulated-lake chain: scheduled runs
   # only, and only on Mondays (ISO weekday 1, UTC -- the step checks,
   # so widening the cron alone never widens this). Deletes every

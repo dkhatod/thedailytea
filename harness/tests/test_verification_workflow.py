@@ -594,6 +594,26 @@ def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
     assert "D3/D5 remain nightly/full" in section
 
 
+def test_backend_upload_includes_scrubbed_digest_bound_evidence() -> None:
+    # Federation step 3: the run-dir fallback re-ingests from the uploaded
+    # artifact alone, so the upload set must be digest-complete. raw_digest
+    # binds events + manifest + native/pytest.xml + logs/*.log; the observer
+    # scrubs the native/log files at finalize before publish, so uploading
+    # the named scrubbed files preserves the published verdict (red stays
+    # red) without leaking raw failure text. Broad trees stay banned, and
+    # the lake file remains the primary federation unit.
+    section = _verify_job("backend")
+    step = _step_block(section, "Upload visibility evidence")
+    assert ".cache/tdt-visibility/runs/*/events.jsonl" in step
+    assert ".cache/tdt-visibility/runs/*/manifest.json" in step
+    assert ".cache/tdt-visibility/runs/*/native/pytest.xml" in step
+    assert ".cache/tdt-visibility/runs/*/logs/*.log" in step
+    assert ".cache/tdt-visibility/runs/*/summary.json" in step
+    assert ".cache/tdt-visibility/visibility.duckdb" in step
+    assert "runs/**" not in step
+    assert "native/*" not in step
+
+
 def test_backend_drills_cannot_leak_into_gate_verdict() -> None:
     # The final gate reads only the recorded test/observer rcs. The
     # drills step fails the job directly and writes no *_RC, so a
@@ -606,3 +626,140 @@ def test_backend_drills_cannot_leak_into_gate_verdict() -> None:
     assert "drill" not in executable.lower()
     assert "CI_BACKEND_FAST_RC" in executable
     assert "CI_BACKEND_SLOW_RC" in executable
+
+
+ESCAPES_STEP = "Compute selector escapes (shadow)"
+
+
+def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> None:
+    # Shadow escape-rate over the accumulated lake: the latest recorded
+    # selection is scored against later runs and reported in one log line.
+    # Reported, never gated -- thresholds (warn >=1 escape/30 PRs or
+    # rate>2% at n>=50 pairs, hold >5%, from the spike; gating only after
+    # >=12 evaluated windows, a separate change) travel with the step so
+    # the log line is read against them, not as a verdict. Any failure --
+    # missing/empty selections included -- warns and exits 0, and the
+    # step writes no *_RC env var, so the coverage verdict below stays a
+    # pure function of the recorded coverage rc.
+    section = _nightly_job("coverage")
+    assert section.count(f"- name: {ESCAPES_STEP}") == 1
+    step = _step_block(section, ESCAPES_STEP)
+    assert "if: always()" in step
+    assert "continue-on-error: true" in step
+    assert "PYTHONPATH=harness/bin" in step
+    assert "compute_escapes" in step
+    assert "selection_runs" in step
+    assert "escapes: escaped=" in step
+    assert "excused=" in step
+    assert "rate=" in step
+    assert "failures_total=" in step
+    assert "escapes: no recorded selections yet (shadow clock starts with first PR)" in step
+    assert "::warning" in step
+    # Executable lines only (the block capture spans the next step's
+    # leading comments): the step must write no rc the verdict could read.
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "GITHUB_ENV" not in executable
+    assert "NIGHTLY_COVERAGE_RC" not in executable
+    # Exact placement: after the accumulated-lake upload (the lake it
+    # scores is the merged accumulated lake), before the warn-only
+    # error-budget report, and before the verdict, which stays last.
+    # The budget step keeps its place behind this one.
+    names = (
+        "Upload accumulated nightly lake",
+        ESCAPES_STEP,
+        "Error budget at window 3 (warn-only)",
+        "Coverage verdict (observed rc)",
+    )
+    positions = [section.index(f"- name: {name}") for name in names]
+    assert positions == sorted(positions)
+    # The rationale travels with the step (pinned, like the budget
+    # step's): reported-not-gated thresholds and the >=12-window
+    # gating decision.
+    assert "warn >=1 escape/30 PRs or rate>2% (n>=50 pairs)" in section
+    assert "hold >5%" in section
+    assert ">=12 evaluated windows" in section
+
+
+def test_nightly_selector_escapes_cannot_leak_into_coverage_gate() -> None:
+    # The verdict reads only the recorded coverage rc. The escapes step
+    # is warn-only shadow reporting (no *_RC writes, exit 0 on any
+    # failure), so a selector reference in the gate would let shadow
+    # escape data fail (or pass) a job it must never influence -- the
+    # error-budget/selector warn-step pattern, pinned for nightly too.
+    section = _nightly_job("coverage")
+    gate = _step_block(section, "Coverage verdict (observed rc)")
+    assert "compute_escapes" not in gate
+    assert "selector" not in gate.lower()
+    assert "selection" not in gate.lower()
+    assert "escapes" not in gate.lower()
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert 'rc="${NIGHTLY_COVERAGE_RC:-0}"' in executable
+    assert 'exit "$rc"' in executable
+
+
+VULTURE_STEP = "Vulture @60 vs baseline (ratchet)"
+
+
+def test_nightly_vulture_triage_job_is_a_baseline_ratchet() -> None:
+    # Dead-code ratchet, nightly-only: vulture @60 measured ~30% precision
+    # on backend/app (spike verdict, 530 findings on the clean tree), far too
+    # noisy to gate PRs -- @100 already does that in verify-static. @60's
+    # value here is triage without FP-gate noise: the job fails ONLY on
+    # findings new vs the committed baseline, so the known-dead set is
+    # tolerated (and shrinkable) while new dead code turns the night red.
+    # Its own job, parallel like drills/schemathesis: folding it into
+    # coverage would tangle a second verdict into that job's observed-rc
+    # gate and extend its critical path for a seconds-long scan.
+    section = _nightly_job("vulture-triage")
+    assert "timeout-minutes: 10" in section
+    # Same pinned setup as the coverage job (file-wide SHA pinning is
+    # test_nightly_actions_are_pinned_to_full_shas's job; these pin the copy).
+    assert "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" in section
+    assert "astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a" in section
+    assert "uv sync --locked" in section
+    assert "--min-confidence 60" in section
+    assert "backend/vulture_whitelist.py" in section
+    assert "backend/vulture_baseline.txt" in section
+    # The ratchet is red on new findings: nothing swallows the verdict
+    # (executable lines only -- the job comment names the key it refuses).
+    executable = "\n".join(
+        line for line in section.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "continue-on-error" not in executable
+    step = _step_block(section, VULTURE_STEP)
+    assert "::error" in step
+    assert "::notice" in step
+    # Removals shrink the baseline for free: reported, never failed.
+    assert "removed" in step
+    # Rationale travels with the job (pinned like schemathesis's): the
+    # spike numbers a reader needs to judge a red night.
+    assert "30% precision" in section
+    assert "@100 already gates" in section
+
+
+def test_nightly_vulture_triage_cannot_leak_into_coverage_gate() -> None:
+    # The ratchet owns its job's exit code directly and writes no *_RC env
+    # var, so it cannot reach the coverage verdict (a pure function of the
+    # recorded coverage rc) -- and vulture never enters the coverage job.
+    section = _nightly_job("vulture-triage")
+    executable = "\n".join(
+        line for line in section.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "GITHUB_ENV" not in executable
+    assert "NIGHTLY_COVERAGE_RC" not in executable
+    coverage = _nightly_job("coverage")
+    assert "vulture" not in coverage.lower()
+
+
+def test_vulture_baseline_is_sorted_unique_and_normalized() -> None:
+    # Normalized lines only: `path: kind 'name'` -- no line numbers, no
+    # confidence suffix -- so pure line shifts never churn the baseline.
+    # The header documents regeneration; a stale baseline is re-derived
+    # there, never hand-edited finding by finding.
+    text = (ROOT / "backend" / "vulture_baseline.txt").read_text()
+    assert "--min-confidence 60" in text
+    findings = [line for line in text.splitlines() if line and not line.startswith("#")]
+    assert findings, "baseline must record the known-dead set, not be empty"
+    assert findings == sorted(set(findings))
+    for line in findings:
+        assert re.fullmatch(r"backend/app/\S+\.py: unused [\w ]+ '.+'", line), line
