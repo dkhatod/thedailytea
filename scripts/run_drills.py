@@ -14,6 +14,16 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
                            pin (FINDING: env knob inert under conftest strip)
     D4  drifted DB      scratch DB stamped at head's parent revision
                         -> TestDatabaseDriftError fast, remedy names upgrade head
+    D5  hung check      deliberately spinning python child
+                        -> watchdog SIGABRTs the process group; faulthandler
+                           stack sample captured (the sampler itself is drilled)
+
+Watchdog: every check child runs with PYTHONFAULTHANDLER=1 armed (clean_env).
+At the check's timeout_s the runner SIGABRTs the child's process group so the
+interpreter dumps all thread stacks to the log before dying; a bounded sample
+(last-resort ~60 lines, app frames first) lands in summary.json and the drill
+FAILs with reason "timeout + stack sample". Normal completion is unchanged.
+py-spy was rejected for this (macOS attach needs root); faulthandler is in-band.
 
 Run:  uv run python scripts/run_drills.py [--only D1,D4] [--no-memguard] [--keep]  (or: make drills)
 Logs: /tmp/drills/logs/<drill>-<check>.log ; summary: /tmp/drills/logs/summary.json
@@ -23,9 +33,11 @@ Exit: 0 = no FAIL (PASS_WITH_FINDING is a pass with a documented defect),
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -41,8 +53,16 @@ WORK = Path(f"/tmp/drills/work-{os.getpid()}")
 DRILL_KNOBS = [
     "TDT_CORPUS_DIR", "TDT_REFETCHED_CORPUS", "TDT_MEASURED_CORPUS",
     "MATTE_MODEL_DIR", "MATTE_TOOLS", "EDITION_PAGES_MAX",
-    "TEST_DATABASE_URL", "PYTEST_XDIST_WORKER",
+    "TEST_DATABASE_URL", "PYTEST_XDIST_WORKER", "PYTHONFAULTHANDLER",
 ]
+
+# Watchdog bounds: after SIGABRT the group gets this long to dump and exit,
+# then SIGKILL. Memguard's own timeout sits further out as a backstop (its
+# SIGKILL must not preempt the dump); its memory kill is unchanged.
+ABORT_GRACE_S = 10
+KILL_GRACE_S = 5
+MEMGUARD_BACKSTOP_S = 30
+STACK_SAMPLE_LIMIT = 60
 
 RESULTS: list[dict] = []
 
@@ -50,29 +70,111 @@ RESULTS: list[dict] = []
 def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in DRILL_KNOBS}
     env.update(extra or {})
+    # Arm faulthandler in every drill child (uv-run python, pytest, probes):
+    # env is the one mechanism that reaches all shapes without argv surgery.
+    # Forced after `extra` — a drill child is always samplable by the watchdog.
+    env["PYTHONFAULTHANDLER"] = "1"
     return env
+
+
+def stack_sample(out: str, limit: int = STACK_SAMPLE_LIMIT) -> list[str]:
+    """Bounded faulthandler dump from `out`: header, app frames first, then context.
+
+    Takes the last "Fatal Python error" block (the watchdog's SIGABRT dump),
+    surfaces frames in app code / `<string>` probes ahead of stdlib noise, and
+    caps the result at `limit` lines. No dump marker -> bounded non-empty tail.
+    """
+    lines = out.splitlines()
+    starts = [i for i, ln in enumerate(lines) if ln.startswith("Fatal Python error")]
+    if not starts:
+        return [ln for ln in lines if ln.strip()][-limit:]
+    block = [ln for ln in lines[starts[-1]:] if ln.strip()]
+
+    def is_app_frame(ln: str) -> bool:
+        stripped = ln.strip()
+        if not stripped.startswith("File \""):
+            return False
+        path = stripped.split('"', 2)[1] if stripped.count('"') >= 2 else ""
+        return (path == "<string>" or str(REPO) in path or "/app/" in path
+                or path.startswith("backend/"))
+
+    sample: list[str] = []
+    seen: set[str] = set()
+
+    def add(ln: str) -> None:
+        if ln not in seen and len(sample) < limit:
+            seen.add(ln)
+            sample.append(ln)
+
+    for ln in block:
+        if ln.startswith("Fatal Python error"):
+            add(ln)
+            break
+    for ln in block:
+        if is_app_frame(ln):
+            add(ln)
+    for ln in block:
+        add(ln)
+    return sample
+
+
+def _signal_group(pid: int, sig: signal.Signals) -> None:
+    # Already gone (the good case) or nothing left we may signal: both fine.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, sig)
 
 
 def run_check(name: str, argv: list[str], *, env_extra=None, cwd=REPO,
               timeout_s: int = 120, mem_mb: int = 2048, use_memguard=True,
-              log_name: str | None = None) -> dict:
-    """Run one proving check (memguard-wrapped), log it, return timing/excerpt."""
+              log_name: str | None = None, expect_timeout: bool = False) -> dict:
+    """Run one proving check (memguard-wrapped), log it, return timing/excerpt.
+
+    Watchdog: the child leads its own process group (`start_new_session`). If
+    it outlives `timeout_s`, the runner SIGABRTs the group — faulthandler (armed
+    by clean_env) dumps every thread's stack to stderr before the abort — then
+    SIGKILLs after a grace. `timed_out`/`stack_sample` ride along in the result;
+    `expect_timeout=True` marks a drill that times out on purpose (D5), so the
+    generic FAIL forcing in record() does not fire for it. Normal completion
+    returns exactly what it returned before the watchdog existed, plus the
+    (empty) watchdog fields.
+    """
     cmd = list(argv)
     if use_memguard and MEMGUARD.is_file():
-        cmd = [str(MEMGUARD), str(mem_mb), str(timeout_s), *cmd]
+        # Backstop only: the watchdog owns timeout_s. Memguard at timeout_s
+        # would SIGKILL the tree mid-hang and destroy the very stacks we want.
+        cmd = [str(MEMGUARD), str(mem_mb), str(timeout_s + MEMGUARD_BACKSTOP_S), *cmd]
     t0 = time.monotonic()
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=clean_env(env_extra),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
+    timed_out = False
     try:
-        proc = subprocess.run(cmd, cwd=str(cwd), env=clean_env(env_extra),
-                              capture_output=True, text=True, timeout=timeout_s + 30)
-        rc, out = proc.returncode, (proc.stdout + proc.stderr)
-    except subprocess.TimeoutExpired as exc:  # memguard should fire first
-        rc, out = 124, f"RUNNER TIMEOUT after {timeout_s}s\n{(exc.stdout or b'').decode() if isinstance(exc.stdout, bytes) else (exc.stdout or '')}"
+        stdout, stderr = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _signal_group(proc.pid, signal.SIGABRT)
+        try:
+            stdout, stderr = proc.communicate(timeout=ABORT_GRACE_S)
+        except subprocess.TimeoutExpired:
+            _signal_group(proc.pid, signal.SIGKILL)
+            try:
+                stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
+            except subprocess.TimeoutExpired:
+                _signal_group(proc.pid, signal.SIGKILL)
+                stdout, stderr = proc.communicate(timeout=KILL_GRACE_S)
     wall = time.monotonic() - t0
+    out = stdout + stderr
+    if timed_out:
+        out = (f"WATCHDOG TIMEOUT after {timeout_s}s: SIGABRT to process group "
+               f"{proc.pid}; faulthandler stack sample in stderr below\n" + out)
+    rc = 124 if timed_out else proc.returncode
     log = LOGDIR / f"{log_name or name}.log"
     log.write_text(out)
     tail = [ln for ln in out.splitlines() if ln.strip()][-6:]
     return {"check": name, "rc": rc, "wall_s": round(wall, 2), "log": str(log),
-            "tail": tail, "out": out}
+            "tail": tail, "out": out, "pid": proc.pid, "timed_out": timed_out,
+            "expect_timeout": expect_timeout, "timeout_s": timeout_s,
+            "stack_sample": stack_sample(out) if timed_out else []}
 
 
 def excerpt(out: str, *needles: str, width: int = 300) -> list[str]:
@@ -85,10 +187,25 @@ def excerpt(out: str, *needles: str, width: int = 300) -> list[str]:
 
 def record(drill: str, fault: str, verdict: str, wall: float,
            checks: list[dict], asserts: dict[str, bool], notes: list[str]) -> None:
+    # An unexpected watchdog timeout FAILs the drill even if every stated
+    # assertion happened to hold: the hang itself is the finding, and the
+    # captured stack sample is its evidence (full dump stays in the log).
+    unexpected = [c for c in checks if c.get("timed_out") and not c.get("expect_timeout")]
+    if unexpected:
+        verdict = "FAIL"
+        asserts = {**asserts, "no check timed out (watchdog stack sample captured)": False}
+        notes = [*notes, "timeout + stack sample: " + ", ".join(
+            f"{c['check']} ({len(c.get('stack_sample', []))} lines in summary; full dump in {c['log']})"
+            for c in unexpected)]
+    summary_checks = []
+    for c in checks:
+        entry = {k: c[k] for k in ("check", "rc", "wall_s", "log", "tail")}
+        if c.get("timed_out"):
+            entry["timed_out"] = True
+            entry["stack_sample"] = c.get("stack_sample", [])
+        summary_checks.append(entry)
     RESULTS.append({"drill": drill, "fault": fault, "verdict": verdict,
-                    "wall_s": round(wall, 2),
-                    "checks": [{k: c[k] for k in ("check", "rc", "wall_s", "log", "tail")}
-                               for c in checks],
+                    "wall_s": round(wall, 2), "checks": summary_checks,
                     "assertions": asserts, "notes": notes})
     print(f"\n[{drill}] {verdict}  wall={wall:.1f}s  fault: {fault}")
     for c in checks:
@@ -311,7 +428,49 @@ def d4(use_memguard: bool) -> None:
            verdict, time.monotonic() - t0, checks, asserts, notes)
 
 
-DRILLS = {"D1": d1, "D2": d2, "D3": d3, "D4": d4}
+# ---------------------------------------------------------------- D5
+def d5(use_memguard: bool) -> None:
+    """Drill the sampler itself: a hung child must leave a stack, not just die.
+
+    Spawns a deliberately spinning python snippet through the same run_check /
+    memguard path as D1-D4 with a 3s watchdog, asserts the faulthandler dump
+    was captured with the spinning frame, and that the whole process group is
+    reliably gone afterwards (no orphaned spinner left on the machine).
+    """
+    t0 = time.monotonic()
+    code = ("print('DRILL_D5 spinning', flush=True)\n"
+            "def spin_forever():\n"
+            "    while True:\n"
+            "        pass\n"
+            "spin_forever()\n")
+    c = run_check("D5", ["uv", "run", "python", "-c", code],
+                  timeout_s=3, use_memguard=use_memguard,
+                  log_name="D5-watchdog", expect_timeout=True)
+    try:
+        os.killpg(c["pid"], 0)
+        group_gone = False
+    except ProcessLookupError:
+        group_gone = True
+    except PermissionError:
+        group_gone = False
+    sample = c["stack_sample"]
+    asserts = {
+        "watchdog fired at the 3s deadline (timed_out)": c["timed_out"] is True,
+        "rc 124 (timeout convention)": c["rc"] == 124,
+        "child started (marker before the spin)": "DRILL_D5 spinning" in c["out"],
+        "faulthandler dump captured": any(ln.startswith("Fatal Python error") for ln in sample),
+        "stack sample names the spinning frame": any("spin_forever" in ln for ln in sample),
+        "stack sample bounded (<=60 lines)": 0 < len(sample) <= STACK_SAMPLE_LIMIT,
+        "watchdog fired near deadline and runner recovered (<20s)": 2.9 <= c["wall_s"] < 20,
+        "spinning process group reliably dead (pid gone)": group_gone,
+    }
+    verdict = "PASS" if all(asserts.values()) else "FAIL"
+    record("D5", "deliberately spinning python child; 3s watchdog must SIGABRT-sample it",
+           verdict, time.monotonic() - t0, [c], asserts,
+           [f"stack sample ({len(sample)} lines): " + " | ".join(sample[:4])])
+
+
+DRILLS = {"D1": d1, "D2": d2, "D3": d3, "D4": d4, "D5": d5}
 
 
 def git_status() -> str:
