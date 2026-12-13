@@ -47,6 +47,13 @@ setup-browsers:
 check-sizes:
 	uv run python scripts/check_sizes.py
 
+# A lane's own size answer: did the files *I* touched grow past budget? Same per-file lines as
+# `check-sizes`, narrowed to work in progress (uncommitted and untracked against BASE), and green
+# when the tree's other files are red. Pass BASE=origin/main to include branch commits. Never add
+# it to `verify-static`: the PR gate must still see the whole tree.
+check-sizes-changed:
+	uv run python scripts/check_sizes.py --changed $(BASE)
+
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
 BASE ?= HEAD
 verify-docs:
@@ -77,9 +84,9 @@ warm-compose:
 # runs it). FILES="a.py b.py" — usually via `make verify-static-changed` — is the
 # lane form: a lane tests smart over the files it touched instead of paying a
 # whole-tree scan, and the PR gate still sees the whole tree before merge.
-# The lane form skips the two checks that read whole-tree facts — vulture's
-# whitelist and the size budgets — and scripts/check_sizes.py has no path filter
-# at all, so it can only run repo-wide.
+# The lane form skips the two checks that read whole-tree facts — vulture's whitelist
+# and the repo-wide size budgets; the size answer for a lane's own files is
+# `make check-sizes-changed`, a filter rather than a smaller ceiling.
 FILES ?=
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
@@ -108,7 +115,7 @@ ifeq ($(strip $(FILES)),)
 	uv run pyrefly check . $(PYREFLY_EXCLUDES)
 	uv run python scripts/check_sizes.py
 else
-	@echo "verify-static (scoped): $(words $(FILES)) file(s); scripts/check_sizes.py has no path filter, so the size gate runs repo-wide only (make check-sizes)"
+	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	$(call SCOPED_STATIC,$(FILES))
 endif
 
@@ -128,7 +135,8 @@ verify-static-changed:
 	set -- $$files; \
 	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
 	$(call SCOPED_STATIC,$$files) && \
-	echo "verify-static-changed: green; the size gate runs repo-wide only (make check-sizes)"
+	uv run python scripts/check_sizes.py --changed && \
+	echo "verify-static-changed: green"
 
 verify-fast: warm-compose faces-check verify-static
 	uv run lint-imports
