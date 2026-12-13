@@ -58,7 +58,12 @@ def _connection(conn):
 
 def _fetch(conn, sql: str, params: tuple = ()) -> list[tuple]:
     try:
-        cur = conn.execute(sql, list(params)) if params else conn.execute(sql)
+        if isinstance(params, dict):
+            cur = conn.execute(sql, params)
+        elif params:
+            cur = conn.execute(sql, list(params))
+        else:
+            cur = conn.execute(sql)
         return [tuple(row) for row in cur.fetchall()]
     except Exception:
         return []
@@ -182,7 +187,9 @@ def _section_regressions(ctx: _DiffContext) -> str:
     shown = [(d, n) for d, n in deltas if d > 0][:5]
     if shown:
         for d, n in shown:
-            lines.append(f"- `{n}` — +{int(d)}ms (latest {int(cur_t[n])}ms vs {int(prev_t[n])}ms)")
+            lines.append(
+                f"- `{n}` — +{int(d)}ms (latest {int(cur_t[n])}ms vs {int(prev_t[n])}ms)"
+            )
     else:
         lines.append("- none recorded")
     return "\n".join(lines)

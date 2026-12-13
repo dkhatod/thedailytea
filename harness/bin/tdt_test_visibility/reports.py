@@ -49,6 +49,7 @@ DEFAULT_THRESHOLD_MS = 240_000
 
 _DEFAULT_LIMITS: dict[str, int] = {
     "slow": 50,
+    "desk-debt": 200,
     "file-budget": 20,
     "hermeticity": 50,
 }

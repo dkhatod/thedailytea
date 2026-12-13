@@ -12,8 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOL_DIR = ROOT / "harness" / "bin"
 sys.path.insert(0, str(TOOL_DIR))
 
-from tdt_test_visibility import agentloop  # noqa: E402
-from tdt_test_visibility import agentloop_sections  # noqa: E402
+from tdt_test_visibility import (  # noqa: E402
+    agentloop,
+    agentloop_sections,
+)
 
 DDL = [
     "CREATE TABLE runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
@@ -126,7 +128,8 @@ def test_file_friction_dry_run_files_nothing(conn, capsys):
 def test_file_friction_delegates_to_writer_seam(conn, monkeypatch):
     sent: list[str] = []
     monkeypatch.setattr(
-        agentloop, "file_friction_entry",
+        agentloop,
+        "file_friction_entry",
         lambda text, dry_run=False: sent.append(text) or True,
     )
     assert agentloop.file_friction(conn=conn) == ["sig-new"]
@@ -190,7 +193,12 @@ def test_quarantine_header_and_candidate(conn):
 
 def test_routes_registry_and_generic_dispatch(conn, capsys):
     assert set(agentloop.ROUTES) == {
-        "brief", "pr-comment", "friction", "quarantine", "run-health", "digest",
+        "brief",
+        "pr-comment",
+        "friction",
+        "quarantine",
+        "run-health",
+        "digest",
     }
     modes = {name: spec.write_mode for name, spec in agentloop.ROUTES.items()}
     assert modes == {
@@ -228,11 +236,10 @@ def test_verify_workflow_wiring():
     # RP0: both real pytest gate runs are observed, rc captured for the final gate.
     assert (
         "observe run ci-backend -- uv run pytest backend/tests harness/tests"
-        " -x -q -m \"not slow\"" in text
+        ' -x -q -m "not slow"' in text
     )
     slow_wrap = (
-        "observe run ci-backend-slow -- uv run pytest"
-        " backend/tests harness/tests -q -m slow"
+        "observe run ci-backend-slow -- uv run pytest backend/tests harness/tests -q -m slow"
     )
     assert slow_wrap in text
     assert "CI_BACKEND_FAST_RC" in text and "CI_BACKEND_SLOW_RC" in text
@@ -268,3 +275,19 @@ def test_digest_route_clusters_failures_by_signature(conn):
     assert body.index("sig-gone") < body.index("sig-new")
     assert GONE in body and FLAKY in body
     assert agentloop.ROUTES["digest"].write_mode == "read"
+
+
+def test_digest_names_truncated_clusters(conn):
+    """D5: a capped digest must say how many signatures it did not show."""
+    for i in range(55):
+        sig = f"sig-x{i:02d}"
+        conn.execute(
+            "INSERT INTO test_results (run_id,nodeid,file,line,outcome,reason_code,"
+            "signature,setup_ms,call_ms,teardown_ms,total_ms,attempt)"
+            " VALUES ('r3',?, ?, 1, 'failed', 'assertion', ?, 1, 1, 1, 3, 1)",
+            [f"{A}::test_x{i}", A, sig],
+        )
+    body = agentloop.digest(conn=conn)
+    shown = [ln for ln in body.splitlines() if ln.startswith("- `sig-")]
+    assert len(shown) == 50
+    assert "more signature" in body

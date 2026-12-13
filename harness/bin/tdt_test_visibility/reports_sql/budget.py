@@ -9,15 +9,31 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         "Error budget (suite SLO burn)",
         "Over the last N runs vs the prior N: flake_rate = nodeids with both pass and "
         "fail / tested nodeids (budget 2% — >1 flaky in 50 exercised nodeids is "
-        "chronic noise); failure_rate = failed / all results (budget 5% — red on "
+        "chronic noise); failure_rate = failed / decided results "
+        "(pass+fail only, unknowns excluded; budget 5% — red on "
         ">1 in 20 is burning); duration_drift = p95 total_ms vs prior window "
         "(budget +20%, the regressions lift). Budgets are SQL constants: "
         "reports.py's param whitelist (limit/runs_window/threshold_ms) has no "
-        "budget knob yet. Verdict BREACH when observed > budget; <3 runs in "
+        "budget knob yet. Windows count only complete runs (>=1 decided result, >=80% decided) "
+        "decided) so truncated/aborted runs cannot manufacture drift. "
+        "Verdict BREACH when observed > budget; <3 runs in "
         "window (or no prior p95) reads 'insufficient history', no percentages.",
         """
-        WITH ranked AS (
-            SELECT run_id, row_number() OVER (ORDER BY started_at DESC, run_id DESC) rn FROM runs),
+        WITH complete_runs AS (
+            SELECT r.run_id, r.started_at FROM runs r
+            JOIN (
+                SELECT run_id, count(*) AS n,
+                       count(*) FILTER (
+                           WHERE lower(coalesce(outcome, '')) IN
+                               ('passed', 'pass', 'failed', 'fail', 'error')
+                       ) AS decided
+                FROM test_results GROUP BY run_id
+            ) c USING (run_id)
+            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n),
+        ranked AS (
+            SELECT run_id,
+                   row_number() OVER (ORDER BY started_at DESC, run_id DESC) rn
+            FROM complete_runs),
         window_runs AS (SELECT run_id FROM ranked WHERE rn <= $runs_window),
         prior_runs AS (SELECT run_id FROM ranked WHERE rn > $runs_window AND rn <= 2*$runs_window),
         run_counts AS (
@@ -36,7 +52,9 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
                    count(*) FILTER (WHERE has_pass OR has_fail) AS tested_nodeids FROM per_nodeid),
         result_counts AS (
             SELECT count(*) FILTER (WHERE outcome IN ('failed', 'fail', 'error')) AS failed_results,
-                   count(*) AS all_results FROM current_results),
+                   count(*) FILTER (
+                       WHERE outcome IN ('passed', 'pass', 'failed', 'fail', 'error')
+                   ) AS all_results FROM current_results),
         p95s AS (
             SELECT (SELECT quantile_cont(total_ms, 0.95) FROM current_results
                     WHERE total_ms IS NOT NULL) AS current_p95_ms,
@@ -61,7 +79,7 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
                     WHEN 100.0 * ct.failed_results / ct.all_results > 5.0 THEN 'BREACH'
                     ELSE 'within budget' END,
                CAST(ct.failed_results AS VARCHAR) || ' failed / '
-                   || CAST(ct.all_results AS VARCHAR) || ' results'
+                   || CAST(ct.all_results AS VARCHAR) || ' decided results'
         FROM run_counts rc, result_counts ct
         UNION ALL
         SELECT 'duration_drift',
@@ -74,8 +92,13 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
                     THEN 'insufficient history'
                     WHEN 100.0 * (p.current_p95_ms - p.prior_p95_ms) / p.prior_p95_ms > 20.0
                     THEN 'BREACH' ELSE 'within budget' END,
-               CASE WHEN p.prior_p95_ms IS NULL OR p.current_p95_ms IS NULL
-                    THEN 'no prior/current p95 to compare'
+               CASE WHEN p.prior_p95_ms IS NULL AND p.current_p95_ms IS NULL
+                    THEN 'no p95 in either window'
+                    WHEN p.prior_p95_ms IS NULL
+                    THEN 'no prior-window p95 (prior runs: '
+                         || CAST(rc.prior_runs AS VARCHAR) || ')'
+                    WHEN p.current_p95_ms IS NULL
+                    THEN 'no current-window p95'
                     ELSE 'p95 ' || CAST(p.current_p95_ms AS VARCHAR) || ' ms vs prior '
                          || CAST(p.prior_p95_ms AS VARCHAR) || ' ms over '
                          || CAST(rc.prior_runs AS VARCHAR) || ' prior run(s)' END
@@ -88,17 +111,31 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
     "desk-debt": ReportSpec(
         "Desk debt",
         "Debt by desk over the last N runs, worst first: failing results, flaky "
-        "nodeids, p95 total_ms, skips. Desk heuristic: basename of test_<desk>_*.py "
+        "nodeids, p95 total_ms, skips. Desk heuristic: test_curated_<topic>_*.py "
+        "is curated/<topic>; other test_<desk>_*.py "
         "(any directory) is <desk>; every other file's desk is its basename. "
         "Clean desks are shown too, last, so zero debt stays visible.",
         """
-        WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
+        WITH complete_runs AS (
+            SELECT r.run_id, r.started_at FROM runs r
+            JOIN (
+                SELECT run_id, count(*) AS n,
+                       count(*) FILTER (
+                           WHERE lower(coalesce(outcome, '')) IN
+                               ('passed', 'pass', 'failed', 'fail', 'error')
+                       ) AS decided
+                FROM test_results GROUP BY run_id
+            ) c USING (run_id)
+            WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n),
+        last_runs AS (SELECT run_id FROM complete_runs ORDER BY started_at DESC LIMIT $runs_window),
         with_file AS (
             SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms,
                    coalesce(nullif(tr.file,''), split_part(tr.nodeid,'::',1), '<unknown>') AS fpath
             FROM test_results tr JOIN last_runs USING (run_id)),
         classified AS (
-            SELECT CASE WHEN regexp_matches(bname, '^test_([^_]+)_.+[.]py$')
+            SELECT CASE WHEN regexp_matches(bname, '^test_curated_([^_.]+)(?:_.*)?[.]py$')
+                        THEN 'curated/' || regexp_extract(bname, '^test_curated_([^_.]+)', 1)
+                        WHEN regexp_matches(bname, '^test_([^_]+)_.+[.]py$')
                         THEN regexp_extract(bname, '^test_([^_]+)_', 1) ELSE bname END AS desk,
                    nodeid,
                    outcome IN ('passed', 'pass') AS is_pass,

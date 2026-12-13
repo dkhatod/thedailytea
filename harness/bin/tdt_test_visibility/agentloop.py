@@ -407,13 +407,23 @@ def digest(conn=None) -> str:
     nodeids + first-seen run per cluster. Read-only; prints via ROUTES.
     """
     with _connection(conn) as c:
+        recent_rows = _fetch(c, "SELECT run_id FROM runs ORDER BY started_at DESC LIMIT 20")
+        recent_ids = [r[0] for r in recent_rows]
         clusters = _fetch(
             c,
             "SELECT signature, count(*) AS n, count(DISTINCT run_id) AS runs,"
             " min(run_id) AS first_run FROM test_results"
-            " WHERE signature IS NOT NULL"
+            " WHERE run_id = ANY($recent) AND signature IS NOT NULL"
             " AND lower(coalesce(outcome,'')) IN ('failed','fail','error')"
-            " GROUP BY signature ORDER BY n DESC, signature LIMIT 50",
+            " GROUP BY signature ORDER BY n DESC, first_run ASC, signature ASC LIMIT 50",
+            {"recent": recent_ids},
+        )
+        totals = _fetch(
+            c,
+            "SELECT count(DISTINCT signature) FROM test_results"
+            " WHERE run_id = ANY($recent) AND signature IS NOT NULL"
+            " AND lower(coalesce(outcome,'')) IN ('failed','fail','error')",
+            {"recent": recent_ids},
         )
         lines = ["# Failure digest", ""]
         if not clusters:
@@ -433,6 +443,9 @@ def digest(conn=None) -> str:
                 f"- `{signature}` — {count} failing result(s) in {run_count} run(s),"
                 f" first seen run `{first_run}`: {names}"
             )
+        total_clusters = totals[0][0] if totals else len(clusters)
+        if total_clusters > len(clusters):
+            lines.append(f"_+{total_clusters - len(clusters)} more signature(s) not shown._")
         lines.append("")
         return "\n".join(lines)
 

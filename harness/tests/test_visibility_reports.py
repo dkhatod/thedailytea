@@ -35,7 +35,7 @@ DDL = [
     "CREATE TABLE test_results(run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
     " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE,"
-    " attempt INTEGER)",
+    " attempt INTEGER, skip_reason VARCHAR)",
     "CREATE TABLE signatures(signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
     "CREATE TABLE env_snapshots(run_id VARCHAR PRIMARY KEY, python_version VARCHAR,"
@@ -169,7 +169,12 @@ def _seed(conn: duckdb.DuckDBPyConnection) -> None:
     )
 
     for row in results:
-        conn.execute("INSERT INTO test_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", row)
+        conn.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+            " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            row,
+        )
 
     counts: dict[str, dict[str, int]] = {
         rid: {"passed": 0, "failed": 0, "skipped": 0} for rid in RUN_IDS
@@ -565,7 +570,9 @@ def _seed_small_lake(
         for run_id, file, nodeid, outcome, total in rows:
             reason = "ok" if outcome == "passed" else "assertion" if outcome == "failed" else "skip"
             conn.execute(
-                "INSERT INTO test_results VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+            " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     run_id,
                     nodeid,
@@ -618,13 +625,14 @@ def test_error_budget_breach_on_flake_metric(tmp_path: Path) -> None:
     try:
         # Window = latest 3 runs (d04-d06); prior window = d01-d03.
         # Flake: 1 of 8 tested nodeids flaky (alpha flaky_two) = 12.5% > 2%.
-        # Failure: 4 of 24 results failed = 16.67% > 5%.
+        # Failure: 4 of 23 decided results failed = 17.39% > 5% (1 skipped excluded).
         # Drift: p95 300 ms vs prior 100 ms = +200% > 20% budget.
         md = reports.run_report("error-budget", conn=conn, params={"runs_window": 3})
         flake = _budget_row(md, "flake_rate")
         assert flake[1] == "12.5" and flake[2] == "2" and flake[3] == "BREACH"
         failure = _budget_row(md, "failure_rate")
-        assert failure[1] == "16.67" and failure[2] == "5" and failure[3] == "BREACH"
+        # 4 failed / 23 decided results.
+        assert failure[1] == "17.39" and failure[2] == "5" and failure[3] == "BREACH"
         drift = _budget_row(md, "duration_drift")
         assert drift[1] == "200" and drift[2] == "20" and drift[3] == "BREACH"
         # Default window swallows all 4 runs, leaving no prior window.
@@ -703,3 +711,71 @@ def test_error_budget_takeaway_names_breaches(tmp_path: Path) -> None:
         conn.close()
     takeaway = next(line for line in md.splitlines() if line.startswith("**Takeaway:**"))
     assert "BREACH" in takeaway and "flake_rate" in takeaway
+
+
+def test_error_budget_failure_rate_uses_decided_denominator(tmp_path: Path) -> None:
+    """D1: unknown outcomes must not dilute the failure rate."""
+    path = tmp_path / "decided.duckdb"
+    runs = [("d01", 1), ("d02", 2), ("d03", 3)]
+    rows = []
+    for run_id, _day in runs:
+        rows.append((run_id, "test_a.py", "test_a.py::test_broken", "failed", 100.0))
+        rows += [(run_id, "test_a.py", f"test_a.py::test_ok{i}", "passed", 10.0) for i in range(16)]
+        rows += [
+            (run_id, "test_a.py", f"test_a.py::test_unknown{i}", "unknown", 0.0) for i in range(3)
+        ]
+    _seed_small_lake(path, runs, rows)
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        md = reports.run_report("error-budget", conn=conn)
+    finally:
+        conn.close()
+    failure = _budget_row(md, "failure_rate")
+    # 3 failed / 51 decided = 5.88% BREACH; all-results dilution would read 5.0%.
+    assert failure[1] == "5.88" and failure[3] == "BREACH"
+    assert "decided" in failure[4]
+
+
+def test_desk_debt_splits_curated_topics(tmp_path: Path) -> None:
+    """D4: test_curated_<topic> files are distinct desks, not one 'curated'."""
+    path = tmp_path / "desks.duckdb"
+    runs = [("d01", 1), ("d02", 2), ("d03", 3)]
+    rows = []
+    for run_id, _day in runs:
+        rows.append(
+            (
+                run_id,
+                "backend/tests/test_curated_desk_corpus.py",
+                "backend/tests/test_curated_desk_corpus.py::test_x",
+                "failed",
+                100.0,
+            )
+        )
+        rows.append(
+            (
+                run_id,
+                "backend/tests/test_curated_boxes.py",
+                "backend/tests/test_curated_boxes.py::test_y",
+                "passed",
+                10.0,
+            )
+        )
+        rows += [
+            (
+                run_id,
+                "backend/tests/test_other.py",
+                f"backend/tests/test_other.py::test_p{i}",
+                "passed",
+                5.0,
+            )
+            for i in range(8)
+        ]
+    _seed_small_lake(path, runs, rows)
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        md = reports.run_report("desk-debt", conn=conn)
+    finally:
+        conn.close()
+    assert "| curated/desk |" in md
+    assert "| curated/boxes |" in md
+    assert "| curated |" not in md
