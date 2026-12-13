@@ -303,3 +303,258 @@ def test_has_breach_is_header_aware_not_substring() -> None:
         "| failure_rate | 9 | 5 | BREACH | x |\n"
     )
     assert reports.has_breach(data_verdict) is True
+
+
+def _seed_drift_only_lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seed 6 passed-only runs via the lake API (mirrors ``_seed_strict_lake``).
+
+    Prior window (days 1-3) at 100 ms, current window (days 4-6) at 300 ms:
+    with ``--runs-window 3`` only duration_drift breaches (+200% > 20%);
+    flake_rate and failure_rate stay within budget. This is the graduation
+    lake: unscoped strict fails on drift alone, scoped strict on the two
+    mature metrics must not.
+    """
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "vis"))
+    from tdt_test_visibility.lake import connect
+
+    nodeids = [
+        "test_strict.py::test_candidate",
+        *[f"test_strict.py::test_stable_{i}" for i in range(9)],
+    ]
+    conn = connect()
+    try:
+        for day in range(1, 7):
+            run_id = f"s{day:02d}"
+            total_ms = 100 if day <= 3 else 300
+            conn.execute(
+                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    run_id,
+                    f"2026-02-{day:02d}T09:00:00",
+                    f"2026-02-{day:02d}T09:05:00",
+                    "suite",
+                    0,
+                    "trustworthy",
+                    len(nodeids),
+                    0,
+                    0,
+                    0,
+                    "mac",
+                ),
+            )
+            for nodeid in nodeids:
+                conn.execute(
+                    "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
+                    " reason_code, signature, setup_ms, call_ms, teardown_ms, total_ms,"
+                    " attempt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        run_id,
+                        nodeid,
+                        "test_strict.py",
+                        1,
+                        "passed",
+                        "ok",
+                        None,
+                        10,
+                        total_ms - 20,
+                        10,
+                        total_ms,
+                        1,
+                    ),
+                )
+    finally:
+        conn.close()
+
+
+def test_has_breach_scoped_to_first_column_metric() -> None:
+    from tdt_test_visibility import reports
+
+    header = "| metric | observed_pct | budget_pct | verdict | evidence |"
+    sep = "| --- | --- | --- | --- | --- |"
+    md = (
+        f"{header}\n{sep}\n"
+        "| flake_rate | 10 | 2 | BREACH | 1 flaky |\n"
+        "| failure_rate | 0 | 5 | within budget | BREACH |\n"
+        "| duration_drift | 200 | 20 | BREACH | p95 |\n"
+    )
+    # Unscoped (today's semantics) still sees any BREACH.
+    assert reports.has_breach(md) is True
+    # Scoped: only rows whose first (metric) cell is in the set count.
+    assert reports.has_breach(md, metrics={"flake_rate"}) is True
+    assert reports.has_breach(md, metrics=["duration_drift"]) is True
+    assert reports.has_breach(md, metrics={"failure_rate"}) is False
+    assert reports.has_breach(md, metrics=set()) is False
+    assert reports.has_breach(md, metrics={"no_such_metric"}) is False
+    # Exact cell match, no prefix luck: flake_rate_extra is not flake_rate.
+    prefixed = f"{header}\n{sep}\n| flake_rate_extra | 9 | 2 | BREACH | x |\n"
+    assert reports.has_breach(prefixed) is True
+    assert reports.has_breach(prefixed, metrics={"flake_rate"}) is False
+    # Scoped verdicts still respect the verdict column, not prose/evidence.
+    assert reports.has_breach(md, metrics={"failure_rate"}) is False
+
+
+def test_strict_metric_scoped_to_flake_rate_breaches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_strict_lake(tmp_path, monkeypatch, flaky=True)
+    # Flag before the name, value consumed as a value (not a second name),
+    # and --runs-window composes after it.
+    done = _observe_report(
+        tmp_path,
+        "--strict-metric",
+        "flake_rate",
+        "error-budget",
+        "--runs-window",
+        "3",
+    )
+    assert done.returncode == 1
+    assert "| flake_rate |" in done.stdout
+    assert "| BREACH |" in done.stdout
+    # Same lake scoped to a within-budget metric exits 0 (failure_rate is
+    # 1/30 = 3.33% < 5% here), composing with other params in any order.
+    other = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "failure_rate",
+        "--threshold-ms",
+        "10",
+        "--limit",
+        "10",
+        "--runs-window",
+        "3",
+    )
+    assert other.returncode == 0
+    assert other.stdout == done.stdout
+
+
+def test_strict_metric_graduation_drift_only_breach_is_scoped_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_drift_only_lake(tmp_path, monkeypatch)
+    # Graduation use-case: only duration_drift breaches, so scoped strict
+    # on the mature metrics passes while the report still renders the drift
+    # BREACH row.
+    scoped_out = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "flake_rate,failure_rate",
+        "--runs-window",
+        "3",
+    )
+    assert scoped_out.returncode == 0
+    assert "| duration_drift |" in scoped_out.stdout
+    assert "| BREACH |" in scoped_out.stdout
+    assert "| flake_rate | 0 |" in scoped_out.stdout
+    # Unscoped --strict on the identical lake/render exits 1.
+    unscoped = _observe_report(tmp_path, "error-budget", "--strict", "--runs-window", "3")
+    assert unscoped.returncode == 1
+    assert unscoped.stdout == scoped_out.stdout
+    # Scoping to the breaching metric (csv spaces tolerated) exits 1.
+    scoped_in = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "flake_rate, duration_drift",
+        "--runs-window",
+        "3",
+    )
+    assert scoped_in.returncode == 1
+
+
+def test_strict_metric_wins_over_strict_when_both_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Precedence pin: when both flags are present the metric list wins, so
+    # a scoped-out drift BREACH exits 0 despite --strict; scoping to the
+    # breaching metric still exits 1. Order of the flags does not matter.
+    _seed_drift_only_lake(tmp_path, monkeypatch)
+    scoped_out = _observe_report(
+        tmp_path,
+        "--strict",
+        "error-budget",
+        "--strict-metric",
+        "flake_rate,failure_rate",
+        "--runs-window",
+        "3",
+    )
+    assert scoped_out.returncode == 0
+    scoped_in = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "duration_drift",
+        "--strict",
+        "--runs-window",
+        "3",
+    )
+    assert scoped_in.returncode == 1
+
+
+def test_strict_metric_unknown_is_rc2_but_still_renders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_strict_lake(tmp_path, monkeypatch, flaky=True)
+    done = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "bogus_metric,flake_rate",
+        "--runs-window",
+        "3",
+    )
+    assert done.returncode == 2
+    # Render first, then exit (mirrors --strict): the table is still printed.
+    assert "| flake_rate |" in done.stdout
+    assert "bogus_metric" in done.stderr
+    for valid in ("flake_rate", "failure_rate", "duration_drift"):
+        assert valid in done.stderr
+
+
+def test_strict_metric_missing_value_is_rc2_but_still_renders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_strict_lake(tmp_path, monkeypatch, flaky=True)
+    done = _observe_report(tmp_path, "error-budget", "--strict-metric")
+    assert done.returncode == 2
+    assert "| flake_rate |" in done.stdout
+    assert "--strict-metric" in done.stderr
+
+
+def test_strict_metric_on_non_error_budget_is_rc2_but_still_renders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Scoped strict is error-budget only (the only metric-bearing report);
+    # other reports render, then exit 2 with that message.
+    _seed_strict_lake(tmp_path, monkeypatch, flaky=True)
+    done = _observe_report(
+        tmp_path, "slow", "--strict-metric", "flake_rate", "--threshold-ms", "10"
+    )
+    assert done.returncode == 2
+    assert "| nodeid |" in done.stdout
+    assert "error-budget" in done.stderr
+    assert "--strict-metric" in done.stderr
+
+
+def test_strict_metric_unknown_report_is_rc2(tmp_path: Path) -> None:
+    done = _observe_report(tmp_path, "no-such-report", "--strict-metric", "flake_rate")
+    assert done.returncode == 2
+
+
+def test_strict_metric_insufficient_history_exits_0(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_strict_lake(tmp_path, monkeypatch, flaky=False)
+    # duration_drift has no prior window in a 3-run lake: insufficient
+    # history must never fail scoped strict.
+    done = _observe_report(
+        tmp_path,
+        "error-budget",
+        "--strict-metric",
+        "duration_drift",
+        "--runs-window",
+        "3",
+    )
+    assert done.returncode == 0
+    assert "insufficient history" in done.stdout

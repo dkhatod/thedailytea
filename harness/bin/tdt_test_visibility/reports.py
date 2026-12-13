@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import importlib
 import re
+from collections.abc import Collection
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -305,7 +306,7 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
                 active.close()
 
 
-def has_breach(markdown: str) -> bool:
+def has_breach(markdown: str, metrics: Collection[str] | None = None) -> bool:
     """True when a rendered table row's verdict cell is exactly ``BREACH``.
 
     Header-aware: the verdict column index comes from the header row
@@ -315,7 +316,13 @@ def has_breach(markdown: str) -> bool:
     verdicts today, so a strict check on other reports is a no-op.
     Escaped pipes (``\\|``, as ``_fmt_cell`` emits) do not split cells,
     and 'insufficient history' verdicts are not ``BREACH``.
+
+    Scoped form: when ``metrics`` is given, only rows whose first cell
+    (the metric column, as ``_error_budget_takeaway`` reads ``row[0]``)
+    is exactly in ``metrics`` count; ``None`` is the unscoped any-BREACH
+    check and an empty collection never breaches.
     """
+    wanted: set[str] | None = None if metrics is None else set(metrics)
     verdict_idx: int | None = None
     at_table_start = True
     for line in markdown.splitlines():
@@ -342,7 +349,11 @@ def has_breach(markdown: str) -> bool:
             continue
         if all(cell and set(cell) <= {"-"} for cell in cells):
             continue  # separator row (---)
-        if len(cells) > verdict_idx and cells[verdict_idx] == "BREACH":
+        if (
+            len(cells) > verdict_idx
+            and cells[verdict_idx] == "BREACH"
+            and (wanted is None or cells[0] in wanted)
+        ):
             return True
     return False
 

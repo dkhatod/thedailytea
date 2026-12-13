@@ -137,6 +137,12 @@ def show_command(args: list[str]) -> int:
     return 0
 
 
+# Metric row names emitted by the error-budget report (reports_sql/budget.py).
+# --strict-metric is scoped strict for that report only: no other report
+# carries a metric column with BREACH verdicts today.
+_ERROR_BUDGET_METRICS = ("flake_rate", "failure_rate", "duration_drift")
+
+
 def _report_command(args: list[str]) -> int:
     from .reports import REPORTS, has_breach, list_reports, run_report
 
@@ -146,6 +152,10 @@ def _report_command(args: list[str]) -> int:
     params: dict[str, int] = {}
     names = []
     strict = False
+    strict_metrics: list[str] | None = None
+    # Deferred until after rendering: a valid report still prints before
+    # the rc 2, mirroring --strict's render-first-then-exit shape.
+    strict_metric_error: str | None = None
     i = 0
     flag_map = {
         "--limit": "limit",
@@ -157,6 +167,20 @@ def _report_command(args: list[str]) -> int:
         if arg == "--strict":
             strict = True
             i += 1
+        elif arg == "--strict-metric":
+            if i + 1 >= len(args):
+                strict_metric_error = "--strict-metric requires a value "
+                "(comma-separated metric names)"
+                if strict_metrics is None:
+                    strict_metrics = []
+                i += 1
+            else:
+                # The next token is this flag's value (a csv of metric
+                # names), consumed as a value — never as the report name.
+                # Repeated flags accumulate.
+                values = [v.strip() for v in args[i + 1].split(",")]
+                strict_metrics = values if strict_metrics is None else [*strict_metrics, *values]
+                i += 2
         elif arg in flag_map and i + 1 < len(args):
             try:
                 params[flag_map[arg]] = int(args[i + 1])
@@ -172,9 +196,37 @@ def _report_command(args: list[str]) -> int:
         return 2
     markdown = run_report(names[0], params=params or None)
     sys.stdout.write(markdown)
-    # Only error-budget emits BREACH verdicts today; --strict on other
-    # reports is a no-op exit 0, and insufficient-history never breaches.
-    return 1 if strict and has_breach(markdown) else 0
+    valid = ", ".join(_ERROR_BUDGET_METRICS)
+    if strict_metrics is None:
+        # Only error-budget emits BREACH verdicts today; --strict on other
+        # reports is a no-op exit 0, and insufficient-history never breaches.
+        return 1 if strict and has_breach(markdown) else 0
+    # Scoped strict. Precedence: when both --strict and --strict-metric
+    # are given the metric list wins — it alone defines the breach — so
+    # --strict is ignored on this path (pinned in the cli tests).
+    if strict_metric_error is not None:
+        print(
+            f"observer error: {strict_metric_error}; valid metrics for error-budget: {valid}",
+            file=sys.stderr,
+        )
+        return 2
+    if names[0] != "error-budget":
+        print(
+            "observer error: --strict-metric requires a metric-bearing "
+            f"report (error-budget only); got {names[0]}",
+            file=sys.stderr,
+        )
+        return 2
+    unknown = [m for m in strict_metrics if m not in _ERROR_BUDGET_METRICS]
+    if unknown or not strict_metrics:
+        shown = ", ".join(repr(m) for m in unknown) or "(empty)"
+        print(
+            f"observer error: unknown --strict-metric metric(s): {shown}; "
+            f"valid metrics for error-budget: {valid}",
+            file=sys.stderr,
+        )
+        return 2
+    return 1 if has_breach(markdown, metrics=strict_metrics) else 0
 
 
 def _lake_counts() -> tuple[int, int]:
