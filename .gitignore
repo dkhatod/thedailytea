@@ -275,3 +275,6 @@ backups/
 # Composition tile-search scratch output at the repo root: generated tiles,
 # never committed. Its .src files are PNGs; regenerating beats storing them.
 /moving/
+
+# Schemathesis run artifacts (local runs + nightly)
+.schemathesis/
