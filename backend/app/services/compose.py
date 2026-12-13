@@ -140,9 +140,6 @@ class Composed:
     # with the edition and never updated; the legacy engine keeps none, because its
     # page is `frozen_layout`.
     page_plans: Mapping[str, Mapping[str, object]] | None = None
-    #: The pin this edition honoured, with the `at` the composer bound to the attempt. Non-null
-    #: means the write must spend it in the same transaction (`TASK-DK0334`).
-    pin: Mapping[str, object] | None = None
     # Why this edition's engine composed it, as `{kind, code, params}`. A
     # fallback records `composer` / `fell-back` here; a new engine that composed
     # the paper records nothing, because the plan is its record.
@@ -670,15 +667,11 @@ class ComposeService:
     async def persist(
         self, composed: Composed, *, request_key: str | None = None
     ) -> uuid.UUID:
-        """Write a decided edition and spend its pin. One transaction, as before.
-
-        The consume is the **last** statement of the same transaction that inserts the edition, so
-        a crash before the commit loses both: a paper written twice under one pin cannot happen.
-        A pin that is already gone means another attempt won the race, and that attempt refuses by
-        name instead of printing the reader's exception a second time (TASK-DK0334).
+        """Write a decided edition. One transaction, as before: a crash before
+        the commit loses the whole edition; the caller commits or rolls back.
 
         A retry of an already-committed act (same `request_key`) returns the
-        prior edition before any of that: nothing is spent, nothing written.
+        prior edition before any write: nothing is written.
         """
         if request_key is not None:
             prior = await self._writes.find_publication(
@@ -686,19 +679,6 @@ class ComposeService:
             )
             if prior is not None:
                 return prior
-        if composed.pin is not None:
-            # Spend first, write second, one transaction: the loser of a two-attempt race refuses
-            # with `PinSpent` **before** it reaches the insert (the edition number is not a lock
-            # either — two decides read the same `MAX(number)`), and a write that fails afterwards
-            # rolls the spend back with it, so the pin survives a failed attempt.
-            from app.repositories.pins import PinStore
-            from app.services.pin_refusals import PinSpent
-
-            spent = await PinStore(self._writes._session, user_id=composed.user_id).spend(
-                composed.profile_id
-            )
-            if not spent:
-                raise PinSpent(attempt=str(composed.pin.get("at") or ""))
         edition_id = await write_edition(
             self._writes,
             composed,
