@@ -26,6 +26,7 @@ or environment error (bad ref, git failure) — never a silent pass.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -42,6 +43,10 @@ PYREFLY_EXCLUDES = (
     "--project-excludes",
     "frontend/scripts/**",
 )
+# Tool output can carry ANSI colour and OSC-8 hyperlinks whose own colons defeat
+# naive parsing. Strip them first: a coloured terminal once made a red tree look
+# clean and produced a false PASS.
+ANSI = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]*[A-Za-z]")
 RUFF_LINE = re.compile(r"^(?P<path>[^\s:][^:]*):\d+:\d+: (?P<code>[A-Z]+[0-9]+)")
 RUFF_FORMAT_LINE = re.compile(r"^Would reformat: (?P<path>.+)$")
 PYREFLY_ERROR = re.compile(r"^(?:ERROR|WARNING) .*\[(?P<code>[a-z-]+)\]$")
@@ -55,11 +60,42 @@ def run(args: Iterable[str], cwd: Path) -> tuple[int, str]:
     done = subprocess.run(  # noqa: S603 - fixed argv, no shell
         list(args), cwd=cwd, capture_output=True, text=True, env=env, check=False
     )
-    return done.returncode, done.stdout + done.stderr
+    return done.returncode, ANSI.sub("", done.stdout + done.stderr)
 
 
 def ruff_signatures(cwd: Path) -> set[str]:
+    """`path|CODE` per finding, from JSON when the tool provides it."""
     _, out = run(
+        [
+            "uv",
+            "run",
+            "--no-sync",
+            "--project",
+            str(ROOT),
+            "ruff",
+            "check",
+            ".",
+            "--output-format",
+            "json",
+        ],
+        cwd,
+    )
+    found: set[str] = set()
+    payload: list[dict[str, object]] = []
+    if "[" in out:
+        try:
+            payload = json.loads(out[out.index("[") :])
+        except ValueError:
+            payload = []
+    for item in payload:
+        path = str(item.get("filename") or "")
+        code = str(item.get("code") or "")
+        if path and code:
+            found.add(f"{os.path.relpath(path, cwd)}|{code}")
+    if payload:
+        return found
+    # Fallback for a ruff without JSON output.
+    _, plain = run(
         [
             "uv",
             "run",
@@ -74,8 +110,7 @@ def ruff_signatures(cwd: Path) -> set[str]:
         ],
         cwd,
     )
-    found = set()
-    for line in out.splitlines():
+    for line in plain.splitlines():
         match = RUFF_LINE.match(line.strip())
         if match:
             found.add(f"{match['path']}|{match['code']}")
