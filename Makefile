@@ -93,7 +93,7 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # stops the lane.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES)
 
-.PHONY: verify-static verify-static-changed
+.PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
 	uv run ruff check .
@@ -114,6 +114,14 @@ endif
 
 # The lane's own gate: the scoped form above over the python files this branch
 # added (tracked or untracked), copied, modified or renamed against HEAD.
+# Attribution: "is this red mine?" answered by set-difference instead of
+# archaeology. Runs the same four checks at BASE and here, and fails only on
+# failures this tree introduces (pre-existing reds are reported, not fatal).
+# Slow-ish (one checkout + eight checker runs, ~40s) — use it when the PR gate
+# is red and you need to know whose it is, not on every commit.
+verify-static-delta:
+	uv run python scripts/static_delta.py $(if $(BASE),--base $(BASE),)
+
 verify-static-changed:
 	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \
 	if [ -z "$$files" ]; then echo "no changed python files"; exit 0; fi; \

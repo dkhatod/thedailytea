@@ -126,6 +126,18 @@ $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escape
 
 Thresholds reported, not gated (values in the `nightly.yml` comment); gating after enough evaluated windows, separate change.
 
+## 4b. Is this red mine?
+
+The repo-wide static gate is honestly red for reasons that predate your change (see the known-reds note in the recon index). Do not hand-build a clean worktree to find out — ask:
+
+```sh
+make verify-static-delta BASE=origin/main     # ruff, format, pyrefly, sizes: base vs here
+make verify-static-changed                    # scoped checks over the python files this branch touched
+make verify-static FILES="a.py b.py"          # scoped by hand
+```
+
+`verify-static-delta` runs the same four checks at `BASE` and here, compares failure *signatures* as sets, and fails only on failures this tree **introduces**; pre-existing reds are reported, not fatal. `verify-static-changed` includes untracked and renamed python files, so a new test file cannot slip past. The size gate has no path filter, so it stays repo-wide — `make check-sizes-changed` is the scoped form.
+
 ## 5. Env-gated tests
 
 ```sh
