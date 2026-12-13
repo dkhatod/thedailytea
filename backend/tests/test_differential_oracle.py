@@ -95,11 +95,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
 from app.curated.styles import load_style
 from app.repositories.page_plans import EditionPagePlanRepo
-from app.curated.contracts.facts import ItemFacts
-from app.services.compose import ComposeService, Composed
+from app.services.compose import Composed, ComposeService
 from app.services.curated_compose import (
     CURATED,
     compose_plans,
