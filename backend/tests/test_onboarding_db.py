@@ -24,6 +24,31 @@ EXPECTED_FEEDS = {
     "https://velvetnoise.substack.com/feed",
 }
 
+# Snapshot of the starter gallery onboarding follows: the six publication
+# feeds above plus `CONFIGURED_DEFAULTS`. It is pinned by name (not derived
+# from the catalog modules) so a gallery edit is a deliberate, visible diff
+# here. The set shrank 19 -> 14 when Max Fosh and the archaeology, climate,
+# games and wildlife news topics were removed and fern was swapped for
+# NEVER TOO SMALL (981fb02c); these tests still expected the old gallery.
+EXPECTED_STARTER_NAMES = frozenset(
+    {
+        "Platformer",
+        "The Ankler",
+        "Switched On Pop",
+        "Blackbird Spyplane",
+        "Doomberg",
+        "Velvet Noise by Maja",
+        "EthosLab",
+        "Super Eyepatch Wolf",
+        "Michael Reeves",
+        "Optimum",
+        "NEVER TOO SMALL",
+        "Space exploration",
+        "The Verge",
+        "Smitten Kitchen",
+    }
+)
+
 
 async def test_skip_onboarding_retries_reuse_first_paper_and_active_job(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
@@ -111,6 +136,19 @@ async def _source_names(api: httpx.AsyncClient, profile_id: str) -> list[str]:
     return [s["name"] for s in (await api.get(f"/v1/profiles/{profile_id}/sources")).json()]
 
 
+def _by_name(sources: list[dict], name: str) -> dict:
+    """Find a listed source by name, failing with the names that are present.
+
+    A bare ``next(...)`` on a gallery name raises StopIteration (surfaced as
+    "coroutine raised StopIteration" inside a test), which hides that the
+    gallery changed; this names the missing entry and what replaced it.
+    """
+    for source in sources:
+        if source["name"] == name:
+            return source
+    raise AssertionError(f"no source named {name!r}; present: {sorted(s['name'] for s in sources)}")
+
+
 async def test_setup_opens_on_the_default_paper_with_the_starters_already_followed(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
@@ -119,7 +157,9 @@ async def test_setup_opens_on_the_default_paper_with_the_starters_already_follow
     r = await api.get("/v1/onboarding/paper")
     assert r.status_code == 200, r.text
     profile_id = r.json()["profile_id"]
-    assert len(await _source_names(api, profile_id)) == 19
+    names = await _source_names(api, profile_id)
+    assert set(names) == EXPECTED_STARTER_NAMES
+    assert len(names) == len(EXPECTED_STARTER_NAMES)
 
     # Opening it builds nothing: no job, and the user is not onboarded yet.
     jobs = await session.execute(
@@ -134,7 +174,9 @@ async def test_setup_opens_on_the_default_paper_with_the_starters_already_follow
     # Again: the same paper, the same defaults.
     again = await api.get("/v1/onboarding/paper")
     assert again.json()["profile_id"] == profile_id
-    assert len(await _source_names(api, profile_id)) == 19
+    names = await _source_names(api, profile_id)
+    assert set(names) == EXPECTED_STARTER_NAMES
+    assert len(names) == len(EXPECTED_STARTER_NAMES)
 
 
 async def test_a_starter_removed_during_setup_stays_removed(
@@ -143,7 +185,7 @@ async def test_a_starter_removed_during_setup_stays_removed(
     user_id = await sign_up(api, users)
     profile_id = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
     listed = (await api.get(f"/v1/profiles/{profile_id}/sources")).json()
-    doomed = next(s for s in listed if s["name"] == "Doomberg")
+    doomed = _by_name(listed, "Doomberg")
     assert (await api.delete(f"/v1/sources/{doomed['id']}")).status_code == 204
 
     # Coming back to setup, or building the paper, does not bring it back.
@@ -154,8 +196,8 @@ async def test_a_starter_removed_during_setup_stays_removed(
     assert built.status_code == 202, built.text
     assert built.json()["profile_id"] == profile_id
     names = await _source_names(api, profile_id)
-    assert len(names) == 18
-    assert "Doomberg" not in names
+    assert set(names) == EXPECTED_STARTER_NAMES - {"Doomberg"}
+    assert len(names) == len(EXPECTED_STARTER_NAMES) - 1
     onboarded = await session.execute(
         text("SELECT onboarded_at FROM users WHERE id = :u"), {"u": user_id}
     )
@@ -172,8 +214,8 @@ async def test_a_source_added_during_setup_is_in_the_paper_that_gets_built(
 
     await api.post("/v1/onboarding", json={"skip_setup": True})
     names = await _source_names(api, profile_id)
-    assert len(names) == 20
-    assert "hnrss" in names
+    assert set(names) == EXPECTED_STARTER_NAMES | {"hnrss"}
+    assert len(names) == len(EXPECTED_STARTER_NAMES) + 1
 
 
 async def test_setup_paper_requires_authentication(api: httpx.AsyncClient) -> None:
@@ -270,8 +312,8 @@ async def test_existing_onboarding_paper_gets_mixed_defaults_without_restoring_r
         "web_recipe",
         "rss",
     }
-    chosen = next(source for source in sources if source["name"] == "EthosLab")
-    preserved = next(source for source in sources if source["name"] == "fern")
+    chosen = _by_name(sources, "EthosLab")
+    preserved = _by_name(sources, "NEVER TOO SMALL")
     await session.execute(
         text(
             "UPDATE source_state SET consecutive_failures = 2 WHERE source_id IN "

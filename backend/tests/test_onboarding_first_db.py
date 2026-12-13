@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.feeds import sign_up
-from tests.test_onboarding_db import EXPECTED_FEEDS
+from tests.test_onboarding_db import EXPECTED_FEEDS, EXPECTED_STARTER_NAMES
 
 pytestmark = pytest.mark.slow
 
@@ -72,7 +72,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         "rss",
         "web_recipe",
     }
-    assert len(source_rows) == 19
+    assert len(source_rows) == len(EXPECTED_STARTER_NAMES)
     assert all("substack" in row["tags"] for row in source_rows if row["plugin_id"] == "substack")
 
     job = (
