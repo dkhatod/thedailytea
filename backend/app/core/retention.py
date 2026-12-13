@@ -27,5 +27,8 @@ RETENTION_REGISTRY: frozenset[str] = frozenset(
         # A kept source cites one exact version (slice E14); pruning it
         # would repoint the citation the way the old latest-read did.
         "note_sources",
+        # A qualification decision references its exact evaluated version
+        # (slice B3); pruning it would orphan the evidence of the decision.
+        "qualifications",
     }
 )
