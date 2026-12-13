@@ -22,8 +22,9 @@ def _auto_ingest() -> None:
 
     The just-finished run is the only new input (the ingest index makes
     everything else a no-op), spans sync by watermark and old runs prune by
-    the standing retention policy. A lake failure warns on stderr but never
-    changes the observed run's exit code — the run's verdict is the runner's.
+    the standing retention policy. Churn rides along on its own throttle (see
+    `_churn_best_effort`). A lake failure warns on stderr but never changes
+    the observed run's exit code — the run's verdict is the runner's.
     """
     try:
         from .lake import connect, ingest_all_pending, prune_lake, sync_spans
@@ -37,6 +38,23 @@ def _auto_ingest() -> None:
             conn.close()
     except Exception as exc:
         print(f"observer warning: lake ingest skipped: {exc}", file=sys.stderr)
+    _churn_best_effort()
+
+
+def _churn_best_effort() -> None:
+    """Refresh `file_churn` without ever failing the command that asked.
+
+    Churn is a convenience view over one `git log` (throttled inside the lake,
+    so most calls are a no-op): a nightly run refreshes it, an interactive
+    observed run usually finds it fresh. No git and a locked lake are both
+    warnings — the run's verdict and the ingest's exit code are not churn's.
+    """
+    try:
+        from .lake import ingest_churn
+
+        ingest_churn()
+    except Exception as exc:
+        print(f"observer warning: churn refresh skipped: {exc}", file=sys.stderr)
 
 
 def _record_usage(surface: str, name: str) -> None:
@@ -292,6 +310,7 @@ def _ingest_command(args: list[str]) -> int:
             print(f"observer error: ingest failed: {exc}", file=sys.stderr)
             return 2
         print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
+        _churn_best_effort()
         return 0
     try:
         if source.is_file():
