@@ -90,7 +90,14 @@ def picture_part(
     # under it.
     # A part that says `fill` is the box's own hole, so the share does not apply to it.
     # The share is a number a designer tunes, not a fact this module guesses.
-    if ctx.box_h_px > 0 and not primitive.fill:
+    # A ground that says `fill` (its anchor) is the box's hole too: `picture_anchor: fill`
+    # lets its crop cover the box (`contracts/block_language`), and the layer then stretches
+    # its height to the box — capping the height here first would shrink the width to the
+    # share of a box both plates share, so two slots of different widths drew one width.
+    # The share governs body pictures (`contracts/picture.FigureRules.page_share`); a
+    # `top`-anchored ground keeps its own measured height under the share, as before.
+    covers_box = primitive.picture_role == "ground" and primitive.picture_anchor == "fill"
+    if ctx.box_h_px > 0 and not primitive.fill and not covers_box:
         share = style.figure.page_share
         cap = round(ctx.box_h_px * share)
         if cap > 0 and height > cap:

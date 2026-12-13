@@ -16,7 +16,7 @@ from app.curated.contracts.common import Reason
 from . import paging
 from .block_layout import height_of
 from .blocks import Part
-from .columns import Item, need
+from .columns import Item, need, spans_columns
 from .crown import CrownedFiller
 from .errors import FlowError
 from .head_split import head_pages
@@ -158,6 +158,27 @@ class _PourSection(_PourState):
                 index += 1
             if index >= len(items):
                 break
+            if spans_columns(items[index], self.column_widths):
+                # A spanning picture (the beat leaf at the content width) prints as
+                # a band in the room the text run leaves, never inside a column: at
+                # the content's left edge, its own measured width — in the second
+                # column it would run past the trim (`beat/stream` inline leaf).
+                # Too tall for the room left, it takes the next page's top.
+                if items[index].height_px > self.bottom - self.page.y and self.page.y > self.top:
+                    self.close_page()
+                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    fresh = True
+                    mark = self._mark()
+                    continue
+                band = max(part.w_px for part in items[index].parts)
+                widths, self.column_widths = self.column_widths, [band]
+                try:
+                    self._write(_Taken([[items[index]]], index + 1, 1))
+                finally:
+                    self.column_widths = widths
+                index += 1
+                fresh = False
+                continue
             available = self.bottom - self.page.y
             limit = available - reserve
             filled = (
