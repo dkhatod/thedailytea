@@ -64,7 +64,7 @@ SCHEMA = (
     " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
     "CREATE TABLE IF NOT EXISTS test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
+    " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT, total_us BIGINT,"
     " attempt INTEGER, skip_reason VARCHAR, name_fingerprint VARCHAR,"
     " PRIMARY KEY (run_id, nodeid))",
     # Additive migration: pre-skip_reason lakes gain the column in place
@@ -73,6 +73,9 @@ SCHEMA = (
     # Additive migration: the durable per-test identity for runners whose
     # nodeid embeds volatile location (vitest unit_key); NULL on old rows.
     "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS name_fingerprint VARCHAR",
+    # Additive migration: microsecond total (sub-ms tests truncate to 0 in
+    # total_ms); NULL on old/vitest rows, reports coalesce back to total_ms.
+    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS total_us BIGINT",
     "CREATE TABLE IF NOT EXISTS signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count BIGINT)",
     "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"

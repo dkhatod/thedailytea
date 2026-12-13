@@ -49,9 +49,11 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
             SELECT (SELECT count(*) FROM window_runs) AS runs_in_window,
                    (SELECT count(*) FROM prior_runs) AS prior_runs),
         current_results AS (
-            SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms
+            SELECT tr.nodeid, lower(tr.outcome) AS outcome,
+                   coalesce(tr.total_us / 1000.0, tr.total_ms) AS total_ms
             FROM test_results tr JOIN window_runs USING (run_id)),
-        prior_results AS (SELECT tr.total_ms FROM test_results tr JOIN prior_runs USING (run_id)),
+        prior_results AS (SELECT coalesce(tr.total_us / 1000.0, tr.total_ms) AS total_ms
+                          FROM test_results tr JOIN prior_runs USING (run_id)),
         per_nodeid AS (
             SELECT nodeid, bool_or(outcome IN ('passed', 'pass')) AS has_pass,
                    bool_or(outcome IN ('failed', 'fail', 'error')) AS has_fail
@@ -149,7 +151,8 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
               AND c.n >= 0.25 * m.max_n),
         last_runs AS (SELECT run_id FROM complete_runs ORDER BY started_at DESC LIMIT $runs_window),
         with_file AS (
-            SELECT tr.nodeid, lower(tr.outcome) AS outcome, tr.total_ms,
+            SELECT tr.nodeid, lower(tr.outcome) AS outcome,
+                   coalesce(tr.total_us / 1000.0, tr.total_ms) AS total_ms,
                    coalesce(nullif(tr.file,''), split_part(tr.nodeid,'::',1), '<unknown>') AS fpath
             FROM test_results tr JOIN last_runs USING (run_id)),
         classified AS (

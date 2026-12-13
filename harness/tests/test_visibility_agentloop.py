@@ -24,7 +24,8 @@ DDL = [
     " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
     "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, attempt INTEGER)",
+    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, total_us BIGINT,"
+    " attempt INTEGER)",
     "CREATE TABLE signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
     "CREATE TABLE env_snapshots (run_id VARCHAR PRIMARY KEY, python_version VARCHAR,"
@@ -437,3 +438,68 @@ def test_pr_comment_body_omits_empty_seams_section(conn):
     body = agentloop.pr_comment_body(conn=conn)
     assert "Touched seams" not in body
     assert "\n\n\n" not in body
+
+
+def _stage_conn(run_rows):
+    """In-memory lake with (run_id, started, stage, passed, failed, skipped) runs."""
+    c = duckdb.connect(":memory:")
+    for stmt in DDL:
+        c.execute(stmt)
+    for run_id, started, stage, passed, failed, skipped in run_rows:
+        c.execute(
+            "INSERT INTO runs VALUES (?, ?, ?, ?, 0, 'green', ?, ?, ?, 0, 'ci')",
+            [run_id, started, started, stage, passed, failed, skipped],
+        )
+    return c
+
+
+def _header_line(body: str) -> str:
+    return next(line for line in body.splitlines() if line.startswith("Latest `"))
+
+
+def test_pr_comment_pairs_same_stage_not_interleaved_run():
+    # ci-backend r1, ci-backend-slow r2, ci-backend r3 (latest): the diff
+    # must pair r3 with r1, not with the interleaved slow run r2.
+    c = _stage_conn(
+        [
+            ("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1),
+            ("r2", "2026-01-02T00:00:00", "ci-backend-slow", 50, 0, 40),
+            ("r3", "2026-01-03T00:00:00", "ci-backend", 12, 1, 2),
+        ]
+    )
+    body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    header = _header_line(body)
+    assert "`r3`" in header and "`r1`" in header and "`r2`" not in header
+    assert "(ci-backend: green)" in header
+    assert "- passed: 12 (+3)" in body  # vs r1's 9, not r2's 50
+    assert "no prior same-stage run" not in body
+
+
+def test_pr_comment_cross_stage_fallback_is_labeled():
+    # Latest is the first ci-backend-slow run in the lake: no same-stage
+    # predecessor exists, so the diff falls back to the ci-backend run --
+    # and must say so instead of presenting stage composition as change.
+    c = _stage_conn(
+        [
+            ("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1),
+            ("r2", "2026-01-02T00:00:00", "ci-backend-slow", 50, 0, 40),
+        ]
+    )
+    body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    header = _header_line(body)
+    assert "`r2`" in header and "`r1`" in header
+    assert "(ci-backend-slow: green)" in header and "(ci-backend: green)" in header
+    assert "no prior same-stage run; compared across stages" in header
+    assert "- passed: 50 (+41)" in body  # fallback delta still renders
+
+
+def test_pr_comment_single_run_has_no_previous_or_fallback_label():
+    c = _stage_conn([("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1)])
+    body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    header = _header_line(body)
+    assert "previous `none`" in header
+    assert "no prior same-stage run" not in body
+    assert "- passed: 9" in body

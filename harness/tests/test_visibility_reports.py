@@ -34,7 +34,7 @@ DDL = [
     " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
     "CREATE TABLE test_results(run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
-    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE,"
+    " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE, total_us BIGINT,"
     " attempt INTEGER, skip_reason VARCHAR)",
     "CREATE TABLE signatures(signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count INTEGER)",
@@ -292,6 +292,42 @@ def test_slow_report(conn: duckdb.DuckDBPyConnection) -> None:
     md = reports.run_report("slow", conn=conn)
     assert "test_slow.py::test_slow" in md
     assert "p95_ms" in md
+
+
+def test_slow_report_orders_sub_ms_tests_by_total_us() -> None:
+    # Both tests truncate to total_ms=0; only total_us (400 vs 900) separates
+    # them, so the slow report must rank the 900 µs test first at 0.9 ms.
+    conn = duckdb.connect(":memory:")
+    try:
+        conn.execute(DDL[0])
+        conn.execute(
+            "CREATE TABLE test_results(run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
+            " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
+            " setup_ms DOUBLE, call_ms DOUBLE, teardown_ms DOUBLE, total_ms DOUBLE,"
+            " total_us BIGINT, attempt INTEGER, skip_reason VARCHAR)"
+        )
+        conn.execute(
+            "INSERT INTO runs VALUES ('r1', '2026-01-01T09:00:00', NULL, 'suite', 0,"
+            " 'green', 2, 0, 0, 0, 'mac')"
+        )
+        for nodeid, total_us in (
+            ("test_fast.py::test_400us", 400),
+            ("test_fast.py::test_900us", 900),
+        ):
+            conn.execute(
+                "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+                " total_ms, total_us, attempt) VALUES ('r1', ?, ?, 1, 'passed', 'ok', 0, ?, 1)",
+                [nodeid, "test_fast.py", total_us],
+            )
+        md = reports.run_report("slow", conn=conn)
+    finally:
+        conn.close()
+    lines = md.splitlines()
+    row_900 = next(i for i, line in enumerate(lines) if "| test_fast.py::test_900us" in line)
+    row_400 = next(i for i, line in enumerate(lines) if "| test_fast.py::test_400us" in line)
+    assert row_900 < row_400
+    assert "0.9" in lines[row_900]
+    assert "0.4" in lines[row_400]
 
 
 def test_regression_report(conn: duckdb.DuckDBPyConnection) -> None:

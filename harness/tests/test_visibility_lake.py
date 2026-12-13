@@ -881,6 +881,111 @@ def test_duplicate_phase_reporters_count_once(tmp_path: Path, home: Path) -> Non
         conn.close()
 
 
+def _stamp_duration_us(run_dir: Path, values: dict[tuple[str, str], int]) -> None:
+    events_path = run_dir / "events.jsonl"
+    events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+    for event in events:
+        if event["kind"] != "phase.end":
+            continue
+        key = (event["payload"].get("nodeid"), event.get("phase"))
+        if key in values:
+            event["payload"]["duration_us"] = values[key]
+    events_path.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+
+
+def test_plugin_reports_microsecond_duration_for_sub_ms_phase() -> None:
+    writer = _FakeWriter()
+    plugin = VisibilityPlugin(config=None, writer=cast(EventWriter, writer))
+    plugin.open_phases[("tests/test_a.py::test_fail", "call")] = "phase-us"
+    # 0.4 ms: duration_ms truncates to 0, duration_us must keep the 400 µs.
+    plugin.pytest_runtest_logreport(_report(outcome="passed", duration=0.0004))
+    phase_end = next(event for event in writer.events if event["kind"] == "phase.end")
+    assert phase_end["payload"]["duration_ms"] == 0
+    assert phase_end["payload"]["duration_us"] == 400
+    outcome = next(event for event in writer.events if event["kind"] == "outcome")
+    assert outcome["payload"]["duration_us"] == 400
+
+
+def test_summary_phase_microsecond_totals_and_legacy_none(tmp_path: Path) -> None:
+    run_dir = seed_run(tmp_path / "us", "20260101T100000-aaaa0001")
+    legacy = build_summary(run_dir, cwd=tmp_path, require_published=False)
+    assert legacy["timing"]["setup_us"] is None
+    assert legacy["timing"]["call_us"] is None
+    assert legacy["timing"]["teardown_us"] is None
+    _stamp_duration_us(
+        run_dir,
+        {
+            ("tests/test_a.py::test_pass", "setup"): 400,
+            ("tests/test_a.py::test_pass", "call"): 900,
+            ("tests/test_a.py::test_pass", "teardown"): 100,
+        },
+    )
+    built = build_summary(run_dir, cwd=tmp_path, require_published=False)
+    assert built["timing"]["setup_us"] == 400
+    assert built["timing"]["call_us"] == 900
+    assert built["timing"]["teardown_us"] == 100
+
+
+def test_ingest_total_us_fold_and_legacy_null(tmp_path: Path, home: Path) -> None:
+    run_dir = seed_run(tmp_path / "fold", "20260101T100000-aaaa0001")
+    _stamp_duration_us(
+        run_dir,
+        {
+            ("tests/test_a.py::test_pass", "setup"): 400,
+            ("tests/test_a.py::test_pass", "call"): 900,
+            ("tests/test_a.py::test_pass", "teardown"): 100,
+        },
+    )
+    assert lake.ingest_run(run_dir) == "20260101T100000-aaaa0001"
+    conn = lake.connect(read_only=True)
+    try:
+        stamped = query_one(
+            conn,
+            "SELECT total_ms, total_us FROM test_results WHERE nodeid LIKE '%test_pass'",
+        )
+        assert stamped == (20, 1400)
+        legacy = query_one(
+            conn,
+            "SELECT total_ms, total_us FROM test_results WHERE nodeid LIKE '%test_fail'",
+        )
+        assert legacy == (15, None)
+    finally:
+        conn.close()
+
+
+def test_schema_migration_adds_total_us_to_pre_column_lake() -> None:
+    import duckdb
+
+    conn = duckdb.connect(":memory:")
+    try:
+        conn.execute(
+            "CREATE TABLE test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
+            " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
+            " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
+            " attempt INTEGER, skip_reason VARCHAR, name_fingerprint VARCHAR,"
+            " PRIMARY KEY (run_id, nodeid))"
+        )
+        conn.execute("INSERT INTO test_results (run_id, nodeid, total_ms) VALUES ('r1', 't::x', 7)")
+        lake.ensure_schema(conn)
+        row = query_one(
+            conn,
+            "SELECT total_ms, total_us, coalesce(total_us / 1000.0, total_ms)"
+            " FROM test_results WHERE nodeid = 't::x'",
+        )
+        assert row == (7, None, 7.0)
+        conn.execute(
+            "INSERT INTO test_results (run_id, nodeid, total_ms, total_us)"
+            " VALUES ('r2', 't::y', 0, 900)"
+        )
+        row = query_one(
+            conn,
+            "SELECT coalesce(total_us / 1000.0, total_ms) FROM test_results WHERE nodeid = 't::y'",
+        )
+        assert row == (0.9,)
+    finally:
+        conn.close()
+
+
 def test_ingest_all_pending_warns_on_parent_home(tmp_path: Path, monkeypatch, capsys) -> None:
     parent = tmp_path / "vis-home"
     runs = parent / "runs"

@@ -230,6 +230,7 @@ class VisibilityPlugin:
                 "outcome": report.outcome,
                 "reason_code": self._reason_code(report),
                 "duration_ms": int(report.duration * 1000),
+                "duration_us": round(report.duration * 1_000_000),
             }
             if report.outcome == "failed":
                 excerpt = self._failure_excerpt(report)
@@ -242,6 +243,7 @@ class VisibilityPlugin:
             "nodeid": nodeid,
             "outcome": report.outcome,
             "reason_code": self._reason_code(report),
+            "duration_us": round(report.duration * 1_000_000),
         }
         if skip_reason:
             outcome["skip_reason"] = skip_reason

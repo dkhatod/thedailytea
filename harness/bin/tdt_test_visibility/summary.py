@@ -442,6 +442,9 @@ def build_summary(
         "setup_ms": _phase_total(events, "setup"),
         "call_ms": _phase_total(events, "call"),
         "teardown_ms": _phase_total(events, "teardown"),
+        "setup_us": _phase_total_us(events, "setup"),
+        "call_us": _phase_total_us(events, "call"),
+        "teardown_us": _phase_total_us(events, "teardown"),
         "phase_sums_are_overlapping_worker_cost": True,
         "worker_sum_ms": sum(case.duration_ms for case in report.cases) if report else 0,
         "worker_sum_is_overlapping": True,
@@ -571,6 +574,20 @@ def _phase_total(events: list[dict[str, Any]], phase: str) -> int:
         for event in events
         if event.get("kind") == "phase.end" and sanitize(event.get("phase"), PHASES) == phase
     )
+
+
+def _phase_total_us(events: list[dict[str, Any]], phase: str) -> int | None:
+    # None when no event of this phase carries µs (legacy/unsigned events):
+    # a 0 would claim a measured zero the producer never reported.
+    values = [
+        payload["duration_us"]
+        for event in events
+        if event.get("kind") == "phase.end"
+        and sanitize(event.get("phase"), PHASES) == phase
+        and isinstance((payload := event.get("payload", {})).get("duration_us"), int)
+        and not isinstance(payload["duration_us"], bool)
+    ]
+    return sum(values) if values else None
 
 
 def with_staleness(

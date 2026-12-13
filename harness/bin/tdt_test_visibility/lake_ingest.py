@@ -166,6 +166,7 @@ def _choose_summary(built: dict[str, Any] | None, published: dict[str, Any]) -> 
 
 _OUTCOME_RANK = {"passed": 1, "skipped": 2, "failed": 3}
 _PHASE_FIELD = {"setup": "setup_ms", "call": "call_ms", "teardown": "teardown_ms"}
+_PHASE_FIELD_US = {"setup": "setup_us", "call": "call_us", "teardown": "teardown_us"}
 
 
 def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str, Any]]:
@@ -190,6 +191,7 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 "_skip_reason_text": None,
                 "_failure": None,
                 "durations": {},
+                "durations_us": {},
                 "attempt": None,
             },
         )
@@ -248,6 +250,10 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
             if phase in _PHASE_FIELD and duration is not None:
                 field = _PHASE_FIELD[phase]
                 row["durations"][field] = row["durations"].get(field, 0) + duration
+            duration_us = _int_or_none(payload.get("duration_us"))
+            if phase in _PHASE_FIELD_US and duration_us is not None:
+                field_us = _PHASE_FIELD_US[phase]
+                row["durations_us"][field_us] = row["durations_us"].get(field_us, 0) + duration_us
         if kind in {"phase.end", "outcome"}:
             if payload.get("outcome") == "failed":
                 reason = _str_or_none(payload.get("reason_code"))
@@ -283,6 +289,8 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
             reason = "unknown"
         durations = row["durations"]
         total = sum(durations.values()) if durations else None
+        durations_us = row["durations_us"]
+        total_us = sum(durations_us.values()) if durations_us else None
         failure = row["_failure"]
         if failure:
             signature, _normalized = normalize_failure(failure)
@@ -308,6 +316,7 @@ def _fold_test_results(events: list[dict[str, Any]], cwd: Path) -> list[dict[str
                 "call_ms": durations.get("call_ms"),
                 "teardown_ms": durations.get("teardown_ms"),
                 "total_ms": total,
+                "total_us": total_us,
                 "attempt": row["attempt"],
                 "skip_reason": row["_skip_reason_text"] if outcome == "skipped" else None,
             }
@@ -328,6 +337,7 @@ def _result_row(run_id: str, row: dict[str, Any]) -> tuple[Any, ...]:
         row["call_ms"],
         row["teardown_ms"],
         row["total_ms"],
+        row.get("total_us"),
         row["attempt"],
         row["skip_reason"],
         row.get("name_fingerprint"),
@@ -532,8 +542,9 @@ def _write_run_tx(
         if rows:
             conn.executemany(
                 "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code, "
-                "signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason, "
-                "name_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "signature, setup_ms, call_ms, teardown_ms, total_ms, total_us, "
+                "attempt, skip_reason, name_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
+                "?, ?, ?, ?, ?, ?, ?)",
                 [_result_row(run_id, row) for row in rows],
             )
         conn.execute("INSERT INTO env_snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?)", list(env_row))

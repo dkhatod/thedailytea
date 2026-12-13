@@ -277,15 +277,22 @@ def pr_comment_body(conn=None) -> str:
             lines += ["- none recorded", "", END_MARKER, ""]
             return "\n".join(lines)
         latest = runs[0]
-        previous = next(
+        # Pair same-stage runs only: stages run different populations
+        # (ci-backend-slow is the slow subset of ci-backend), so a
+        # cross-stage delta mostly reflects stage composition, not change.
+        same_stage = next(
             (r for r in runs[1:] if str(r[3] or "") == str(latest[3] or "") and r[0] != latest[0]),
-            runs[1] if len(runs) > 1 else None,
+            None,
         )
-        lines.append(
+        previous = same_stage or (runs[1] if len(runs) > 1 else None)
+        header = (
             f"Latest `{latest[0]}` ({latest[3]}: {latest[5]}) vs previous"
             f" `{previous[0] if previous else 'none'}`"
             + (f" ({previous[3]}: {previous[5]})" if previous else "")
         )
+        if previous and same_stage is None:
+            header += " — no prior same-stage run; compared across stages"
+        lines.append(header)
         ctx = _DiffContext(conn=c, latest=latest, previous=previous, history=_history(c))
         for build in SECTION_BUILDERS:
             section = build(ctx)

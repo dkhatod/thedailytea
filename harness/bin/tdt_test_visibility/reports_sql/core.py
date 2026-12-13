@@ -50,11 +50,13 @@ REPORTS: dict[str, ReportSpec] = {
         "p95 total_ms per test over the last N runs (default 20); worst first.",
         """
         WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window)
-        SELECT tr.nodeid, quantile_cont(tr.total_ms, 0.95) AS p95_ms,
-               median(tr.total_ms) AS median_ms, max(tr.total_ms) AS max_ms,
+        SELECT tr.nodeid,
+               quantile_cont(coalesce(tr.total_us / 1000.0, tr.total_ms), 0.95) AS p95_ms,
+               median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS median_ms,
+               max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
                count(*) AS samples
         FROM test_results tr JOIN last_runs USING (run_id)
-        WHERE tr.total_ms IS NOT NULL
+        WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL
         GROUP BY tr.nodeid ORDER BY p95_ms DESC LIMIT $limit
         """,
         ("nodeid", "p95_ms", "median_ms", "max_ms", "samples"),
@@ -66,9 +68,10 @@ REPORTS: dict[str, ReportSpec] = {
         """
         WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
         per_run AS (
-            SELECT tr.nodeid, tr.run_id, r.started_at, median(tr.total_ms) AS med_ms
+            SELECT tr.nodeid, tr.run_id, r.started_at,
+                   median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS med_ms
             FROM test_results tr JOIN runs r USING (run_id) JOIN last_runs USING (run_id)
-            WHERE tr.total_ms IS NOT NULL
+            WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL
             GROUP BY tr.nodeid, tr.run_id, r.started_at),
         sequenced AS (
             SELECT nodeid, med_ms,
@@ -97,9 +100,10 @@ REPORTS: dict[str, ReportSpec] = {
         """
         WITH last_runs AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT $runs_window),
         agg AS (
-            SELECT tr.nodeid, max(tr.total_ms) AS max_ms, count(*) AS samples
+            SELECT tr.nodeid, max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
+                   count(*) AS samples
             FROM test_results tr JOIN last_runs USING (run_id)
-            WHERE tr.total_ms IS NOT NULL GROUP BY tr.nodeid)
+            WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL GROUP BY tr.nodeid)
         SELECT nodeid, max_ms, (300000 - max_ms) AS margin_to_300s_cap_ms,
                round(max_ms * 100.0 / 300000, 1) AS pct_of_300s_cap, samples
         FROM agg WHERE max_ms > $threshold_ms
@@ -113,10 +117,11 @@ REPORTS: dict[str, ReportSpec] = {
         """
         WITH latest AS (SELECT run_id FROM runs ORDER BY started_at DESC LIMIT 1),
         per_file AS (
-            SELECT coalesce(tr.file, '<unknown>') AS file, sum(tr.total_ms) AS total_ms,
+            SELECT coalesce(tr.file, '<unknown>') AS file,
+                   sum(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS total_ms,
                    count(*) AS tests
             FROM test_results tr JOIN latest USING (run_id)
-            WHERE tr.total_ms IS NOT NULL GROUP BY tr.file),
+            WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL GROUP BY tr.file),
         tot AS (SELECT sum(total_ms) AS grand_total_ms FROM per_file)
         SELECT f.file, f.total_ms,
                round(100.0 * f.total_ms / nullif(t.grand_total_ms, 0), 2) AS share_pct,
@@ -427,7 +432,8 @@ REPORTS: dict[str, ReportSpec] = {
         "prune-review candidates.",
         """
         SELECT tr.nodeid, count(DISTINCT tr.run_id) AS runs_present,
-               median(tr.total_ms) AS median_ms, max(tr.total_ms) AS max_ms,
+               median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS median_ms,
+               max(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS max_ms,
                count(*) AS samples
         FROM test_results tr GROUP BY tr.nodeid
         HAVING count(DISTINCT tr.run_id) >= 10
