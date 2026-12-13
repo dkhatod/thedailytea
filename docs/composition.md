@@ -314,9 +314,18 @@ page show the next compose time in the owner's timezone.
 ## 8. Manual runs
 
 "Compose now" creates a real edition showing what is new since the last one.
-**Layout previews are dry runs**: they are not stored and do not consume seen
-state. Multiple editions per day are allowed (`number` is sequential, latest
-wins).
+**Previews are dry runs**: they are not stored and do not consume seen state.
+Multiple editions per day are allowed (`number` is sequential, latest wins).
+
+One endpoint serves both engines and the paper says which one answers
+(`profiles.composer`, ADR-0089 §1). A legacy paper drafts a layout and the
+preview draws it; a curated paper has no layout to draft, so its preview is the
+run: the a4 page plan inline (ADR-0089 §6), one placement-less row per printed
+item, and one fill line per desk. A request that carries a layout, asks for a
+desk the paper does not print, or asks for a sketch is refused with a code, and
+`fullest` is answered one desk at a time — that desk's history is dropped and
+every other desk prints today's paper. Sketching is deferred for the curated
+engine, and it says so rather than drawing today's paper under another name.
 
 ## 9. The index row, and why furniture yields
 

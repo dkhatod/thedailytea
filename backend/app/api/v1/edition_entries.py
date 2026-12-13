@@ -6,19 +6,28 @@ what a caller may see. The rows are this module — the join's columns, the body
 grew past its recorded budget with one field (`plan_index_rows`), so the layer moved rather than
 the number.
 
-Split by layer, not by feature: the stored edition and the preview both call `item_entry`, and
-they still do, through an import. Nothing about the API's surface changes.
+Split by layer, not by feature: the stored edition and both previews call `item_entry`, and
+they still do, through an import. Nothing about the API's surface changes. The legacy preview's
+own read (`preview_entries`, moved here for the same budget reason) is the second function: it
+builds the plan's rows and joins each version back, which is this layer's job and not a route's.
 """
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.facets import facets_of
 from app.composition.paywall import printable
 from app.schemas.editions import EditionItemEntry, FacetArt, FacetView
+
+if TYPE_CHECKING:  # the composed paper names these rows, so the import stays a type one
+    from app.services.compose import Composed
 
 
 def facets_view(
@@ -141,3 +150,45 @@ def source_id_of(reasons: list[dict[str, object]], frozen_sources: dict[str, obj
     if isinstance(source, dict) and isinstance(source.get("source_id"), str):
         return source["source_id"]
     return None
+
+
+async def preview_entries(
+    session: AsyncSession, user_id: uuid.UUID, composed: Composed
+) -> list[EditionItemEntry]:
+    """The plan's rows, with the item content the page needs to draw them.
+
+    A legacy preview builds its rows from the plan and reads each version back; a curated
+    row needs nothing read back but what its detail names, so its rows are built in
+    `services/curated_preview.py`. Both call `item_entry`, the one owner of a row's shape.
+    """
+    versions = composed.item_version_ids
+    if not versions:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT id, item_id, title, url, type, published_at, payload"
+            " FROM item_versions WHERE id = ANY(:ids) AND user_id = :u"
+        ),
+        {"ids": list(versions), "u": user_id},
+    )
+    content = {row["id"]: row for row in rows.mappings()}
+    entries: list[EditionItemEntry] = []
+    for row in composed.item_rows:
+        if row.get("sketch"):
+            # A sample has no stored version: the plan carried what the row needs
+            # and the reader draws placeholder type. Sending invented words would
+            # be content the paper never printed (ADR-0047 §4).
+            entries.append(
+                item_entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
+            )
+            continue
+        version = row.get("item_version_id")
+        source = content.get(version)
+        if source is None:
+            # A version the plan named but the read cannot see: the preview
+            # drops it rather than draw half an item.
+            continue
+        merged: dict[str, Any] = {**row, "frozen_sources": composed.frozen_sources}
+        merged.update(cast("Mapping[str, Any]", source))
+        entries.append(item_entry(merged))
+    return entries

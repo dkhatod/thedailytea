@@ -223,6 +223,10 @@ class EditionPreviewResponse(EditionDetailResponse):
     # how many stories the last page could not take.
     page_ceiling: int
     ceiling_cuts: int = 0
+    # A curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
+    # the plan *is* the page, so the preview draws it with no edition to ask. `None` for a
+    # legacy preview; the whole set of frames is refused as too big to carry inline.
+    page_plans: dict[str, object] | None = None
 
 
 class EditionCutEntry(BaseModel):

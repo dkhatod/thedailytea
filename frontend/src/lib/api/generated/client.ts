@@ -2418,6 +2418,10 @@ export interface components {
              * @default 0
              */
             ceiling_cuts: number;
+            /** Page Plans */
+            page_plans?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * EditionScore

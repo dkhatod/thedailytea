@@ -48,7 +48,7 @@ import hashlib
 import json
 import logging
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, tzinfo
 from typing import cast
@@ -59,7 +59,6 @@ from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
     geometry_from_layout,
-    pages_of,
     solve,
     type_spec_from_layout,
 )
@@ -80,7 +79,7 @@ from app.repositories.errors import NotFoundError
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.profiles import ProfileRepository
 from app.services import curated_compose
-from app.services.compose_sections import quiet_notes, section_fill
+from app.services.compose_sections import probe_pages, quiet_notes, section_fill
 from app.services.edition_header import edition_header
 from app.services.edition_rows import cut_row, item_row
 from app.services.edition_writer import write_edition
@@ -160,46 +159,6 @@ class Composed:
             for version in (row.get("item_version_id") for row in self.item_rows)
             if isinstance(version, uuid.UUID)
         )
-
-
-PROBE_PAGES = 1
-"""The pages a preview draws for a section that has no length.
-
-One page is the smallest unit that still shows a shape: a rule, a headline and
-the columns under it. Four would show more, but four pages of invented type is a
-paper nobody asked to read, so the preview states the number it used and invites
-a length instead of guessing big.
-"""
-
-
-def _probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mapping[str, object]:
-    """The draft, with the asked-about section given a page if it has no length.
-
-    Only the subject is probed: a section the reader cannot see the question for
-    keeps the length it authored, because a proof must not quietly re-shape the
-    paper around it.
-    """
-    if subject is None:
-        return layout
-    sections = layout.get("sections")
-    if not isinstance(sections, Sequence):
-        return layout
-    schema = layout.get("schema", 1)
-    schema = schema if isinstance(schema, int) else 1
-    probed: list[object] = []
-    changed = False
-    for section in sections:
-        if (
-            isinstance(section, Mapping)
-            and section.get("key") == subject
-            and pages_of(section, schema) is None
-        ):
-            section = {**section, "pages": PROBE_PAGES}
-            changed = True
-        probed.append(section)
-    if not changed:
-        return layout
-    return {**layout, "sections": probed}
 
 
 async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
@@ -322,14 +281,20 @@ class ComposeService:
         # keeps composing the layout it is editing until step 6 replaces that surface;
         # a compose, and a preview of the paper as it stands, go to the curated engine.
         if profile.composer == curated_compose.CURATED and layout is None:
-            return await self._curated(profile, now=now, trigger=trigger)
+            # A question this engine answers only by name, or does not answer at all:
+            # today's paper under another mode's name is the answer a preview must never
+            # give, so it refuses (services/curated_preview.py refuses the request first).
+            if sketch or (fullest and subject is None):
+                raise curated_compose.CuratedQuestionRefused("sketch" if sketch else "fullest")
+            desk = subject if fullest else None
+            return await self._curated(profile, now=now, trigger=trigger, fullest_desk=desk)
         layout = profile.layout if layout is None else layout
         if fullest or sketch:
             # Both questions are about one section, and a section with no length
             # has no allowance to fill. Probe it at one page and let the note say
             # so, instead of answering "how full" with "everything you have ever
             # published" (TASK-DK0180).
-            layout = _probe_pages(layout, subject=subject)
+            layout = probe_pages(layout, subject=subject)
 
         sources = await self._reads.load_sources(profile_id=profile_id, user_id=user_id)
         loaded = await self._reads.load_pool(
@@ -656,7 +621,9 @@ class ComposeService:
             evaluation_key=evaluation_key(layout, frozen_sources),
         )
 
-    async def _curated(self, profile: Profile, *, now: datetime, trigger: str) -> Composed:
+    async def _curated(
+        self, profile: Profile, *, now: datetime, trigger: str, fullest_desk: str | None = None
+    ) -> Composed:
         """Decide a curated edition, and hand it to the same writer a legacy one uses.
 
         The engine's refusal is not caught: a curated paper that cannot be printed fails
@@ -665,7 +632,7 @@ class ComposeService:
         """
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now)
+        ).run(profile, now=now, fullest_desk=fullest_desk)
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,

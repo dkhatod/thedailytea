@@ -24,7 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.api.v1.edition_entries import item_entry
+from app.api.v1.edition_entries import item_entry, preview_entries
 from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import edition_pages_max
 from app.core.auth import service as auth_service
@@ -34,7 +34,6 @@ from app.schemas.editions import (
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
-    EditionItemEntry,
     EditionListResponse,
     EditionNote,
     EditionPreviewResponse,
@@ -48,7 +47,8 @@ from app.schemas.jobs import (
     JobStatusResponse,
 )
 from app.schemas.page_plans import EditionPagePlanResponse
-from app.services.compose import Composed, ComposeService
+from app.services import curated_preview
+from app.services.compose import ComposeService
 from app.services.composer_record import plan_index_rows
 from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
@@ -113,13 +113,6 @@ class NotFoundError(AppError):
         self.resource = resource
 
 
-_LEGACY_ROW_FIELDS = {
-    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
-    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
-    "display", "facets",
-}  # fmt: skip
-
-
 async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:
     """Immutable reads: ETag from the body, long-lived private cache."""
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
@@ -132,14 +125,16 @@ async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResp
     )
 
 
-async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
-    """404 (never 403) when the paper is not the caller's."""
+async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> str:
+    """404 (never 403) when the paper is not the caller's, and the engine that prints it."""
     row = await session.execute(
-        text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u"),
+        text("SELECT composer FROM profiles WHERE id = :p AND user_id = :u"),
         {"p": profile_id, "u": user_id},
     )
-    if row.first() is None:
+    composer = row.scalar_one_or_none()
+    if composer is None:
         raise NotFoundError("profile")
+    return cast("str", composer)
 
 
 @router.post("/profiles/{profile_id}/editions")
@@ -193,7 +188,7 @@ async def post_edition_preview(
     the stories exist. All of them answer with `fill`, so a short section can say
     *why* it is short instead of looking broken (TASK-DK0123).
     """
-    await _own_profile_id(session, user.id, profile_id)
+    composer = await _own_profile_id(session, user.id, profile_id)
     body = await request.json()
     draft = body.get("layout") if isinstance(body, dict) else None
     mode = body.get("mode", "today") if isinstance(body, dict) else "today"
@@ -210,6 +205,17 @@ async def post_edition_preview(
     # paper cannot be drawn for a key nobody reads (services/layouts.py).
     if isinstance(draft, Mapping):
         draft = without_legacy_feed_keys(draft)
+    if composer == curated_preview.CURATED:
+        # A curated paper has no layout to draw: its preview is the run itself, and
+        # services/curated_preview.py answers with the plan that run decided.
+        return await curated_preview.preview(
+            session=session,
+            user=user,
+            profile_id=profile_id,
+            draft=draft,
+            mode=mode,
+            section=section,
+        )
     validate_layout(draft)
     started = perf_counter()
     composed = await ComposeService(session).plan(
@@ -222,7 +228,7 @@ async def post_edition_preview(
         subject=section,
     )
     ms = int((perf_counter() - started) * 1000)
-    entries = await _preview_entries(session, user.id, composed)
+    entries = await preview_entries(session, user.id, composed)
     seen_sections = {entry.section_key for entry in entries}
     body = EditionPreviewResponse(
         id="",
@@ -251,43 +257,6 @@ async def post_edition_preview(
     )
     # A preview is not addressable and must not sit in a cache.
     return JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
-
-
-async def _preview_entries(
-    session: AsyncSession, user_id: uuid.UUID, composed: Composed
-) -> list[EditionItemEntry]:
-    """The plan's rows, with the item content the page needs to draw them."""
-    versions = composed.item_version_ids
-    if not versions:
-        return []
-    rows = await session.execute(
-        text(
-            "SELECT id, item_id, title, url, type, published_at, payload"
-            " FROM item_versions WHERE id = ANY(:ids) AND user_id = :u"
-        ),
-        {"ids": list(versions), "u": user_id},
-    )
-    content = {row["id"]: row for row in rows.mappings()}
-    entries: list[EditionItemEntry] = []
-    for row in composed.item_rows:
-        if row.get("sketch"):
-            # A sample has no stored version: the plan carried what the row needs
-            # and the reader draws placeholder type. Sending invented words would
-            # be content the paper never printed (ADR-0047 §4).
-            entries.append(
-                item_entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
-            )
-            continue
-        version = row.get("item_version_id")
-        source = content.get(version)
-        if source is None:
-            # A version the plan named but the read cannot see: the preview
-            # drops it rather than draw half an item.
-            continue
-        merged: dict[str, Any] = {**row, "frozen_sources": composed.frozen_sources}
-        merged.update(cast("Mapping[str, Any]", source))
-        entries.append(item_entry(merged))
-    return entries
 
 
 @router.get("/jobs/failures")
@@ -468,7 +437,7 @@ async def get_edition(
     )
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
-    drop = {"items": {"__all__": _LEGACY_ROW_FIELDS}} if curated else None
+    drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}} if curated else None
     return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 

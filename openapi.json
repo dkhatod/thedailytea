@@ -8678,6 +8678,18 @@
             "type": "integer",
             "title": "Ceiling Cuts",
             "default": 0
+          },
+          "page_plans": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Plans"
           }
         },
         "type": "object",
