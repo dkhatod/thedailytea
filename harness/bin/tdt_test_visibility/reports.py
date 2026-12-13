@@ -93,73 +93,6 @@ def _duck_connect(path: Any) -> Any:
     return duckdb.connect(str(path), read_only=True)
 
 
-# Additive columns the lake schema adds to pre-existing lakes (see
-# lake.SCHEMA's ALTER ... ADD COLUMN IF NOT EXISTS statements). This probe
-# is metadata-only (LIMIT 0, no rows read): on a current lake it costs one
-# binder pass per report open and nothing else — no writable open, no DDL.
-_SCHEMA_PROBE_SQL = "SELECT total_us, skip_reason, name_fingerprint FROM test_results LIMIT 0"
-
-
-def _is_missing_column_error(exc: BaseException) -> bool:
-    """True when DuckDB rejected a reference to a column the lake lacks."""
-    if "binder" in type(exc).__name__.lower():
-        return True
-    message = str(exc).lower()
-    return "binder error" in message or "referenced column" in message
-
-
-def _try_upgrade_lake() -> None:
-    """Best-effort writable ``ensure_schema`` pass on the resolved lake.
-
-    Never raises: any failure (write lock held by a concurrent ingest, a
-    fake lake without a writable connect or ``ensure_schema``, a missing
-    lake module) leaves the lake exactly as it was, and the caller falls
-    back to the pre-existing read-only behaviour.
-    """
-    try:
-        lake = _lake_module()
-        try:
-            mine = lake_path()
-        except Exception:
-            mine = None
-        theirs: Any = None
-        if lake is not None:
-            try:
-                theirs = lake.lake_path()
-            except Exception:
-                theirs = None
-        aligned = (
-            lake is not None and theirs is not None and (mine is None or Path(mine) == Path(theirs))
-        )
-        if aligned:
-            # lake.connect(writable) runs ensure_schema itself.
-            writable: Any = None
-            for args, kwargs in (((), {"read_only": False}), ((False,), {})):
-                try:
-                    writable = lake.connect(*args, **kwargs)
-                    break
-                except TypeError:
-                    continue
-            if writable is not None:
-                with suppress(Exception):
-                    writable.close()
-            return
-        target = mine if mine is not None else theirs
-        ensure = getattr(lake, "ensure_schema", None) if lake is not None else None
-        if target is None or not callable(ensure) or not Path(target).is_file():
-            return
-        import duckdb
-
-        writable = duckdb.connect(str(target))
-        try:
-            ensure(writable)
-        finally:
-            with suppress(Exception):
-                writable.close()
-    except Exception:
-        return
-
-
 def _connect() -> tuple[Any | None, bool]:
     """Open a read-only lake connection; return ``(conn, owned)``.
 
@@ -168,40 +101,11 @@ def _connect() -> tuple[Any | None, bool]:
     with DuckDB when the reports-level path was redirected (tests) or the
     lake module is absent but the file exists.
 
-    Migration-on-read: a lake created before the additive columns existed
-    passes the read-only open but fails every duration query with a binder
-    error, which used to render as a misleading "no lake data yet". So
-    after opening read-only, one metadata-only probe checks for the
-    additive columns; only when the probe proves one missing does this
-    make a single brief writable pass (``_try_upgrade_lake`` runs the
-    lake's idempotent ``ensure_schema``) and reopen read-only. If the
-    writable pass cannot open — e.g. a concurrent ingest holds the write
-    lock — the original read-only connection is returned unchanged and
-    each report degrades exactly as it did before: queries needing the
-    column render the graceful no-lake markdown naming the binder error,
-    queries that do not still render. A missing lake file is untouched:
-    it still resolves to ``(None, False)`` before any probe.
+    No migration on read: schema is ensured only on writable connects
+    (the ingest path), so a pre-column lake is left untouched and its
+    failing queries render the graceful no-lake markdown naming the
+    binder error.
     """
-    conn, owned = _connect_read_only()
-    if conn is None or not owned:
-        return conn, owned
-    try:
-        conn.execute(_SCHEMA_PROBE_SQL).fetchall()
-        return conn, True
-    except Exception as exc:
-        if not _is_missing_column_error(exc):
-            return conn, True
-    with suppress(Exception):
-        conn.close()
-    _try_upgrade_lake()
-    reopened, reopened_owned = _connect_read_only()
-    if reopened is not None:
-        return reopened, reopened_owned
-    return None, False
-
-
-def _connect_read_only() -> tuple[Any | None, bool]:
-    """Open the lake read-only (no schema work); see ``_connect``."""
     lake = _lake_module()
     try:
         mine = lake_path()

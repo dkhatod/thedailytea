@@ -904,44 +904,22 @@ def _pre_total_us_lake(path: Path) -> Path:
     return path
 
 
-def test_slow_report_migrates_pre_total_us_lake_on_read(
+def test_pre_column_lake_degrades_until_writable_connect(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Migration-on-read: a pre-µs lake renders real rows (not the misleading
-    'no lake data yet') and gains the additive columns in place."""
-    path = _pre_total_us_lake(tmp_path / "old.duckdb")
-    monkeypatch.setattr(reports, "lake_path", lambda: str(path))
-    md = reports.run_report("slow")
-    assert "test_old.py::test_ancient_slow" in md
-    assert "no lake data yet" not in md
-    conn = duckdb.connect(str(path), read_only=True)
-    try:
-        columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}
-    finally:
-        conn.close()
-    assert {"total_us", "skip_reason", "name_fingerprint"} <= columns
+    """Doctrine: reports never migrate on read. A pre-column lake renders
+    the graceful no-lake markdown naming the binder error (F5 surfacing
+    intact) and is left untouched; after a writable ``lake.connect()``
+    (the ingest path, which runs ``ensure_schema``) the same report
+    renders rows. Stale local lakes are reset, not upgraded by reads."""
+    lake_mod = pytest.importorskip(f"{_pkg.__name__}.lake")
+    monkeypatch.setitem(sys.modules, LAKE_KEY, lake_mod)
+    monkeypatch.setattr(_pkg, "lake", lake_mod, raising=False)
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(tmp_path / "home" / "runs"))
+    path = Path(lake_mod.lake_path())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _pre_total_us_lake(path)
 
-
-def test_slow_report_falls_back_when_writable_upgrade_is_locked(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Lock fallback semantics: when the writable upgrade cannot open (a
-    concurrent ingest holds the lake), the report degrades exactly as
-    before migration-on-read existed — the read-only connection is kept,
-    the duration query fails, and run_report renders the graceful
-    no-lake markdown naming the binder error. The lake is left untouched."""
-    path = _pre_total_us_lake(tmp_path / "old-locked.duckdb")
-    fake = types.ModuleType(LAKE_KEY)
-    fake.lake_path = lambda: str(path)  # type: ignore[attr-defined]
-
-    def connect(read_only: bool = False) -> Any:
-        if not read_only:
-            raise RuntimeError("fake ingest holds the lake write lock")
-        return duckdb.connect(str(path), read_only=True)
-
-    fake.connect = connect  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, LAKE_KEY, fake)
-    monkeypatch.setattr(_pkg, "lake", fake, raising=False)
     md = reports.run_report("slow")
     assert "test_old.py::test_ancient_slow" not in md
     assert "no lake data yet" in md
@@ -951,4 +929,17 @@ def test_slow_report_falls_back_when_writable_upgrade_is_locked(
         columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}
     finally:
         conn.close()
-    assert "total_us" not in columns  # failed upgrade left the lake untouched
+    assert "total_us" not in columns  # the read left the lake untouched
+
+    # A writable connect runs ensure_schema itself (ingest simulation).
+    writable = lake_mod.connect(read_only=False)
+    writable.close()
+    md = reports.run_report("slow")
+    assert "test_old.py::test_ancient_slow" in md
+    assert "no lake data yet" not in md
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}
+    finally:
+        conn.close()
+    assert {"total_us", "skip_reason", "name_fingerprint"} <= columns
