@@ -245,9 +245,8 @@ async def test_revisions_follow_observation_order_including_reversion(
     ]
     repo = PoolRepository(session, user_id=user_id)
     item_ids = await repo.resolve_item_ids(source_id, ["a"])
-    assert await repo.latest_hashes(list(item_ids.values())) == {
-        list(item_ids.values())[0]: await repo.latest_hash(list(item_ids.values())[0])
-    }
+    only_id = next(iter(item_ids.values()))
+    assert await repo.latest_hashes([only_id]) == {only_id: await repo.latest_hash(only_id)}
 
 
 async def test_concurrent_identical_batches_append_once(

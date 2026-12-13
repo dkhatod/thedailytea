@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.repositories.sources import SourceRepository
 from app.main import create_app
+from app.repositories.sources import SourceRepository
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import app_settings, make_user

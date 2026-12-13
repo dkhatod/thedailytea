@@ -76,7 +76,8 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
     version_id = await session.scalar(
         text(
             "INSERT INTO item_versions"
-            " (item_id, type, schema_version, payload, content_hash, content_hash_version, user_id, revision)"
+            " (item_id, type, schema_version, payload, content_hash,"
+            "  content_hash_version, user_id, revision)"
             " VALUES (:i, 'article', 1, '{}', :h, 1, :u, 1) RETURNING id"
         ),
         {"i": item_id, "h": b"\x00" + suffix.encode(), "u": user_id},
