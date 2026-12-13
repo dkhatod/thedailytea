@@ -52,7 +52,9 @@ async def _paper(
 ) -> tuple[uuid.UUID, uuid.UUID]:
     profile = await seed_profile(session, user_id=user_id, layout=layout)
     source_id = await seed_source(session, user_id=user_id, alias=alias)
-    await link_source(session, user_id=user_id, profile_id=profile, source_id=source_id, alias=alias)
+    await link_source(
+        session, user_id=user_id, profile_id=profile, source_id=source_id, alias=alias
+    )
     return profile, source_id
 
 
@@ -109,8 +111,10 @@ async def test_same_version_evaluated_once_per_paper(
 
     repo = QualificationRepo(session, user_id=user)
     at = datetime.now(UTC)
-    decision_a = (await repo.as_of(profile_id=paper_a, item_version_ids=[version_id], at=at))[version_id]
-    decision_b = (await repo.as_of(profile_id=paper_b, item_version_ids=[version_id], at=at))[version_id]
+    by_a = await repo.as_of(profile_id=paper_a, item_version_ids=[version_id], at=at)
+    by_b = await repo.as_of(profile_id=paper_b, item_version_ids=[version_id], at=at)
+    decision_a = by_a[version_id]
+    decision_b = by_b[version_id]
     assert decision_a.qualification_id != decision_b.qualification_id
     assert "matched_feed" in {m["code"] for m in decision_a.matches}
     assert "matched_feed" in {m["code"] for m in decision_b.matches}
@@ -209,7 +213,9 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
     assert as_of_then.qualification_id == history[0].qualification_id
     as_of_now = (
         await repo.as_of(
-            profile_id=paper_b, item_version_ids=[v_old], at=datetime.now(UTC) + timedelta(seconds=1)
+            profile_id=paper_b,
+            item_version_ids=[v_old],
+            at=datetime.now(UTC) + timedelta(seconds=1),
         )
     )[v_old]
     assert as_of_now.qualification_id == history[1].qualification_id
