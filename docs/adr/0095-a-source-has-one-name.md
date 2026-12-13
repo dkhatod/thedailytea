@@ -20,17 +20,17 @@ label. The same source therefore has four different names in four places:
 
 | where it prints | code | today |
 |---|---|---|
-| the curated paper | `curated/facts/build.py:71,159-180` → `curated/flow/source_lines.py:17-29`, printed at `flow/desks.py:592` and `flow/furniture/end.py:339` | stated (per item) → domain. Correct order, no alias |
-| a stored edition, in the reader and the browser | `services/edition_header.py:56-69` freezes `frozen_sources[alias].name`; `api/v1/edition_entries.py:74,103-118`; `frontend/src/lib/reader/ReaderArticle.svelte:105` | the owner's label — `theverge`, `YouTube BBCNews` |
+| the curated paper | `curated/facts/build.py:71,159-180` → `curated/flow/source_lines.py:17-29`, printed at `flow/desks.py::_row` and `flow/furniture/end.py:339` | stated (per item) → domain. Correct order, no alias |
+| a stored edition, in the reader and the browser | `services/edition_header.py::edition_header` freezes `frozen_sources[alias].name`; `api/v1/edition_entries.py:74,103-118`; `frontend/src/lib/reader/ReaderArticle.svelte:105` | the owner's label — `theverge`, `YouTube BBCNews` |
 | the Library and the source settings card | `api/v1/source_shapes.py:81-85` (`SourceOut.name`); `frontend/src/lib/settings/data.ts:14`; `settings/SourceSettingsCard.svelte:226` | the owner's label, as the card's `<h1>` |
 | the notebook's stored-reading search | `repositories/item_search.py:21` (`s.name AS source_name`), matched at `:37`; `notes/SourceDiscovery.svelte:146` | the owner's label |
 | a curated "capped sources" note | `services/curated_compose.py:544,559` | the owner's label |
 
 The label is not a publisher. It is derived from the pasted address when the source is
 added: `core/sources/feed.py:50-51` takes the first label of the host
-(`label = host.removeprefix("www.").split(".")[0]`) and `core/sources/substack.py:89-95`
+(`label = host.removeprefix("www.").split(".")[0]`) and `core/sources/substack_links.py::normalize_substack`
 does the same for a handle, so `name` and the per-paper slug `profile_sources.alias`
-(`docs/schema.md:301-312`, `core/sources/substack.py:42-46`) are made from one string.
+(`docs/schema.md:301-312`, `core/sources/substack_links.py::alias_from`) are made from one string.
 `services/sources.py:207,234` write it to `sources.name`; `repositories/sources.py:80`
 stores it.
 

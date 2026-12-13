@@ -64,6 +64,7 @@ BASE := origin/$(BASE)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
+	uv run python scripts/check_doc_citations.py
 	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a

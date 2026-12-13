@@ -14,8 +14,9 @@
   Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
   **Docker build-and-boot check**. The build check builds the images, starts the
   stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
-  (change boundary checks) and `harness scrub` (personal-identifier scan) in
-  `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
+  (change boundary checks), `harness scrub` (personal-identifier scan) and
+  `scripts/check_doc_citations.py` (a doc's code pointer names code that is
+  there) in `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
 - **The static five, with the exact commands.** Each line below is copy-pasteable: they are

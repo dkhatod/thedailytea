@@ -87,19 +87,19 @@ order. Each step emits one structured reason `{kind, code, params}`.
 
 | step | claim | reason | today |
 |---|---|---|---|
-| 1 | a source the reader moved to a section in this paper | `{kind: "desk", code: "desk.stated", params: {desk}}` | `desks.py:17` |
+| 1 | a source the reader moved to a section in this paper | `{kind: "desk", code: "desk.stated", params: {desk}}` | `editor/desks.py::desk_for` |
 | 2 | a record that names chosen sources, and holds this item's source | `{kind: "desk", code: "desk.sources", params: {desk, source}}` | none |
 | 3 | a record that names one bundle, and holds this item's bundle | `{kind: "desk", code: "desk.bundle", params: {desk, bundle}}` | none |
 | 4 | a record that accepts this item's stated ADR-0097 shape | `{kind: "desk", code: "desk.shape", params: {shape, desk}}` | none (no fact carries a shape) |
-| 5 | a record that accepts this kind **and** a length rule the item meets | `{kind: "desk", code: "desk.length", params: {kind, desk, minutes}}` | `desks.py:24` |
-| 6 | a record that accepts this kind | `{kind: "desk", code: "desk.kind", params: {kind, desk}}` | `desks.py:19-26` |
-| 7 | the record with `rule.everything` | `{kind: "desk", code: "desk.fallback", params: {kind, desk}}` | `desks.py:28` |
+| 5 | a record that accepts this kind **and** a length rule the item meets | `{kind: "desk", code: "desk.length", params: {kind, desk, minutes}}` | `editor/desks.py::rung_code` |
+| 6 | a record that accepts this kind | `{kind: "desk", code: "desk.kind", params: {kind, desk}}` | `editor/desks.py::rung_code` |
+| 7 | the record with `rule.everything` | `{kind: "desk", code: "desk.fallback", params: {kind, desk}}` | `editor/desks.py::desk_for` |
 
 Four rules make the ladder exact.
 
 1. **Step 1 covers a stated desk with an unknown id.** The item falls through the ladder, and
    the reason says what the paper stated:
-   `{kind: "desk", code: "desk.fallback", params: {stated, desk}}` (`desks.py:29-33`).
+   `{kind: "desk", code: "desk.fallback", params: {stated, desk}}` (`editor/desks.py::desk_for`).
 2. **A length-guarded claim outranks a bare kind claim.** This is why a fifteen-minute article
    reaches Long reads and a five-minute article reaches News, while News still prints first.
 3. **List order is the print order only.** Reordering never changes which items a section gets
@@ -145,8 +145,8 @@ the reading desks are the records whose form costs reading minutes. The pending 
 
 Nothing in this ADR sets an item count. The paper still needs a stop, and it keeps the three
 stops it has today: `capped_briefs` reads a briefing's share of the minutes
-(`desk_plan.py:194`), `BRIEFS_PER_DESK` is the ceiling of that count (`constants.py:126`),
-and `RUNDOWN_ROWS` caps the rundown in total (`constants.py:134`). The Sitting editor
+(`desk_plan.py:194`), `BRIEFS_PER_DESK` is the ceiling of that count (`editor/constants.py::BRIEFS_PER_DESK`),
+and `RUNDOWN_ROWS` caps the rundown in total (`editor/constants.py::RUNDOWN_ROWS`). The Sitting editor
 (decision 48) will replace the first stop with "what the desk's minutes buy". This ADR gives
 that editor one input it cannot get today: `format` per record. Rejected: a count per record.
 It would freeze today's number into data on the day the Sitting editor removes it.

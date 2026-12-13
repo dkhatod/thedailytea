@@ -65,6 +65,7 @@ Use the [decision guide](decision-guide.md) to find a topic, then read the [reco
 ## Conventions
 
 - Give a topic one owner. Link to it instead of copying rules. Preserve incoming anchors or update callers.
+- Cite code as the file and the symbol, `repositories/read_state.py::forget`, not a line range: a split moves the lines and leaves the number pointing at a different function. `make verify-fast` fails on a citation the code no longer answers (`scripts/check_doc_citations.py`).
 - Use searchable domain terms and exact identifiers where they differ. Keep personal plans and agent handoffs out of product docs.
 - Check consumers before changing tables or generated sections: the harness and CI read documentation.
 - Never commit secrets. Use obviously fictional examples.
