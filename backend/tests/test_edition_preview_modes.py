@@ -355,9 +355,10 @@ async def test_the_fill_names_the_letter_each_section_starts_on(
 def _overfull_layout() -> dict:
     """A section that asks for more pages than any paper can hold.
 
-    The ceiling is 24 pages; this allowance is 30. A story look takes a tall
-    block, so the 120 stories a sketch invents (SKETCH_TARGET) are enough to
-    reach the ceiling, exactly as a reader's own full allowance would.
+    This allowance (30) exceeds the tested ceiling of 2 pages (see
+    `page_ceiling` in the test below); a story look takes a tall block, so
+    the stories a sketch invents (SKETCH_TARGET) are enough to reach it,
+    exactly as a reader's own full allowance would.
     """
     layout = _layout()
     layout["sections"][1]["pages"] = 30
@@ -366,8 +367,9 @@ def _overfull_layout() -> dict:
 
 
 async def test_a_sketch_stops_at_the_ceiling_instead_of_being_refused(
-    session: AsyncSession,
+    session: AsyncSession, page_ceiling
 ) -> None:
+    page_ceiling(2)
     """The case that made the sketch unusable (TASK-DK0180).
 
     A sketch invents enough supply to fill every allowance, so a paper whose
@@ -408,7 +410,7 @@ async def test_a_sketch_stops_at_the_ceiling_instead_of_being_refused(
     # It drew a paper rather than raising, it filled the paper to its last page,
     # and it says how many stories the last page could not take. Before this
     # change the same paper raised `edition_page_limit` and drew nothing.
-    assert composed.page_count == EDITION_PAGES_MAX
+    assert composed.page_count == 2
     assert composed.ceiling_cuts > 0
 
 
