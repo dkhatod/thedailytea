@@ -30,7 +30,7 @@ from tests.db_server import (
     provision_worker_database,
     worker_url,
 )
-from tests.fixtures_app import api, plugins, users, web
+from tests.fixtures_app import api, client, plugins, users, web
 from tests.fixtures_db import cleanup, database, session
 from tests.fixtures_isolation import (
     _isolate_from_local_env,
@@ -43,6 +43,7 @@ __all__ = [
     "_no_live_worker",
     "api",
     "cleanup",
+    "client",
     "database",
     "page_ceiling",
     "plugins",

@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.tokens import new_session_token
 from app.db import Database
-from app.main import create_app
 from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -27,26 +27,14 @@ COOKIE = "tdt_session"
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(
     database: Database, session: AsyncSession, plugins: dict[str, LoadedPlugin]
 ) -> AsyncIterator[httpx.AsyncClient]:
-    # The catalog the worker writes at start-up, so the API can list it.
+    # Local, not `api`: seeds the catalog the worker writes, and clears it after.
     await record_loaded_plugins(session, (p.manifest for p in plugins.values()))
     await session.commit()
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     await session.execute(text("DELETE FROM plugins"))
     await session.execute(
         text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")

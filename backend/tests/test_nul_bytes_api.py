@@ -24,12 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
 from app.plugins.host import PluginHost
 from app.services.plugins import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -74,22 +74,10 @@ def _at_edges(template: str) -> list[str]:
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    # Local, not `api`: sweeps the ids `_CREATED` collected through the API.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     await session.rollback()
     if _CREATED:
         for statement in _SWEEP:

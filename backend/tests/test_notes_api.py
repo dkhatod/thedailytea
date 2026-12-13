@@ -27,9 +27,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
 from tests.compose_fixtures import seed_item, seed_source
-from tests.support import app_settings, make_user, sweep_users
+from tests.fixtures_app import app_client
+from tests.support import make_user, sweep_users
 
 pytestmark = pytest.mark.slow
 
@@ -38,21 +38,10 @@ _CREATED: list[uuid.UUID] = []
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    # Local, not `api`: sweeps the ids this file's committed requests created.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     # Requests commit, so the rows outlive the session: sweep explicitly.
     await session.rollback()
     await sweep_users(session, _CREATED)
