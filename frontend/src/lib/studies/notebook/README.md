@@ -4,7 +4,7 @@ A development-only, fictional-data study, not a production notes system. This
 Svelte demo is the canonical UI. Earlier design rationale lives in
 `docs/reading-notebook-design.md`; this README owns the current interaction
 contract. Scope and evidence are recorded in
-`harness/tasks/active/TASK-DK0061-svelte-reader-notebook-navigation.md`.
+`harness/tasks/active/TASK-DK0061-svelte-reader-notebook-navigation.md` (retired with `harness/tasks/`; recoverable from git history).
 
 ## Open
 

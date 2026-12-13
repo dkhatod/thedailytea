@@ -1,70 +1,16 @@
 version = 2
 
 [paths]
-rules    = "harness/memory/rules"
-digests  = "harness/digests"
-tasks    = "harness/tasks"
-inbox    = "harness-local/inbox"
-stats    = "harness-local/stats"
-corpus   = "harness/corpus"
-promoted = "harness/memory/promoted.json"
-
-# How long inbox entries stay recallable. Entries leave the recall pool when
-# promoted (`promote accept`), resolved (`resolve`), or older than this.
-# Resolved entries leave immediately; this is the backstop for the rest.
-recall_window_days = 30
-
-[domains]
-# Domains agents can tag captures/recalls with. Mirrors ARCHITECTURE.md areas.
-values = [
-  "auth", "sources", "ingestion", "plugins", "fetch",
-  "composition", "rankers", "editions", "retention",
-  "layout", "rendering", "onboarding", "admin", "api",
-  "frontend", "testing", "ci", "deployment", "schema", "tooling",
-]
+corpus = "harness/corpus"
 
 [domain_paths]
-# Maps a file path prefix to the domain it belongs to. Used by `check` to
-# convert a seam hit into a concrete `recall --domain X` suggestion.
-#
-# First match wins. Keep repository paths under schema, even for editions.
-# A prefix that matches nothing is worse than no entry: `check` silently stops
-# suggesting a recall. Update this table when a planned directory is created.
-auth        = ["backend/app/core/auth/"]
-sources     = ["backend/app/core/sources/"]
-ingestion   = ["backend/app/services/ingest.py"]
+# Display names for protected paths. The executable proof is per path.
 plugins     = ["backend/app/plugins/"]
-fetch       = ["backend/app/fetch/"]
 composition = ["backend/app/composition/"]
-rankers     = ["backend/app/rankers/"]
-editions    = ["backend/app/services/editions.py"]
-retention   = ["backend/app/core/retention.py"]
-layout      = ["frontend/src/lib/layout/"]
-rendering   = ["frontend/src/lib/renderers/"]
-onboarding  = ["backend/app/onboarding/"]
-api         = ["backend/app/api/", "openapi.json"]
-frontend    = ["frontend/src/"]
-testing     = ["backend/tests/", "frontend/tests/"]
-ci          = [".github/", "Makefile"]
-deployment  = ["backend/Dockerfile", "frontend/Dockerfile", "compose.yaml"]
-# Both are seam paths in `warn_paths`. Without an entry here, `check` detected
-# the touch but printed no recall suggestion for them.
+api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
 
-[verify]
-# The gate the CLI runs before allowing a status change into `gate_statuses`.
-fast          = "make verify-fast"
-full          = "make verify-full"
-docs          = "make verify-docs"
-gate_statuses = ["READY_FOR_REVIEW"]
-
-[digest]
-cadence         = "weekly"
-window_days     = 7
-stale_rule_days = 90          # rules not cited in this window are flagged in `rules list`
-
 [seam_warn]
-# Warn (never fail) when a task touches these paths. CI hard-enforces separately.
 enabled = true
 warn_paths = [
   "backend/app/plugins/",
@@ -73,6 +19,21 @@ warn_paths = [
   "backend/migrations/",
   "openapi.json",
 ]
+
+[seam_checks]
+# The executable contract for each seam in `warn_paths`, enforced by
+# `check --fail-on-seam`. Keys are warn-path prefixes (longest match wins).
+# Values are lists of commands split with shlex
+# and run without a shell. A touched seam with no entry here fails the gate
+# closed: receipts (task records, recall history) never satisfy it.
+"backend/app/plugins/"     = ["uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"]
+"backend/app/repositories/" = [
+  "uv run lint-imports",
+  "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
+]
+"backend/app/composition/" = ["uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"]
+"backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
+"openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
 
 [adr]
 # Destination for `gated` and `spec` doc triggers.

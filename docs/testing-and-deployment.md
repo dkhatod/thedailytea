@@ -12,8 +12,8 @@
   Vitest, a Playwright **smoke subset**, OpenAPI and client drift check, and a
   **Docker build-and-boot check**. The build check builds the images, starts the
   stack, and asserts `/readyz`. Additional gates: `harness check --fail-on-seam`
-  (seam recall enforcement) and `harness scrub` (personal-identifier scan) in
-  `verify-fast`; in CI only: `pip-audit` and `npm audit` (dependency
+  (change boundary checks) and `harness scrub` (personal-identifier scan) in
+  `verify-docs`; in CI only: `pip-audit` and `npm audit` (dependency
   vulnerabilities), `zizmor` (workflow lint), and `gitleaks` (secret scan of
   full history, complementing `scrub`).
 - **The static five, with the exact commands.** Each line below is copy-pasteable: they are
@@ -36,9 +36,8 @@
   per-test alarm took (`conftest.py`'s 300 s limit on a machine another lane was rendering on) is
   reported in its own `timeout.under_load` column, never as a failed test: no commit fixes a busy
   machine, so it is unmeasured and the run exits nonzero until the named file is re-run alone.
-- **Where the full Playwright suite runs.** `make verify-full` is the proof, and
-  `harness task update --status READY_FOR_REVIEW` refuses without it, so the
-  full suite runs on the machine making the change. On CI, pushes and PRs run
+- **Where the full Playwright suite runs.** Run `make verify-full` on the final
+  combined revision before integration. On CI, pushes and PRs run
   only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
   job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
   CI-eligible suite on `main` every night, and on demand. A nightly failure is a
@@ -91,7 +90,7 @@
   database is in use.
 - **The shared cloud database is a test box, not a development database.** It
   exists so a change can be checked against a hosted runtime without running
-  Docker. It is optional. Nothing in the task workflow requires it, and its
+  Docker. It is optional. Local verification does not require it, and its
   contents are disposable.
 - **Prefer a private database for day-to-day work.** A shared development
   database makes failures ambiguous: a migration collision or a job claimed by

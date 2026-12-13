@@ -985,9 +985,8 @@ ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
 - **Frontend devs.** Read the ER diagram. You never write SQL. You read the API
   responses that the API projects from these tables. The schema tells you what
   the API can expose.
-- **Agents.** When a task touches `backend/app/repositories/` or
-  `backend/migrations/`, run `harness recall --domain data-model` before you
-  start. The doc trigger in `harness.toml` warns you.
+- **Schema changes.** Check repository callers, migrations and the [data model](data-model.md).
+  Follow the [documentation triggers](../harness/harness.toml).
 - **Reviewers.** The invariants in `docs/data-model.md` are checkable against
   this file. If a migration violates an invariant, reject it.
 

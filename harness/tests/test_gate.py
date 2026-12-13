@@ -1,8 +1,10 @@
-"""Gate behaviour: seam touches require a recall record or a passing sensor.
+"""Seam gate: a touched seam passes only when its configured executable check passes.
 
-The harness resolves ``ROOT`` from its own file location, so each test builds
-a fixture repository with a copy of the real script and config, then drives
-the CLI through subprocess. This tests the real entry point, not a reimport.
+Receipts prove nothing: an unrelated task's recall record, a task Definition,
+or any other administrative history in the tree must not satisfy the gate.
+The harness resolves ROOT from its own location, so each test builds a
+fixture repo with a copy of the real script and config and drives the real
+CLI through subprocess.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
+BAD_BASE = "deadbeef" * 5
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -30,17 +33,6 @@ def _git(repo: Path, *args: str) -> str:
     return r.stdout.strip()
 
 
-def _origin_remote(repo: Path, bare: Path) -> None:
-    """Point the fixture at a bare origin so `origin/main...HEAD` works.
-
-    Loose check mode scans `origin/main...HEAD`; production (CI and a pushed
-    main) always has that base, so the fixture must too.
-    """
-    subprocess.run(["git", "init", "-q", "-b", "main", "--bare", str(bare)], check=True)
-    _git(repo, "remote", "add", "origin", str(bare))
-    _git(repo, "push", "-q", "origin", "main")
-
-
 def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "harness/bin/harness.py", *args],
@@ -50,250 +42,169 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _copy(src: Path, dest: Path) -> None:
-    import shutil
+def _set_seam_checks(repo: Path, checks: dict[str, list[str]]) -> None:
+    """Replace the [seam_checks] table in the fixture copy of harness.toml."""
+    config = repo / "harness" / "harness.toml"
+    text = config.read_text()
+    text = re.sub(r"\[seam_checks\].*?(?=\n\[|\Z)", "", text, flags=re.S)
+    lines = ["[seam_checks]"]
+    for key, commands in checks.items():
+        lines.append(f"{json.dumps(key)} = {json.dumps(commands)}")
+    config.write_text(text.rstrip() + "\n\n" + "\n".join(lines) + "\n")
 
-    dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy(src, dest / src.name)
+
+def _head(repo: Path) -> str:
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _touch_seam(repo: Path, content: str = "# seam file\n") -> Path:
+    p = repo / "backend" / "app" / "plugins" / "foo.py"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content)
+    return p
+
+
+def _unrelated_receipt(repo: Path) -> None:
+    """An old-style recall receipt in a task unrelated to this diff."""
+    f = repo / "harness" / "tasks" / "active" / "TASK-9999-unrelated.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("# Unrelated\n\n## Recall\n\n### 2026-01-01 plugins: RULE-001.\n")
 
 
 @pytest.fixture()
 def harness_repo(tmp_path: Path) -> Path:
-    """A git repo with the harness, config, template and a pushed base."""
-    for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
-        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "harness").mkdir()
     shutil.copytree(
         REPO / "harness" / "bin",
         tmp_path / "harness" / "bin",
-        dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("__pycache__"),
     )
-    # ROOT comes from the harness's own location: prove it is this repo.
-    assert _run(tmp_path, "task", "list").stdout == ""
-    _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
-    _copy(REPO / "harness" / "tasks" / "TEMPLATE.md", tmp_path / "harness" / "tasks")
-    _git(tmp_path, "init", "-b", "main")
+    shutil.copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
+    (tmp_path / "README.md").write_text("fixture\n")
+    _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
-    _git(tmp_path, "commit", "-m", "base")
-    _origin_remote(tmp_path, tmp_path / "origin.git")
+    _git(tmp_path, "commit", "-q", "-m", "base")
     return tmp_path
 
 
-# A framed task: the seam gate is not the first question a task answers. The
-# Definition gate (harness/tests/test_definition_gate.py) refuses a gate status
-# while any field is a placeholder, so this fixture answers them.
-_DEFINITION = {
-    "Assumptions and readings": "Reading: the seam rule under test. No ambiguity.",
-    "Questions asked": "none needed — one reasonable approach",
-    "Beyond the ask": "Not a product change: a harness fixture.",
-    "Raw material": "harness/harness.toml and the rule files.",
-    "Method and tools": "subprocess against the real entry point.",
-    "Independent proof": "The gate's exit code, not its log line.",
-    "Rewritten ask": "Prove the seam gate's behaviour with the real CLI.",
-}
+def test_only_relevant_guidance_appears_once_even_outside_executable_seams(
+    harness_repo: Path,
+) -> None:
+    for name in ("one.py", "two.py"):
+        path = harness_repo / "backend/app/features" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    r = _run(harness_repo, "check")
+    assert r.returncode == 0
+    assert r.stderr.count("[spec]") == 1
+    assert "human review" in r.stderr
+    assert "Plugin boundary" not in r.stderr
 
 
-def _answer_definition(repo: Path, tid: str) -> None:
-    f = next(repo.glob(f"harness/tasks/active/{tid}-*.md"))
-    text = f.read_text()
-    for field, value in _DEFINITION.items():
-        text = re.sub(
-            rf"^- \*\*{re.escape(field)}:\*\*.*?(?=^- \*\*|\n\n)",
-            f"- **{field}:** {value}\n",
-            text,
-            flags=re.S | re.M,
-        )
-    f.write_text(text)
-
-
-def _make_task(repo: Path) -> str:
-    r = _run(repo, "task", "new", "--id", "TASK-0001", "--title", "t")
-    assert r.returncode == 0, r.stderr
-    _answer_definition(repo, "TASK-0001")
-    return "TASK-0001"
-
-
-def _touch_seam(repo: Path) -> None:
-    p = repo / "backend" / "app" / "plugins" / "foo.py"
-    p.parent.mkdir(parents=True)
-    p.write_text("# seam file\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-m", "touch seam")
-
-
-def test_task_new_records_base_commit(harness_repo: Path) -> None:
-    _make_task(harness_repo)
-    f = next(harness_repo.glob("harness/tasks/active/TASK-0001-*.md"))
-    base = _git(harness_repo, "rev-parse", "HEAD")
-    assert f'base: "{base}"' in f.read_text()
-
-
-def test_task_new_can_pin_a_base_other_than_head(harness_repo: Path) -> None:
-    """A lane can frame a task at its own pin even from the shared checkout."""
-    pinned = _git(harness_repo, "rev-parse", "HEAD")
-    (harness_repo / "README.md").write_text("next commit\n")
-    _git(harness_repo, "add", "README.md")
-    _git(harness_repo, "commit", "-m", "next")
-    assert _git(harness_repo, "rev-parse", "HEAD") != pinned
-
-    result = _run(
-        harness_repo,
-        "task",
-        "new",
-        "--id",
-        "TASK-0002",
-        "--title",
-        "pinned",
-        "--base",
-        pinned[:12],
-    )
-    assert result.returncode == 0, result.stderr
-    task_file = next(harness_repo.glob("harness/tasks/active/TASK-0002-*.md"))
-    assert f'base: "{pinned}"' in task_file.read_text()
-
-
-def test_task_new_refuses_an_unknown_base(harness_repo: Path) -> None:
-    result = _run(harness_repo, "task", "new", "--id", "TASK-0002", "--base", "deadbeefdeadbeef")
-    assert result.returncode == 2
-    assert "--base" in result.stderr
-    assert list(harness_repo.glob("harness/tasks/active/TASK-0002-*.md")) == []
-
-
-def test_seam_without_recall_fails(harness_repo: Path) -> None:
-    tid = _make_task(harness_repo)
+def test_plugin_touch_passes_no_gate_via_unrelated_recall_receipt(harness_repo: Path) -> None:
+    """Falsifier: the probe that passed on an unrelated task's receipt now fails."""
+    _set_seam_checks(harness_repo, {})  # no executable check configured for plugins
     _touch_seam(harness_repo)
-    r = _run(harness_repo, "check", "--task", tid, "--fail-on-seam")
+    _unrelated_receipt(harness_repo)
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", _head(harness_repo))
     assert r.returncode == 1
     assert "plugins" in r.stderr
+    assert "no executable seam check" in r.stderr
 
 
-def test_seam_with_recall_passes(harness_repo: Path) -> None:
-    tid = _make_task(harness_repo)
-    _touch_seam(harness_repo)
-    r = _run(harness_repo, "recall", "--domain", "plugins", "--for", tid)
+def test_executable_check_must_pass_on_the_seam_material(harness_repo: Path) -> None:
+    script = harness_repo / "seam_contract.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        "p = pathlib.Path('backend/app/plugins/foo.py')\n"
+        "sys.exit(0 if p.exists() and 'CONTRACT_OK' in p.read_text() else 1)\n"
+    )
+    _set_seam_checks(harness_repo, {"backend/app/plugins/": [f"{sys.executable} seam_contract.py"]})
+    _unrelated_receipt(harness_repo)
+    _touch_seam(harness_repo, "# seam file without the contract marker\n")
+    gate = ("check", "--fail-on-seam", "--base", _head(harness_repo))
+    assert _run(harness_repo, *gate).returncode == 1
+
+    _touch_seam(harness_repo, "# seam file\nCONTRACT_OK = True\n")
+    r = _run(harness_repo, *gate)
     assert r.returncode == 0, r.stderr
-    f = next(harness_repo.glob("harness/tasks/active/TASK-0001-*.md"))
-    text = f.read_text()
-    assert "## Recall" in text and "plugins" in text.split("## Recall")[1]
-    assert _run(harness_repo, "check", "--task", tid, "--fail-on-seam").returncode == 0
+    assert "seam gate passed" in r.stdout
 
 
-def test_recall_for_is_idempotent(harness_repo: Path) -> None:
-    tid = _make_task(harness_repo)
-    _run(harness_repo, "recall", "--domain", "plugins", "--for", tid)
-    _run(harness_repo, "recall", "--domain", "plugins", "--for", tid)
-    f = next(harness_repo.glob("harness/tasks/active/TASK-0001-*.md"))
-    lines = [
-        ln for ln in f.read_text().splitlines() if ln.strip().startswith("###") and "plugins" in ln
-    ]
-    assert len(lines) == 1
-
-
-def test_sensor_satisfies_domain_without_recall(harness_repo: Path) -> None:
-    rule = {
-        "id": "RULE-001",
-        "domain": "plugins",
-        "subproject": "",
-        "tags": [],
-        "rule": "x",
-        "rationale": "",
-        "source_refs": ["docs/x.md"],
-        "status": "active",
-        "supersedes": None,
-        "sensor": {"command": "true", "expect": 0},
-        "added": "2026-10-08",
-        "added_by": "t",
-    }
-    (harness_repo / "harness" / "memory" / "rules" / "RULE-001-x.json").write_text(json.dumps(rule))
+def test_failing_executable_check_fails_gate(harness_repo: Path) -> None:
+    _set_seam_checks(harness_repo, {"backend/app/plugins/": ["false"]})
     _touch_seam(harness_repo)
-    r = _run(harness_repo, "check", "--fail-on-seam")
-    assert r.returncode == 0, r.stderr
-
-
-def test_failing_sensor_fails_gate(harness_repo: Path) -> None:
-    rule = {
-        "id": "RULE-001",
-        "domain": "plugins",
-        "subproject": "",
-        "tags": [],
-        "rule": "x",
-        "rationale": "",
-        "source_refs": ["docs/x.md"],
-        "status": "active",
-        "supersedes": None,
-        "sensor": {"command": "false", "expect": 0},
-        "added": "2026-10-08",
-        "added_by": "t",
-    }
-    (harness_repo / "harness" / "memory" / "rules" / "RULE-001-x.json").write_text(json.dumps(rule))
-    _touch_seam(harness_repo)
-    r = _run(harness_repo, "check", "--fail-on-seam")
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", _head(harness_repo))
     assert r.returncode == 1
-    assert "sensor" in r.stderr
+    assert "false" in r.stderr
 
 
-def test_loose_mode_accepts_record_in_any_active_task(harness_repo: Path) -> None:
-    _make_task(harness_repo)
+def test_missing_base_fails_closed_in_gate_mode(harness_repo: Path) -> None:
     _touch_seam(harness_repo)
-    _run(harness_repo, "recall", "--domain", "plugins", "--for", "TASK-0001")
+    # No --base at all: the gate refuses rather than guessing a comparison.
     r = _run(harness_repo, "check", "--fail-on-seam")
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 2
+    assert "--base is required" in r.stderr
+    assert "--base HEAD" in r.stderr
+    for base in ("", BAD_BASE, "0" * 40, "no-such-ref"):
+        r = _run(harness_repo, "check", "--fail-on-seam", "--base", base)
+        assert r.returncode == 2, (base, r.stderr)
+        assert "base" in r.stderr
+    # Even a clean tree must not pass on an unresolvable base.
+    _git(harness_repo, "add", "-A")
+    _git(harness_repo, "commit", "-q", "-m", "touch seam")
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", BAD_BASE)
+    assert r.returncode == 2
 
 
-def test_no_seam_touch_passes(harness_repo: Path) -> None:
-    _make_task(harness_repo)
-    r = _run(harness_repo, "check", "--task", "TASK-0001", "--fail-on-seam")
-    assert r.returncode == 0
+def test_gate_outside_a_git_checkout_fails_closed(harness_repo: Path) -> None:
+    shutil.rmtree(harness_repo / ".git")
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", "HEAD")
+    assert r.returncode == 2
+    assert "base" in r.stderr
+    assert _run(harness_repo, "check").returncode == 0
 
 
 def test_advisory_mode_never_fails(harness_repo: Path) -> None:
-    _make_task(harness_repo)
+    _set_seam_checks(harness_repo, {"backend/app/plugins/": ["false"]})
     _touch_seam(harness_repo)
     r = _run(harness_repo, "check")
     assert r.returncode == 0
     assert "seam touches detected" in r.stderr
+    # A bad base is a warning in advisory mode, never a failure.
+    r = _run(harness_repo, "check", "--base", BAD_BASE)
+    assert r.returncode == 0
+    assert "seam touches detected" in r.stderr
 
 
-@pytest.mark.parametrize("configured", [None, "", "false", "true"])
-def test_docs_gate_selection_and_failure_preserves_status(
-    harness_repo: Path, configured: str | None
-) -> None:
-    tid = _make_task(harness_repo)
-    config = harness_repo / "harness/harness.toml"
-    text = config.read_text()
-    text = text.replace('docs          = "make verify-docs"\n', "")
-    if configured is not None:
-        text = text.replace("[verify]", f'[verify]\ndocs = "{configured}"')
-    config.write_text(text)
-    task = next(harness_repo.glob("harness/tasks/active/TASK-0001-*.md"))
-    before = task.read_text()
-    result = _run(
-        harness_repo, "task", "update", tid, "--status", "READY_FOR_REVIEW", "--docs-only"
-    )
-    if configured == "true":
-        assert result.returncode == 0
-        assert "docs" in result.stderr and "true" in result.stderr
-        assert "status: READY_FOR_REVIEW" in task.read_text()
-    else:
-        assert result.returncode != 0
-        assert task.read_text() == before
-        assert "docs" in result.stderr.lower()
+def test_no_seam_touch_passes_without_any_check(harness_repo: Path) -> None:
+    _set_seam_checks(harness_repo, {})
+    (harness_repo / "README.md").write_text("changed\n")
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", _head(harness_repo))
+    assert r.returncode == 0, r.stderr
+    assert "no seam touches detected" in r.stdout
 
 
-def test_docs_and_full_are_mutually_exclusive(harness_repo: Path) -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            "harness/bin/harness.py",
-            "task",
-            "update",
-            "TASK-0001",
-            "--full",
-            "--docs-only",
-        ],
-        cwd=harness_repo,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert "not allowed" in result.stderr
+def test_check_has_no_task_option(harness_repo: Path) -> None:
+    r = _run(harness_repo, "check", "--task", "TASK-0001", "--fail-on-seam")
+    assert r.returncode == 2
+    assert "--task" in r.stderr
+
+
+def test_disabled_seam_warn_fails_closed_in_gate_mode(harness_repo: Path) -> None:
+    config = harness_repo / "harness" / "harness.toml"
+    config.write_text(config.read_text().replace("enabled = true", "enabled = false", 1))
+    _touch_seam(harness_repo)
+    r = _run(harness_repo, "check", "--fail-on-seam", "--base", _head(harness_repo))
+    assert r.returncode == 2
+    assert "[seam_warn]" in r.stderr
+    # Advisory mode still never fails.
+    assert _run(harness_repo, "check").returncode == 0
+
+
+def test_ci_passes_an_explicit_base_for_pr_and_push() -> None:
+    text = (REPO / ".github" / "workflows" / "verify.yml").read_text()
+    assert "check --fail-on-seam --base" in text
+    assert "pull_request.base.sha" in text
+    assert "github.event.before" in text
+    assert "fetch-depth: 0" in text

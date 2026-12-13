@@ -58,4 +58,4 @@ change. Reservations select content, not page space: placement may still fail.
 
 - `docs/composition.md`
 - `docs/composer-design.md`
-- `harness/tasks/active/TASK-DK0161-design-section-openings-and.md`
+- `harness/tasks/active/TASK-DK0161-design-section-openings-and.md` (retired; in git history)

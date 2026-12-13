@@ -430,6 +430,5 @@
   "frontend/src/routes/recipes/+page.svelte": 422,
   "frontend/src/routes/register/+page.svelte": 12,
   "frontend/src/routes/sources/+page.svelte": 221,
-  "frontend/src/routes/sources/HomeOverview.svelte": 257,
-  "harness/bin/harness.py": 1854
+  "frontend/src/routes/sources/HomeOverview.svelte": 257
 }

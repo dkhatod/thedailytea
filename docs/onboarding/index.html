@@ -347,8 +347,8 @@ li { margin: 4px 0; }
 ├── frontend/       SvelteKit app — the only part the browser talks to
 ├── plugins/        Source plugins; rss/ is the first one
 ├── docs/           Design docs — one file per topic, the best place to start
-├── harness/        Tooling for the AI coding agent: tasks, rules, memory
-├── scripts/        One-off tools: setup.sh, setup.py, migrate.py, check_scaffold.py
+├── harness/        Tooling for the AI coding agent: seam checks, scrub, corpus
+├── scripts/        One-off tools: setup.sh, setup.py, migrate.py
 ├── Makefile        make verify-fast and make verify-full
 └── AGENTS.md       The rules the AI coding agent follows (worth reading as a human)</code></pre>
     <figcaption>The whole repository in twelve lines. <code>backend/</code> is layered inside:
@@ -374,19 +374,13 @@ li { margin: 4px 0; }
     <tr><td><code>plugins/rss/</code></td><td>The first plugin</td><td>The RSS source connector. Manifest plus a fetch stub; the real fetch arrives in sub-project 2. <span class="cite">plugins/rss/plugin.toml:7</span></td></tr>
     <tr class="grp"><td colspan="3">Your day-to-day</td></tr>
     <tr><td><code>Makefile</code></td><td>Verification</td><td><code>verify-fast</code> (linters, tests, svelte-check) and <code>verify-full</code> (adds the full test suite and e2e). The OpenAPI drift check and Docker boot run in CI. <span class="cite">Makefile:3, Makefile:10</span></td></tr>
-    <tr><td><code>scripts/</code></td><td>One-off tools</td><td><code>setup.sh</code> (uv bootstrap), <code>setup.py</code> (full setup), <code>migrate.py</code>, <code>check_scaffold.py</code>. <span class="cite">scripts/check_scaffold.py:26</span></td></tr>
+    <tr><td><code>scripts/</code></td><td>One-off tools</td><td><code>setup.sh</code> (uv bootstrap), <code>setup.py</code> (full setup), <code>migrate.py</code>.</td></tr>
     <tr><td><code>AGENTS.md</code></td><td>Agent rules</td><td>The rules the AI coding agent follows. Its "hard invariants" list doubles as a short map of the team's key decisions.</td></tr>
     <tr class="grp"><td colspan="3">Understanding it</td></tr>
     <tr><td><code>docs/</code></td><td>Design documents</td><td>One file per topic; the doc map below is the index. <span class="cite">docs/ARCHITECTURE.md:163</span></td></tr>
-    <tr><td><code>harness/</code></td><td>Agent tooling</td><td>Tasks, rules, and memory for the coding agent. Explained in section 10.</td></tr>
+    <tr><td><code>harness/</code></td><td>Agent tooling</td><td>Seam checks, identifier scrub, and a regression corpus for agent work. Explained in section 10; the contract is <code>harness/README.md</code>.</td></tr>
   </table></div>
 
-  <div class="card">
-    <strong>Scaffold status.</strong> <code>scripts/check_scaffold.py</code> reports <strong>18/20 pieces</strong> present.
-    The two missing pieces are step 13: <code>scripts/export_openapi.py</code> and <code>openapi.json</code>. The catalog and
-    layout validators have landed in <code>scripts/</code>. The check reports status; it is not part of
-    <code>make verify-fast</code>. <span class="cite">scripts/check_scaffold.py:95</span>
-  </div>
 
   <h3>Where the answers live</h3>
   <p>One doc per question. When you are unsure, start here, not in code.</p>
@@ -646,7 +640,7 @@ li { margin: 4px 0; }
   installs <code>uv</code> and Node 26+ if they are missing, then
   <code>scripts/setup.py</code> installs the pinned Python (3.13), syncs
   dependencies, configures <code>.env</code> from <code>.env.example</code>, sets up
-  the databases, and runs the verification gates. A Docker-compatible runtime is
+  the databases, and runs the fast verification. A Docker-compatible runtime is
   needed <strong>only if you choose the local container</strong>, which is the
   default: <code>docker compose up postgres</code>. Nothing in the workflow requires
   owning a database.</p>
@@ -664,19 +658,21 @@ li { margin: 4px 0; }
       <li><code>uv run python scripts/setup.py --db local --test-db docker</code> — asks nothing (piped-safe flags), installs pinned Python, syncs deps, creates <code>.env</code> with a generated <code>SECRETS_KEY</code>, brings up Postgres, and <strong>verifies by running the test suite and architecture contracts</strong>. Safe to re-run. <span class="cite">README.md:29</span></li>
       <li>Start the two dev servers: <code>uv run uvicorn app.main:create_app --factory --reload</code> (API :8000) and <code>cd frontend &amp;&amp; npm run dev</code> (web :5173). <span class="cite">README.md:52</span></li>
       <li><code>make setup-check</code> — reports what is missing, changes nothing.</li>
-      <li><code>make verify-fast</code> — the gate you will run before every handoff.</li>
+      <li><code>make verify-fast</code> — the fast check you will run before review.</li>
     </ol>
   </div>
 
-  <h3>Two gates</h3>
+  <h3>Verification</h3>
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>Runs</th></tr>
     <tr><td><code>make verify-fast</code> <span class="cite">Makefile:3</span></td><td>ruff, Pyrefly, import-linter, pytest (fast), svelte-check.</td></tr>
     <tr><td><code>make verify-full</code> <span class="cite">Makefile:10</span></td><td>Everything in verify-fast, plus the full pytest run, Vitest, and Playwright. The OpenAPI/client drift check and the Docker build-and-boot run in CI.</td></tr>
   </table></div>
-  <p>The <code>harness task update &lt;id&gt; --status READY_FOR_REVIEW</code> command runs
-  <code>verify-fast</code> automatically and refuses the transition on failure. CI is the
-  hard gate; the local gates are the fast signal.</p>
+  <p>Nothing runs these for you on a status change: run the focused test for your change
+  while you work, <code>make verify-fast</code> before review, and the full suite once on
+  the final revision before merge. <code>AGENTS.md</code> (Prove and maintain) is canonical; in CI,
+  the OpenAPI/client drift check, the Docker build-and-boot, and the Playwright smoke run
+  still apply.</p>
 
   <h3>Testing rules that are easy to miss</h3>
   <ul>
@@ -1343,24 +1339,23 @@ li { margin: 4px 0; }
 <section id="s10">
   <div class="kicker">Section 10</div>
   <h2>10 &middot; The harness</h2>
-  <p>The harness is the operating system for agent work in this repo: tasks, memory, verification gates,
-  and a doc-trigger system. The command contract is <code>harness/README.md</code>; the config is
-  <code>harness/harness.toml</code>. <span class="cite">harness/README.md:126</span></p>
+  <p>The harness is a small local CLI for checking a change — not a place where work is
+  tracked. <code>AGENTS.md</code> carries the rules; <code>harness/README.md</code> is the command
+  contract, and <code>harness/harness.toml</code> the config. In these pages <em>harness</em> means
+  <code>uv run harness/bin/harness.py</code>.</p>
 
   <div class="tablewrap"><table>
     <tr><th>Command</th><th>What it does</th></tr>
-    <tr><td><code>harness recall --domain &lt;d&gt;</code></td><td>Recall rules and past failures for a domain before non-trivial work. <span class="cite">harness/README.md:135</span></td></tr>
-    <tr><td><code>harness capture</code></td><td>Record a failure, lesson, or success to the daily inbox (<code>harness-local/</code>, gitignored).</td></tr>
-    <tr><td><code>harness check</code></td><td>Scan the diff for critical seams; print recall commands. Advisory, never blocks. <span class="cite">harness/README.md:171</span></td></tr>
-    <tr><td><code>harness scrub</code></td><td>Personal-identifier scan; part of <code>verify-fast</code>. <span class="cite">harness/README.md:185</span></td></tr>
-    <tr><td><code>harness task new / update</code></td><td>One task = one branch = one file in <code>harness/tasks/active/</code>. <code>update --status READY_FOR_REVIEW</code> runs <code>make verify-fast</code> and refuses the transition on failure.</td></tr>
-    <tr><td><code>harness promote accept</code></td><td>Weekly, by one designated person: promote an inbox capture to a rule in <code>harness/memory/rules/</code>. <span class="cite">harness/README.md:160</span></td></tr>
+    <tr><td><code>uv run harness/bin/harness.py check --fail-on-seam --base &lt;ref&gt;</code></td><td>Inspect the changed engineering boundaries against a base revision; <code>--fail-on-seam</code> enforces the seam checks. Run it before merge when a diff touches a seam. <span class="cite">AGENTS.md (Verification; Doc triggers)</span></td></tr>
+    <tr><td><code>uv run harness/bin/harness.py scrub</code></td><td>Scan tracked files for personal identifiers; part of <code>make verify-docs</code>.</td></tr>
+    <tr><td><code>uv run harness/bin/harness.py corpus list / show / run</code></td><td>Inspect or replay the regression scenarios.</td></tr>
+    <tr><td><code>uv run harness/bin/harness.py friction</code></td><td>Anyone can report an obstacle &rarr; cost &rarr; smallest fix. Only the maintainer reviews reports; agents never read them. <span class="cite">AGENTS.md (Decide and build)</span></td></tr>
   </table></div>
 
   <div class="grid">
-    <div class="card"><strong>Rules.</strong> One rule exists: <strong>RULE-004</strong> — do not commit work without first presenting the findings, tradeoffs, and limitations, and letting the user make the go/no-go call. <span class="cite">harness/memory/rules/</span></div>
-    <div class="card"><strong>Doc triggers.</strong> A diff touching certain paths acts on a tier: <em>auto</em> (CI regenerates), <em>gated</em> (draft an ADR; a human merges it with the code), <em>spec</em> (reserved seam — stop, ADR + human review required). <span class="cite">AGENTS.md (Doc triggers)</span></div>
-    <div class="card"><strong>The 6 Laws.</strong> Deterministic tasks are code, not prompting. Prove work with tests. Pull context surgically. Durable state lives in Git and task files. Sensors over guides. <span class="cite">AGENTS.md:24</span></div>
+    <div class="card"><strong>Working, lean.</strong> No extra file to mint or keep in step, and no status step that runs checks for you: a branch and a PR carry the work, and <code>AGENTS.md</code> says when to ask the owner and when to act. <span class="cite">AGENTS.md (Decide and build)</span></div>
+    <div class="card"><strong>Doc triggers.</strong> A diff touching certain paths acts on a tier: <em>auto</em> (CI regenerates), <em>gated</em> (human review; draft an ADR for design changes), <em>spec</em> (reserved seam — stop, ADR + human review required). <span class="cite">AGENTS.md (Load only what the change needs)</span></div>
+    <div class="card"><strong>Evidence over ceremony.</strong> Prove a change at its consuming surface — a falsifier that fails first, then passes on the same inputs — and run the full suite once on the final revision. <span class="cite">AGENTS.md (Prove and maintain)</span></div>
   </div>
 </section>
 
@@ -1392,15 +1387,15 @@ li { margin: 4px 0; }
     <li>The decision-model stage — a named gap by design; no provider, no Protocol, no code. <span class="cite">docs/composition.md:87</span></li>
   </ul>
   <h3>New here? Where to start</h3>
-  <p>Concrete, in-scope first tasks, all citable above: <strong>sub-project 2</strong> (the real RSS fetch behind <code>ctx.http</code> — <code>plugins/rss</code> is a stub, the shared fetch layer package is empty), the <strong>API routes</strong> (<code>backend/app/api/v1</code> is an empty package), the <strong>rankers</strong> (<code>backend/app/rankers</code> empty), the <strong>scheduler tick and job claiming</strong> in the worker, and the <strong>OpenAPI export plus <code>openapi.json</code></strong> (step 13).</p>
+  <p>Concrete, in-scope first pieces of work, all citable above: <strong>sub-project 2</strong> (the real RSS fetch behind <code>ctx.http</code> — <code>plugins/rss</code> is a stub, the shared fetch layer package is empty), the <strong>API routes</strong> (<code>backend/app/api/v1</code> is an empty package), the <strong>rankers</strong> (<code>backend/app/rankers</code> empty), the <strong>scheduler tick and job claiming</strong> in the worker, and the <strong>OpenAPI export plus <code>openapi.json</code></strong> (step 13).</p>
   <p>The path from idea to merge, end to end:</p>
   <ol>
-    <li>Mint a task: <code>harness task new</code> — one task = one branch = one file in <code>harness/tasks/active/</code>, ID <code>TASK-&lt;initials&gt;&lt;NNNN&gt;.</code></li>
-    <li>Work with tests. <code>harness recall --domain &lt;d&gt;</code> first if the domain is non-trivial.</li>
-    <li><code>harness task update &lt;id&gt; --status READY_FOR_REVIEW</code> — runs <code>make verify-fast</code> and refuses the transition on failure.</li>
-    <li>Open the PR. CI is the hard gate; on merge, move the task file to <code>harness/tasks/done/</code>.</li>
+    <li>Read <code>AGENTS.md</code> first — plus <code>frontend/AGENTS.md</code> or <code>backend/AGENTS.md</code> for that work — then the topic owner in <code>docs/</code> for your question.</li>
+    <li>Make the smallest change that proves the outcome, with tests at the consuming surface; for a fix or a new behavior, show the test failing before and passing after.</li>
+    <li>For code, verify as you go: focused tests while working, <code>make verify-fast</code> before review, and — if the diff touches a seam — <code>uv run harness/bin/harness.py check --fail-on-seam --base &lt;ref&gt;</code> before merge.</li>
+    <li>For code, run the full suite once on the final revision before merge.</li>
   </ol>
-  <p class="cite">AGENTS.md (Task lifecycle), harness/README.md</p>
+  <p class="cite">AGENTS.md (Prove and maintain), harness/README.md</p>
 </section>
 
 <!-- ================= 12. KEEP IN MIND ================= -->
@@ -1416,8 +1411,8 @@ li { margin: 4px 0; }
     <tr><td>Plugins import only the SDK; network only via <code>ctx.http</code>.</td><td>The import-linter boundary in CI. A crashing operator plugin must not take down the worker. <span class="cite">AGENTS.md:52, backend/app/plugins/host.py:1</span></td></tr>
     <tr><td>No secret or content logging.</td><td>Redaction runs at the root logger, but the rule is not to rely on it. <span class="cite">backend/app/main.py:40, AGENTS.md</span></td></tr>
     <tr><td>Migrations run on the direct URL.</td><td>Advisory locks do not survive a transaction-mode pooler. <span class="cite">backend/app/migrations.py:51</span></td></tr>
-    <tr><td>Present findings before committing.</td><td>RULE-004: building is not a decision; the user owns the commit call. <span class="cite">harness/memory/rules/RULE-004*</span></td></tr>
-    <tr><td>Run <code>make verify-fast</code> before handoff.</td><td>The READY_FOR_REVIEW transition runs it automatically and refuses on failure. <span class="cite">Makefile:3, AGENTS.md (Verification and gates)</span></td></tr>
+    <tr><td>Ask early when intent is unclear.</td><td>Check the caller and docs. If they disagree, explain the choice and recommend a path. <span class="cite">AGENTS.md (Decide and build)</span></td></tr>
+    <tr><td>Match verification to risk.</td><td>Check a typo directly. For code, run focused tests while working, <code>verify-fast</code> before review, and the full suite (<code>make verify-full</code>) once on the final revision. <span class="cite">AGENTS.md (Prove and maintain)</span></td></tr>
     <tr><td>A new composition stage is a core change with an ADR.</td><td>The stage list is closed; additive seams are the extension model. <span class="cite">docs/composition.md:47, docs/extension-seams.md</span></td></tr>
   </table></div>
   <p>The one aside worth keeping: the window clock is
@@ -1447,7 +1442,7 @@ li { margin: 4px 0; }
     <tr><td><span class="term">canonical_url<span class="tip">A normalized URL used to recognize the same article across sources and after edits.</span></span></td><td>Keyed dedupe and seen-check identity.</td></tr>
     <tr><td><span class="term">retention<span class="tip">The job that prunes the pool and cut records without touching what editions show.</span></span></td><td>Finite-by-design housekeeping.</td></tr>
     <tr><td><span class="term">seam<span class="tip">A reserved extension point documented in docs/extension-seams.md. Adding one is gated by ADR.</span></span></td><td>The extension model for core changes.</td></tr>
-    <tr><td><span class="term">harness<span class="tip">The agent operating system: tasks, rules, memory, gates. See section 10.</span></span></td><td>How agent work is tracked and verified.</td></tr>
+    <tr><td><span class="term">harness<span class="tip">The small local CLI in harness/: seam checks, scrub, corpus replay. See section 10.</span></span></td><td><code>uv run harness/bin/harness.py</code> — checks a change against <code>AGENTS.md</code>; contract in <code>harness/README.md</code>.</td></tr>
   </table></div>
 
   <h3>Needs confirmation</h3>

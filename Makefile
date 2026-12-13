@@ -47,10 +47,12 @@ setup-browsers:
 check-sizes:
 	uv run python scripts/check_sizes.py
 
+# Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
+BASE ?= HEAD
 verify-docs:
-	uv run harness/bin/harness.py check --fail-on-seam
+	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
-	uv run pytest harness/tests -q
+	uv run pytest harness/tests -q --durations=10
 
 # The edition reel owns its falsifiers; they run with the other fast tests so a
 # future lane cannot change the diff or verdict boundary unnoticed.
@@ -119,16 +121,6 @@ test-visible:
 		--dist loadfile -p no:randomly
 
 # --- Harness shortcuts ---
-.PHONY: harness-digest harness-promote
-
-
-
-harness-digest:
-	uv run harness/bin/harness.py digest --week $(ARGS)
-
-harness-promote:
-	uv run harness/bin/harness.py promote list $(ARGS)
-
 .PHONY: docs docs-openapi docs-validate docs-drift
 
 docs-openapi:

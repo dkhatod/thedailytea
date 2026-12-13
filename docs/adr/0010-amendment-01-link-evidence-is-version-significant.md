@@ -1,14 +1,14 @@
 # ADR-0010 amendment 01: link evidence is preserved, and it is version-significant
 
 - **Status:** **accepted by the owner** (2026-11-11), on the decision and its reasoning together. The code lands with
-  `harness/tasks/active/TASK-DK0273-link-evidence-is-preserved.md`; `backend/app/plugins/` is a **gated** doc trigger
+  `harness/tasks/active/TASK-DK0273-link-evidence-is-preserved.md` (retired; in git history); `backend/app/plugins/` is a **gated** doc trigger
   (`harness/harness.toml`), so the amendment merges in the same change as the parser work.
 - **Date:** 2026-11-11
 - **Deciders:** owner (the rule), agent (the trace and the tests)
 - **Amends:** ADR-0010's body-extraction decision, specifically *"Inline formatting (bold, italic, links) is flattened to plain
   text: link URLs are dropped in the MVP"*. Everything else in ADR-0010 — structured blocks, transparent wrappers, the
   500-character summary — stands.
-- **Related:** `harness/tasks/active/TASK-DK0273-link-evidence-is-preserved.md`; ADR-0010 §"Consequences"; `docs/plugins.md`;
+- **Related:** `harness/tasks/active/TASK-DK0273-link-evidence-is-preserved.md` (retired; in git history); ADR-0010 §"Consequences"; `docs/plugins.md`;
   `backend/app/composition/versions.py` (`STABLE_FIELDS`, `content_hash`, `CONTENT_HASH_VERSION`)
 
 ## Context

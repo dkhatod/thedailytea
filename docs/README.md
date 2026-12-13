@@ -63,5 +63,5 @@ Use the [decision guide](decision-guide.md) to find a topic, then read the [reco
 
 - Give a topic one owner. Link to it instead of copying rules. Preserve incoming anchors or update callers.
 - Use searchable domain terms and exact identifiers where they differ. Keep personal plans and agent handoffs out of product docs.
-- Check consumers before changing tables or generated sections: the harness, `scripts/check_scaffold.py` and CI read documentation.
+- Check consumers before changing tables or generated sections: the harness and CI read documentation.
 - Never commit secrets. Use obviously fictional examples.

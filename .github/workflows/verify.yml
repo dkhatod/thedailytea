@@ -73,6 +73,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Full history: the seam gate diffs against an explicit base
+          # commit, which a shallow checkout may not contain.
+          fetch-depth: 0
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -146,11 +149,16 @@ jobs:
           uv run lint-imports
           uv run pytest backend/tests harness/tests -x -q -m "not slow"
       # The seam gate the job description promises: a diff that touches a
-      # reserved seam needs a recall record (or a passing rule sensor) in the
-      # active task files. It is `make verify-docs`'s first step, and without
-      # it here the gate only existed on the machine making the change.
-      - name: Seam gate (recall record per touched seam domain)
-        run: uv run harness/bin/harness.py check --fail-on-seam
+      # reserved seam must pass that seam's configured executable check
+      # (`[seam_checks]` in harness.toml). The comparison base is explicit:
+      # the PR base SHA for pull requests, the push's `before` SHA for
+      # pushes. A missing or unresolvable base fails closed. Locally, `make
+      # verify-docs` runs the same gate with `--base HEAD` (uncommitted
+      # work); against a pushed branch it is `--base origin/main`.
+      - name: Seam gate (executable check per touched seam, explicit base)
+        env:
+          SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
       - name: Run slow tests (fast tests already ran inside verify-fast)
         run: uv run pytest backend/tests harness/tests -q -m slow
 
