@@ -430,6 +430,10 @@ async def get_edition(
         )
         for r in items.mappings()
     ]
+    generation_row = await session.execute(
+        text("SELECT reads_generation FROM users WHERE id = :u"), {"u": user.id}
+    )
+    read_generation = int(generation_row.scalar_one_or_none() or 0)
     body = EditionDetailResponse(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
@@ -450,6 +454,7 @@ async def get_edition(
             edition["frozen_layout"], {entry.section_key for entry in entries}
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
+        read_generation=read_generation,
     )
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.

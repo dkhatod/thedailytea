@@ -18,11 +18,13 @@ export type ReadAct = {
 	passed?: boolean;
 	depth_bp?: number;
 	dismissed?: boolean;
+	/** Clearing generation this write was issued under; stale ones are dropped server-side. */
+	generation?: number;
 };
 
 /** The open keeps its shipped route and its proven case; every other act uses the `PUT`. */
 function plainOpen(act: ReadAct): boolean {
-	return act.opened === true && Object.keys(act).length === 1;
+	return act.opened === true && Object.keys(act).filter((k) => act[k as keyof ReadAct] !== undefined).length === 1;
 }
 
 /** Record one act on one printed piece. */
@@ -58,8 +60,8 @@ export async function recordRead(
 }
 
 /** An open from the paper. The name the reader view has always used. */
-export async function markRead(editionId: string, itemId: string): Promise<boolean> {
-	return recordRead(editionId, itemId, { opened: true });
+export async function markRead(editionId: string, itemId: string, generation?: number): Promise<boolean> {
+	return recordRead(editionId, itemId, { opened: true, generation });
 }
 
 /** "Forget what I opened": clear the reading, keep the pieces the reader set aside. */

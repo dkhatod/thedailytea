@@ -271,6 +271,7 @@ export function toEdition(
     // The plan's own count, when the API sends one. Absent (or null) on an edition composed
     // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     planIndexRows: numberOf(detail.plan_index_rows),
+    readGeneration: numberOf(detail.read_generation),
     // The plan's own count, when the API sends one. Absent (or null) on an edition composed
     // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     composerVersion: text(detail.composer_version) ?? undefined,

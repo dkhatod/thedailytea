@@ -7941,6 +7941,11 @@
               }
             ],
             "title": "Plan Index Rows"
+          },
+          "read_generation": {
+            "type": "integer",
+            "title": "Read Generation",
+            "default": 0
           }
         },
         "type": "object",
@@ -8493,6 +8498,11 @@
               }
             ],
             "title": "Plan Index Rows"
+          },
+          "read_generation": {
+            "type": "integer",
+            "title": "Read Generation",
+            "default": 0
           },
           "ms": {
             "type": "integer",
@@ -13700,6 +13710,18 @@
             "type": "boolean",
             "title": "Dismissed",
             "default": false
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
           }
         },
         "type": "object",
@@ -13712,6 +13734,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Item Id"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
           }
         },
         "type": "object",

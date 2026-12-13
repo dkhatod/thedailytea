@@ -197,6 +197,9 @@ class EditionDetailResponse(BaseModel):
     # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
     # states none, and then the reader counts them itself (`TASK-DK0351`).
     plan_index_rows: int | None = None
+    # The reader's clearing generation when this detail was read (slice D):
+    # act writes present it back, and a forget since then fences them out.
+    read_generation: int = 0
 
 
 class EditionPreviewResponse(EditionDetailResponse):

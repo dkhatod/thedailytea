@@ -2183,6 +2183,11 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
+            /**
+             * Read Generation
+             * @default 0
+             */
+            read_generation: number;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -2354,6 +2359,11 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
+            /**
+             * Read Generation
+             * @default 0
+             */
+            read_generation: number;
             /** Ms */
             ms: number;
             /**
@@ -4381,6 +4391,8 @@ export interface components {
              * @default false
              */
             dismissed: boolean;
+            /** Generation */
+            generation?: number | null;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -4389,6 +4401,8 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /** Generation */
+            generation?: number | null;
         };
         /** ReadSetPayload */
         ReadSetPayload: {

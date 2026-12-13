@@ -92,6 +92,20 @@ class ReadRepository(BaseRepository):
         )
         return [record[0] for record in rows]
 
+    async def generation(self) -> int:
+        """This reader's current clearing generation (slice D forget fence)."""
+        value = await self._session.scalar(
+            text("SELECT reads_generation FROM users WHERE id = :user_id"),
+            {"user_id": self._user_id},
+        )
+        return int(value) if value is not None else 0
+
+    async def _bump_generation(self) -> None:
+        await self._session.execute(
+            text("UPDATE users SET reads_generation = reads_generation + 1 WHERE id = :user_id"),
+            {"user_id": self._user_id},
+        )
+
     async def record(
         self,
         edition_id: uuid.UUID,
@@ -102,6 +116,7 @@ class ReadRepository(BaseRepository):
         passed: bool = False,
         depth_bp: int | None = None,
         dismissed: bool = False,
+        generation: int | None = None,
     ) -> bool:
         """Store one act on one printed piece; answer whether the item is on this reader's edition.
 
@@ -109,7 +124,15 @@ class ReadRepository(BaseRepository):
         is not on the reader's edition, which is the route's 404. A depth-only write for an item
         that *is* on the edition is dropped and still answers `True`: the request was valid, the
         act had nothing to extend yet.
+
+        A write presenting a stale `generation` (issued before a forget
+        bumped the counter) is dropped here and still answers whether the
+        item is on the edition: cleared evidence is never recreated by an
+        in-flight write, and the 404 rule for foreign editions is unchanged.
+        Writes presenting no generation are outside the fence, as before.
         """
+        if generation is not None and generation != await self.generation():
+            return await self.edition_exists(edition_id)
         result = await self._session.execute(
             _RECORD,
             {
@@ -125,12 +148,14 @@ class ReadRepository(BaseRepository):
         )
         return bool(result.scalar_one())
 
-    async def mark(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
+    async def mark(
+        self, edition_id: uuid.UUID, item_id: uuid.UUID, *, generation: int | None = None
+    ) -> bool:
         """True when the item is on the reader's edition (whether or not new).
 
         The shipped `POST …/reads` is one act — the open — of the same write path.
         """
-        return await self.record(edition_id, item_id, opened=True)
+        return await self.record(edition_id, item_id, opened=True, generation=generation)
 
     async def unmark(self, edition_id: uuid.UUID, item_id: uuid.UUID) -> bool:
         if not await self.edition_exists(edition_id):
@@ -153,3 +178,6 @@ class ReadRepository(BaseRepository):
         """
         await self._session.execute(_FORGET_EMPTY, {"user_id": self._user_id})
         await self._session.execute(_FORGET_READING, {"user_id": self._user_id})
+        # Same transaction: any act write still carrying the pre-forget
+        # generation is fenced out by `record` from here on (slice D).
+        await self._bump_generation()

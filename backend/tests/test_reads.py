@@ -327,6 +327,70 @@ async def test_forget_keeps_passes_and_drops_a_row_with_nothing_left(
     assert await _row(session, user_id, edition_id, seen) == kept
 
 
+async def test_a_stale_generation_write_cannot_recreate_forgotten_reads(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D fence: an act issued before a forget (old generation) is
+    dropped after it; a fresh-generation open records normally."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert detail["read_generation"] == 0
+
+    assert (
+        await client.put(
+            f"/v1/editions/{edition_id}/reads/{items[0]}",
+            json={"opened": True, "generation": 0},
+        )
+    ).status_code == 204
+    assert (await client.delete("/v1/reads")).status_code == 204
+    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
+
+    # The in-flight replay of the pre-forget write: valid edition, dropped act.
+    stale = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0},
+    )
+    assert stale.status_code == 204
+    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
+    assert await _row(session, user_id, edition_id, items[0]) is None
+
+    fresh_detail = (await client.get(f"/v1/editions/{edition_id}")).json()
+    assert fresh_detail["read_generation"] == 1
+    fresh = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[1]}",
+        json={"seen": True, "generation": 1},
+    )
+    assert fresh.status_code == 204
+    assert await _row(session, user_id, edition_id, items[1]) is not None
+
+
+async def test_a_paper_forget_fences_stale_writes_for_that_paper(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice D fence, per-paper forget: replaying a pre-forget act for an
+    edition of the forgotten paper cannot recreate its reads."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    profile_id = await session.scalar(
+        text("SELECT profile_id FROM editions WHERE id = :e"), {"e": edition_id}
+    )
+    await session.commit()
+    assert (
+        await client.put(
+            f"/v1/editions/{edition_id}/reads/{items[0]}",
+            json={"opened": True, "generation": 0},
+        )
+    ).status_code == 204
+    assert (await client.delete(f"/v1/profiles/{profile_id}/memory")).status_code == 204
+    stale = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 9000, "generation": 0},
+    )
+    assert stale.status_code == 204
+    assert await _row(session, user_id, edition_id, items[0]) is None
+
+
 async def test_forget_keeps_the_other_readers_rows(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
