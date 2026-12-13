@@ -269,6 +269,40 @@ def test_verify_workflow_wiring():
     )
 
 
+def test_verify_workflow_error_budget_warn_only_step():
+    text = (ROOT / ".github/workflows/verify.yml").read_text()
+    _, _, tail = text.partition("\njobs:")
+    backend = tail.split("\n  frontend:", 1)[0]
+    # Exactly one warn-only error-budget strict step, inside the backend job.
+    assert backend.count("- name: Error budget (warn-only)") == 1
+    assert text.count("- name: Error budget (warn-only)") == 1
+    eb_start = backend.index("- name: Error budget (warn-only)")
+    eb_block = backend[eb_start:].split("\n      - ", 1)[0]
+    assert "if: always()" in eb_block
+    assert "continue-on-error: true" in eb_block
+    assert (
+        "run: uv run python harness/bin/observe report error-budget "
+        "--strict --runs-window 20" in eb_block
+    )
+    # Gate safety: the step records no rc into $GITHUB_ENV (the only channel
+    # the final gate reads), so its --strict exit 1 cannot fail the job.
+    assert "GITHUB_ENV" not in eb_block
+    assert "CI_BACKEND_FAST_RC" not in eb_block
+    assert "CI_BACKEND_SLOW_RC" not in eb_block
+    # Placement: after the explicit ingest (fresh lake), before the
+    # PR-comment step; the final gate still comes last.
+    assert backend.index("observe ingest") < eb_start
+    assert eb_start < backend.index("observe pr-comment --post")
+    gate_start = backend.index("- name: Test gate verdict (observed rc)")
+    assert eb_start < gate_start
+    # The final gate reads only the two recorded test/observer rcs and
+    # never references the error-budget strict result.
+    gate_block = backend[gate_start:]
+    assert 'for rc in "${CI_BACKEND_FAST_RC:-0}" "${CI_BACKEND_SLOW_RC:-0}"' in gate_block
+    for leak in ("error-budget", "error_budget", "ERROR_BUDGET", "--strict"):
+        assert leak not in gate_block
+
+
 def test_digest_route_clusters_failures_by_signature(conn):
     """The owner-facing digest: clusters, not dumps (first = fix first)."""
     body = agentloop.digest(conn=conn)

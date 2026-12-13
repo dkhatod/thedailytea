@@ -192,6 +192,19 @@ jobs:
         if: always()
         continue-on-error: true
         run: uv run python harness/bin/observe ingest
+      # Warn-only error-budget check: --strict exits 1 on a BREACH verdict,
+      # but budgets are shadow data until they earn gating trust, so this
+      # step must never fail the job. continue-on-error keeps its rc out of
+      # the verdict, and it writes nothing to $GITHUB_ENV -- the final gate
+      # below reads only the recorded test/observer rcs
+      # (CI_BACKEND_FAST_RC / CI_BACKEND_SLOW_RC), so a BREACH here is a loud
+      # log line, not a red job. Runs after the explicit ingest above so the
+      # lake it reports on is fresh. Deliberately not in the PR comment:
+      # digest/agent-loop already surface budgets contextually.
+      - name: Error budget (warn-only)
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe report error-budget --strict --runs-window 20
       - name: Post visibility PR comment
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
