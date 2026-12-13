@@ -159,6 +159,27 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
         description="Private directory for worker performance telemetry; empty disables it.",
     )
 
+    # Curated-corpus locations for the dev station (app.curated.dev constants
+    # read these env vars directly at import). Declared here so the names are
+    # legitimate configuration, not unknown TDT_* typos — and so a lane can
+    # point them at a nonexistent directory to simulate the absent-corpus
+    # world that CI runs in.
+    corpus_dir: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_CORPUS_DIR"),
+        description="TDT_CORPUS_DIR override.",
+    )
+    refetched_corpus: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_REFETCHED_CORPUS"),
+        description="TDT_REFETCHED_CORPUS override.",
+    )
+    measured_corpus: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_MEASURED_CORPUS"),
+        description="TDT_MEASURED_CORPUS override.",
+    )
+
     avatars_dir: Path = Field(
         default=Path("data/avatars"),
         description="Private local avatar directory. Persist this directory across API restarts.",
