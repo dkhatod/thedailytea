@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from app.composition.versions import content_hash, should_insert_version
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
@@ -108,19 +108,20 @@ async def store_batch(
     # Serialize against competing stores for the same items: lock in stable
     # order, re-read the heads, and only then assign revisions and insert.
     # A concurrent identical batch that committed first leaves nothing here.
-    await pool.lock_items(sorted({row["item_id"] for row in changed}))
-    heads = await pool.head_revisions([row["item_id"] for row in changed])
+    changed_ids = [cast(uuid.UUID, row["item_id"]) for row in changed]
+    await pool.lock_items(sorted(set(changed_ids)))
+    heads = await pool.head_revisions(changed_ids)
     still = [
         row
         for row in changed
         if should_insert_version(
-            new_hash=row["content_hash"],
-            latest_hash=heads.get(row["item_id"], (None, 0))[0],
+            new_hash=cast(bytes, row["content_hash"]),
+            latest_hash=heads.get(cast(uuid.UUID, row["item_id"]), (None, 0))[0],
         )
     ]
     next_revision: dict[uuid.UUID, int] = {}
     for row in still:
-        item_id = row["item_id"]
+        item_id = cast(uuid.UUID, row["item_id"])
         if item_id not in next_revision:
             next_revision[item_id] = heads.get(item_id, (None, 0))[1]
         next_revision[item_id] += 1

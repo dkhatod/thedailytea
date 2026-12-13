@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from sqlalchemy import text
+from sqlalchemy.engine import RowMapping
 
 from app.repositories.base import BaseRepository
 
@@ -40,7 +41,7 @@ class QualificationRepo(BaseRepository):
     """Qualification evidence reads for one reader."""
 
     async def _with_matches(
-        self, rows: list[Mapping[str, object]]
+        self, rows: Sequence[RowMapping]
     ) -> dict[uuid.UUID, QualificationView]:
         if not rows:
             return {}
