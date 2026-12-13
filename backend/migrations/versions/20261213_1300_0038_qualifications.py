@@ -40,9 +40,7 @@ def upgrade() -> None:
         ["id", "item_id", "user_id"],
         unique=True,
     )
-    op.create_index(
-        "items_id_source_user_uq", "items", ["id", "source_id", "user_id"], unique=True
-    )
+    op.create_index("items_id_source_user_uq", "items", ["id", "source_id", "user_id"], unique=True)
     op.create_table(
         "qualifications",
         sa.Column("id", sa.Uuid(), nullable=False, server_default=sa.text("gen_random_uuid()")),
@@ -111,9 +109,7 @@ def upgrade() -> None:
         sa.Column("rule_key", sa.Text(), nullable=False),
         sa.Column("reason", JSONB(), nullable=False),
         sa.PrimaryKeyConstraint("id", name="qualification_matches_pkey"),
-        sa.UniqueConstraint(
-            "qualification_id", "rule_key", name="qualification_matches_rule_uq"
-        ),
+        sa.UniqueConstraint("qualification_id", "rule_key", name="qualification_matches_rule_uq"),
         sa.ForeignKeyConstraint(
             ["qualification_id", "user_id"],
             ["qualifications.id", "qualifications.user_id"],

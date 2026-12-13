@@ -698,9 +698,7 @@ class ComposeService:
             evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )
 
-    async def persist(
-        self, composed: Composed, *, request_key: str | None = None
-    ) -> uuid.UUID:
+    async def persist(self, composed: Composed, *, request_key: str | None = None) -> uuid.UUID:
         """Write a decided edition. One transaction, as before: a crash before
         the commit loses the whole edition; the caller commits or rolls back.
 

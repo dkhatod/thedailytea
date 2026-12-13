@@ -192,8 +192,7 @@ class PoolRepository(BaseRepository):
             {"ids": list(item_ids), "user_id": self.user_id},
         )
         return {
-            m["item_id"]: (bytes(m["content_hash"]), int(m["revision"]))
-            for m in rows.mappings()
+            m["item_id"]: (bytes(m["content_hash"]), int(m["revision"])) for m in rows.mappings()
         }
 
     async def attempt_is_current(self, fence: tuple[int, str, int]) -> bool:

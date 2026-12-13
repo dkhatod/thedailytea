@@ -58,9 +58,7 @@ class BaseRepository:
         still guard the write itself).
         """
         await self._session.execute(
-            text(
-                "SELECT id FROM profiles WHERE id = :p AND user_id = :u FOR UPDATE"
-            ),
+            text("SELECT id FROM profiles WHERE id = :p AND user_id = :u FOR UPDATE"),
             {"p": profile_id, "u": self._user_id},
         )
 

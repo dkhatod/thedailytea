@@ -46,7 +46,6 @@ COMPOSE = "compose"
 INGEST = "ingest"
 
 
-
 async def enqueue(
     session: AsyncSession,
     *,

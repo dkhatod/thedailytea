@@ -150,9 +150,7 @@ def compile_form_marks(
     if picture_index is not None:
         out[picture_index] = _stamp(out[picture_index], direction, **fill_values)
 
-    monumental_index = (
-        _element_index(direction.scale.monumental, out) if hero_page else None
-    )
+    monumental_index = _element_index(direction.scale.monumental, out) if hero_page else None
     if monumental_index is not None:
         monumental = out[monumental_index]
         # A picture and a numeral each own their fill decision: the numeral's is made

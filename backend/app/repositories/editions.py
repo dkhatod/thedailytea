@@ -428,8 +428,7 @@ class EditionWriteRepo:
             {"ids": list(by_version), "u": user_id},
         )
         resolved = {
-            m["item_version_id"]: (m["item_id"], m["source_id"])
-            for m in resolved_rows.mappings()
+            m["item_version_id"]: (m["item_id"], m["source_id"]) for m in resolved_rows.mappings()
         }
         decisions = [
             {

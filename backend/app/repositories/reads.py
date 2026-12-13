@@ -191,7 +191,10 @@ class ReadRepository(BaseRepository):
         The shipped `POST …/reads` is one act — the open — of the same write path.
         """
         return await self.record(
-            edition_id, item_id, opened=True, generation=generation,
+            edition_id,
+            item_id,
+            opened=True,
+            generation=generation,
             paper_generation=paper_generation,
         )
 

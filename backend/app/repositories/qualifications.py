@@ -40,9 +40,7 @@ class QualificationView:
 class QualificationRepo(BaseRepository):
     """Qualification evidence reads for one reader."""
 
-    async def _with_matches(
-        self, rows: Sequence[RowMapping]
-    ) -> dict[uuid.UUID, QualificationView]:
+    async def _with_matches(self, rows: Sequence[RowMapping]) -> dict[uuid.UUID, QualificationView]:
         if not rows:
             return {}
         ids = [r["id"] for r in rows]

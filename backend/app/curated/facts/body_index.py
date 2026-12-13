@@ -64,9 +64,7 @@ class BodyIndex:
         for block in item.body:
             words = block.words or 0
             counted.append(counted[-1] + (words if block.kind in PROSE_KINDS else 0))
-            explained.append(
-                explained[-1] + (1 if block.kind == "paragraph" and words > 0 else 0)
-            )
+            explained.append(explained[-1] + (1 if block.kind == "paragraph" and words > 0 else 0))
         return cls(
             start=legal_start(item.body),
             blocks=len(item.body),
