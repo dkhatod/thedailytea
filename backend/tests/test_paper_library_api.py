@@ -550,6 +550,78 @@ async def test_adding_and_removing_a_source_affects_only_the_selected_paper(
     assert await _link(session, user_id, second, source_id) is None
 
 
+async def _episodes(
+    session: AsyncSession, user_id: uuid.UUID, paper_id: uuid.UUID, source_id: uuid.UUID
+) -> list[tuple[str, bool]]:
+    """(episode id, is_open) per follow episode of one paper+source, in order."""
+    rows = await session.execute(
+        text(
+            "SELECT id, closed_at FROM follow_episodes"
+            " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
+            " ORDER BY opened_at, id"
+        ),
+        {"u": user_id, "p": paper_id, "s": source_id},
+    )
+    return [(str(r[0]), r[1] is None) for r in rows]
+
+
+async def test_follow_episodes_open_close_and_reopen_per_paper(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Slice B2: link opens an episode, per-paper unlink closes only that
+    paper's, retry opens none, refollow opens a new one, and account-wide
+    archive (disablement) closes nothing."""
+    user_id = await _reader(client, session)
+    first = await _paper(session, user_id)
+    second = await _paper(session, user_id)
+    await session.commit()
+
+    async def follow(paper: uuid.UUID) -> httpx.Response:
+        return await client.post(
+            "/v1/sources/feed",
+            json={
+                "url": "https://example.org/episode-feed.xml",
+                "profile_id": str(paper),
+                "verify": False,
+            },
+        )
+
+    added_first = await follow(first)
+    assert added_first.status_code == 201, added_first.text
+    source_id = uuid.UUID(added_first.json()["source_id"])
+    assert (await follow(second)).status_code == 201
+    first_eps = await _episodes(session, user_id, first, source_id)
+    second_eps = await _episodes(session, user_id, second, source_id)
+    assert [is_open for _, is_open in first_eps] == [True]
+    assert [is_open for _, is_open in second_eps] == [True]
+
+    # A retry of the same follow opens nothing.
+    assert (await follow(first)).status_code == 201
+    assert await _episodes(session, user_id, first, source_id) == first_eps
+
+    # Unlink from the first paper closes only its episode.
+    assert (await client.delete(f"/v1/profiles/{first}/sources/{source_id}")).status_code == 204
+    first_after = await _episodes(session, user_id, first, source_id)
+    assert [is_open for _, is_open in first_after] == [False]
+    assert first_after[0][0] == first_eps[0][0]
+    assert await _episodes(session, user_id, second, source_id) == second_eps
+
+    # Refollow opens a new episode; the closed one is history, not rewritten.
+    assert (await follow(first)).status_code == 201
+    reopened = await _episodes(session, user_id, first, source_id)
+    assert [is_open for _, is_open in reopened] == [False, True]
+    assert reopened[0][0] == first_eps[0][0]
+    assert reopened[1][0] != first_eps[0][0]
+
+    # Account-wide archive is disablement, not unlink: episodes stay open.
+    assert (await client.delete(f"/v1/sources/{source_id}")).status_code == 204
+    assert [is_open for _, is_open in await _episodes(session, user_id, first, source_id)] == [
+        False,
+        True,
+    ]
+    assert await _episodes(session, user_id, second, source_id) == second_eps
+
+
 async def test_existing_feed_is_a_new_follow_only_once_per_paper(
     client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

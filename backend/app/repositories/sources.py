@@ -209,7 +209,11 @@ class SourceRepository(BaseRepository):
         Already linked: the existing alias is kept. A taken alias gets a
         numeric suffix (`name-2`, `name-3`, ...). The composite foreign keys
         reject a paper or source that belongs to another user.
+
+        A real insertion opens a follow episode in the same transaction
+        (slice B2); the already-linked and race-loser paths open none.
         """
+        await self.lock_profile(profile_id)
         existing = await self._session.execute(
             text(
                 "SELECT source_id, alias FROM profile_sources"
@@ -248,6 +252,17 @@ class SourceRepository(BaseRepository):
         )
         row = inserted.mappings().first()
         if row is not None:
+            await self._session.execute(
+                text(
+                    "INSERT INTO follow_episodes (user_id, profile_id, source_id)"
+                    " VALUES (:user_id, :profile_id, :source_id)"
+                ),
+                {
+                    "user_id": self.user_id,
+                    "profile_id": profile_id,
+                    "source_id": source_id,
+                },
+            )
             return str(row["alias"]), True
         winner = await self._session.execute(
             text(

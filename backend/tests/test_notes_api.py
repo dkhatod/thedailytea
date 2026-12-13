@@ -255,9 +255,11 @@ async def test_kept_source_matches_catalog_and_latest_version_when_fetch_times_t
             text(
                 "INSERT INTO item_versions"
                 " (id, item_id, user_id, type, schema_version, title, url, payload,"
-                " content_hash, content_hash_version, fetched_at)"
+                " content_hash, content_hash_version, fetched_at, revision)"
                 " VALUES (:id, :item, :user, 'article', 1, :title, :url, '{}'::jsonb,"
-                " :hash, 1, :fetched_at)"
+                " :hash, 1, :fetched_at,"
+                " (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
+                "  WHERE item_id = :item AND user_id = :user))"
             ),
             {
                 "id": version_id,

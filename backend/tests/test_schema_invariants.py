@@ -76,8 +76,8 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
     version_id = await session.scalar(
         text(
             "INSERT INTO item_versions"
-            " (item_id, type, schema_version, payload, content_hash, content_hash_version, user_id)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, :u) RETURNING id"
+            " (item_id, type, schema_version, payload, content_hash, content_hash_version, user_id, revision)"
+            " VALUES (:i, 'article', 1, '{}', :h, 1, :u, 1) RETURNING id"
         ),
         {"i": item_id, "h": b"\x00" + suffix.encode(), "u": user_id},
     )
@@ -309,8 +309,10 @@ async def test_canonical_url_requires_a_version(session: AsyncSession) -> None:
         text(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, payload, content_hash,"
-            "  content_hash_version, canonical_url, user_id)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, 'https://x/1', :u)"
+            "  content_hash_version, canonical_url, user_id, revision)"
+            " VALUES (:i, 'article', 1, '{}', :h, 1, 'https://x/1', :u,"
+            "  (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
+            "   WHERE item_id = :i AND user_id = :u))"
         ),
         {"i": ids["item_id"], "h": b"\x01", "u": user_id},
     )

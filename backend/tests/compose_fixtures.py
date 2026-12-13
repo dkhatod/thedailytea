@@ -152,9 +152,9 @@ async def seed_item(
         text(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, title, url, canonical_url, canonical_url_version,"
-            "  published_at, payload, content_hash, content_hash_version, user_id)"
+            "  published_at, payload, content_hash, content_hash_version, user_id, revision)"
             " VALUES (:i, :t, 1, :title, :url, :c, :cv, :p, CAST(:payload AS jsonb),"
-            "  CAST(:h AS bytea), 1, :u) RETURNING id"
+            "  CAST(:h AS bytea), 1, :u, 1) RETURNING id"
         ),
         {
             "i": item_id,

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import CursorResult
+from sqlalchemy import CursorResult, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -47,6 +47,22 @@ class BaseRepository:
     def user_id(self) -> uuid.UUID:
         """The user every query in this repository is scoped to."""
         return self._user_id
+
+    async def lock_profile(self, profile_id: uuid.UUID) -> None:
+        """Lock this user's paper row FOR UPDATE (membership-change order).
+
+        Link/unlink/episode writes take the paper lock first — the same
+        order compose takes it — so an episode transition and a compose
+        plan for one paper cannot interleave into two truths. Scoped by
+        `user_id`: another user's paper locks nothing (their FK/404 paths
+        still guard the write itself).
+        """
+        await self._session.execute(
+            text(
+                "SELECT id FROM profiles WHERE id = :p AND user_id = :u FOR UPDATE"
+            ),
+            {"p": profile_id, "u": self._user_id},
+        )
 
     @property
     def session(self) -> AsyncSession:
