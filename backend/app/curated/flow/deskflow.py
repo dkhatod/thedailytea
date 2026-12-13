@@ -548,7 +548,7 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
 def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
     """The templates this department's format offers, the searched one first.
 
-    The search (`arrange.choose`) hands its winner in by desk id; it leads, so a template that
+    The search (`arrange.walked`) hands its winner in by desk id; it leads, so a template that
     beat the first fit on the whole paper is the one that prints. It is not tried alone: the
     winner was composed against the same material, but a template the material cannot open on
     is not a page (the fit test below), and the format's order is the fallback.

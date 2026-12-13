@@ -215,7 +215,7 @@ def test_a_day_with_nothing_the_paper_can_say_prints_no_feature() -> None:
 def test_an_excerpt_is_never_a_full_article_or_a_preview() -> None:
     """The owner's rule: a summary prints as a notice, or the item is a rundown row."""
     notice = facts("x", extent="excerpt", minutes=2, picture=True)
-    assert mode_of(notice, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    assert mode_of(notice, PRESETS["Weekend"]) == "notice"
     bare = facts("y", extent="excerpt", minutes=2, picture=False)
     plan = edit(edition(bare, *[facts("w", kind="video", minutes=1, source="s9")]))
     assert "y" not in featured(plan)
@@ -225,7 +225,7 @@ def test_an_excerpt_is_never_a_full_article_or_a_preview() -> None:
 def test_a_printable_article_has_no_preview_form() -> None:
     """The form gate is the only mode decision; a wall still prints as a body."""
     wall = facts("a", minutes=6, words=2000, ways=1)
-    assert mode_of(wall, PRESETS["Weekend"], remaining_minutes=60) == "full"
+    assert mode_of(wall, PRESETS["Weekend"]) == "full"
 
 
 def test_a_long_article_takes_an_editor_cut() -> None:
@@ -244,23 +244,18 @@ def test_a_long_article_takes_an_editor_cut() -> None:
 
 def test_the_reader_who_asks_for_full_gets_full() -> None:
     preset = Preset(time="long", lean="read", articles="full", medium="screen")
-    assert (
-        mode_of(facts("a", minutes=40, words=2000, ways=1), preset, remaining_minutes=60) == "full"
-    )
+    assert mode_of(facts("a", minutes=40, words=2000, ways=1), preset) == "full"
 
 
 def test_an_article_with_no_body_is_a_notice() -> None:
     """Page kit §5: an opener needs a body. A title alone is the native notice."""
     item = facts("a", minutes=None, words=0, ways=0)
     assert item.body == []
-    assert mode_of(item, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    assert mode_of(item, PRESETS["Weekend"]) == "notice"
 
 
 def test_a_video_is_a_notice() -> None:
-    assert (
-        mode_of(facts("v", kind="video", minutes=4), PRESETS["Weekend"], remaining_minutes=60)
-        == "notice"
-    )
+    assert mode_of(facts("v", kind="video", minutes=4), PRESETS["Weekend"]) == "notice"
 
 
 def test_ways_in_counts_the_headings_and_pictures_the_source_wrote() -> None:
@@ -364,7 +359,7 @@ def test_an_item_below_the_feature_floor_is_a_rundown_line() -> None:
 def test_the_feature_floor_measures_reading_not_watching() -> None:
     """A two-minute video is a notice, and a notice spends none of the sitting."""
     notice = facts("v", kind="video", minutes=2)
-    assert mode_of(notice, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    assert mode_of(notice, PRESETS["Weekend"]) == "notice"
     plan = edit(edition(notice, preset=PRESETS["Weekend"]))
     assert [feature.mode for feature in plan.features] == ["notice"]
 

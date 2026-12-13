@@ -75,6 +75,7 @@ def edition_pages_max() -> int:
     except Exception:
         return EDITION_PAGES_MAX
 
+
 # A page may end this many rows short of the bottom edge and still be finished
 # (the soft bottom, docs/composer-design.md §5.1). A page that ends shorter is
 # a violation unless it is the paper's last page.
@@ -109,20 +110,13 @@ LINE_MAX_LINES = 2
 
 # A `row` entry is a thumbnail beside a title of at most two lines and a meta
 # line of at most one (design §5.4). The summary prints only at span 8+.
-ROW_TITLE_LINES = 2
-ROW_META_LINES = 1
-ROW_SUMMARY_LINES = 1
 
 # A `tile` is a picture at the block's one aspect, then a caption: a title of
 # at most two lines and a subtitle of one (design §5.5).
-TILE_TITLE_LINES = 2
-TILE_SUBTITLE_LINES = 1
 
 # An `agenda` entry is a time stub beside a title of at most two lines and a
 # meta line of one, under a day header that costs a row on each day change
 # (design §5.6).
-AGENDA_TITLE_LINES = 2
-AGENDA_META_LINES = 1
 DAY_HEADER_ROWS = 1
 
 # --- 5. Measure and type ---------------------------------------------------

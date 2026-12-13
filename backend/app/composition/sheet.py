@@ -274,7 +274,6 @@ class Cursor:
     band_row: int = 0
     band_height: int = 0
     col: int = 0
-    first_band: int = 0
     committed: bool = False
     # True when the section that owns this band started below another one and
     # charged a shared department label: the block under it needs no second
@@ -349,7 +348,6 @@ class Paper:
                 band_row=0,
                 band_height=0,
                 col=0,
-                first_band=band,
             )
             return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
 
@@ -359,7 +357,6 @@ class Paper:
             letter=letter,
             number=1,
             band_top=SECTION_BAND_ROWS,
-            first_band=SECTION_BAND_ROWS,
         )
         return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
 
@@ -376,7 +373,6 @@ class Paper:
             number=self.own_pages + 1,
             content_top=self.masthead_rows if first_of_paper else 0,
             band_top=band,
-            first_band=band,
         )
         return replace(self, page=page)
 
