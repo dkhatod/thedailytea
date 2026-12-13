@@ -199,7 +199,7 @@ venvPath = "."
 venv = ".venv"
 
 [tool.pyrefly]
-project-includes = ["backend", "harness/bin", "scripts/edition_reel"]
+project-includes = ["backend", "harness/bin", "scripts/edition_reel", "scripts/run_drills.py"]
 # The harness and reel modules import siblings by name, which is not a package,
 # so both directories have to be on the search path or sibling imports are unresolved.
 search-path = ["harness/bin", "scripts/edition_reel"]
