@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -86,3 +87,36 @@ EDITIONS: dict[str, str] = {
     "heavy": "days-heavy",
     "nopix": "days-nopix",
 }
+
+
+def curated_placements(
+    plans: Mapping[str, Mapping[str, object]],
+) -> frozenset[tuple]:
+    """Per frame/page: role, section, item ids in document order, feats.
+
+    The one placements extraction shared by the differential oracle (planned
+    vs stored page plans) and the curated-corpus snapshot (absolute compose
+    semantics). Item ids keep first-appearance document order; feats are
+    sorted, because their declaration order is not a placement decision.
+    """
+    out: set[tuple] = set()
+    for frame_id, plan in plans.items():
+        for page in plan.get("pages", []):  # type: ignore[union-attr]
+            items: list[str] = []
+            seen: set[str] = set()
+            for primitive in page.get("primitives", []):  # type: ignore[union-attr]
+                item_id = primitive.get("item_id")
+                if item_id and str(item_id) not in seen:
+                    seen.add(str(item_id))
+                    items.append(str(item_id))
+            out.add(
+                (
+                    str(frame_id),
+                    int(page.get("n", 0)),  # type: ignore[union-attr]
+                    str(page.get("role", "")),
+                    str(page.get("section") or ""),
+                    tuple(items),
+                    tuple(sorted(str(feat) for feat in (page.get("feats") or []))),  # type: ignore[union-attr]
+                )
+            )
+    return frozenset(out)

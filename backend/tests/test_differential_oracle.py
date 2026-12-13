@@ -108,7 +108,12 @@ from app.services.curated_compose import (
     stored_plans,
 )
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.curated_fixture import (
+    EDITIONS,
+    curated_placements,
+    load_editions,
+    load_facts,
+)
 from tests.support import make_user
 
 # --- Canonicalization --------------------------------------------------------
@@ -444,31 +449,6 @@ async def test_oracle_catches_a_tampered_stored_placement(session: AsyncSession)
 # --- Curated engine -------------------------------------------------------------
 
 
-def _curated_placements(plans: Mapping[str, Mapping[str, object]]) -> frozenset[tuple]:
-    """Per frame/page: role, section, item ids in document order, feats."""
-    out: set[tuple] = set()
-    for frame_id, plan in plans.items():
-        for page in plan.get("pages", []):  # type: ignore[union-attr]
-            items: list[str] = []
-            seen: set[str] = set()
-            for primitive in page.get("primitives", []):  # type: ignore[union-attr]
-                item_id = primitive.get("item_id")
-                if item_id and str(item_id) not in seen:
-                    seen.add(str(item_id))
-                    items.append(str(item_id))
-            out.add(
-                (
-                    str(frame_id),
-                    int(page.get("n", 0)),  # type: ignore[union-attr]
-                    str(page.get("role", "")),
-                    str(page.get("section") or ""),
-                    tuple(items),
-                    tuple(sorted(str(feat) for feat in (page.get("feats") or []))),  # type: ignore[union-attr]
-                )
-            )
-    return frozenset(out)
-
-
 def _curated_payload(title: str) -> dict[str, object]:
     """An rss-adapter payload, as test_curated_compose_db seeds it."""
     return {
@@ -591,8 +571,8 @@ async def test_planned_curated_edition_matches_pg_materialized_edition(
         stored_plans[frame_id] = plan
     _assert_same(
         "curated page-plan placements (frame/page/look/order)",
-        _curated_placements(planned.page_plans),
-        _curated_placements(stored_plans),
+        curated_placements(planned.page_plans),
+        curated_placements(stored_plans),
     )
 
 
