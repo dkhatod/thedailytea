@@ -24,7 +24,7 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..blocks import Part
@@ -225,6 +225,10 @@ def end_panel(
     # Render each band column at its own width, not the whole content measure.
     column = (width - frame.gutter_px) // 2 if form == "band" else width
     more = _rundown_more(style, plan, column, cuts, frame, facts)
+    # Coming up stands in the panel: this panel prints only when More printed no page
+    # (`book.py` closes on More's last page otherwise, carrying the strip there), so a
+    # quiet More cannot take the announcement with it.
+    coming = _coming(style, plan, facts, cuts, column, frame.type_scale)
     if form == "band":
         half = (width - frame.gutter_px) // 2
         head = _own(
@@ -233,10 +237,10 @@ def end_panel(
         narrow = _own(
             render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
         )
-        right = narrow
+        right = coming if coming else narrow
         # The remainder lines stand in the band too: they are every item's way back into the
         # reader, and a form that dropped them lost a whole source's count (DK0401, round 6).
-        left_groups = [head, _glue_owned(narrow, 18)]
+        left_groups = [head, _glue_owned(narrow, 18)] if coming else [head]
         if more:
             left_groups.append(_glue_owned(more, 12))
         left, left_owners = _stack_owned(left_groups)
@@ -265,6 +269,7 @@ def end_panel(
                     *(_glue_owned(rows, _used([part for part, _ in head]) + 24) if rows else []),
                 ],
                 _glue_owned(numbers, 48),
+                _glue_owned(coming, 48) if coming else [],
                 _glue_owned(name, 48),
             ]
             blocks = [block for block in blocks if block]
@@ -295,6 +300,7 @@ def end_panel(
                 head,
                 _glue_owned(more, 24) if more else [],
                 _glue_owned(numbers, 24),
+                _glue_owned(coming, 24) if coming else [],
             ]
         )
     # The mark closes the edition, whatever the form: every paper ends the way a finished
@@ -355,6 +361,52 @@ def _goodbye(
         type_scale=frame.type_scale,
     )
     return [part for part in parts if part.lines]
+
+
+def _coming(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    width: int,
+    type_scale: TypeScale | None = None,
+) -> list[Owned]:
+    """`Coming up` and one row an item still to come; nothing at all when there is none.
+
+    The panel's own strip, in the More strip's blocks and owners (`more_coming`): a row
+    names its item in the `rundown:ahead` group the plan gives it, so the critic counts
+    the announcement as the item's one print when no More page carried it.
+    """
+    if not plan.coming_up:
+        return []
+    label = render(
+        style,
+        "more-coming",
+        {"more.coming": style.labels["more.coming"]},
+        width,
+        cuts,
+        type_scale=type_scale,
+    )
+    owned: list[Owned] = [(part, (None, "more:coming", None)) for part in label]
+    for item_id in plan.coming_up:
+        if item_id not in facts:
+            continue
+        item = facts[item_id]
+        rows = render(
+            style,
+            "more-coming-row",
+            item_words(style, item),
+            width,
+            cuts,
+            item=item,
+            type_scale=type_scale,
+        )
+        owned.extend((part, (item_id, "rundown:ahead", None)) for part in rows)
+    gap_px = int(style.labels["more.coming.gap_px"])
+    return [
+        (replace(part, y_px=part.y_px + gap_px), owner) if index >= len(label) else (part, owner)
+        for index, (part, owner) in enumerate(owned)
+    ]
 
 
 def _rundown_more(

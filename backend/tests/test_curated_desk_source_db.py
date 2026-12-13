@@ -43,13 +43,16 @@ async def test_compose_passes_paper_desk_to_editor(
         {"p": profile},
     )
     source_id = result.scalar_one()
-    real_edit = curated_compose.edit
+    # The compose path hands the editor its input through `editorial_set` /
+    # `make_plan_set` (one judge, ADR-0088 amendment 16), not the single-plan `edit`:
+    # observe the Edition the service builds for that builder.
+    real_edit = curated_compose.make_plan_set
     received = []
 
     def observe(edition, **kwargs):
         received.append(edition.source_desks)
         return real_edit(edition, **kwargs)
 
-    monkeypatch.setattr(curated_compose, "edit", observe)
+    monkeypatch.setattr(curated_compose, "make_plan_set", observe)
     await compose(session, profile)
     assert received == [{str(source_id): "local"}]
