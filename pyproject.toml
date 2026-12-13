@@ -64,6 +64,8 @@ dev = [
   # `docker compose up postgres` with a separate test database also works.
   "pytest>=9.1,<10",
   "pytest-asyncio>=1.4,<2",
+  # Nightly per-test coverage for the visibility lake (opt-in at runtime).
+  "coverage>=7.18,<8",
   "testcontainers>=4.13,<5",
   # --- fonts, dev time only (ADR-0088 rule 1) ----------------------------------
   # The cuts and their tables are made by `make faces`. fonttools and brotli also ship in
