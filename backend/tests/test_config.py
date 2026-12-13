@@ -314,17 +314,19 @@ def test_unknown_environment_raises(environment: str) -> None:
         make_settings(environment=environment)
 
 
-def test_corpus_knobs_are_known_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_corpus_knobs_are_known_env_vars(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """TDT_CORPUS_DIR et al. are declared fields, not unknown-env typos.
 
     The curated dev constants read these names directly; without fields the
     typo guard rejects every Settings construction that inherits them
     (DB fixtures under an absent-corpus lane hit exactly this).
     """
-    monkeypatch.setenv("TDT_CORPUS_DIR", "/tmp/absent-corpus")
-    monkeypatch.setenv("TDT_REFETCHED_CORPUS", "/tmp/absent-refetched")
-    monkeypatch.setenv("TDT_MEASURED_CORPUS", "/tmp/absent-measured")
+    monkeypatch.setenv("TDT_CORPUS_DIR", str(tmp_path / "absent-corpus"))
+    monkeypatch.setenv("TDT_REFETCHED_CORPUS", str(tmp_path / "absent-refetched"))
+    monkeypatch.setenv("TDT_MEASURED_CORPUS", str(tmp_path / "absent-measured"))
     settings = make_settings()
-    assert settings.corpus_dir == Path("/tmp/absent-corpus")
-    assert settings.refetched_corpus == Path("/tmp/absent-refetched")
-    assert settings.measured_corpus == Path("/tmp/absent-measured")
+    assert settings.corpus_dir == tmp_path / "absent-corpus"
+    assert settings.refetched_corpus == tmp_path / "absent-refetched"
+    assert settings.measured_corpus == tmp_path / "absent-measured"
