@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.core.nul import nul_errors
 from app.plugins.recipe import recipe_from_config
 from app.plugins.sdk import TypedFailure
 from app.repositories.recipes import RecipeRepository, RecipeRow
@@ -26,9 +27,13 @@ class InvalidRecipeError(AppError):
     code = "invalid_recipe"
     http_status = 422
 
-    def __init__(self, detail: str) -> None:
+    def __init__(self, detail: str, errors: list[dict[str, str]] | None = None) -> None:
         super().__init__(detail)
         self.detail = detail
+        # Per-field `{field, code}` faults, when the refusal is about a
+        # place in the document (a NUL byte). The value is never reported.
+        if errors is not None:
+            self.errors = errors
 
 
 class RecipeNameTakenError(AppError):
@@ -42,6 +47,9 @@ class RecipeNameTakenError(AppError):
 def _validated(recipe: object) -> dict[str, Any]:
     if not isinstance(recipe, dict):
         raise InvalidRecipeError("recipe must be an object")
+    nul_fields = nul_errors(recipe)
+    if nul_fields:
+        raise InvalidRecipeError("a recipe cannot contain a NUL byte", nul_fields)
     checked = recipe_from_config(recipe)
     if isinstance(checked, TypedFailure):
         raise InvalidRecipeError(checked.detail)
@@ -62,6 +70,8 @@ async def create_recipe(
     clean_name = name.strip()
     if not clean_name or len(clean_name) > RECIPE_NAME_MAX:
         raise InvalidRecipeError("name must be 1-80 characters")
+    if "\x00" in clean_name:
+        raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
     stored = await RecipeRepository(session, user_id=user_id).create(
         name=clean_name, recipe=_validated(recipe)
     )
@@ -86,6 +96,8 @@ async def update_recipe(
         clean_name = name.strip()
         if not clean_name or len(clean_name) > RECIPE_NAME_MAX:
             raise InvalidRecipeError("name must be 1-80 characters")
+        if "\x00" in clean_name:
+            raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
         if await repository.name_taken(clean_name, exclude_id=recipe_id):
             raise RecipeNameTakenError()
     stored = current.recipe if recipe is None else _validated(recipe)
@@ -110,6 +122,8 @@ async def install_recipe(
     source_name = (name or row.name).strip()
     if not source_name or len(source_name) > RECIPE_NAME_MAX:
         raise InvalidRecipeError("name must be 1-80 characters")
+    if "\x00" in source_name:
+        raise InvalidRecipeError("a recipe name cannot contain a NUL byte")
     return await add_configured(
         session,
         user_id=user_id,

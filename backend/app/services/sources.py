@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
-from app.core.sources import config_hash, identity_config
+from app.core.sources import InvalidSourceError, config_hash, identity_config
 from app.core.sources.feed import normalize_feed
 from app.core.sources.settings import (
     apply_update,
@@ -103,6 +103,11 @@ def normalize_channels(names: list[str]) -> list[str]:
         clean = " ".join(name.split())
         if not clean:
             continue
+        # Postgres text cannot contain NUL; it survives the squeeze above
+        # (a NUL is not whitespace), so it must be refused here, at the one
+        # door every channel write passes through, never echoed.
+        if "\x00" in clean:
+            raise ChannelError("invalid_channel", "a channel name cannot contain a NUL byte")
         if len(clean) > CHANNEL_MAX:
             raise ChannelError("invalid_channel", f"a channel name is at most {CHANNEL_MAX}")
         key = clean.casefold()
@@ -304,6 +309,16 @@ async def _follow(
     tags: list[str],
     feed_url: str | None,
 ) -> FollowResult:
+    # `name` and `alias` land in Postgres text columns, which cannot hold a
+    # NUL byte; a caller-supplied one (a Substack follow's name, a plugin
+    # source's name or alias) is refused here — the one door every follow
+    # passes through — instead of reaching the insert as a 500. Feed and
+    # Substack-derived names and aliases are built from regex-checked hosts
+    # and cannot carry one. The value is never echoed.
+    if "\x00" in name:
+        raise InvalidSourceError("a source name cannot contain a NUL byte")
+    if "\x00" in alias:
+        raise InvalidSourceError("a source alias cannot contain a NUL byte")
     if profile_id is None:
         profile_id = (await get_or_create_default(session, user_id=user_id)).id
     else:

@@ -21,6 +21,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 from app.core.errors import AppError
+from app.core.nul import nul_errors
 
 
 class InvalidSettingsError(AppError):
@@ -139,6 +140,7 @@ def validate_create(schema: dict[str, Any], document: dict[str, Any]) -> dict[st
         for name in sorted(document)
         if name in secret_fields(schema)
     ]
+    errors += nul_errors(document)
     if errors:
         raise InvalidConfigError(errors)
     config = with_defaults(schema, document)
@@ -167,6 +169,9 @@ def apply_update(
     errors: list[dict[str, str]] = []
     errors += [{"field": k, "code": "secret_in_config"} for k in sorted(config) if k in secret]
     errors += [{"field": k, "code": "not_a_secret"} for k in sorted(secrets) if k not in secret]
+    # The config as sent, scanned whole: a stored read-only value restored
+    # below is trusted (it is already in jsonb), a sent one is not.
+    errors += nul_errors(config)
 
     new_config = dict(config)
     for name in sorted(read_only_fields(schema)):

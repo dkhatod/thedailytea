@@ -42,6 +42,23 @@ class HighlightRangeError(AppError):
         super().__init__(detail)
 
 
+class HighlightTextError(AppError):
+    """The quote or comment carries a NUL byte Postgres text cannot store.
+
+    A mark on a text-bearing block is already refused as a range mismatch
+    when its quote is not the slice it names; a mark on a textless block
+    keeps the client's quote unchecked, and a comment is never checked
+    against the block at all — so the text itself is refused at capture
+    instead of reaching the insert as a 500. The value is never echoed.
+    """
+
+    code = "highlight_text"
+    http_status = 422
+
+    def __init__(self) -> None:
+        super().__init__("highlight text cannot contain a NUL byte")
+
+
 class HighlightOriginError(AppError):
     """The claimed origin edition did not print this version (slice E2)."""
 
