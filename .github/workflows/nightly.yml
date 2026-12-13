@@ -10,6 +10,12 @@
 # disagrees between Linux and macOS, so those files stay local-only by design.
 # Actions sets CI=true, which is what turns that list on.
 #
+# Two Python lanes joined it (2026-12-13): `coverage` collects per-test
+# line coverage into the visibility lake for smart test selection, and
+# `drills` runs the fault-injection drills D1-D4. Both run in parallel
+# with e2e below; neither duplicates a lane this workflow already ran
+# (it ran no backend tests and no drills before).
+#
 # A failure here is a report, not a merge gate. Nothing waits on it.
 name: nightly
 
@@ -58,3 +64,171 @@ jobs:
       # assertions the smoke subset only samples.
       - name: Playwright, CI-eligible suite
         run: npm run test:e2e
+
+  # Per-test coverage for the visibility lake, collected only here: the
+  # pytest plugin stays inert unless TDT_COVERAGE_NIGHTLY=1 (and the
+  # `coverage` package is a dev dependency), so PR runs pay nothing. The
+  # selection is the fast backend suite -- the same `-m "not slow"` lane
+  # verify.yml's backend job runs, here sharded with xdist and without
+  # `-x`, so one red test hides neither the rest nor their coverage.
+  # A separate job, in parallel with e2e: this workflow ran no backend
+  # tests before, so nothing is duplicated, and this lane's Postgres +
+  # coverage cost never extends the browser lane's critical path.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Same values as verify.yml's backend job, whose Postgres shape this
+    # mirrors: without TEST_DATABASE_URL the DB-backed fast tests skip,
+    # and their lines would read as uncovered in the lake this job fills.
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort).
+      # Never a real secret; same dummy as verify.yml.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      # libpq URL for the psql step (psql does not parse `+psycopg` specs).
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      # Migrations land on the disposable database itself: the drift guard
+      # refuses any test database not at head. (Under xdist each worker
+      # then provisions and migrates its own database on this server.)
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      # Observed run, verdict deferred exactly as in verify.yml: capture
+      # the rc, upload evidence whatever happened, fail with the rc last.
+      # The observer preserves a failing child's rc and returns rc=2 only
+      # when tests passed but observation was untrustworthy, so a broken
+      # observation can never mask a test failure -- the test verdict is
+      # always the one that surfaces. Coverage collection itself is
+      # fail-soft by design (a broken collector disables itself and lands
+      # ok=False in the lake): it degrades the evidence, never the verdict.
+      - name: Backend tests with nightly coverage (observed)
+        run: |
+          coverage_rc=0
+          TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
+          echo "NIGHTLY_COVERAGE_RC=$coverage_rc" >> "$GITHUB_ENV"
+          if [ "$coverage_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The observe wrapper auto-ingests its run; this explicit ingest is
+      # the guarantee spans/coverage sync even if a future runner bypasses
+      # the wrapper (same belt as verify.yml). Never masks the verdict.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe ingest
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Coverage verdict (observed rc)
+        if: always()
+        run: |
+          rc="${NIGHTLY_COVERAGE_RC:-0}"
+          if [ "$rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind run."
+          fi
+          exit "$rc"
+
+  # Fault-injection drills (D1-D4): each injects an environment-level
+  # fault and asserts the stated fallback, not merely that nothing
+  # crashed. `make drills` runs all four when a Postgres is reachable
+  # (~15 s of drills; the job is mostly sync + service start). This
+  # workflow provisions no services for e2e, but D4 stamps a scratch
+  # database at head's parent revision and proves the drift guard needs
+  # a live server -- so this job carries verify.yml's Postgres shape
+  # and runs the full set, rather than splitting D4 away and letting
+  # the nightly claim a proof it never ran.
+  drills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      # D4 derives its server from TEST_DATABASE_URL (its fallback is a
+      # .env this checkout does not have) and creates/drops scratch
+      # databases on it; localhost stays inside its is-local guard.
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key, as in verify.yml. Never a real secret.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Fault drills D1-D4
+        run: make drills

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -96,3 +97,84 @@ def test_explicit_browser_setup_calls_install(tmp_path: Path) -> None:
     )
     assert result.returncode == 0
     assert log.read_text().strip() == "run test:e2e:install"
+
+
+def _nightly_job(job: str) -> str:
+    """One job's section of nightly.yml: its header to the next job (or EOF)."""
+    text = (ROOT / ".github/workflows/nightly.yml").read_text()
+    match = re.search(rf"^  {job}:\n.*?^(?=  [\w-]+:\n|\Z)", text, re.M | re.S)
+    assert match, job
+    return match.group(0)
+
+
+def test_nightly_coverage_job_runs_backend_tests_observed() -> None:
+    # Per-test coverage is nightly-only and opt-in: the env flag must ride the
+    # observed run, and the selection is the fast backend suite (the lane
+    # nightly did not run at all before -- e2e is the browser layer's).
+    section = _nightly_job("coverage")
+    assert "TDT_COVERAGE_NIGHTLY=1" in section
+    assert "observe run nightly-coverage" in section
+    assert "uv run pytest backend/tests -q" in section
+    assert '-m "not slow" -n auto --dist loadfile -p no:randomly' in section
+    assert "uv sync --locked" in section
+    # Verify.yml's backend Postgres shape, not a bare runner: DB-backed fast
+    # tests skip without TEST_DATABASE_URL, and their lines would then read
+    # as uncovered in the lake this job exists to fill.
+    assert "image: postgres:17" in section
+    assert "TEST_DATABASE_URL" in section
+    # Deferred verdict, as in verify.yml: the observed rc is captured so the
+    # artifact upload still runs, and the final gate fails with it.
+    assert "NIGHTLY_COVERAGE_RC" in section
+
+
+def test_nightly_coverage_uploads_narrowed_visibility_artifact() -> None:
+    # Same narrowed paths verify.yml uploads (per-run evidence + the lake),
+    # never the whole runs/ tree or the native event store (size/privacy).
+    section = _nightly_job("coverage")
+    assert "actions/upload-artifact@" in section
+    for name in ("events.jsonl", "manifest.json", "snapshot.json", "summary.json"):
+        assert f".cache/tdt-visibility/runs/*/{name}" in section
+    assert ".cache/tdt-visibility/visibility.duckdb" in section
+    assert "native/" not in section
+    assert "runs/**" not in (ROOT / ".github/workflows/nightly.yml").read_text()
+    assert "retention-days: 14" in section
+    assert "if: always()" in section
+
+
+def test_nightly_drills_job_runs_full_drills_against_postgres() -> None:
+    # D4 (drifted DB) is the drill that needs a reachable Postgres, so the
+    # job carries verify.yml's service instead of splitting D4 away: a
+    # nightly that quietly skips the DB-drift proof proves less than it says.
+    section = _nightly_job("drills")
+    assert "run: make drills" in section
+    assert "image: postgres:17" in section
+    assert "pg_isready -U dailytea" in section
+    assert "TEST_DATABASE_URL" in section
+    # run_drills.py derives REPO from __file__; a machine-bound checkout
+    # path in the job (or the script) means the drills only run on one
+    # laptop. Pinned absent on both sides.
+    assert "/Users/dkat/Documents/cs/tea-pgstack" not in section
+    drills_script = (ROOT / "scripts" / "run_drills.py").read_text()
+    assert "/Users/dkat/Documents/cs/tea-pgstack" not in drills_script
+
+
+def test_nightly_actions_are_pinned_to_full_shas() -> None:
+    # Zizmor discipline, copied from verify.yml: every action (including the
+    # new jobs') is pinned to the full commit SHA, never a moving tag.
+    text = (ROOT / ".github/workflows/nightly.yml").read_text()
+    uses = re.findall(r"uses:\s*\S+@(\S+)", text)
+    assert uses
+    for ref in uses:
+        assert re.fullmatch(r"[0-9a-f]{40}", ref), ref
+
+
+def test_nightly_e2e_and_verify_shapes_survive_new_jobs() -> None:
+    # Diff scope: the new jobs parallel the existing lanes, never rewire them.
+    e2e = _nightly_job("e2e")
+    assert "npm run test:e2e" in e2e
+    assert "test:e2e:smoke" not in e2e
+    assert "playwright install --with-deps chromium webkit" in e2e
+    verify = (ROOT / ".github/workflows/verify.yml").read_text()
+    assert "observe run ci-backend" in verify
+    assert "npm run test:e2e:smoke" in verify
+    assert "make test-env-stripped" in verify

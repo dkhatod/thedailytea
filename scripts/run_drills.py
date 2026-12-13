@@ -32,7 +32,7 @@ import time
 import uuid
 from pathlib import Path
 
-REPO = Path("/Users/dkat/Documents/cs/tea-pgstack")
+REPO = Path(__file__).resolve().parents[1]  # scripts/ lives at repo root
 MEMGUARD = REPO / "harness-local/agent-workflow/memguard.sh"
 LOGDIR = Path("/tmp/drills/logs")
 WORK = Path(f"/tmp/drills/work-{os.getpid()}")
