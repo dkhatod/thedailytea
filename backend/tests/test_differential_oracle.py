@@ -229,7 +229,9 @@ async def _essential_paper(
     non-vacuity guards in the test fail if the paper printed nothing or cut
     nothing (an equal pair of empty keys proves nothing).
     """
-    profile = await seed_profile(session, user_id=user)
+    # The legacy arm, pinned explicitly: this oracle must keep covering the
+    # legacy engine by name, never by inheriting a creation default.
+    profile = await seed_profile(session, user_id=user, composer="legacy")
     seeded: dict[str, tuple[uuid.UUID, uuid.UUID]] = {}
     sources: dict[str, uuid.UUID] = {}
     for alias in ("alpha", "beta"):
@@ -475,12 +477,9 @@ async def test_planned_curated_edition_matches_pg_materialized_edition(
     """
     now = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
     user = await make_user(session)
-    profile = await seed_profile(session, user_id=user)
+    profile = await seed_profile(session, user_id=user, composer=CURATED)
     source = await seed_source(session, user_id=user, alias="alpha")
     await session.execute(text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source})
-    await session.execute(
-        text("UPDATE profiles SET composer = :c WHERE id = :p"), {"c": CURATED, "p": profile}
-    )
     await link_source(session, user_id=user, profile_id=profile, source_id=source, alias="alpha")
     for index in range(3):
         title = f"Harbour note {index + 1}"

@@ -68,7 +68,7 @@ class Profile:
     name: str
     layout: dict[str, object]
     schedule: dict[str, object]
-    composer: str = "legacy"  # which engine composes this paper (ADR-0082)
+    composer: str = "curated"  # which engine composes this paper (ADR-0088 am.09 step 1)
 
 
 @dataclass(frozen=True)

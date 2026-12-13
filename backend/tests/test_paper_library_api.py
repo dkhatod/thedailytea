@@ -914,6 +914,27 @@ async def test_create_paper_route_and_list(
     assert bad_layout.status_code == 422, bad_layout.text
 
 
+async def test_a_new_paper_defaults_to_the_curated_engine(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Legacy-engine deletion step 1 (ADR-0088 amendment 09): a paper created
+    through the API — the default-paper stand-in and an explicit create —
+    starts on the curated engine, whatever the historical DB server_default
+    still says (step 1b flips the column default and existing rows)."""
+    user_id = await _reader(client, session)
+    default = (await client.get("/v1/profiles/default")).json()
+
+    created = await client.post("/v1/profiles", json={"name": "Second paper"})
+    assert created.status_code == 201, created.text
+
+    rows = await session.execute(
+        text("SELECT id, composer FROM profiles WHERE user_id = :u"), {"u": user_id}
+    )
+    composers = {str(row["id"]): row["composer"] for row in rows.mappings()}
+    assert composers[default["id"]] == "curated"
+    assert composers[created.json()["id"]] == "curated"
+
+
 async def test_create_paper_rejects_a_nul_byte_in_the_name(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

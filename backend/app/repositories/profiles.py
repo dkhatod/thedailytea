@@ -96,9 +96,12 @@ class ProfileRepository(BaseRepository):
     ) -> Profile:
         row = await self._session.execute(
             text(
-                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at)"
+                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at, composer)"
                 " VALUES (:user_id, :name, CAST(:layout AS jsonb), CAST(:schedule AS jsonb),"
-                " :next_compose_at)"
+                # ADR-0088 amendment 09 step 1: new papers default to curated.
+                # The column server_default is still the historical 'legacy'
+                # (migration 0025); step 1b flips it and existing rows.
+                " :next_compose_at, 'curated')"
                 " RETURNING id, name, layout, schedule, next_compose_at"
             ),
             {
