@@ -39,8 +39,9 @@ contract promises them:
   (`plan.place`). Each legitimately reflows earlier placements when later
   material changes; only the within-block form above is structural.
 
-Generators are `random.Random` with fixed seeds (Hypothesis is not a dev
-dependency), so every case is reproducible and failures quote their seed.
+Generators are `random.Random` with fixed seeds, and Hypothesis (a dev
+dependency in the root `pyproject.toml`) for the conservation and linkage
+relations below, so every case is reproducible.
 """
 
 from __future__ import annotations
@@ -53,6 +54,9 @@ from contextlib import suppress
 from itertools import pairwise
 
 import pytest
+from hypothesis import assume, given, settings
+from hypothesis import seed as hypo_seed
+from hypothesis import strategies as st
 
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, LayoutPlan
 from app.composition.errors import EditionPageLimitError
@@ -69,7 +73,6 @@ from app.composition.widths import WidthResolution
 SPEC = TypeSpec()
 GEOM = PageGeometry()
 WORDS = ["harbour", "council", "budget", "transit", "report", "residents"]
-CASES = 40
 
 
 def _rng(seed: int) -> random.Random:
@@ -115,6 +118,60 @@ def _paper(
                 offered.append(item.item_version_id)
             blocks.append(Block(key=f"s{si}b{bi}", items=tuple(items)))
         sections.append(Section(key=f"s{si}", pages=rng.choice([1, 2, None]), blocks=tuple(blocks)))
+    spans = [[GEOM.columns] * len(section.blocks) for section in sections]
+    return sections, spans, offered
+
+
+# Hypothesis material mirrors `_paper`'s ranges. `_build_paper` turns a drawn
+# spec into the same Section/Block/BlockItem shapes, with sequential ids so a
+# failure prints a small spec instead of 128 random bits.
+_item_spec = st.tuples(
+    st.lists(st.sampled_from((10, 20, 30, 45, 60, 90, 130)), min_size=1, max_size=4),
+    st.booleans(),
+    st.booleans(),
+    st.booleans(),
+)
+_block_spec = st.lists(_item_spec, min_size=1, max_size=6)
+_section_spec = st.tuples(
+    st.sampled_from((1, 2, None)),
+    st.lists(_block_spec, min_size=1, max_size=3),
+)
+paper_specs = st.lists(_section_spec, min_size=1, max_size=3)
+# The linkage relation needs a neighbouring block to print first while a
+# tail drains at section end (seed=1014), so its papers bias to >=2 blocks.
+_biased_section_spec = st.tuples(
+    st.sampled_from((1, 2, None)),
+    st.lists(_block_spec, min_size=2, max_size=3),
+)
+_biased_paper_specs = st.lists(_biased_section_spec, min_size=1, max_size=3)
+
+
+def _build_paper(spec) -> tuple[list[Section], list[list[int]], list[uuid.UUID]]:
+    """`_paper`'s shapes from a Hypothesis spec, ids `UUID(int=n)` from 1."""
+    sections: list[Section] = []
+    offered: list[uuid.UUID] = []
+    serial = 0
+    for si, (pages, block_specs) in enumerate(spec):
+        blocks: list[Block] = []
+        for bi, item_specs in enumerate(block_specs):
+            items: list[BlockItem] = []
+            for word_counts, has_title, has_summary, has_byline in item_specs:
+                serial += 1
+                body = tuple({"kind": "paragraph", "text": _text(n)} for n in word_counts)
+                items.append(
+                    BlockItem(
+                        item_version_id=uuid.UUID(int=serial),
+                        text="\n".join(paragraph["text"] for paragraph in body),
+                        blocks=body,
+                        title="A headline here" if has_title else None,
+                        summary="A summary line" if has_summary else None,
+                        byline="A Reporter" if has_byline else None,
+                        source="The Wire",
+                    )
+                )
+                offered.append(items[-1].item_version_id)
+            blocks.append(Block(key=f"s{si}b{bi}", items=tuple(items)))
+        sections.append(Section(key=f"s{si}", pages=pages, blocks=tuple(blocks)))
     spans = [[GEOM.columns] * len(section.blocks) for section in sections]
     return sections, spans, offered
 
@@ -211,16 +268,21 @@ def test_the_public_walk_refuses_ceiling_loss_instead_of_printing_partly(page_ce
 # --- Conservation and stated reasons ---------------------------------------
 
 
-def test_every_offered_item_is_placed_or_cut_exactly_once() -> None:
+@settings(max_examples=100, deadline=None)
+@hypo_seed(20261214)
+@given(paper_specs)
+def test_every_offered_item_is_placed_or_cut_exactly_once(spec) -> None:
     """Relation: across a full walk, offered == placed union dropped (disjoint),
     and each dropped item carries exactly one structured cut. Promise:
     `LayoutPlan` ("`dropped` names the items with no placement at all; `cuts`
     says why") and `Walk.cut`, which records the dropped item beside its cut.
     Failure means an item vanished from the paper with no Left-out record, or
     printed and was cut at once."""
-    for seed in range(CASES):
-        sections, spans, offered = _paper(_rng(1000 + seed))
-        _conservation(_place(sections, spans), offered, where=f"seed={seed}")
+    sections, spans, offered = _build_paper(spec)
+    try:
+        _conservation(_place(sections, spans), offered, where=f"spec={spec!r}")
+    except EditionPageLimitError:
+        assume(False)
 
 
 def test_conservation_also_holds_when_the_ceiling_takes_the_tail(page_ceiling) -> None:
@@ -657,6 +719,28 @@ def test_a_tail_cut_at_the_ceiling_is_marked_truncated_and_only_then(page_ceilin
             if p.display.get("truncated"):
                 assert p.item_version_id in partial, f"seed={seed} false truncation"
     assert partial_seen > 0, "no partial tail occurred; the relation was never exercised"
+
+
+@settings(max_examples=200, deadline=None)
+@hypo_seed(20261213)
+@given(_biased_paper_specs)
+def test_jump_pointers_link_parts_in_generated_multi_block_papers(spec) -> None:
+    """Relation: the seeded linkage test below, over generated papers biased
+    to >=2 blocks per section. Promise: `_number_parts` links by unit
+    sequence, not adjacency. Failure means a jump line still names the
+    neighbouring placement's page instead of the unit's next part."""
+    sections, spans, _offered = _build_paper(spec)
+    plan = _place(sections, spans)
+    for (item_id, block_key), parts in _units(plan).items():
+        for previous, following in pairwise(parts):
+            assert previous.continues_on_page == following.page, (
+                f"spec={spec!r} unit={item_id}/{block_key} part {previous.part} "
+                f"continues_on_page={previous.continues_on_page} next page={following.page}"
+            )
+            assert following.continued_from_page == previous.page, (
+                f"spec={spec!r} unit={item_id}/{block_key} part {following.part} "
+                f"continued_from_page={following.continued_from_page} prev page={previous.page}"
+            )
 
 
 def test_split_story_parts_are_linked_by_jump_pointers() -> None:
