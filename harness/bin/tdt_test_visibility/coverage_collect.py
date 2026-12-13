@@ -254,7 +254,14 @@ def ingest_coverage_data(
         return sha_cache[relative]
 
     rows = [
-        (run_id, nodeid, source_file, compress_lines(lines), sha_for(source_file))
+        (
+            run_id,
+            nodeid,
+            source_file,
+            compress_lines(lines),
+            sha_for(source_file),
+            "pytest",
+        )
         for (nodeid, source_file), lines in sorted(merged.items())
     ]
     summary["rows"] = len(rows)
@@ -264,11 +271,17 @@ def ingest_coverage_data(
     try:
         conn.execute("DELETE FROM test_coverage WHERE run_id = ?", [run_id])
         if rows:
-            conn.executemany("INSERT INTO test_coverage VALUES (?, ?, ?, ?, ?)", rows)
+            conn.executemany(
+                "INSERT INTO test_coverage"
+                " (run_id, nodeid, source_file, line_ranges, sha, runner)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                rows,
+            )
         conn.execute(
-            "INSERT INTO coverage_runs VALUES (?, ?, ?) "
+            "INSERT INTO coverage_runs (run_id, ok, collected_at, runner)"
+            " VALUES (?, ?, ?, 'pytest') "
             "ON CONFLICT (run_id) DO UPDATE SET ok = excluded.ok, "
-            "collected_at = excluded.collected_at",
+            "collected_at = excluded.collected_at, runner = excluded.runner",
             [run_id, bool(summary["ok"]), collected_at],
         )
         conn.execute("COMMIT")

@@ -169,14 +169,16 @@ def _seed_lake(
         run_id = "cov-nightly"
         _seed_run(conn, run_id, base + timedelta(days=90))
         conn.execute(
-            "INSERT INTO coverage_runs VALUES (?, ?, ?)",
+            "INSERT INTO coverage_runs (run_id, ok, collected_at) VALUES (?, ?, ?)",
             [run_id, True, collected_at or datetime.now(UTC).replace(tzinfo=None)],
         )
         for nid, per_file in COVERAGE.items():
             for src, lines in per_file.items():
                 assert expand_lines(compress_lines(lines)) == lines
                 conn.execute(
-                    "INSERT INTO test_coverage VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO test_coverage"
+                    " (run_id, nodeid, source_file, line_ranges, sha)"
+                    " VALUES (?, ?, ?, ?, ?)",
                     [run_id, nid, src, compress_lines(lines), "sha-" + src],
                 )
 

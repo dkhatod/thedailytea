@@ -25,6 +25,7 @@ from typing import Any
 
 from .common import TOOL_DIR, run_root, write_json
 from .coverage_collect import discover_data_files, ingest_coverage_data
+from .federation import merge_lake_file
 from .lake_ingest import (
     _RUN_DELETE_IN_SQL,
     INGESTORS,
@@ -91,13 +92,19 @@ SCHEMA = (
     # is the source file's content digest at ingest (NULL when the file
     # no longer exists). coverage_runs is the completeness marker: a row
     # exists only when worker data files were discovered for the run.
+    # runner distinguishes the two producers sharing these tables: 'pytest'
+    # rows carry per-test nodeids, 'vitest' rows carry test-file nodeids
+    # (file-level aggregate coverage). Rows written before this column
+    # existed keep runner NULL, which readers treat as legacy 'pytest'.
     "CREATE TABLE IF NOT EXISTS test_coverage (run_id VARCHAR, nodeid VARCHAR,"
-    " source_file VARCHAR, line_ranges INTEGER[], sha VARCHAR,"
+    " source_file VARCHAR, line_ranges INTEGER[], sha VARCHAR, runner VARCHAR,"
     " PRIMARY KEY (run_id, nodeid, source_file))",
+    "ALTER TABLE test_coverage ADD COLUMN IF NOT EXISTS runner VARCHAR",
     "CREATE INDEX IF NOT EXISTS test_coverage_run_idx ON test_coverage (run_id)",
     "CREATE INDEX IF NOT EXISTS test_coverage_source_idx ON test_coverage (source_file)",
     "CREATE TABLE IF NOT EXISTS coverage_runs (run_id VARCHAR PRIMARY KEY,"
-    " ok BOOLEAN, collected_at TIMESTAMP)",
+    " ok BOOLEAN, collected_at TIMESTAMP, runner VARCHAR)",
+    "ALTER TABLE coverage_runs ADD COLUMN IF NOT EXISTS runner VARCHAR",
     # Shadow-mode selection log (phase 4 step 2): one row per recorded
     # `observe affected --record`. reasons[i] is the ';'-joined reason list
     # for selected_nodeids[i] (parallel arrays keep the row flat).
@@ -119,6 +126,9 @@ _SOURCE_FILES = (
     # Vitest failure excerpts are re-read from the native JSON at ingest,
     # so a late-arriving report must re-open an otherwise unchanged run.
     "native/vitest.json",
+    # Vitest nightly coverage is ingested from the aggregate v8 report;
+    # a late-arriving file must likewise re-open the run.
+    "native/coverage/coverage-final.json",
 )
 _SPAN_COLUMNS = ("job_id", "stage", "duration_ms", "outcome", "source_id", "ended_unix_ms")
 
@@ -296,7 +306,12 @@ def coverage_completeness(conn: Any) -> dict[str, Any]:
     """Coverage totals plus the latest collected run's nodeid coverage.
 
     ``latest_nodeids_total`` counts that run's ``test_results`` rows, so
-    callers can see what share of the run has at least one source row.
+    callers can see what share of the run has at least one source row. The
+    latest run branches on runner: pytest nodeids live in
+    ``test_results.nodeid``, but vitest coverage nodeids are test *files*,
+    so a vitest run's denominator is its distinct ``test_results.file``
+    count. Totals span both runners; ``latest_runner`` names the latest
+    run's producer (NULL on legacy rows reads as 'pytest').
     """
     attempted, ok_runs = conn.execute(
         "SELECT COUNT(*), COUNT(*) FILTER (ok) FROM coverage_runs"
@@ -304,10 +319,16 @@ def coverage_completeness(conn: Any) -> dict[str, Any]:
     total_rows, total_nodeids = conn.execute(
         "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage"
     ).fetchone()
-    latest = conn.execute(
-        "SELECT run_id, ok FROM coverage_runs "
-        "ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
-    ).fetchone()
+    try:
+        latest = conn.execute(
+            "SELECT run_id, ok, runner FROM coverage_runs "
+            "ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
+        ).fetchone()
+    except Exception:  # pre-runner lake opened read-only (no ensure_schema)
+        latest = conn.execute(
+            "SELECT run_id, ok, NULL FROM coverage_runs "
+            "ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
+        ).fetchone()
     result: dict[str, Any] = {
         "attempted_runs": int(attempted),
         "ok_runs": int(ok_runs),
@@ -319,23 +340,33 @@ def coverage_completeness(conn: Any) -> dict[str, Any]:
         "latest_rows": 0,
         "latest_nodeids_with_coverage": 0,
         "latest_nodeids_total": 0,
+        "latest_runner": None,
     }
     if latest is not None:
-        latest_run_id, latest_ok = latest
+        latest_run_id, latest_ok, latest_runner_raw = latest
+        latest_runner = latest_runner_raw or "pytest"
         latest_rows, latest_nodeids = conn.execute(
             "SELECT COUNT(*), COUNT(DISTINCT nodeid) FROM test_coverage "
             "WHERE run_id = ?",
             [latest_run_id],
         ).fetchone()
-        latest_total = conn.execute(
-            "SELECT COUNT(*) FROM test_results WHERE run_id = ?", [latest_run_id]
-        ).fetchone()[0]
+        if latest_runner == "vitest":
+            latest_total = conn.execute(
+                "SELECT COUNT(DISTINCT file) FROM test_results "
+                "WHERE run_id = ? AND file IS NOT NULL",
+                [latest_run_id],
+            ).fetchone()[0]
+        else:
+            latest_total = conn.execute(
+                "SELECT COUNT(*) FROM test_results WHERE run_id = ?", [latest_run_id]
+            ).fetchone()[0]
         result.update(
             latest_run_id=latest_run_id,
             latest_ok=None if latest_ok is None else bool(latest_ok),
             latest_rows=int(latest_rows),
             latest_nodeids_with_coverage=int(latest_nodeids),
             latest_nodeids_total=int(latest_total),
+            latest_runner=latest_runner,
         )
     return result
 
@@ -411,163 +442,6 @@ def ingest_all_pending() -> list[str]:
     finally:
         conn.close()
     return ingested
-
-
-# --------------------------------------------------------------------------
-# Lake federation: merge another lake file into this one
-# --------------------------------------------------------------------------
-
-# Tables that travel between lakes, with their primary keys (mirrors the
-# SCHEMA above). Deliberately EXCLUDED, per manager decision: friction_filed
-# and selection_runs are operator-local state (a friction note or shadow
-# selection record describes this checkout's operator, not the test runs),
-# so merging a lake must never import them.
-_MERGE_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("runs", ("run_id",)),
-    ("test_results", ("run_id", "nodeid")),
-    ("signatures", ("signature",)),
-    ("env_snapshots", ("run_id",)),
-    ("git_snapshots", ("run_id",)),
-    ("spans", ("job_id", "stage", "ended_unix_ms")),
-    ("test_coverage", ("run_id", "nodeid", "source_file")),
-    ("coverage_runs", ("run_id",)),
-)
-# Tables whose PK collisions are probed for differing payload before insert.
-_CONFLICT_TABLES = ("runs", "test_results")
-_MERGE_ALIAS = "merge_src"
-
-
-def _quoted(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
-
-
-def _row_count(conn: Any, table: str) -> int:
-    row = conn.execute(f"SELECT COUNT(*) FROM main.{_quoted(table)}").fetchone()  # noqa: S608 - fixed table list, quoted
-    return int(row[0]) if row else 0
-
-
-def _table_columns(conn: Any, qualified: str) -> list[str] | None:
-    """Column names of a table, or None when the table does not exist."""
-    try:
-        cursor = conn.execute(f"SELECT * FROM {qualified} LIMIT 0")  # noqa: S608 - internal qualified name, no values
-    except Exception:
-        return None
-    return [found[0] for found in cursor.description or []]
-
-
-def _conflict_count(
-    conn: Any, table: str, pk: tuple[str, ...], columns: list[str]
-) -> int:
-    """PK collisions whose intersected payload differs (full-row compare)."""
-    if not set(pk) <= set(columns):
-        return 0
-    compare = [column for column in columns if column not in pk]
-    if not compare:
-        return 0
-    join = " AND ".join(f"tgt.{_quoted(key)} = src.{_quoted(key)}" for key in pk)
-    differs = " OR ".join(
-        f"tgt.{_quoted(column)} IS DISTINCT FROM src.{_quoted(column)}"
-        for column in compare
-    )
-    row = conn.execute(
-        f"SELECT COUNT(*) FROM main.{_quoted(table)} AS tgt"  # noqa: S608 - quoted identifiers from _MERGE_TABLES, no values
-        f" JOIN {_MERGE_ALIAS}.{_quoted(table)} AS src ON {join}"
-        f" WHERE {differs}"
-    ).fetchone()
-    return int(row[0]) if row else 0
-
-
-def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]:
-    """Merge another visibility lake file into this lake, first writer wins.
-
-    The target is ensure_schema-upgraded first (a writable ``connect()``
-    when ``conn`` is not given; a caller's connection is left open). The
-    source is ATTACHed READ_ONLY and every federated table (``_MERGE_TABLES``)
-    is copied in ONE transaction by named-column intersection with
-    ``INSERT OR IGNORE`` semantics, so an older source missing newer
-    columns (or whole tables) merges what exists and NULLs the rest.
-    ``friction_filed``/``selection_runs`` are operator-local, never imported.
-
-    Before inserting, PK collisions with differing payload are probed on
-    ``runs`` and ``test_results`` (full-row compare over intersected
-    columns, covering outcome/signature/total_ms); collisions are counted,
-    never raised, and the target row always wins. After the inserts every
-    signature is value-reconciled via ``_refresh_signatures`` (counts/
-    first/last recomputed, orphans deleted) inside the same transaction.
-
-    Returns ``{table: added_count, ..., "conflicts": {table: n}}`` with
-    added_count the net row delta (signatures measured after refresh).
-    """
-    source = Path(source_path)
-    if not source.is_file():
-        raise FileNotFoundError(f"lake file not found: {source}")
-    if conn is None and source.resolve() == lake_path().resolve():
-        # Merging the target lake into itself is the identity; ATTACHing
-        # the open file would only raise a DuckDB handle conflict.
-        return {
-            **dict.fromkeys((table for table, _pk in _MERGE_TABLES), 0),
-            "conflicts": dict.fromkeys(_CONFLICT_TABLES, 0),
-        }
-    own_conn = conn is None
-    conn = connect() if own_conn else conn
-    attached = False
-    try:
-        ensure_schema(conn)
-        conn.execute(f"ATTACH ? AS {_MERGE_ALIAS} (READ_ONLY)", [str(source)])
-        attached = True
-        # Plan first (target-ordered column intersection per table), probe
-        # conflicts before any insert, then copy everything atomically.
-        plan: list[tuple[str, tuple[str, ...], list[str]]] = []
-        conflicts: dict[str, int] = {}
-        for table, pk in _MERGE_TABLES:
-            target_columns = _table_columns(conn, f"main.{_quoted(table)}") or []
-            source_columns = _table_columns(conn, f"{_MERGE_ALIAS}.{_quoted(table)}")
-            columns = (
-                []
-                if source_columns is None
-                else [c for c in target_columns if c in source_columns]
-            )
-            plan.append((table, pk, columns))
-            if table in _CONFLICT_TABLES and columns:
-                conflicts[table] = _conflict_count(conn, table, pk, columns)
-        conflicts = {t: conflicts.get(t, 0) for t in _CONFLICT_TABLES}
-        before = {table: _row_count(conn, table) for table, _pk in _MERGE_TABLES}
-        conn.execute("BEGIN TRANSACTION")
-        try:
-            for table, _pk, columns in plan:
-                if not columns:
-                    continue
-                column_sql = ", ".join(_quoted(column) for column in columns)
-                conn.execute(
-                    f"INSERT INTO main.{_quoted(table)} ({column_sql})"  # noqa: S608 - quoted identifiers from _MERGE_TABLES, no values
-                    f" SELECT {column_sql} FROM {_MERGE_ALIAS}.{_quoted(table)}"
-                    " ON CONFLICT DO NOTHING"
-                )
-            all_signatures = [
-                row[0]
-                for row in conn.execute(
-                    "SELECT signature FROM signatures"
-                    " UNION SELECT signature FROM test_results"
-                    " WHERE signature IS NOT NULL"
-                ).fetchall()
-            ]
-            _refresh_signatures(conn, all_signatures)
-            conn.execute("COMMIT")
-        except Exception:
-            with suppress(Exception):
-                conn.execute("ROLLBACK")
-            raise
-        result: dict[str, Any] = {
-            table: _row_count(conn, table) - before[table] for table, _pk in _MERGE_TABLES
-        }
-        result["conflicts"] = conflicts
-        return result
-    finally:
-        if attached:
-            with suppress(Exception):
-                conn.execute(f"DETACH {_MERGE_ALIAS}")
-        if own_conn:
-            conn.close()
 
 
 # --------------------------------------------------------------------------

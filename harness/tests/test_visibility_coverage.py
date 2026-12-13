@@ -569,7 +569,10 @@ def test_ensure_schema_migrates_old_lake_in_place(tmp_path: Path, home: Path) ->
         assert "test_coverage_source_idx" in indexes
         assert "test_coverage_run_idx" in indexes
         # ensure_schema is idempotent: a second connect changes nothing.
-        conn.execute("INSERT INTO coverage_runs VALUES ('old-run', TRUE, now())")
+        conn.execute(
+            "INSERT INTO coverage_runs (run_id, ok, collected_at)"
+            " VALUES ('old-run', TRUE, now())"
+        )
     finally:
         conn.close()
     conn = lake.connect()
@@ -628,11 +631,14 @@ def test_prune_removes_coverage_rows_with_their_run(tmp_path: Path, home: Path) 
                 [run_id, stamp],
             )
             conn.execute(
-                "INSERT INTO coverage_runs VALUES (?, TRUE, CAST(? AS TIMESTAMP))",
+                "INSERT INTO coverage_runs (run_id, ok, collected_at)"
+                " VALUES (?, TRUE, CAST(? AS TIMESTAMP))",
                 [run_id, stamp],
             )
             conn.execute(
-                "INSERT INTO test_coverage VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO test_coverage"
+                " (run_id, nodeid, source_file, line_ranges, sha)"
+                " VALUES (?, ?, ?, ?, ?)",
                 [run_id, "t.py::test_one", "backend/app/a.py", [1, 1], None],
             )
         pruned = lake.prune_lake(conn, keep_runs=1, max_age_days=3650)
