@@ -37,9 +37,15 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Brief before touching files | `$OBS brief path/to/file.py …` |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
+| Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
+| Product code no test covers | `$OBS report blind-spots` — handler modules with no covering test, most routes owned first (§3b) |
+| Where to add tests next (churn × thin coverage × failures) | `$OBS report risk-heatmap` — `$OBS ingest` refreshes the churn it multiplies (§10) |
 | Flaky / order-dependent | `$OBS report flakes`, `$OBS report order-dependent`, `$OBS quarantine` |
 | Budget state | `$OBS report error-budget` |
 | Debt by desk | `$OBS report desk-debt` |
+| Unused / never-invoked surfaces (the prune queue) | `$OBS report surface-usage` — 90-day window, never-recorded first |
+| Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
+| Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |
@@ -117,9 +123,22 @@ TDT_PERFORMANCE_DIR=~/.dailytea/performance make dev-api   # same var the worker
 $OBS ingest                                       # spans=<n> now counts request spans too
 $OBS report product-latency                       # per route: p50/p95/p99, queries, p95 vs prior window
 $OBS report n-plus-one                            # routes over 10 queries/request, with queries_per_row
+$OBS report route-risk                            # per route: p95, queries/row, covered lines, tests, failures
+$OBS report blind-spots                           # handler modules no test covers, by routes owned
 $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 FROM product_spans GROUP BY route ORDER BY p95 DESC"
 ```
 
+- `route-risk` and `blind-spots` join the two halves through `route_owners`: the
+  `(route template, method) → handler module` map derived from the FastAPI app
+  when an ingest has product spans to explain (no hand-kept table, no product
+  app import in a report). Three states stay distinct: no map row is `unmapped`
+  (renamed or removed route — unknown, never "uncovered"); a lake with no
+  coverage rows at all says `no-coverage` and `blind-spots` renders empty
+  ("not collected" is not "untested"); a mapped module with no covering test is
+  `uncovered`. Both reports' thresholds are SQL constants in
+  `reports_sql/routes.py` — reviewed code edits, not knobs; `failures` counts
+  the module's failing tests over the newest `--runs-window` runs, while
+  coverage itself is read over every retained run.
 - A window is *requests per route* (`--runs-window`, default 20) — the product
   has no test runs. Widen it (`--runs-window 500`) before trusting p99, and keep
   in mind that each window is each route against itself, so a rare slow route
@@ -245,6 +264,7 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
   ```
 
 - Pytest rows = per-test nodeids; vitest nightly = file-level. The selector consumes only the latest ok **pytest** run (mixing would select file paths as nodeids) — verify via §4 `stats`. Nightly serializes per-ref lake accumulation (concurrency, no cancel) and merges the previous artifact — retention/GC mechanics live in `nightly.yml`.
+- **Churn** rides the same ingest: `$OBS ingest` (and the post-run auto-ingest, throttled to once a day) rebuilds `file_churn` from one `git log` over the `CHURN_SINCE` window — delete-then-insert, because it is a materialised view of the window and not history, and only for paths that still exist so a deleted file cannot top `risk-heatmap`. No git is a skip, never an error.
 
 ## 11. Where data lives + retention
 
@@ -261,6 +281,8 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
 ## 12. Catalogue + write routes
 
 `$OBS report --list` prints this live. Params (any report): `--limit N` (≤200 shown), `--runs-window N` (default 20), `--threshold-ms N` (near-timeout); unused params accepted+ignored.
+
+Prune review (quarterly): a `cold` verdict on `$OBS report surface-usage` after the report's 90-day window is the trigger — `expected=yes` with no timestamp is a surface in code nobody invoked, `expected=no` a recorded name the code no longer has.
 
 The catalogue is deliberately not copied here — `$OBS report --list` is the single owner for names/descriptions (adding a report touches code + its exact-set test only):
 
