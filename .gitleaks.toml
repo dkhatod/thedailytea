@@ -8,8 +8,8 @@
 [allowlist]
 description = "A localStorage key NAME, not a credential"
 
-# `scripts/composition_workbench/experimental/proof.py` builds a page whose inline
-# script remembers a reader's decisions:
+# The since-deleted composition workbench's experimental proof page built a page
+# whose inline script remembers a reader's decisions:
 #
 #     const STORAGE = "daily-tea-curation-v1";   (was: const KEY = "...")
 #

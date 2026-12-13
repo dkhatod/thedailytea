@@ -2,7 +2,7 @@
 
 A rule that exists and is never consulted is indistinguishable, in a green suite, from a rule that
 does not exist: `allowed_looks` was defined, exported and called by nobody
-(`docs/studies/composition-decisions.md` § 7). This is the check for that class, and
+(ADR-0077). This is the check for that class, and
 `backend/tests/test_composition_dead_names.py` is the gate over it.
 
     uv run python scripts/check_dead_names.py            # the triage table; exit 1 on a new name

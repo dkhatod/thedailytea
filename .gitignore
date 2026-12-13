@@ -264,10 +264,6 @@ backups/
 .pi/npm/
 .pi
 
-# Composition workbench output and private fixtures: local, never committed.
-scripts/composition_workbench/.out/
-scripts/composition_workbench/private/
-
 # Downloaded core model weights and local frontend experiments.
 /backend/app/core/models/*.onnx
 /frontend/*.tmp.mjs

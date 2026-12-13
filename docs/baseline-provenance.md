@@ -38,7 +38,7 @@ If any of these is missing, the run is a **partial replay** and must be named as
 
 ## What `export_edition.py` actually gives
 
-`scripts/composition_workbench/export_edition.py` exports items from **`edition_items`** —
+The since-deleted `scripts/composition_workbench/export_edition.py` exported items from **`edition_items`** —
 that is, items **already selected** for a published edition, with the blocks that printed.
 It is excellent material for layout and page experiments (A′: *selected material, new
 layout*). It is **not** a candidate pool and does not reconstruct the selection context, so
@@ -46,8 +46,8 @@ it cannot support claim B.
 
 ## The third artifact, and why it keeps being mistaken for the first
 
-**A′ · Workbench plan render.** The Spread composer in
-`scripts/composition_workbench/plan_render.py` draws a complete, measurable, accountable
+**A′ · Workbench plan render.** The Spread composer in the since-deleted
+`scripts/composition_workbench/plan_render.py` drew a complete, measurable, accountable
 paper from selected material. Its own title is "Spread composition". It runs the real
 layout solve only in the production-solver mode, and never runs production selection or
 ranking. It is drawn by the workbench, not the reader.

@@ -247,8 +247,8 @@ describe('the pages the composer froze', () => {
 
 	it('takes the nameplate band from the rows the plan states', () => {
 		// The plan states `masthead_rows` per page (8 on a front, `fromPlan`). Taking the minimum of
-		// that and the legacy 6 drew 6 rows and lost 2 the composer had already charged
-		// (docs/studies/image-and-masthead-evidence.md §5). A legacy edition states none and keeps 6.
+		// that and the legacy 6 drew 6 rows and lost 2 the composer had already charged.
+		// A legacy edition states none and keeps 6.
 		const stated = paper([placed({ page: 'A1', row: 8 })], {
 			geometry: { ...GEOMETRY, pages: { A1: { ...GEOMETRY, mastheadRows: 8 } } }
 		});
@@ -398,8 +398,7 @@ describe('the columnar page (ADR-0017)', () => {
 
 	it('lifts the picture the plan states as the plate, on one column too', () => {
 		// A front's grid is one column, so a rule about columns refused the plate the plan states and
-		// the picture fell to the 33% cut: 154.9 x 193.6 where the measure is 465
-		// (docs/studies/image-and-masthead-evidence.md §3).
+		// the picture fell to the 33% cut: 154.9 x 193.6 where the measure is 465.
 		const blocks = [
 			{ kind: 'image' as const, url: 'https://example.test/plate.jpg', plate: true },
 			{ kind: 'paragraph' as const, text: 'after' }
