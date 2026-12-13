@@ -63,10 +63,14 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS test_results (run_id VARCHAR, nodeid VARCHAR, file VARCHAR,"
     " line INTEGER, outcome VARCHAR, reason_code VARCHAR, signature VARCHAR,"
     " setup_ms BIGINT, call_ms BIGINT, teardown_ms BIGINT, total_ms BIGINT,"
-    " attempt INTEGER, skip_reason VARCHAR, PRIMARY KEY (run_id, nodeid))",
+    " attempt INTEGER, skip_reason VARCHAR, name_fingerprint VARCHAR,"
+    " PRIMARY KEY (run_id, nodeid))",
     # Additive migration: pre-skip_reason lakes gain the column in place
     # (rows keep NULL, which the census coalesces back to reason_code).
     "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS skip_reason VARCHAR",
+    # Additive migration: the durable per-test identity for runners whose
+    # nodeid embeds volatile location (vitest unit_key); NULL on old rows.
+    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS name_fingerprint VARCHAR",
     "CREATE TABLE IF NOT EXISTS signatures (signature VARCHAR PRIMARY KEY, normalized VARCHAR,"
     " sample VARCHAR, first_run VARCHAR, last_run VARCHAR, seen_count BIGINT)",
     "CREATE TABLE IF NOT EXISTS env_snapshots (run_id VARCHAR PRIMARY KEY,"
@@ -93,10 +97,28 @@ SCHEMA = (
     "CREATE INDEX IF NOT EXISTS test_coverage_source_idx ON test_coverage (source_file)",
     "CREATE TABLE IF NOT EXISTS coverage_runs (run_id VARCHAR PRIMARY KEY,"
     " ok BOOLEAN, collected_at TIMESTAMP)",
+    # Shadow-mode selection log (phase 4 step 2): one row per recorded
+    # `observe affected --record`. reasons[i] is the ';'-joined reason list
+    # for selected_nodeids[i] (parallel arrays keep the row flat).
+    # escaped_* stay NULL until compute_escapes scores later runs.
+    "CREATE TABLE IF NOT EXISTS selection_runs (run_id VARCHAR, pr VARCHAR,"
+    " base_sha VARCHAR, head_sha VARCHAR, selected_nodeids VARCHAR[],"
+    " reasons VARCHAR[], changed_files VARCHAR[], mode VARCHAR,"
+    " escaped_nodeids VARCHAR[], escaped_signatures VARCHAR[],"
+    " created_at TIMESTAMP, PRIMARY KEY (run_id, pr))",
+    "CREATE INDEX IF NOT EXISTS selection_runs_pr_idx ON selection_runs (pr)",
 )
 
 
-_SOURCE_FILES = ("events.jsonl", "manifest.json", "summary.json", "snapshot.json")
+_SOURCE_FILES = (
+    "events.jsonl",
+    "manifest.json",
+    "summary.json",
+    "snapshot.json",
+    # Vitest failure excerpts are re-read from the native JSON at ingest,
+    # so a late-arriving report must re-open an otherwise unchanged run.
+    "native/vitest.json",
+)
 _SPAN_COLUMNS = ("job_id", "stage", "duration_ms", "outcome", "source_id", "ended_unix_ms")
 
 

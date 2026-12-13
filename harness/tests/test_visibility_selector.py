@@ -1,0 +1,417 @@
+"""Shadow-mode coverage selector (phase 4 step 2): spike probes A-E, adapted.
+
+Seeded in-memory lake (coverage rows via ``compress_lines`` + test_results
+history) plus a real mini git repo, so selection runs the actual
+``git diff base..head`` path. Selection is only logged in this mode:
+nothing here is enforced or skipped by any runner.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+TOOL_DIR = ROOT / "harness" / "bin"
+OBSERVE = TOOL_DIR / "observe"
+PY = Path(sys.executable)
+
+sys.path.insert(0, str(TOOL_DIR))
+
+from tdt_test_visibility import lake, selector  # noqa: E402
+from tdt_test_visibility.coverage_collect import compress_lines, expand_lines  # noqa: E402
+
+WALK = "backend/tests/test_composition_pipeline.py::test_walk_fills_sections"
+CONTRACT = "backend/tests/test_composition_pipeline.py::test_contract_shape"
+STATE = "backend/tests/test_composition_state.py::test_state_advances"
+PLUG = "backend/tests/test_plugins_blocks.py::test_inline_code"
+API = "backend/tests/test_api_users.py::test_list_users"
+NEW = "backend/tests/test_new_thing.py::test_new_thing_works"
+
+FILES = {
+    WALK: "backend/tests/test_composition_pipeline.py",
+    CONTRACT: "backend/tests/test_composition_pipeline.py",
+    STATE: "backend/tests/test_composition_state.py",
+    PLUG: "backend/tests/test_plugins_blocks.py",
+    API: "backend/tests/test_api_users.py",
+}
+
+COVERAGE: dict[str, dict[str, set[int]]] = {
+    WALK: {"backend/app/composition/walk.py": set(range(51, 181))},
+    CONTRACT: {"backend/app/composition/walk.py": set(range(200, 241))},
+    STATE: {"backend/app/composition/walk_state.py": set(range(10, 91))},
+    PLUG: {"backend/app/plugins/blocks.py": set(range(44, 102))},
+    API: {"backend/app/api/users.py": set(range(1, 81))},
+}
+
+
+def _git(root: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, timeout=30, check=True
+    )
+    return proc.stdout.strip()
+
+
+def _commit(root: Path, message: str) -> str:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message)
+    return _git(root, "rev-parse", "HEAD")
+
+
+def _numbered(path: Path, lines: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(f"line_{n} = {n}\n" for n in range(1, lines + 1)), encoding="utf-8"
+    )
+
+
+def _rewrite_lines(path: Path, lo: int, hi: int) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for n in range(lo, hi + 1):
+        lines[n - 1] = f"changed_{n} = {n}"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _repo(tmp_path: Path) -> tuple[Path, str]:
+    """Mini repo with a base commit; scenarios add their own head commit."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "selector@test.invalid")
+    _git(root, "config", "user.name", "Selector Test")
+    _numbered(root / "backend/app/composition/walk.py", 320)
+    _numbered(root / "backend/app/composition/walk_state.py", 120)
+    _numbered(root / "backend/app/plugins/blocks.py", 120)
+    _numbered(root / "backend/app/api/users.py", 120)
+    (root / "docs").mkdir()
+    (root / "docs/decisions.md").write_text("# Decisions\n\nline one\n", encoding="utf-8")
+    (root / "harness").mkdir()
+    (root / "harness/harness.toml").write_text(
+        "[seam_checks]\n"
+        f'"backend/app/composition/" = ["uv run pytest {CONTRACT} -q --durations=10"]\n',
+        encoding="utf-8",
+    )
+    for rel in set(FILES.values()):
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("def placeholder():\n    pass\n", encoding="utf-8")
+    return root, _commit(root, "base")
+
+
+def _head(root: Path, mutate: Any) -> str:
+    mutate(root)
+    return _commit(root, "head")
+
+
+def _conn() -> Any:
+    conn = duckdb.connect(":memory:")
+    lake.ensure_schema(conn)
+    return conn
+
+
+def _seed_run(conn: Any, run_id: str, started: datetime) -> None:
+    conn.execute(
+        "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [run_id, started, started, "verify", 0, "green", 1, 0, 0, 0, "test-host"],
+    )
+
+
+def _seed_result(
+    conn: Any,
+    run_id: str,
+    nodeid: str,
+    outcome: str,
+    signature: str | None = None,
+) -> None:
+    conn.execute(
+        "INSERT INTO test_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [run_id, nodeid, FILES[nodeid], 1, outcome, None, signature,
+         1, 1, 1, 3, 1, None],
+    )
+
+
+def _seed_lake(
+    conn: Any,
+    *,
+    coverage: bool = True,
+    collected_at: datetime | None = None,
+) -> None:
+    """Prior history: API fails twice (one signature), STATE is flaky (3f/3p)."""
+    base = datetime(2026, 1, 1)
+    seq = 0
+
+    def history(nodeid: str, outcome: str, signature: str | None = None) -> None:
+        nonlocal seq
+        seq += 1
+        run_id = f"hist-{seq:03d}"
+        _seed_run(conn, run_id, base + timedelta(days=seq))
+        _seed_result(conn, run_id, nodeid, outcome, signature)
+
+    for nid in FILES:
+        history(nid, "passed")
+    history(API, "failed", "sigA")
+    history(API, "failed", "sigA")
+    for sig in ("sigX", "sigY", "sigX"):
+        history(STATE, "failed", sig)
+        history(STATE, "passed")
+    for sig in ("sigP1", "sigP2"):
+        history(PLUG, "failed", sig)
+        history(PLUG, "passed")
+    if coverage:
+        run_id = "cov-nightly"
+        _seed_run(conn, run_id, base + timedelta(days=90))
+        conn.execute(
+            "INSERT INTO coverage_runs VALUES (?, ?, ?)",
+            [run_id, True, collected_at or datetime.now(UTC).replace(tzinfo=None)],
+        )
+        for nid, per_file in COVERAGE.items():
+            for src, lines in per_file.items():
+                assert expand_lines(compress_lines(lines)) == lines
+                conn.execute(
+                    "INSERT INTO test_coverage VALUES (?, ?, ?, ?, ?)",
+                    [run_id, nid, src, compress_lines(lines), "sha-" + src],
+                )
+
+
+def _select(conn: Any, root: Path, base: str, head: str) -> selector.Selection:
+    return selector.select_tests(conn, base, head_sha=head, root=root)
+
+
+# A: docs-only -> always-core only (seam_checks nodeid), nothing else.
+def test_docs_only_selects_core_only(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: (r / "docs/decisions.md").write_text(
+            "# Decisions\n\nline one changed\n", encoding="utf-8"
+        ),
+    )
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "coverage"
+    assert sel.nodeids() == [CONTRACT]
+    assert sel.selected[CONTRACT] == [sel.selected[CONTRACT][0]]
+    assert sel.selected[CONTRACT][0].startswith("core:")
+    assert sel.uncovered_changed == []
+
+
+# B: walk.py 100-120 -> direct + same-file + same-desk neighbours, not other desks.
+def test_source_change_selects_direct_and_neighbours(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    got = set(sel.nodeids())
+    assert WALK in got  # direct coverage hit
+    assert CONTRACT in got  # same test file neighbour (+ core)
+    assert STATE in got  # same-desk neighbour via coverage of walk_state.py
+    assert PLUG not in got and API not in got
+    assert any(r.startswith("direct:") for r in sel.selected[WALK])
+
+
+# B2: changed lines no test covers -> core only + uncovered range reported.
+def test_uncovered_changed_lines_reported(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 300, 320),
+    )
+    sel = _select(conn, root, base, head)
+    assert sel.nodeids() == [CONTRACT]
+    assert sel.uncovered_changed == [
+        {"file": "backend/app/composition/walk.py", "ranges": [[300, 320]]}
+    ]
+
+
+# C: new test file -> itself selected (discovered without running pytest).
+def test_new_test_file_always_selected(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+
+    def mutate(r: Path) -> None:
+        _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120)
+        (r / "backend/tests/test_new_thing.py").write_text(
+            "def test_new_thing_works():\n    assert True\n", encoding="utf-8"
+        )
+
+    head = _head(root, mutate)
+    sel = _select(conn, root, base, head)
+    assert NEW in sel.nodeids()
+    assert any(r.startswith("new-test:") for r in sel.selected[NEW])
+
+
+# D: cold start (no coverage) -> fallback same-desk via test_results.file.
+def test_cold_start_fallback_same_desk(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn, coverage=False)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "fallback"
+    got = set(sel.nodeids())
+    assert STATE in got and WALK in got
+    assert PLUG not in got and API not in got
+
+
+# D2: stale coverage (>7d old by collected_at) -> fallback, like no coverage.
+def test_stale_coverage_falls_back(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    stale = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)
+    _seed_lake(conn, collected_at=stale)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "fallback"
+    assert sel.stats["stale_coverage"] is True
+    assert STATE in sel.nodeids()
+
+
+# Safety valve: selection over 60% of the universe selects everything.
+def test_safety_valve_selects_all(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn, coverage=False)
+    # Touching every desk in fallback mode selects the whole 5-nodeid
+    # universe (100% > 60%), so the safety valve must trip to mode="all".
+    def mutate(r: Path) -> None:
+        _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120)
+        _rewrite_lines(r / "backend/app/plugins/blocks.py", 10, 20)
+        _rewrite_lines(r / "backend/app/api/users.py", 10, 20)
+
+    head = _head(root, mutate)
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "all"
+    assert set(sel.nodeids()) == set(FILES)
+    assert sel.stats["safety_valve"] is True
+
+
+# E: escapes — later failures not selected, excluding flaky / seen signatures.
+def test_record_and_compute_escapes(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    run_id = selector.record_selection(conn, sel, "42")
+
+    row = conn.execute(
+        "SELECT pr, mode, selected_nodeids, reasons, changed_files"
+        " FROM selection_runs WHERE run_id = ?",
+        [run_id],
+    ).fetchone()
+    assert row[0] == "42" and row[1] == "coverage"
+    assert row[2] == sel.nodeids()
+    assert len(row[3]) == len(row[2])  # reasons align with selected_nodeids
+    assert "backend/app/composition/walk.py" in row[4]
+
+    later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    _seed_run(conn, "later-1", later)
+    _seed_result(conn, "later-1", PLUG, "failed", "sigP1")  # flaky + seen -> excused
+    _seed_result(conn, "later-1", API, "failed", "sigNEW")  # new sig -> escape
+    _seed_result(conn, "later-1", WALK, "failed", "sigZ")  # selected -> not escape
+
+    result = selector.compute_escapes(conn, run_id)
+    assert result["escaped_nodeids"] == [API]
+    assert result["escaped_signatures"] == ["sigNEW"]
+    assert result["escaped"] == 1 and result["excused"] == 1
+    assert result["failures"] == 2  # not-selected failure pairs considered
+    assert result["rate"] == 0.5
+    persisted = conn.execute(
+        "SELECT escaped_nodeids, escaped_signatures FROM selection_runs"
+        " WHERE run_id = ?",
+        [run_id],
+    ).fetchone()
+    assert persisted == ([API], ["sigNEW"])
+
+
+def test_compute_escapes_unknown_run_raises(tmp_path: Path) -> None:
+    conn = _conn()
+    with pytest.raises(ValueError, match="unknown selection run"):
+        selector.compute_escapes(conn, "sel-missing")
+
+
+def test_bad_base_ref_fails_soft_to_core_only(tmp_path: Path) -> None:
+    root, _base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    sel = selector.select_tests(conn, "no-such-ref-xyz", root=root)
+    assert sel.changed_files == []
+    assert sel.nodeids() == [CONTRACT]
+
+
+# CLI smoke: pipeable nodeids, --json contract shape, --record persists.
+def test_cli_affected_pipeable_json_and_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, base = _repo(tmp_path)
+    vis_home = tmp_path / "vis"
+    monkeypatch.setenv("TDT_VISIBILITY_HOME", str(vis_home))
+    env = dict(os.environ)
+    conn = lake.connect()
+    try:
+        _seed_lake(conn)
+    finally:
+        conn.close()
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+
+    def run_cli(*extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(PY), str(OBSERVE), "affected", "--base", base, *extra],
+            capture_output=True, text=True, env=env, cwd=root, timeout=120,
+        )
+
+    plain = run_cli()
+    assert plain.returncode == 0, plain.stderr
+    lines = [ln for ln in plain.stdout.splitlines() if ln.strip()]
+    assert WALK in lines and STATE in lines and PLUG not in lines
+
+    as_json = run_cli("--json")
+    assert as_json.returncode == 0, as_json.stderr
+    payload = json.loads(as_json.stdout)
+    assert payload["mode"] == "coverage"
+    assert payload["base"] == base and payload["head"] == head
+    assert payload["changed_files"] == ["backend/app/composition/walk.py"]
+    assert {row["nodeid"] for row in payload["selected"]} == set(lines)
+    assert all(row["reasons"] for row in payload["selected"])
+    assert payload["uncovered_changed"] == []
+    assert payload["stats"]["selected"] == len(lines)
+
+    recorded = run_cli("--record", "--pr", "7")
+    assert recorded.returncode == 0, recorded.stderr
+    check = lake.connect(read_only=True)
+    try:
+        rows = check.execute(
+            "SELECT selected_nodeids FROM selection_runs WHERE pr = '7'"
+        ).fetchall()
+    finally:
+        check.close()
+    assert len(rows) == 1 and WALK in rows[0][0]

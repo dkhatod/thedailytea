@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -193,6 +194,72 @@ def _ingest_command() -> int:
     return 0
 
 
+def _affected_command(args: list[str]) -> int:
+    """Shadow-mode selection: print nodeids (pipeable), or --json; --record logs it."""
+    from .lake import connect
+    from .selector import record_selection, select_tests
+
+    base: str | None = None
+    pr = "local"
+    as_json = False
+    record = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--json":
+            as_json = True
+            i += 1
+        elif arg == "--record":
+            record = True
+            i += 1
+        elif arg in ("--base", "--pr") and i + 1 < len(args):
+            if arg == "--base":
+                base = args[i + 1]
+            else:
+                pr = args[i + 1]
+            i += 2
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    if base is None:
+        print(USAGE, file=sys.stderr)
+        return 2
+    root = Path.cwd()
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        cwd=root, capture_output=True, text=True, timeout=10, check=False,
+    )
+    if top.returncode == 0 and top.stdout.strip():
+        root = Path(top.stdout.strip())
+    conn = connect(read_only=not record)
+    try:
+        selection = select_tests(conn, base, root=root)
+        if record:
+            record_selection(conn, selection, pr)
+    except Exception as exc:
+        print(f"observer error: affected failed: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    if as_json:
+        print(json.dumps({
+            "mode": selection.mode,
+            "base": selection.base,
+            "head": selection.head,
+            "changed_files": selection.changed_files,
+            "selected": [
+                {"nodeid": nid, "reasons": selection.selected[nid]}
+                for nid in selection.nodeids()
+            ],
+            "uncovered_changed": selection.uncovered_changed,
+            "stats": selection.stats,
+        }, indent=2, sort_keys=True))
+    else:
+        for nid in selection.nodeids():
+            print(nid)
+    return 0
+
+
 def _sql_command(args: list[str]) -> int:
     from .reports import run_sql
 
@@ -212,6 +279,7 @@ COMMANDS = {
     "report": _report_command,
     "sql": _sql_command,
     "ingest": lambda _args: _ingest_command(),
+    "affected": _affected_command,
 }
 
 
