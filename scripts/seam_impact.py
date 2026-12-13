@@ -10,7 +10,8 @@ visible at slice time instead:
 It lists the changed files (committed since the base, plus uncommitted work,
 via the harness's own `gitutil.paths_since`), the touched seams per
 `harness/harness.toml` (warn paths, domains, doc tiers, configured seam
-checks -- parsed by `harness/bin/seams.py` + `env.py`, never re-parsed here),
+checks -- classified by `seams.touched_seams()` over the config `env.py`
+loaded, never re-parsed or poked directly here),
 and candidate affected tests: test files that reference a changed seam file
 by repo path, by dotted module, by package import, or -- for `backend/app`
 modules -- by a top-level name defined in the changed file appearing on an
@@ -240,25 +241,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     resolved = _git(root, "rev-parse", "--verify", f"{base}^{{commit}}") or base
 
-    warn = env.CFG.get("seam_warn", {})
-    warn_enabled = warn.get("enabled") is True
-    warn_paths = warn.get("warn_paths", []) if warn_enabled else []
-    rules = env.CFG.get("doc_triggers", {}).get("rule", [])
-
-    touched: list[tuple[str, str | None, list[str], bool, list[str]]] = []
-    for path in changed:
-        tiers = sorted(
-            {
-                str(rule["tier"])
-                for rule in rules
-                if any(path.startswith(p) for p in rule.get("paths", []))
-            }
-        )
-        warn_hit = any(path.startswith(w) for w in warn_paths)
-        if warn_hit or tiers:
-            touched.append(
-                (path, seams.domain_for_path(path), tiers, warn_hit, seams.seam_checks_for(path))
-            )
+    # Typed classification from seams.py; this receipt's notion of a touched
+    # seam is a warn-path hit or any doc-trigger tier (unchanged behaviour).
+    touched = [
+        touch for touch in seams.touched_seams(changed, root=root) if touch.seam_warn or touch.tiers
+    ]
 
     print("# Seam impact receipt")
     print()
@@ -269,16 +256,16 @@ def main(argv: list[str] | None = None) -> int:
     print()
     if not touched:
         print("- no touched seams")
-    for path, domain, tiers, warn_hit, checks in touched:
-        tier_text = ", ".join(tiers) if tiers else "none in doc_triggers"
+    for touch in touched:
+        tier_text = ", ".join(touch.tiers) if touch.tiers else "none in doc_triggers"
         print(
-            f"- `{path}` — domain: {domain or 'unmapped'}; "
-            f"doc tier: {tier_text}; seam_warn: {'yes' if warn_hit else 'no'}"
+            f"- `{touch.path}` — domain: {touch.domain or 'unmapped'}; "
+            f"doc tier: {tier_text}; seam_warn: {'yes' if touch.seam_warn else 'no'}"
         )
-        if checks:
-            for command in checks:
+        if touch.checks:
+            for command in touch.checks:
                 print(f"  - seam check: `{command}`")
-        elif warn_hit:
+        elif touch.seam_warn:
             print("  - seam check: none configured in [seam_checks]")
     print()
     print("## Changed files")
@@ -291,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("## Candidate affected tests")
     print()
-    candidates = _candidate_tests(root, [t[0] for t in touched])
+    candidates = _candidate_tests(root, [t.path for t in touched])
     if not candidates:
         print("- none found by reference grep")
     for rel_test in sorted(candidates):
