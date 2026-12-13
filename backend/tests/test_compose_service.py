@@ -853,9 +853,14 @@ async def test_unplaceable_story_is_cut_truthfully_not_as_a_cap(session: AsyncSe
 
 
 async def test_page_limit_fails_without_storing_an_edition_or_seen_items(
-    session: AsyncSession,
+    session: AsyncSession, page_ceiling
 ) -> None:
-    """A paper that cannot fit does not store a partial edition or mark items seen."""
+    """A paper that cannot fit does not store a partial edition or mark items seen.
+
+    The ceiling is pinned to 2 pages for this test: at the default (100) the
+    seeded paper fits and nothing is refused.
+    """
+    page_ceiling(2)
     user = await make_user(session)
     profile, sources = await _paper(session, user_id=user, aliases=["alpha"])
     body = [{"kind": "paragraph", "text": " ".join(["harbour"] * 30)} for _ in range(4)]
