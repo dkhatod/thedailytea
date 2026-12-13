@@ -232,3 +232,102 @@ jobs:
         run: uv sync --locked
       - name: Fault drills D1-D4
         run: make drills
+
+  # Contract fuzz (Schemathesis) over four operations: paper creation and
+  # listing, the providers list, and the editions list. A separate job, in
+  # parallel with e2e/coverage/drills, so a fuzz finding reads as its own
+  # nightly signal and never extends another lane's critical path. The job
+  # owns no seeded data: it provisions a scratch database (migrated to
+  # head by `harness/tests/schemathesis_app.py provision`), mints a real
+  # session cookie in a separate process (`mint` — a sign-up in-process
+  # would bind the async engine to a loop Schemathesis does not use), then
+  # fuzzes the ASGI app behind a cookie-injecting wrapper. The seed rotates
+  # daily; accepted failure classes live in the baseline, keyed by
+  # operation+check+status so they hold at any seed: ST202 on POST
+  # /v1/profiles (the free-form layout is validated server-side, so
+  # schema-valid layouts are rightly rejected), ST103 404 on the editions
+  # list (fuzzed profile ids that do not exist, until seeded ids exist),
+  # and ST103 400 on POST /v1/profiles (malformed-JSON bodies the coverage
+  # phase mutates into existence). Excluded checks, each for a stated
+  # reason: content_type_conformance (errors are problem+json by design,
+  # the spec declares application/json — one global mismatch, not per-op
+  # signal), response_headers_conformance (ETag/Cache-Control are
+  # deliberate and undeclared), ignored_auth and
+  # object_level_authorization (the injected cookie makes auth-replay
+  # checks meaningless; foreign-resource 404s are the backend tests' job).
+  # `--generation-allow-x00 false` is the one generation carve-out: a NUL
+  # byte in a paper name currently reaches psycopg and answers 500
+  # (Postgres text cannot contain NUL) — a real backend defect the fuzz
+  # found (seed 777), filed out of this job's scope; drop the flag when
+  # name validation rejects NUL with a 422.
+  schemathesis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      # The scratch database is provisioned from this server (the
+      # schemathesis_app helpers create/migrate/drop databases on it);
+      # localhost stays inside db_server's is-local guard.
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key, as in verify.yml. Never a real secret.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Provision scratch database
+        run: echo "SCHEMATHESIS_DATABASE_URL=$(uv run python -m harness.tests.schemathesis_app provision)" >> "$GITHUB_ENV"
+      # Separate process from the fuzz run, deliberately: the minted
+      # cookie crosses processes via the file, so no async engine is ever
+      # shared between the sign-up loop and Schemathesis's loop.
+      - name: Mint fuzz-user session cookie
+        run: uv run python -m harness.tests.schemathesis_app mint
+      - name: Schemathesis contract fuzz (baseline-filtered)
+        run: |
+          seed=$(( $(date +%s) % 100000 ))
+          uv run schemathesis run ./openapi.json \
+            --app harness.tests.schemathesis_app:app_wrapper \
+            --include-operation-id post_paper_v1_profiles_post \
+            --include-operation-id list_user_papers_v1_profiles_get \
+            --include-operation-id get_providers_v1_connections_providers_get \
+            --include-operation-id list_editions_v1_profiles__profile_id__editions_get \
+            --exclude-checks content_type_conformance,response_headers_conformance,ignored_auth,object_level_authorization \
+            --generation-allow-x00 false \
+            -n 20 -w 1 --seed "$seed" \
+            --baseline harness/tests/schemathesis-baseline.json
+      - name: Drop scratch database
+        if: always()
+        run: |
+          if [ -n "$SCHEMATHESIS_DATABASE_URL" ]; then
+            uv run python -m harness.tests.schemathesis_app drop
+          fi

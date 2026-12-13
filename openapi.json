@@ -3088,7 +3088,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EditionListResponse"
+                }
               }
             }
           },
@@ -8434,6 +8436,33 @@
         ],
         "title": "EditionItemEntry"
       },
+      "EditionListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "EditionListResponse"
+      },
       "EditionNote": {
         "properties": {
           "section_key": {
@@ -8757,6 +8786,55 @@
         ],
         "title": "EditionScore",
         "description": "The one ledger a composed frame carries: choice, prediction, measurement, reasons."
+      },
+      "EditionSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "cut_window_count": {
+            "type": "integer",
+            "title": "Cut Window Count"
+          },
+          "cut_seen_count": {
+            "type": "integer",
+            "title": "Cut Seen Count"
+          },
+          "cut_count": {
+            "type": "integer",
+            "title": "Cut Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "composed_at",
+          "status",
+          "item_count",
+          "cut_window_count",
+          "cut_seen_count",
+          "cut_count"
+        ],
+        "title": "EditionSummary"
       },
       "EffectCode": {
         "type": "string"

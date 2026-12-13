@@ -334,7 +334,7 @@ async def get_job(
     )
 
 
-@router.get("/profiles/{profile_id}/editions")
+@router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)
 async def list_editions(
     profile_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),

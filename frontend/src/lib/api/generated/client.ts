@@ -2298,6 +2298,13 @@ export interface components {
             } | null;
             facets?: components["schemas"]["FacetView"] | null;
         };
+        /** EditionListResponse */
+        EditionListResponse: {
+            /** Items */
+            items: components["schemas"]["EditionSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /**
          * EditionNote
          * @description A quiet section's line, where the composer charged it (ADR-0047).
@@ -2454,6 +2461,28 @@ export interface components {
              * @default 0.7
              */
             peak_threshold: number;
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Item Count */
+            item_count: number;
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Cut Count */
+            cut_count: number;
         };
         EffectCode: string;
         /**
@@ -6989,7 +7018,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionListResponse"];
                 };
             };
             /** @description Validation Error */

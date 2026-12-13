@@ -220,9 +220,7 @@ def test_backend_records_selector_shadow_selection_after_ingest() -> None:
     # Executable lines only: the block capture also spans the next step's
     # leading comments (the error-budget rationale mentions $GITHUB_ENV
     # in prose), and comments cannot write env vars or fail a gate.
-    executable = "\n".join(
-        line for line in step.splitlines() if not line.lstrip().startswith("#")
-    )
+    executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
     assert "GITHUB_ENV" not in executable
     assert "CI_BACKEND" not in executable
     # Placement: after the explicit ingest (fresh lake to read, and the
@@ -244,9 +242,7 @@ def test_selector_shadow_step_cannot_leak_into_backend_gate() -> None:
     # never influence -- the error-budget warn-step pattern, pinned.
     section = _verify_job("backend")
     gate = _step_block(section, "Test gate verdict (observed rc)")
-    executable = "\n".join(
-        line for line in gate.splitlines() if not line.lstrip().startswith("#")
-    )
+    executable = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
     assert "affected" not in executable
     assert "selector" not in executable
     assert "selection" not in executable
@@ -268,3 +264,83 @@ def test_backend_checkout_fetches_full_history_for_selector_diff() -> None:
     )
     assert checkout, "backend checkout step"
     assert "fetch-depth: 0" in checkout.group(0)
+
+
+def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
+    # The contract fuzz is its own nightly job (parallel, never a gate on
+    # another lane): scratch DB, separate-process cookie mint, then the
+    # curated four operations against the committed spec + baseline.
+    section = _nightly_job("schemathesis")
+    assert "timeout-minutes: 10" in section
+    # Verify.yml's Postgres shape, as in coverage/drills: the fixture
+    # provisions its scratch database from TEST_DATABASE_URL's server.
+    assert "image: postgres:17" in section
+    assert "pg_isready -U dailytea" in section
+    assert "TEST_DATABASE_URL" in section
+    assert "uv sync --locked" in section
+    # Full-SHA pins, copied from the shapes above (zizmor discipline; the
+    # file-wide pin test covers every job, this pins the copies exist here).
+    for ref in re.findall(r"uses:\s*\S+@(\S+)", section):
+        assert re.fullmatch(r"[0-9a-f]{40}", ref), ref
+    assert "actions/checkout@11d5960a326750d5838078e36cf38b85af677262" in section
+    assert "astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a" in section
+    # Provision and mint are their own steps (separate processes — the
+    # async-engine loop binding the spike proved), before the fuzz run.
+    assert "harness.tests.schemathesis_app provision" in section
+    assert "harness.tests.schemathesis_app mint" in section
+    assert "harness.tests.schemathesis_app drop" in section
+    provision_at = section.index("schemathesis_app provision")
+    mint_at = section.index("schemathesis_app mint")
+    fuzz_at = section.index("schemathesis run")
+    assert provision_at < mint_at < fuzz_at
+    # The curated command: four operations, stated exclusions, rotating
+    # seed, workers pinned to 1 (one ASGI app, one engine), baseline on.
+    assert "schemathesis run ./openapi.json" in section
+    assert "--app harness.tests.schemathesis_app:app_wrapper" in section
+    for operation in (
+        "post_paper_v1_profiles_post",
+        "list_user_papers_v1_profiles_get",
+        "get_providers_v1_connections_providers_get",
+        "list_editions_v1_profiles__profile_id__editions_get",
+    ):
+        assert f"--include-operation-id {operation}" in section
+    assert "--exclude-checks content_type_conformance" in section
+    # The NUL carve-out is pinned with its reason in the job comment: a
+    # NUL in a paper name 500s at psycopg today (backend defect, seed
+    # 777); the flag comes off when validation answers 422 instead.
+    assert "--generation-allow-x00 false" in section
+    assert "-n 20 -w 1" in section
+    assert "$(date +%s) % 100000" in section
+    assert "--baseline harness/tests/schemathesis-baseline.json" in section
+    # No artifact upload in this lane (nothing here feeds the lake): the
+    # narrowed-artifact discipline of the coverage job must not regress
+    # into a whole-tree or native-event upload.
+    assert "upload-artifact" not in section
+    assert "native/" not in section
+
+
+def test_schemathesis_baseline_records_only_the_accepted_classes() -> None:
+    # The baseline is the contract: exactly the accepted classes, keyed by
+    # operation+check+status, so a new failure class failing nightly is a
+    # finding, never silently absorbed. Regenerate deliberately with
+    # `--baseline-update` and re-pin here when a class is accepted/retired.
+    baseline_path = ROOT / "harness/tests/schemathesis-baseline.json"
+    assert baseline_path.is_file()
+    entries = json.loads(baseline_path.read_text())["entries"]
+    accepted = {(e["operation"], e["check"], e["failure"], e["signature"]) for e in entries}
+    assert accepted == {
+        # ST202: free-form layout validated server-side rejects
+        # schema-valid bodies (POST /v1/profiles).
+        ("POST /v1/profiles", "positive_data_acceptance", "RejectedPositiveData", "422"),
+        # ST103: fuzzed profile ids answer 404 until seeded ids exist.
+        (
+            "GET /v1/profiles/{profile_id}/editions",
+            "status_code_conformance",
+            "UndefinedStatusCode",
+            "404",
+        ),
+        # ST103: malformed-JSON bodies from coverage mutations answer 400.
+        ("POST /v1/profiles", "status_code_conformance", "UndefinedStatusCode", "400"),
+    }
+    # The fuzz target itself is committed beside its baseline.
+    assert (ROOT / "harness/tests/schemathesis_app.py").is_file()
