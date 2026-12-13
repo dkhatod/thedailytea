@@ -60,7 +60,8 @@ def refused_day() -> Edition:
         source_desks=document["source_desks"],
         source_treatment=document["source_treatment"],
         desk_rooms=document["desk_rooms"],
-        desk_pages=document["desk_pages"],
+        # desk_pages: a lane-only Edition field; main computes desk pages
+        # from the plan (flow.desks.desk_pages), so the fixture's copy is not passed.
     )
 
 
