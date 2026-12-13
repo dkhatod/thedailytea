@@ -126,9 +126,19 @@ test-visible:
 # skips or errors differently on another. This lane proves the env-sensitive
 # subset behaves with NO inherited environment: only PATH and HOME survive
 # `env -i` (uv resolves its cache and `~` expansion needs HOME; nothing else
-# is kept -- no DATABASE_URL, no SECRETS_KEY, no TDT_*). Corpus- and
-# model-gated tests must skip cleanly here (exit 0, skips shown by -rs), never
-# error. DB-free by construction: the matte/picture file set only.
+# is kept -- no DATABASE_URL, no SECRETS_KEY, no ambient TDT_*). Model-gated
+# tests must skip cleanly here (exit 0, skips shown by -rs), never error.
+# The corpus-absent segment below adds only the three corpus knobs
+# (TDT_CORPUS_DIR / TDT_REFETCHED_CORPUS / TDT_MEASURED_CORPUS, exempted from
+# conftest's env scrubbing), pointed at NONEXISTENT paths under a tmp dir the
+# recipe creates and removes: an existing empty dir would make is_dir() true
+# and the corpus tests would run. The knobs share one nonexistent `absent/`
+# parent because test_facts_discussion derives its measured path from
+# CORPUS.parent. Swept files import CORPUS from app.curated.dev.review /
+# day_source MEASURED. Measured at landing (corpus absent, per file): all
+# under 3s except test_facts_chrome_blocks (~29s, almost all synthetic tests;
+# its corpus tests skip) -- one combined invocation, under the 60s budget.
+# DB-free by construction: matte/picture plus corpus-gated files only.
 .PHONY: test-env-stripped
 test-env-stripped:
 	env -i PATH="$$PATH" HOME="$$HOME" uv run pytest -q -rs \
@@ -137,6 +147,23 @@ test-env-stripped:
 		backend/tests/test_picture_quality.py \
 		backend/tests/test_picture_kind.py \
 		backend/tests/test_picture_facts_10.py
+	tmp="$$(mktemp -d)" || exit 1; \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	env -i PATH="$$PATH" HOME="$$HOME" \
+		TDT_CORPUS_DIR="$$tmp/absent/real" \
+		TDT_REFETCHED_CORPUS="$$tmp/absent/refetched" \
+		TDT_MEASURED_CORPUS="$$tmp/absent/measured" \
+		uv run pytest -q -rs \
+		backend/tests/test_curated_hash_order.py \
+		backend/tests/test_curated_colophon_determinism.py \
+		backend/tests/test_curated_editor_corpus.py \
+		backend/tests/test_curated_form.py \
+		backend/tests/test_curated_form_facts.py \
+		backend/tests/test_curated_page_compositions.py \
+		backend/tests/test_curated_stories_phase2.py \
+		backend/tests/test_facts_brief.py \
+		backend/tests/test_facts_chrome_blocks.py \
+		backend/tests/test_facts_discussion.py
 
 # Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
 # runs auto-ingest already; this backfills older run dirs and syncs spans).
