@@ -77,7 +77,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   `uv run harness/bin/harness.py check --fail-on-seam --base <integration-ref>`.
 - Before code integration run `make verify-full` once on the final revision; it
   includes fast. CI runs only Playwright smoke plus separate OpenAPI/Docker checks.
-  Cite checks, counts and limits. Reproduce unrelated failures on the base.
+  Cite checks, counts and limits. Reproduce unrelated failures on the base
+  (`make verify-static-delta` says whether a red is yours; never hand-build
+  a clean worktree to find out).
   Never weaken assertions, widen ignores or move baselines to hide a failure.
 - Test visibility: [docs/testing-visibility.md](docs/testing-visibility.md) — query the lake
   (`observe report|sql|digest|brief|affected`) before rerunning suites.

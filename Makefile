@@ -55,7 +55,12 @@ check-sizes-changed:
 	uv run python scripts/check_sizes.py --changed $(BASE)
 
 # Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
-BASE ?= HEAD
+# Attribution base. Defaults to the integration ref, because HEAD only
+# answers "is this red mine compared with my last commit?" and silently
+# hides failures committed earlier on the branch (a blind trial proved
+# that produced a confidently wrong answer). Override for any other ref.
+BASE ?= $(shell git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || echo main)
+BASE := origin/$(BASE)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
 	uv run harness/bin/harness.py scrub
@@ -124,10 +129,12 @@ endif
 # Attribution: "is this red mine?" answered by set-difference instead of
 # archaeology. Runs the same four checks at BASE and here, and fails only on
 # failures this tree introduces (pre-existing reds are reported, not fatal).
-# Slow-ish (one checkout + eight checker runs, ~40s) — use it when the PR gate
-# is red and you need to know whose it is, not on every commit.
+# Cheap enough to run habitually: one throwaway checkout plus eight checker
+# runs, ~2.5 s warm on this tree. Use it whenever the PR gate is red and you
+# need to know whose failure it is.
 verify-static-delta:
-	uv run python scripts/static_delta.py $(if $(BASE),--base $(BASE),)
+	@echo "verify-static-delta: comparing $(BASE) with the working tree"
+	uv run python scripts/static_delta.py --base $(BASE)
 
 verify-static-changed:
 	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \

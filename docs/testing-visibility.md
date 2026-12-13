@@ -131,7 +131,8 @@ Thresholds reported, not gated (values in the `nightly.yml` comment); gating aft
 The repo-wide static gate is honestly red for reasons that predate your change (see the known-reds note in the recon index). Do not hand-build a clean worktree to find out — ask:
 
 ```sh
-make verify-static-delta BASE=origin/main     # ruff, format, pyrefly, sizes: base vs here
+make verify-static-delta                      # ruff, format, pyrefly, sizes: origin/main vs here
+make verify-static-delta BASE=origin/dev      # any other base; never rely on the old HEAD default
 make verify-static-changed                    # scoped checks over the python files this branch touched
 make verify-static FILES="a.py b.py"          # scoped by hand
 ```
