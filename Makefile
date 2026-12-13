@@ -72,8 +72,30 @@ warm-compose:
 # Run `make verify-static` before committing type or style changes so type
 # errors die locally instead of in CI. verify-fast depends on this target, so
 # the commands live in exactly one place; keep new static checks here.
-.PHONY: verify-static
+#
+# Two forms, one command list. Empty FILES is the repo-wide PR gate (verify-fast
+# runs it). FILES="a.py b.py" — usually via `make verify-static-changed` — is the
+# lane form: a lane tests smart over the files it touched instead of paying a
+# whole-tree scan, and the PR gate still sees the whole tree before merge.
+# The lane form skips the two checks that read whole-tree facts — vulture's
+# whitelist and the size budgets — and scripts/check_sizes.py has no path filter
+# at all, so it can only run repo-wide.
+FILES ?=
+# project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
+# (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
+# run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
+# subsetting) that imports build-time-only deps not in the project env.
+PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
+# The lane form's commands, one owner for both targets below. Deliberately one
+# physical line: it is expanded into a recipe, and a newline there would end the
+# recipe line, so the next command would run in a fresh shell with the file list
+# empty and check the whole repo instead. Chained with && so the first red step
+# stops the lane.
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES)
+
+.PHONY: verify-static verify-static-changed
 verify-static:
+ifeq ($(strip $(FILES)),)
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -83,12 +105,22 @@ verify-static:
 # nightly-triage material, never a gate. False positives are suppressed
 # by name in backend/vulture_whitelist.py, one entry per mechanism.
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
-# project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
-# (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
-# run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
-# subsetting) that imports build-time-only deps not in the project env.
-	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
+	uv run pyrefly check . $(PYREFLY_EXCLUDES)
 	uv run python scripts/check_sizes.py
+else
+	@echo "verify-static (scoped): $(words $(FILES)) file(s); scripts/check_sizes.py has no path filter, so the size gate runs repo-wide only (make check-sizes)"
+	$(call SCOPED_STATIC,$(FILES))
+endif
+
+# The lane's own gate: the scoped form above over the python files this branch
+# added (tracked or untracked), copied, modified or renamed against HEAD.
+verify-static-changed:
+	@files=`{ git diff --name-only --diff-filter=ACMR HEAD -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } 2>/dev/null` || exit $$?; \
+	if [ -z "$$files" ]; then echo "no changed python files"; exit 0; fi; \
+	set -- $$files; \
+	echo "verify-static-changed: checking $$# changed python file(s): $$*"; \
+	$(call SCOPED_STATIC,$$files) && \
+	echo "verify-static-changed: green; the size gate runs repo-wide only (make check-sizes)"
 
 verify-fast: warm-compose faces-check verify-static
 	uv run lint-imports
