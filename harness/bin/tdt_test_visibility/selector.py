@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from .coverage_collect import expand_lines
+from .selector_imports import _import_candidates, _import_hits, _imports_of, _module_of
 
 COVERAGE_MAX_AGE = timedelta(days=7)
 MAX_FRACTION = 0.6
@@ -223,65 +224,6 @@ def _discover_test_nodeids(root: Path, rel_file: str) -> list[str]:
                 ):
                     nodeids.append(f"{rel_file}::{node.name}::{sub.name}")
     return nodeids
-
-
-def _module_of(path: str) -> str:
-    """Dotted import name for a python file, sys.path roots stripped.
-
-    ``backend/`` and ``harness/bin/`` are the roots tests import from
-    (``app.composition.walk``, ``tdt_test_visibility.selector``);
-    ``__init__.py`` maps to its package. Non-python files have no module.
-    """
-    if not path.endswith(".py"):
-        return ""
-    parts = path[: -len(".py")].split("/")
-    if parts[-1] == "__init__":
-        parts.pop()
-    if parts[:1] == ["backend"] or parts[:1] == ["harness"]:
-        parts = parts[1:]
-        if parts[:1] == ["bin"]:
-            parts = parts[1:]
-    return ".".join(part for part in parts if part)
-
-
-def _imports_of(root: Path, rel_file: str) -> set[str]:
-    """Every absolute module a python test file imports (AST, any nesting).
-
-    ``from package import submodule`` contributes both names. Relative
-    imports are skipped: they cannot be resolved without the package.
-    """
-    try:
-        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
-        return set()
-    mods: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            mods.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            mods.add(node.module)
-            mods.update(f"{node.module}.{alias.name}" for alias in node.names if alias.name != "*")
-    return mods
-
-
-def _import_hits(imports: set[str], changed_modules: list[str]) -> list[str]:
-    """Changed modules an import set binds, by dotted-prefix match.
-
-    Exact, or a submodule prefix either way (changed package via a
-    submodule; parent package re-exporting the changed submodule).
-    One-component prefixes (``app``) are too broad to count.
-    """
-    hits: list[str] = []
-    for module in changed_modules:
-        for imp in imports:
-            if (
-                imp == module
-                or (imp.startswith(module + ".") and module.count(".") >= 1)
-                or (module.startswith(imp + ".") and imp.count(".") >= 1)
-            ):
-                hits.append(module)
-                break
-    return hits
 
 
 def _seam_checks_table(root: Path) -> dict[str, Any]:
@@ -501,14 +443,7 @@ def select_tests(
         universe_by_file: dict[str, list[str]] = {}
         for nid in universe:
             universe_by_file.setdefault(file_of.get(nid) or nid.split("::")[0], []).append(nid)
-        candidates = {rel for rel in universe_by_file if rel.endswith(".py") and _is_test_file(rel)}
-        tests_root = root_path / "backend" / "tests"
-        if tests_root.is_dir():
-            candidates.update(
-                p.relative_to(root_path).as_posix()
-                for p in tests_root.rglob("*.py")
-                if _is_test_file(p.name)
-            )
+        candidates = _import_candidates(root_path, universe_by_file, _is_test_file)
         for rel in sorted(candidates):
             hits = _import_hits(_imports_of(root_path, rel), changed_modules)
             if not hits:
