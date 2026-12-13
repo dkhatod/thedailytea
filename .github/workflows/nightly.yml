@@ -305,6 +305,51 @@ jobs:
           path: .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 90
+      # Selector escape-rate, shadow-only: score the latest recorded
+      # selection (selection_runs in the accumulated lake, recorded by
+      # verify.yml PR runs) against later runs via compute_escapes,
+      # which persists escaped_* back onto that row, and print one
+      # summary line. Thresholds are REPORTED not gated (from the
+      # spike: warn >=1 escape/30 PRs or rate>2% (n>=50 pairs),
+      # hold >5%; gating decision after >=12 evaluated windows,
+      # separate change) -- so this step never blocks the night:
+      # continue-on-error, writes no $GITHUB_ENV, and the snippet
+      # itself catches every exception, warns, and exits 0 (no recorded
+      # selections yet prints the shadow-clock line instead). The
+      # verdict below reads only the recorded coverage rc. Runs after
+      # the accumulated upload (the merged lake it scores is already
+      # packaged) and before the warn-only error budget, which keeps
+      # its place behind it; the nightly log line, recomputed each
+      # night over the accumulated lake, is the shadow signal.
+      - name: Compute selector escapes (shadow)
+        if: always()
+        continue-on-error: true
+        run: |
+          PYTHONPATH=harness/bin uv run python -c "
+          try:
+              from tdt_test_visibility.lake import connect
+              from tdt_test_visibility.selector import compute_escapes
+              conn = connect()
+              try:
+                  row = conn.execute(
+                      'SELECT run_id FROM selection_runs'
+                      ' ORDER BY created_at DESC, run_id DESC LIMIT 1'
+                  ).fetchone()
+                  if row is None:
+                      print('escapes: no recorded selections yet (shadow clock starts with first PR)')
+                  else:
+                      result = compute_escapes(conn, row[0])
+                      conn.execute('CHECKPOINT')
+                      escaped = result['escaped']
+                      excused = result['excused']
+                      rate_pct = result['rate'] * 100
+                      failures_total = result['failures_total']
+                      print(f'escapes: escaped={escaped} excused={excused} rate={rate_pct:.2f}% (failures_total={failures_total})')
+              finally:
+                  conn.close()
+          except Exception as exc:
+              print(f'::warning title=selector escapes::escapes computation failed (shadow only, not gating): {exc}')
+          "
       # Nightly error budget, warn-only phase 1 -- plain report, no
       # strict flag: the verdict table prints in the log (BREACH rows
       # included), the step exits 0, and continue-on-error keeps even a
