@@ -197,6 +197,7 @@ function undoForget() {
 			<a href="?view=paper#arrival">Arrival <small>{arrivalLine(days, time)}</small></a>
 			<a href="?view=paper#look">Look <small>Paper</small></a>
 			<a href="?view=library" aria-current={data.view === 'library' ? 'page' : undefined}>Sources <small>{inPaper.length}</small></a>
+			<a href={`/papers/${data.slug}/atlas`} data-testid="atlas-door">Atlas <small>How it grew</small></a>
 		</nav>
 		<a class="back" href={data.latest ? `${readerBase(data.slug)}/${data.latest}` : `${readerBase(data.slug)}`}>&larr; Open today’s paper</a>
 	</aside>
@@ -251,7 +252,7 @@ function undoForget() {
 							<li class:removing={changes[source.id]?.remove === true}>
 								<div class="source-name">
 									<strong>{source.name}</strong>
-									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}</span>
+									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}{#if source.in_paper} · <a href={`/papers/${data.slug}/atlas?source=${encodeURIComponent(source.id)}`}>See it in the Atlas</a>{/if}</span>
 								</div>
 								<label>
 									<span>Section</span>
