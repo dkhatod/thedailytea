@@ -325,7 +325,7 @@ CREATE TABLE profiles (
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    composer TEXT DEFAULT 'legacy' NOT NULL,
+    composer TEXT DEFAULT 'curated' NOT NULL,  -- migration 0042 (legacy rows flipped; downgrade restores default only)
     PRIMARY KEY (id),
     CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text, 'curated'::text]))),
     UNIQUE (id, user_id),

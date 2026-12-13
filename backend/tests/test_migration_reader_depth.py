@@ -55,8 +55,10 @@ def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UU
     ).scalar_one()
     profile_id = connection.execute(  # type: ignore[attr-defined]
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb)"
+            # composer named (curated exists at this seed revision, 0029+):
+            # reader-depth facts do not depend on the creation default.
+            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+            " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb, 'curated')"
             " RETURNING id"
         ),
         {"u": user_id},

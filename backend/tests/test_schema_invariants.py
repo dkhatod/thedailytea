@@ -53,10 +53,12 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
     is randomised, so a test can seed twice in one transaction.
     """
     suffix = uuid.uuid4().hex
+    # composer named, never inherited: this fixture tests schema invariants,
+    # not the creation default (step 1b flipped the server_default).
     profile_id = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"schema\": 1}', '{\"schema\": 1}') RETURNING id"
+            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+            " VALUES (:u, 'P', '{\"schema\": 1}', '{\"schema\": 1}', 'curated') RETURNING id"
         ),
         {"u": user_id},
     )
@@ -282,16 +284,17 @@ async def test_schedule_requires_a_schema_version(session: AsyncSession) -> None
     await _expect_violation(
         session,
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"days\": [\"mon\"]}', '{\"schema\": 1}')"
+            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+            " VALUES (:u, 'P', '{\"days\": [\"mon\"]}', '{\"schema\": 1}', 'curated')"
         ),
         {"u": user_id},
     )
 
     computed = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"schema\": 2}', '{\"schema\": 1}') RETURNING schedule_schema"
+            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+            " VALUES (:u, 'P', '{\"schema\": 2}', '{\"schema\": 1}', 'curated')"
+            " RETURNING schedule_schema"
         ),
         {"u": user_id},
     )
@@ -612,8 +615,8 @@ async def test_layout_schema_is_derived_from_the_frozen_layout(session: AsyncSes
 
     profile_id = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P2', '{\"schema\": 1}', '{\"schema\": 3}') RETURNING id"
+            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+            " VALUES (:u, 'P2', '{\"schema\": 1}', '{\"schema\": 3}', 'curated') RETURNING id"
         ),
         {"u": user_id},
     )
