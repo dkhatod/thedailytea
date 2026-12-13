@@ -69,9 +69,7 @@ def _commit(root: Path, message: str) -> str:
 
 def _numbered(path: Path, lines: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "".join(f"line_{n} = {n}\n" for n in range(1, lines + 1)), encoding="utf-8"
-    )
+    path.write_text("".join(f"line_{n} = {n}\n" for n in range(1, lines + 1)), encoding="utf-8")
 
 
 def _rewrite_lines(path: Path, lo: int, hi: int) -> None:
@@ -136,8 +134,7 @@ def _seed_result(
         "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
         " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [run_id, nodeid, FILES[nodeid], 1, outcome, None, signature,
-         1, 1, 1, 3, 1, None],
+        [run_id, nodeid, FILES[nodeid], 1, outcome, None, signature, 1, 1, 1, 3, 1, None],
     )
 
 
@@ -296,6 +293,7 @@ def test_safety_valve_selects_all(tmp_path: Path) -> None:
     root, base = _repo(tmp_path)
     conn = _conn()
     _seed_lake(conn, coverage=False)
+
     # Touching every desk in fallback mode selects the whole 5-nodeid
     # universe (100% > 60%), so the safety valve must trip to mode="all".
     def mutate(r: Path) -> None:
@@ -345,8 +343,7 @@ def test_record_and_compute_escapes(tmp_path: Path) -> None:
     assert result["failures"] == 2  # not-selected failure pairs considered
     assert result["rate"] == 0.5
     persisted = conn.execute(
-        "SELECT escaped_nodeids, escaped_signatures FROM selection_runs"
-        " WHERE run_id = ?",
+        "SELECT escaped_nodeids, escaped_signatures FROM selection_runs WHERE run_id = ?",
         [run_id],
     ).fetchone()
     assert persisted == ([API], ["sigNEW"])
@@ -388,7 +385,11 @@ def test_cli_affected_pipeable_json_and_record(
     def run_cli(*extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [str(PY), str(OBSERVE), "affected", "--base", base, *extra],
-            capture_output=True, text=True, env=env, cwd=root, timeout=120,
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=root,
+            timeout=120,
         )
 
     plain = run_cli()
@@ -417,3 +418,75 @@ def test_cli_affected_pipeable_json_and_record(
     finally:
         check.close()
     assert len(rows) == 1 and WALK in rows[0][0]
+
+
+# F: desk agreement — desk_of (source) and _test_file_desk (test) must agree
+# per tree, or fallback selection pairs a desk with no tests (visibility bug).
+VIS_LAKE = "harness/tests/test_visibility_lake.py::test_lake_roundtrip"
+VIS_SEL = "harness/tests/test_visibility_selector.py::test_cold_start_fallback_same_desk"
+
+_DESK_PAIRS = [
+    # (source, test file, expected desk)
+    (
+        "harness/bin/tdt_test_visibility/lake.py",
+        "harness/tests/test_visibility_lake.py",
+        "visibility",
+    ),
+    (
+        "harness/bin/tdt_test_visibility/reports_sql/core.py",
+        "harness/tests/test_visibility_reports.py",
+        "visibility",
+    ),
+    (
+        "harness/bin/tdt_test_visibility/selector.py",
+        "harness/tests/test_visibility_selector.py",
+        "visibility",
+    ),
+    ("harness/bin/scrub.py", "harness/tests/test_scrub.py", "harness"),
+    (
+        "backend/app/composition/walk.py",
+        "backend/tests/test_composition_pipeline.py",
+        "composition",
+    ),
+]
+
+
+def test_desk_agreement_source_and_test() -> None:
+    for source, test_file, expected in _DESK_PAIRS:
+        assert selector.desk_of(source) == expected, source
+        assert selector._test_file_desk(test_file) == expected, test_file
+
+
+def _seed_harness_result(conn: Any, run_id: str, day: int, nodeid: str, file: str) -> None:
+    started = datetime(2026, 1, 1) + timedelta(days=day)
+    _seed_run(conn, run_id, started)
+    conn.execute(
+        "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+        " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [run_id, nodeid, file, 1, "passed", None, None, 1, 1, 1, 3, 1, None],
+    )
+
+
+# F2: cold-start fallback for a harness visibility change selects its tests.
+def test_harness_visibility_change_fallback_selects_visibility_tests(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn, coverage=False)
+    _seed_harness_result(conn, "hist-vis-1", 40, VIS_LAKE, "harness/tests/test_visibility_lake.py")
+    _seed_harness_result(
+        conn, "hist-vis-2", 41, VIS_SEL, "harness/tests/test_visibility_selector.py"
+    )
+
+    def mutate(r: Path) -> None:
+        target = r / "harness/bin/tdt_test_visibility/lake.py"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _numbered(target, 50)
+
+    head = _head(root, mutate)
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "fallback"
+    got = set(sel.nodeids())
+    assert VIS_LAKE in got and VIS_SEL in got
+    assert "fallback:same-desk:visibility" in sel.selected[VIS_LAKE]
+    assert PLUG not in got and API not in got

@@ -75,6 +75,8 @@ def desk_of(path: str) -> str:
         return parts[3]
     if path.startswith("frontend/src/routes/") and len(parts) > 3:
         return parts[3]
+    if path.startswith("harness/bin/tdt_test_visibility/"):
+        return "visibility"
     if path.startswith("harness/"):
         return "harness"
     return parts[0] if parts else ""
@@ -105,6 +107,11 @@ def _test_file_desk(file: str) -> str:
             desk = desk_of(parent + "/x")
             if desk:
                 return desk
+    if file.startswith("harness/tests/"):
+        name = Path(file).name
+        if name.startswith("test_visibility_") or name == "test_visibility.py":
+            return "visibility"
+        return "harness"
     stem = Path(file).name
     for suffix in (".test.", ".spec."):
         stem = stem.split(suffix)[0]
@@ -139,8 +146,12 @@ def _rows(conn: Any, sql: str, params: Any = ()) -> list[tuple[Any, ...]]:
 def _run_git(root: Path, args: list[str]) -> subprocess.CompletedProcess[str] | None:
     try:
         return subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True,
-            timeout=10, check=False,
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
         )
     except Exception:
         return None
@@ -154,12 +165,7 @@ def _changed(
     rev = _run_git(root, ["rev-parse", head]) if head and not head.startswith("-") else None
     if rev is not None and rev.returncode == 0 and rev.stdout.strip():
         resolved = rev.stdout.strip()
-    if (
-        not base
-        or not head
-        or base.startswith("-")
-        or head.startswith("-")
-    ):
+    if not base or not head or base.startswith("-") or head.startswith("-"):
         return [], {}, "invalid ref", resolved
     names = _run_git(root, ["diff", "--name-only", "--no-color", base, head])
     if names is None or names.returncode != 0:
@@ -243,9 +249,7 @@ def _seam_checks_table(root: Path) -> dict[str, Any]:
         return {}
 
 
-def _core_nodeids(
-    root: Path, universe_by_file: dict[str, list[str]]
-) -> dict[str, str]:
+def _core_nodeids(root: Path, universe_by_file: dict[str, list[str]]) -> dict[str, str]:
     core: dict[str, str] = {}
     for prefix, commands in _seam_checks_table(root).items():
         if not isinstance(commands, list):
@@ -260,9 +264,8 @@ def _core_nodeids(
                         core[tok] = f"core:seam_checks:{prefix}"
                     elif tok.endswith(".py") and "test" in Path(tok).name:
                         reason = f"core:seam_checks:{prefix}"
-                        discovered = (
-                            _discover_test_nodeids(root, tok)
-                            or universe_by_file.get(tok, [])
+                        discovered = _discover_test_nodeids(root, tok) or universe_by_file.get(
+                            tok, []
                         )
                         for nid in discovered:
                             core[nid] = reason
@@ -288,9 +291,7 @@ def select_tests(
     """Spike algorithm over the lake; see module docstring for the shape."""
     root_path = Path(root).resolve() if root else Path(__file__).resolve().parents[3]
     head = head_sha or "HEAD"
-    changed_files, changed_ranges, git_error, resolved_head = _changed(
-        root_path, base_ref, head
-    )
+    changed_files, changed_ranges, git_error, resolved_head = _changed(root_path, base_ref, head)
     sel = Selection(
         base=base_ref,
         head=resolved_head,
@@ -357,8 +358,7 @@ def select_tests(
             code_set = set(code_files)
             for nodeid, src, line_ranges in _rows(
                 conn,
-                "SELECT nodeid, source_file, line_ranges FROM test_coverage"
-                " WHERE run_id = ?",
+                "SELECT nodeid, source_file, line_ranges FROM test_coverage WHERE run_id = ?",
                 [coverage_run],
             ):
                 if str(src) not in code_set:
@@ -366,9 +366,7 @@ def select_tests(
                 lines = expand_lines(list(line_ranges or []))
                 covered_lines.setdefault(str(src), set()).update(lines)
                 changed = changed_ranges.get(str(src))
-                if not changed or lines & {
-                    ln for lo, hi in changed for ln in range(lo, hi + 1)
-                }:
+                if not changed or lines & {ln for lo, hi in changed for ln in range(lo, hi + 1)}:
                     direct.append(str(nodeid))
                     direct_srcs.setdefault(str(nodeid), []).append(str(src))
 
@@ -386,10 +384,7 @@ def select_tests(
         for nid in sorted(set(direct)):
             for src in sorted(set(direct_srcs.get(nid, []))):
                 changed = changed_ranges.get(src)
-                suffix = (
-                    ",".join(f"{lo}-{hi}" for lo, hi in changed)
-                    if changed else "file-level"
-                )
+                suffix = ",".join(f"{lo}-{hi}" for lo, hi in changed) if changed else "file-level"
                 sel.add(nid, f"direct:{src}:{suffix}")
         direct_desks: set[str] = set()
         for nid in direct:
@@ -424,7 +419,8 @@ def select_tests(
             )
         elif changed:
             missing = [
-                [lo, hi] for lo, hi in changed
+                [lo, hi]
+                for lo, hi in changed
                 if not (covered_lines.get(src) or set()) & set(range(lo, hi + 1))
             ]
             if missing:
@@ -527,9 +523,7 @@ def compute_escapes(conn: Any, selection_run_id: str) -> dict[str, Any]:
             " WHERE r.started_at <= ?",
             [created],
         ):
-            hist = prior.setdefault(
-                str(nodeid), {"fails": 0, "passes": 0, "signatures": set()}
-            )
+            hist = prior.setdefault(str(nodeid), {"fails": 0, "passes": 0, "signatures": set()})
             if outcome in _FAIL_OUTCOMES:
                 hist["fails"] += 1
                 if signature:
