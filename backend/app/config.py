@@ -156,7 +156,7 @@ class Settings(ConnectedAccountsConfig, BaseSettings):
     performance_dir: str = Field(
         default="",
         validation_alias=AliasChoices("TDT_PERFORMANCE_DIR", "PERFORMANCE_DIR"),
-        description="Private directory for worker performance telemetry; empty disables it.",
+        description="Private directory for API and worker telemetry; empty disables it.",
     )
 
     # Curated-corpus locations for the dev station (app.curated.dev constants

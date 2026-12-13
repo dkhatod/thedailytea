@@ -87,6 +87,15 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS spans (job_id VARCHAR, stage VARCHAR, duration_ms BIGINT,"
     " outcome VARCHAR, source_id VARCHAR, ended_unix_ms BIGINT,"
     " PRIMARY KEY (job_id, stage, ended_unix_ms))",
+    # Product runtime spans: one row per HTTP request, written by the API when
+    # TDT_PERFORMANCE_DIR is set (the worker's job spans share this lake but
+    # have no route or status). `route` is the template, never a raw path, so a
+    # group-by answers "which route" instead of "which request".
+    "CREATE TABLE IF NOT EXISTS product_spans (span_id VARCHAR, method VARCHAR,"
+    " route VARCHAR, status INTEGER, duration_ms DOUBLE, query_count BIGINT,"
+    " rows_returned BIGINT, response_bytes BIGINT, ended_unix_ms BIGINT,"
+    " PRIMARY KEY (span_id, ended_unix_ms))",
+    "CREATE INDEX IF NOT EXISTS product_spans_route_idx ON product_spans (route, ended_unix_ms)",
     "CREATE TABLE IF NOT EXISTS friction_filed (signature VARCHAR PRIMARY KEY,"
     " filed_at TIMESTAMP, note VARCHAR)",
     "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
@@ -146,6 +155,22 @@ _SOURCE_FILES = (
     "native/vitest-observer.json",
 )
 _SPAN_COLUMNS = ("job_id", "stage", "duration_ms", "outcome", "source_id", "ended_unix_ms")
+_PRODUCT_SPAN_COLUMNS = (
+    "span_id",
+    "method",
+    "route",
+    "status",
+    "duration_ms",
+    "query_count",
+    "rows_returned",
+    "response_bytes",
+    "ended_unix_ms",
+)
+#: Span table -> the watermark key that keeps re-ingest incremental by name.
+_SPAN_TABLES: dict[str, tuple[tuple[str, ...], str]] = {
+    "spans": (_SPAN_COLUMNS, "_spans_max_ended_unix_ms"),
+    "product_spans": (_PRODUCT_SPAN_COLUMNS, "_product_spans_max_ended_unix_ms"),
+}
 
 
 def lake_path() -> Path:
@@ -492,15 +517,46 @@ def _performance_dir(performance_dir: Path | None) -> Path:
     return REPO_ROOT / "harness-local" / "performance"
 
 
+def _copy_span_table(
+    conn: Any, table: str, columns: tuple[str, ...], watermark: int
+) -> tuple[int, int]:
+    """Copy one attached span table into the lake; ``(rows copied, max seen ms)``.
+
+    A source file that lacks the table (an older recorder, a lake file copied
+    by hand) is not an error: it yields nothing. Columns are projected by name
+    so an additive source column never shifts a value into the wrong one, and
+    the primary key makes the watermark boundary re-read a no-op.
+    """
+    try:
+        cursor = conn.execute(f"SELECT * FROM sync_src.{table} LIMIT 0")  # noqa: S608
+        found = {description[0] for description in cursor.description or []}
+    except Exception:
+        return 0, 0
+    if not set(columns) <= found:
+        return 0, 0
+    projected = ", ".join(columns)
+    before = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608
+    target = f"INSERT INTO {table} ({projected}) SELECT {projected} FROM sync_src.{table}"  # noqa: S608
+    if watermark > 0:
+        conn.execute(target + " WHERE ended_unix_ms >= ? ON CONFLICT DO NOTHING", [watermark])
+    else:
+        conn.execute(target + " ON CONFLICT DO NOTHING")
+    copied = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] - before  # noqa: S608
+    file_max = conn.execute(
+        f"SELECT COALESCE(MAX(ended_unix_ms), 0) FROM sync_src.{table}"  # noqa: S608
+    ).fetchone()[0]
+    return copied, int(file_max or 0)
+
+
 def sync_spans(conn: Any, performance_dir: Path | None = None) -> int:
     """Copy telemetry spans into the lake set-wise; returns rows newly copied.
 
     Each ``*.duckdb`` segment is ATTACHed read-only and copied with one
-    ``INSERT ... SELECT ... ON CONFLICT DO NOTHING`` against the spans
-    primary key, filtered by the ingest-index watermark (spans at/after the
-    highest ``ended_unix_ms`` already seen; the boundary re-read dedupes via
-    the PK, so same-millisecond late rows still land). A locked or foreign
-    file is skipped silently.
+    ``INSERT ... SELECT ... ON CONFLICT DO NOTHING`` per span table (job
+    stages and product requests) against that table's primary key, filtered by
+    the ingest-index watermark (spans at/after the highest ``ended_unix_ms``
+    already seen; the boundary re-read dedupes via the PK, so same-millisecond
+    late rows still land). A locked or foreign file is skipped silently.
     """
     directory = _performance_dir(performance_dir)
     if not directory.is_dir():
@@ -508,9 +564,12 @@ def sync_spans(conn: Any, performance_dir: Path | None = None) -> int:
     lake = lake_path().resolve()
     copied = 0
     index = _load_ingest_index()
-    watermark = index.get("_spans_max_ended_unix_ms")
-    watermark = watermark if isinstance(watermark, int) else 0
-    max_seen = watermark
+    watermarks: dict[str, int] = {}
+    max_seen: dict[str, int] = {}
+    for table, (_columns, key) in _SPAN_TABLES.items():
+        seen = index.get(key)
+        watermarks[table] = seen if isinstance(seen, int) else 0
+        max_seen[table] = watermarks[table]
     for path in sorted(directory.glob("*.duckdb")):
         if path.is_symlink() or path.resolve() == lake:
             continue
@@ -518,37 +577,22 @@ def sync_spans(conn: Any, performance_dir: Path | None = None) -> int:
         try:
             conn.execute("ATTACH ? AS sync_src (READ_ONLY)", [str(path)])
             attached = True
-            cursor = conn.execute("SELECT * FROM sync_src.spans LIMIT 0")
-            columns = {found[0] for found in cursor.description or []}
-            if not set(_SPAN_COLUMNS) <= columns:
-                continue
-            before = conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0]
-            if watermark > 0:
-                conn.execute(
-                    "INSERT INTO spans SELECT job_id, stage, duration_ms, outcome, "
-                    "source_id, ended_unix_ms FROM sync_src.spans "
-                    "WHERE ended_unix_ms >= ? ON CONFLICT DO NOTHING",
-                    [watermark],
-                )
-            else:
-                conn.execute(
-                    "INSERT INTO spans SELECT job_id, stage, duration_ms, outcome, "
-                    "source_id, ended_unix_ms FROM sync_src.spans ON CONFLICT DO NOTHING"
-                )
-            copied += conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0] - before
-            file_max = conn.execute(
-                "SELECT COALESCE(MAX(ended_unix_ms), 0) FROM sync_src.spans"
-            ).fetchone()[0]
-            if file_max:
-                max_seen = max(max_seen, int(file_max))
+            for table, (columns, _key) in _SPAN_TABLES.items():
+                rows, file_max = _copy_span_table(conn, table, columns, watermarks[table])
+                copied += rows
+                max_seen[table] = max(max_seen[table], file_max)
         except Exception:
             continue
         finally:
             if attached:
                 with suppress(Exception):
                     conn.execute("DETACH sync_src")
-    if max_seen > watermark:
-        index["_spans_max_ended_unix_ms"] = max_seen
+    changed = False
+    for table, (_columns, key) in _SPAN_TABLES.items():
+        if max_seen[table] > watermarks[table]:
+            index[key] = max_seen[table]
+            changed = True
+    if changed:
         _save_ingest_index(index)
     return copied
 
@@ -559,8 +603,9 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
     Runs beyond the newest ``keep_runs`` by ``started_at``, or older than
     ``max_age_days``, are removed together with their test_results/env/git
     rows (signatures are refreshed, disappearing when orphaned). Spans older
-    than ``max_age_days`` go too. Pruning never leaves zero runs when any
-    exist: the newest run is always kept.
+    than ``max_age_days`` go too, job spans and product request spans alike.
+    Pruning never leaves zero runs when any exist: the newest run is always
+    kept.
     """
     found = conn.execute("SELECT run_id, started_at FROM runs").fetchall()
     ordered = sorted(found, key=lambda item: (item[1] is not None, item[1], item[0]), reverse=True)
@@ -590,6 +635,7 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
             for delete in _RUN_DELETE_IN_SQL.values():
                 conn.execute(delete, [sorted(candidates)])
         conn.execute("DELETE FROM spans WHERE ended_unix_ms < ?", [cutoff_ms])
+        conn.execute("DELETE FROM product_spans WHERE ended_unix_ms < ?", [cutoff_ms])
         _refresh_signatures(conn, affected_signatures)
         conn.execute("COMMIT")
     except Exception:

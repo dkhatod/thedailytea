@@ -36,6 +36,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
+| Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
 | Flaky / order-dependent | `$OBS report flakes`, `$OBS report order-dependent`, `$OBS quarantine` |
 | Budget state | `$OBS report error-budget` |
 | Debt by desk | `$OBS report desk-debt` |
@@ -101,6 +102,40 @@ $OBS report desk-debt --runs-window 20                                          
 - Budgets are SQL constants — no budget knob exists; changing one is a reviewed `reports_sql` change.
 - **Status: warn-only, not gating** (current wiring and threshold values live in `nightly.yml`/`verify.yml` and the report's own `budget_pct` output — this page deliberately doesn't copy them). `duration_drift` (pooled, noisy) is do-not-gate until matched-nodeid p95 exists; flake/failure may gate after enough evaluated windows with no unexplained breaches, separate change. A BREACH is a loud log line today.
 - `desk-debt`: failing results, flaky nodeids, p95 ms, skips by desk (heuristic: `test_curated_<topic>_*.py`→`curated/<topic>`, other `test_<desk>_*.py`→`<desk>`, else basename).
+
+## 3b. The product's own runtime (not only the suite)
+
+Set `TDT_PERFORMANCE_DIR` on the API (a private `0700` directory, or one it
+may create) and every request appends one `product_spans` row: route
+*template*, status, `duration_ms`, `query_count`, `rows_returned`,
+`response_bytes`. `$OBS ingest` copies it into the lake beside the worker's job
+spans. Unset is the default and costs nothing — no middleware, no SQL listener,
+no file.
+
+```sh
+TDT_PERFORMANCE_DIR=~/.dailytea/performance make dev-api   # same var the worker already reads
+$OBS ingest                                       # spans=<n> now counts request spans too
+$OBS report product-latency                       # per route: p50/p95/p99, queries, p95 vs prior window
+$OBS report n-plus-one                            # routes over 10 queries/request, with queries_per_row
+$OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 FROM product_spans GROUP BY route ORDER BY p95 DESC"
+```
+
+- A window is *requests per route* (`--runs-window`, default 20) — the product
+  has no test runs. Widen it (`--runs-window 500`) before trusting p99, and keep
+  in mind that each window is each route against itself, so a rare slow route
+  cannot hide a 3x regression on a fast one.
+- Empty means **not measured** (the API never ran with the setting, or nothing
+  was ingested), never "fast".
+- Ids never reach the lake: `route` is the template the code owns, so a group-by
+  answers "which route" rather than "which request"; unmatched requests share
+  `/{unmatched}`.
+- `duration_ms` runs to the last body chunk, so a streamed response is measured
+  rather than timed to its first byte.
+- Cost with it on (loopback `uvicorn`, one machine, measured 2026-12-13): the
+  middleware and SQL counter are indistinguishable from zero (below the ±60 µs
+  run-to-run spread); the DuckDB writer costs roughly **80 µs of CPU per span**
+  in-process (≈16 % of one core at 2 000 req/s, ≈0.2 % at 20 req/s), and nothing
+  was dropped at 1 100 req/s.
 
 ## 4. Affected-test selection (shadow)
 
@@ -218,6 +253,7 @@ Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK coll
 | Run dirs | `$TDT_VISIBILITY_HOME/<run-id>/` — `events.jsonl`, `manifest.json`, `summary.json/.md`, `native/`, `logs/` |
 | Default home | `.cache/tdt-visibility/runs/` (repo root; `make test-visible` sets it explicitly) |
 | Lake (+ index) | sibling of runs root: `visibility.duckdb` (+ `visibility.duckdb.ingest-index.json`) |
+| Product request spans | the API's `TDT_PERFORMANCE_DIR` (`*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
 | Pointers | `<runs>/CURRENT`, `<runs>/last/<stage>.json` |
 
 `TDT_VISIBILITY_HOME` *is* the runs root; the lake is always its sibling (every home gets its own lake — a mistyped value ⇒ empty sibling lake ⇒ "no lake data yet"). Retention: run dirs and the lake both prune on auto-ingest (bounds in `common.py`/`lake.py` prune defaults — this page doesn't copy the numbers; newest run always kept, signatures refreshed). Schema is only ever ensured on writable connects (ingest), never on read: a stale local lake is reset (`rm .cache/tdt-visibility/visibility.duckdb*`) then re-ingested, while CI lakes upgrade via `ensure_schema` on ingest. Observer-owned env (`TDT_VISIBILITY_HOME`, `TDT_OBSERVER`, `TDT_RUN_DIR`, `TDT_RUN_ID`, `TDT_BINDING_ID`, `TDT_STAGE`, `TDT_ATTEMPT`) is stripped from the child; other `TDT_*` pass through. No daemon/server exists to start.
@@ -241,6 +277,11 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 - Escape scoring (§4/§10) has no CLI subcommand — nightly snippet only; inspect `selection_runs.escaped_*` afterwards.
 - Constants, not knobs: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
+- Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is
+  empty in CI lakes by construction: the product reports are a local/operator
+  tool until something schedules product traffic (a compose smoke run would do).
+  A long `TDT_PERFORMANCE_DIR` also fails silently — the recorder binds a Unix
+  socket there and macOS caps that path near 100 characters.
 
 ## Owners
 

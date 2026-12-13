@@ -16,7 +16,7 @@ TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
-	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+	TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
