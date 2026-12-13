@@ -133,7 +133,9 @@ def _seed_result(
     signature: str | None = None,
 ) -> None:
     conn.execute(
-        "INSERT INTO test_results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+        " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt, skip_reason)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [run_id, nodeid, FILES[nodeid], 1, outcome, None, signature,
          1, 1, 1, 3, 1, None],
     )
