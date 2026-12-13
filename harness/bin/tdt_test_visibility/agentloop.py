@@ -288,7 +288,9 @@ def pr_comment_body(conn=None) -> str:
         )
         ctx = _DiffContext(conn=c, latest=latest, previous=previous, history=_history(c))
         for build in SECTION_BUILDERS:
-            lines += ["", build(ctx)]
+            section = build(ctx)
+            if section:
+                lines += ["", section]
         lines += ["", END_MARKER, ""]
         return "\n".join(lines)
 
@@ -503,6 +505,9 @@ def quarantine_candidates(conn=None) -> str:
 
 
 def run_health(conn=None) -> str:
+    """Flagged runs only: unknown/untrustworthy verdicts, missing finishes,
+    exit mismatches. Zero rows means every recorded run is trustworthy —
+    the positive path is proven by absence here, not by a green row."""
     with _connection(conn) as c:
         report = _reports_run("run-health", c)
         if report:
@@ -560,6 +565,8 @@ ROUTES: dict[str, RouteSpec] = {
     "pr-comment": RouteSpec("Upsert marked visibility PR comment", _pr_comment_route, "write"),
     "friction": RouteSpec("File friction for frequent signatures", _friction_route, "write"),
     "quarantine": RouteSpec("Rank flip-flopping tests", _quarantine_route, "read"),
-    "run-health": RouteSpec("Last verdict per stage from the lake", _run_health_route, "read"),
+    "run-health": RouteSpec(
+        "Flagged runs needing attention (0 rows = all trustworthy)", _run_health_route, "read"
+    ),
     "digest": RouteSpec("Failure clusters by signature, fix-first", _digest_route, "read"),
 }

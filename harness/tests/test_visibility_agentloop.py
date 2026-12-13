@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import duckdb
 import pytest
@@ -224,6 +225,7 @@ def test_section_builders_are_composable():
         agentloop_sections._section_signatures,
         agentloop_sections._section_regressions,
         agentloop_sections._section_env_delta,
+        agentloop_sections._section_seams,
     ] == agentloop.SECTION_BUILDERS
 
 
@@ -291,3 +293,113 @@ def test_digest_names_truncated_clusters(conn):
     shown = [ln for ln in body.splitlines() if ln.startswith("- `sig-")]
     assert len(shown) == 50
     assert "more signature" in body
+
+
+def _seam_ctx(conn):
+    latest = ("r2", None, None, "ci-backend", 0, "red", 8, 2, 0, 0, "ci")
+    previous = ("r1", None, None, "ci-backend", 0, "red", 9, 1, 0, 0, "ci")
+    return agentloop_sections._DiffContext(conn=conn, latest=latest, previous=previous, history=[])
+
+
+def test_section_seams_renders_touch_and_candidates(conn, monkeypatch):
+    import seams
+
+    seen: dict = {}
+
+    def fake_touched(paths, root=None):
+        seen["paths"] = list(paths)
+        seen["root"] = root
+        return [
+            SimpleNamespace(
+                path="backend/app/services/x.py",
+                domain="services",
+                tier="spec",
+                tiers=("gated", "spec"),
+                seam_warn=True,
+                checks=[
+                    "uv run pytest backend/tests/test_x.py -q",
+                    "uv run ruff check backend/app/services/x.py",
+                ],
+            ),
+            SimpleNamespace(
+                path="notes/plain.txt",
+                domain=None,
+                tier=None,
+                tiers=(),
+                seam_warn=False,
+                checks=[],
+            ),
+        ]
+
+    monkeypatch.setattr(seams, "touched_seams", fake_touched)
+    monkeypatch.setattr(
+        agentloop_sections,
+        "_changed_files",
+        lambda ctx: ["backend/app/services/x.py", "notes/plain.txt"],
+    )
+    monkeypatch.setattr(
+        agentloop_sections,
+        "_candidate_tests",
+        lambda paths: {"backend/app/services/x.py": ["backend/tests/test_x.py"]},
+    )
+    out = agentloop_sections._section_seams(_seam_ctx(conn))
+    assert "### Touched seams" in out
+    assert "backend/app/services/x.py" in out
+    assert "services" in out and "gated/spec" in out
+    assert "uv run pytest backend/tests/test_x.py -q" in out
+    assert "+1 more" in out  # second configured check counted, not dumped
+    assert "backend/tests/test_x.py" in out  # candidate consuming test
+    assert "notes/plain.txt" not in out  # no seam_warn and no tiers: filtered
+    assert seen["root"] is not None and Path(seen["root"]) == ROOT
+
+
+def test_section_seams_empty_diff_returns_empty(conn, monkeypatch):
+    def explode(paths, root=None):  # pragma: no cover - must not be reached
+        raise AssertionError("touched_seams called on empty diff")
+
+    monkeypatch.setattr(agentloop_sections, "_changed_files", lambda ctx: [])
+    monkeypatch.setattr(agentloop_sections, "_touched_seams", explode, raising=False)
+    assert agentloop_sections._section_seams(_seam_ctx(conn)) == ""
+
+
+def test_changed_files_git_diff_argv_and_failsoft(conn, monkeypatch):
+    conn.execute("INSERT INTO git_snapshots VALUES ('r1', 'aaa111', 'br', false, 's', NULL)")
+    conn.execute("INSERT INTO git_snapshots VALUES ('r2', 'bbb222', 'br', false, 's', NULL)")
+    calls: list[tuple] = []
+    proc = SimpleNamespace(
+        returncode=0, stdout="backend/app/x.py\n\nbackend/tests/test_x.py\n", stderr=""
+    )
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return proc
+
+    monkeypatch.setattr(agentloop_sections.subprocess, "run", fake_run)
+    ctx = _seam_ctx(conn)
+    assert agentloop_sections._changed_files(ctx) == [
+        "backend/app/x.py",
+        "backend/tests/test_x.py",
+    ]
+    args, kwargs = calls[0]
+    assert args == ["git", "diff", "--name-only", "aaa111", "bbb222"]
+    assert kwargs["cwd"] == ROOT
+    assert kwargs["timeout"] == 10
+    proc.returncode = 128  # unresolvable sha / git failure: fail-soft
+    assert agentloop_sections._changed_files(ctx) == []
+    # Missing snapshot rows: no git call at all.
+    calls.clear()
+    ghost = agentloop_sections._DiffContext(conn=conn, latest=("rX",), previous=("rY",), history=[])
+    assert agentloop_sections._changed_files(ghost) == []
+    assert calls == []
+
+
+def test_section_seams_registered_last():
+    assert agentloop.SECTION_BUILDERS[-1] is agentloop_sections._section_seams
+
+
+def test_pr_comment_body_omits_empty_seams_section(conn):
+    # Fixture has no git_snapshots rows, so the seams builder returns ""
+    # and pr_comment_body must skip it without leaving blank-line runs.
+    body = agentloop.pr_comment_body(conn=conn)
+    assert "Touched seams" not in body
+    assert "\n\n\n" not in body

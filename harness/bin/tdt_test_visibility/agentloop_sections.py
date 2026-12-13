@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
+import time
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -56,7 +59,7 @@ def _connection(conn):
                 opened.close()
 
 
-def _fetch(conn, sql: str, params: tuple = ()) -> list[tuple]:
+def _fetch(conn, sql: str, params: tuple | dict[str, Any] = ()) -> list[tuple]:
     try:
         if isinstance(params, dict):
             cur = conn.execute(sql, params)
@@ -187,9 +190,7 @@ def _section_regressions(ctx: _DiffContext) -> str:
     shown = [(d, n) for d, n in deltas if d > 0][:5]
     if shown:
         for d, n in shown:
-            lines.append(
-                f"- `{n}` — +{int(d)}ms (latest {int(cur_t[n])}ms vs {int(prev_t[n])}ms)"
-            )
+            lines.append(f"- `{n}` — +{int(d)}ms (latest {int(cur_t[n])}ms vs {int(prev_t[n])}ms)")
     else:
         lines.append("- none recorded")
     return "\n".join(lines)
@@ -219,6 +220,178 @@ def _section_env_delta(ctx: _DiffContext) -> str:
     return "\n".join(lines)
 
 
+_SEAM_SCAN_BUDGET_S = 2.0
+_SEAM_SCAN_MAX_BYTES = 200_000
+_SEAM_CANDIDATES_PER_SEAM = 3
+
+
+def _sha_for_run(conn, run_id: Any) -> str | None:
+    rows = _fetch(conn, "SELECT sha FROM git_snapshots WHERE run_id = ?", (run_id,))
+    if not rows:
+        return None
+    sha = str(rows[0][0] or "").strip()
+    return sha if sha and not sha.startswith("-") else None
+
+
+def _changed_files(ctx: _DiffContext) -> list[str]:
+    """Paths changed between the previous and latest run snapshots.
+
+    Fail-soft by contract: no previous run, a missing/unresolvable snapshot
+    sha, a git failure, or a timeout all mean "no receipt", never a broken
+    PR comment. The diff is read-only and the argv is fixed (shas are data
+    from the lake, rejected early if they look like options).
+    """
+    if not ctx.previous:
+        return []
+    try:
+        latest_sha = _sha_for_run(ctx.conn, ctx.latest[0])
+        previous_sha = _sha_for_run(ctx.conn, ctx.previous[0])
+        if not latest_sha or not previous_sha:
+            return []
+        # Fixed git argv, no shell; shas were validated by _sha_for_run.
+        proc = subprocess.run(
+            ["git", "diff", "--name-only", previous_sha, latest_sha],
+            cwd=_root(),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except Exception:
+        return []
+    if proc.returncode != 0:
+        return []
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def _touched_seams(paths: list[str]):
+    """Typed seam classification for `paths` against this checkout's config.
+
+    `seams` lives beside this package in harness/bin (not inside it), so its
+    directory joins sys.path the way scripts/seam_impact.py arranges it.
+    Passing root= loads that checkout's harness.toml for the call and
+    restores the caller's env afterwards (seams.touched_seams owns that).
+    """
+    bin_dir = _root() / "harness" / "bin"
+    if str(bin_dir) not in sys.path:
+        sys.path.insert(0, str(bin_dir))
+    import seams
+
+    return seams.touched_seams(paths, root=_root())
+
+
+def _dotted_module(rel: str) -> str | None:
+    """Dotted module for a Python path (`__init__` -> its package)."""
+    if not rel.endswith(".py"):
+        return None
+    stem = rel[len("backend/") :] if rel.startswith("backend/") else rel
+    dotted = stem[: -len(".py")].replace("/", ".")
+    if dotted.endswith(".__init__"):
+        dotted = dotted[: -len(".__init__")]
+    return dotted or None
+
+
+def _candidate_tests(paths: list[str]) -> tuple[dict[str, list[str]], bool]:
+    """Seam path -> backend test files naming its dotted module.
+
+    A deliberately light version of scripts/seam_impact.py's matching: no
+    AST, no frontend scan -- just a whole-text substring search for the
+    dotted module in backend/tests/*.py, capped per seam. Oversized files
+    are skipped unread (stat first), and the whole scan stops at a 2s
+    budget, reporting degraded=True so the caller can say the candidate
+    list is incomplete instead of silently short. Candidates are grep
+    references, not test runs and not verdicts.
+    """
+    needles = {rel: dotted for rel in paths if (dotted := _dotted_module(rel))}
+    if not needles:
+        return {}, False
+    found: dict[str, list[str]] = {rel: [] for rel in needles}
+    root = _root()
+    try:
+        files = sorted((root / "backend" / "tests").glob("*.py"))
+    except OSError:
+        return {}, True
+    deadline = time.monotonic() + _SEAM_SCAN_BUDGET_S
+    degraded = False
+    for test_path in files:
+        if all(len(v) >= _SEAM_CANDIDATES_PER_SEAM for v in found.values()):
+            break
+        if time.monotonic() >= deadline:
+            degraded = True
+            break
+        try:
+            if test_path.stat().st_size > _SEAM_SCAN_MAX_BYTES:
+                continue
+            text = test_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        rel_test = test_path.relative_to(root).as_posix()
+        for rel, dotted in needles.items():
+            if len(found[rel]) < _SEAM_CANDIDATES_PER_SEAM and dotted in text:
+                found[rel].append(rel_test)
+    return {rel: hits for rel, hits in found.items() if hits}, degraded
+
+
+def _section_seams(ctx: _DiffContext) -> str:
+    """Seams touched between the two run snapshots, with candidate tests.
+
+    Advisory receipt only: which changed files land on a seam (warn path or
+    doc tier), what domain/tier/checks the seam config assigns them, and
+    which backend tests grep-reference the module. Empty when nothing
+    seam-shaped changed (or the receipt cannot be built) so the section
+    disappears from the PR comment instead of crashing it.
+    """
+    try:
+        changed = _changed_files(ctx)
+        if not changed:
+            return ""
+        touches = [
+            touch
+            for touch in _touched_seams(changed)
+            if getattr(touch, "seam_warn", False)
+            or getattr(touch, "tiers", ())
+            or getattr(touch, "tier", None)
+        ]
+        seams_with_path = [(str(getattr(touch, "path", "") or ""), touch) for touch in touches]
+        seams_with_path = [(path, touch) for path, touch in seams_with_path if path]
+        if not seams_with_path:
+            return ""
+        raw = _candidate_tests([path for path, _touch in seams_with_path])
+        if isinstance(raw, tuple):
+            candidates = raw[0] if raw else {}
+            degraded = bool(raw[1]) if len(raw) > 1 else False
+        else:  # a plain mapping is the whole answer (stub-friendly)
+            candidates, degraded = raw or {}, False
+        if not isinstance(candidates, dict):
+            candidates, degraded = {}, True
+        lines = ["### Touched seams", ""]
+        for path, touch in seams_with_path:
+            tiers = tuple(getattr(touch, "tiers", ()) or ())
+            if not tiers and getattr(touch, "tier", None):
+                tiers = (str(touch.tier),)
+            tier_text = "/".join(str(t) for t in tiers) or "none"
+            domain = getattr(touch, "domain", None) or "unmapped"
+            checks = [str(c) for c in (getattr(touch, "checks", None) or [])]
+            checks_text = "none"
+            if checks:
+                checks_text = _one_line(checks[0], 140)
+                if len(checks) > 1:
+                    checks_text += f" (+{len(checks) - 1} more)"
+            lines.append(f"- `{path}` — {domain}, {tier_text}, checks: {checks_text}")
+            hits = candidates.get(path) or []
+            if hits:
+                rendered = ", ".join(f"`{hit}`" for hit in hits)
+                lines.append(f"  - candidate tests: {rendered}")
+        if degraded:
+            lines.append(
+                "- candidate test scan incomplete (time budget) "
+                "— grep references only, not test runs"
+            )
+        return "\n".join(lines)
+    except Exception:
+        return ""
+
+
 # Phase-4 routes (budgets, selective-CI advice) append one builder here;
 # pr_comment_body below never needs restructuring to gain a section.
 
@@ -228,4 +401,5 @@ SECTION_BUILDERS: list[Callable[[_DiffContext], str]] = [
     _section_signatures,
     _section_regressions,
     _section_env_delta,
+    _section_seams,
 ]

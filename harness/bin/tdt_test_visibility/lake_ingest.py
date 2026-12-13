@@ -15,7 +15,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .common import canonical
 from .summary import build_summary, load_events, safe_location
@@ -332,11 +332,11 @@ def _result_row(run_id: str, row: dict[str, Any]) -> tuple[Any, ...]:
 
 def _runs_counts(chosen: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, int | None]:
     counts = chosen.get("counts") if isinstance(chosen.get("counts"), dict) else {}
-    values = {
+    values: dict[str, int | None] = {
         key: _int_or_none(counts.get(key)) for key in ("passed", "failed", "skipped", "xfail")
     }
     if sum(value or 0 for value in values.values()) == 0 and rows:
-        folded = {"passed": 0, "failed": 0, "skipped": 0, "xfail": 0}
+        folded: dict[str, int] = {"passed": 0, "failed": 0, "skipped": 0, "xfail": 0}
         for row in rows:
             if row["outcome"] == "passed":
                 folded["passed"] += 1
@@ -344,7 +344,7 @@ def _runs_counts(chosen: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str
                 folded["failed"] += 1
             elif row["outcome"] == "skipped":
                 folded["xfail" if row["reason_code"] == "xfail" else "skipped"] += 1
-        values = folded
+        values = cast(dict[str, int | None], folded)
     return values
 
 

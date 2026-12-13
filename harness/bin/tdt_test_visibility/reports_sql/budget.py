@@ -114,7 +114,9 @@ REPORTS_BUDGET: dict[str, ReportSpec] = {
         "nodeids, p95 total_ms, skips. Desk heuristic: test_curated_<topic>_*.py "
         "is curated/<topic>; other test_<desk>_*.py "
         "(any directory) is <desk>; every other file's desk is its basename. "
-        "Clean desks are shown too, last, so zero debt stays visible.",
+        "Clean desks are shown too, last, so zero debt stays visible. "
+        "Window counts only complete runs (>=1 decided, >=80% decided), "
+        "like error-budget; a desk failing only in truncated runs is absent here.",
         """
         WITH complete_runs AS (
             SELECT r.run_id, r.started_at FROM runs r
