@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
+from app.repositories.sources import SourceRepository
 from app.main import create_app
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
@@ -585,6 +586,57 @@ async def test_existing_feed_is_a_new_follow_only_once_per_paper(
     assert repeated.json()["already_following"] is True
     assert repeated.json()["alias"] == added.json()["alias"]
     assert await _link(session, user_id, first, source_id) == original_link
+    check.assert_awaited_once()
+
+
+async def test_adding_existing_feed_to_second_paper_preserves_shared_health(
+    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Brief A + ADR-0150 remaining effect: reusing an active source for a
+    second paper must not reset its shared fetch health or failure count,
+    and must not run another verification check."""
+    user_id = await _reader(client, session)
+    first = await _paper(session, user_id)
+    second = await _paper(session, user_id)
+    await session.commit()
+
+    async def follow(paper: uuid.UUID) -> httpx.Response:
+        return await client.post(
+            "/v1/sources/feed",
+            json={
+                "url": "https://example.org/shared-health.xml",
+                "verify": True,
+                "profile_id": str(paper),
+            },
+        )
+
+    check = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.api.v1.sources.verify_new_source", check)
+    original = await follow(first)
+    assert original.status_code == 201, original.text
+    source_id = uuid.UUID(original.json()["source_id"])
+
+    repo = SourceRepository(session, user_id=user_id)
+    await repo.record_outcome(source_id, ok=False)
+    await repo.record_outcome(source_id, ok=False)
+    await session.commit()
+    before = await SourceRepository(session, user_id=user_id).get(source_id)
+    assert (before.health, before.consecutive_failures) == ("degraded", 2)
+
+    added = await follow(second)
+    assert added.status_code == 201, added.text
+    assert added.json()["already_following"] is False
+    assert added.json()["checked"] is False
+    await session.commit()
+    after = await SourceRepository(session, user_id=user_id).get(source_id)
+    assert (after.health, after.consecutive_failures) == ("degraded", 2)
+    check.assert_awaited_once()
+
+    repeated = await follow(second)
+    assert repeated.json()["already_following"] is True
+    await session.commit()
+    retried = await SourceRepository(session, user_id=user_id).get(source_id)
+    assert (retried.health, retried.consecutive_failures) == ("degraded", 2)
     check.assert_awaited_once()
 
 

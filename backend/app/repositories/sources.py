@@ -88,7 +88,22 @@ class SourceRepository(BaseRepository):
         The unique index on `(user_id, plugin_id, config_hash)` is total, so a
         refollow un-archives the existing row instead of adding a duplicate
         (docs/data-model.md §4). Returns `(id, created)`.
+
+        Only a genuine restoration (the row was archived) resets shared fetch
+        health. Reusing an *active* source — following it in a second paper —
+        leaves `source_state` untouched: that health belongs to every paper
+        already following it (ADR-0150, brief A).
         """
+        prior = await self._session.execute(
+            text(
+                "SELECT archived_at IS NOT NULL AS archived FROM sources"
+                " WHERE user_id = :user_id AND plugin_id = :plugin_id"
+                " AND config_hash = :hash"
+            ),
+            {"user_id": self.user_id, "plugin_id": plugin_id, "hash": config_hash},
+        )
+        prior_row = prior.mappings().first()
+        was_archived = bool(prior_row["archived"]) if prior_row is not None else False
         row = await self._session.execute(
             text(
                 "INSERT INTO sources (user_id, plugin_id, name, config, config_hash, tags)"
@@ -112,9 +127,10 @@ class SourceRepository(BaseRepository):
             text("INSERT INTO source_state (source_id) VALUES (:id) ON CONFLICT DO NOTHING"),
             {"id": record["id"]},
         )
-        if not created:
-            # A refollow starts fresh: the archived source's old failure count
-            # and health are stale.
+        if was_archived:
+            # A restoration starts fresh: the archived source's old failure
+            # count and health are stale. An active reuse reaches here with
+            # was_archived=False and keeps its shared health.
             await self._session.execute(
                 text(
                     "UPDATE source_state SET consecutive_failures = 0, health = 'unknown'"
