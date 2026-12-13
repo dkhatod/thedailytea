@@ -20,9 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings
+from tests.fixtures_app import app_client
 
 NOW = datetime.now(UTC)
 COOKIE = "tdt_session"
@@ -47,21 +46,10 @@ LAYOUT = {
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
+    # sweeps: the `t…` readers the preview modules mint through `make_user`.
     await session.execute(
         text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
     )

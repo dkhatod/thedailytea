@@ -19,11 +19,14 @@ from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.services.plugins import record_loaded_plugins
 from tests.fixtures_app import app_client
-from tests.support import make_user
+from tests.support import make_user, sweep_users
 
 pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
+
+#: The readers `_auth` committed, swept once the test ends.
+_CREATED: list[uuid.UUID] = []
 
 
 @pytest.fixture()
@@ -36,14 +39,16 @@ async def client(
     async with app_client(database) as c:
         yield c
     await session.execute(text("DELETE FROM plugins"))
-    await session.execute(
-        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
-    )
+    # `_auth` commits, so the session rollback cannot clear these rows.
+    await session.rollback()
+    await sweep_users(session, _CREATED)
+    _CREATED.clear()
     await session.commit()
 
 
 async def _auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
     raw, digest = new_session_token()
+    _CREATED.append(user_id)
     await session.execute(
         text(
             "INSERT INTO sessions (user_id, token_hash, expires_at)"

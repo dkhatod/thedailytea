@@ -27,10 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.core.retention import RETENTION_REGISTRY
 from app.db import Database
-from app.main import create_app
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
 
@@ -58,21 +58,10 @@ _SWEEP = (
 
 
 @pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    # Local, not `api`: sweeps the ids its committed requests created.
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     # Sources have no cascade from users, so every table goes before the user.
     await session.rollback()
     if _CREATED:
@@ -454,13 +443,9 @@ async def test_an_act_on_a_twice_printed_item_is_one_row_not_a_500(
     )
     await session.commit()
 
-    seen = await client.put(
-        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"seen": True}
-    )
+    seen = await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"seen": True})
     assert seen.status_code == 204, seen.text
-    opened = await client.put(
-        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"opened": True}
-    )
+    opened = await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"opened": True})
     assert opened.status_code == 204, opened.text
     row = await _row(session, user_id, edition_id, items[0])
     assert row is not None and row["seen_at"] is not None and row["read_at"] is not None

@@ -4,6 +4,11 @@
 back, and `cleanup` takes the user ids a test wants swept afterwards. Split out
 of `conftest.py` by subject: `conftest.py` imports these names so pytest still
 discovers them without any test changing.
+
+`sweep_user_rows` and `_no_committed_row_leaks` are a module's opt-in, so they
+are imported by name rather than exported: the tracker needs a `session`, and
+an autouse fixture for the whole suite would open a database connection for the
+hundreds of tests that have none.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
@@ -48,3 +54,36 @@ async def cleanup(session: AsyncSession) -> AsyncIterator[list[uuid.UUID]]:
     yield ids
     await sweep_users(session, ids)
     await session.commit()
+
+
+async def sweep_user_rows(session: AsyncSession, ids: list[uuid.UUID]) -> None:
+    """Delete durable rows first, then the shared FK-ordered sweep."""
+    if not ids:
+        return
+    for table in ("edition_cuts", "edition_items"):
+        await session.execute(text(f"DELETE FROM {table} WHERE user_id = ANY(:ids)"), {"ids": ids})  # noqa: S608
+    for statement in (
+        "DELETE FROM editions WHERE user_id = ANY(:ids)",
+        "DELETE FROM jobs WHERE user_id = ANY(:ids)",
+    ):
+        await session.execute(text(statement), {"ids": ids})
+    await sweep_users(session, ids)
+    await session.commit()
+
+
+@pytest.fixture(autouse=True)
+async def _no_committed_row_leaks(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> AsyncIterator[None]:
+    """Track `make_user` in the case's own module; sweep only those ids."""
+    ids: list[uuid.UUID] = []
+    original = request.module.make_user
+
+    async def tracked(*args: object, **kwargs: object) -> uuid.UUID:
+        uid = await original(*args, **kwargs)
+        ids.append(uid)
+        return uid
+
+    monkeypatch.setattr(request.module, "make_user", tracked)
+    yield
+    await sweep_user_rows(session, ids)

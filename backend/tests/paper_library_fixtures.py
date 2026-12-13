@@ -25,10 +25,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
-from app.main import create_app
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.fixtures_app import app_client
+from tests.support import make_user
 
 COOKIE = "tdt_session"
 NOW = datetime(2026, 10, 18, 6, 0, tzinfo=UTC)
@@ -57,12 +57,8 @@ _SWEEP = (
 
 @pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    async with app_client(database) as c:
         yield c
-    await app.state.engine.dispose()
     await session.rollback()
     if _CREATED:
         for statement in _SWEEP:
