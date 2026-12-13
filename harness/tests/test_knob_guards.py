@@ -25,6 +25,10 @@ ALLOWLIST: dict[str, str] = {
     "test_layout_pages.py": "dynamic fill relative to the constant (tail test)",
     # Compares against page_bounds values symbolically (EDITION_PAGES_MAX + 1).
     "test_layout_service.py": "symbolic comparisons (max+1 / == max)",
+    # The subprocess probe that proves the *env knob* drives the resolver in a
+    # fresh interpreter; naming the symbol is the point (in-process it is inert
+    # under the conftest strip — drills D3 finding).
+    "test_ceiling_env_knob.py": "fresh-process env-knob probe; naming the symbol is the subject",
     # Inequality assertions (<= ceiling) on small fixtures; name listed in doc.
     "test_page_contract.py": "inequality assertions, not sized to the default",
     # Sketch test pins page_ceiling(2); remaining references are an arbitrary
