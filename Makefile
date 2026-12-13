@@ -76,6 +76,13 @@ warm-compose:
 verify-static:
 	uv run ruff check .
 	uv run ruff format --check .
+# Vulture at 100% only: 100% means statically provable dead code (unused
+# parameters/variables — the class the spike census actually found).
+# Unused functions rate 60% (they could be called dynamically) and @60
+# measured ~30% precision on backend/app (530 findings, spike verdict) —
+# nightly-triage material, never a gate. False positives are suppressed
+# by name in backend/vulture_whitelist.py, one entry per mechanism.
+	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
 # project-excludes must come from the CLI: pyrefly 1.3 ignores it in pyproject.toml
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
