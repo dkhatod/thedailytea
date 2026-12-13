@@ -28,12 +28,15 @@ def upgrade() -> None:
     op.add_column("item_highlights", sa.Column("origin_title", sa.Text(), nullable=True))
     op.add_column("item_highlights", sa.Column("origin_url", sa.Text(), nullable=True))
     op.add_column("item_highlights", sa.Column("origin_source_name", sa.Text(), nullable=True))
+    # Single-column FK deliberately: a composite (origin_edition_id, user_id)
+    # ON DELETE SET NULL would also null the NOT NULL user_id. The pair is
+    # proven at capture by the writer's inclusion query instead.
     op.create_foreign_key(
-        "item_highlights_origin_edition_id_user_fkey",
+        "item_highlights_origin_edition_id_fkey",
         "item_highlights",
         "editions",
-        ["origin_edition_id", "user_id"],
-        ["id", "user_id"],
+        ["origin_edition_id"],
+        ["id"],
         ondelete="SET NULL",
     )
     op.add_column("note_sources", sa.Column("item_version_id", sa.Uuid(), nullable=True))
@@ -57,7 +60,7 @@ def downgrade() -> None:
     op.drop_constraint("note_sources_item_version_id_user_fkey", "note_sources", type_="foreignkey")
     op.drop_column("note_sources", "item_version_id")
     op.drop_constraint(
-        "item_highlights_origin_edition_id_user_fkey", "item_highlights", type_="foreignkey"
+        "item_highlights_origin_edition_id_fkey", "item_highlights", type_="foreignkey"
     )
     op.drop_column("item_highlights", "origin_source_name")
     op.drop_column("item_highlights", "origin_url")

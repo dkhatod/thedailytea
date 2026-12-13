@@ -44,6 +44,8 @@ used everywhere.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import uuid
 from collections.abc import Mapping, Sequence
@@ -144,6 +146,11 @@ class Composed:
     # fallback records `composer` / `fell-back` here; a new engine that composed
     # the paper records nothing, because the plan is its record.
     composer_reasons: tuple[Mapping[str, object], ...] = ()
+    # Fingerprint of the effective inputs this edition was decided under
+    # (layout + per-source priority): the evidence key its qualification
+    # decisions are stored under (slice B3). "" = not fingerprinted (direct
+    # constructions in tests/tools write no decisions).
+    evaluation_key: str = ""
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -207,6 +214,31 @@ async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | N
         return parse_timezone(name)
     except (NotFoundError, ValueError):
         return None
+
+
+def evaluation_key(
+    frozen_layout: Mapping[str, object], frozen_sources: Mapping[str, object]
+) -> str:
+    """Fingerprint of the inputs this decision was made under (slice B3).
+
+    Layout plus each source's identity and priority — the per-paper choices
+    a reader can change between editions. Volatile snapshot fields (pool
+    freshness, paywall counts) are excluded: they describe the material,
+    not the instructions, and including them would mint a new key for
+    unchanged instructions every day.
+    """
+    sources = {
+        alias: {"source_id": entry.get("source_id"), "priority": entry.get("priority")}
+        for alias, entry in sorted(frozen_sources.items())
+        if isinstance(entry, Mapping)
+    }
+    payload = json.dumps(
+        {"layout": frozen_layout, "sources": sources},
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 class ComposeService:
@@ -621,6 +653,7 @@ class ComposeService:
             ),
             geometry=geometry.to_json(),
             type_spec=type_spec.to_json(),
+            evaluation_key=evaluation_key(layout, frozen_sources),
         )
 
     async def _curated(self, profile: Profile, *, now: datetime, trigger: str) -> Composed:
@@ -662,6 +695,7 @@ class ComposeService:
             type_spec={},
             composer_plan=curated_compose.composer_plan(plans, run.left_out),
             page_plans=curated_compose.stored_plans(plans),
+            evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )
 
     async def persist(

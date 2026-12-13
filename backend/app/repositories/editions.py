@@ -12,6 +12,7 @@ Nothing here commits: the caller owns the transaction. Every read is scoped by
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -380,6 +381,119 @@ class EditionWriteRepo:
             ),
             {"u": user_id, "p": profile_id, "k": request_key, "e": edition_id},
         )
+
+    async def record_qualifications(
+        self,
+        *,
+        user_id: uuid.UUID,
+        profile_id: uuid.UUID,
+        edition_id: uuid.UUID,
+        evidence_key: str,
+        rows: Sequence[Mapping[str, object]],
+    ) -> None:
+        """Store this edition's qualification decisions and matches (slice B3).
+
+        One decision per (paper, exact version, evidence fingerprint) for
+        every version this edition printed or cut, with the structured
+        reasons that row carries as its matches. Retrying this evaluation
+        inserts nothing (`ON CONFLICT DO NOTHING` on the evidence key);
+        changing only this paper's instructions mints a new fingerprint
+        and therefore a new decision, leaving other papers' rows — and
+        this paper's earlier rows — untouched and readable as-of then.
+        Composite FKs prove each decision's version→item→source chain and
+        each match's decision: a row from the wrong paper/source/version
+        cannot be recorded at all.
+        """
+        if not evidence_key or not rows:
+            return
+        by_version: dict[uuid.UUID, list[Mapping[str, object]]] = {}
+        for row in rows:
+            vid = row.get("item_version_id")
+            if not isinstance(vid, uuid.UUID) or vid in by_version:
+                continue
+            reasons = row.get("reasons")
+            by_version[vid] = (
+                [r for r in reasons if isinstance(r, Mapping) and r.get("kind") and r.get("code")]
+                if isinstance(reasons, list)
+                else []
+            )
+        if not by_version:
+            return
+        resolved_rows = await self._session.execute(
+            text(
+                "SELECT v.id AS item_version_id, v.item_id, i.source_id"
+                " FROM item_versions v JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
+                " WHERE v.id = ANY(:ids) AND v.user_id = :u"
+            ),
+            {"ids": list(by_version), "u": user_id},
+        )
+        resolved = {
+            m["item_version_id"]: (m["item_id"], m["source_id"])
+            for m in resolved_rows.mappings()
+        }
+        decisions = [
+            {
+                "user_id": user_id,
+                "profile_id": profile_id,
+                "source_id": resolved[vid][1],
+                "item_id": resolved[vid][0],
+                "item_version_id": vid,
+                "evidence_key": evidence_key,
+                "edition_id": edition_id,
+            }
+            for vid in by_version
+            if vid in resolved
+        ]
+        if not decisions:
+            return
+        await self._session.execute(
+            text(
+                "INSERT INTO qualifications (user_id, profile_id, source_id, item_id,"
+                " item_version_id, evidence_key, edition_id)"
+                " VALUES (:user_id, :profile_id, :source_id, :item_id, :item_version_id,"
+                " :evidence_key, :edition_id)"
+                " ON CONFLICT (user_id, profile_id, item_version_id, evidence_key) DO NOTHING"
+            ),
+            decisions,
+        )
+        stored = await self._session.execute(
+            text(
+                "SELECT id, item_version_id FROM qualifications"
+                " WHERE user_id = :u AND profile_id = :p AND evidence_key = :k"
+                " AND item_version_id = ANY(:ids)"
+            ),
+            {"u": user_id, "p": profile_id, "k": evidence_key, "ids": list(by_version)},
+        )
+        decision_ids = {m["item_version_id"]: m["id"] for m in stored.mappings()}
+        matches: list[dict[str, object]] = []
+        for vid, reasons in by_version.items():
+            qid = decision_ids.get(vid)
+            if qid is None:
+                continue
+            seen_rules: set[str] = set()
+            for reason in reasons:
+                rule_key = f"{reason['kind']}:{reason['code']}"
+                if rule_key in seen_rules:
+                    continue
+                seen_rules.add(rule_key)
+                matches.append(
+                    {
+                        "user_id": user_id,
+                        "qualification_id": qid,
+                        "rule_key": rule_key,
+                        "reason": json.dumps(reason, default=str),
+                    }
+                )
+        if matches:
+            await self._session.execute(
+                text(
+                    "INSERT INTO qualification_matches"
+                    " (user_id, qualification_id, rule_key, reason)"
+                    " VALUES (:user_id, :qualification_id, :rule_key, CAST(:reason AS jsonb))"
+                    " ON CONFLICT (qualification_id, rule_key) DO NOTHING"
+                ),
+                matches,
+            )
 
     async def add_items(self, rows: Sequence[Mapping[str, object]]) -> None:
         """One executemany for every included item of the edition."""

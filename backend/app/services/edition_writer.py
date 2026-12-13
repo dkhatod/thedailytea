@@ -57,5 +57,16 @@ async def write_edition(
         await page_plans.add(edition_id=composed.edition_id, plans=composed.page_plans)
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)
+    # Qualification evidence rides the same transaction (slice B3): the
+    # decisions this edition embodied are stored with the edition that
+    # embodied them, so a retry cannot double-count and a later settings
+    # change cannot rewrite what was decided here.
+    await writes.record_qualifications(
+        user_id=composed.user_id,
+        profile_id=composed.profile_id,
+        edition_id=composed.edition_id,
+        evidence_key=composed.evaluation_key,
+        rows=[*composed.item_rows, *composed.cut_rows],
+    )
     await writes.mark_seen(composed.seen_rows)
     return composed.edition_id
