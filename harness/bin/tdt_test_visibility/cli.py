@@ -136,13 +136,14 @@ def show_command(args: list[str]) -> int:
 
 
 def _report_command(args: list[str]) -> int:
-    from .reports import REPORTS, list_reports, run_report
+    from .reports import REPORTS, has_breach, list_reports, run_report
 
     if args == ["--list"]:
         sys.stdout.write(list_reports())
         return 0
     params: dict[str, int] = {}
     names = []
+    strict = False
     i = 0
     flag_map = {
         "--limit": "limit",
@@ -151,7 +152,10 @@ def _report_command(args: list[str]) -> int:
     }
     while i < len(args):
         arg = args[i]
-        if arg in flag_map and i + 1 < len(args):
+        if arg == "--strict":
+            strict = True
+            i += 1
+        elif arg in flag_map and i + 1 < len(args):
             try:
                 params[flag_map[arg]] = int(args[i + 1])
             except ValueError:
@@ -164,8 +168,11 @@ def _report_command(args: list[str]) -> int:
     if len(names) != 1 or names[0] not in REPORTS:
         print(USAGE, file=sys.stderr)
         return 2
-    sys.stdout.write(run_report(names[0], params=params or None))
-    return 0
+    markdown = run_report(names[0], params=params or None)
+    sys.stdout.write(markdown)
+    # Only error-budget emits BREACH verdicts today; --strict on other
+    # reports is a no-op exit 0, and insufficient-history never breaches.
+    return 1 if strict and has_breach(markdown) else 0
 
 
 def _ingest_command() -> int:

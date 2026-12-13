@@ -40,7 +40,7 @@ from typing import Any
 
 from .reports_sql import REPORTS, ReportSpec
 
-__all__ = ["REPORTS", "ReportSpec", "list_reports", "run_report", "run_sql"]
+__all__ = ["REPORTS", "ReportSpec", "has_breach", "list_reports", "run_report", "run_sql"]
 
 MAX_ROWS = 200
 DEFAULT_LIMIT = 50
@@ -303,6 +303,48 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
         if owned and active is not None:
             with suppress(Exception):
                 active.close()
+
+
+def has_breach(markdown: str) -> bool:
+    """True when a rendered table row's verdict cell is exactly ``BREACH``.
+
+    Header-aware: the verdict column index comes from the header row
+    (case-insensitive), so prose (e.g. the error-budget takeaway line)
+    and BREACH-looking text in other cells never count, and a table with
+    no verdict column never breaches. Only error-budget emits BREACH
+    verdicts today, so a strict check on other reports is a no-op.
+    Escaped pipes (``\\|``, as ``_fmt_cell`` emits) do not split cells,
+    and 'insufficient history' verdicts are not ``BREACH``.
+    """
+    verdict_idx: int | None = None
+    at_table_start = True
+    for line in markdown.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            verdict_idx = None
+            at_table_start = True
+            continue
+        # Leading pipe makes the first split piece empty; a trailing pipe
+        # makes the last piece empty. Drop only those artifacts.
+        cells = re.split(r"(?<!\\)\|", stripped)[1:]
+        if stripped.endswith("|") and cells and cells[-1] == "":
+            cells = cells[:-1]
+        cells = [cell.strip() for cell in cells]
+        lowered = [cell.lower() for cell in cells]
+        if at_table_start:
+            # Only the first row of a table is its header; a data cell that
+            # merely says 'verdict' must not move the column.
+            at_table_start = False
+            if "verdict" in lowered:
+                verdict_idx = lowered.index("verdict")
+            continue
+        if verdict_idx is None or not cells:
+            continue
+        if all(cell and set(cell) <= {"-"} for cell in cells):
+            continue  # separator row (---)
+        if len(cells) > verdict_idx and cells[verdict_idx] == "BREACH":
+            return True
+    return False
 
 
 def list_reports() -> str:
