@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -176,22 +177,87 @@ def _report_command(args: list[str]) -> int:
     return 1 if strict and has_breach(markdown) else 0
 
 
-def _ingest_command() -> int:
-    from .lake import connect, ingest_all_pending, prune_lake, sync_spans
+def _lake_counts() -> tuple[int, int]:
+    """(runs, test_results) row counts in the target lake."""
+    from .lake import connect
 
+    conn = connect()
     try:
-        run_ids = ingest_all_pending()
-        conn = connect()
+        runs = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+        results = conn.execute("SELECT COUNT(*) FROM test_results").fetchone()[0]
+    finally:
+        conn.close()
+    return int(runs), int(results)
+
+
+def _merged_line(path: Path, runs_added: int, results_added: int, conflicts: int) -> str:
+    return f"merged={path} runs=+{runs_added} results=+{results_added} conflicts={conflicts}"
+
+
+def _ingest_command(args: list[str]) -> int:
+    from .lake import connect, ingest_all_pending, merge_lake_file, prune_lake, sync_spans
+
+    source: Path | None = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--from" and source is None and i + 1 < len(args):
+            source = Path(args[i + 1])
+            i += 2
+        elif arg.startswith("--from=") and source is None and arg[len("--from="):]:
+            source = Path(arg[len("--from="):])
+            i += 1
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    if source is None:
         try:
-            spans = sync_spans(conn)
-            pruned = prune_lake(conn)
-        finally:
-            conn.close()
+            run_ids = ingest_all_pending()
+            conn = connect()
+            try:
+                spans = sync_spans(conn)
+                pruned = prune_lake(conn)
+            finally:
+                conn.close()
+        except Exception as exc:  # observer must stay fail-soft and honest
+            print(f"observer error: ingest failed: {exc}", file=sys.stderr)
+            return 2
+        print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
+        return 0
+    try:
+        if source.is_file():
+            merged = merge_lake_file(source)
+            print(_merged_line(source, merged["runs"], merged["test_results"],
+                               sum(merged["conflicts"].values())))
+            return 0
+        if source.is_dir():
+            lake_file = source / "visibility.duckdb"
+            if lake_file.is_file():
+                merged = merge_lake_file(lake_file)
+                print(_merged_line(lake_file, merged["runs"], merged["test_results"],
+                                   sum(merged["conflicts"].values())))
+                return 0
+            run_dirs = sorted(
+                path.parent for path in (source / "runs").glob("*/events.jsonl")
+            ) if (source / "runs").is_dir() else []
+            if not run_dirs:
+                print(f"observer error: no lake file or runs under {source}", file=sys.stderr)
+                return 2
+            before_runs, before_results = _lake_counts()
+            dest_root = run_root()
+            dest_root.mkdir(parents=True, exist_ok=True)
+            for run_dir in run_dirs:
+                shutil.copytree(run_dir, dest_root / run_dir.name, dirs_exist_ok=True)
+            ingest_all_pending()
+            after_runs, after_results = _lake_counts()
+            print(_merged_line(source, after_runs - before_runs,
+                               after_results - before_results, 0))
+            return 0
     except Exception as exc:  # observer must stay fail-soft and honest
         print(f"observer error: ingest failed: {exc}", file=sys.stderr)
         return 2
-    print(f"ingested={len(run_ids)} spans={spans} pruned={pruned}")
-    return 0
+    print(f"observer error: ingest --from path not found: {source}", file=sys.stderr)
+    return 2
 
 
 def _affected_command(args: list[str]) -> int:
@@ -278,7 +344,7 @@ COMMANDS = {
     "show": show_command,
     "report": _report_command,
     "sql": _sql_command,
-    "ingest": lambda _args: _ingest_command(),
+    "ingest": _ingest_command,
     "affected": _affected_command,
 }
 
