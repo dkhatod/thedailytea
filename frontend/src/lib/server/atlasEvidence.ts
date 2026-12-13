@@ -20,7 +20,7 @@ export const EDITION_WINDOW = 60;
 interface EditionSummary { id: string; number: number; composed_at: string }
 interface ItemEntry {
 	section_key: string; position: number; item_id: string | null; item_version_id: string | null; title: string | null; url: string | null;
-	published_at: string | null; source: string | null; summary: string | null; author: string | null; image: unknown | null;
+	published_at: string | null; source: string | null; source_id?: string | null; summary: string | null; author: string | null; image: unknown | null;
 	reasons: Reason[]; facets?: { place?: string | null } | null;
 }
 interface EditionDetail { id: string; number: number; composed_at: string; items: ItemEntry[] }
@@ -63,23 +63,25 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 		const r = await apiFetch<EditionDetail>(event, `/v1/editions/${s.id}`);
 		return r.ok ? r.data : null;
 	});
+	// A failed edition detail is an explicit gap in the record, never a
+	// silent skip that lets "first printed" pretend to be known (slice D).
+	const gapNumbers = summaries.filter((s, i) => details[i] === null).map((s) => s.number);
 
 	// Sources the paper follows now, all pages.
 	const lib: LibSource[] = [];
+	let libFailed = false;
 	let after: { name: string; id: string } | null = null;
 	for (let page = 0; page < 8; page++) {
 		const q = new URLSearchParams({ limit: '100' });
 		if (after) { q.set('after_name', after.name); q.set('after_id', after.id); }
 		const r = await apiFetch<LibPage>(event, `${base}/library/sources?${q}`);
-		if (!r.ok) break;
+		if (!r.ok) { libFailed = true; break; }
 		lib.push(...r.data.items);
 		if (!r.data.next_name || !r.data.next_id) break;
 		after = { name: r.data.next_name, id: r.data.next_id };
 	}
 
 	const shelfName = new Map((desks.ok ? desks.data.desks : []).map((d) => [d.desk_id, d.name]));
-	const byName = new Map<string, LibSource>();
-	for (const s of lib) { byName.set(s.name.toLowerCase(), s); if (s.alias) byName.set(s.alias.toLowerCase(), s); }
 
 	const sources = new Map<string, SourceRecord>();
 	const shelves = new Map<string, Shelf>();
@@ -103,12 +105,15 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 		editions.push({ number: d.number, date, itemCount: d.items.length });
 		for (const it of d.items) {
 			if (!it.title || !it.source) continue;
-			let src = byName.get(it.source.toLowerCase());
-			let id = src?.id;
-			if (!id) {
+			// Identity is the frozen snapshot's source_id, never a match on
+			// today's name or alias: a reused alias or a rename would
+			// otherwise reassign yesterday's printing to another outlet.
+			// Without a frozen id (older editions), the fallback is scoped
+			// to this edition so distinct outlets never merge.
+			let id = it.source_id ?? `printed:${d.number}:${slug(it.source)}`;
+			if (!sources.has(id)) {
 				// Printed here but not followed now: it keeps its place in the history.
-				id = `printed:${slug(it.source)}`;
-				if (!sources.has(id)) sources.set(id, { id, name: it.source, shelfId: shelfFor(it.section_key), kind: 'feed', followed: false, linkCreatedAt: null, health: 'ok', priority: 3, topics: [] });
+				sources.set(id, { id, name: it.source, shelfId: shelfFor(it.section_key), kind: 'feed', followed: false, linkCreatedAt: null, health: 'ok', priority: 3, topics: [] });
 			}
 			appearances.push({
 				id: `${d.number}:${it.section_key}:${it.position}`, itemId: it.item_id ?? `${d.number}:${it.position}`, itemVersionId: it.item_version_id ?? undefined,
@@ -123,13 +128,22 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 	const notes: NoteRecord[] = [];
 	const notesList = await apiFetch<{ items: { id: string; title: string; created_at: string }[] }>(event, '/v1/notes');
 	if (notesList.ok) {
-		const byVersion = new Map(appearances.filter((a) => a.itemVersionId).map((a) => [a.itemVersionId!, a]));
+		const byVersion = new Map<string, Appearance[]>();
+		for (const a of appearances) {
+			if (!a.itemVersionId) continue;
+			const listForVersion = byVersion.get(a.itemVersionId) ?? [];
+			listForVersion.push(a);
+			byVersion.set(a.itemVersionId, listForVersion);
+		}
 		const kept = await inBatches(notesList.data.items.slice(0, 40), 6, async (n) => {
 			const r = await apiFetch<{ marks: { highlight_id: string; item_version_id: string; quote: string; colour: string; item_title: string | null }[]; sources: { item_id: string }[] }>(event, `/v1/notes/${n.id}/kept`);
 			return { n, kept: r.ok ? r.data : null };
 		});
+		// Every kept version is fetched, printed here or not: a passage with
+		// no printing in this paper is shown unattributed, never dropped
+		// and never attributed to a later reprint (slice D).
 		const versions = new Set<string>();
-		for (const { kept: k } of kept) for (const m of k?.marks ?? []) if (byVersion.has(m.item_version_id)) versions.add(m.item_version_id);
+		for (const { kept: k } of kept) for (const m of k?.marks ?? []) versions.add(m.item_version_id);
 		const hl = await inBatches([...versions], 6, async (v) => {
 			const r = await apiFetch<{ items: { id: string; item_version_id: string; colour: string; note: string | null; created_at: string }[] }>(event, `/v1/items/${v}/highlights`);
 			return r.ok ? r.data.items : [];
@@ -138,12 +152,20 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 		for (const { n, kept: k } of kept) {
 			const ids: string[] = [];
 			for (const m of k?.marks ?? []) {
-				const ap = byVersion.get(m.item_version_id);
 				const meta = info.get(m.highlight_id);
-				if (!ap || !meta) continue;
+				if (!meta) continue;
+				const createdDate = meta.created_at.slice(0, 10);
+				// The origin is the latest printing on or before the clipping
+				// was made — a Friday reprint can never be a Monday clipping's
+				// origin, and a clipping made before any printing here (or of
+				// a version never printed here) stays unattributed.
+				const candidates = (byVersion.get(m.item_version_id) ?? [])
+					.filter((a) => a.date <= createdDate)
+					.sort((x, y) => x.date.localeCompare(y.date) || x.editionNumber - y.editionNumber);
+				const ap = candidates[candidates.length - 1] ?? null;
 				ids.push(m.highlight_id);
 				if (!highlights.some((h) => h.id === m.highlight_id)) {
-					highlights.push({ id: m.highlight_id, appearanceId: ap.id, itemTitle: m.item_title ?? ap.title, sourceId: ap.sourceId, date: meta.created_at.slice(0, 10), colour: (['amber', 'sky', 'rose', 'sage'].includes(m.colour) ? m.colour : 'amber') as Highlight['colour'], quote: m.quote, note: meta.note });
+					highlights.push({ id: m.highlight_id, appearanceId: ap?.id ?? null, itemTitle: m.item_title ?? ap?.title ?? 'Untitled clipping', sourceId: ap?.sourceId ?? null, date: createdDate, colour: (['amber', 'sky', 'rose', 'sage'].includes(m.colour) ? m.colour : 'amber') as Highlight['colour'], quote: m.quote, note: meta.note });
 				}
 			}
 			if (ids.length) notes.push({ id: n.id, title: n.title, date: n.created_at.slice(0, 10), highlightIds: ids, itemIds: [] });
@@ -157,12 +179,15 @@ export async function readEvidence(event: RequestEvent): Promise<ReadResult> {
 		'Highlights appear when a note keeps them.'
 	];
 	if (truncated) limits.unshift(`Only the latest ${EDITION_WINDOW} editions are read${first ? `, from ${first}` : ''}. Earlier printing is not drawn.`);
+	if (gapNumbers.length) limits.push(`Edition${gapNumbers.length > 1 ? 's' : ''} ${gapNumbers.join(', ')} could not be read; their printing is a gap, not an absence.`);
+	if (libFailed) limits.push('The followed-sources list could not be fully read; some places may be missing.');
+	if (!notesList.ok) limits.push('Notes could not be read; keepsakes are missing, not absent.');
 	return {
 		ok: true,
 		evidence: {
 			paper: { slug: slugParam, name: paper.data.name || 'Your paper' }, now: new Date().toISOString().slice(0, 10),
 			shelves: [...shelves.values()], sources: [...sources.values()], editions, appearances, highlights, notes, suggestions: [], limits,
-			window: { truncated, editionsRead: editions.length, fromDate: first }
+			window: { truncated, editionsRead: editions.length, fromDate: first, gaps: gapNumbers }
 		}
 	};
 }

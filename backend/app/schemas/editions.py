@@ -63,6 +63,9 @@ class EditionItemEntry(BaseModel):
     open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
+    # The frozen snapshot's stable source id (slice D/G2): identity for the
+    # Atlas comes from here, never from matching display names.
+    source_id: str | None = None
     summary: str | None = None
     body: list[dict[str, object]] | None = None
     author: str | None = None

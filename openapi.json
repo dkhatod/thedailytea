@@ -8055,6 +8055,17 @@
             ],
             "title": "Source"
           },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
           "summary": {
             "anyOf": [
               {
@@ -9490,6 +9501,18 @@
               }
             ],
             "title": "Note"
+          },
+          "edition_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Id"
           }
         },
         "type": "object",
@@ -10004,6 +10027,17 @@
               }
             ],
             "title": "Item Url"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
           }
         },
         "type": "object",

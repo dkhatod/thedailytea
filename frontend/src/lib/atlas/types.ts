@@ -113,5 +113,5 @@ export interface Evidence {
 	/** What the loader could not read, stated rather than hidden. */
 	limits: string[];
 	/** Set when only the latest editions were read: earlier printing is not drawn, and "first printed" may be earlier. */
-	window?: { truncated: boolean; editionsRead: number; fromDate: string | null };
+	window?: { truncated: boolean; editionsRead: number; fromDate: string | null; gaps?: number[] };
 }

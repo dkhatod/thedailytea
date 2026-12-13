@@ -76,6 +76,7 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
         open_at="source" if open_at == "source" else "reader",
         published_at=published_at,
         source=source_name(reasons, frozen_sources),
+        source_id=source_id_of(reasons, frozen_sources),
         summary=payload.get("summary"),
         body=body,
         author=payload.get("author"),
@@ -104,17 +105,39 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     return entry
 
 
-def source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The source's display name via the matched_feed reason (ADR-0010)."""
+def _matched_alias(reasons: list[dict[str, object]]) -> str | None:
+    """The alias the matched_feed reason names, or None."""
     for reason in reasons:
         if reason.get("code") != "matched_feed":
             continue
         params = reason.get("params")
         alias = params.get("alias") if isinstance(params, dict) else None
-        if not isinstance(alias, str):
-            return None
-        source = frozen_sources.get(alias)
-        if isinstance(source, dict) and isinstance(source.get("name"), str):
-            return source["name"]
-        return alias
+        return alias if isinstance(alias, str) else None
+    return None
+
+
+def source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
+    """The source's display name via the matched_feed reason (ADR-0010)."""
+    alias = _matched_alias(reasons)
+    if alias is None:
+        return None
+    source = frozen_sources.get(alias)
+    if isinstance(source, dict) and isinstance(source.get("name"), str):
+        return source["name"]
+    return alias
+
+
+def source_id_of(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
+    """The frozen snapshot's stable source id for this item (slice D/G2).
+
+    Identity comes from the snapshot frozen at compose — never from
+    matching today's names or aliases, which a reused alias or rename
+    would silently reassign to a different outlet.
+    """
+    alias = _matched_alias(reasons)
+    if alias is None:
+        return None
+    source = frozen_sources.get(alias)
+    if isinstance(source, dict) and isinstance(source.get("source_id"), str):
+        return source["source_id"]
     return None

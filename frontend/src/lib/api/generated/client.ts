@@ -2210,6 +2210,8 @@ export interface components {
             published_at?: string | null;
             /** Source */
             source?: string | null;
+            /** Source Id */
+            source_id?: string | null;
             /** Summary */
             summary?: string | null;
             /** Body */
@@ -2729,6 +2731,8 @@ export interface components {
             colour: "amber" | "sky" | "rose" | "sage";
             /** Note */
             note?: string | null;
+            /** Edition Id */
+            edition_id?: string | null;
         };
         /** HighlightList */
         HighlightList: {
@@ -2932,6 +2936,8 @@ export interface components {
             item_title: string | null;
             /** Item Url */
             item_url: string | null;
+            /** Source Name */
+            source_name?: string | null;
         };
         /**
          * KeptOut

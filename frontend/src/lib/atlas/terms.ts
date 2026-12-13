@@ -106,6 +106,7 @@ export function sourceFacts(e: Evidence): Record<string, SourceFacts> {
 	for (const s of e.sources) {
 		const f = out[s.id];
 		if (e.window?.truncated && f.firstDate && f.firstDate === e.window.fromDate) f.firstKnown = false;
+		if (e.window?.gaps?.length && f.firstEdition !== null && e.window.gaps.some((n) => n <= f.firstEdition!)) f.firstKnown = false;
 		if (s.followed && f.lastDate && days(f.lastDate, e.now) >= QUIET_DAYS) f.quietSince = f.lastDate;
 	}
 	return out;
