@@ -323,14 +323,34 @@ def select_tests(
             hist["passes"] += 1
     universe: set[str] = set(history)
 
-    # Latest ok coverage run; stale means fallback like cold start.
+    # Latest ok pytest coverage run; stale means fallback like cold start.
+    # Runner-aware, mirroring lake.coverage_completeness: vitest coverage
+    # rows carry test-*file* nodeids (file-level attribution), so consuming
+    # a vitest run here would add file paths as selected nodeids and mix
+    # granularities. The run filter is the single choke point: both
+    # test_coverage queries below key off this run_id, and one run_id is
+    # one producer's run. NULL runner is legacy pytest. A pre-runner lake
+    # opened read-only has no runner column at all (ensure_schema never
+    # ran): retry unfiltered there, where every run is legacy pytest.
+    # _rows alone cannot express this — it swallows the missing-column
+    # error into the same [] a vitest-only lake legitimately returns.
     coverage_run: str | None = None
     stale = True
-    cov_rows = _rows(
-        conn,
-        "SELECT run_id, collected_at FROM coverage_runs WHERE ok"
-        " ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1",
-    )
+    try:
+        cov_rows = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT run_id, collected_at FROM coverage_runs WHERE ok"
+                " AND coalesce(runner, 'pytest') = 'pytest'"
+                " ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1"
+            ).fetchall()
+        ]
+    except Exception:  # pre-runner lake opened read-only (no ensure_schema)
+        cov_rows = _rows(
+            conn,
+            "SELECT run_id, collected_at FROM coverage_runs WHERE ok"
+            " ORDER BY (collected_at IS NULL), collected_at DESC, run_id DESC LIMIT 1",
+        )
     if cov_rows:
         coverage_run = str(cov_rows[0][0])
         collected = _as_naive(cov_rows[0][1])

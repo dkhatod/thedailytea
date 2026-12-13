@@ -492,3 +492,78 @@ def test_harness_visibility_change_fallback_selects_visibility_tests(tmp_path: P
     assert VIS_LAKE in got and VIS_SEL in got
     assert "fallback:same-desk:visibility" in sel.selected[VIS_LAKE]
     assert PLUG not in got and API not in got
+
+
+# G: runner-aware coverage lookup. Vitest coverage rows carry test-*file*
+# nodeids (file-level attribution), so the pytest selector must never
+# consume a vitest run as its latest ok coverage: that would add file
+# paths as selected nodeids and silently mix granularities. The lookup
+# restricts to pytest runs, with NULL runner read as legacy pytest
+# (the lake's coverage_completeness semantics).
+VITEST_FILE = "frontend/src/lib/composition/walk.test.ts"
+_WALK_PY = "backend/app/composition/walk.py"
+
+
+def _seed_vitest_coverage(conn: Any, run_id: str, collected_at: datetime) -> None:
+    """One ok vitest coverage run: file-level nodeid covering walk.py 100-120."""
+    conn.execute(
+        "INSERT INTO coverage_runs (run_id, ok, collected_at, runner)"
+        " VALUES (?, TRUE, ?, 'vitest')",
+        [run_id, collected_at],
+    )
+    conn.execute(
+        "INSERT INTO test_coverage"
+        " (run_id, nodeid, source_file, line_ranges, sha, runner)"
+        " VALUES (?, ?, ?, ?, ?, 'vitest')",
+        [run_id, VITEST_FILE, _WALK_PY, compress_lines(set(range(100, 121))), "sha-vitest"],
+    )
+
+
+def test_latest_vitest_coverage_skipped_for_older_pytest_run(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    # Ok pytest coverage run "cov-nightly" (runner NULL = legacy pytest).
+    _seed_lake(conn)
+    _seed_vitest_coverage(
+        conn, "vitest-nightly", datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=1)
+    )
+    head = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "coverage"
+    assert sel.stats["coverage_run_id"] == "cov-nightly"
+    assert WALK in sel.selected  # pytest-only nodeid via a direct coverage hit
+    assert any(r.startswith("direct:") for r in sel.selected[WALK])
+    assert VITEST_FILE not in sel.selected
+
+
+def test_vitest_only_coverage_falls_back(tmp_path: Path) -> None:
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn, coverage=False)
+    _seed_vitest_coverage(conn, "vitest-nightly", datetime.now(UTC).replace(tzinfo=None))
+    head = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "fallback"
+    assert sel.stats["coverage_run_id"] is None
+    assert sel.stats["coverage_usable"] is False
+    got = set(sel.nodeids())
+    assert WALK in got  # cold-start fallback via the test_results.file desk heuristic
+    assert VITEST_FILE not in got
+
+
+def test_pre_runner_lake_without_runner_column_still_uses_coverage(tmp_path: Path) -> None:
+    # A lake predating the runner column, opened read-only so ensure_schema
+    # never ran: the runner-aware query fails on the missing column and the
+    # retry reads every run as legacy pytest (coverage_completeness pattern).
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    conn.execute("DROP INDEX IF EXISTS test_coverage_run_idx")
+    conn.execute("DROP INDEX IF EXISTS test_coverage_source_idx")
+    conn.execute("ALTER TABLE coverage_runs DROP COLUMN runner")
+    conn.execute("ALTER TABLE test_coverage DROP COLUMN runner")
+    head = _head(root, lambda r: _rewrite_lines(r / _WALK_PY, 100, 120))
+    sel = _select(conn, root, base, head)
+    assert sel.mode == "coverage"
+    assert sel.stats["coverage_run_id"] == "cov-nightly"
+    assert any(r.startswith("direct:") for r in sel.selected[WALK])
