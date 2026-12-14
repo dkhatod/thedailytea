@@ -18,7 +18,9 @@ def test_feed_fragment_keeps_table() -> None:
     blocks = article_blocks(html, page=False)
     tables = [b for b in blocks if b.get("kind") == "table"]
     assert len(tables) == 1
-    assert tables[0]["header"][:2] == ["", "Gemini Decision 1"]
+    header = tables[0]["header"]
+    assert isinstance(header, list)
+    assert header[:2] == ["", "Gemini Decision 1"]
 
 
 def test_fetched_page_keeps_table() -> None:
@@ -26,8 +28,12 @@ def test_fetched_page_keeps_table() -> None:
     blocks = article_blocks(page, url="https://latent.space/p/decision-models-security/", page=True)
     tables = [b for b in blocks if b.get("kind") == "table"]
     assert len(tables) == 1, [b.get("kind") for b in blocks]
-    assert tables[0]["header"] == ["", "Gemini Decision 1", "Jev 1.14", "Clef", "Winner"]
-    assert any(row["band"] for row in tables[0]["rows"])
+    header = tables[0]["header"]
+    assert isinstance(header, list)
+    assert header == ["", "Gemini Decision 1", "Jev 1.14", "Clef", "Winner"]
+    rows = tables[0]["rows"]
+    assert isinstance(rows, list)
+    assert any(isinstance(row, dict) and row.get("band") for row in rows)
 
 
 def test_synthetic_page_fragment_keeps_table_through_extraction_guard() -> None:

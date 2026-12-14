@@ -949,11 +949,11 @@ def _one_block(entry: object) -> BodyBlock | None:
         caption = (
             prose(caption_raw) if isinstance(caption_raw, str) and caption_raw.strip() else None
         )
-        block = BodyBlock(kind=kind, header=header, rows=rows, caption=caption)
-        words = block_words(kind, None, None, block.extra_word_texts())
+        table_block = BodyBlock(kind=kind, header=header, rows=rows, caption=caption)
+        words = block_words(kind, None, None, table_block.extra_word_texts())
         if words == 0:
             return None
-        return block.model_copy(update={"words": words})
+        return table_block.model_copy(update={"words": words})
     text = prose(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
     items = [prose(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)
