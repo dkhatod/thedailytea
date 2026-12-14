@@ -1,12 +1,21 @@
 # STATE — lane/rg-fallback
 
-**Next command:** integrate `harness/core/search.py` into `harness/core/selftest.py` (`_grep`, `render`,
-`Report.exit_code`), then the three-way proof under a stripped PATH.
+**Status:** done, pending the owner's read. Branch `lane/rg-fallback` off `052fb1d8a`.
 
-**Last thing that worked:** `uv run pytest harness/tests/test_search.py -q` → 15 passed. Resolver lands
-three branches (rg → git grep --untracked → bounded python walk) and refuses with `Unreadable`.
+**What exists:** `harness/core/search.py` (one resolver: rg → `git grep --untracked` → bounded python
+walk, refusing with `Unreadable`), wired into `harness/core/selftest.py`'s invoker check; the page now
+prints `search: rg|git grep|python (rg absent)` and an unsearchable page is exit 2 `NOT MEASURED`.
 
-**Open question:** whether `make selftest` needs a whole-page NOT MEASURED pre-flight, or the per-row
-`Unreadable` → `Report.unmeasured` → exit 2 path is enough (it is, when the walk can answer).
+**Next command if you continue:**
+`PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '/.pi/agent/bin' | paste -sd: -) make selftest ARGS="--only capacity-report"`
+→ exit 0, `search: git grep`.
 
-**Not committed yet:** selftest integration.
+**Open questions (both reported, neither blocking):**
+1. No doc page states selftest's exit codes; the module docstring is the single owner.
+2. `scripts/fact_seeds.py:414` cites `selftest.py:382` (now 401). The seed's verify is a grep, so the
+   row still holds; fixing the citation means regenerating the tracked `evidence/facts.jsonl`.
+
+**Known reds that are the base's, not this lane's** (identical output on `052fb1d8a` in /tmp/wt-base):
+`static_delta --base 1084f1eaa` (pieces.py), `check_sizes --changed 1084f1eaa` (1 over budget,
+pieces.py), `selftest`'s `who` row (2 reds), `facts --check` 3 broken,
+`test_primitive_duplication::test_no_file_under_scripts_gained_a_raw_runner`.
