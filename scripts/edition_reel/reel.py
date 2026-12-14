@@ -100,6 +100,7 @@ def reuse_or_compose(
     style_hash: str,
     workers: int,
     cache_dir: Path = DEFAULT_COMPOSE_CACHE,
+    picture_cache: Path | None = None,
     strict: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
     """Skip only days with an unchanged input/engine/style key and intact bundle files.
@@ -157,6 +158,7 @@ def reuse_or_compose(
                     engine_sha=engine_key,
                     style_hash=style_hash,
                     cache_dir=cache_dir,
+                    picture_cache=picture_cache,
                 ): day
                 for day in pending
             }
@@ -243,6 +245,9 @@ def run(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
+        # The shooter's own warm picture directory: the one place that knows which files this run
+        # can serve, so the plan never prints a frame the reader cannot fill (ADR-0121 am.01).
+        picture_cache=Path(args.cache).resolve(),
         strict=getattr(args, "strict", True),
     )
     if not days:
@@ -415,6 +420,7 @@ def warm(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_sha256(),
         workers=args.workers,
+        picture_cache=Path(args.cache).resolve(),
         strict=getattr(args, "strict", True),
     )
     cache = Path(args.cache).resolve()

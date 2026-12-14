@@ -143,6 +143,18 @@ def width_in(url: str | None) -> int | None:
     return int(found[-1].group("width")) if found else None
 
 
+def identity(url: str | None) -> str:
+    """One photograph across its widths: the address with every width directive blanked.
+
+    A page prints the width its box needs (`exact_for`), and a run that cannot serve a file knows
+    it by the address the source stated. The two are the same photograph, so the width a host was
+    asked for is not part of what identifies it: `…$s_!SIEz!,w_431,…` and `…$s_!SIEz!,w_1456,…`
+    are one identity. One rule, in the module that owns the width table, so a page and a run cannot
+    disagree about whether they mean the same picture.
+    """
+    return WIDTH_DIRECTIVE.sub("w_", url or "")
+
+
 def provable(
     stated: str | None, url: str | None, table: tuple[RenditionRule, ...] | None = None
 ) -> bool:
@@ -201,6 +213,7 @@ __all__ = [
     "exact_for",
     "exact_sized",
     "forms_for",
+    "identity",
     "provable",
     "rule_for",
     "rules",

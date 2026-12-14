@@ -9,13 +9,13 @@ nothing else changed.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.renditions import identity
 from app.curated.contracts.shots import Ask, Choice, ask
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
@@ -251,9 +251,8 @@ def _move_scale(style, item, picture, scale):
 
 
 #: A host's width directive, in the three shapes our sources publish: `w_728`, `w=728`, `,w_728,`.
-_WIDTH = re.compile(r"(?<![0-9])(?:w|width)[_=]\d{1,5}(?![0-9])")
-
-
+#: Owned by `contracts/renditions` (`identity`), the module that owns the width table: a page and a
+#: run must not disagree about whether two addresses are one photograph.
 def _stem(url: str | None) -> str:
     """A picture's address without the size a host was asked for: the same photo, two renditions.
 
@@ -262,4 +261,4 @@ def _stem(url: str | None) -> str:
     entirely. Identity is the address, never the width: the size is a decision the page made, not
     a different picture.
     """
-    return _WIDTH.sub("w", url or "")
+    return identity(url)
