@@ -638,6 +638,40 @@ GATES: tuple[Gate, ...] = (
         reproduce="make flake-test",
     ),
     Gate(
+        id="instruments",
+        kind="make",
+        decision=(
+            "trust a tool's refusal, or hear in 90 seconds that it answers what it cannot measure"
+        ),
+        proves=(
+            "every declared instrument, handed one malformed input, exits non-zero *and* prints the "
+            "refusal it promised — never a table of `—` and never a traceback"
+        ),
+        cost="about 3 s for three probes, all local; it writes a scratch fixture and nothing else",
+        when="nightly's guards job, and by hand after changing an instrument's exit contract",
+        sha="27c2b20dc",
+        prevents=(
+            "`make capacity-report` printed `—` in every `cpu_s` column of a real receipts file and "
+            "exited 0, so a caller could not tell the page from a measurement; a blind reviewer "
+            "spent 75 minutes finding it, and `make instruments` finds it in 90 seconds"
+        ),
+        causes=(
+            "a probe is declared for an instrument you just changed: the phrase it must print is "
+            "the contract, so update both",
+            "the tool refused for the wrong reason (no lake, no venv): that is why each probe "
+            "requires a phrase and not just an exit code",
+            "`make` answers 2 for any failed recipe, so a probe runs the module: a red under "
+            "`make` cannot say *which* refusal it saw",
+        ),
+        fix="make the instrument refuse the input, or move the input out of the declared set",
+        reproduce="make instruments",
+        exits=(
+            ("0", "every declared probe refused its malformed input"),
+            ("1", "an instrument answered an input it cannot measure — the red this exists for"),
+            ("2", "the filter selected no probe: a check that measured nothing is not a green"),
+        ),
+    ),
+    Gate(
         id="ci-e2e",
         kind="ci",
         decision="merge a surface change, or hear about the broken flow from the owner",

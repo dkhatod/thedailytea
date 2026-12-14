@@ -651,9 +651,9 @@ jobs:
           print(f"vulture @60 ratchet: {len(current)} current finding(s), 0 new, {len(removed)} removed vs baseline ({len(baseline)} entries).")
           PYEOF
 
-  # Instrument health: the two alarms that check the guards themselves, not the
+  # Instrument health: the three alarms that check the guards themselves, not the
   # product. A guard whose assertion was quietly weakened still passes its own
-  # gate; only these two notice, which is why they answer "did the police stop
+  # gate; only these notice, which is why they answer "did the police stop
   # policing".
   guards:
     # `make sabotage` mutates one file per guard, asserts the gate goes red for
@@ -688,6 +688,14 @@ jobs:
         run: uv sync --locked
       - name: Flake instrument selftest (make flake-test)
         run: make flake-test
+      # `make instruments` (~3 s): every declared instrument is handed one malformed
+      # input and must refuse it, non-zero *and* with the phrase it promised. The
+      # alarm exists because a `capacity-report` printed `—` in every cpu_s column
+      # and exited 0: a tool that answers what it cannot measure is indistinguishable
+      # from a tool that measured. No continue-on-error: an alarm that goes quiet is
+      # the red this job exists to raise.
+      - name: Instrument refusals (make instruments)
+        run: make instruments
       # A worktree of the same revision, so the mutation lands somewhere
       # disposable: `--detach` means no branch is ever left pointing at a
       # mutated tree. The sync is explicit so a lock drift fails on its own line

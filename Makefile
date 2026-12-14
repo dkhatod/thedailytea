@@ -535,6 +535,22 @@ ARGS ?=
 explain:
 	uv run python scripts/explain.py $(ARGS)
 
+# --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
+# The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
+# invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and
+# on 14 Dec it was a person: a blind reviewer spent 75 minutes finding a `capacity-report` that
+# printed `—` in every cpu_s column of a real receipts file and exited 0. This runs one malformed
+# input at each declared probe and requires a non-zero exit *and* the phrase the refusal promised —
+# an exit code alone cannot tell "refused this input" from "could not find its venv".
+# It runs the module, never `make`: make answers 2 for any failed recipe, which would erase exactly
+# the distinction this target exists to draw (`check_examples.py` calls it `make-masked`).
+# The declared set is one tuple in the module: an instrument with no refusing input is not declared,
+# and the honest place to record that is its census row, not a green tick from an easier probe.
+# Exit 0 all refused, 1 an instrument answered what it cannot measure, 2 the filter selected nothing.
+.PHONY: instruments
+instruments:
+	uv run python scripts/instruments.py $(ARGS)
+
 # --- Private feedback: the one command every brief carries (harness/README.md) ---
 # A lane files 'obstacle → cost → smallest fix' the moment a real obstacle costs it time, so the
 # observation is searchable and owned instead of a chat message that dies with the session. This is
@@ -664,10 +680,14 @@ cost:
 # kill is exit 124/137 or `seconds` within 2 s of the cap, and the page names which rule fired; a
 # class whose runs all died of their cap says `p95 is a lower bound` rather than presenting the cap
 # as the work's duration. ARGS=--json is the same table for the queue. Exits 2 when it measured
-# nothing -- an empty table would read as "everything is cheap", the same rule `make cost` follows.
+# nothing -- an empty table would read as "everything is cheap", the same rule `make cost` follows
+# -- and 2 again when *no* row carries `cpu_s`: a page whose own heading is unmeasured (every cell
+# `—`) is not a cheap page, and the RAM fallback printed under it is then a guess wearing a CPU
+# label. The peaks and wall times are real, so the page still prints; the exit code is the verdict.
 .PHONY: capacity-report
+CAPACITY_LEGEND ?= 0 priced, at least one class reports cpu_s; 2 NOT MEASURED: no receipt row, or no row carries cpu_s
 capacity-report:
-	uv run python -m harness.core.capacity report $(ARGS)
+	uv run python -m harness.core.capacity report $(ARGS); rc=$$?; echo "capacity-report: exit $$rc — $(CAPACITY_LEGEND)" >&2; exit $$rc
 # --- The lane registry: who is editing what, right now (docs/lanes.md) ---
 # Nine lanes shared one checkout and nothing said which paths were claimed, so a finished lane's
 # file was copied over an unfinished lane's work. CLAIM="a.py b.py" LANE=<name> writes an advisory,
