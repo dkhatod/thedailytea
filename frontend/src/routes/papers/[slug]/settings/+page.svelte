@@ -16,6 +16,7 @@ import SourceManager from '../../../../lib/paper/SourceManager.svelte';
 import SourceSetupCard from '../../../../lib/settings/SourceSetupCard.svelte';
 import SourceSettingsCard from '../../../../lib/settings/SourceSettingsCard.svelte';
 import SettingsPopup from '../../../../lib/settings/SettingsPopup.svelte';
+import { lastSuccessOf } from '../../../../lib/paper/sources';
 import { page } from '$app/state';
 import { changedDesks, draftsFrom, move, payload, type DeskDraft, type Room } from '../../../../lib/settingsV5/deskChoices';
 import { LOOKS } from '../../../../lib/settingsV5/looks';
@@ -349,7 +350,7 @@ function undoForget() {
 		{#if data.sourceWorkspace.openSetup}
 			<SourceSetupCard plugin={data.sourceWorkspace.openSetup} link={data.sourceWorkspace.setupLink ?? ''} section={page.url.searchParams.get('section') ?? ''} result={form as never} action="?/setupSource" closeHref="?view=library" />
 		{:else if data.sourceWorkspace.openSettings}
-			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
+			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} lastSuccessAt={lastSuccessOf(data.sourceWorkspace.sources, data.sourceWorkspace.openSettings.id)} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
 		{/if}
 	</SettingsPopup>
 {/if}

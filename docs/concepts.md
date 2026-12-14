@@ -250,9 +250,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 202 | 207 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 190 | 9 |
 | `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 189 | 295 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 188 | 29 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 188 | 9 |
 | `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 112 | 235 |
 | `Primitive` | `backend/app/curated/contracts/page_plan.py::Primitive` | One positioned thing on a page. | 89 | 346 |
 | `Page` | `backend/app/curated/contracts/page_plan.py::Page` | One page: its primitives, what it proves, and the moves that shaped it. | 79 | 45 |
@@ -307,6 +307,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Draft` | `backend/app/curated/facts/types.py::Draft` | What one source states about one item, before the shared rules apply. | 12 | 50 |
 | `When` | `backend/app/curated/contracts/facts.py::When` | When the item happened: an instant, and what kind of instant it is. | 12 | 15 |
 | `block_item` | `backend/app/curated/flow/pieces.py::block_item` | Render a style block and wrap it as one item the flow may place. | 12 | 62 |
+| `one_day_edition` | `backend/app/curated/dev/review.py::one_day_edition` | Load exactly the named day; a probe of one day never composes the other days. | 11 | 5 |
 | `Box` | `backend/app/curated/critic/geometry.py::Box` | A rectangle in page coordinates, and the primitive it came from, if any. | 10 | 23 |
 | `CutRule` | `backend/app/curated/contracts/body_cut.py::CutRule` | The style's cut values. | 10 | 88 |
 | `Edition` | `backend/app/curated/editor/types.py::Edition` | One cut of one day: the pool, the reader's choices, and what came before. | 10 | 28 |
@@ -317,7 +318,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_real_days` | `backend/app/curated/dev/review.py::_real_days` | Each captured day as the legacy plan, poured through the facts builder and the editor. | 10 | 3 |
 | `_row` | `backend/app/curated/critic/rules/base.py::_row` | One finding, with the reason the contract wants (`kind` = a recorded limit). | 10 | 3 |
 | `compile_effects` | `backend/app/curated/flow/composition_effects.py::compile_effects` | One measured part or drawn picture becomes a plan primitive with its effects. | 10 | 91 |
-| `one_day_edition` | `backend/app/curated/dev/review.py::one_day_edition` | Load exactly the named day; a probe of one day never composes the other days. | 10 | 5 |
 | `render_primitives` | `backend/app/curated/flow/block_layout.py::render_primitives` | Measure a run of primitives, optionally inside a stated box (a page shape's row). | 10 | 30 |
 | `visible_share` | `backend/app/curated/contracts/type_ground.py::visible_share` | The share of the picture's frame the reader's `cover` crop shows at its focal. | 10 | 25 |
 | `PicturePalette` | `backend/app/curated/contracts/picture_facts.py::PicturePalette` | The picture's own tones: the four printed colours unchanged, plus measured clusters. | 9 | 27 |
@@ -1008,7 +1008,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 30 | 79 |
+| `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 31 | 79 |
 | `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 21 | 491 |
 | `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 11 | 170 |
 | `validate_layout` | `backend/app/services/layouts.py::validate_layout` | Raise `InvalidLayoutError` unless `layout` is a schema-3 layout. | 10 | 50 |
@@ -1151,7 +1151,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `SourceManager` | `frontend/src/lib/paper/SourceManager.svelte::SourceManager` | The settings-only prefetch owns this link; do not preload the whole route. | 3 | 1234 |
+| `SourceManager` | `frontend/src/lib/paper/SourceManager.svelte::SourceManager` | The settings-only prefetch owns this link; do not preload the whole route. | 3 | 1232 |
 
 ## frontend/reader
 
@@ -1188,7 +1188,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `PropertyIcon` | `frontend/src/lib/settings/PropertyIcon.svelte::PropertyIcon` | — | 3 | 47 |
-| `SourceSettingsCard` | `frontend/src/lib/settings/SourceSettingsCard.svelte::SourceSettingsCard` | The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working. | 3 | 395 |
+| `SourceSettingsCard` | `frontend/src/lib/settings/SourceSettingsCard.svelte::SourceSettingsCard` | The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working. | 3 | 409 |
 | `SourceSetupCard` | `frontend/src/lib/settings/SourceSetupCard.svelte::SourceSetupCard` | The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row. | 3 | 238 |
 | `ConfigFieldRow` | `frontend/src/lib/settings/ConfigFieldRow.svelte::ConfigFieldRow` | — | 2 | 114 |
 | `SettingsPopup` | `frontend/src/lib/settings/SettingsPopup.svelte::SettingsPopup` | A real element, not ::backdrop. | 2 | 28 |
@@ -1212,7 +1212,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `cmd_friction` | `harness/bin/friction.py::cmd_friction` | — | 2 | 40 |
+| `cmd_friction` | `harness/bin/friction.py::cmd_friction` | — | 2 | 41 |
 | `configure` | `harness/bin/env.py::configure` | Point the harness at `root` and load its config. | 2 | 9 |
 
 ## harness/tdt_test_visibility

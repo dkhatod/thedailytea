@@ -8,6 +8,7 @@
 	import SourceSetupCard from '../../lib/settings/SourceSetupCard.svelte';
 	import SourceLookMenu from '../../lib/settings/SourceLookMenu.svelte';
 	import { type SourceSettings } from '../../lib/settings/schemaForm';
+	import { lastSuccessOf } from '../../lib/paper/sources';
 	import { type FieldError } from '../../lib/settings/validate';
 	import {
 		abortPrefetches,
@@ -178,6 +179,7 @@
 				<SourceSettingsCard
 					settings={popupSettings}
 					knownTags={data.tags}
+					lastSuccessAt={lastSuccessOf(data.sources, popupSettings.id)}
 					action={`?settings=${encodeURIComponent(popupSettings.id)}&/save`}
 					result={saveResult}
 					closeHref="/sources"

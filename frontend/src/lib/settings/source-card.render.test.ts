@@ -1,7 +1,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HomePage from '../../routes/sources/+page.svelte';
-import type { PaperOverview } from '../paper/types';
+import type { PaperOverview, Source } from '../paper/types';
 import type { SourceSettings } from './schemaForm';
 
 const settings: SourceSettings = {
@@ -29,19 +29,40 @@ const settings: SourceSettings = {
 	}
 };
 
+/** The page's own source row: the fetch clock the settings card now states. */
+const row: Source = {
+	id: settings.id,
+	alias: 'signal',
+	name: 'The Signal',
+	plugin_id: 'newsletter',
+	tags: ['tech'],
+	channels: ['tech'],
+	feed_url: 'https://signal.example.com/rss.xml',
+	health: 'ok',
+	last_run_status: 'ok',
+	last_run_error: null,
+	last_run_error_detail: null,
+	last_run_at: '2026-10-23T10:00:00Z',
+	last_success_at: '2026-10-23T10:00:00Z',
+	last_run_items: 4
+};
+
 const overview: PaperOverview = { paper: null, sources: [], tags: [], catalog: [], plugins: [], job: null, latest: null, appearances: {}, error: null };
 /** The card is a sources-route feature: `?settings=<id>` renders it server-side. */
-const html = () =>
+const html = (sources: Source[] = []) =>
 	render(HomePage, {
 		props: {
 			params: {},
-			data: { ...overview, openSettings: settings,
+			data: { ...overview, sources, openSettings: settings,
 					appearances: {},
 					openSetup: null,
 					setupLink: null, settingsError: null },
 			form: null
 		}
 	}).body;
+/** Just the card's identity band: the row above it also states a fetch time. */
+const band = (page: string) =>
+	page.match(/<section class="identity-band[^"]*"[\s\S]*?<\/section>/)?.[0] ?? '';
 
 describe('the source settings card over sources', () => {
 	it('hosts the reusable card in a popup with a separate identity band', () => {
@@ -51,6 +72,8 @@ describe('the source settings card over sources', () => {
 		expect(page).toContain('Source identity');
 		expect(page).toContain('Feed URL');
 		expect(page).not.toMatch(/name="cfg.url"/);
+		// The band kept the tags field: one save still commits the config and the tags.
+		expect(page).toMatch(/name="tags"/);
 	});
 
 	it('keeps real native fields and secret inputs available without JavaScript', () => {
@@ -66,6 +89,29 @@ describe('the source settings card over sources', () => {
 		expect(page).toContain('Save changes');
 		expect(page).not.toContain('class="pencil"');
 		expect(page).not.toContain('never-display-this');
+	});
+
+	it('says when this source was last fetched, in the row the identity band already uses', () => {
+		const identity = band(html([row]));
+		expect(identity).toContain('Last successful fetch');
+		// The reader's long date and clock, built here rather than imported, so the
+		// card and the page's source row cannot drift to two voices.
+		const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' })
+			.format(new Date('2026-10-23T10:00:00Z'));
+		expect(identity).toContain(when);
+		expect(identity).not.toContain('Never');
+		// The card's own terms: an identity row, so the phone rule that stacks
+		// `.identity-value` under its label covers this line too.
+		expect(identity).toMatch(/class="property-row identity-row[^"]*"><svg[\s\S]*?Last successful fetch/);
+		expect(identity).toMatch(/field-label[^"]*">Last successful fetch<\/span>[\s\S]{0,40}?class="identity-value/);
+	});
+
+	it('says Never, not null or an empty box, for a source that has never been fetched', () => {
+		for (const sources of [[{ ...row, last_success_at: null }], []]) {
+			const identity = band(html(sources));
+			expect(identity).toMatch(/Last successful fetch[\s\S]{0,160}Never/);
+			expect(identity).not.toMatch(/Invalid Date|NaN|>null</);
+		}
 	});
 
 	it('shows non-secret defaults in JSON and retains explicitly disabled options', () => {
