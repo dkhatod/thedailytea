@@ -216,7 +216,7 @@ def file_of(nodeid: str) -> str:
 
 
 def area_of(nodeid: str) -> str:
-    """`backend/tests/test_curated_book.py::x` -> `backend/tests:curated`. Named, not guessed."""
+    """`…/test_curated_book.py::<test>` -> `<dir>:curated`. Named, not guessed: no globbing."""
     file = file_of(nodeid)
     stem = Path(file).stem
     token = stem.removeprefix("test_").split("_")[0] if stem.startswith("test_") else stem
