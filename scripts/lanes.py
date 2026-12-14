@@ -43,12 +43,14 @@ import json
 import os
 import re
 import socket
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
 HOST = socket.gethostname()
 DEFAULT_TTL_MIN = 90.0
 MAX_PATHS = 5
@@ -76,16 +78,8 @@ class Refusal(Exception):
 def git_lines(*args: str) -> list[str]:
     """git's answer about `ROOT`, one line per question asked — all of them, or none."""
     env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-            ["git", "-C", str(ROOT), *args],  # noqa: S607 - git on PATH
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-    except (OSError, ValueError):
-        return []
-    if result.returncode != 0:
+    result = proc.run(["git", "-C", str(ROOT), *args], env=env)
+    if result.code != 0:
         return []
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
@@ -131,13 +125,8 @@ def process_table() -> dict[int, tuple[int, str]]:
     One call, not one per hop: the whole ancestor chain is walked in memory afterwards.
     An empty table means this host cannot be asked, and then a claim's pid proves nothing.
     """
-    try:
-        result = subprocess.run(
-            ("ps", "-axo", "pid=,ppid=,comm="),  # noqa: S607 - `ps` on PATH
-            capture_output=True,
-            text=True,
-        )
-    except (OSError, ValueError):  # pragma: no cover - no ps on this host
+    result = proc.run(("ps", "-axo", "pid=,ppid=,comm="))
+    if result.code != 0:  # pragma: no cover - no ps on this host
         return {}
     table: dict[int, tuple[int, str]] = {}
     for line in result.stdout.splitlines():
@@ -344,9 +333,7 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
                 )
 
     started = dt.datetime.now().isoformat(timespec="seconds")
-    mine = next(
-        (c for c in claims if c["lane"] == lane and not stale_reason(c, ttl)), None
-    )
+    mine = next((c for c in claims if c["lane"] == lane and not stale_reason(c, ttl)), None)
     if mine is not None:
         # A second claim in the same lane widens it; it does not replace it. Replacing
         # silently dropped the first file, so a manager editing three files held only the
