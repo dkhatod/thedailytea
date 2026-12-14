@@ -33,22 +33,29 @@ LAKE_COMMAND = 'uv run python harness/bin/observe sql "SELECT ... FROM runs JOIN
 
 #: `render()` in static_delta prints one header per check: the counts, then the tool's own exit
 #: note in parentheses (`(ruff check exit 1, base ruff check exit 1)`). The note is prose for a
-#: human reading the gate; this reader takes the counts and ignores it, because a parser that
-#: insists on the whole line goes blind the day the gate says one more true thing.
+#: human reading the gate; this reader takes the counts and ignores it.
+#: **The rule for every pattern below: a line format belongs to the tool that prints it, so a parser
+#: anchored at the end of the line breaks silently when the printer adds a column. Match the field,
+#: not the line's end.** Measured twice on this tree: a `$` after the counts read a header carrying
+#: one more clause as no header (every count 0), and a `$` after the debt row let a debt line fall
+#: through to the breach pattern and be reported as growth.
 STATIC_CHECK = re.compile(
     r"^(?P<check>ruff|format|pyrefly|sizes): (?P<introduced>\d+) introduced, "
-    r"(?P<preexisting>\d+) pre-existing, (?P<fixed>\d+) fixed(?: \([^)]*\))?$"
+    r"(?P<preexisting>\d+) pre-existing, (?P<fixed>\d+) fixed(?: \([^)]*\))?"
 )
 #: A signature inside an INTRODUCED block: `path|CODE` for ruff and pyrefly, `path` alone
-#: for the two that name a file rather than a rule.
-STATIC_ITEM = re.compile(r"^    (?P<item>\S+)$")
+#: for the two that name a file rather than a rule. The signature is the token; anything the gate
+#: appends after it is the gate's business (same rule as above).
+STATIC_ITEM = re.compile(r"^    (?P<item>\S+)")
 #: A base-tree signature whose path was relativised out of its own worktree (`../../../..`):
 #: it can never match this tree's signature, so it is a phantom, not a fix.
 STATIC_ESCAPED = re.compile(r"^\.\./")
 #: What kind of failure a check reports when its signature carries no rule code.
 STATIC_LABEL = {"format": "would reformat", "sizes": "over size budget"}
 SIZE_BREACH = re.compile(r"^size: (?P<path>\S+): (?P<size>\d+) lines, (?P<reasons>.+)$")
-SIZE_DEBT = re.compile(r"^size: (?P<rest>\S+: \d+ lines, over ceiling \d+ \(recorded debt\))$")
+#: Same rule as `STATIC_CHECK`: `--base` appends `, was N at REF` to a breach and a debt row may
+#: grow a clause too, so these match the fields they read and leave the line's end to the gate.
+SIZE_DEBT = re.compile(r"^size: (?P<rest>\S+: \d+ lines, over ceiling \d+ \(recorded debt\))")
 SIZE_OUTSIDE = re.compile(
     r"^size: \d+ changed file\(s\) are outside every scope, so they were not measured: "
     r"(?P<paths>.+)$"

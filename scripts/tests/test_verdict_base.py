@@ -295,6 +295,40 @@ def test_a_claim_made_in_another_checkout_is_not_this_lane_s_base(tree: Tree) ->
     assert "cover" in chosen.why, chosen.why
 
 
+def test_the_checkout_is_an_argument_so_a_tmp_path_can_be_the_one(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The claim path compares checkout paths, so the checkout must be sayable from a test.
+
+    `ledger.ROOT` is resolved at import: a `tmp_path` can never equal it, so the only way a test
+    could reach this path was to stub the constant — which proves the stub, not the reader, and is
+    how a function that reads a real ledger stays unproven. The root is an argument now, with the
+    constant as its default, the shape `tree_source` takes.
+    """
+    tree.commit("where this checkout claimed")
+    claimed = tree.claim("cover", APP)
+    assert claimed["cwd"] == str(tree.root.resolve()), "the ledger names the temp checkout"
+    live = verdict_base.live_claims()
+
+    monkeypatch.setattr(ledger, "ROOT", SCRIPTS.parent)  # the import-time constant, elsewhere
+    assert verdict_base.owned(live, None, root=tree.root) == live
+    assert verdict_base.owned(live, None, root=tmp_path / "elsewhere") == []
+    assert verdict_base.owned(live, None) == [], "no argument: still the constant"
+
+
+def test_the_root_reaches_the_answer_not_just_the_helper(tree: Tree, tmp_path: Path) -> None:
+    """`resolve` asks the checkout it was given: another root falls back and names the claimant."""
+    tree.commit("where this checkout claimed")
+    tree.claim("cover", APP)
+
+    here = verdict_base.resolve(None)
+    assert here.ref == tree.head(), "the claim in this checkout is the base"
+
+    elsewhere = verdict_base.resolve(None, root=tmp_path / "elsewhere")
+    assert elsewhere.ref != here.ref
+    assert "cover claimed elsewhere" in elsewhere.why, elsewhere.why
+
+
 # --- 6. a base that cannot be used is said, not swallowed -------------------------------
 
 
