@@ -135,6 +135,29 @@ Census at pass six, quoted so the next pass can tell whether a landing moved it:
 `lane/template-leak`, `lane/life-split`, `lane/worktree-truth` and `lane/exhibit` were not on that
 list and are the ones this pass works through.
 
+## Progress, this pass
+
+- **reconcile `91890c39c`** — `land/queue6` merged into `land/final`. Two-file divergence,
+  one conflict (`STATE.md`), `size_budgets.json` auto-merged to `694`. Gates: `make explain`
+  67/24/1/42 · **0 unclassified**, exit 0; `check_sizes --changed 1084f1eaa` **1 over budget**
+  (`pieces.py` 701/694 — **inherited**: the merged tree differs from `d88ccbf5a` by `STATE.md`
+  alone, so the verdict is the base's, and pass seven *created* it deliberately per changelog 30);
+  `static_delta --base 1084f1eaa` **FAIL, 1 introduced**, the same sizes row (ruff 0 / format 0 /
+  pyrefly 0 introduced, 14 fixed); `test_check_sizes*.py test_size_near_budget.py
+  test_explain_targets.py` **45 passed**; tree-shape `test_check_doc_headings.py` **13 passed**
+  on the rewritten page.
+- **merge 2 `8a637129f`** — `lane/claim-kit-verbs` (4 commits), **the arm of the adoption trial**.
+  +482/−12 across 6 files, no deletion of the claims/upkeep/tables work (checked by path).
+  Five conflicts, all resolved keeping both sides' content: `test_capacity.py` `--ours`
+  (`VISIBILITY_HOME` is `home.py:29`'s `HOME_ENV`; the branch's `TDT_` prefix is retired),
+  `test_explain_provenance.py` add/add `--ours` (reformat only), `explain_targets.py` kept HEAD's
+  `claims`/`upkeep` provenance rows and **dropped the branch's duplicate `"PROVENANCE",`**
+  (`__all__` already exported it), `concepts.md` `--ours` then re-rendered (1147 from 2506,
+  unchanged), `STATE.md` `--ours`. Gates: explain exit 0; `check_sizes` 140 changed, 1 over budget
+  (still `pieces.py`), 0 new; `static_delta` FAIL = the same sizes row; own tests **83 passed,
+  17.72 s**. The arm, measured: `--claim STATE.md` → one `next` line (`make find`),
+  `--claim scripts/claim_kit.py` → `make explain ARGS=<gate>`.
+
 ## Next command
 
 `git merge --no-ff lane/facts` — the premise index first, then the order in the report.
